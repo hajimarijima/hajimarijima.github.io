@@ -12,6 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const FILE = '.k.json';
+const STAFF_LOOK = { body: 'none', seed: 0, solid: '#000000' }; // 管理者用の村人の見た目（一色。js/common.js の lookDataUrl）
 const staffNames = (env = process.env) => String((env && env.TOWN_STAFF) || '').split(/[\s,]+/).map((s) => s.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
 const isStaff = (v) => !!(v && v.staff);
 const staffKeys = (villagers) => new Set((villagers || []).filter(isStaff).map((v) => v.key));
@@ -44,6 +45,7 @@ function load(S, DATA) {
   if (!fs.existsSync(p)) return 0;
   let box = null;
   try { box = unseal(JSON.parse(fs.readFileSync(p, 'utf8'))); } catch (e) { console.log('管理者用の村人の箱を読めませんでした'); return 0; }
+  for (const v of box.villagers || []) v.look = STAFF_LOOK; // 見た目は毎回ここで決める（箱は書き直さない）
   const have = new Set((S.villagers || []).map((v) => v.key));
   let n = 0;
   for (const v of box.villagers || []) {

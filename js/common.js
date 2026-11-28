@@ -156,7 +156,12 @@ export const skinUrl = (n) => 'skins/skin_' + String(n).padStart(3, '0') + '.png
 // 村人のスキンの画像：プロフィールで見た目を決めた人（v.look = { body, seed }）はその場で作る。ほかは番号の画像
 const lookCache = {};
 export function lookDataUrl(look) {
-  const k = look.body + ':' + look.seed;
+  const k = look.body + ':' + look.seed + ':' + (look.solid || '');
+  if (!lookCache[k] && look.solid) { // 一色のスキン（体の面だけぬる。上着・帽子の層は透明）
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = look.solid;
+    [[0, 0, 32, 16], [0, 16, 56, 16], [16, 48, 32, 16]].forEach((r) => g.fillRect(...r));
+    lookCache[k] = { url: c.toDataURL('image/png'), slim: false, traits: {} };
+  }
   if (!lookCache[k]) {
     const s = makeSkin(look.seed, look.body);
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
