@@ -118,21 +118,6 @@
  {
   "day": 0,
   "date": "2026-11-27",
-  "time": "11:50",
-  "type": "join",
-  "text": "_winter0203 が村に住むことになった。",
-  "who": []
- },
- {
-  "day": 0,
-  "date": "2026-11-27",
-  "time": "12:00",
-  "type": "moveout",
-  "text": "_winter0203さんが島を引っ越した。"
- },
- {
-  "day": 0,
-  "date": "2026-11-27",
   "time": "12:06",
   "type": "join",
   "text": "yuto_0104_saiko が村に住むことになった。",
@@ -1013,15 +998,5 @@
    "6764b0cb0a"
   ],
   "title": "first_diamond"
- },
- {
-  "day": 2,
-  "date": "2026-11-28",
-  "time": "00:46",
-  "type": "join",
-  "text": "_winter0203 が村に住むことになった。",
-  "who": [
-   "df69c3dfa3"
-  ]
  }
 ]
