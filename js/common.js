@@ -30,7 +30,8 @@ export function meOnce() {
     const cfg = await fetchData('config').catch(() => ({}));
     const base = String((cfg && cfg.play && cfg.play.apiUrl) || '').trim().replace(/\/+$/, '');
     if (!base) return null;
-    try { const r = await fetch(base + '/me', { headers: { Authorization: 'Bearer ' + tok } }); return { status: r.status, body: await r.json().catch(() => ({})) }; } catch (e) { return { status: 0, body: {} }; }
+    // cache: 'no-store'：Safari が前の印の答え（前の村人）を使い回さないように
+    try { const r = await fetch(base + '/me', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' }); return { status: r.status, body: await r.json().catch(() => ({})) }; } catch (e) { return { status: 0, body: {} }; }
   })();
   return meP;
 }
