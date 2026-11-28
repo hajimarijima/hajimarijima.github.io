@@ -583,7 +583,10 @@
   "hidden": false,
   "display": "yoko19810101",
   "via": "dm",
-  "joinedAt": "21:31"
+  "joinedAt": "21:31",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "7d0b219cda",
@@ -628,14 +631,17 @@
   "joined": "2026-11-28",
   "joinedDay": 2,
   "source": "comment",
-  "birthday": "09-12",
+  "birthday": "06-23",
   "profile": {
    "food": "りんご"
   },
   "hidden": false,
   "display": "yakumo_take06.23",
   "via": "dm",
-  "joinedAt": "22:47"
+  "joinedAt": "22:47",
+  "oreAt": "2026-11-28T13:49:45.364Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-28T13:49:45.364Z"
  },
  {
   "key": "24feda5354",
@@ -664,14 +670,17 @@
   "joinedDay": 2,
   "source": "comment",
   "startTool": "axe",
-  "birthday": "08-30",
+  "birthday": "04-20",
   "profile": {
    "food": "きのこ"
   },
   "hidden": false,
   "display": "hinata_cookiekun",
   "via": "dm",
-  "joinedAt": "23:14"
+  "joinedAt": "23:14",
+  "oreAt": "2026-11-28T14:16:16.433Z",
+  "oreMode": "chest",
+  "profileAt": "2026-11-28T14:16:16.433Z"
  },
  {
   "key": "486848d5b1",
@@ -682,7 +691,7 @@
   "joined": "2026-11-28",
   "joinedDay": 2,
   "source": "comment",
-  "birthday": "10-31",
+  "birthday": "07-31",
   "profile": {
    "food": "魚"
   },
@@ -690,7 +699,13 @@
   "hidden": false,
   "display": "kanac595",
   "via": "dm",
-  "joinedAt": "23:30"
+  "joinedAt": "23:30",
+  "oreAt": "2026-11-28T14:33:15.900Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-28T14:33:15.900Z",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "6cc0db3251",
@@ -790,14 +805,17 @@
   "joinedDay": 2,
   "source": "comment",
   "startTool": "axe",
-  "birthday": "10-15",
+  "birthday": "07-24",
   "profile": {
    "food": "魚"
   },
   "hidden": false,
   "display": "kou_8024",
   "via": "dm",
-  "joinedAt": "04:53"
+  "joinedAt": "04:53",
+  "oreAt": "2026-11-28T20:12:35.406Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-28T20:12:35.406Z"
  },
  {
   "key": "1330c415f0",
@@ -815,7 +833,10 @@
   "hidden": false,
   "display": "m4na2026",
   "via": "dm",
-  "joinedAt": "05:36"
+  "joinedAt": "05:36",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "28ba1558ca",
@@ -833,6 +854,9 @@
   "hidden": false,
   "display": "ohima_nahito",
   "via": "dm",
-  "joinedAt": "06:32"
+  "joinedAt": "06:32",
+  "titles": [
+   "big_catch"
+  ]
  }
 ]
