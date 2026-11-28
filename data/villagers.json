@@ -16,7 +16,8 @@
    "food": "ミルク"
   },
   "titles": [
-   "first_villager"
+   "first_villager",
+   "homeowner"
   ]
  },
  {
@@ -34,7 +35,11 @@
    "food": "ミルク"
   },
   "hidden": false,
-  "display": "one_sunny0327"
+  "display": "one_sunny0327",
+  "titles": [
+   "bridge_builder",
+   "homeowner"
+  ]
  },
  {
   "key": "c34edc2cfa",
@@ -51,7 +56,10 @@
    "food": "にんじん"
   },
   "hidden": false,
-  "display": "korokke5.5"
+  "display": "korokke5.5",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "876bd80b63",
@@ -68,7 +76,10 @@
    "food": "魚"
   },
   "hidden": false,
-  "display": "nao648074"
+  "display": "nao648074",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "aa20ae47bb",
@@ -203,7 +214,10 @@
   },
   "hidden": false,
   "display": "naoto68483",
-  "joinedAt": "17:45"
+  "joinedAt": "17:45",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "ac1879066f",
@@ -240,9 +254,7 @@
   "hidden": false,
   "display": "jgpdbj.331",
   "joinedAt": "17:45",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "7657063664",
@@ -489,7 +501,10 @@
   "skinBody": "female",
   "hidden": false,
   "display": "rino._.15",
-  "joinedAt": "14:02"
+  "joinedAt": "14:02",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "dbbcd225b8",
@@ -508,7 +523,10 @@
   "hidden": false,
   "display": "nanasi774_ou",
   "profileAt": "2026-11-27T06:38:20.000Z",
-  "joinedAt": "15:38"
+  "joinedAt": "15:38",
+  "titles": [
+   "bridge_builder"
+  ]
  },
  {
   "key": "f4d33a7e3d",
@@ -775,7 +793,10 @@
   "hidden": false,
   "display": "09lik.e",
   "via": "dm",
-  "joinedAt": "00:22"
+  "joinedAt": "00:22",
+  "titles": [
+   "bridge_builder"
+  ]
  },
  {
   "key": "d7eff3d39f",

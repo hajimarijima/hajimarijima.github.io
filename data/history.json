@@ -1411,5 +1411,532 @@
   "who": [
    "3785d7ef75"
   ]
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "vote_result",
+  "text": "「何を建てる？」の投票で「A 小屋」に決まった（A 6 票・B 0 票・C 1 票、7 人が投票）。",
+  "kind": "what",
+  "key": "A",
+  "votes": {
+   "A": 6,
+   "B": 0,
+   "C": 1
+  },
+  "voters": 7
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "event",
+  "text": "動物は追いかけると逃げてしまう。「柵で囲ってから捕まえよう」という話になり、動物の柵（木材 60）が「何を建てる？」の候補の前に出た。",
+  "buildingType": "pen"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "fish",
+  "text": "rino._.15が 42cm のニジマスを釣った！ 島の新記録",
+  "who": [
+   "f513f79825"
+  ],
+  "item": "fish_masu",
+  "cm": 42
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "fish",
+  "text": "toa.1029が 28cm のカサゴを釣った！ 島の新記録",
+  "who": [
+   "cef1e22a99"
+  ],
+  "item": "fish_kasago",
+  "cm": 28
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "fish",
+  "text": "ohima_nahitoが 60cm のタイを釣った！ 島の新記録",
+  "who": [
+   "28ba1558ca"
+  ],
+  "item": "fish_tai",
+  "cm": 60
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "fish",
+  "text": "kbokn0219が 31cm のメバルを釣った！ 島の新記録",
+  "who": [
+   "23aa0db579"
+  ],
+  "item": "fish_mebaru",
+  "cm": 31
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "first",
+  "text": "naoto68483が、海べで 179cm のマグロを釣り上げた！ 島ではじめてのマグロ",
+  "who": [
+   "677d1a8768"
+  ],
+  "item": "fish_maguro",
+  "cm": 179
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "level",
+  "text": "広場の近くの、小屋を建てる場所をならした。建て始めた。"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "first",
+  "text": "はじめて建てる部品（柱 2、屋根板 1、扉 1）を作った。材料を部品にしてから建てる。",
+  "parts": {
+   "beam": 2,
+   "roof_tile": 1,
+   "door": 1
+  }
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "build_start",
+  "text": "小屋の材料と部品（柱 2、屋根板 1、扉 1）がそろったので、広場の近くで建て始めた。まず土台から。",
+  "buildingType": "hut"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "build_stage",
+  "text": "小屋の土台ができた。次は壁。",
+  "buildingType": "hut",
+  "stage": 1
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "build_stage",
+  "text": "小屋の壁ができた。次は屋根。",
+  "buildingType": "hut",
+  "stage": 2
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "build",
+  "text": "投票で決まった小屋が広場の近くに建った。28 人が材料を集めた。",
+  "building": "hut_0",
+  "buildingType": "hut"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "event",
+  "text": "北の島への橋ができあがった！ 明日からは北の島でも木を切ったり岩を掘ったりでき、家も建てられる。",
+  "expansion": "north",
+  "stage": "built"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "first",
+  "text": "はじめて海に橋がかかった。町が北の島まで広がった。",
+  "expansion": "north"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "one_sunny0327が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "78d8bb424b"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "korokke5.5が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "c34edc2cfa"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "tatsuomi06080608が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "aa20ae47bb"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "dinosaur101007が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "e59b5baeec"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "peco_1019が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "dc36f7f32b"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "_mayu1030が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "6764b0cb0a"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "kasu._.1111が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "90b16eb3df"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "yecha737が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "ac1879066f"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "chunchun_diary_01が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "fecbebe3e7"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "seiryu.0322が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "b88fde425a"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "toa.1029が「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "cef1e22a99"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "zhentian852が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "65d68ad0b1"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "chocolatecookie1212が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "fcea4cfde3"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "arukkkkkkkkeeeeeが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "2f10679a2e"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "kou6.15が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "0eac15b2ec"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "nanasi774_ouが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "dbbcd225b8"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "ru1.0612が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "f4d33a7e3d"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "aka.shi1456が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "7c51c0a177"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "d800.scapeが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "4b3af2336c"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "yoko19810101が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "0c5cb2e5ea"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "haoto_runが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "5c253a10c4"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "hinata_cookiekunが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "40d0f308e8"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "azoo3_98が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "4265731a82"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "____mai.iが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "661c3a683a"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "king_keisuke0618が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "d7eff3d39f"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "kou_8024が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "6dcb263a7d"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "m4na2026が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "1330c415f0"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "m4na2026が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "1330c415f0"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "ohima_nahitoが「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "28ba1558ca"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "ohima_nahitoが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "28ba1558ca"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "taiyak.8818が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "3785d7ef75"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "badge",
+  "text": "taiyak.8818が「大工」の銅バッジをもらった（建てるのを手伝った建物 1 軒）。",
+  "who": [
+   "3785d7ef75"
+  ],
+  "badge": "builder",
+  "tier": 0
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "title",
+  "text": "naoto68483、rino._.15 に称号『大物ハンター』がおくられた。",
+  "who": [
+   "677d1a8768",
+   "f513f79825"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "title",
+  "text": "one_sunny0327、nanasi774_ou、09lik.e に称号『橋の大工』がおくられた。",
+  "who": [
+   "78d8bb424b",
+   "dbbcd225b8",
+   "1272bce6bb"
+  ],
+  "title": "bridge_builder"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-29",
+  "type": "title",
+  "text": "ryusei01040505、one_sunny0327、korokke5.5、nao648074 に称号『マイホーム』がおくられた。",
+  "who": [
+   "51dd020030",
+   "78d8bb424b",
+   "c34edc2cfa",
+   "876bd80b63"
+  ],
+  "title": "homeowner"
  }
 ]
