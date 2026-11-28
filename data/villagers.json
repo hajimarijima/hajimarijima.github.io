@@ -896,5 +896,22 @@
   "hidden": false,
   "display": "taiyak.8818",
   "joinedAt": "07:01"
+ },
+ {
+  "key": "9b50e3146e",
+  "igId": "cfeff5a738fec302",
+  "name": "jikuhara0918",
+  "userHash": "dc885b5c8cb9d9b7",
+  "skin": 184,
+  "joined": "2026-11-29",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "09-18",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "jikuhara0918",
+  "joinedAt": "07:57"
  }
 ]
