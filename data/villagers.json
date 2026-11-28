@@ -949,5 +949,23 @@
   "hidden": false,
   "display": "100mei0502",
   "joinedAt": "08:47"
+ },
+ {
+  "key": "2f697069e6",
+  "igId": "67c01bc4d8ef9995",
+  "name": "ricc_o2",
+  "userHash": "d5c6a2a34270963e",
+  "skin": 146,
+  "joined": "2026-11-29",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "06-12",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "ricc_o2",
+  "via": "dm",
+  "joinedAt": "08:49"
  }
 ]
