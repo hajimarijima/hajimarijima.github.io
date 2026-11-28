@@ -316,6 +316,8 @@ function stepDay(S) {
     if (vote.kind === 'what') {
       result.build = opt.build;
       state.plan = { build: opt.build, day, site: null, leveled: 0 };
+      // 「どこに建てる？」の投票を開いていない時（持ち主が飛ばした時）は、広場の近くに建てる（場所の決まりがある建物は除く）
+      if (!B(opt.build).plot && !state.votes.some((x) => x.kind === 'where')) { const o = siteOptions(world, state)[2]; if (o) state.plan.site = { x: o.x, z: o.z, plot: o.plot, label: o.name }; }
       const i = state.pool.indexOf(opt.build);
       if (i >= 0) { state.pool.splice(i, 1); if (!B(opt.build).unique) state.pool.push(opt.build); } // 何度も建つ物は列の後ろへ
       hist('vote_result', `「何を建てる？」の投票で「${win} ${opt.name}」に決まった${tail}。`, { kind: 'what', key: win, votes: vote.votes, voters: vote.voters });

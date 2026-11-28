@@ -3179,7 +3179,7 @@ at('対決投票：instagram.js は対決の投稿のコメントを versusComme
   assert.strictEqual(r2.data.versusComments.id, 'kinoko_takenoko');
   // URL が空なら読まない
   const calls = fakeIG(MEDIA, CM);
-  const r3 = await IG.collect({ cfg: { ...liveCfg(), votePostUrl: 'https://www.instagram.com/p/VOTE1/' }, env: {}, userId: 'U1', token: 'T', now: NOW_IG, log: () => {}, state: {} });
+  const r3 = await IG.collect({ cfg: { ...liveCfg(), joinPostUrl: '', joinScanPosts: 25, votePostUrl: 'https://www.instagram.com/p/VOTE1/' }, env: {}, userId: 'U1', token: 'T', now: NOW_IG, log: () => {}, state: {} });
   assert.strictEqual(r3.data.versusComments, undefined);
   assert.ok(!calls.some((c) => /\/333\/comments/.test(c)));
   IG._setFetch(null);

@@ -1,7 +1,7 @@
 {
  "title": "はじまり島",
  "seed": "machi-12",
- "startDate": "2026-11-27",
+ "startDate": "2026-11-26",
  "day": 3,
  "date": "2026-11-29",
  "demo": false,
@@ -136,7 +136,7 @@
    "openedDay": 2,
    "closesDay": 4,
    "opensAt": "2026-11-28T00:00:00+09:00",
-   "closesAt": "2026-11-30T00:00:00+09:00",
+   "closesAt": "2026-11-29T00:00:00+09:00",
    "options": [
     {
      "key": "A",
@@ -229,33 +229,27 @@
    "commentCount": 7
   },
   {
-   "kind": "where",
-   "question": "どこに建てる？",
+   "kind": "what",
+   "question": "何を建てる？",
    "openedDay": 4,
-   "closesDay": 5,
-   "opensAt": "2026-11-30T00:00:00+09:00",
+   "closesDay": 6,
+   "opensAt": "2026-11-29T00:00:00+09:00",
    "closesAt": "2026-12-01T00:00:00+09:00",
    "options": [
     {
      "key": "A",
-     "name": "海のそば",
-     "x": -24.59,
-     "z": 25.82,
-     "plot": 18
+     "build": "storehouse",
+     "name": "倉庫"
     },
     {
      "key": "B",
-     "name": "北の森の入口",
-     "x": -29.41,
-     "z": -21.82,
-     "plot": 20
+     "build": "workbench",
+     "name": "作業台"
     },
     {
      "key": "C",
-     "name": "広場の近く",
-     "x": -29.38,
-     "z": 12.82,
-     "plot": 1
+     "build": "pen",
+     "name": "動物の柵"
     }
    ],
    "votes": {
@@ -269,26 +263,7 @@
     "C": 0
    },
    "voters": 0,
-   "timeline": [
-    {
-     "t": "2026-11-29T15:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    },
-    {
-     "t": "2026-11-29T18:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    }
-   ],
-   "counted": {
-    "A": 0,
-    "B": 0,
-    "C": 0
-   },
-   "commentCount": 0
+   "timeline": []
   }
  ],
  "decisions": [],
