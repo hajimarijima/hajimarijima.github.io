@@ -913,5 +913,23 @@
   "hidden": false,
   "display": "jikuhara0918",
   "joinedAt": "07:57"
+ },
+ {
+  "key": "140743ab0c",
+  "igId": "7c943aac1062690e",
+  "name": "k.suke_rider",
+  "userHash": "d6c16857d5440b4a",
+  "skin": 77,
+  "joined": "2026-11-29",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "03-30",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "k.suke_rider",
+  "via": "dm",
+  "joinedAt": "08:22"
  }
 ]
