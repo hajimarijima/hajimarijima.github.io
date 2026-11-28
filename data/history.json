@@ -998,5 +998,15 @@
    "6764b0cb0a"
   ],
   "title": "first_diamond"
+ },
+ {
+  "day": 2,
+  "date": "2026-11-28",
+  "time": "04:53",
+  "type": "join",
+  "text": "kou_8024 が村に住むことになった。",
+  "who": [
+   "6dcb263a7d"
+  ]
  }
 ]
