@@ -876,6 +876,16 @@ html.pm-notags .nametag { visibility: hidden; }
 .me-bdrow label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .me-bdrow select { min-width: 72px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--card, #fff); font: inherit; }
 .me-bday small { line-height: 1.5; }
+.me-mbti { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.me-mbk { font-weight: 700; }
+.mbgrid { display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; }
+.mbbtn { position: relative; }
+.mbbtn input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mbbtn span { display: flex; align-items: center; justify-content: center; height: 40px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-weight: 800; }
+.mbbtn input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mbbtn input:focus-visible + span { outline: 3px solid #2f7de1; outline-offset: 2px; }
+.mbnow { min-width: 5.5em; white-space: nowrap; font-size: 15px; }
+.me-bdrow input[type="text"] { width: 9.5em; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--card, #fff); font: inherit; }
 /* 今日の行事・誕生日（js/party3d.js）：上のカードと島のいま */
 .evline { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .evline li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #fff1d6; color: #7a4a10; font-size: 13px; font-weight: 700; line-height: 1.35; border: 1px solid #f1cf8c; }
@@ -1220,7 +1230,11 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 /* 招待（村人ページ）・招待で開いた時の案内 */
 .refnow { margin: 0 0 8px; }
 .refnow .muted { margin-left: 4px; font-size: 13px; }
-.refurl { word-break: break-all; }
+/* 招待リンク：リンクは 1 行（長い所は…で省く）、コピーのボタンは横に 1 行で並べる */
+.refcard .profout { flex-wrap: nowrap; }
+.refcard .refnow > .muted { display: block; } /* 「あと〇人で…」は次の行に（途中で折れないように） */
+.refcard .refurl { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; font-size: 15px; line-height: var(--ctl-h, 40px); padding-top: 0; padding-bottom: 0; }
+.refcard .refcopy { flex: none; white-space: nowrap; }
 .reftiers { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .reftiers li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 10px; background: var(--card2, rgba(0,0,0,.04)); font-size: 13px; white-space: nowrap; }
 .reftiers li small { color: var(--sub); }

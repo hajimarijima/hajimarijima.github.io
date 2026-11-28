@@ -461,14 +461,19 @@ export async function playApi(request, env, nowMs = Date.now()) {
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
-    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body;
-    if (!hasOre && !hasBd) return res({ error: 'nothing to save' }, 400);
+    // 好きな食べ物（food：文字だけ 10 文字まで）と MBTI（mbti：16 タイプ）も。変わっていない項目は送らなくてよい
+    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body;
+    if (!hasOre && !hasBd && !hasFood && !hasMbti) return res({ error: 'nothing to save' }, 400);
     if (hasOre && !['self', 'storage'].includes(body.oreMode)) return res({ error: 'bad oreMode' }, 400);
     if (hasBd && !validBirthday(body.birthday)) return res({ error: 'bad birthday' }, 400);
+    if (hasFood && !(typeof body.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(body.food))) return res({ error: 'bad food' }, 400);
+    if (hasMbti && !(typeof body.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(body.mbti))) return res({ error: 'bad mbti' }, 400);
     const nowIso = new Date(nowMs).toISOString();
     const s = { ...(await readJ(kv, 'set:' + v, {})), at: nowIso };
     if (hasOre) { s.oreMode = body.oreMode; s.oreAt = nowIso; }
     if (hasBd) { s.birthday = body.birthday; s.birthdayAt = nowIso; }
+    if (hasFood) { s.food = body.food; s.foodAt = nowIso; }
+    if (hasMbti) { s.mbti = body.mbti; s.mbtiAt = nowIso; }
     await kv.put('set:' + v, JSON.stringify(s));
     return res({ settings: s });
   }

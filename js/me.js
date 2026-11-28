@@ -9,6 +9,7 @@ import { armorLook } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { skinSrc, skinSlim } from './common.js';
 import { whoami, atName, api, forget, withDemo } from './mine.js';
+import { renderReferral } from './referral.js';
 import { ORE_MODES, validOreMode } from './play/rules.js';
 
 nav('me.html');
@@ -51,8 +52,13 @@ async function run() {
     `<div class="me-bdrow"><label><select id="bdm" aria-label="誕生日の月">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select><span>月</span></label>` +
     `<label><select id="bdd" aria-label="誕生日の日"></select><span>日</span></label></div>` +
     '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。コメント「誕生日 3/14」でも変えられます。</small>' +
+    `</fieldset><fieldset class="me-set me-bday"><legend>好きな食べ物・MBTI</legend>` +
+    `<div class="me-bdrow"><label class="me-food"><span>食べ物</span><input id="pfood" type="text" maxlength="10" placeholder="りんご" autocomplete="off"></label>` +
+    `</div><div class="me-mbti"><span class="me-mbk">MBTI</span><div class="mbgrid" role="group" aria-label="MBTI">${['E', 'N', 'T', 'J', 'I', 'S', 'F', 'P'].map((c, i) => `<label class="mbbtn"><input type="radio" name="mb${i % 4}" value="${c}"><span>${c}</span></label>`).join('')}</div><b class="mbnow" id="mbnow"></b></div>` +
+    '<small class="muted">村人のカードに出ます。食べ物は 10 文字まで。</small>' +
     `</fieldset><div class="me-save"><button type="submit" class="savebtn">保存</button><span class="muted" id="setmsg" role="status"></span></div>` +
     '<p class="muted">保存した設定は、次の日の島の暮らしから使われます。</p></form></section>' +
+    `<h2 class="me-h">${icon('user-plus', { size: 20 })}<span>友だちを招待</span></h2><section class="card mecard refcard" id="meref"></section>` + // 招待リンクは本人のここだけ（js/referral.js）
     '<div id="mepost"></div>' + // 郵便受けと家を飾る（js/mepost.js）
     `<section class="card mecard me-out"><p class="muted">この端末で自分の村人として遊ぶのをやめる時は「この端末から出る」。もう一度遊ぶには、DM のリンクを開き直します。</p><button type="button" class="btn sub" id="out">${icon('log-out', { size: 18 })}<span>この端末から出る</span></button><span class="muted" id="outmsg"></span></section>`;
 
@@ -68,16 +74,38 @@ async function run() {
   bdm.value = String(+bd0.slice(0, 2) || 1); fillD(); bdd.value = String(+bd0.slice(3, 5) || 1);
   bdm.onchange = fillD;
   const bdVal = () => String(bdm.value).padStart(2, '0') + '-' + String(bdd.value).padStart(2, '0');
+  // 好きな食べ物・MBTI（今の値：web で保存した値 → 島の村人の値）。変えた時だけ送る（コメントで変えた値を上書きしないため）
+  const S0 = (W.me && W.me.settings) || {};
+  const pfood = main.querySelector('#pfood'), mbnow = main.querySelector('#mbnow');
+  let food0 = (demo && demoFood) || S0.food || (v.profile && v.profile.food) || '', mbti0 = (demo && demoMbti) || S0.mbti || (MBTI16.includes(v.mbti) ? v.mbti : '');
+  pfood.value = food0;
+  // MBTI：E/I・N/S・T/F・J/P の 4 列から 1 つずつ（横 4 つ × 2 行のボタン）
+  const mbRadios = [...main.querySelectorAll('.mbgrid input')];
+  const mbVal = () => [0, 1, 2, 3].map((i) => (mbRadios.find((r) => r.name === 'mb' + i && r.checked) || {}).value || '').join('');
+  const showMb = () => { const t = mbVal(); mbnow.textContent = t.length === 4 ? t : '4 つえらんでね'; };
+  mbRadios.forEach((r) => { r.checked = mbti0.length === 4 && mbti0['ENTJISFP'.indexOf(r.value) % 4] === r.value; r.onchange = showMb; });
+  showMb();
+  const pmbti = { get value() { const t = mbVal(); return t.length === 4 ? t : ''; } };
   main.querySelector('#setf').onsubmit = async (e) => {
     e.preventDefault();
     const val = (radios.find((r) => r.checked) || {}).value, m = main.querySelector('#setmsg');
     if (!validOreMode(val)) { m.textContent = 'どちらかを選んでね'; return; }
     const bd = bdVal(), bdJa = `${+bdm.value}月${+bdd.value}日`;
+    const food = pfood.value.trim(), mbti = pmbti.value;
+    if (food && !/^[\p{L}ー・々]{1,10}$/u.test(food)) { m.textContent = '食べ物は文字だけで 10 文字まで'; return; }
+    if (food && food !== food0) { // よくない言葉（性的な言葉・悪口）は弾く（js/profile-fields.js。島の更新でも同じく確かめる）
+      try { await import('./profile-fields.js'); } catch (err) { /* 読めない時は島の更新で確かめる */ }
+      if (self.ProfileFields && self.ProfileFields.badWord(food)) { m.textContent = 'その言葉は使えません'; return; }
+    }
+    const body = { oreMode: val, birthday: bd };
+    if (food && food !== food0) body.food = food;
+    if (mbti && mbti !== mbti0) body.mbti = mbti;
     m.textContent = '保存しています…';
     try {
-      if (demo) { demoOre = val; demoBd = bd; m.textContent = `見本なので保存していません（本番では「${ORE_MODES[val]}」・誕生日 ${bdJa} を覚えます）。`; return; }
-      await api(config, '/me/settings', { oreMode: val, birthday: bd });
-      m.textContent = `保存しました（${ORE_MODES[val]}・誕生日 ${bdJa}）。`;
+      if (demo) { demoOre = val; demoBd = bd; if (body.food) demoFood = food; if (body.mbti) demoMbti = mbti; m.textContent = '見本なので保存していません。'; return; }
+      await api(config, '/me/settings', body);
+      if (body.food) food0 = food; if (body.mbti) mbti0 = mbti;
+      m.textContent = '保存しました。次の日の島から使われます。';
     } catch (err) { m.textContent = '保存できませんでした：' + err.message; }
   };
   main.querySelector('#out').onclick = () => {
@@ -87,9 +115,11 @@ async function run() {
     forget(); location.replace('me.html');
   };
   viewer(document.getElementById('meview'), v, L, config);
+  load('villagers').then((vs) => renderReferral(document.getElementById('meref'), v, vs, config)).catch((e) => console.warn('招待', e));
   import('./mepost.js').then((m) => m.renderMePost(document.getElementById('mepost'), W)).catch((e) => console.warn('郵便受け', e));
 }
-let demoOre = null, demoBd = null;
+let demoOre = null, demoBd = null, demoFood = null, demoMbti = null;
+const MBTI16 = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
 
 // 村人の 3D の姿（ゆっくり回る。ドラッグで回せる）
 function viewer(el, v, L, config) {
