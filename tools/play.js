@@ -78,7 +78,11 @@ function cleanShop(X) {
         if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore'].includes(x.src) ? x.src : null;
         if (x.t === 'send' || x.t === 'gain') o.items = (Array.isArray(x.items) ? x.items : []).filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 12).map((e) => [e[0], e[1]]);
         if (x.t === 'craft') o.recipe = IT.test(String(x.recipe)) ? x.recipe : '';
-        if (x.t === 'trade') { o.trade = IT.test(String(x.trade)) ? x.trade : ''; o.times = Number.isInteger(x.times) ? x.times : 1; }
+        if (x.t === 'trade') {
+          o.trade = IT.test(String(x.trade)) ? x.trade : ''; o.times = Number.isInteger(x.times) ? x.times : 1;
+          // 「どれでも」で出す物（{ 物: 数 }）。中身が正しいかは js/workshop.js がもう一度確かめる
+          if (x.pick && typeof x.pick === 'object' && !Array.isArray(x.pick)) { const p = Object.entries(x.pick).filter(([k, m]) => IT.test(k) && Number.isInteger(m)).slice(0, 30); if (p.length) o.pick = Object.fromEntries(p); }
+        }
         if (x.t === 'open') { o.got = Array.isArray(x.got) && IT.test(String(x.got[0])) && Number.isInteger(x.got[1]) ? [x.got[0], x.got[1]] : null; o.tier = typeof x.tier === 'string' ? x.tier.slice(0, 20) : null; }
         return o;
       });

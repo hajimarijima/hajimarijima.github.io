@@ -4080,6 +4080,21 @@ t('招待リンク：DM の「紹介 key」で招待した人が付き、人数�
   for (const t of cfg.titles.list.filter((x) => x.auto === 'referrals')) for (const k of Object.keys(t.gift || {})) assert.ok(cfg.items[k], t.id + ' のごほうび ' + k);
 });
 
+at('交換所の「どれでも」：pick でえらんだ魚だけ出す・合計がちがえばだめ・受け口と同じ', async () => {
+  const WS = await import(require('url').pathToFileURL(path.join(ROOT, 'js', 'workshop.js')).href);
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
+  const T = WS.wsCfg(cfg).trades.find((t) => t.give && t.give['@fish'] === 3 && !t.need);
+  const mk = () => ({ slots: 9, inv: [{ item: 'fish_aji', n: 5 }, { item: 'fish_funa', n: 2 }, null, null, null, null, null, null, null], badges: {} });
+  const cnt = (L, k) => L.inv.reduce((s, x) => s + (x && x.item === k ? x.n : 0), 0);
+  let L = mk(); assert.ok(WS.applyOp(cfg, L, { t: 'trade', trade: T.id }).ok); assert.strictEqual(cnt(L, 'fish_aji'), 2); // えらばなければ多い物から
+  L = mk(); assert.ok(WS.applyOp(cfg, L, { t: 'trade', trade: T.id, pick: { fish_aji: 1, fish_funa: 2 } }).ok);
+  assert.strictEqual(cnt(L, 'fish_aji'), 4); assert.strictEqual(cnt(L, 'fish_funa'), 0);
+  for (const pick of [{ fish_funa: 3 }, { fish_aji: 2 }, { log: 3 }, { fish_aji: 1.5 }, []]) { L = mk(); assert.ok(!WS.applyOp(cfg, L, { t: 'trade', trade: T.id, pick }).ok, JSON.stringify(pick)); assert.strictEqual(cnt(L, 'fish_aji'), 5); }
+  const W = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+  assert.ok(W.includes('op.pick = Object.fromEntries'), '受け口が pick を通す');
+  assert.ok(require(path.join(ROOT, 'tools', 'sync_workshop.js')).block(W) === require(path.join(ROOT, 'tools', 'sync_workshop.js')).block(fs.readFileSync(path.join(ROOT, 'js', 'workshop.js'), 'utf8')), '受け口の決まりが同じ');
+});
+
 at('管理者用の村人：受け口の /staff/put に送る・/me で本人にだけ返す', async () => {
   const SF = require('../tools/staff');
   const { staff, life } = global.__staffForPush;

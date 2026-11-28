@@ -3,7 +3,7 @@
 // 宝箱の中身・帯の並び・止まる所は受け口が先に決めて返す。画面はそれに合わせて止めるだけ。
 import { esc } from '../common.js';
 import { icon } from '../icons.js';
-import { wsCfg, wsTool, wsName, isLegend, invCounts, craftUse, recipeLock, badgeNext, applyOp, boxTiers, groupCount, WS_GROUPS, WS_TIER_ORDER, TIER_LOOK, pct,
+import { wsCfg, wsTool, wsName, isLegend, invCounts, craftUse, recipeLock, badgeNext, applyOp, boxTiers, groupCount, groupItems, groupAuto, WS_GROUPS, WS_TIER_ORDER, TIER_LOOK, pct,
   gearCfg, gearOf, gearStats, armorName, armorIcon, armorCost, armorDef, stoneIcon, modText, modRange, GEAR_PARTS, GEAR_MATS, GEAR_FAM, GEAR_MODS, GEAR_LIVE } from '../workshop.js';
 
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
@@ -128,7 +128,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
   // ---------- 交換所 ----------
   function tradeBody() {
     const inv = S.inv, T = W.trades || [];
-    return `<p class="muted">集めた物を、別の物と交換できます（お金は使いません）。「どれでも」は、持っている中から多い物を使います。</p><ul class="bg-list">` + T.map((x) => {
+    return `<p class="muted">集めた物を、別の物と交換できます（お金は使いません）。「どれでも」は、交換する時にわたす物をえらべます。</p><ul class="bg-list">` + T.map((x) => {
       const need = x.need ? ((L.badges && L.badges[x.need.badge]) ?? -1) < x.need.tier : false, t = tryOp({ t: 'trade', trade: x.id });
       const side = (o, give) => Object.entries(o).map(([k, n]) => { const have = give ? (k.startsWith('@') ? groupCount(config, inv, k) : counts()[k] || 0) : null; return `<span class="bg-tr${give && have < n ? ' lack' : ''}${rcls(k)}">${k === '@fish' ? img('fish_aji', 24) : k === '@legend' ? img('star_shard', 24) : img(k, 24)}<span>${esc(nm(k))} ×${n}${give ? `<small>（${have}）</small>` : ''}</span></span>`; }).join('');
       const B = x.need && BG.list && BG.list[x.need.badge];
@@ -181,7 +181,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
   }
 
   // ---------- 確かめる画面 ----------
-  function confirmBox(title, html, okText) {
+  function confirmBox(title, html, okText, onOpen = null) {
     return new Promise((done) => {
       const m = document.createElement('div'); m.className = 'bmodal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
       m.innerHTML = `<div class="bm-box card"><h3>${esc(title)}</h3>${html}<div class="bm-btns"><button type="button" class="btn sub bm-no">やめる</button><button type="button" class="btn bm-ok">${esc(okText)}</button></div></div>`;
@@ -189,7 +189,27 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
       m.querySelector('.bm-no').onclick = () => end(false); m.querySelector('.bm-ok').onclick = () => end(true);
       m.addEventListener('click', (e) => { if (e.target === m) end(false); });
       document.body.append(m); m.querySelector('.bm-ok').focus();
+      if (onOpen) onOpen(m);
     });
+  }
+  // 交換の「どれでも」：わたす物をえらぶ欄。tp（{ 物: 数 }）を書きかえる。合計がちょうどの時だけ「交換する」を押せる
+  const pickHtml = (g, n) => `<div class="bm-pick" data-g="${esc(g)}" data-n="${n}"><p class="bm-ph">${esc(WS_GROUPS[g] || g)}から ${n} 個えらぶ<b class="bm-sum"></b></p><ul class="bm-items">` +
+    groupItems(config, S.inv, g).map(([k, have]) => `<li class="${rcls(k).trim()}">${img(k, 28)}<span>${esc(nm(k))}<small>（${have}）</small></span><span class="bm-ctl"><button type="button" data-k="${esc(k)}" data-d="-1" aria-label="へらす">−</button><b data-v="${esc(k)}"></b><button type="button" data-k="${esc(k)}" data-d="1" data-max="${have}" aria-label="ふやす">＋</button></span></li>`).join('') + '</ul></div>';
+  function wirePick(m, tp) {
+    const draw = () => {
+      let good = true;
+      m.querySelectorAll('.bm-pick').forEach((box) => {
+        const n = +box.dataset.n, ks = [...box.querySelectorAll('[data-v]')].map((b) => b.dataset.v), sum = ks.reduce((a, k) => a + (tp[k] || 0), 0);
+        ks.forEach((k) => { box.querySelector(`[data-v="${CSS.escape(k)}"]`).textContent = tp[k] || 0; });
+        box.querySelectorAll('[data-d="1"]').forEach((b) => { b.disabled = sum >= n || (tp[b.dataset.k] || 0) >= +b.dataset.max; });
+        box.querySelectorAll('[data-d="-1"]').forEach((b) => { b.disabled = !(tp[b.dataset.k] > 0); });
+        const s = box.querySelector('.bm-sum'); s.textContent = `（${sum} / ${n}）`; s.classList.toggle('ng', sum !== n);
+        if (sum !== n) good = false;
+      });
+      m.querySelector('.bm-ok').disabled = !good;
+    };
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b || b.disabled) return; const k = b.dataset.k; tp[k] = Math.max(0, (tp[k] || 0) + +b.dataset.d); if (!tp[k]) delete tp[k]; draw(); });
+    draw();
   }
   const itemsHtml = (list) => `<ul class="bm-items">${list.map(([k, n]) => `<li class="${rcls(k).trim()}">${img(k, 28)}<span>${esc(nm(k))}</span><b>×${n}</b></li>`).join('')}</ul>`;
   async function act(kind, id) {
@@ -206,8 +226,12 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
       op = { t: 'craft', recipe: sel };
     } else if (kind === 'trade') {
       const T = (W.trades || []).find((x) => x.id === id);
-      ok = await confirmBox('交換する', '<p>わたす物</p>' + itemsHtml(Object.entries(T.give)) + '<p>もらう物</p>' + itemsHtml(Object.entries(T.get)), '交換する');
+      // 「どれでも」は、はじめは多い物から入れておき、＋−で入れかえられる
+      const groups = Object.entries(T.give).filter(([g]) => g.startsWith('@')), plain = Object.entries(T.give).filter(([g]) => !g.startsWith('@'));
+      const tp = {}; for (const [g, n] of groups) Object.assign(tp, groupAuto(config, S.inv, g, n));
+      ok = await confirmBox('交換する', '<p>わたす物</p>' + (plain.length ? itemsHtml(plain) : '') + groups.map(([g, n]) => pickHtml(g, n)).join('') + '<p>もらう物</p>' + itemsHtml(Object.entries(T.get)), '交換する', groups.length ? (m) => wirePick(m, tp) : null);
       op = { t: 'trade', trade: id };
+      if (groups.length) op.pick = { ...tp };
     } else if (kind === 'open') return openBox();
     else if (kind === 'armor') {
       const A = armorOf(sel); if (!A) return;

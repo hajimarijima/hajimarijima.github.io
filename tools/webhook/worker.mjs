@@ -701,11 +701,22 @@ export function takeFrom(inv, item, n) {
 export const WS_GROUPS = { '@fish': '魚（どれでも）', '@legend': '激レア（どれでも）' };
 const inGroup = (config, g, item) => (g === '@fish' ? /^fish_/.test(item) : g === '@legend' ? isLegend(config, item) : item === g);
 export const groupCount = (config, inv, g) => Object.entries(invCounts(inv)).reduce((a, [k, n]) => a + (inGroup(config, g, k) ? n : 0), 0);
-function takeGroup(config, inv, g, n) {
+// そのグループで持っている物（多い物から）[[物, 数]]。画面の「えらぶ」にも使う
+export const groupItems = (config, inv, g) => Object.entries(invCounts(inv)).filter(([k]) => inGroup(config, g, k)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+// 「どれでも」の自動の選び方：多い物から n 個 { 物: 数 }
+export function groupAuto(config, inv, g, n) {
+  const out = {};
+  for (const [k, have] of groupItems(config, inv, g)) { if (n <= 0) break; const m = Math.min(n, have); out[k] = m; n -= m; }
+  return out;
+}
+// pick（{ 物: 数 }）があれば、そのグループの分はその通りに出す（合計がちょうど n でないとだめ）。なければ多い物から
+function takeGroup(config, inv, g, n, pick = null) {
   if (!g.startsWith('@')) return takeFrom(inv, g, n);
   if (groupCount(config, inv, g) < n) return false;
-  const list = Object.entries(invCounts(inv)).filter(([k]) => inGroup(config, g, k)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); // 多い物から
-  for (const [k, have] of list) { if (n <= 0) break; const m = Math.min(n, have); takeFrom(inv, k, m); n -= m; }
+  const mine = pick ? Object.entries(pick).filter(([k]) => inGroup(config, g, k)) : [];
+  const plan = mine.length ? mine : Object.entries(groupAuto(config, inv, g, n));
+  if (plan.reduce((a, [, m]) => a + m, 0) !== n) return false;
+  for (const [k, m] of plan) if (!takeFrom(inv, k, m)) return false;
   return true;
 }
 // 余った数（stackOf より多い枠）を、空いた枠へ分ける（消さない。空きがなければそのまま持つ）
@@ -816,7 +827,15 @@ export function applyOp(config, L, op, store = null) {
     if (!T) return fail('ない交換');
     if (!Number.isInteger(times) || times < 1 || times > 10) return fail('形がちがう');
     if (T.need) { const have = L.badges && Number.isInteger(L.badges[T.need.badge]) ? L.badges[T.need.badge] : -1; if (have < T.need.tier) return fail('まだ交換できない'); }
-    for (const [g, n] of Object.entries(T.give || {})) if (!takeGroup(config, inv, g, n * times)) return fail(`${WS_GROUPS[g] || nm(g)}が足りない`);
+    // pick：「どれでも」で何を出すか（{ 物: 数 }。なければ多い物から）
+    let pick = null;
+    if (op.pick != null) {
+      const groups = Object.keys(T.give || {}).filter((g) => g.startsWith('@'));
+      const e = op.pick && typeof op.pick === 'object' && !Array.isArray(op.pick) ? Object.entries(op.pick) : null;
+      if (!e || !e.length || e.length > 30 || e.some(([k, m]) => !Number.isInteger(m) || m < 1 || m > 999 || !groups.some((g) => inGroup(config, g, k)))) return fail('形がちがう');
+      pick = op.pick;
+    }
+    for (const [g, n] of Object.entries(T.give || {})) if (!takeGroup(config, inv, g, n * times, pick)) return fail(pick && g.startsWith('@') ? `えらんだ${WS_GROUPS[g] || nm(g)}が合わない` : `${WS_GROUPS[g] || nm(g)}が足りない`);
     for (const [it, n] of Object.entries(T.get || {})) {
       if (wsTool(it)) { const dur = ((((config && config.crafting) || {}).tiers || {})[wsTool(it).tier] || {}).durability || 30; for (let k = 0; k < n * times; k++) { const j = inv.findIndex((s, i) => !s && i < slots); if (j < 0) return fail('持ち物がいっぱい'); inv[j] = { item: it, dur, max: dur }; } }
       else if (addTo(inv, slots, it, n * times, config) > 0) return fail('持ち物がいっぱい');
@@ -1103,7 +1122,11 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     const t = body.t;
     if (t === 'send') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) };
     else if (t === 'craft') op = { t, recipe: String(body.recipe || '').slice(0, 40) };
-    else if (t === 'trade') op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };
+    else if (t === 'trade') {
+      op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };
+      // 「どれでも」で出す物（{ 物: 数 }）。正しいかは applyOp が確かめる
+      if (body.pick && typeof body.pick === 'object' && !Array.isArray(body.pick)) op.pick = Object.fromEntries(Object.entries(body.pick).slice(0, 30).map(([k, m]) => [String(k).slice(0, 40), m]));
+    }
     else if (GEAR_OPS.includes(t)) { // 防具とストーン：穴の数・新しいモッドはここで決める（画面が送った物は使わない）
       const s40 = (x) => String(x == null ? '' : x).slice(0, 40);
       if (t === 'armor') op = { t, part: s40(body.part), mat: s40(body.mat), holes: rollHoles(cfg, wsRnd(env)), aid: rid() };
