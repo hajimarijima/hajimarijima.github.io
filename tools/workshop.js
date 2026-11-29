@@ -44,6 +44,7 @@ function stepWorkshop(S, { day, date, play = null, hist = () => {}, now = Date.n
       }
       if (Array.isArray(op.stones) && op.stones.length) diary(k, `${op.src === 'fish' ? '釣りで' : op.src === 'treasure' ? '宝探しで' : ''}ストーンを見つけた。`);
       if (op.src === 'treasure' && op.items.length && op.items[0][0] !== 'treasure_box') diary(k, `宝探しで宝箱を掘り出して開けたら、${nm(op.items[0][0])}が出てきた。`); // 掘った場で開ける（中身だけが届く）
+      if (op.src === 'cave' && op.items.length) diary(k, `洞窟を探索して、${op.items.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n}` : ''}`).join('・')}を持ち帰った。`); // 遊ぶの探索（受け口の /play/explore）
       // 島ではじめての物（称号「はじめてのダイヤ」などの firstItem）：町の歴史に「見つけた」を書く（チェストに入った時も。tools/titles.js がこれで称号をおくる）
       for (const [it] of op.items) if (firstItems.has(it) && !(S.history || []).some((h) => h.type === 'find' && h.item === it)) hist('find', `${who}さんが${op.src === 'treasure' ? '宝探しで' : ''}島ではじめての${nm(it)}を手に入れた！`, { who: [k], item: it });
       if (Object.keys(r.toStore || {}).length) diary(k, `持ち物がいっぱいだったので、${Object.keys(r.toStore).map(nm).join('・')}は島のチェストに入れた。`);

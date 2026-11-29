@@ -13,7 +13,8 @@ import { makeStore } from './store.js';
 import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
 import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
-import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook } from '../workshop.js';
+import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen } from '../workshop.js';
+import { makeCave } from './cave.js';
 
 nav('play.html');
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,11 @@ async function main() {
   const items = config.items || {};
   const guest = !W.villager;
   const life = await load('life').catch(() => ({}));
+  // 洞窟（3 つ目の島の山）：毎日の更新が state.cave に開いた日を書くまで「探索」は出さない。見本だけ ?cave=1 で開いた形を見られる
+  const stateJ = await load('state').catch(() => ({}));
+  const caveDemo = W.mode === 'demo' && new URLSearchParams(location.search).get('cave') === '1';
+  const cave = caveDemo ? { open: 1, floor: 2, prog: 40, need: 160 } : (stateJ && stateJ.cave) || null;
+  const caveOn = caveIsOpen(cave);
   const v = W.villager || { key: 'sample', display: '見本の村人', skin: 7 };
   const L = (life && life[v.key]) || {};
   const store = makeStore(W, L), P = store.P;
@@ -488,11 +494,11 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag';
-    stage.hidden = isBag; info.hidden = isBag; bagEl.hidden = !isBag;
-    if (isBag) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); bag.refresh(); }
+    const isBag = k === 'bag', isCave = k === 'cave', panel = isBag || isCave; // 探索も 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave;
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else toChores();
-    if (!isBag) renderInfo();
+    if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
   }
   tabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -545,8 +551,14 @@ async function main() {
   const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
   window.PLAY.bag = bag; // 確かめ用
   if (!guest) store.shop().then(gearSpeed).catch(() => {});
+  // 探索のタブ（洞窟が開いた時だけ。5 つになるので、せまい画面では絵をはずして 1 行に収める）
+  const caveEl = $('cave'), caveUi = makeCave({ root: caveEl, store, config, cave, guest, mode: W.mode });
+  window.PLAY.cave = caveUi; // 確かめ用
+  const caveTab = tabs.find((b) => b.dataset.tab === 'cave');
+  if (caveTab) caveTab.hidden = !caveOn;
+  document.querySelector('.ptabs').classList.toggle('five', caveOn);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag'].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 

@@ -1724,6 +1724,20 @@ function stepDay(S) {
       }
     }
   }
+  // ---- 8.3 洞窟（config.cave・tools/cave.js）：村人が unlockVillagers 人になった日に 3 つ目の島の山に入口ができ、石掘りの何人かが中で鉱石を掘る ----
+  if (ISL && config.cave) {
+    const caveGive = (c, items) => {
+      const chest = {};
+      for (const [it, n] of items) {
+        if (!n) continue;
+        if (OM.modeOf(c.v) === 'keep' && ORE_ITEMS.has(it)) { c.L.ores = c.L.ores || {}; c.L.ores[it] = (c.L.ores[it] || 0) + n; } else chest[it] = (chest[it] || 0) + n;
+      }
+      if (Object.keys(chest).length) deposit(chest);
+    };
+    const caveDiary = (k, t) => { const L = life[k], d = L && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += t; };
+    const cv = require('./cave').stepCave(S, { day, date, active, ctxs, give: caveGive, hist, first, play: S.play, hashStr, diary: caveDiary, xp: IC.xp.carry || 0 });
+    if (cv && cv.open) today.cave = { floor: cv.floor, ...(cv.today || {}) };
+  }
   syncRes();
 
   // ---- 8.5 コメントで参加した人にも少し経験値 ----

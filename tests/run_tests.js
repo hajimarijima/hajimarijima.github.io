@@ -4060,6 +4060,7 @@ require('./home_tests.js')({ t, at, ROOT });
 // ---------- 誰かの家に遊びに行く（tests/visit_tests.js） ----------
 require('./visit_tests.js')({ t, at, ROOT });
 require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属探知機）
+require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
 require('./cardinfo_tests.js')({ t, at, ROOT }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
 

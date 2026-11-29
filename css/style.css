@@ -1251,3 +1251,47 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .playtime .pttable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .playtime .pttable th, .playtime .pttable td { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
 .playtime .pttable td:nth-child(n+3) { text-align: right; }
+
+/* 遊ぶの「探索」（洞窟。js/play/cave.js）。タブが 5 つになる時は、せまい画面で絵をはずして 1 行に収める */
+.playpage .ptabs.five { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 600px) { .playpage .ptabs.five .ptab svg { display: none; } .playpage .ptabs.five .ptab { font-size: 12px; } }
+.pcave[hidden] { display: none; }
+.pcave { margin-top: 4px; }
+.pcave h2 { display: flex; align-items: center; gap: 6px; }
+.pcave .cv-lead, .pcave .cv-q, .pcave .cv-step { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-prog { display: grid; gap: 4px; margin: 6px 0 10px; }
+.cv-prog .cb-t { white-space: nowrap; font-size: 13px; }
+.cv-prog .cb-bar { display: block; height: 10px; border-radius: 6px; background: #e6e0d4; overflow: hidden; }
+.cv-prog .cb-bar i { display: block; height: 100%; background: linear-gradient(#8fd06a, #4fa23a); }
+.cv-floors { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.cv-f { min-height: 40px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; padding: 0 4px; }
+.cv-f.on { background: #4b4640; border-color: #4b4640; color: #fff; box-shadow: 0 3px 0 #2a2622; }
+.cv-way { display: grid; gap: 8px; }
+.cv-scene svg { display: block; border-radius: 12px; }
+.cv-q { margin: 0; font-weight: 800; text-align: center; }
+.cv-trail { margin: 0; display: flex; gap: 4px; justify-content: center; flex-wrap: nowrap; white-space: nowrap; font-size: 13px; min-height: 24px; overflow: hidden; }
+.cv-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.cv-paths .btn { white-space: nowrap; justify-content: center; min-width: 0; padding-left: 4px; padding-right: 4px; }
+.cv-note { font-size: 12px; }
+.cv-ev, .cv-end, .cv-done { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 6px 0; }
+.cv-ev h3, .cv-end h3 { margin: 0; white-space: nowrap; }
+.cv-ic { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 16px; background: #4b4640; color: #ffd27a; box-shadow: inset 0 -4px 0 #2a2622, 0 3px 0 rgba(0,0,0,.15); }
+.cv-foe .cv-ic { color: #ff8f7a; }
+.cv-fish .cv-ic { color: #8fd4ff; }
+.cv-step { margin: 0; font-size: 13px; color: var(--muted, #776); }
+.cv-hint { margin: 0; white-space: nowrap; font-size: 13px; }
+.cv-lake { width: 100%; max-width: 360px; height: auto; border-radius: 14px; touch-action: manipulation; cursor: crosshair; box-shadow: inset 0 0 0 3px #2a2622; }
+.cv-ev .pcatch, .cv-end .pcatch, .cv-done .pcatch { justify-content: center; }
+
+/* 洞窟の中（cave.html・js/cave3d.js） */
+.cv3d { position: relative; height: 62svh; min-height: 340px; border-radius: 18px; overflow: hidden; background: #07080a; }
+.cv3d canvas { display: block; width: 100%; height: 100%; }
+.cvcap { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; padding: 6px 16px; border-radius: 14px; background: rgba(255,255,255,.93); color: #5a3a10; font-weight: 800; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.cvcap:empty { display: none; }
+.cvload, .cvshut { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #e8e2d6; font-weight: 700; white-space: nowrap; }
+.cvbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.cvbtns[hidden] { display: none; }
+.cvbtns .btn { white-space: nowrap; justify-content: center; min-width: 0; padding-left: 4px; padding-right: 4px; }
+.cvbtns .btn.on { background: #4b4640; color: #fff; border-color: #4b4640; }
+@media (max-width: 600px) { .cvcap { font-size: 13px; padding: 4px 10px; } .cvbtns .btn { font-size: 13px; } }
+.pcave .cv-in { margin-top: 8px; }

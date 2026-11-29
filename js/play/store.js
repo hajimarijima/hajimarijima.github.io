@@ -4,7 +4,7 @@
 // 見本（?demo-me=1）と、つながっていない時は、その場だけ（何も保存しない・どこにも送らない）。
 import { playCfg, jstDate, emptyDay, demoChoreTotal } from './rules.js';
 import { api } from '../mine.js';
-import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg } from '../workshop.js';
+import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg } from '../workshop.js';
 
 export function makeStore(W, L = {}) {
   const config = (W && W.config) || {};
@@ -67,6 +67,14 @@ function memStore(config, P, mode, L) {
       day.treasure = true; return { first: true, finder: key };
     },
     async catches() { return fish.slice(); },
+    // 洞窟の探索（見本はこの端末の中だけで決める。本番は受け口の /play/explore が決める）
+    async explore(floor, path) {
+      if (day.explore && day.explore.n >= caveCfg(config).perDay) throw new Error('きょうの探索はおしまいです');
+      const run = caveRun(config, floor, path, Math.random);
+      day.explore = { n: ((day.explore && day.explore.n) || 0) + 1, f: floor, lost: run.lost, items: run.items };
+      for (const g of run.items) gains.push(g.slice());
+      return run;
+    },
     // 工房（見本はこの端末の中だけで決める。本番は受け口が決める）
     async shop() { return view(); },
     async shopDo(op) { return push(op); },
@@ -99,6 +107,7 @@ function liveStore(config, P0, me) {
     async choreTotal() { return total; },
     async claimTreasure() { const j = await api(config, '/play/treasure', {}); day = { ...day, ...j.day }; st.last = { got: j.got || null, tier: j.tier || null, legend: j.legend || null, stone: j.stone || null }; return { first: !!j.first, finder: j.treasure && j.treasure.villager }; },
     async catches() { return catches.slice(); },
+    async explore(floor, path) { const j = await api(config, '/play/explore', { floor, path }); day = { ...day, explore: j.explore }; return j.run; },
     async shop() { return api(config, '/shop/state'); },
     async shopDo(op) { return shopCall('/shop/do', op); },
     async openBox() { return shopCall('/box/open', {}); },

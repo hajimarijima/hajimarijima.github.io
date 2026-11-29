@@ -906,6 +906,7 @@
     "iron_mail": { "stack": 8, "name": "鉄の服", "armor": "body" },
     "iron_boots": { "stack": 8, "name": "鉄のくつ", "armor": "feet" },
     "treasure_box": { "name": "宝箱", "stack": 8, "rarity": "rare", "note": "開けると、何かが 1 つ出てくる（遊ぶ → 持ち物 → 宝箱）" },
+    "treasure_map": { "name": "宝の地図", "stack": 8, "rarity": "rare", "note": "洞窟の宝箱からまれに出る。遠い島の宝探しに使う（まだ使えない）" },
     "golden_fish": { "name": "黄金の魚", "stack": 8, "rarity": "legend" },
     "old_crown": { "name": "古い王冠", "stack": 8, "rarity": "legend" },
     "star_shard": { "name": "星のかけら", "stack": 8, "rarity": "legend" },
@@ -2393,6 +2394,36 @@
       "takara": { "followers": 470, "minDay": 16, "cost": {"wood": 270, "stone": 180}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
       "yuuhi": { "followers": 570, "minDay": 18, "cost": {"wood": 290, "stone": 190}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
       "hoshi": { "followers": 680, "minDay": 20, "cost": {"wood": 320, "stone": 210}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 }
+    }
+  },
+  "cave": {
+    "note": "洞窟と探索（決まりは js/workshop.js の「洞窟と探索」、毎日の更新は tools/cave.js、遊ぶは受け口の /play/explore）。3 つ目の島（isle：海の向こうの大きな島 far）の山の斜面に自然にできた洞窟。村人が unlockVillagers 人になった日の朝の更新で開き、それまでは遊ぶの「探索」も出さない。floors：地下 1 階からの階。ores は階ごとの鉱石の出やすさ（鉄は細い鉱脈で 1〜2 個・金とダイヤはまれに 1 個。かたまりでは出ない）。need：その階からみんなの探索度がいくつで次の階が開くか。mine：石掘りの村人のうち workShare（max 人まで）が毎日洞窟でも perMiner 回掘る（鉱石の持ち方の設定どおり、自分で持つ人は自分の鉱石袋へ、ほかはチェストへ）。progress：探索度は 1 日に 洞窟で掘った人 × perMiner ＋ 遊ぶで探索した人 × perExplorer 進む（受け口では足さず、毎日の更新がその日の記録の数から数える）。explore：遊ぶの探索。1 日 perDay 回・道を steps 回選ぶ。paths は道ごとの出来事の重み（ore 鉱石・fish 洞窟の魚（fish のある階＝地底湖だけ）・chest 宝箱・foe 魔物・none 何もない。down は 1 つ下の階の鉱石）。chest は [物, 数, 重み]。mapP：宝箱から宝の地図が出る見こみ。foes：[種類, 名前, 重み]。winP：階ごとの魔物に勝つ見こみ（役職ができるまでは運だけ）。負けるとそこで帰り、取った物は半分",
+    "enabled": true,
+    "unlockVillagers": 200,
+    "isle": "far",
+    "perDay": 1,
+    "steps": 3,
+    "floors": [
+      { "name": "広間", "need": 100, "ores": [["coal", 60], ["iron", 26], ["gold", 2]] },
+      { "name": "地底湖", "need": 160, "fish": true, "ores": [["coal", 50], ["iron", 30], ["gold", 3]] },
+      { "name": "鉱脈", "need": 230, "ores": [["coal", 36], ["iron", 36], ["gold", 4], ["diamond", 1]] },
+      { "name": "溶岩だまり", "need": 320, "ores": [["coal", 26], ["iron", 34], ["gold", 5], ["diamond", 2]] },
+      { "name": "奥の宝の部屋", "ores": [["coal", 20], ["iron", 30], ["gold", 6], ["diamond", 3]] }
+    ],
+    "mine": { "workShare": 0.25, "max": 12, "perMiner": 2 },
+    "progress": { "perMiner": 2, "perExplorer": 3 },
+    "explore": {
+      "paths": {
+        "left": { "w": { "ore": 5, "fish": 3, "chest": 1, "foe": 2, "none": 2 } },
+        "straight": { "w": { "ore": 3, "fish": 3, "chest": 3, "foe": 2, "none": 2 } },
+        "down": { "w": { "ore": 5, "fish": 2, "chest": 2, "foe": 4, "none": 1 }, "deep": 1 }
+      },
+      "fish": [["fish_hoshi", 40], ["fish_hotaru", 35], ["fish_tsuki", 25]],
+      "chest": [["coal", 3, 30], ["iron", 2, 26], ["string", 3, 18], ["bone", 3, 18], ["gold", 1, 6], ["treasure_box", 1, 10]],
+      "mapP": 0.05,
+      "foes": [["bat", "コウモリ", 3], ["slime", "スライム", 2]],
+      "winP": [0.82, 0.76, 0.7, 0.62, 0.55],
+      "drops": { "bat": [["string", 1]], "slime": [["string", 2]] }
     }
   },
   "terrain": {

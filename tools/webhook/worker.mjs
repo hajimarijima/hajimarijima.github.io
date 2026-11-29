@@ -460,7 +460,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
   if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
   if (path === '/me' && request.method === 'GET') {
     const staff = await readJ(kv, 'staff:' + v, null); // 管理者用の村人だけ：自分の村人の行・暮らし（公開のファイルにはいない）
-    return res({ ...(staff ? { staff } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [] }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
+    return res({ ...(staff ? { staff } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [], ...(day.explore ? { explore: day.explore } : {}) }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }
   // プレイ時間（覚醒など、のちの役職で使う）。ランキングは出さない
   //   POST /play/ping  … { min: 1〜30 }。サイトを開いて画面が表に出ていた分を、画面が 15〜30 分ためてから送る。前の ping からの時間より多くは数えない
@@ -554,7 +554,26 @@ export async function playApi(request, env, nowMs = Date.now()) {
     }
     return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone });
   }
+  if (path === '/play/explore') return exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res });
   return res({ error: 'not found' }, 404);
+}
+// ---------- 5.5) 洞窟の探索（play.html の「探索」。決まりは「工房の決まり」の中の「洞窟と探索」＝ js/workshop.js の写し） ----------
+//   POST /play/explore … { floor: 階, path: ['left' | 'straight' | 'down' を steps 個] }。洞窟が開いているか・開いている階は data/state.json の cave（毎日の更新が書く）
+//   1 日 cave.perDay 回（今は 1 回）。選んだ道はまとめて受け取り、ここで結果を決める（同じ日・同じ村人・同じ階・同じ道なら同じ結果。画面は見せるだけ）
+//   KV の書き込みは 2 回：その日の記録（pd の explore）と持ち物（wk の gain、src: 'cave'）。みんなの探索度は毎日の更新が pd の数から数える（ここでは書かない）
+async function exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res }) {
+  const CV = caveCfg(cfg), st = (await siteFile(env, 'state', nowMs)) || {}, cave = st.cave || null;
+  const floor = Number(body.floor), path = body.path;
+  const bad = caveAskOk(cfg, cave, floor, path);
+  if (bad) return res({ error: bad, cave: { open: caveIsOpen(cave), floor: caveDeepest(cfg, cave) } }, bad === 'closed' ? 403 : 400);
+  const done = (day.explore && day.explore.n) || 0;
+  if (done >= CV.perDay) return res({ error: 'limit', explore: day.explore }, 429);
+  const seed = await sha256Hex([env.DM_QUEUE_TOKEN || '', 'cave', date, v, done, floor, path.join(',')].join('|'));
+  const run = caveRun(cfg, floor, path, typeof env._rnd === 'function' ? env._rnd : caveRng(seed));
+  day.explore = { n: done + 1, f: floor, lost: run.lost, items: run.items };
+  await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
+  if (run.items.length) await wsGain(kv, date, v, run.items, 'cave', nowMs);
+  return res({ run, explore: day.explore, left: Math.max(0, CV.perDay - day.explore.n) });
 }
 
 // ---------- 6) 手紙と家の飾り（mail.html・home.html。決まりは js/letters.js・js/decor.js と同じ。毎日の更新の側は tools/mail.js・tools/decor.js） ----------
@@ -1094,6 +1113,90 @@ function applyGear(config, inv, gear, op, L) {
   return fail('形がちがう');
 }
 export const GEAR_OPS = ['armor', 'wear', 'scrap', 'socket', 'unsocket', 'crush', 'reroll'];
+
+// ---------- 洞窟と探索（config.cave。3 つ目の島＝海の向こうの大きな島 far の山の洞窟） ----------
+// 村人が unlockVillagers 人になった日の毎朝の更新で開く（tools/cave.js が state.cave に { open: 開いた日, floor: 開いている一番深い階, prog } を書く）。
+// 階は floors の順（地下 1 階 広間 → 2 階 地底湖 → 3 階 鉱脈 → 4 階 溶岩だまり → 5 階 奥の宝の部屋）。みんなの探索度（prog）が need に届くと次の階が開く。
+// 自動の採掘：石掘りの何人か（mine.workShare）が洞窟で鉱石を掘る（caveMine）。鉱石はかたまりで出ない：鉄は細い鉱脈で 1〜2 個、金とダイヤはまれに 1 個。
+// 遊ぶの探索：1 日 perDay 回。開いている階を 1 つ選び、道を steps 回選ぶ（左の道・まっすぐ・下へ）。道ごとに出来事が 1 つ（鉱石・洞窟の魚（地底湖だけ）・宝箱・魔物・何もない）。
+//   魔物は今は運だけ（explore.winP）。負けたらそこで帰り、取った物は半分（切り捨て）持ち帰る。宝箱からはまれに宝の地図。
+//   選んだ 3 つの道はまとめて受け口へ送り、受け口が caveRun で決める（画面は結果を見せるだけ）。KV の書き込みは 1 回の探索で 2 回（その日の記録・持ち物）
+export const CAVE_PATHS = ['left', 'straight', 'down'];
+export const CAVE_PATH_NAME = { left: '左の道', straight: 'まっすぐ', down: '下へ' };
+export const CAVE_DEF = {
+  enabled: true, unlockVillagers: 200, isle: 'far', perDay: 1, steps: 3,
+  floors: [{ name: '広間', need: 100, ores: [['coal', 60], ['iron', 26], ['gold', 2]] }],
+  mine: { workShare: 0.25, max: 12, perMiner: 2 },
+  progress: { perMiner: 2, perExplorer: 3 },
+  explore: {
+    paths: { left: { w: { ore: 5, fish: 3, chest: 1, foe: 2, none: 2 } }, straight: { w: { ore: 3, fish: 3, chest: 3, foe: 2, none: 2 } }, down: { w: { ore: 5, fish: 2, chest: 2, foe: 4, none: 1 }, deep: 1 } },
+    fish: [['fish_hoshi', 40], ['fish_hotaru', 35], ['fish_tsuki', 25]],
+    chest: [['coal', 3, 30], ['iron', 2, 26], ['string', 3, 18], ['bone', 3, 18], ['gold', 1, 6], ['treasure_box', 1, 10]],
+    mapP: 0.05,
+    foes: [['bat', 'コウモリ', 3], ['slime', 'スライム', 2]],
+    winP: [0.82, 0.76, 0.7, 0.62, 0.55],
+    drops: { bat: [['string', 1]], slime: [['string', 2]] },
+  },
+};
+export function caveCfg(config) {
+  const c = (config && config.cave) || {}, D = CAVE_DEF;
+  return { ...D, ...c, floors: Array.isArray(c.floors) && c.floors.length ? c.floors : D.floors, mine: { ...D.mine, ...(c.mine || {}) }, progress: { ...D.progress, ...(c.progress || {}) }, explore: { ...D.explore, ...(c.explore || {}), paths: { ...D.explore.paths, ...((c.explore && c.explore.paths) || {}) } } };
+}
+export const caveFloorDef = (config, n) => { const F = caveCfg(config).floors; return F[Math.max(0, Math.min(F.length - 1, (n | 0) - 1))]; };
+export const caveFloorName = (config, n) => `地下${n}階（${caveFloorDef(config, n).name}）`;
+export const caveIsOpen = (cave) => !!(cave && cave.open > 0);
+export const caveDeepest = (config, cave) => (caveIsOpen(cave) ? Math.max(1, Math.min(caveCfg(config).floors.length, cave.floor | 0 || 1)) : 0);
+// 同じ文字から同じ乱数（受け口は秘密の合言葉と日付・村人を混ぜて作る。画面の見本は Math.random）
+export function caveRng(s) {
+  let h = 2166136261 >>> 0; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// 1 回掘った時の鉱石。deep：下への道（少し深い所の鉱石。階の表の 1 つ下を使う）
+export const CAVE_ORE_N = { coal: [1, 3], iron: [1, 2], gold: [1, 1], diamond: [1, 1] };
+export function caveMine(config, floor, rnd, deep = 0) {
+  const F = caveFloorDef(config, Math.min(caveCfg(config).floors.length, floor + (deep ? 1 : 0)));
+  const k = pickW(F.ores.map(([it, w]) => [it, 1, w]), rnd)[0], [a, b] = CAVE_ORE_N[k] || [1, 1];
+  return [k, a + Math.min(b - a, Math.floor(rnd() * (b - a + 1)))];
+}
+export function caveStep(config, floor, choice, rnd) {
+  const CV = caveCfg(config), E = CV.explore, F = caveFloorDef(config, floor), P = E.paths[choice] || E.paths.straight;
+  const w = Object.entries(P.w || {}).filter(([k, x]) => x > 0 && (k !== 'fish' || F.fish));
+  const kind = pickW(w.map(([k, x]) => [k, 1, x]), rnd)[0];
+  if (kind === 'ore') return { kind, items: [caveMine(config, floor, rnd, P.deep)] };
+  if (kind === 'fish') {
+    const it = pickW(E.fish.map(([k, x]) => [k, 1, x]), rnd)[0], sz = ((config && config.fishing && config.fishing.sizes) || {})[it] || { min: 10, max: 30 };
+    return { kind, items: [[it, 1]], cm: sz.min + Math.min(sz.max - sz.min, Math.floor(rnd() * (sz.max - sz.min + 1))) };
+  }
+  if (kind === 'chest') { const g = pickW(E.chest, rnd), items = [[g[0], g[1]]]; if (rnd() < E.mapP) items.push(['treasure_map', 1]); return { kind, items }; }
+  if (kind === 'foe') {
+    const f = pickW(E.foes.map(([k, nm, x]) => [k, nm, x]), rnd), p = E.winP[Math.min(E.winP.length - 1, floor - 1)] ?? 0.7, win = rnd() < p;
+    return { kind, foe: f[0], foeName: f[1], win, items: win ? (E.drops[f[0]] || []).map((x) => [x[0], x[1]]) : [] };
+  }
+  return { kind: 'none', items: [] };
+}
+// 探索 1 回：道を順に進む。魔物に負けたらそこで帰り、それまでの物は半分（切り捨て）
+export function caveRun(config, floor, path, rnd) {
+  const steps = [];
+  let lost = false;
+  for (const ch of path.slice(0, caveCfg(config).steps)) {
+    const s = { path: ch, ...caveStep(config, floor, ch, rnd) };
+    steps.push(s);
+    if (s.kind === 'foe' && !s.win) { lost = true; break; }
+  }
+  const sum = {};
+  for (const s of steps) for (const [it, n] of s.items) sum[it] = (sum[it] || 0) + n;
+  const items = Object.entries(sum).map(([it, n]) => [it, lost ? Math.floor(n / 2) : n]).filter(([, n]) => n > 0);
+  return { floor, steps, items, lost };
+}
+// 送られた探索の形が正しいか（階は開いている階まで・道は steps 個）
+export function caveAskOk(config, cave, floor, path) {
+  const CV = caveCfg(config);
+  if (CV.enabled === false || !caveIsOpen(cave)) return 'closed';
+  if (!Number.isInteger(floor) || floor < 1 || floor > caveDeepest(config, cave)) return 'bad floor';
+  if (!Array.isArray(path) || path.length !== CV.steps || !path.every((p) => CAVE_PATHS.includes(p))) return 'bad path';
+  return null;
+}
 // ==== 工房の決まり：ここまで ====
 
 // ---------- 8) 工房（play.html の「持ち物」。決まりは上の「工房の決まり」＝ js/workshop.js の写し。毎日の更新の側は tools/workshop.js） ----------

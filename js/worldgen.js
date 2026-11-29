@@ -3,7 +3,7 @@
 //   - 地域：気温と湿り気で 森・草原・砂浜・雪山
 //   - 高さ 0〜127 ブロック。海面は 62
 //   - 洞窟：3D ノイズでくり抜く。cheese（大きな空洞）と spaghetti（細長いトンネル）。深い所の地底湖と溶岩だまり
-//   - 鉱石：深さで出し分け（石炭は浅く、鉄は中ほど、金とダイヤは深く）。かたまり（鉱脈）で出す
+//   - 鉱石：深さで出し分け（石炭は浅く、鉄は中ほど、金とダイヤは深く）。かたまりにしない：石炭と鉄は細い鉱脈、金とダイヤはまれに 1 マスずつ
 //   - 同じシードなら、いつ・どの順で作っても同じ形
 //   - メッシュ：16×16×128 のチャンクを、グリーディメッシュ（同じ色の面をまとめる）にする。見えない面は作らない。遠くは粗く（LOD）
 // このファイルを Worker として読むと、{ seed, cx, cz, lod, edits } を受けてメッシュを返す
@@ -177,16 +177,25 @@ export function createWorldGen(seed = 'town') {
           vol[idx(x, y, z)] = id;
         }
       }
-      // 鉱石：チャンクごとの種で、深さに合った所へ鉱脈（3〜8 個のかたまり）を置く。石の中だけ。チャンクの中（pad の外）だけに置く
+      // 鉱石：チャンクごとの種で、深さに合った所へ置く。石の中だけ。チャンクの中（pad の外）だけに置く。
+      //   かたまりにしない：石炭と鉄は 1 本の細い鉱脈（決まった向きへ 1 マスずつ・ときどき斜めにずれる）。金とダイヤはまれ（チャンクに 1〜2 個ずつ、1 マスだけ）
       const R = rng(hash32(S + ':' + cx + ',' + cz));
-      const ORES = [[B.COAL, 24, 30, 120, 7], [B.IRON, 18, 8, 64, 6], [B.GOLD, 6, 4, 32, 5], [B.DIAMOND, 4, 2, 16, 4]];
-      for (const [ore, n, y0, y1, size] of ORES) for (let k = 0; k < n; k++) {
+      const put = (x, y, z, ore) => { if (x >= pad && x < pad + CH && z >= pad && z < pad + CH && y > 0 && y < HGT) { const i = idx(x, y, z); if (vol[i] === B.STONE || vol[i] === B.DEEP) vol[i] = ore; } };
+      const DIRS = [[1, 0, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1], [1, 0, 1], [1, -1, 0], [0, -1, 1]];
+      // [鉱石, 鉱脈の数, 深さの下, 上, 長さの下, 上]
+      const VEINS = [[B.COAL, 10, 30, 120, 2, 4], [B.IRON, 7, 8, 64, 3, 5]];
+      for (const [ore, n, y0, y1, l0, l1] of VEINS) for (let k = 0; k < n; k++) {
         let x = pad + Math.floor(R() * CH), y = y0 + Math.floor(R() * (y1 - y0)), z = pad + Math.floor(R() * CH);
-        const m = 3 + Math.floor(R() * size);
-        for (let j = 0; j < m; j++) {
-          if (x >= pad && x < pad + CH && z >= pad && z < pad + CH && y > 0 && y < HGT) { const i = idx(x, y, z); if (vol[i] === B.STONE || vol[i] === B.DEEP) vol[i] = ore; }
-          const r = R(); if (r < 0.33) x += R() < 0.5 ? 1 : -1; else if (r < 0.66) z += R() < 0.5 ? 1 : -1; else y += R() < 0.5 ? 1 : -1;
+        const [dx, dy, dz] = DIRS[Math.floor(R() * DIRS.length)], len = l0 + Math.floor(R() * (l1 - l0 + 1));
+        for (let j = 0; j < len; j++) {
+          put(x, y, z, ore);
+          x += dx; y += dy; z += dz;
+          if (R() < 0.25) { if (dx) z += R() < 0.5 ? 1 : -1; else x += R() < 0.5 ? 1 : -1; } // 少しだけ横にずれる（まっすぐすぎないように）
         }
+      }
+      for (const [ore, y0, y1] of [[B.GOLD, 4, 32], [B.DIAMOND, 2, 16]]) {
+        const n = 1 + (R() < 0.5 ? 1 : 0);
+        for (let k = 0; k < n; k++) put(pad + Math.floor(R() * CH), y0 + Math.floor(R() * (y1 - y0)), pad + Math.floor(R() * CH), ore);
       }
       // 木：森は多く、草原は少し。幹と葉がチャンクの中に収まる所だけ
       for (let z = pad + 2; z < pad + CH - 2; z++) for (let x = pad + 2; x < pad + CH - 2; x++) {

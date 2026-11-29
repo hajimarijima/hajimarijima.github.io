@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洞窟 | はじまり島</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<main class="wrap cavepage" id="main">
+  <div class="playhead"><h1>洞窟</h1></div>
+  <div class="cv3d" id="cv3d">
+    <p class="cvcap" id="cvcap"></p>
+    <p class="cvload" id="cvload">洞窟を作っています…</p>
+  </div>
+  <div class="cvbtns" id="cvbtns">
+    <button type="button" class="btn sub" data-at="mouth">入口</button>
+    <button type="button" class="btn sub" data-at="mine">掘る所</button>
+    <button type="button" class="btn sub" data-at="lake">地底湖</button>
+    <button type="button" class="btn sub" id="cvpause">止める</button>
+  </div>
+  <section class="card"><p class="muted" id="cvinfo">海の向こうの大きな島の、山の斜面に自然にできた洞窟です。</p><p><a class="btn" href="play.html?tab=cave">遊ぶで探索する</a></p></section>
+</main>
+<script type="module">
+// 洞窟が開くまで（村人が 200 人になる朝まで）は 3D を作らない。見本は ?demo=1
+import { nav, load, showError } from './js/common.js';
+import { caveIsOpen, caveFloorName, caveDeepest } from './js/workshop.js';
+nav('play.html');
+(async () => {
+  const [config, state] = await Promise.all([load('config'), load('state').catch(() => ({}))]);
+  const cave = state && state.cave, demo = new URLSearchParams(location.search).get('demo') === '1';
+  if (!caveIsOpen(cave) && !demo) {
+    document.getElementById('cv3d').innerHTML = `<p class="cvshut">村人が ${(config.cave && config.cave.unlockVillagers) || 200} 人になると開きます（いま ${(cave && cave.have) || '—'} 人）</p>`;
+    document.getElementById('cvbtns').hidden = true;
+    return;
+  }
+  if (caveIsOpen(cave)) document.getElementById('cvinfo').textContent = `海の向こうの大きな島の洞窟。${caveFloorName(config, caveDeepest(config, cave))}まで開いています。`;
+  await import('./js/cave3d.js');
+})().catch(showError);
+</script>
+</body>
+</html>

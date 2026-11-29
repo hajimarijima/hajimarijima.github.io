@@ -40,7 +40,9 @@ function clean(j) {
       if (!KEY.test(k) || !r) continue;
       out.days[d][k] = { fish: +r.fish || 0, chores: +r.chores || 0, treasure: !!r.treasure, catches: (Array.isArray(r.catches) ? r.catches : []).filter((c) => Array.isArray(c) && typeof c[0] === 'string').map(([it, cm]) => [it, +cm || 0]),
         // 工房（8)）：その日にもらった宝箱の数と激レア（抽選は受け口。持ち物に入れるのは tools/workshop.js）
-        box: Math.max(0, Math.min(20, r.box | 0)), legend: (Array.isArray(r.legend) ? r.legend : []).filter((x) => typeof x === 'string' && /^[a-z_]{2,30}$/.test(x)).slice(0, 20) };
+        box: Math.max(0, Math.min(20, r.box | 0)), legend: (Array.isArray(r.legend) ? r.legend : []).filter((x) => typeof x === 'string' && /^[a-z_]{2,30}$/.test(x)).slice(0, 20),
+        // 洞窟の探索（受け口の /play/explore）：探索した日だけ { f: 階 }。tools/cave.js が探索した人の数を数える
+        ...(r.explore && Number.isInteger(r.explore.f) && r.explore.f >= 1 && r.explore.f <= 9 ? { explore: { f: r.explore.f } } : {}) };
     }
   }
   for (const [d, c] of Object.entries((j && j.chores) || {})) if (DATE.test(d) && c) out.chores[d] = { wood: +c.wood || 0, stone: +c.stone || 0, berry: +c.berry || 0, water: +c.water || 0, total: +c.total || 0 };
@@ -77,7 +79,7 @@ function cleanShop(X) {
         if (x.t === 'reroll') { o.stone = s(x.stone); if (x.lock) o.lock = s(x.lock); o.mods = cleanMods(x.mods); }
         if (x.t === 'gain' && Array.isArray(x.stones)) o.stones = x.stones.slice(0, 4).map(cleanStoneOp).filter(Boolean);
         if (x.t === 'open' && x.stone) o.stone = cleanStoneOp(x.stone);
-        if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore'].includes(x.src) ? x.src : null;
+        if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore', 'cave'].includes(x.src) ? x.src : null;
         if (x.t === 'send' || x.t === 'gain') o.items = (Array.isArray(x.items) ? x.items : []).filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 12).map((e) => [e[0], e[1]]);
         if (x.t === 'craft') o.recipe = IT.test(String(x.recipe)) ? x.recipe : '';
         if (x.t === 'trade') {
