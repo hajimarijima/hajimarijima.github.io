@@ -426,12 +426,13 @@ const seaAt = (x, z) => (LAND ? !LAND(x, z) : z > 27);
 const roadMat = new THREE.MeshLambertMaterial({ color: 0xcbb48a });
 const yardMat = new THREE.MeshLambertMaterial({ color: 0xb8a57c });
 const segGeo = new THREE.BoxGeometry(1, 0.05, 1);
-export function makeRoads(buildings, plots, config) {
+export function makeRoads(buildings, plots, config, { skip = () => false } = {}) { // skip(b)：輪の道・小道を作らない建物（足もとの地面だけ）
   const g = new THREE.Group();
   const segs = []; // [x1, z1, x2, z2, width]
   const blocks = buildings.map((b) => ({ x: b.x, z: b.z, r: footprint(b, config) * 0.85 }));
   const blocked = (x, z) => blocks.some((o) => o.r > 0 && Math.hypot(x - o.x, z - o.z) < o.r);
-  const used = new Set(buildings.map(ringOf).filter((i) => i >= 0));
+  const ringOfB = (b) => (skip(b) ? -1 : ringOf(b));
+  const used = new Set(buildings.map(ringOfB).filter((i) => i >= 0));
   if (!used.size) return g;
   const outer = Math.max(...used);
   // 輪の道
@@ -462,7 +463,7 @@ export function makeRoads(buildings, plots, config) {
   }
   // 家の前の小道と、足もとの地面
   for (const b of buildings) {
-    const i = ringOf(b);
+    const i = ringOfB(b);
     const fr = footprint(b, config);
     if (fr <= 0 && b.plot === 'ring') continue;
     const yard = new THREE.Mesh(segGeo, yardMat);

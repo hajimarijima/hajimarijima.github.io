@@ -17,10 +17,10 @@ export const AISLE_U = TENT.depth / 2 - TENT.wall - 1.05;
 // 敷物（ベッドのない人の寝床）。ベッドと同じ大きさで、うすい
 export const MAT = { w: BED.w * 0.92, l: BED.l * 0.94, h: 0.12 };
 
-// config.json の tent（なければ 1 つに 4 人・3 つまで）
+// config.json の tent（なければ 1 つに 4 人・3 つまで）。on: false ならテントは張らない（テントは小屋に建てかえた。家のない人は たき火のそば）
 export function tentCfg(config) {
   const t = (config && config.tent) || {};
-  return { perTent: Math.max(1, Math.floor(t.perTent || 4)), maxTents: Math.max(1, Math.floor(t.maxTents || 3)) };
+  return { perTent: Math.max(1, Math.floor(t.perTent || 4)), maxTents: Math.max(1, Math.floor(t.maxTents || 3)), on: t.on !== false };
 }
 // テントの長さ（寝床の並ぶ向き）
 export const tentLen = (perTent) => perTent * TENT.slotW + TENT.pad * 2;
@@ -28,11 +28,11 @@ export const tentLen = (perTent) => perTent * TENT.slotW + TENT.pad * 2;
 // 家のない人をテントの寝床に割り当てる。ベッドを持っている人が先、あとは来た順（active の順）。
 //   戻り値 { tents: テントの数, slot: { key: { tent, i } }, outside: [テントに入れない人の key], perTent }
 export function tentPlan(active, life, config) {
-  const { perTent, maxTents } = tentCfg(config);
+  const { perTent, maxTents, on } = tentCfg(config);
   const L = (v) => (life && life[v.key]) || {};
   const homeless = (active || []).filter((v) => !L(v).home);
   const order = homeless.filter((v) => L(v).bed).concat(homeless.filter((v) => !L(v).bed));
-  const tents = Math.min(maxTents, Math.ceil(order.length / perTent));
+  const tents = on ? Math.min(maxTents, Math.ceil(order.length / perTent)) : 0;
   const slot = {}, outside = [];
   order.forEach((v, i) => { if (i < tents * perTent) slot[v.key] = { tent: Math.floor(i / perTent), i: i % perTent }; else outside.push(v.key); });
   return { tents, slot, outside, perTent };

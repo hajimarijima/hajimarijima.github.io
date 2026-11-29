@@ -10,7 +10,7 @@ import { kitLook } from './workshop.js'; // 持ち物で作った防具（かん
 const setTool = (ch, k) => { if (ch.userData.parts) setTool0(ch, k); };
 const setCarry = (ch, k) => { if (ch.userData.parts) setCarry0(ch, k); };
 const setShield = (ch, on) => { if (ch.userData.parts) setShield0(ch, on); };
-import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, setTownCenter } from './world3d.js';
+import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, setTownCenter, footprint } from './world3d.js';
 import { makeField, makePond, animatePond, makeBobber, makeAnimal, animateAnimal, animalPos, makeShark, animateShark } from './farm3d.js';
 import { bodyQuad, bodyOf, insidePen, clearOfPen, penSlot, outsidePen, penFencePoints, fleeHeading, fwd, faceOf, angDiff, toLocal, toWorld, quadsOverlap, quadDepth, sharkPos } from './animalmove.js'; // 動物が逃げる・柵の中・海のサメ
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
@@ -34,7 +34,7 @@ import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
-import { planOn, plazaOf, hallOf, zoneOf } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
+import { planOn, plazaOf, hallOf, zoneOf, homeRoads } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { seededRng, fightNight, roundsOf } from './combat.js';
 import { makeFloatText } from './floattext.js';
 import { closeOf, greetOf, moreLines } from './chat.js'; // 立ち話のあいさつと言葉
@@ -306,8 +306,17 @@ async function main() {
     const rim = new THREE.Mesh(new THREE.RingGeometry(PLZ.r - 0.5, PLZ.r, 48), mat(0x8d846f));
     rim.rotation.x = -Math.PI / 2; rim.position.set(PLZ.x, 0.045, PLZ.z); rim.receiveShadow = true; scene.add(rim);
   }
+  // 番号順の住む区（config.townPlan の order: 'clockwise'）：門の道・輪と輪のあいだの道・家から内側の道（js/townplan.js の homeRoads）
+  const HR = PLZ ? homeRoads(world, config, (b) => footprint(b, config)) : [];
+  const homeRoadIds = new Set(HR.filter((s) => s.kind === 'home').map((s) => s.id));
+  for (const s of HR) {
+    const L = Math.hypot(s.x2 - s.x1, s.z2 - s.z1) + (s.kind === 'home' ? 0 : s.w * 0.5);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(s.w, L), mat(0xc2b59a));
+    path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(s.x2 - s.x1, s.z2 - s.z1);
+    path.position.set((s.x1 + s.x2) / 2, 0.02, (s.z1 + s.z2) / 2); path.receiveShadow = true; scene.add(path);
+  }
   for (const b of world.buildings) {
-    if (b.type === 'plaza' || b.plot === 'coast' || b.plot === 'coast2' || b.plot === 'coast3' || !onMain(b)) continue; // ほかの島の建物には、まん中からの道を引かない（海の上になる）
+    if (b.type === 'plaza' || b.plot === 'coast' || b.plot === 'coast2' || b.plot === 'coast3' || !onMain(b) || homeRoadIds.has(b.id)) continue; // ほかの島の建物には、まん中からの道を引かない（海の上になる）
     const to = PLZ && zoneOf(config, b.type) === 'home' ? PLZ : CTR;
     const len = Math.hypot(b.x - to.x, b.z - to.z) - (to === PLZ ? PLZ.r - 0.3 : 0);
     if (len <= 0.5) continue;
@@ -499,7 +508,8 @@ async function main() {
     btags.push(lo);
   }
   // 道と家の前の小道
-  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config));
+  // 番号順の住む区の家は、前の区画の輪の道を作らない（広場を囲む道は上の homeRoads）
+  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) }));
   addHomeDecor(scene, HD, { merge: true });
   // 建てている物・作っている橋（押すと「あと何個いるか」の札。userData.project に projectList の id）
   const projPicks = [];

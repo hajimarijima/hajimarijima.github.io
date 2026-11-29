@@ -195,7 +195,8 @@ function stepDay(S) {
   const TPON = TP.planOn(world, config);
   if (TPON) {
     for (const q of [TP.plazaOf(world, config), TP.hallOf(world, config)].filter(Boolean)) {
-      for (const t of IX.trees.near(q.x, q.z, q.r + 2, (t) => !t.gone)) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
+      // 木だけでなく、切り株・苗木も（広場のまん中は何も置かずに空ける）
+      for (const t of IX.trees.near(q.x, q.z, q.r + 2, (t) => t.state !== 'removed')) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
       for (const r of IX.rocks.near(q.x, q.z, q.r + 2, (r) => !r.gone && r.hp > 0)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
     }
     first('townplan', `町割りが決まった。${TP.hallOf(world, config).name}の場所と、その前の${TP.plazaOf(world, config).name}をあけた。家は${TP.plazaOf(world, config).name}を囲むように建て、作業台や倉庫などは住む所と分けて建てていく。`);

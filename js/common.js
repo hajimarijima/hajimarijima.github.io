@@ -272,7 +272,9 @@ export function showError(e) {
 
 export function homeName(life, world, config, state) {
   // 拠点の場所の投票中（0 日目）は、たき火もチェストもまだ無い（テントは島のまん中）
-  const tent = state && (state.votes || []).some((v) => v.kind === 'base') ? '島のまん中のテント' : 'たき火のそばのテント';
+  //   テントをやめた町（config.tent.on: false。テントは小屋に建てかえた）は、たき火のそばで寝る
+  const tentOn = !(config && config.tent && config.tent.on === false);
+  const tent = (state && (state.votes || []).some((v) => v.kind === 'base') ? '島のまん中' : 'たき火のそば') + (tentOn ? 'のテント' : '');
   if (!life.home) return tent;
   const b = world.buildings.find((x) => x.id === life.home);
   if (!b) return tent;

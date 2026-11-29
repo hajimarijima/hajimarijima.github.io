@@ -47,8 +47,8 @@ export function planSlots(world, config) {
   const main = (world.islands || []).find((i) => i.id === MAIN);
   const sp = world.special || {};
   const coast = [sp.coast, sp.coast2, sp.coast3].filter(Boolean);
-  const { perTent, maxTents } = tentCfg(config);
-  const tents = tentCandidates(world.square, perTent).slice(0, maxTents);
+  const { perTent, maxTents, on: tentOn } = tentCfg(config);
+  const tents = tentOn ? tentCandidates(world.square, perTent).slice(0, maxTents) : []; // テントをやめた町（config.tent.on: false）は、テントの場所を空けない
   const ids = Object.keys(P.districts || {});
   const out = [];
   for (const id of ids) {
@@ -58,11 +58,14 @@ export function planSlots(world, config) {
     const gateA = D.gate && plaza ? ang(plaza, world.square) : null;
     const others = ids.filter((o) => o !== id && (D.keepOut || []).includes(o)).map((o) => ({ c: districtCenter(world, config, o), r: districtR(P.districts[o]) }));
     const own = world.buildings.filter((b) => zoneOf(config, b.type) === id);
+    const ordered = D.order === 'clockwise' && gateA != null;
     (D.rings || [0]).forEach((R, ri) => {
       const n = R ? Math.max(1, Math.floor((2 * Math.PI * R) / (D.spacing || 8))) : 1;
       // もう建っている区の建物が輪の上にあれば、そこに輪の目をそろえる（建っている家は動かさない）
-      const on = own.find((b) => Math.abs(dist(b, C) - R) < 1.6);
-      const off = on ? ang(C, on) : gateA != null ? gateA + Math.PI / n : (D.off || 0) + ri * 0.37;
+      //   order: 'clockwise' の区は、いつも門から決まった目（建物の場所で目がずれない。番号順に並べるため）
+      const on = !ordered && own.find((b) => Math.abs(dist(b, C) - R) < 1.6);
+      //   番号順の区は、門のまん中に目を 1 つ置いて（門なので使わない）、そのとなりから 1 号、2 号…（門の道がひろく空く）
+      const off = on ? ang(C, on) : gateA != null ? gateA + (ordered ? 0 : Math.PI / n) : (D.off || 0) + ri * 0.37;
       for (let k = 0; k < n; k++) {
         const a = off + (k / n) * Math.PI * 2;
         const x = r2(C.x + Math.cos(a) * R), z = r2(C.z + Math.sin(a) * R);
@@ -75,6 +78,7 @@ export function planSlots(world, config) {
         if (coast.some((q) => dist(p, q) < fit + 5)) continue;
         if ((world.bushes || []).some((b) => dist(p, b) < fit + 1)) continue;
         if (world.campfire && dist(p, world.campfire) < fit + 2.5) continue;
+        if (ordered && world.square && dist(p, world.square) < world.square.r + fit - 1) continue; // 拠点（たき火の丸）にかからない
         if (world.chest && dist(p, world.chest) < fit + 1.5) continue;
         if (tents.some((t) => inTent(t, x, z, fit + 0.6))) continue;
         if (plaza && dist(p, plaza) < plaza.r + fit + 1.5) continue;
@@ -82,9 +86,13 @@ export function planSlots(world, config) {
         if (others.some((o) => o.c && dist(p, o.c) < o.r + fit)) continue;
         if (out.some((s) => s.zone === id && dist(s, p) < (D.gap || 7.6))) continue; // 内側の輪の目に近すぎる所は使わない（どの 2 つも gap 以上はなれる）
         const face = D.face === 'plaza' && plaza ? plaza : D.face === 'hall' && hall ? hall : R ? C : plaza || C;
-        out.push({ id: `${id}:${ri}:${k}`, zone: id, ring: ri, x, z, rot: faceTo(x, z, face) });
+        // turn：門から時計回りに何度目か（上から見て北が上・東が右の時の時計回り＝角度 atan2(z, x) が増える向き）
+        const turn = gateA != null ? +(((a - gateA) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)).toFixed(4) : 0;
+        out.push({ id: `${id}:${ri}:${k}`, zone: id, ring: ri, x, z, rot: faceTo(x, z, face), turn });
       }
     });
+    // 番号順の区：内側の輪から、門から時計回りに 1, 2, 3…（seq）
+    if (ordered) out.filter((s) => s.zone === id).sort((a, b) => a.ring - b.ring || a.turn - b.turn).forEach((s, i) => { s.seq = i + 1; });
   }
   cache.set(world, { key, slots: out });
   return out;
@@ -104,9 +112,64 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
     && !reserved.some((q) => q && dist(q, s) < gap)
     && !(world.fields || []).some((f) => dist(f, s) < fit + 1.6)
     && !(world.fieldSlots || []).some((f) => dist(f, s) < fit + 1.6));
+  // 番号順の区（order: 'clockwise'）：いちばん大きい番号の建物の、次の番号の場所（ふさがっていれば、その次）。
+  //   前の番号の空き（畑がどいた所など）にはもどらない（小屋の「N号」が輪の上で順番に並ぶように）。うしろが無い時だけ前の空き
+  if (free.length && free[0].seq != null) {
+    const seqOf = new Map(planSlots(world, config).filter((s) => s.zone === zone).map((s) => [s.id, s.seq]));
+    const last = Math.max(0, ...own.map((b) => seqOf.get(b.plot) || 0));
+    free.sort((a, b) => a.seq - b.seq);
+    return free.find((s) => s.seq > last) || free[0];
+  }
   const score = (s) => (near ? dist(s, near) : own.length ? Math.min(...own.map((b) => dist(b, s))) : 0);
   free.sort((a, b) => a.ring - b.ring || score(a) - score(b) || (a.id < b.id ? -1 : 1));
   return free[0] || null;
+}
+// 番号順の住む区（広場を囲む・order: 'clockwise'）の道。[{ x1, z1, x2, z2, w }]（three は使わない。町の画面とテストで共通）
+//   ・門の道：広場の石畳のふちから拠点（たき火）の方へ。外側の輪の道があれば、拠点の向こうまでのばす（拠点の丸の中は引かない）
+//   ・輪の道：輪と輪のあいだ（2 つ目の輪からの家のため）。門から時計回りに、その輪のいちばん先の家まで
+//   ・家の道：家から広場の方へ、すぐ内側の道まで（いちばん内側の輪の家は広場の石畳まで）。家の下で終わる
+//   foot(b)：建物の半径（道を建物の下に通さない）
+export function homeRoads(world, config, foot = () => 4.7) {
+  if (!planOn(world, config)) return [];
+  const P = config.townPlan, plaza = plazaOf(world, config), sq = world.square;
+  const id = Object.keys(P.districts || {}).find((k) => P.districts[k].around === 'plaza' && P.districts[k].order === 'clockwise');
+  if (!id || !plaza) return [];
+  const D = P.districts[id], rings = D.rings || [0], gateA = ang(plaza, sq);
+  const hall = hallOf(world, config);
+  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === id);
+  const ringOf = (b) => { const m = /:(\d+):\d+$/.exec(String(b.plot || '')); if (m && String(b.plot).startsWith(id + ':')) return +m[1]; const r = dist(b, plaza); let best = 0; rings.forEach((R, i) => { if (Math.abs(R - r) < Math.abs(rings[best] - r)) best = i; }); return best; };
+  const mid = (ri) => (ri === 0 ? plaza.r - 0.3 : (rings[ri - 1] + rings[ri]) / 2);
+  const turnOf = (b) => ((ang(plaza, b) - gateA) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  const at = (a, r) => ({ x: plaza.x + Math.cos(a) * r, z: plaza.z + Math.sin(a) * r });
+  const land = (p) => { const isl = islandAt(world, p.x, p.z, 0); return !!isl; };
+  const free = (p) => land(p) && dist(p, sq) > sq.r + 0.3 && !(hall && dist(p, hall) < hall.r) && !world.buildings.some((o) => dist(p, o) < foot(o) * 0.85);
+  const out = [];
+  const used = [...new Set(homes.map(ringOf))].filter((ri) => ri > 0);
+  // 門の道
+  const rEnd = Math.max(dist(plaza, sq) - sq.r + 0.5, ...used.map(mid));
+  for (let r = plaza.r - 0.3; r < rEnd - 1e-6; r += 1) {
+    const p = at(gateA, r), q = at(gateA, Math.min(rEnd, r + 1)), c = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+    if (dist(c, sq) > sq.r + 0.3 && land(c) && !world.buildings.some((o) => dist(c, o) < foot(o) * 0.85)) out.push({ x1: p.x, z1: p.z, x2: q.x, z2: q.z, w: 1.4, kind: 'gate' });
+  }
+  // 輪の道
+  for (const ri of used) {
+    const r = mid(ri), tMax = Math.max(...homes.filter((b) => ringOf(b) === ri).map(turnOf)) + 0.6 / r, step = 1 / r;
+    for (let t = 0; t < tMax - 1e-6; t += step) {
+      const p = at(gateA + t, r), q = at(gateA + Math.min(tMax, t + step), r), c = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+      if (free(c)) out.push({ x1: p.x, z1: p.z, x2: q.x, z2: q.z, w: 1.4, kind: 'ring' });
+    }
+  }
+  // 家の道
+  for (const b of homes) {
+    const a = ang(plaza, b), p = at(a, mid(ringOf(b)));
+    if (dist(p, plaza) < dist(b, plaza)) out.push({ x1: p.x, z1: p.z, x2: b.x, z2: b.z, w: 1.2, kind: 'home', id: b.id });
+  }
+  return out;
+}
+// 番号順の区の、n 番目（1 から）の場所（なければ null）
+export function slotBySeq(world, config, zone, n) {
+  if (!planOn(world, config)) return null;
+  return planSlots(world, config).find((s) => s.zone === zone && s.seq === n) || null;
 }
 
 // 前の区画（world.plots）のうち、町割りの場所（広場・集会所・区）にかかる物か。区のない建物はここに建てない
