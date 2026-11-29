@@ -1923,5 +1923,23 @@
   "display": "fukuoka259",
   "via": "dm",
   "joinedAt": "20:40"
+ },
+ {
+  "key": "a6c9fcceb0",
+  "igId": "80944430d3befbb5",
+  "name": "taiyo1.97",
+  "userHash": "5a54c40a3cbf287b",
+  "skin": 172,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "04-08",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "taiyo1.97",
+  "via": "dm",
+  "joinedAt": "20:45"
  }
 ]
