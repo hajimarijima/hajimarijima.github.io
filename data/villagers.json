@@ -2028,5 +2028,23 @@
   "hidden": false,
   "display": "houten1117",
   "joinedAt": "22:00"
+ },
+ {
+  "key": "d44b82e413",
+  "igId": "15a721c75804a3cf",
+  "name": "ka.non1167",
+  "userHash": "9c6d08c206801462",
+  "skin": 7,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "01-17",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "ka.non1167",
+  "via": "dm",
+  "joinedAt": "22:01"
  }
 ]
