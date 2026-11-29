@@ -1514,5 +1514,41 @@
   "hidden": false,
   "display": "taigaaa.y",
   "joinedAt": "18:13"
+ },
+ {
+  "key": "c39cebc1f2",
+  "igId": "cbaa3512d73ec204",
+  "name": "satoshi01148",
+  "userHash": "28e6da44480f16cf",
+  "skin": 103,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "09-03",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "satoshi01148",
+  "via": "dm",
+  "joinedAt": "18:19"
+ },
+ {
+  "key": "764fd0f6ad",
+  "igId": "71ef424d2baec884",
+  "name": "kento64nk",
+  "userHash": "48a5801ee02729bb",
+  "skin": 164,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "04-07",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "kento64nk",
+  "via": "dm",
+  "joinedAt": "18:19"
  }
 ]

@@ -2260,5 +2260,16 @@
   "who": [
    "60bdaed6c9"
   ]
+ },
+ {
+  "day": 3,
+  "date": "2026-11-29",
+  "time": "18:19",
+  "type": "join",
+  "text": "satoshi01148、kento64nk が村に住むことになった。",
+  "who": [
+   "c39cebc1f2",
+   "764fd0f6ad"
+  ]
  }
 ]
