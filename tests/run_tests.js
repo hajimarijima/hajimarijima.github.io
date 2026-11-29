@@ -3496,6 +3496,60 @@ at('DM で入居：受け口（worker.mjs）が messages の Webhook を積む�
   const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8') + fs.readFileSync(path.join(ROOT, 'tools', 'dm.js'), 'utf8');
   assert.ok(!/ghp_|github_pat_|IGQ|EAA[A-Za-z0-9]{10}/.test(src), '鍵をコードに書かない');
 });
+at('DM で入居：取りこぼした DM を会話から拾う（KV に書けなかった時など。sweepPick・sweepDm）', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  const now = Date.parse('2026-11-30T01:00:00Z'), ago = (min) => new Date(now - min * 60e3).toISOString().replace('.000Z', '+0000');
+  const me = { id: '17841', username: 'comment_de_sodatsu' };
+  const conv = (user, sid, msgs) => ({ updated_time: msgs[0][1], messages: { data: msgs.map(([who, t, text], i) => ({ id: `m_${sid}_${i}`, created_time: t, from: who === 'me' ? me : { id: sid, username: user }, message: text })) } });
+  const convs = [
+    conv('alice', '501', [['u', ago(20), '住みたいです！']]), // 返事なし・20 分前 → 拾う
+    conv('bob', '502', [['me', ago(30), 'ようこそ'], ['u', ago(40), '住みたい']]), // 返事済み → 拾わない
+    conv('carol', '503', [['u', ago(5), '住みたい']]), // 5 分前（Webhook の返事を待つ）→ まだ拾わない
+    conv('dave', '504', [['u', ago(60 * 25), '住みたい']]), // 23 時間より前 → 拾わない
+    conv('erin', '505', [['u', ago(20), 'こんにちは']]), // 入居の言葉なし → 拾わない
+    conv('Frank', '506', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前。DM_RECOVER にいる時だけ拾う
+    conv('gina', '507', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前・DM_RECOVER にいない → 拾わない
+  ];
+  const opt = { nowMs: now, own: ['17841', 'comment_de_sodatsu'], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
+  const r = W.sweepPick(convs, opt);
+  assert.deepStrictEqual(r.pick.map((x) => x.username).sort(), ['Frank', 'alice']);
+  assert.deepStrictEqual(r.pending.sort(), ['Frank', 'alice', 'carol', 'gina'], '返事のない入居の DM の送り主');
+  const a = r.pick.find((x) => x.username === 'alice');
+  assert.deepStrictEqual({ igsid: a.igsid, mid: a.mid, text: a.text, at: a.at }, { igsid: '501', mid: 'm_501_0', text: '住みたいです！', at: new Date(now - 20 * 60e3).toISOString() });
+  // sweepDm：会話を読んで handleDm と同じく積み、join を動かす。積んである DM は積み直さない
+  W._resetDmConfig();
+  const store = new Map();
+  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
+  const calls = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url); calls.push({ u, init });
+    if (u.endsWith('/data/config.json')) return new Response(JSON.stringify({ dm: { enabled: true, words: ['住みたい'] } }), { status: 200 });
+    if (/\/me\/conversations\?platform=instagram/.test(u)) return new Response(JSON.stringify({ data: convs }), { status: 200 });
+    if (/\/501\?fields=username/.test(u)) return new Response(JSON.stringify({ username: 'alice', is_user_follow_business: true }), { status: 200 });
+    if (/\/506\?fields=username/.test(u)) return new Response('{}', { status: 400 }); // 読めない時は会話の名前を使う
+    if (/api\.github\.com/.test(u)) return new Response(null, { status: 204 });
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const env = { TOWN_KV: kv, IG_TOKEN: 'IGtest', GH_DISPATCH_TOKEN: 'gh', DM_SEND_ID: '17841', DM_SWEEP_SINCE: new Date(now - 120 * 60e3).toISOString(), DM_RECOVER: '@Frank' };
+    assert.strictEqual(await W.sweepDm(env, now), 2);
+    const items = [...store.entries()].filter(([k]) => k.startsWith('dmq:')).map(([, v]) => JSON.parse(v));
+    assert.deepStrictEqual(items.map((x) => [x.igsid, x.username, x.follows]).sort(), [['501', 'alice', true], ['506', 'Frank', null]]);
+    assert.strictEqual(calls.filter((c) => /api\.github\.com/.test(c.u)).length, 1, 'join を 1 回動かす');
+    assert.ok(calls.every((c) => !/IGtest/.test(c.u)), 'トークンは URL に入れない');
+    calls.length = 0;
+    assert.strictEqual(await W.sweepDm(env, now), 0, '積んである DM は積み直さない');
+    assert.strictEqual(calls.filter((c) => /api\.github\.com/.test(c.u)).length, 0);
+    assert.strictEqual(await W.sweepDm({ ...env, DM_SWEEP: 'off' }, now), 0);
+    // KV に書けない日（無料の上限）は積めないが、落ちずに次の見回りでまた拾う
+    store.clear();
+    const fail = { ...kv, put: async () => { throw new Error('KV put() limit exceeded for the day.'); } };
+    await assert.rejects(W.sweepDm({ ...env, TOWN_KV: fail }, now));
+    assert.strictEqual(await W.sweepDm(env, now), 2, '書けるようになったら拾う');
+  } finally { globalThis.fetch = realFetch; W._resetDmConfig(); }
+  const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+  assert.ok(/min % SWEEP_EVERY_MIN === 0\) ctx\.waitUntil\(sweepDm\(env\)/.test(src), 'cron で 10 分に 1 回拾う');
+});
 
 // ---------- 島の決まり：動物は攻撃すると逃げる（肉は柵で囲ってから）・海にはサメがいて入れない ----------
 t('動物の体と柵：柵の中の置き場は重ならず柵に入る・外の動物は柵にかからない・逃げる向きは反対', () => {
@@ -3733,7 +3787,7 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     // 宝箱：最初の人だけいちばん乗り
     r = await call('/play/treasure', tb, {}); assert.ok(r.j.first); assert.strictEqual(r.j.treasure.villager, 'bob');
     r = await call('/play/treasure', t2, {}); assert.ok(!r.j.first); assert.strictEqual(r.j.treasure.villager, 'bob');
-    r = await call('/me', t2); assert.deepStrictEqual(r.j.day, { fish: 2, chores: 1, treasure: true, box: 0, legend: [] }, '掘った人はその場で宝箱を開ける（宝箱の数には入れない）'); assert.strictEqual(r.j.choreTotal, 3); assert.strictEqual(r.j.settings.oreMode, 'storage');
+    r = await call('/me', t2); assert.deepStrictEqual({ ...r.j.day, legend: [] }, { fish: 2, chores: 1, treasure: true, box: 0, legend: [] }, '掘った人はその場で宝箱を開ける（宝箱の数には入れない）'); assert.strictEqual(r.j.choreTotal, 3); assert.strictEqual(r.j.settings.oreMode, 'storage');
     // pull：合言葉が要る。印では読めない
     assert.strictEqual((await call('/play/pull', t2)).status, 403);
     r = await call('/play/pull?days=2', QT);

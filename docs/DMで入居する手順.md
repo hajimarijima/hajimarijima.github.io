@@ -69,6 +69,11 @@ Worker（town-webhook）→ **Settings** → **Variables and Secrets**。
 | `IG_TOKEN` | Secret | 手順 1 の DM の権限の入った鍵（Facebook のログインならページの鍵） |
 | `DM_SEND_ID` | Variable（任意） | 返事を送る `/{id}/messages` の id。ふつうは入れない（既定 `me`）。Facebook のログインで `me` が通らない時はページの ID |
 | `DM_CONFIG_URL` | Variable（任意） | DM の設定を読む所。ふつうは入れない（既定 `https://hajimarijima.github.io/data/config.json`） |
+| `DM_SWEEP_SINCE` | Variable（任意） | 取りこぼしを拾う（下）のは、この時刻（ISO）よりあとの DM だけ。入れた時より前に取りこぼした人に、勝手に返事しないため |
+| `DM_RECOVER` | Variable（任意） | `name1,name2`。この人たちの DM は `DM_SWEEP_SINCE` より前でも拾う（取りこぼした人を 1 人ずつ戻す時。済んだら消す） |
+| `DM_SWEEP` | Variable（任意） | `off` で取りこぼしを拾わない |
+
+- **取りこぼしを拾う**：Webhook が来ても KV に書けない時（無料の KV の書き込みは 1 日 1000 回。使い切ると、その日（日本時間の朝 9 時まで）は DM を積めず、前はそのまま消えていた）や Webhook が届かない時のため、受け口は 10 分に 1 回、インスタの会話（Conversations API）を読み、**町のアカウントがまだ返事していない入居の言葉の DM**（作られて 15 分〜23 時間）を積み直します。KV に書けるようになると、ふつうの流れで入居・返事します。
 
 - **KV（`TOWN_KV`）は必須**（DM を積んでおく所）。docs/すぐ反映する手順.md の 3-2。
 - `GH_DISPATCH_TOKEN` があると、DM が来た時にすぐ join が動きます（なくても 15 分ごとの join が拾います）。

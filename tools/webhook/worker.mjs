@@ -262,7 +262,7 @@ async function handleDm(env, msgs) {
     const prof = await igProfile(env, m.igsid);
     const item = {
       igsid: m.igsid,
-      username: prof && typeof prof.username === 'string' ? prof.username.slice(0, 60) : null,
+      username: prof && typeof prof.username === 'string' ? prof.username.slice(0, 60) : typeof m.username === 'string' && m.username ? m.username.slice(0, 60) : null,
       follows: prof && typeof prof.is_user_follow_business === 'boolean' ? prof.is_user_follow_business : null,
       text: m.text, at: m.at,
     };
@@ -272,6 +272,64 @@ async function handleDm(env, msgs) {
   if (queued) console.log('DM：積みました', queued);
   if (queued && env.GH_DISPATCH_TOKEN) await dispatch(env, [], 'dm', 'ig-dm'); // 間をあけずに頼む（積んであるので、まとめて読まれても困らない）
   return queued;
+}
+
+// ---------- 4.5) 取りこぼした「住みたい」の DM を拾う（cron で 10 分に 1 回） ----------
+// Webhook は届いたのに KV に書けなかった時（無料の KV の書き込みは 1 日 1000 回。使い切ると put が失敗し、DM は消えていた）や、
+// Webhook が届かなかった時の代わり。Conversations API で最近の会話を読み、町のアカウントがまだ返事していない入居の言葉の DM を
+// handleDm に渡す（同じ DM が dmq: に積んであれば積まない。返事をすると、そのあとは会話の最後が町のアカウントになるので拾わない）
+//   拾う DM：作られて 15 分たった（Webhook で積んだ物の返事が先に済むように）・23 時間以内・DM_SWEEP_SINCE（ISO の時刻。任意）よりあと
+//   DM_RECOVER（任意。"name1,name2"）：その人の DM は DM_SWEEP_SINCE より前でも拾う（取りこぼした人を 1 人ずつ戻す時）
+//   DM_SWEEP_REPORT が "on" の時だけ：返事のない入居の DM の送り主をログに出す（取りこぼした人を調べる時だけ。ふだんは名前を出さない）
+//   DM_SWEEP が "off" なら何もしない。インスタの API は 1 回（多い時は 3 回まで）
+const SWEEP_EVERY_MIN = 10, SWEEP_LAG = 15 * 60e3, SWEEP_MAX = 10; // 15 分＝入居の返事が出るまで（島への反映を最大 5 分待つ）より長く
+const igTime = (s) => Date.parse(String(s || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || 0;
+// 会話の一覧（Conversations API の答え）から、拾う DM を取り出す
+export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, recover = [], words } = {}) {
+  const ownSet = new Set(own.map((s) => String(s).toLowerCase()).filter(Boolean));
+  const isOwn = (f) => !!f && (ownSet.has(String(f.id || '')) || ownSet.has(String(f.username || '').toLowerCase()));
+  const oldest = nowMs - DM_TTL * 1000, pick = [], pending = [];
+  for (const c of convs || []) {
+    const list = [...((c && c.messages && c.messages.data) || [])].sort((a, b) => igTime(b.created_time) - igTime(a.created_time)); // 新しい順
+    for (const m of list) {
+      const f = m && m.from;
+      if (isOwn(f)) break; // ここから前は、町のアカウントが返事したあと
+      const at = igTime(m && m.created_time), sid = String((f && f.id) || ''), user = String((f && f.username) || '');
+      if (!at || at < oldest || !/^\d{1,30}$/.test(sid) || typeof m.message !== 'string' || !m.message.trim() || !m.id) continue;
+      if (!dmWordHit(m.message, words)) continue;
+      pending.push(user || sid);
+      if (nowMs - at < SWEEP_LAG) continue;
+      if (since && at < since && !recover.includes(nfkc(user).toLowerCase())) continue;
+      pick.push({ mid: String(m.id).slice(0, 300), igsid: sid, username: user || null, text: m.message.slice(0, DM_MAX_TEXT), at: new Date(at).toISOString() });
+    }
+  }
+  return { pick, pending: [...new Set(pending)] };
+}
+export async function sweepDm(env, nowMs = Date.now()) {
+  if (!env.TOWN_KV || !env.IG_TOKEN || env.DM_SWEEP === 'off') return 0;
+  const cfg = await dmConfig(env, nowMs);
+  if (!cfg.enabled) return 0;
+  const convs = [];
+  let url = `${igApi(env)}/me/conversations?platform=instagram&fields=updated_time,messages.limit(10){id,created_time,from,message}&limit=50`;
+  for (let page = 0; url && page < 3; page++) {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${env.IG_TOKEN}` } });
+    if (!r.ok) { console.log('DM：会話を読めませんでした', r.status, (await r.text()).slice(0, 200)); break; }
+    const j = (await r.json()) || {};
+    const data = Array.isArray(j.data) ? j.data : [];
+    convs.push(...data);
+    const next = j.paging && j.paging.next;
+    // 23 時間より前の会話まで来たら、次のページは読まない（新しい順に並んでいる）
+    url = typeof next === 'string' && next.startsWith(igApi(env)) && data.length && igTime(data[data.length - 1].updated_time) > nowMs - DM_TTL * 1000 ? next : null;
+  }
+  const since = Date.parse(env.DM_SWEEP_SINCE || '') || 0;
+  const recover = String(env.DM_RECOVER || '').split(',').map((s) => nfkc(s).replace(/^@/, '').toLowerCase()).filter(Boolean);
+  const own = [env.DM_SEND_ID, env.IG_USER_ID, env.DM_OWN_USERNAME || 'comment_de_sodatsu'].filter((s) => s && s !== 'me');
+  const { pick, pending } = sweepPick(convs, { nowMs, own, since, recover, words: cfg.words });
+  if (env.DM_SWEEP_REPORT === 'on') console.log('DM：返事のない入居の DM', pending.length, pending.join(','));
+  if (!pick.length) return 0;
+  const n = await handleDm(env, pick.slice(0, SWEEP_MAX)); // 1 回に 10 件まで（送り主のプロフィールを読む API を使いすぎない）。 積んであれば積まない・積めたら join を動かす
+  if (n) console.log('DM：取りこぼしを拾いました', n);
+  return n;
 }
 
 const dmAuth = (request, env) => {
@@ -1303,7 +1361,7 @@ async function pullShop(kv, dates, out, each) {
   }
 }
 
-export { poll, stats, handleDm, dmQueue, dmDone };
+export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上で export
 
 export default {
   async fetch(request, env, ctx) {
@@ -1340,5 +1398,8 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(poll(env).catch((e) => console.log('poll', String(e && e.message || e).slice(0, 200))));
+    // 10 分に 1 回、取りこぼした DM を拾う（4.5)）
+    const min = Math.floor(Number((event && event.scheduledTime) || Date.now()) / 60e3);
+    if (min % SWEEP_EVERY_MIN === 0) ctx.waitUntil(sweepDm(env).catch((e) => console.log('DM sweep', String(e && e.message || e).slice(0, 200))));
   },
 };
