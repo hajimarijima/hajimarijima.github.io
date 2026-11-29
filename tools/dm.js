@@ -229,7 +229,7 @@ if (require.main === module) {
       if (w.waited) console.log(w.ok ? `島に反映されました（GitHub Pages の反映：push から約 ${Math.round(w.ms / 1000)} 秒・確かめた回数 ${w.tries}）` : `島への反映を ${Math.round(w.ms / 1000)} 秒待ちましたが、まだ ${w.missing.length} 人出ていません。このまま返事を送ります`);
       const r = await done(items);
       fs.unlinkSync(f);
-      console.log(`DM の返事：${items.filter((x) => x.text).length} 件を渡しました（消した DM ${items.reduce((a, x) => a + x.ids.length, 0)} 件）${r && typeof r.sent === 'number' ? `・送れた ${r.sent} 件` : ''}`);
+      console.log(`DM の返事：${items.filter((x) => x.text).length} 件を渡しました（消した DM ${items.reduce((a, x) => a + x.ids.length, 0)} 件）${r && typeof r.sent === 'number' ? `・送れた ${r.sent} 件` : ''}${r && typeof r.queued === 'number' ? `・順番待ち ${r.queued} 件（1〜9 分あとに送ります）` : ''}`);
     } else { console.error('使い方: node tools/dm.js pull | done'); process.exit(2); }
   })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
 }

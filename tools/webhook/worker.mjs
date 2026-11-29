@@ -389,7 +389,7 @@ async function dmDone(request, env, nowMs = Date.now()) {
   if (!kv) return jsonRes({ sent: 0, removed: 0 });
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonRes({ error: 'bad json' }, 400); }
-  let sent = 0, removed = 0;
+  let sent = 0, removed = 0, queued = 0;
   for (const it of ((body && body.items) || []).slice(0, 100)) {
     const ids = (Array.isArray(it.ids) ? it.ids : []).map(String).filter((s) => /^[0-9a-f]{32}$/.test(s)).slice(0, 20);
     let to = null;
@@ -401,9 +401,71 @@ async function dmDone(request, env, nowMs = Date.now()) {
     }
     if (!to || typeof it.text !== 'string' || !it.text.trim()) continue;
     if (to.at && nowMs - Date.parse(to.at) > 24 * 3600e3) { console.log('DM：24 時間を過ぎたので返事しません'); continue; }
-    if (await sendDm(env, to.igsid, await replyText(env, it, nowMs))) sent++;
+    const text = await replyText(env, it, nowMs);
+    if (env.PLAY_DB) { // すぐ送らず順番待ちに（4.6)）
+      try { await dmOutPut(env, to, dmVary(text, dmRnd(env)), nowMs); queued++; continue; } catch (e) { console.log('DM：順番待ちに入れられませんでした（すぐ送ります）', String(e && e.message || e).slice(0, 200)); }
+    }
+    if (await sendDm(env, to.igsid, text)) sent++;
   }
-  return jsonRes({ sent, removed });
+  return jsonRes(env.PLAY_DB ? { sent, removed, queued } : { sent, removed });
+}
+
+// ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように） ----------
+// /dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分のランダムな時刻を付ける。
+// cron（2 分ごと）が時刻の来た分だけ送る。1 時間（UTC の時）に DM_PER_HOUR 通まで。超えた分は次の時間に回す。
+// 1 人 1 行（igsid）。送る前に同じ人の返事が来たら、文を新しい方に替える（前の専用のリンクは使えなくなっているので）。時刻は早い方のまま
+// 文は頭のあいさつを何通りかから選んで少し変える（意味・リンクは同じ）。24 時間を過ぎた分は送らずに消す
+const DM_DELAY_MIN = 1, DM_DELAY_MAX = 9, DM_PER_HOUR = 20, DM_SEND_MAX = 10;
+const DM_OUT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_out (igsid TEXT PRIMARY KEY, text TEXT NOT NULL, due INTEGER NOT NULL, exp INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID';
+const DM_RATE_TABLE = 'CREATE TABLE IF NOT EXISTS dm_rate (h INTEGER PRIMARY KEY, n INTEGER NOT NULL)';
+let dmTableOk = false;
+export function _resetDmTable() { dmTableOk = false; }
+async function dmTables(db) {
+  if (dmTableOk) return;
+  await db.prepare(DM_OUT_TABLE).run();
+  await db.prepare(DM_RATE_TABLE).run();
+  dmTableOk = true;
+}
+const dmRnd = (env) => (typeof env._rnd === 'function' ? env._rnd : () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
+// 頭のあいさつ（1 行目に足すだけ。「…→ リンク」の後ろには何も足さない）
+export const DM_HEADS = ['', 'DMありがとう！', 'メッセージありがとうございます！', 'お待たせしました！', 'こんにちは！'];
+export function dmVary(text, rnd = Math.random) {
+  const s = String(text || ''), h = DM_HEADS[Math.min(DM_HEADS.length - 1, Math.floor(rnd() * DM_HEADS.length))];
+  return h && !s.startsWith(h) ? h + s : s;
+}
+export const dmDelayMs = (rnd = Math.random) => Math.round((DM_DELAY_MIN + rnd() * (DM_DELAY_MAX - DM_DELAY_MIN)) * 60e3);
+async function dmOutPut(env, to, text, nowMs) {
+  const db = env.PLAY_DB;
+  await dmTables(db);
+  const exp = (Date.parse(to.at || '') || nowMs) + 24 * 3600e3 - 60e3;
+  await db.prepare('INSERT INTO dm_out (igsid, text, due, exp, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(igsid) DO UPDATE SET text = excluded.text, exp = excluded.exp, at = excluded.at')
+    .bind(String(to.igsid), String(text), nowMs + dmDelayMs(dmRnd(env)), exp, nowMs).run();
+}
+// cron から：時刻の来た返事を送る。送った数を返す
+export async function dmSendDue(env, nowMs = Date.now()) {
+  const db = env.PLAY_DB;
+  if (!db || !env.IG_TOKEN) return 0;
+  await dmTables(db);
+  const h = Math.floor(nowMs / 3600e3);
+  const r0 = await db.prepare('SELECT n FROM dm_rate WHERE h = ?1').bind(h).first();
+  const room = Math.min(DM_SEND_MAX, DM_PER_HOUR - ((r0 && Number(r0.n)) || 0));
+  const rows = (await db.prepare('SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= ?1 ORDER BY due LIMIT ?2').bind(nowMs, Math.max(room, 0) + DM_SEND_MAX).all()).results || [];
+  let sent = 0, tried = 0, late = 0;
+  for (const r of rows) {
+    const expired = Number(r.exp) < nowMs;
+    if (!expired && tried >= room) break; // この時間の分は使い切った（次の時間に回す）
+    // 先に消して自分の分にする（同じ行を 2 回送らない。送る前に文が替わっていたら消えないので、次の cron で新しい文を送る）
+    const d = await db.prepare('DELETE FROM dm_out WHERE igsid = ?1 AND at = ?2').bind(r.igsid, r.at).run();
+    if (!d || !d.meta || d.meta.changes !== 1) continue;
+    if (expired) { late++; continue; }
+    await db.prepare('INSERT INTO dm_rate (h, n) VALUES (?1, 1) ON CONFLICT(h) DO UPDATE SET n = n + 1').bind(h).run();
+    tried++; // 失敗も 1 通と数える（送ろうとした回数で 1 時間の上限を守る）
+    if (await sendDm(env, r.igsid, r.text)) sent++;
+  }
+  if (late) console.log('DM：24 時間を過ぎたので返事しません', late);
+  if (Math.floor(nowMs / 60e3) % 60 < 2) await db.prepare('DELETE FROM dm_rate WHERE h < ?1').bind(h - 48).run(); // 1 時間に 1 回、古い数を消す
+  if (sent) console.log('DM：順番待ちの返事を送りました', sent);
+  return sent;
 }
 
 // ---------- 5) 自分の村人（DM で届く専用のリンク ?me=印）と遊びの記録 ----------
@@ -1649,6 +1711,8 @@ export default {
     // 10 分に 1 回、取りこぼした DM を拾う（4.5)）
     const min = Math.floor(Number((event && event.scheduledTime) || Date.now()) / 60e3);
     if (min % SWEEP_EVERY_MIN === 0) ctx.waitUntil(sweepDm(env).catch((e) => console.log('DM sweep', String(e && e.message || e).slice(0, 200))));
+    // 毎回、順番待ちの返事のうち時刻の来た分を送る（4.6)）
+    ctx.waitUntil(dmSendDue(env).catch((e) => console.log('DM send', String(e && e.message || e).slice(0, 200))));
     // 1 日 1 回（UTC の 0 時）、D1 の古くなった遊びの記録を消す
     if (min % 1440 === 0) ctx.waitUntil(playCleanup(env).catch((e) => console.log('play cleanup', String(e && e.message || e).slice(0, 200))));
   },

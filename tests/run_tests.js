@@ -3901,6 +3901,86 @@ t('せつめいに島の決まり（動物は柵で囲ってから・海には�
   assert.ok(!/マイクラ|マインクラフト/.test(src + fs.readFileSync(path.join(ROOT, 'js', 'animalmove.js'), 'utf8')));
 });
 
+at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・1 時間 20 通まで・同じ人に 2 回送らない・文を少し変える', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetDmTable();
+  const store = new Map();
+  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
+  // D1 のかんたんなまね（dm_out・dm_rate の文だけ）
+  const out = new Map(), rate = new Map(); let made = 0;
+  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
+    first: async () => { if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
+    all: async () => { assert.ok(/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql), sql); return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) }; },
+    run: async () => {
+      if (/^CREATE TABLE IF NOT EXISTS dm_(out|rate)/.test(sql)) { made++; return { meta: {} }; }
+      assert.ok(made >= 2, '表を作ってから使う');
+      if (/^INSERT INTO dm_out/.test(sql)) { const old = out.get(a[0]); out.set(a[0], { text: a[1], due: old ? old.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
+      if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
+      if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
+      if (/^DELETE FROM dm_rate WHERE h < \?1$/.test(sql)) { for (const k of [...rate.keys()]) if (k < a[0]) rate.delete(k); return { meta: { changes: 0 } }; }
+      throw new Error('知らない文 ' + sql);
+    } }; return st; } };
+  const TOKEN = 'q'.repeat(24);
+  let rv = 0.5;
+  const env = { IG_TOKEN: 'IGtest', TOWN_KV: kv, PLAY_DB: db, DM_QUEUE_TOKEN: TOKEN, SITE_ORIGIN: 'https://isle.example', _rnd: () => rv };
+  const sends = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => { if (/\/me\/messages$/.test(String(url))) { sends.push(JSON.parse(init.body)); return new Response('{"message_id":"m"}', { status: 200 }); } return new Response('{}', { status: 404 }); };
+  const now = Date.parse('2026-11-30T03:10:00Z');
+  const id = (n) => String(n).padStart(32, '0').replace(/[^0-9a-f]/g, 'a');
+  const put = (n, igsid, atMs = now) => store.set('dmq:' + id(n), JSON.stringify({ igsid, text: '住みたい', at: new Date(atMs).toISOString() }));
+  const done = async (items, t) => (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ items }) }), env, t)).json();
+  try {
+    // 文の変え方：頭のあいさつだけ。リンクと本文はそのまま・1 行のまま
+    const base = 'ようこそ！あなたの家はこちら → https://isle.example/?v=k1';
+    const vs = new Set(W.DM_HEADS.map((_, i) => W.dmVary(base, () => (i + 0.5) / W.DM_HEADS.length)));
+    assert.ok(vs.size >= 4, '何通りかある');
+    for (const v of vs) { assert.ok(v.endsWith(base), 'リンクと本文は同じ'); assert.ok(!v.includes('\n'), '1 行のまま'); }
+    for (const h of W.DM_HEADS) assert.ok(h.length <= 20, '頭は短く');
+    assert.ok(W.dmDelayMs(() => 0) === 60e3 && W.dmDelayMs(() => 0.999999) <= 9 * 60e3 && W.dmDelayMs(() => 0.999999) > 8.9 * 60e3, '1〜9 分');
+    // /dm/done はすぐ送らない（順番待ちに入れる）
+    put(1, '7001');
+    let r = await done([{ ids: [id(1)], text: base }], now);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 1 });
+    assert.strictEqual(sends.length, 0, 'すぐは送らない');
+    const due = out.get('7001').due;
+    assert.ok(due >= now + 60e3 && due <= now + 9 * 60e3);
+    // 送る前に同じ人の返事が来た：1 行のまま文だけ新しく（時刻は早い方）
+    put(2, '7001'); rv = 0.99;
+    r = await done([{ ids: [id(2)], text: base.replace('k1', 'k2') }], now + 30e3);
+    assert.strictEqual(r.queued, 1);
+    assert.strictEqual(out.size, 1); assert.strictEqual(out.get('7001').due, due);
+    assert.ok(out.get('7001').text.endsWith('?v=k2'));
+    // 時刻の前は送らない・来たら送る・2 回目の cron では送らない
+    assert.strictEqual(await W.dmSendDue(env, due - 1000), 0);
+    assert.strictEqual(await W.dmSendDue(env, due + 1000), 1);
+    assert.strictEqual(sends.length, 1); assert.strictEqual(sends[0].recipient.id, '7001'); assert.ok(sends[0].message.text.endsWith('?v=k2'));
+    assert.strictEqual(await W.dmSendDue(env, due + 130e3), 0, '同じ人に 2 回送らない');
+    assert.strictEqual(sends.length, 1);
+    // 1 時間に 20 通まで。超えた分は次の時間に
+    sends.length = 0; rate.clear();
+    const t0 = Date.parse('2026-11-30T04:00:00Z');
+    for (let i = 0; i < 25; i++) { put(100 + i, String(8000 + i), t0); rv = i / 25; await done([{ ids: [id(100 + i)], text: base }], t0); }
+    assert.strictEqual(out.size, 25);
+    let n = 0;
+    for (let m = 2; m < 60; m += 2) n += await W.dmSendDue(env, t0 + m * 60e3);
+    assert.strictEqual(n, 20, '1 時間に 20 通まで'); assert.strictEqual(sends.length, 20); assert.strictEqual(out.size, 5);
+    assert.ok(n <= 20 && (await W.dmSendDue(env, t0 + 59 * 60e3)) === 0);
+    n = await W.dmSendDue(env, t0 + 61 * 60e3);
+    assert.strictEqual(n, 5, '次の時間に回した分を送る'); assert.strictEqual(out.size, 0);
+    assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 25, 'だれにも 2 回送らない');
+    // 24 時間を過ぎた分は送らずに消す
+    sends.length = 0;
+    put(200, '9001', now - 23.99 * 3600e3);
+    await done([{ ids: [id(200)], text: base }], now);
+    assert.strictEqual(await W.dmSendDue(env, now + 20 * 60e3), 0); assert.strictEqual(sends.length, 0); assert.strictEqual(out.size, 0);
+    // text が null（プロフィールの書き直しなど）は順番待ちにも入れない
+    put(201, '9002'); r = await done([{ ids: [id(201)], text: null }], now);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 }); assert.strictEqual(out.size, 0);
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+    assert.ok(/ctx\.waitUntil\(dmSendDue\(env\)/.test(src), 'cron（2 分ごと）で送る');
+  } finally { globalThis.fetch = realFetch; W._resetDmTable(); }
+});
 // ---------- 遊ぶ・自分の村人（play.html・me.html・js/play/・js/mine.js・worker.mjs の 5)・tools/play.js。docs/遊びとログインの手順.md） ----------
 at('遊ぶ：釣りの決まりが sim と同じ（大きさ・釣れる物の範囲）・合わせの判定・宝箱とおてつだいの見本', async () => {
   const R = await import(require('url').pathToFileURL(path.join(ROOT, 'js', 'play', 'rules.js')).href);
