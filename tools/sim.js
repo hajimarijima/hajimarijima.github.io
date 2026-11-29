@@ -1625,6 +1625,35 @@ function stepDay(S) {
     hist('build', `投票で決まった${def.name}が${pos.label}に建った。${builders.length} 人が材料を集めた。`, { building: id, buildingType: plan.build });
     state.plan = null;
   }
+  // 村人が増えて家が足りない時は、材料に余りがあれば小屋を足す（投票なし。config.autoHut。1 日 perDay まで、keep の分は投票の建物用に残す）
+  {
+    const AH = config.autoHut;
+    const hutDef = B('hut');
+    if (AH && AH.on !== false && hutDef && world.buildings.some((b) => b.type === 'hut')) {
+      const capAll = () => world.buildings.reduce((s, b) => s + ((B(b.type) || {}).cap || 0), 0);
+      const C0 = ctrOf(world);
+      const huts = () => world.buildings.filter((b) => b.type === 'hut');
+      for (let k = 0; k < (AH.perDay || 1) && active.length > capAll(); k++) {
+        const cost = hutDef.cost || {};
+        if (!RES.every((r) => state.res[r] + 1e-9 >= (cost[r] || 0) + ((AH.keep || {})[r] || 0))) break;
+        // 小屋のそばの、空いているはじまり島の区画（投票で決まった建物の場所はよける）
+        const used = new Set(world.buildings.map((b) => b.plot));
+        if (state.plan && state.plan.site) used.add(state.plan.site.plot);
+        const near = (p) => Math.min(...huts().map((h) => Math.hypot(h.x - p.x, h.z - p.z)));
+        const plot = world.plots.map((p, i) => ({ ...p, plot: i })).filter((p) => !used.has(p.plot) && !p.island && Math.hypot(p.x - C0.x, p.z - C0.z) <= (AH.maxR || 30) && world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= (AH.gap || 7.6))).sort((a, b) => near(a) - near(b))[0];
+        if (!plot) break;
+        for (const r of RES) if (cost[r]) spend(r, cost[r]);
+        const id = 'hut_' + world.buildings.length;
+        const crew = active.slice().sort((a, b) => hashStr(a.key + ':ah' + day + k) - hashStr(b.key + ':ah' + day + k)).slice(0, 3).map((v) => v.key);
+        const b = { id, type: 'hut', x: plot.x, z: plot.z, plot: plot.plot, rot: +Math.atan2(-(plot.x - C0.x), -(plot.z - C0.z)).toFixed(3), day, builders: crew, variant: R.int(0, 3), auto: true };
+        world.buildings.push(b);
+        clearAround(b.x, b.z);
+        for (const key of crew) if (life[key]) { life[key].built.push(id); life[key].xp += IC.xp.build; if (life[key].diary.length) life[key].diary[life[key].diary.length - 1].text += `村人が増えてきたので、みんなで小屋をもう 1 つ建てた。`; }
+        today.built.push(id);
+        hist('build', `村人が増えて家が足りなくなってきたので、チェストの材料で小屋をもう 1 つ建てた（${huts().length} 軒目）。`, { building: id, buildingType: 'hut', auto: true });
+      }
+    }
+  }
   // 次に作れる道具（サイトの「町のチェスト」に出す）
   {
     const best = (kind) => active.reduce((m, v) => { const t = I.getTool(life[v.key].inv || [], kind); const tier = t ? I.toolTier(t.item) : 'hand'; return CR.tierRank(tier) > CR.tierRank(m) ? tier : m; }, 'hand');

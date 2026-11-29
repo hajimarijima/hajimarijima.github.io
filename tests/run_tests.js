@@ -654,7 +654,10 @@ t('道具作り：sim.js で序盤に木の道具を作り、こわれたら作�
   assert.ok((r.state.store.log || 0) + (r.state.store.planks || 0) > 0, 'チェストに木がある');
   assert.ok(r.state.store.cobble > 0, 'チェストに丸石がある');
   assert.ok(r.world.buildings.length >= 3, '投票で決まった物が建つ');
-  assert.ok(r.world.buildings.every((b) => b.voted), 'どの建物も投票で決まった');
+  assert.ok(r.world.buildings.every((b) => b.voted || (b.auto && b.type === 'hut')), 'どの建物も投票で決まった（家が足りない時に足す小屋はのぞく）');
+  // 家が足りない時に足す小屋：家の数（cap の合計）が村人より多くなるまでで、ほかの建物とは離れている
+  const autoH = r.world.buildings.filter((b) => b.auto);
+  for (const b of autoH) assert.ok(r.world.buildings.every((o) => o === b || Math.hypot(o.x - b.x, o.z - b.z) >= 7.5), '足した小屋はほかの建物と重ならない');
   assert.ok(!r.hist.some((h) => h.type === 'night'), '敵は止めてある（config.enemies.enabled=false）');
 });
 

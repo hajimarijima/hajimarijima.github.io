@@ -2708,6 +2708,7 @@
       "fish_hoshi": {"name":"ホシアカリ釣り","stat":"fishedBy.fish_hoshi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホシアカリの数","fish":true}
     }
   },
+  "autoHut": { "on": true, "perDay": 2, "keep": { "wood": 60 }, "maxR": 30, "note": "村人が家（cap の合計）より多い時、チェストの材料で小屋を投票なしで足す。1 日 perDay 軒まで。keep の分は投票の建物用に残す。500 人ぐらいになったら小屋の拡張を考える" },
   "construction": {
     "note": "建てる段取り。材料（チェストの原木・丸石・板）を部品（柱・石材・屋根板・扉）にしてから建てる。部品の数は建物の cost から決まる（per：その量ごとに 1 つ、fixed：決まった数、roof：屋根のある建物だけ、house：家の形の建物だけ）。部品にした分の材料は cost から引き、残りはそのまま使う。材料と部品がそろったら建て始め、土台 → 壁 → 屋根 の順にできていく（stages：壁・屋根に進む所）。かかる手間は cost の合計 × hoursPerCost（人×時間、minHours〜maxHours）。毎日 builders 人まで、1 人 builderHours 時間ずつ進める",
     "stages": [
