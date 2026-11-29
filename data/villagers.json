@@ -270,7 +270,9 @@
   "hidden": false,
   "display": "jgpdbj.331",
   "joinedAt": "17:45",
-  "titles": []
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "7657063664",
@@ -288,7 +290,10 @@
   "hidden": false,
   "display": "ayano.ay.0907",
   "joinedAt": "17:45",
-  "skinBody": "female"
+  "skinBody": "female",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "fecbebe3e7",
@@ -309,7 +314,8 @@
   "profileAt": "2026-11-26T08:21:43.000Z",
   "joinedAt": "17:45",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "homeowner"
   ]
  },
  {
@@ -328,7 +334,10 @@
   },
   "hidden": false,
   "display": "seiryu.0322",
-  "joinedAt": "19:07"
+  "joinedAt": "19:07",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "cef1e22a99",
@@ -348,7 +357,8 @@
   "display": "toa.1029",
   "joinedAt": "19:07",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "homeowner"
   ]
  },
  {
@@ -367,7 +377,10 @@
   },
   "hidden": false,
   "display": "hamduck.gwa98",
-  "joinedAt": "22:51"
+  "joinedAt": "22:51",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "65d68ad0b1",
@@ -385,7 +398,10 @@
   },
   "hidden": false,
   "display": "zhentian852",
-  "joinedAt": "22:51"
+  "joinedAt": "22:51",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "fcea4cfde3",
@@ -406,7 +422,10 @@
   "joinedAt": "22:51",
   "gender": "f",
   "skinBody": "female",
-  "profileAt": "2026-11-27T12:18:20.495Z"
+  "profileAt": "2026-11-27T12:18:20.495Z",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "234056791e",
