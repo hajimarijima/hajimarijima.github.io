@@ -3591,7 +3591,13 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
   const opt = { nowMs: now, own: ['17841', 'comment_de_sodatsu'], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
   const r = W.sweepPick(convs, opt);
   assert.deepStrictEqual(r.pick.map((x) => x.username).sort(), ['Frank', 'alice']);
-  assert.deepStrictEqual(r.pending.sort(), ['Frank', 'alice', 'carol', 'gina'], '返事のない入居の DM の送り主');
+  assert.deepStrictEqual(r.pending.sort(), ['alice', 'carol', 'gina'], '返事のない入居の DM の送り主（DM_RECOVER の人は別に数える）');
+  assert.deepStrictEqual(r.found.frank, { join: true, hours: 5, replied: false });
+  // DM_RECOVER の人は、町のアカウントがそのあと返事していても拾う（「すみたいです」も入居の言葉）
+  const hank = conv('hank', '508', [['me', ago(100), 'フォローしてからもう一度'], ['u', ago(110), 'すみたいです']]);
+  const r2 = W.sweepPick([hank], { ...opt, recover: ['hank'], words: ['住みたい', 'すみたい'] });
+  assert.deepStrictEqual(r2.pick.map((x) => x.username), ['hank']); assert.strictEqual(r2.found.hank.replied, true);
+  assert.strictEqual(W.sweepPick([hank], { ...opt, recover: [], words: ['住みたい', 'すみたい'] }).pick.length, 0, 'ふつうの人は返事のあとは拾わない');
   const a = r.pick.find((x) => x.username === 'alice');
   assert.deepStrictEqual({ igsid: a.igsid, mid: a.mid, text: a.text, at: a.at }, { igsid: '501', mid: 'm_501_0', text: '住みたいです！', at: new Date(now - 20 * 60e3).toISOString() });
   // sweepDm：会話を読んで handleDm と同じく積み、join を動かす。積んである DM は積み直さない
@@ -3615,6 +3621,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
     const items = [...store.entries()].filter(([k]) => k.startsWith('dmq:')).map(([, v]) => JSON.parse(v));
     assert.deepStrictEqual(items.map((x) => [x.igsid, x.username, x.follows]).sort(), [['501', 'alice', true], ['506', 'Frank', null]]);
     assert.strictEqual(calls.filter((c) => /api\.github\.com/.test(c.u)).length, 1, 'join を 1 回動かす');
+    assert.ok(store.has('rcv:frank'), 'DM_RECOVER の人は 1 回だけ拾う印');
     assert.ok(calls.every((c) => !/IGtest/.test(c.u)), 'トークンは URL に入れない');
     calls.length = 0;
     assert.strictEqual(await W.sweepDm(env, now), 0, '積んである DM は積み直さない');
@@ -3628,6 +3635,48 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
   } finally { globalThis.fetch = realFetch; W._resetDmConfig(); }
   const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
   assert.ok(/min % SWEEP_EVERY_MIN === 0\) ctx\.waitUntil\(sweepDm\(env\)/.test(src), 'cron で 10 分に 1 回拾う');
+});
+at('受け口の書き込みを減らす：もらった物はその日の記録（pd）に入れる・遊びの書き込みは 1 日 800 回で止める', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetSiteConfig(); W._resetWriteCount();
+  const store = new Map(); let puts = 0;
+  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  const QT = 'q'.repeat(24), env = { TOWN_KV: kv, DM_QUEUE_TOKEN: QT, SITE_ORIGIN: 'https://isle.example', _rnd: () => 0.99 };
+  const realFetch = globalThis.fetch; globalThis.fetch = async () => new Response('{}', { status: 404 });
+  const now = Date.parse('2026-11-30T03:00:00Z');
+  try {
+    const tok = await W.issueMe(env, 'alice', now);
+    const call = async (p, body, t = tok) => { const r = await W.playApi(new Request('https://w.example' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), env, now); return { status: r.status, j: await r.json() }; };
+    puts = 0;
+    for (let i = 0; i < 5; i++) assert.strictEqual((await call('/play/chore', { kind: 'tree' })).status, 200);
+    assert.strictEqual(puts, 10, 'おてつだい 1 回で 2 回（その日の記録・みんなの合計）。宝箱も記録といっしょ');
+    assert.ok(![...store.keys()].some((k) => k.startsWith('wk:')), 'もらった物のために wk: を書かない');
+    const day = JSON.parse(store.get('pd:2026-11-30:alice'));
+    assert.deepStrictEqual(day.gains.map((o) => [o.t, o.src, o.items]), [['gain', 'chore', [['treasure_box', 1]]]]);
+    // /play/pull：gains は shop の ops に入り、days には残らない（毎日の更新は前と同じ形で読む）
+    const pr = await W.playApi(new Request('https://w.example/play/pull?days=1', { headers: { Authorization: 'Bearer ' + QT } }), env, now);
+    const pj = await pr.json();
+    assert.deepStrictEqual(pj.shop['2026-11-30'].alice.map((o) => o.src), ['chore']);
+    assert.ok(!('gains' in pj.days['2026-11-30'].alice));
+    // 持ち物の見え方（/shop/state）にも入る
+    const st = await call('/shop/state');
+    assert.ok(st.j.ops.some((o) => o.t === 'gain' && o.src === 'chore'), '工房の見え方にもらった物が出る');
+    // 同じ設定なら書かない
+    await call('/me/settings', { oreMode: 'self' }); puts = 0;
+    await call('/me/settings', { oreMode: 'self' });
+    assert.strictEqual(puts, 0, '同じ値なら書かない');
+    // 1 日の遊びの書き込みが 800 回になったら止める（DM の入居・専用のリンクは止めない）
+    store.set('wc:2026-11-30', '800'); W._resetWriteCount();
+    const busy = await call('/play/chore', { kind: 'rock' });
+    assert.strictEqual(busy.status, 429); assert.strictEqual(busy.j.error, 'busy');
+    assert.strictEqual((await call('/me')).status, 200, '読むだけの口は止めない');
+    const t2 = await W.issueMe(env, 'bob', now); assert.ok(t2, '専用のリンクは作れる');
+    // 数えた回数は 20 回ごとに wc: に足す
+    store.set('wc:2026-11-30', '0'); W._resetWriteCount();
+    for (let i = 0; i < 5; i++) await call('/play/chore', { kind: 'rock' }, t2);
+    for (let i = 0; i < 10; i++) await call('/me/settings', { oreMode: i % 2 ? 'self' : 'storage' }, t2);
+    assert.ok(Number(store.get('wc:2026-11-30')) >= 20, '書いた回数を数える');
+  } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetWriteCount(); }
 });
 
 // ---------- 島の決まり：動物は攻撃すると逃げる（肉は柵で囲ってから）・海にはサメがいて入れない ----------

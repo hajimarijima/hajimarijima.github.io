@@ -288,9 +288,19 @@ const igTime = (s) => Date.parse(String(s || '').replace(/([+-]\d\d)(\d\d)$/, '$
 export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, recover = [], words } = {}) {
   const ownSet = new Set(own.map((s) => String(s).toLowerCase()).filter(Boolean));
   const isOwn = (f) => !!f && (ownSet.has(String(f.id || '')) || ownSet.has(String(f.username || '').toLowerCase()));
-  const oldest = nowMs - DM_TTL * 1000, pick = [], pending = [];
+  const oldest = nowMs - DM_TTL * 1000, pick = [], pending = [], found = {};
+  const item = (m, at, sid, user) => ({ mid: String(m.id).slice(0, 300), igsid: sid, username: user || null, text: m.message.slice(0, DM_MAX_TEXT), at: new Date(at).toISOString() });
   for (const c of convs || []) {
     const list = [...((c && c.messages && c.messages.data) || [])].sort((a, b) => igTime(b.created_time) - igTime(a.created_time)); // 新しい順
+    // DM_RECOVER の人：町のアカウントがそのあと返事していても、いちばん新しい入居の DM を拾う（23 時間以内。同じ人を 2 回拾わないのは sweepDm の rcv:）
+    const them = list.map((m) => m && m.from).find((f) => f && !isOwn(f)), ru = them ? nfkc(them.username).toLowerCase() : '';
+    if (ru && recover.includes(ru)) {
+      const hit = list.find((m) => m && m.from && !isOwn(m.from) && typeof m.message === 'string' && m.id && dmWordHit(m.message, words));
+      const at = hit ? igTime(hit.created_time) : 0, replied = hit ? list.some((m) => isOwn(m && m.from) && igTime(m.created_time) > at) : false;
+      found[ru] = { join: !!hit, hours: hit ? Math.round((nowMs - at) / 360e3) / 10 : null, replied };
+      if (hit && at >= oldest && /^\d{1,30}$/.test(String(hit.from.id || ''))) pick.push({ ...item(hit, at, String(hit.from.id), String(hit.from.username || '')), recover: ru });
+      continue;
+    }
     for (const m of list) {
       const f = m && m.from;
       if (isOwn(f)) break; // ここから前は、町のアカウントが返事したあと
@@ -299,22 +309,30 @@ export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, reco
       if (!dmWordHit(m.message, words)) continue;
       pending.push(user || sid);
       if (nowMs - at < SWEEP_LAG) continue;
-      if (since && at < since && !recover.includes(nfkc(user).toLowerCase())) continue;
-      pick.push({ mid: String(m.id).slice(0, 300), igsid: sid, username: user || null, text: m.message.slice(0, DM_MAX_TEXT), at: new Date(at).toISOString() });
+      if (since && at < since) continue;
+      pick.push(item(m, at, sid, user));
     }
   }
-  return { pick, pending: [...new Set(pending)] };
+  return { pick, pending: [...new Set(pending)], found };
 }
 export async function sweepDm(env, nowMs = Date.now()) {
   if (!env.TOWN_KV || !env.IG_TOKEN || env.DM_SWEEP === 'off') return 0;
   const cfg = await dmConfig(env, nowMs);
   if (!cfg.enabled) return 0;
+  const kv = env.TOWN_KV;
+  const since = Date.parse(env.DM_SWEEP_SINCE || '') || 0;
+  let recover = String(env.DM_RECOVER || '').split(',').map((s) => nfkc(s).replace(/^@/, '').toLowerCase()).filter(Boolean);
+  const left = [];
+  for (const u of recover) if (!(await kv.get('rcv:' + u))) left.push(u); // もう拾った人は見ない
+  recover = left;
   const convs = [];
   // /me/conversations は鍵によって (#298) で通らないので、アカウントの ID（DM_SEND_ID・IG_USER_ID）から先に試す
   const ids = [...new Set([env.DM_SEND_ID, env.IG_USER_ID, 'me'].filter((s) => s && /^(\d{1,30}|me)$/.test(String(s))))];
-  const first = (id) => `${igApi(env)}/${id}/conversations?platform=instagram&fields=updated_time,messages.limit(10){id,created_time,from,message}&limit=50`;
+  const first = (id) => `${igApi(env)}/${id}/conversations?platform=instagram&fields=updated_time,messages.limit(20){id,created_time,from,message}&limit=50`;
+  const want = (c) => { const f = ((c && c.messages && c.messages.data) || []).map((m) => m && m.from).filter(Boolean); return f.some((x) => recover.includes(nfkc(x.username).toLowerCase())); };
   let url = first(ids.shift());
-  for (let page = 0; url && page < 3; page++) {
+  // ふだんは 23 時間より前の会話まで来たら止める（3 ページまで）。DM_RECOVER の人がまだ見つからない時は 10 ページまで探す
+  for (let page = 0; url && page < 10; page++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${env.IG_TOKEN}` } });
     if (!r.ok) {
       console.log('DM：会話を読めませんでした', r.status, (await r.text()).slice(0, 200));
@@ -326,16 +344,18 @@ export async function sweepDm(env, nowMs = Date.now()) {
     const data = Array.isArray(j.data) ? j.data : [];
     convs.push(...data);
     const next = j.paging && j.paging.next;
-    // 23 時間より前の会話まで来たら、次のページは読まない（新しい順に並んでいる）
-    url = typeof next === 'string' && next.startsWith(igApi(env)) && data.length && igTime(data[data.length - 1].updated_time) > nowMs - DM_TTL * 1000 ? next : null;
+    const recent = data.length && igTime(data[data.length - 1].updated_time) > nowMs - DM_TTL * 1000;
+    const missing = recover.length && !recover.every((u) => convs.some((c) => want(c) && ((c.messages.data || []).some((m) => m && m.from && nfkc(m.from.username).toLowerCase() === u))));
+    url = typeof next === 'string' && next.startsWith(igApi(env)) && data.length && ((recent && page < 2) || missing) ? next : null;
   }
-  const since = Date.parse(env.DM_SWEEP_SINCE || '') || 0;
-  const recover = String(env.DM_RECOVER || '').split(',').map((s) => nfkc(s).replace(/^@/, '').toLowerCase()).filter(Boolean);
   const own = [env.DM_SEND_ID, env.IG_USER_ID, env.DM_OWN_USERNAME || 'comment_de_sodatsu'].filter((s) => s && s !== 'me');
-  const { pick, pending } = sweepPick(convs, { nowMs, own, since, recover, words: cfg.words });
+  const { pick, pending, found } = sweepPick(convs, { nowMs, own, since, recover, words: cfg.words });
+  for (const u of recover) console.log('DM：DM_RECOVER', u, found[u] ? `会話あり・入居の言葉 ${found[u].join ? 'あり' : 'なし'}・${found[u].hours ?? '-'} 時間前・町の返事 ${found[u].replied ? 'あり' : 'なし'}` : `会話が見つかりません（${convs.length} 会話を見ました）`);
   if (env.DM_SWEEP_REPORT === 'on') console.log('DM：返事のない入居の DM', pending.length, pending.join(','));
   if (!pick.length) return 0;
-  const n = await handleDm(env, pick.slice(0, SWEEP_MAX)); // 1 回に 10 件まで（送り主のプロフィールを読む API を使いすぎない）。 積んであれば積まない・積めたら join を動かす
+  const batch = pick.slice(0, SWEEP_MAX); // 1 回に 10 件まで（送り主のプロフィールを読む API を使いすぎない）
+  const n = await handleDm(env, batch.map(({ recover: _r, ...x }) => x)); // 積んであれば積まない・積めたら join を動かす
+  for (const x of batch) if (x.recover) await kv.put('rcv:' + x.recover, '1', { expirationTtl: 3 * 86400 }); // DM_RECOVER の人は 1 回だけ
   if (n) console.log('DM：取りこぼしを拾いました', n);
   return n;
 }
@@ -482,7 +502,48 @@ const cors = (env, res) => {
   res.headers.set('Vary', 'Origin');
   return res;
 };
+// ---------- 書き込みの枠（無料の KV の書き込みは 1 日 1000 回。UTC の 0 時＝日本時間 9 時に戻る） ----------
+// 遊び（/play/・/me/・/shop/・/mail/・/visit/・/box/）の書き込みは、1 日 PLAY_WRITE_MAX 回で止めて「きょうはここまで」（429 busy）を返す。
+// 残りは入居の DM（dmq:）・専用のリンク（me:・mev:）・フォロワー数のために取っておく（そちらは数えない・止めない）。
+// 数え方：この Worker の中で数え、WC_FLUSH 回ごとに wc:<UTC の日付> に足す（数えるための書き込みは 20 回に 1 回）。
+// 読むのは 1 分に 1 回まで。いくつかの Worker が同時に足すと少し数えもれるので、上限は 1000 より少なめにしてある
+const PLAY_WRITE_MAX = 800, WC_FLUSH = 20, WC_READ_MS = 60e3;
+let wc = { date: '', base: 0, local: 0, readAt: 0 };
+export function _resetWriteCount() { wc = { date: '', base: 0, local: 0, readAt: 0 }; }
+const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
+export async function playWrites(kv, nowMs = Date.now()) {
+  const d = utcDate(nowMs);
+  if (wc.date !== d) wc = { date: d, base: 0, local: 0, readAt: 0 };
+  if (nowMs - wc.readAt >= WC_READ_MS) { wc.base = Number(await kv.get('wc:' + d)) || 0; wc.readAt = nowMs; }
+  return wc.base + wc.local;
+}
+async function addPlayWrites(kv, n, nowMs) {
+  if (!n) return;
+  await playWrites(kv, nowMs);
+  wc.local += n;
+  if (wc.local < WC_FLUSH) return;
+  const d = wc.date, cur = Number(await kv.get('wc:' + d)) || 0, next = cur + wc.local + 1; // +1 は、この書き込みの分
+  try { await kv.put('wc:' + d, String(next), { expirationTtl: 2 * 86400 }); } catch (e) { /* 上限に当たった時など。数えるのは次に */ }
+  wc = { date: d, base: next, local: 0, readAt: nowMs };
+}
+// 書いた回数を数える KV（put・delete を数える）
+const countingKv = (kv) => {
+  const o = { n: 0, get: (...a) => kv.get(...a), list: (...a) => kv.list(...a) };
+  o.put = async (...a) => { o.n++; return kv.put(...a); };
+  o.delete = async (...a) => { o.n++; return kv.delete(...a); };
+  return o;
+};
+const BUSY = { error: 'busy', message: 'きょうの遊びはここまで（島の受け口の書き込みが 1 日の上限に近いため）。日本時間の朝 9 時にまた遊べます' };
 export async function playApi(request, env, nowMs = Date.now()) {
+  const path = new URL(request.url).pathname, kv = env.TOWN_KV;
+  if (!kv || path === '/play/pull' || path === '/staff/put' || request.method !== 'POST') return playCore(request, env, nowMs); // 読むだけ・合言葉の口は数えない
+  if ((await playWrites(kv, nowMs)) >= PLAY_WRITE_MAX) return cors(env, jsonRes(BUSY, 429));
+  const ck = countingKv(kv);
+  const r = await playCore(request, { ...env, TOWN_KV: ck }, nowMs);
+  await addPlayWrites(kv, ck.n, nowMs);
+  return r;
+}
+async function playCore(request, env, nowMs = Date.now()) {
   const url = new URL(request.url), path = url.pathname, kv = env.TOWN_KV;
   if (!kv) return jsonRes({ error: 'no kv' }, 503);
   if (path === '/play/pull') {
@@ -549,7 +610,9 @@ export async function playApi(request, env, nowMs = Date.now()) {
     if (hasFood && !(typeof body.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(body.food))) return res({ error: 'bad food' }, 400);
     if (hasMbti && !(typeof body.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(body.mbti))) return res({ error: 'bad mbti' }, 400);
     const nowIso = new Date(nowMs).toISOString();
-    const s = { ...(await readJ(kv, 'set:' + v, {})), at: nowIso };
+    const s0 = await readJ(kv, 'set:' + v, {});
+    if ((!hasOre || s0.oreMode === body.oreMode) && (!hasBd || s0.birthday === body.birthday) && (!hasFood || s0.food === body.food) && (!hasMbti || s0.mbti === body.mbti)) return res({ settings: s0 }); // 同じ値なら書かない
+    const s = { ...s0, at: nowIso };
     if (hasOre) { s.oreMode = body.oreMode; s.oreAt = nowIso; }
     if (hasBd) { s.birthday = body.birthday; s.birthdayAt = nowIso; }
     if (hasFood) { s.food = body.food; s.foodAt = nowIso; }
@@ -582,8 +645,8 @@ export async function playApi(request, env, nowMs = Date.now()) {
       if (legend) (day.legend = day.legend || []).push(legend);
       stone = wsStone(cfg, st, 'fish', rnd); // まれにストーン
     }
+    if (!miss) dayGain(day, [[body.item, 1], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）。その日の記録といっしょに 1 回で書く
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-    if (!miss) await wsGain(kv, date, v, [[body.item, 1], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）
     return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], legend, stone });
   }
   if (path === '/play/chore') {
@@ -593,9 +656,8 @@ export async function playApi(request, env, nowMs = Date.now()) {
     day.chores++;
     let box = day.chores === L.chorePerDay ? 1 : 0; // 1 日の回数をぜんぶした日は宝箱 1 つ
     if (box) { const st = await wsStats(kv, env, v, nowMs, cfg); if (st.sum.chore && wsRnd(env)() < gearBoost(st, 'chore') - 1) box = 2; } // くらしの「おてつだいの報酬」でもう 1 つ
-    if (box) day.box = (day.box || 0) + box;
+    if (box) { day.box = (day.box || 0) + box; dayGain(day, [['treasure_box', box]], 'chore', nowMs); }
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-    if (box) await wsGain(kv, date, v, [['treasure_box', box]], 'chore', nowMs);
     const c = await readJ(kv, 'chore:' + date, { wood: 0, stone: 0, berry: 0, water: 0, total: 0 });
     c[f] = (c[f] || 0) + 1; c.total = (c.total || 0) + 1; // 同じ時に押した人がいると 1 つ数えもれることがある（KV は足し算を守らない）
     await kv.put('chore:' + date, JSON.stringify(c), { expirationTtl: DAY_TTL });
@@ -615,8 +677,8 @@ export async function playApi(request, env, nowMs = Date.now()) {
       if (up > 0 && wsRnd(env)() < up) g = bumpBox(cfg, g, wsRnd(env));
       got = [g.item, g.n]; tier = g.tier;
       stone = wsStone(cfg, st, 'treasure', wsRnd(env));
+      dayGain(day, [got, ...(legend ? [[legend, 1]] : [])], 'treasure', nowMs, stone ? [stone] : []);
       await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-      await wsGain(kv, date, v, [got, ...(legend ? [[legend, 1]] : [])], 'treasure', nowMs, stone ? [stone] : []);
     }
     return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone });
   }
@@ -639,8 +701,8 @@ async function exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res }) 
   const seed = await sha256Hex([env.DM_QUEUE_TOKEN || '', 'cave', date, v, done, floor, path.join(',')].join('|'));
   const run = caveRun(cfg, floor, path, typeof env._rnd === 'function' ? env._rnd : caveRng(seed));
   day.explore = { n: done + 1, f: floor, lost: run.lost, items: run.items };
+  if (run.items.length) dayGain(day, run.items, 'cave', nowMs); // 持ち物もその日の記録といっしょに 1 回で書く
   await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-  if (run.items.length) await wsGain(kv, date, v, run.items, 'cave', nowMs);
   return res({ run, explore: day.explore, left: Math.max(0, CV.perDay - day.explore.n) });
 }
 
@@ -1380,10 +1442,23 @@ async function wsPending(kv, env, v, nowMs) {
   const sf = life[v] ? null : await readJ(kv, 'staff:' + v, null); // 管理者用の村人は公開の life.json にいない（/staff/put）
   const L0 = life[v] && typeof life[v] === 'object' ? life[v] : sf && sf.life && typeof sf.life === 'object' ? sf.life : { inv: [], slots: 3 };
   const seen = new Set(Array.isArray(ws.seen) ? ws.seen : []), ops = [];
-  for (let i = 2; i >= 0; i--) for (const op of (await readJ(kv, `wk:${jstDate(nowMs - i * 86400e3)}:${v}`, { ops: [] })).ops || []) if (op && !seen.has(op.id)) ops.push(op);
+  for (let i = 2; i >= 0; i--) {
+    const d = jstDate(nowMs - i * 86400e3);
+    const list = [...((await readJ(kv, `wk:${d}:${v}`, { ops: [] })).ops || []), ...((await readJ(kv, `pd:${d}:${v}`, {})).gains || [])].sort(opOrder); // もらった物は pd の gains
+    for (const op of list) if (op && !seen.has(op.id)) ops.push(op);
+  }
   return { L0, gains: [], ops };
 }
-// もらった物を積む（釣れた・宝を掘った・おてつだいをぜんぶした）
+// もらった物（釣れた・宝を掘った・おてつだいをぜんぶした・探索）は、その日の記録（pd）の gains に入れる。pd を書く時にいっしょに書くので書き込みは増えない
+//   （前は wk:<日付>:<村人> に別に書いていた＝遊び 1 回で 2 回。/play/pull の shop と wsPending は、wk の ops と pd の gains を時刻の順に合わせて読む）
+const opOrder = (a, b) => String((a && a.at) || '').localeCompare(String((b && b.at) || ''));
+export function dayGain(day, items, src, nowMs, stones = []) {
+  const op = { id: rid(), t: 'gain', items, src, at: new Date(nowMs).toISOString() };
+  if (stones.length) op.stones = stones;
+  (day.gains = day.gains || []).push(op);
+  return op;
+}
+// 前の形（wk に積む）。遊びからは使わない
 async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
   const k = `wk:${date}:${v}`, m = await readJ(kv, k, { ops: [] });
   const op = { id: rid(), t: 'gain', items, src, at: new Date(nowMs).toISOString() };
@@ -1487,6 +1562,11 @@ async function pullShop(kv, dates, out, each) {
   for (const d of dates) {
     out.shop[d] = {};
     await each(`wk:${d}:`, async (k) => { out.shop[d][k.slice(4 + d.length)] = (await readJ(kv, k, { ops: [] })).ops || []; });
+    for (const [v, day] of Object.entries((out.days && out.days[d]) || {})) { // pd の gains（もらった物）も shop の ops に合わせる（days には残さない）
+      if (!day || !Array.isArray(day.gains)) continue;
+      if (day.gains.length) out.shop[d][v] = [...(out.shop[d][v] || []), ...day.gains].sort(opOrder);
+      delete day.gains;
+    }
   }
 }
 

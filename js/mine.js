@@ -29,7 +29,7 @@ export async function api(config, path, body) {
   const r = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: 'Bearer ' + tok, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { clearToken(); throw Object.assign(new Error('このリンクはもう使えません（新しいリンクが届いた時は、そちらを開いてください）'), { code: 'expired' }); }
-  if (!r.ok) throw Object.assign(new Error(j.error === 'limit' ? 'きょうの回数はおしまいです' : '受け口でつまずきました（' + r.status + '）'), { code: j.error || r.status, body: j });
+  if (!r.ok) throw Object.assign(new Error(j.error === 'limit' ? 'きょうの回数はおしまいです' : j.error === 'busy' ? 'きょうの遊びはここまで。朝 9 時にまた遊べます' : '受け口でつまずきました（' + r.status + '）'), { code: j.error || r.status, body: j });
   return j;
 }
 

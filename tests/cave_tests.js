@@ -225,12 +225,12 @@ module.exports = function caveTests({ t, at, ROOT }) {
       r = await call('/play/explore', { floor: 2, path: ['left', 'straight', 'down'] });
       assert.strictEqual(r.status, 200);
       const j = await r.json();
-      assert.ok(puts <= 2, 'KV の書き込みは 2 回まで：' + puts);
+      assert.ok(puts <= 1, 'KV の書き込みは 1 回（持ち物もその日の記録に入れる）：' + puts);
       assert.ok(j.run && j.run.steps.length >= 1 && j.run.floor === 2);
       assert.strictEqual(j.explore.n, 1); assert.strictEqual(j.left, 0);
       const pd = JSON.parse(store.get('pd:2026-12-01:bob'));
       assert.strictEqual(pd.explore.f, 2);
-      const wk = JSON.parse(store.get('wk:2026-12-01:bob') || '{"ops":[]}');
+      const wk = { ops: pd.gains || [] }; // もらった物は pd の gains（前は wk:）
       if (j.run.items.length) { assert.strictEqual(wk.ops[0].src, 'cave'); assert.deepStrictEqual(wk.ops[0].items, j.run.items); } else assert.strictEqual(wk.ops.length, 0);
       // 2 回目はできない（書き込みもしない）
       puts = 0;
