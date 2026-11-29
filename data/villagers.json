@@ -2406,5 +2406,23 @@
   "display": "kuromame23549547566",
   "via": "dm",
   "joinedAt": "08:02"
+ },
+ {
+  "key": "a5eb0c2c4f",
+  "igId": "ff3fdc21d95a24de",
+  "name": "sotamocchan",
+  "userHash": "5ddfa38a6aff4fb9",
+  "skin": 3,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "01-30",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "sotamocchan",
+  "via": "dm",
+  "joinedAt": "08:03"
  }
 ]
