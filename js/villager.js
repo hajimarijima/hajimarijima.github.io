@@ -4,7 +4,7 @@ import { makeCharacter, animate, setTool, setAccent, setArmor, chibiOf } from '.
 import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { initAuth } from './auth.js';
-import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mbtiText } from './common.js';
+import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { decodeHours, parseCode, hourOf, hourText } from './hours.js';
@@ -86,6 +86,7 @@ async function main() {
     ['最初の道具', startToolText(v, L, D.config)],
     // 体力とおなかは 1 行に並べる
     ['体力・おなか', `<span class="pgauges">${gaugeHtml('heart', L.hp, (D.config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (D.config.needs || {}).max || 20)}</span>` + (L.restWhy === 'weak' ? ' <small class="muted">休んで戻している</small>' : ''), true],
+    ...(mealsText(L, D.config) ? [['今日のごはん', mealsText(L, D.config)]] : []),
     ['スキン', v.look ? `${esc(BODY_LABEL[v.look.body] || '')}・${v.look.seed} 番（プロフィールで選んだ見た目）` : v.skinBody ? `${esc(BODY_LABEL[v.skinBody] || '')}・${v.skin} 番` : `${v.skin} 番`],
     ['体型', v.body === 'chibi' ? '2 頭身' : '通常'],
     ...(bestFishText(L, D.config) ? [['釣り', bestFishText(L, D.config)]] : []),

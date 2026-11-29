@@ -2977,5 +2977,38 @@
         }
       ]
     }
+  },
+  "cooking": {
+    "note": "料理：おなかがすいた村人は、拠点のたき火（world.campfire）で、チェスト（なければ自分の持ち物）の材料から料理を作って食べる。from の \"fish\" は魚ならどれでも（rareFish はのぞく）。full はおなかがふくれる量（1 = 今までの 1 食ぶん = hours.mealFood）。材料の食べ物の値 × bonus ぐらいにして、食べ物の数とのつり合いを変えない。full のない料理（魚の種類で値が変わる物）は、使った材料の値 × bonus でふくれる。1 品の full が minFull より少ない時はもう 1 品作り、それでも足りない分は生の食べ物で食べる。rare（ごちそう）は rareP% の食事でえらぶ。ふつうの食事は、ふくれる量が mealMax までの料理からえらぶ（大きすぎるとおなかに入りきらずにむだになる）。favOnly の料理は、それが好物の人だけが作る（ミルクなど、ほかにも使う物をへらしすぎない）。likes はプロフィールの「好きな食べ物」と合わせる言葉（合えば好物の一言を日記に書く）",
+    "enabled": true,
+    "place": "たき火",
+    "bonus": 1,
+    "minFull": 0.85,
+    "mealMax": 1.1,
+    "maxFull": 2,
+    "rareP": 40,
+    "rareFish": ["fish_same", "fish_maguro"],
+    "favWord": "大好きな{dish}が食べられて、うれしい！",
+    "recipes": [
+      {"id": "grilled_fish", "name": "焼き魚", "from": {"fish": 1}, "likes": ["魚", "さかな", "焼き魚", "焼魚"]},
+      {"id": "fish_set", "name": "魚と麦の定食", "from": {"fish": 1, "wheat": 1}, "likes": ["定食", "魚"]},
+      {"id": "bread", "name": "パン", "from": {"wheat": 2}, "full": 0.7, "likes": ["パン", "ぱん", "麦", "小麦"]},
+      {"id": "baked_apple", "name": "焼きりんご", "from": {"apple": 1}, "full": 0.5, "likes": ["りんご", "リンゴ", "林檎", "アップル"]},
+      {"id": "berry_skewer", "name": "木の実の串焼き", "from": {"berry": 3}, "full": 1, "likes": ["木の実", "ベリー", "実"]},
+      {"id": "berry_pie", "name": "木の実のパイ", "from": {"berry": 2, "wheat": 1}, "full": 1, "likes": ["パイ", "ベリー", "木の実"]},
+      {"id": "grilled_meat", "name": "焼き肉", "from": {"meat": 1}, "full": 1, "likes": ["肉", "にく", "焼き肉", "焼肉", "ステーキ"]},
+      {"id": "baked_potato", "name": "焼きいも", "from": {"potato": 1}, "full": 0.6, "likes": ["いも", "イモ", "芋", "じゃがいも", "ポテト"]},
+      {"id": "carrot_soup", "name": "にんじんスープ", "from": {"carrot": 1}, "full": 0.5, "likes": ["にんじん", "ニンジン", "人参", "スープ"]},
+      {"id": "fried_egg", "name": "目玉焼き", "from": {"egg": 1}, "full": 0.4, "likes": ["たまご", "タマゴ", "卵", "玉子", "目玉焼き"]},
+      {"id": "mushroom_soup", "name": "きのこ汁", "from": {"mushroom": 1}, "full": 0.4, "likes": ["きのこ", "キノコ", "茸"]},
+      {"id": "hot_milk", "name": "ホットミルク", "from": {"milk": 1}, "full": 0.6, "favOnly": true, "likes": ["ミルク", "牛乳", "みるく"]},
+      {"id": "tuna_teriyaki", "name": "マグロの照り焼き", "from": {"fish_maguro": 1}, "full": 2, "rare": true, "likes": ["マグロ", "まぐろ", "鮪", "ツナ", "魚"]},
+      {"id": "shark_steak", "name": "サメのステーキ", "from": {"fish_same": 1}, "full": 2, "rare": true, "likes": ["サメ", "さめ", "ステーキ"]}
+    ],
+    "firstText": {
+      "bread": "{who}が、たき火で小麦のパンを焼いた。島ではじめてパンが焼けた。",
+      "shark_steak": "{who}が、激レアのサメでステーキを焼いた。島ではじめてのサメのステーキ！",
+      "tuna_teriyaki": "{who}が、マグロを照り焼きにした。島ではじめてのマグロの照り焼き！"
+    }
   }
 }

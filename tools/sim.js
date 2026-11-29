@@ -29,6 +29,7 @@ const SMT = require('../js/smithing.js'); // 鍛冶屋と鍛冶職人（道具�
 const TN = require('../js/tents.js'); // テント（家のない人の寝床。1 つに何人・いくつまで）
 const OM = require('./oremode'); // 鉱石の持ち方（自分で持つ／島の倉庫）。コメントと web の設定（data/inbox/play.json）
 const TP = require('../js/townplan.js'); // 町割り（集会所・広場・住む区・仕事の区。config.townPlan）
+const COOK = require('./cooking'); // 料理（たき火で、チェストの材料から作って食べる。config.cooking）
 const EV = require('../js/islandevents.js'); // 島の行事（冬祭りなど）と誕生日パーティ
 const ORE_ITEMS = new Set(Object.values(O.ORE_ITEM)); // 石炭・鉄・金・ダイヤ（自分で持つ人は、チェストに入れない）
 // 村のまん中（拠点）。前のデータは (0, -1)
@@ -638,7 +639,45 @@ function stepDay(S) {
     return item;
   };
   // 食べる：チェストの食べ物（なければ自分の持ち物）を mealFood ぶん
-  const eat = (c) => {
+  // 料理（config.cooking・tools/cooking.js）：拠点のたき火があれば、チェスト（なければ自分の持ち物）の材料で料理を作って食べる
+  const CK = config.cooking && config.cooking.enabled !== false && center ? config.cooking : null;
+  const cookMeal = (c, h) => {
+    if (!CK) return 0;
+    const opt = { CK, VAL, mealFood: H.mealFood, food: (c.v.profile && c.v.profile.food) || (c.v._priv && c.v._priv.food) || '', seed: c.v.key + ':meal:' + day + ':' + c.meals };
+    let from = 'chest', meal = COOK.planMeal(state.store, opt);
+    if (!meal) { from = 'inv'; meal = COOK.planMeal(COOK.invBag(c.L.inv), opt); }
+    if (!meal) return 0;
+    for (const d of meal.dishes) {
+      if (from === 'chest') { for (const [it, n] of Object.entries(d.p.use)) { state.store[it] -= n; if (state.store[it] <= 0) delete state.store[it]; } }
+      else COOK.takeFromInv(c.L.inv, d.p.use);
+      const L = c.L; L.dishes = L.dishes || {}; L.dishes[d.r.id] = (L.dishes[d.r.id] || 0) + 1;
+      (c.dishes = c.dishes || []).push(d.r.id);
+      first('dish_' + d.r.id, CK.firstText && CK.firstText[d.r.id] ? CK.firstText[d.r.id].replace('{who}', c.v.display) : `${c.v.display}が、たき火で${d.r.name}を作った。島ではじめての${d.r.name}。`, { who: [c.v.key], dish: d.r.id });
+    }
+    if (from === 'chest') syncRes();
+    let k = meal.full;
+    // 1 品・2 品でも足りない分は、今までどおり生の食べ物で食べる
+    if (k < (CK.minFull ?? 0.85)) k += rawEat(c, H.mealFood * (1 - k)) * (1 - k);
+    const fav = meal.dishes.find((d) => COOK.isFavorite(d.r, opt.food));
+    if (!c.meal || (fav && !c.meal.fav) || (meal.dishes.some((d) => d.r.rare) && !c.meal.rare)) c.meal = { h, meal, fav, rare: meal.dishes.some((d) => d.r.rare) };
+    return Math.min(CK.maxFull ?? 2, k);
+  };
+  // 生のまま食べる（料理を作れない時）：チェストの食べ物（なければ自分の持ち物）を amount ぶん。食べられた割合を返す
+  const rawEat = (c, amount) => {
+    if (state.res.food + 1e-9 >= amount) { spend('food', amount); return 1; }
+    let got = 0;
+    const inv = c.L.inv;
+    for (let i = 0; i < inv.length && got < amount - 1e-9; i++) {
+      const s = inv[i];
+      if (!s || !FOODS.includes(s.item)) continue;
+      while (s.n > 0 && got < amount - 1e-9) { s.n--; got += VAL(s.item).food; }
+      if (s.n <= 0) inv[i] = null;
+    }
+    return Math.min(1, got / amount);
+  };
+  const eat = (c, h) => {
+    const ck = cookMeal(c, h);
+    if (ck > 0) return ck;
     if (state.res.food + 1e-9 >= H.mealFood) { spend('food', H.mealFood); return 1; }
     let got = 0;
     const inv = c.L.inv;
@@ -966,7 +1005,11 @@ function stepDay(S) {
     if (c.goHome) { c.goHome = false; return finish('wh', 'light'); }
     // 2. おなかがすいた → 食べる
     if (NE.eat > 0 && L.hunger <= H.eatBelow && c.meals < H.maxMeals) {
-      const k = eat(c);
+      const invFood = () => { let s = 0; for (const x of L.inv) if (x && x.n > 0 && !x.dur) s += (VAL(x.item).food || 0) * x.n; return s; };
+      const f0 = state.res.food + invFood();
+      const k = eat(c, h);
+      // 1 日に食べた食べ物の量（料理でも生でも。state.today.eaten・meals。料理を入れてもつり合いが変わらないか見るため）
+      if (k > 0) { today.eaten = Math.round(((today.eaten || 0) + f0 - state.res.food - invFood()) * 100) / 100; today.meals = (today.meals || 0) + 1; }
       if (k > 0) { c.meals++; L.hunger = Math.min(NE.max, L.hunger + NE.eat * k); return finish('e', 'light'); }
       c.noFood = true;
     }
@@ -1409,6 +1452,9 @@ function stepDay(S) {
     }
     for (const e of c.ev.sort((a, b) => a.h - b.h).slice(0, 4)) put(e.h + 0.5, e.text);
     for (const n of c.notes) put(after + 0.1, n);
+    // 料理（その日いちばんの 1 食：好物・ごちそうを先に）。食べた料理は村人ページの「今日のごはん」に出す
+    if (c.meal) put(c.meal.h + 0.4, COOK.mealText(c.meal.meal, { at: c.meal.h, fav: c.meal.fav, favWord: CK.favWord || '大好きな{dish}が食べられて、うれしい！', tm, place: CK.place }));
+    if (c.dishes) L.today.meals = c.dishes;
     const lastTrip = (c.tripHs || []).slice(-1)[0];
     if (c.fullStop) put(c.fullStopAt ?? after + 0.2, `チェストまで${c.trips}回往復したが、また持ち物がいっぱいになったので、早めに作業をおしまいにした。`);
     else if (c.trips) put((lastTrip ?? after) + 0.2, `持ち物がいっぱいになって、チェストまで${c.trips}回往復した。`);

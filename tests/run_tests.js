@@ -4280,6 +4280,7 @@ require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属�
 require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
 require('./cardinfo_tests.js')({ t, at, ROOT }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
+require('./cooking_tests.js')({ t, at, ROOT }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 
 t('招待リンク：DM の「紹介 key」で招待した人が付き、人数で称号とごほうび', () => {
   const REF = require('../tools/referral');

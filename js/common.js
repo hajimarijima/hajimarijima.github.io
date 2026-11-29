@@ -165,6 +165,16 @@ export const titleBadges = (v, config, L) => {
   }).join('') + '</span>';
 };
 // いちばん大きい魚（life の fishBest）。「いちばんの大物：コイ 59cm」。釣っていなければ ''
+// 今日たき火で作って食べた料理（data/config.json の cooking。同じ料理は「×2」）と、いちばんよく食べる料理
+export function mealsText(L, config) {
+  const recs = (config && config.cooking && config.cooking.recipes) || [];
+  const nm = (id) => (recs.find((r) => r.id === id) || {}).name || '';
+  const n = {};
+  for (const id of (L && L.today && L.today.meals) || []) if (nm(id)) n[id] = (n[id] || 0) + 1;
+  const today = Object.entries(n).map(([id, k]) => nm(id) + (k > 1 ? `×${k}` : '')).join('・');
+  const top = Object.entries((L && L.dishes) || {}).filter(([id]) => nm(id)).sort((a, b) => b[1] - a[1])[0];
+  return [today, top && top[1] >= 3 ? `よく食べる料理：${nm(top[0])}` : ''].filter(Boolean).join('（') + (today && top && top[1] >= 3 ? '）' : '');
+}
 export function bestFishText(L, config) {
   const fb = Object.entries((L && L.fishBest) || {}).sort((a, b) => b[1][0] - a[1][0])[0];
   return fb ? `いちばんの大物：${((config && config.items && config.items[fb[0]]) || {}).name || fb[0]} ${fb[1][0]}cm` : '';
