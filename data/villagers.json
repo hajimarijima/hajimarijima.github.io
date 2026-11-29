@@ -1743,5 +1743,23 @@
   "hidden": false,
   "display": "takeruyang",
   "joinedAt": "19:12"
+ },
+ {
+  "key": "32a8db630b",
+  "igId": "4336e82dfae7654a",
+  "name": "kmkmkmt.0227",
+  "userHash": "cc2508ebba7065bd",
+  "skin": 101,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "profile": {
+   "food": "ジムたてましょう"
+  },
+  "birthday": "02-27",
+  "hidden": false,
+  "display": "kmkmkmt.0227",
+  "profileAt": "2026-11-29T10:51:26.000Z",
+  "joinedAt": "19:51"
  }
 ]
