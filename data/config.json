@@ -849,6 +849,7 @@
     "fish_kasago": { "stack": 16, "name": "カサゴ", "value": { "food": 0.8 } },
     "fish_tai": { "stack": 16, "name": "タイ", "value": { "food": 1.1 } },
     "fish_maguro": { "stack": 16, "name": "マグロ", "value": { "food": 2 } },
+    "fish_same": { "stack": 16, "name": "サメ", "rarity": "legend", "value": { "food": 2 }, "note": "海べでごくまれに釣れる激レアの大物（海の魚の 1,100 匹に 1 匹ほど）" },
     "fish_hoshi": { "stack": 16, "name": "ホシアカリ", "value": { "food": 0.9 } },
     "torch": {
       "stack": 64,
@@ -1788,7 +1789,8 @@
       "fish_kasago",
       "fish_tai",
       "fish_hoshi",
-      "fish_maguro"
+      "fish_maguro",
+      "fish_same"
     ]
   },
   "gather": {
@@ -2231,7 +2233,7 @@
       ["fish_bluegill", 22],
       ["fish_ugui", 18]
     ],
-    "seaNote": "海べで釣る時の魚（池の fish の代わり）。島の町だけ。seaShare は、釣りの日に海べへ行く見こみ（池がない島はいつも海べ）。maguro の重み 0.4 は「海で 250 匹に 1 匹ほど」のごくまれ。seaNightFish は夜の海べで、hours.nightFishP の見こみでこちらから選ぶ",
+    "seaNote": "海べで釣る時の魚（池の fish の代わり）。島の町だけ。seaShare は、釣りの日に海べへ行く見こみ（池がない島はいつも海べ）。maguro の重み 0.4 は「海で 250 匹に 1 匹ほど」のごくまれ。fish_same（サメ）の 0.1 は「海で 1,100 匹に 1 匹ほど」の激レア（マグロの 4 分の 1）。seaNightFish は夜の海べで、hours.nightFishP の見こみでこちらから選ぶ",
     "seaShare": 0.5,
     "seaFish": [
       ["fish_aji", 40],
@@ -2239,7 +2241,8 @@
       ["fish_mebaru", 20],
       ["fish_kasago", 18],
       ["fish_tai", 9],
-      ["fish_maguro", 0.4]
+      ["fish_maguro", 0.4],
+      ["fish_same", 0.1]
     ],
     "seaNightFish": [
       ["fish_mebaru", 24],
@@ -2289,6 +2292,7 @@
       "fish_kasago": { "min": 10, "max": 30, "skew": 2, "bigP": 0.01, "bigMax": 45 },
       "fish_tai": { "min": 25, "max": 60, "skew": 2, "bigP": 0.01, "bigMax": 100 },
       "fish_maguro": { "min": 80, "max": 200, "skew": 2, "bigP": 0.02, "bigMax": 300 },
+      "fish_same": { "min": 120, "max": 280, "skew": 2, "bigP": 0.02, "bigMax": 400 },
       "fish_hoshi": { "min": 20, "max": 50, "skew": 2, "bigP": 0.02, "bigMax": 80 }
     }
   },
@@ -2737,6 +2741,7 @@
       "fish_kasago": {"name":"カサゴ釣り","stat":"fishedBy.fish_kasago","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったカサゴの数","fish":true},
       "fish_tai": {"name":"タイ釣り","stat":"fishedBy.fish_tai","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったタイの数","fish":true},
       "fish_maguro": {"name":"マグロ釣り","stat":"fishedBy.fish_maguro","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったマグロの数","fish":true},
+      "fish_same": {"name":"サメ釣り","stat":"fishedBy.fish_same","unit":" 匹","tiers":[1,5,20,50],"note":"釣ったサメの数","fish":true},
       "fish_hoshi": {"name":"ホシアカリ釣り","stat":"fishedBy.fish_hoshi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホシアカリの数","fish":true}
     }
   },

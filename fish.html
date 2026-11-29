@@ -27,6 +27,7 @@
 .fgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .fgrid .card h3 { margin: 0 0 2px; font-size: 16px; }
 .fgrid .card .range { margin: 0 0 6px; }
+.legend { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #ffe066; color: #6a4a00; font-weight: 700; margin-left: 4px; vertical-align: 2px; white-space: nowrap; }
 .big { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #fff0c2; color: #7a5a12; margin-left: 4px; vertical-align: 1px; }
 </style>
 </head>
@@ -50,9 +51,11 @@ loadAll().then((D) => {
   const nameOf = (it) => (D.config.items[it] || {}).name || it;
   // 名前は villagers.json の表示名（かくしている人はあだ名）
   const who = (k) => { const v = byKey.get(k); return v ? `<a href="${villagerUrl(v)}">${esc(v.display)}</a>` : '<span class="muted">（もういない村人）</span>'; };
+  // 激レア（items の rarity: "legend"。持ち物の黄色い光・村人カードの★と同じ印）
+  const leg = (it) => ((D.config.items[it] || {}).rarity === 'legend' ? '<span class="legend">★激レア</span>' : '');
   const big = (it, cm) => (sizes[it] && cm > sizes[it].max ? '<span class="big">大物</span>' : '');
   const row = (i, it, [cm, k, day], showFish) => `<li class="n${i + 1}"><span class="no">${i + 1}</span>` +
-    `<span class="who">${showFish ? esc(nameOf(it)) + big(it, cm) + ' ・ ' : ''}${who(k)}<small>${day}日目に釣った${showFish ? '' : big(it, cm)}</small></span>` +
+    `<span class="who">${showFish ? esc(nameOf(it)) + leg(it) + big(it, cm) + ' ・ ' : ''}${who(k)}<small>${day}日目に釣った${showFish ? '' : big(it, cm)}</small></span>` +
     `<span class="cm">${cm}<small>cm</small></span></li>`;
   if (!D.active.length) document.getElementById('empty').innerHTML = emptyNote(D.config);
   if (F.catches) document.getElementById('lead').textContent += `（これまでに ${F.catches} 匹）`;
@@ -71,7 +74,7 @@ loadAll().then((D) => {
   };
   document.getElementById('species').innerHTML = kinds.map((it) => {
     const s = sizes[it], list = top[it] || [], tg = tagOf(it);
-    return `<div class="card"><h3><img src="icons/${esc(it)}.png" alt="" width="24" height="24" style="image-rendering:pixelated;vertical-align:-5px"> ${esc(nameOf(it))}${tg ? ` <small class="muted">${tg}</small>` : ''}</h3>` +
+    return `<div class="card"><h3><img src="icons/${esc(it)}.png" alt="" width="24" height="24" style="image-rendering:pixelated;vertical-align:-5px"> ${esc(nameOf(it))}${leg(it)}${tg ? ` <small class="muted">${tg}</small>` : ''}</h3>` +
       `<p class="muted range">ふつう ${s.min}〜${s.max}cm・大物は ${s.bigMax || s.max}cm まで</p>` +
       `<ol class="frank">${list.map((r, i) => row(i, it, r, false)).join('') || '<li class="empty">まだ釣れていません。</li>'}</ol></div>`;
   }).join('');

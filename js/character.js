@@ -834,11 +834,11 @@ function photoPose(ch, P, pose, e, t) {
 // 形の外側：x ±0.5、y -0.16〜+0.2、z ±0.075（目まで）。めり込まないように、置き場所はこの外側で計算する
 const FISH_COL = { fish_funa: [0x7f8456, 0xc9c79a], fish_masu: [0x9ea3b8, 0xe7b8c4], fish_koi: [0xe2752c, 0xf6eee0], fish_namazu: [0x55503f, 0x9a9278], fish_hotaru: [0x9fd86a, 0xe9ffb0], fish_tsuki: [0xd6cfa6, 0xf4f0d8],
   fish_dojou: [0x7a6a48, 0xc8b88a], fish_bluegill: [0x5f7a5a, 0xe0a050], fish_ugui: [0x8a96a0, 0xd9b07a], fish_aji: [0x6f8fa8, 0xe8ecef], fish_saba: [0x3f7a8c, 0xdfe6ea],
-  fish_mebaru: [0x6a5a5e, 0xb9a8a0], fish_kasago: [0xb5502e, 0xe8a070], fish_tai: [0xe06a6a, 0xf8d8d0], fish_maguro: [0x2c3e5c, 0xc8d0d8], fish_hoshi: [0x2a3a78, 0x9fc8ff] };
+  fish_mebaru: [0x6a5a5e, 0xb9a8a0], fish_kasago: [0xb5502e, 0xe8a070], fish_tai: [0xe06a6a, 0xf8d8d0], fish_maguro: [0x2c3e5c, 0xc8d0d8], fish_same: [0x5d7286, 0xeef1f2], fish_hoshi: [0x2a3a78, 0x9fc8ff] };
 export const fishLenPx = (cm) => Math.max(2.2, (+cm || 0) * 0.188);
-// 魚ごとの模様：spots（ぶち）・stripes（背のしま）・dots（点）・glow（光る）・whisker（ひげ）・finlets（尾の前の小さなひれ）
+// 魚ごとの模様：spots（ぶち）・stripes（背のしま）・dots（点）・glow（光る）・whisker（ひげ）・finlets（尾の前の小さなひれ）・shark（サメの形：三角の背びれ・三日月の尾・えらの切れこみ・下向きの口）
 const FISH_LOOK = { fish_koi: { spots: [0xd8402f, 0xffffff] }, fish_saba: { stripes: 0x1f3f4c }, fish_tai: { dots: 0x5ab0e8 }, fish_maguro: { finlets: 0xe8c43a }, fish_namazu: { whisker: 0x3a3529 },
-  fish_dojou: { whisker: 0x4a3f2a }, fish_hotaru: { glow: 0xd8ff7a }, fish_hoshi: { glow: 0x6a8cff, dots: 0xffffff }, fish_masu: { dots: 0x3a3c48 }, fish_bluegill: { stripes: 0x3f553c }, fish_kasago: { dots: 0x7a2e18 }, fish_tsuki: { glow: 0xfff4c0 } };
+  fish_dojou: { whisker: 0x4a3f2a }, fish_hotaru: { glow: 0xd8ff7a }, fish_hoshi: { glow: 0x6a8cff, dots: 0xffffff }, fish_masu: { dots: 0x3a3c48 }, fish_bluegill: { stripes: 0x3f553c }, fish_kasago: { dots: 0x7a2e18 }, fish_tsuki: { glow: 0xfff4c0 }, fish_same: { shark: true } };
 const fishMat = {};
 const fMat = (c, e) => fishMat[c + ':' + (e || 0)] || (fishMat[c + ':' + (e || 0)] = new THREE.MeshLambertMaterial(e ? { color: c, emissive: e, emissiveIntensity: 0.5 } : { color: c }));
 function makeShowFish(key) {
@@ -863,12 +863,25 @@ function makeShowFish(key) {
     b(0.024, 0.026, 0.006, 0.418, 0.035, sz * 0.0545, me);
     b(0.06, 0.02, 0.004, 0.30, -0.035, sz * 0.0645, mf, -0.5);
   }
+  if (look.shark) {
+    // サメ：口は鼻の下（とがった鼻が前に出る）・えらの切れこみ 4 本・三角の大きな背びれ（後ろへ流れる）・小さな第二背びれ・下へ張る胸びれ・上が長い三日月の尾
+    //   形の外側（x ±0.5、y -0.16〜+0.2、z ±0.075）はほかの魚と同じ。背びれは胴の背（0.15）にのせて 0.2 まで
+    b(0.07, 0.012, 0.05, 0.43, -0.062, 0, me);
+    for (const sz of [-1, 1]) for (let i = 0; i < 4; i++) b(0.008, 0.075 - i * 0.008, 0.004, 0.25 + i * 0.026, 0.0, sz * 0.0625, mg);
+    b(0.17, 0.026, 0.024, 0.0, 0.158, 0, mb); b(0.12, 0.02, 0.02, -0.025, 0.178, 0, mb); b(0.06, 0.016, 0.016, -0.05, 0.193, 0, mb);
+    b(0.05, 0.02, 0.014, -0.25, 0.105, 0, mb);
+    for (const sz of [-1, 1]) b(0.11, 0.014, 0.012, 0.21, -0.105, sz * 0.064, mf, -0.55);
+    b(0.04, 0.025, 0.014, -0.22, -0.115, 0, mf);
+    b(0.07, 0.065, 0.045, -0.36, 0.0, 0, m1);
+    b(0.16, 0.032, 0.022, -0.44, 0.085, 0, mb, 0.95); b(0.09, 0.028, 0.022, -0.43, -0.06, 0, mf, -0.85); b(0.045, 0.09, 0.02, -0.405, 0.01, 0, mb);
+  } else {
   b(0.035, 0.012, 0.05, 0.485, -0.015, 0, me);
   // ひれ：背びれ（段々）・しりびれ・腹びれ・尾の付け根・尾びれ（ふたまた）
   b(0.20, 0.03, 0.02, -0.02, 0.165, 0, mf); b(0.13, 0.025, 0.018, -0.04, 0.188, 0, mf); b(0.05, 0.012, 0.016, -0.06, 0.198, 0, mf);
   b(0.10, 0.03, 0.018, -0.17, -0.135, 0, mf); b(0.06, 0.03, 0.03, 0.12, -0.14, 0, mf);
   b(0.07, 0.07, 0.05, -0.36, 0.0, 0, m1);
   b(0.10, 0.03, 0.025, -0.43, 0.065, 0, mf, 0.75); b(0.10, 0.03, 0.025, -0.43, -0.065, 0, mf, -0.75); b(0.05, 0.10, 0.02, -0.40, 0.0, 0, mf);
+  }
   // 模様（魚の種類ごとに同じ並び）
   let hs = String(key).split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
   const R = () => (hs = (hs * 16807) % 2147483647) / 2147483647;

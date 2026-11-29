@@ -2482,7 +2482,7 @@ t('釣り：町を進めると大きさつきで記録され、データは小�
   for (const L of Object.values(life)) for (const e of ((L.today || {}).fish || [])) assert.ok(typeof e[0] === 'string' && e[1] > 0 && (e.length === 2 || e[2] === 1));
   fs.rmSync(dir, { recursive: true, force: true });
 });
-t('釣り：魚は池・海べ・夜で 16 種。どの魚にも名前・食べ物の値・大きさ・絵・持ち上げる模型の色がある', () => {
+t('釣り：魚は池・海べ・夜で 17 種（激レアのサメも）。どの魚にも名前・食べ物の値・大きさ・絵・持ち上げる模型の色がある', () => {
   const cfg = liveCfg(), FC = cfg.fishing;
   const chr = fs.readFileSync(path.join(ROOT, 'js/character.js'), 'utf8');
   const keys = (l) => (l || []).map(([k]) => k);
@@ -2500,9 +2500,19 @@ t('釣り：魚は池・海べ・夜で 16 種。どの魚にも名前・食べ�
     const png = fs.readFileSync(path.join(ROOT, 'icons', k + '.png'));
     assert.ok(png.readUInt32BE(16) === 16 && png.readUInt32BE(20) === 16, k + ' の絵は 16x16');
   }
-  // マグロはごくまれな大物：海の中でいちばん出にくく、いちばん大きい
-  const w = Object.fromEntries(FC.seaFish), maxBig = Math.max(...Object.values(FC.sizes).map((s) => s.bigMax));
-  assert.ok(w.fish_maguro / Object.values(w).reduce((a, b) => a + b, 0) < 0.01 && FC.sizes.fish_maguro.bigMax === maxBig);
+  // マグロはごくまれな大物：海の中で 1% より出にくく、サメの次に大きい
+  const w = Object.fromEntries(FC.seaFish), wSum = Object.values(w).reduce((a, b) => a + b, 0), maxBig = Math.max(...Object.values(FC.sizes).map((s) => s.bigMax));
+  assert.ok(w.fish_maguro / wSum < 0.01 && FC.sizes.fish_maguro.bigMax === Math.max(...Object.entries(FC.sizes).filter(([k]) => k !== 'fish_same').map(([, s]) => s.bigMax)));
+  // サメは激レア：海の魚の中で 0.5% より出にくく、ほかのどの魚の 3 分の 1 より出にくい。いちばん大きく、食べ物の値もいちばん上。図鑑・持ち物で ★激レア（rarity: legend）
+  assert.ok(w.fish_same > 0 && w.fish_same / wSum < 0.005, 'サメの出やすさ ' + w.fish_same / wSum);
+  for (const [k, n] of Object.entries(w)) if (k !== 'fish_same') assert.ok(w.fish_same * 3 <= n, 'サメは ' + k + ' よりずっとまれ');
+  assert.ok(!keys(FC.seaNightFish).includes('fish_same') && !pond.includes('fish_same'), 'サメは昼の海べだけ');
+  assert.ok(FC.sizes.fish_same.bigMax === maxBig && FC.sizes.fish_same.min > FC.sizes.fish_maguro.min && FC.sizes.fish_same.max > FC.sizes.fish_maguro.max, 'サメはいちばん大きい');
+  assert.ok(cfg.items.fish_same.name === 'サメ' && cfg.items.fish_same.rarity === 'legend' && cfg.items.fish_same.value.food >= cfg.items.fish_maguro.value.food);
+  assert.ok(/fish_same: \{ shark: true \}/.test(chr) && /if \(look\.shark\)/.test(chr), 'サメの模型は三角の背びれ・三日月の尾');
+  assert.ok(cfg.badges.list.fish_same && cfg.badges.list.fish_same.stat === 'fishedBy.fish_same', 'サメ釣りのバッジ');
+  assert.ok(/fish_same/.test(fs.readFileSync(path.join(ROOT, 'tools/sim.js'), 'utf8')), 'はじめてのサメは島の出来事に残る');
+  assert.ok(/★激レア/.test(fs.readFileSync(path.join(ROOT, 'fish.html'), 'utf8')), '図鑑に激レアの印');
   // 夜だけの魚（昼の表にない）が海べに 1 種
   assert.ok(keys(FC.seaNightFish).some((k) => !sea.includes(k) && !pond.includes(k)), '夜の海べだけの魚');
 });

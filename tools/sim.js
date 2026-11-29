@@ -130,6 +130,7 @@ function stepDay(S) {
     (L.fishedBy = L.fishedBy || {})[it] = (L.fishedBy[it] || 0) + 1; // 魚ごとの釣った数（魚ごとのバッジ・釣り名人）
     (c.fishCm = c.fishCm || []).push(ent);
     if (it === 'fish_maguro' && first('maguro', `${v.display}が、海べで ${cm}cm のマグロを釣り上げた！ 島ではじめてのマグロ`, { who: [v.key], item: it, cm })) c.notes.push(`${cm}cm のマグロが釣れた！ 島ではじめて。`); // ごくまれな大物
+    if (it === 'fish_same' && first('same', `${v.display}が、海べで ${cm}cm のサメを釣り上げた！ 島ではじめてのサメ（激レア）`, { who: [v.key], item: it, cm })) c.notes.push(`${cm}cm のサメが釣れた！ 島ではじめての激レア。`); // 激レアの大物
     const r = FZ.addCatch(state, L, v.key, it, cm, day, FC.rankKeep || 10);
     if (!r.record) return;
     ent.push(1); // 町の画面で「新記録！」と見せる印
