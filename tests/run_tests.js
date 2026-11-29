@@ -3678,6 +3678,87 @@ at('受け口の書き込みを減らす：もらった物はその日の記録�
     assert.ok(Number(store.get('wc:2026-11-30')) >= 20, '書いた回数を数える');
   } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetWriteCount(); }
 });
+at('遊びの記録は D1（PLAY_DB）に：KV には書かない・D1 に無いキーは KV から読む・800 回では止めない・pull は同じ形', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable();
+  const store = new Map(); let kvPuts = 0;
+  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { kvPuts++; store.set(k, v); }, delete: async (k) => { kvPuts++; store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true }) };
+  // D1 のかんたんなまね（worker.mjs が使う文だけ）
+  const rows = new Map(); let dbWrites = 0, made = false;
+  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
+    first: async () => { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; },
+    all: async () => ({ results: [...rows.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, v: r.v, exp: r.exp })) }),
+    run: async () => {
+      if (/^CREATE TABLE/.test(sql)) { made = true; return { meta: {} }; }
+      assert.ok(made, '表を作ってから使う');
+      if (/^INSERT INTO play/.test(sql)) { dbWrites++; rows.set(a[0], { v: a[1], exp: a[2], at: a[3] }); return { meta: { changes: 1 } }; }
+      if (/^DELETE FROM play/.test(sql)) { let n = 0; for (const [k, r] of rows) if (r.v != null && r.exp != null && r.exp < a[0]) { rows.delete(k); n++; } return { meta: { changes: n } }; }
+      throw new Error('知らない文 ' + sql);
+    } }; return st; } };
+  const QT = 'q'.repeat(24), env = { TOWN_KV: kv, PLAY_DB: db, DM_QUEUE_TOKEN: QT, SITE_ORIGIN: 'https://isle.example', _rnd: () => 0.99 };
+  const realFetch = globalThis.fetch; globalThis.fetch = async () => new Response('{}', { status: 404 });
+  const now = Date.parse('2026-11-30T03:00:00Z');
+  try {
+    const tok = await W.issueMe(env, 'alice', now); // 専用のリンクは KV のまま
+    assert.ok([...store.keys()].some((k) => k.startsWith('me:')));
+    // 移る前に KV にあった分（設定・プレイ時間・きょうの記録・みんなの合計）
+    store.set('set:alice', JSON.stringify({ oreMode: 'storage', birthday: '01-02' }));
+    store.set('pt:alice', JSON.stringify({ total: 40, days: { '2026-11-30': 40 }, last: now - 3600e3 }));
+    store.set('pd:2026-11-30:alice', JSON.stringify({ fish: 0, chores: 2, treasure: false, catches: [] }));
+    store.set('chore:2026-11-30', JSON.stringify({ wood: 5, stone: 0, berry: 0, water: 0, total: 5 }));
+    store.set('pd:2026-11-30:carol', JSON.stringify({ fish: 1, chores: 0, treasure: false, catches: [['sardine', 10]] }));
+    store.set('wc:2026-11-30', '800'); // KV の時の上限（800）に来ていても、D1 なら止めない
+    const call = async (p, body, t = tok) => { const r = await W.playApi(new Request('https://w.example' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), env, now); return { status: r.status, j: await r.json() }; };
+    const me = await call('/me');
+    assert.strictEqual(me.status, 200);
+    assert.strictEqual(me.j.settings.oreMode, 'storage', 'D1 に無い設定は KV から読む');
+    assert.strictEqual(me.j.day.chores, 2, 'D1 に無いきょうの記録は KV から読む');
+    assert.strictEqual(me.j.choreTotal, 5);
+    kvPuts = 0;
+    const c = await call('/play/chore', { kind: 'tree' });
+    assert.strictEqual(c.status, 200, '800 回では止めない');
+    assert.strictEqual(c.j.choreTotal, 6, 'KV の合計の続きから数える');
+    assert.strictEqual(JSON.parse(rows.get('pd:2026-11-30:alice').v).chores, 3);
+    assert.ok(rows.get('pd:2026-11-30:alice').exp > now, '消える時刻（expirationTtl）も D1 に');
+    await call('/me/settings', { mbti: 'INTJ' });
+    const s = JSON.parse(rows.get('set:alice').v);
+    assert.strictEqual(s.oreMode, 'storage'); assert.strictEqual(s.mbti, 'INTJ');
+    await call('/play/ping', { min: 20 });
+    assert.strictEqual(JSON.parse(rows.get('pt:alice').v).total, 60, 'プレイ時間は KV の分に足す');
+    store.set('trs:2026-11-30', JSON.stringify({ villager: 'carol', at: '2026-11-30T01:00:00Z' })); // 宝探しのいちばん乗り（KV にだけある）
+    for (let i = 0; i < 25; i++) await call('/me/settings', { oreMode: i % 2 ? 'self' : 'storage' });
+    assert.ok(Number(rows.get('wc:2026-11-30').v) >= 800 + 20, '書いた回数は D1 に数える');
+    assert.strictEqual(kvPuts, 0, '遊びでは KV に 1 回も書かない（数える分も）');
+    assert.strictEqual(JSON.parse(store.get('pd:2026-11-30:alice')).chores, 2, 'KV の古い値はそのまま');
+    // /play/pull：D1 と KV の両方から、前と同じ形で返す（D1 にあればそちら）
+    const pr = await W.playApi(new Request('https://w.example/play/pull?days=1', { headers: { Authorization: 'Bearer ' + QT } }), env, now);
+    const pj = await pr.json();
+    assert.deepStrictEqual(Object.keys(pj).filter((k) => ['settings', 'days', 'chores', 'treasure'].includes(k)).sort(), ['chores', 'days', 'settings', 'treasure']);
+    assert.strictEqual(pj.days['2026-11-30'].alice.chores, 3, 'D1 の新しい値');
+    assert.strictEqual(pj.days['2026-11-30'].carol.fish, 1, 'KV にしかない人も入る');
+    assert.strictEqual(pj.chores['2026-11-30'].total, 6);
+    assert.strictEqual(pj.settings.alice.mbti, 'INTJ');
+    assert.strictEqual(pj.treasure['2026-11-30'].villager, 'carol');
+    // ストアの delete は消した印を残し、KV の古い値を出さない・list にも出さない
+    const ps = W.playStore(db, kv, now);
+    await ps.delete('pd:2026-11-30:carol');
+    assert.strictEqual(await ps.get('pd:2026-11-30:carol'), null);
+    assert.ok(!(await ps.list({ prefix: 'pd:2026-11-30:' })).keys.some((x) => x.name.endsWith(':carol')));
+    // 時間が切れた記録は読まない・cron で消す（消した印は残す）
+    await ps.put('tmp:x', '1', { expirationTtl: 60 });
+    assert.strictEqual(await W.playStore(db, kv, now + 120e3).get('tmp:x'), null);
+    assert.strictEqual(await W.playCleanup(env, now + 120e3), 1);
+    assert.ok(rows.has('pd:2026-11-30:carol'), '消した印は残る');
+    // 上限は 8 万回
+    rows.set('wc:2026-11-30', { v: '80000', exp: null }); W._resetWriteCount();
+    const busy = await call('/play/chore', { kind: 'rock' });
+    assert.strictEqual(busy.status, 429); assert.strictEqual(busy.j.error, 'busy');
+    // 入居の DM の受付（専用のリンク）は KV に書く
+    kvPuts = 0; await W.issueMe(env, 'dave', now); assert.ok(kvPuts > 0);
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+    assert.ok(/min % 1440 === 0\) ctx\.waitUntil\(playCleanup\(env\)/.test(src), 'cron で 1 日 1 回消す');
+  } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable(); }
+});
 
 // ---------- 島の決まり：動物は攻撃すると逃げる（肉は柵で囲ってから）・海にはサメがいて入れない ----------
 t('動物の体と柵：柵の中の置き場は重ならず柵に入る・外の動物は柵にかからない・逃げる向きは反対', () => {

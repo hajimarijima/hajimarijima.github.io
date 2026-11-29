@@ -11,6 +11,12 @@ compatibility_date = "2024-09-23"
 binding = "TOWN_KV"
 id = "ここに KV の ID"
 
+# 遊びの記録（任意。`npx wrangler d1 create town-play` で作る）。無ければ KV に書き、1 日 800 回で止める
+[[d1_databases]]
+binding = "PLAY_DB"
+database_name = "town-play"
+database_id = "ここに D1 の ID"
+
 # Webhook が届かない時の代わり：2 分ごとにコメントの数を見る（IG_TOKEN・IG_USER_ID を入れた時だけ動く）
 [triggers]
 crons = ["*/2 * * * *"]

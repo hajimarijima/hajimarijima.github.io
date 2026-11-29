@@ -31,7 +31,7 @@
 //   Variables（任意）：DM_SEND_ID（送る時の /{id}/messages。既定 "me"）・DM_CONFIG_URL（既定 SITE_ORIGIN + "/data/config.json"）
 //
 // 5) 自分の村人（DM の返事に入れる専用のリンク ?me=印）と、遊びのページ（play.html）の記録。下の「5)」と docs/遊びとログインの手順.md
-//   Bindings：TOWN_KV（必須）。Variables（任意）：ME_LINKS（"off" で専用のリンクを入れない）・OG_PAGES（"10" で、専用のリンクをリンクの絵がちがう入口 i/0〜9.html からランダムに）
+//   Bindings：TOWN_KV（必須）・PLAY_DB（D1 town-play。あれば遊びの記録はこちらに書く。下の「書き込みの枠」）。Variables（任意）：ME_LINKS（"off" で専用のリンクを入れない）・OG_PAGES（"10" で、専用のリンクをリンクの絵がちがう入口 i/0〜9.html からランダムに）
 //
 // 6) 手紙と家の飾り（5) と同じ印で。1 日に送れる手紙の数はここで数える）。下の「6)」
 // 7) 誰かの家に遊びに行く（5) と同じ印で。1 日に行ける回数はここで数える）。下の「7)」
@@ -502,12 +502,48 @@ const cors = (env, res) => {
   res.headers.set('Vary', 'Origin');
   return res;
 };
-// ---------- 書き込みの枠（無料の KV の書き込みは 1 日 1000 回。UTC の 0 時＝日本時間 9 時に戻る） ----------
-// 遊び（/play/・/me/・/shop/・/mail/・/visit/・/box/）の書き込みは、1 日 PLAY_WRITE_MAX 回で止めて「きょうはここまで」（429 busy）を返す。
-// 残りは入居の DM（dmq:）・専用のリンク（me:・mev:）・フォロワー数のために取っておく（そちらは数えない・止めない）。
-// 数え方：この Worker の中で数え、WC_FLUSH 回ごとに wc:<UTC の日付> に足す（数えるための書き込みは 20 回に 1 回）。
-// 読むのは 1 分に 1 回まで。いくつかの Worker が同時に足すと少し数えもれるので、上限は 1000 より少なめにしてある
-const PLAY_WRITE_MAX = 800, WC_FLUSH = 20, WC_READ_MS = 60e3;
+// ---------- 書き込みの枠（無料の KV の書き込みは 1 日 1000 回、D1 は 1 日 10 万行。UTC の 0 時＝日本時間 9 時に戻る） ----------
+// 遊び（/play/・/me/・/shop/・/mail/・/visit/・/box/）の記録は D1（PLAY_DB、表 play）に書く。KV は入居の DM（dmq:）・専用のリンク（me:・mev:）・フォロワー数だけ。
+// 移るまでの分：D1 に無いキーは KV から読む（KV へは書かない）。消した印は D1 に v = NULL で残す（KV の古い値が出てこないように）
+// 遊びの書き込みは、1 日 PLAY_WRITE_MAX 回で止めて「きょうはここまで」（429 busy）を返す（D1 なら 8 万回、D1 が無い時は KV を守って 800 回）。
+// 数え方：この Worker の中で数え、WC_FLUSH 回ごとに wc:<UTC の日付> に足す（数えるための書き込みは 20 回に 1 回。D1 があれば D1 に）。
+// 読むのは 1 分に 1 回まで。いくつかの Worker が同時に足すと少し数えもれるので、上限は枠より少なめにしてある
+const PLAY_WRITE_MAX_KV = 800, PLAY_WRITE_MAX_D1 = 80000, WC_FLUSH = 20, WC_READ_MS = 60e3;
+const PLAY_TABLE = 'CREATE TABLE IF NOT EXISTS play (k TEXT PRIMARY KEY, v TEXT, exp INTEGER, at INTEGER) WITHOUT ROWID';
+let playTableOk = false;
+export function _resetPlayTable() { playTableOk = false; }
+// D1 を KV と同じ形（get・put・delete・list）で使う。kv は読むだけ（D1 に無いキーの分）
+export function playStore(db, kv, nowMs = Date.now()) {
+  const alive = (r) => r && r.v != null && (r.exp == null || r.exp > nowMs);
+  const upsert = (k, v, exp) => db.prepare('INSERT INTO play (k, v, exp, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET v = excluded.v, exp = excluded.exp, at = excluded.at').bind(k, v, exp, nowMs).run();
+  return {
+    async get(k) {
+      const r = await db.prepare('SELECT v, exp FROM play WHERE k = ?1').bind(k).first();
+      if (r) return alive(r) ? r.v : null;
+      return kv ? kv.get(k) : null;
+    },
+    async put(k, v, o = {}) {
+      const exp = o && o.expirationTtl ? nowMs + Number(o.expirationTtl) * 1000 : o && o.expiration ? Number(o.expiration) * 1000 : null;
+      await upsert(k, String(v), exp);
+    },
+    async delete(k) { await upsert(k, null, null); },
+    async list({ prefix = '', limit = 1000 } = {}) {
+      const rs = (await db.prepare('SELECT k, v, exp FROM play WHERE k >= ?1 AND k < ?2').bind(prefix, prefix + '\u{10FFFF}').all()).results || [];
+      const seen = new Set(), names = [];
+      for (const r of rs) { if (!String(r.k).startsWith(prefix)) continue; seen.add(r.k); if (alive(r)) names.push(r.k); }
+      if (kv) { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const x of l.keys || []) if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } cur = l.list_complete ? null : l.cursor; } while (cur); }
+      names.sort();
+      return { keys: names.slice(0, limit).map((name) => ({ name })), list_complete: true };
+    },
+  };
+}
+// 古くなった遊びの記録を D1 から消す（1 日 1 回、cron から）。消した印（v = NULL）は残す
+export async function playCleanup(env, nowMs = Date.now()) {
+  if (!env.PLAY_DB) return 0;
+  await env.PLAY_DB.prepare(PLAY_TABLE).run();
+  const r = await env.PLAY_DB.prepare('DELETE FROM play WHERE v IS NOT NULL AND exp IS NOT NULL AND exp < ?1').bind(nowMs).run();
+  return (r && r.meta && r.meta.changes) || 0;
+}
 let wc = { date: '', base: 0, local: 0, readAt: 0 };
 export function _resetWriteCount() { wc = { date: '', base: 0, local: 0, readAt: 0 }; }
 const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -535,16 +571,19 @@ const countingKv = (kv) => {
 };
 const BUSY = { error: 'busy', message: 'きょうの遊びはここまで（島の受け口の書き込みが 1 日の上限に近いため）。日本時間の朝 9 時にまた遊べます' };
 export async function playApi(request, env, nowMs = Date.now()) {
-  const path = new URL(request.url).pathname, kv = env.TOWN_KV;
-  if (!kv || path === '/play/pull' || path === '/staff/put' || request.method !== 'POST') return playCore(request, env, nowMs); // 読むだけ・合言葉の口は数えない
-  if ((await playWrites(kv, nowMs)) >= PLAY_WRITE_MAX) return cors(env, jsonRes(BUSY, 429));
-  const ck = countingKv(kv);
-  const r = await playCore(request, { ...env, TOWN_KV: ck }, nowMs);
-  await addPlayWrites(kv, ck.n, nowMs);
+  const path = new URL(request.url).pathname;
+  if (!env.TOWN_KV) return playCore(request, env, nowMs);
+  if (env.PLAY_DB && !playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
+  const store = env.PLAY_DB ? playStore(env.PLAY_DB, env.TOWN_KV, nowMs) : env.TOWN_KV, max = env.PLAY_DB ? PLAY_WRITE_MAX_D1 : PLAY_WRITE_MAX_KV;
+  if (path === '/play/pull' || path === '/staff/put' || request.method !== 'POST') return playCore(request, { ...env, PLAY_STORE: store }, nowMs); // 読むだけ・合言葉の口は数えない
+  if ((await playWrites(store, nowMs)) >= max) return cors(env, jsonRes(BUSY, 429));
+  const ck = countingKv(store);
+  const r = await playCore(request, { ...env, PLAY_STORE: ck }, nowMs);
+  await addPlayWrites(store, ck.n, nowMs);
   return r;
 }
 async function playCore(request, env, nowMs = Date.now()) {
-  const url = new URL(request.url), path = url.pathname, kv = env.TOWN_KV;
+  const url = new URL(request.url), path = url.pathname, kv = env.PLAY_STORE || env.TOWN_KV; // 遊びの記録（D1、無ければ KV）。専用のリンク（me:）は whoIs が KV から読む
   if (!kv) return jsonRes({ error: 'no kv' }, 503);
   if (path === '/play/pull') {
     if (!dmAuth(request, env)) return jsonRes({ error: 'forbidden' }, 403);
@@ -1610,5 +1649,7 @@ export default {
     // 10 分に 1 回、取りこぼした DM を拾う（4.5)）
     const min = Math.floor(Number((event && event.scheduledTime) || Date.now()) / 60e3);
     if (min % SWEEP_EVERY_MIN === 0) ctx.waitUntil(sweepDm(env).catch((e) => console.log('DM sweep', String(e && e.message || e).slice(0, 200))));
+    // 1 日 1 回（UTC の 0 時）、D1 の古くなった遊びの記録を消す
+    if (min % 1440 === 0) ctx.waitUntil(playCleanup(env).catch((e) => console.log('play cleanup', String(e && e.message || e).slice(0, 200))));
   },
 };
