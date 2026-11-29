@@ -1975,5 +1975,23 @@
   "hidden": false,
   "display": "mansaku0603",
   "joinedAt": "20:50"
+ },
+ {
+  "key": "1da02ff8d3",
+  "igId": "71eb409f74adae22",
+  "name": "root_yuri025",
+  "userHash": "830f6406201779f6",
+  "skin": 48,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "11-08",
+  "profile": {
+   "food": "ミルク"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "root_yuri025",
+  "joinedAt": "21:13"
  }
 ]
