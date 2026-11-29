@@ -96,7 +96,10 @@
   "birthday": "06-08",
   "hidden": false,
   "display": "tatsuomi06080608",
-  "profileAt": "2026-11-26T07:16:11.000Z"
+  "profileAt": "2026-11-26T07:16:11.000Z",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "23aa0db579",
@@ -115,7 +118,8 @@
   "hidden": false,
   "display": "kbokn0219",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "homeowner"
   ]
  },
  {
@@ -134,7 +138,10 @@
   },
   "hidden": false,
   "display": "dinosaur101007",
-  "joinedAt": "17:45"
+  "joinedAt": "17:45",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "dc36f7f32b",
@@ -152,7 +159,10 @@
   },
   "hidden": false,
   "display": "peco_1019",
-  "joinedAt": "17:45"
+  "joinedAt": "17:45",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "6764b0cb0a",
@@ -174,7 +184,8 @@
   "skinBody": "female",
   "titles": [
    "big_catch",
-   "first_diamond"
+   "first_diamond",
+   "homeowner"
   ]
  },
  {
@@ -195,7 +206,8 @@
   "display": "kasu._.1111",
   "joinedAt": "17:45",
   "titles": [
-   "first_iron"
+   "first_iron",
+   "homeowner"
   ]
  },
  {
@@ -216,7 +228,8 @@
   "display": "naoto68483",
   "joinedAt": "17:45",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "homeowner"
   ]
  },
  {
@@ -235,7 +248,10 @@
   },
   "hidden": false,
   "display": "yecha737",
-  "joinedAt": "17:45"
+  "joinedAt": "17:45",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "54ca827060",
@@ -2134,5 +2150,22 @@
   "display": "2wfnii",
   "profileAt": "2026-11-29T14:06:59.000Z",
   "joinedAt": "23:07"
+ },
+ {
+  "key": "2fba14c07a",
+  "igId": "8edc7622073de113",
+  "name": "yuu_takane",
+  "userHash": "493559e40fd3602c",
+  "skin": 41,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "11-12",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "yuu_takane",
+  "joinedAt": "00:03"
  }
 ]
