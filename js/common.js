@@ -36,6 +36,22 @@ export function meOnce() {
   return meP;
 }
 export function resetMe() { meP = null; }
+// iPhone は「ホーム画面に追加」したアプリと Safari で保存場所（localStorage）が別なので、アプリで開くと印がなくログインが外れる。
+//   印のある端末では、ホーム画面のアプリが開く URL（manifest の start_url）を「./?me=印」にする。開くと js/mine.js が印を覚えて URL から消す
+(function homeAppKeepsLogin() {
+  try {
+    const link = document.querySelector('link[rel="manifest"]');
+    const tok = new URLSearchParams(location.search).get('me') || localStorage.getItem('town.me');
+    if (!link || !tok || !/^[A-Za-z0-9]{32}$/.test(tok)) return;
+    const src = new URL(link.getAttribute('href'), location.href).href;
+    fetch(src).then((r) => r.json()).then((m) => {
+      const base = new URL('./', src).href;
+      m.start_url = base + '?me=' + tok; m.scope = base; m.id = base; // id は印なしのまま（追加し直しても同じアプリ）
+      m.icons = (m.icons || []).map((i) => ({ ...i, src: new URL(i.src, src).href }));
+      link.setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m)));
+    }).catch(() => { /* 変えられなくても、ふだんの manifest のまま */ });
+  } catch (e) { /* なくてもよい */ }
+})();
 // 管理者用の村人（tools/staff.js）は公開のファイルにいない。自分の端末だけ /me が中身を返すので、暮らしと「自分を探す一覧」に足す
 const staffSelf = async () => { const m = await meOnce(); const s = m && m.status === 200 && m.body && m.body.staff; return s && s.villager && s.villager.key ? s : null; };
 export async function load(name) {
