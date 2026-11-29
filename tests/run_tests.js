@@ -3901,7 +3901,7 @@ t('せつめいに島の決まり（動物は柵で囲ってから・海には�
   assert.ok(!/マイクラ|マインクラフト/.test(src + fs.readFileSync(path.join(ROOT, 'js', 'animalmove.js'), 'utf8')));
 });
 
-at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・1 時間 20 通まで・同じ人に 2 回送らない・文を少し変える', async () => {
+at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・秒もばらす・1 時間 150 通まで・同じ人に 2 回送らない・文を少し変える', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
   W._resetDmTable();
   const store = new Map();
@@ -3922,7 +3922,8 @@ at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・1 時間 
     } }; return st; } };
   const TOKEN = 'q'.repeat(24);
   let rv = 0.5;
-  const env = { IG_TOKEN: 'IGtest', TOWN_KV: kv, PLAY_DB: db, DM_QUEUE_TOKEN: TOKEN, SITE_ORIGIN: 'https://isle.example', _rnd: () => rv };
+  const env = { IG_TOKEN: 'IGtest', TOWN_KV: kv, PLAY_DB: db, DM_QUEUE_TOKEN: TOKEN, SITE_ORIGIN: 'https://isle.example', _rnd: () => rv, _sleep: async (ms) => { sleeps.push(ms); } };
+  const sleeps = [];
   const sends = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => { if (/\/me\/messages$/.test(String(url))) { sends.push(JSON.parse(init.body)); return new Response('{"message_id":"m"}', { status: 200 }); } return new Response('{}', { status: 404 }); };
@@ -3957,18 +3958,36 @@ at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・1 時間 
     assert.strictEqual(sends.length, 1); assert.strictEqual(sends[0].recipient.id, '7001'); assert.ok(sends[0].message.text.endsWith('?v=k2'));
     assert.strictEqual(await W.dmSendDue(env, due + 130e3), 0, '同じ人に 2 回送らない');
     assert.strictEqual(sends.length, 1);
-    // 1 時間に 20 通まで。超えた分は次の時間に
+    assert.strictEqual(sleeps.length, 1); assert.ok(sleeps[0] > 0 && sleeps[0] <= 50e3, '送る前に 0〜50 秒待つ');
+    // 秒もばらす：1 通ごとに 0〜50 秒待つ。1 回の cron の待ちは合わせて 100 秒まで、残りは次の cron へ
+    assert.deepStrictEqual(W.DM_LIMITS, { perHour: 150, sendMax: 10, waitMax: 50, waitTotal: 100 });
+    sends.length = 0; sleeps.length = 0; rate.clear();
+    const t1 = Date.parse('2026-11-30T02:00:00Z');
+    for (let i = 0; i < 8; i++) { put(300 + i, String(6000 + i), t1); await done([{ ids: [id(300 + i)], text: base }], t1); }
+    rv = 0.5; // 25 秒ずつ → 4 通で 100 秒
+    assert.strictEqual(await W.dmSendDue(env, t1 + 10 * 60e3), 4); assert.deepStrictEqual(sleeps, [25e3, 25e3, 25e3, 25e3]); assert.strictEqual(out.size, 4);
+    sleeps.length = 0; rv = 0.9; // 45 秒ずつ → 2 通で 90 秒（3 通目は 135 秒になるので次へ）
+    assert.strictEqual(await W.dmSendDue(env, t1 + 12 * 60e3), 2); assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 100e3 && sleeps.every((w) => w <= 50e3));
+    assert.strictEqual(out.size, 2);
+    // 次の cron と重なっても二重に送らない（行を消せた方だけ送る）
+    sleeps.length = 0; rv = 0.3;
+    const env2 = { ...env, _sleep: (ms) => new Promise((ok) => setTimeout(ok, ms / 1000)) };
+    const [a1, a2] = await Promise.all([W.dmSendDue(env2, t1 + 14 * 60e3), W.dmSendDue(env2, t1 + 14 * 60e3)]);
+    assert.strictEqual(a1 + a2, 2); assert.strictEqual(out.size, 0);
+    assert.strictEqual(sends.length, 8); assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 8, '重なっても 2 回送らない');
+    // 1 時間に 150 通まで。超えた分は次の時間に
     sends.length = 0; rate.clear();
     const t0 = Date.parse('2026-11-30T04:00:00Z');
-    for (let i = 0; i < 25; i++) { put(100 + i, String(8000 + i), t0); rv = i / 25; await done([{ ids: [id(100 + i)], text: base }], t0); }
-    assert.strictEqual(out.size, 25);
+    for (let i = 0; i < 160; i++) { put(1000 + i, String(80000 + i), t0); rv = i / 160; await done([{ ids: [id(1000 + i)], text: base }], t0); }
+    assert.strictEqual(out.size, 160);
+    rv = 0; // 待ちなし（数の上限だけを見る）
     let n = 0;
     for (let m = 2; m < 60; m += 2) n += await W.dmSendDue(env, t0 + m * 60e3);
-    assert.strictEqual(n, 20, '1 時間に 20 通まで'); assert.strictEqual(sends.length, 20); assert.strictEqual(out.size, 5);
-    assert.ok(n <= 20 && (await W.dmSendDue(env, t0 + 59 * 60e3)) === 0);
+    assert.strictEqual(n, 150, '1 時間に 150 通まで'); assert.strictEqual(sends.length, 150); assert.strictEqual(out.size, 10);
+    assert.ok((await W.dmSendDue(env, t0 + 59 * 60e3)) === 0);
     n = await W.dmSendDue(env, t0 + 61 * 60e3);
-    assert.strictEqual(n, 5, '次の時間に回した分を送る'); assert.strictEqual(out.size, 0);
-    assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 25, 'だれにも 2 回送らない');
+    assert.strictEqual(n, 10, '次の時間に回した分を送る'); assert.strictEqual(out.size, 0);
+    assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 160, 'だれにも 2 回送らない');
     // 24 時間を過ぎた分は送らずに消す
     sends.length = 0;
     put(200, '9001', now - 23.99 * 3600e3);

@@ -413,9 +413,12 @@ async function dmDone(request, env, nowMs = Date.now()) {
 // ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように） ----------
 // /dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分のランダムな時刻を付ける。
 // cron（2 分ごと）が時刻の来た分だけ送る。1 時間（UTC の時）に DM_PER_HOUR 通まで。超えた分は次の時間に回す。
+// 秒もそろわないよう、1 通ごとに送る前に 0〜DM_WAIT_MAX 秒のランダムな待ちを入れる。1 回の cron の待ちは合わせて DM_WAIT_TOTAL 秒まで（残りは次の cron へ）。
 // 1 人 1 行（igsid）。送る前に同じ人の返事が来たら、文を新しい方に替える（前の専用のリンクは使えなくなっているので）。時刻は早い方のまま
 // 文は頭のあいさつを何通りかから選んで少し変える（意味・リンクは同じ）。24 時間を過ぎた分は送らずに消す
-const DM_DELAY_MIN = 1, DM_DELAY_MAX = 9, DM_PER_HOUR = 20, DM_SEND_MAX = 10;
+const DM_DELAY_MIN = 1, DM_DELAY_MAX = 9, DM_PER_HOUR = 150, DM_SEND_MAX = 10, DM_WAIT_MAX = 50, DM_WAIT_TOTAL = 100;
+export const DM_LIMITS = { perHour: DM_PER_HOUR, sendMax: DM_SEND_MAX, waitMax: DM_WAIT_MAX, waitTotal: DM_WAIT_TOTAL };
+const dmSleep = (env) => (typeof env._sleep === 'function' ? env._sleep : (ms) => new Promise((ok) => setTimeout(ok, ms)));
 const DM_OUT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_out (igsid TEXT PRIMARY KEY, text TEXT NOT NULL, due INTEGER NOT NULL, exp INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID';
 const DM_RATE_TABLE = 'CREATE TABLE IF NOT EXISTS dm_rate (h INTEGER PRIMARY KEY, n INTEGER NOT NULL)';
 let dmTableOk = false;
@@ -450,10 +453,19 @@ export async function dmSendDue(env, nowMs = Date.now()) {
   const r0 = await db.prepare('SELECT n FROM dm_rate WHERE h = ?1').bind(h).first();
   const room = Math.min(DM_SEND_MAX, DM_PER_HOUR - ((r0 && Number(r0.n)) || 0));
   const rows = (await db.prepare('SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= ?1 ORDER BY due LIMIT ?2').bind(nowMs, Math.max(room, 0) + DM_SEND_MAX).all()).results || [];
-  let sent = 0, tried = 0, late = 0;
+  let sent = 0, tried = 0, late = 0, waited = 0;
+  const rnd = dmRnd(env), sleep = dmSleep(env);
   for (const r of rows) {
-    const expired = Number(r.exp) < nowMs;
+    let expired = Number(r.exp) < nowMs + waited;
     if (!expired && tried >= room) break; // この時間の分は使い切った（次の時間に回す）
+    if (!expired) {
+      // 送る前のランダムな待ち（秒をばらす）。合わせて DM_WAIT_TOTAL 秒を超えるなら、この行から先は次の cron へ
+      const w = Math.round(rnd() * DM_WAIT_MAX * 1000);
+      if (waited + w > DM_WAIT_TOTAL * 1000) break;
+      if (w > 0) await sleep(w);
+      waited += w;
+      expired = Number(r.exp) < nowMs + waited;
+    }
     // 先に消して自分の分にする（同じ行を 2 回送らない。送る前に文が替わっていたら消えないので、次の cron で新しい文を送る）
     const d = await db.prepare('DELETE FROM dm_out WHERE igsid = ?1 AND at = ?2').bind(r.igsid, r.at).run();
     if (!d || !d.meta || d.meta.changes !== 1) continue;
