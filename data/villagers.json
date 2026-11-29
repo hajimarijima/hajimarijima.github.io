@@ -1851,5 +1851,25 @@
   "display": "rintar_k1108tennis",
   "via": "dm",
   "joinedAt": "20:34"
+ },
+ {
+  "key": "ae757f5e92",
+  "igId": "5725aa9f50d752c4",
+  "name": "k.a.i1229",
+  "userHash": "06cf5fde39aacdb2",
+  "skin": 76,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "12-29",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "k.a.i1229",
+  "joinedAt": "20:35",
+  "titles": [
+   "villager_100"
+  ]
  }
 ]
