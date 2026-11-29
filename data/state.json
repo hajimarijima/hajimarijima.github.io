@@ -1,8 +1,8 @@
 {
  "title": "はじまり島",
  "seed": "machi-12",
- "startDate": "2026-11-26",
- "day": 4,
+ "startDate": "2026-11-27",
+ "day": 3,
  "date": "2026-11-29",
  "demo": false,
  "resources": {
@@ -30,7 +30,7 @@
    "followers": 61
   },
   {
-   "day": 4,
+   "day": 3,
    "followers": 62
   }
  ],
@@ -38,8 +38,8 @@
  "vote": {
   "kind": "what",
   "question": "何を建てる？",
-  "openedDay": 4,
-  "closesDay": 6,
+  "openedDay": 3,
+  "closesDay": 5,
   "opensAt": "2026-11-29T00:00:00+09:00",
   "closesAt": "2026-12-01T00:00:00+09:00",
   "options": [
@@ -95,8 +95,8 @@
   {
    "kind": "what",
    "question": "何を建てる？",
-   "openedDay": 4,
-   "closesDay": 6,
+   "openedDay": 3,
+   "closesDay": 5,
    "opensAt": "2026-11-29T00:00:00+09:00",
    "closesAt": "2026-12-01T00:00:00+09:00",
    "options": [
@@ -155,7 +155,7 @@
    "question": "何を建てる？",
    "key": "A",
    "name": "小屋",
-   "day": 4,
+   "day": 3,
    "openedDay": 2,
    "votes": {
     "A": 6,
@@ -995,7 +995,7 @@
     "78d8bb424b"
    ],
    "prog": 1,
-   "built": 4
+   "built": 3
   }
  },
  "night": null,

@@ -876,7 +876,7 @@ html.pm-notags .nametag { visibility: hidden; }
 .me-bdrow label { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .me-bdrow select { min-width: 72px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--card, #fff); font: inherit; }
 .me-bday small { line-height: 1.5; }
-.me-mbti { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.me-mbti { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; max-width: 100%; } /* せまい画面では「4 つえらんでね」を下の行へ（はみ出さない） */
 .me-mbk { font-weight: 700; }
 .mbgrid { display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; }
 .mbbtn { position: relative; }
@@ -884,7 +884,7 @@ html.pm-notags .nametag { visibility: hidden; }
 .mbbtn span { display: flex; align-items: center; justify-content: center; height: 40px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-weight: 800; }
 .mbbtn input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
 .mbbtn input:focus-visible + span { outline: 3px solid #2f7de1; outline-offset: 2px; }
-.mbnow { min-width: 5.5em; white-space: nowrap; font-size: 15px; }
+.mbnow { white-space: nowrap; font-size: 15px; }
 .me-bdrow input[type="text"] { width: 9.5em; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--card, #fff); font: inherit; }
 /* 今日の行事・誕生日（js/party3d.js）：上のカードと島のいま */
 .evline { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
