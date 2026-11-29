@@ -1076,5 +1076,23 @@
   "display": "03maru_ko25",
   "via": "dm",
   "joinedAt": "12:57"
+ },
+ {
+  "key": "8f3e77efad",
+  "igId": "986e924026b5fd4e",
+  "name": "rarirurero.da",
+  "userHash": "b6740a68339384b2",
+  "skin": 24,
+  "joined": "2026-11-29",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "08-25",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "rarirurero.da",
+  "via": "dm",
+  "joinedAt": "13:46"
  }
 ]
