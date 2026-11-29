@@ -2334,5 +2334,23 @@
   "display": "mitsuki170301",
   "profileAt": "2026-11-29T21:22:56.000Z",
   "joinedAt": "06:23"
+ },
+ {
+  "key": "bcecff221e",
+  "igId": "04616a82a4c03c48",
+  "name": "yo3.89",
+  "userHash": "d0ee4ebebc83a2b2",
+  "skin": 159,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "01-31",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "yo3.89",
+  "via": "dm",
+  "joinedAt": "06:52"
  }
 ]

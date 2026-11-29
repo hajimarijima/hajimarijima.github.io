@@ -4325,5 +4325,15 @@
    "f4d33a7e3d"
   ],
   "title": "homeowner"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-30",
+  "time": "06:52",
+  "type": "join",
+  "text": "yo3.89 が村に住むことになった。",
+  "who": [
+   "bcecff221e"
+  ]
  }
 ]
