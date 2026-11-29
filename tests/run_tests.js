@@ -2773,13 +2773,16 @@ at('Webhook の受け口（tools/webhook/worker.mjs）：署名を確かめる�
     await W.poll(penv, t0 + 2 * 60e3);
     assert.strictEqual(puts, 1, '同じ数なら KV に書かない');
     fol = 125; await W.poll(penv, t0 + 4 * 60e3);
-    assert.strictEqual(puts, 2, '変わったら書く');
+    assert.strictEqual(puts, 1, '変わっても前に書いてから 10 分たつまでは書かない');
+    await W.poll(penv, t0 + 10 * 60e3);
+    assert.strictEqual(puts, 2, '10 分たてば変わった数を書く');
+    await W.poll(penv, t0 + 30 * 60e3); assert.strictEqual(puts, 2, '同じ数なら 30 分たっても書かない');
     const res = await W.default.fetch(new Request('https://w.example/stats', { headers: { Origin: 'https://hajimarijima.github.io' } }), penv, { waitUntil() {} });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.headers.get('Access-Control-Allow-Origin'), 'https://hajimarijima.github.io', 'サイトだけ読める');
     assert.ok(/max-age=60/.test(res.headers.get('Cache-Control')));
     const js = await res.json();
-    assert.strictEqual(js.followers, 125); assert.strictEqual(js.at, new Date(t0 + 4 * 60e3).toISOString());
+    assert.strictEqual(js.followers, 125); assert.strictEqual(js.at, new Date(t0 + 10 * 60e3).toISOString());
     assert.deepStrictEqual(Object.keys(js).sort(), ['at', 'followers'], 'フォロワー数と時刻だけ');
     // コメントの数も見る時は 1 回で両方読む
     igUrls.length = 0;
