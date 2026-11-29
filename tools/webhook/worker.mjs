@@ -39,7 +39,8 @@
 
 const DEFAULT_REPO = 'hajimarijima/hajimarijima.github.io';
 const DEFAULT_SITE = 'https://hajimarijima.github.io';
-const STATS_REWRITE = 30 * 60e3; // フォロワー数が同じでも、30 分に 1 回は時刻を書き直す（KV の書きこみは 1 日 1000 回まで）
+const STATS_REWRITE = 6 * 3600e3; // フォロワー数が同じでも、6 時間に 1 回は時刻を書き直す（KV の書きこみは 1 日 1000 回まで）
+const STATS_MIN_GAP = 10 * 60e3; // 数が変わっても、前に書いてから 10 分たつまでは書かない（2 分ごとの見回りで毎回書かないため）
 const enc = new TextEncoder();
 
 // ---------- 署名 ----------
@@ -140,11 +141,12 @@ async function poll(env, nowMs = Date.now()) {
   const withMedia = !!env.GH_DISPATCH_TOKEN && env.POLL_COMMENTS !== 'off';
   const got = await readInsta(env, withMedia);
   if (!got) return;
-  // フォロワー数（変わった時か、30 分たった時だけ KV に書く）
+  // フォロワー数（変わって 10 分以上たった時か、6 時間たった時だけ KV に書く）
   if (typeof got.followers === 'number') {
     let st = null;
     try { st = JSON.parse((await env.TOWN_KV.get('stats')) || 'null'); } catch (e) { st = null; }
-    if (!st || st.followers !== got.followers || !(nowMs - Date.parse(st.at || 0) < STATS_REWRITE)) {
+    const age = st ? nowMs - Date.parse(st.at || 0) : Infinity;
+    if (!st || !(age < STATS_REWRITE) || (st.followers !== got.followers && !(age < STATS_MIN_GAP))) {
       await env.TOWN_KV.put('stats', JSON.stringify({ followers: got.followers, at: new Date(nowMs).toISOString() }));
     }
   }
