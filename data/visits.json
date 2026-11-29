@@ -1,5 +1,15 @@
 {
- "notes": [],
+ "notes": [
+  {
+   "id": "v4-0",
+   "day": 4,
+   "from": "f513f79825",
+   "to": "677d1a8768",
+   "home": "hut_2",
+   "note": 4,
+   "kind": "villager"
+  }
+ ],
  "seen": [],
- "day": 3
+ "day": 4
 }
