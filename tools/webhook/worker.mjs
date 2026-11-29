@@ -310,10 +310,18 @@ export async function sweepDm(env, nowMs = Date.now()) {
   const cfg = await dmConfig(env, nowMs);
   if (!cfg.enabled) return 0;
   const convs = [];
-  let url = `${igApi(env)}/me/conversations?platform=instagram&fields=updated_time,messages.limit(10){id,created_time,from,message}&limit=50`;
+  // /me/conversations は鍵によって (#298) で通らないので、アカウントの ID（DM_SEND_ID・IG_USER_ID）から先に試す
+  const ids = [...new Set([env.DM_SEND_ID, env.IG_USER_ID, 'me'].filter((s) => s && /^(\d{1,30}|me)$/.test(String(s))))];
+  const first = (id) => `${igApi(env)}/${id}/conversations?platform=instagram&fields=updated_time,messages.limit(10){id,created_time,from,message}&limit=50`;
+  let url = first(ids.shift());
   for (let page = 0; url && page < 3; page++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${env.IG_TOKEN}` } });
-    if (!r.ok) { console.log('DM：会話を読めませんでした', r.status, (await r.text()).slice(0, 200)); break; }
+    if (!r.ok) {
+      console.log('DM：会話を読めませんでした', r.status, (await r.text()).slice(0, 200));
+      url = page === 0 && !convs.length && ids.length ? first(ids.shift()) : null; page = -1; // 最初のページが読めない時だけ、次の ID で試す
+      if (!url) break;
+      continue;
+    }
     const j = (await r.json()) || {};
     const data = Array.isArray(j.data) ? j.data : [];
     convs.push(...data);

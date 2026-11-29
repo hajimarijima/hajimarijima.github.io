@@ -3587,6 +3587,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url); calls.push({ u, init });
     if (u.endsWith('/data/config.json')) return new Response(JSON.stringify({ dm: { enabled: true, words: ['住みたい'] } }), { status: 200 });
+    if (/\/17841\/conversations\?platform=instagram/.test(u)) return new Response('{"error":{"code":298}}', { status: 403 }); // 読めない時は次の ID（me）で
     if (/\/me\/conversations\?platform=instagram/.test(u)) return new Response(JSON.stringify({ data: convs }), { status: 200 });
     if (/\/501\?fields=username/.test(u)) return new Response(JSON.stringify({ username: 'alice', is_user_follow_business: true }), { status: 200 });
     if (/\/506\?fields=username/.test(u)) return new Response('{}', { status: 400 }); // 読めない時は会話の名前を使う
