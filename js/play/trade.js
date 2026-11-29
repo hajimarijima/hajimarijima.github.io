@@ -90,7 +90,7 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     if (guest) h += '<p class="muted">つながると、自分の村人でトレードできます。</p>';
     else if (!canUse) h += `<p class="muted">トレードは島に来て ${K.fromDay} 日目からできます。</p>`;
     else h += formView();
-    h += `<p class="muted tr-note">同時に ${K.open} 件・1 日 ${K.postPerDay} 件まで。${K.days} 日で自動で返る。道具は出せない${mode === 'demo' ? '（見本）' : ''}</p>`;
+    h += `<p class="muted tr-note">同時に ${K.open} 件・1 日 ${K.postPerDay} 件まで。${K.days} 日で自動で返る</p><p class="muted tr-note">道具は出せない${mode === 'demo' ? '（見本は保存しません）' : ''}</p>`;
     root.innerHTML = h;
     wire();
   }
@@ -105,8 +105,8 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     try { await store.trade(b, board()); S.msg = ok; return true; } catch (e) { S.err = e.message || 'うまく送れませんでした'; return false; } finally { S.busy = false; await refresh(); }
   }
   function wire() {
-    root.querySelectorAll('.tr-take').forEach((b) => b.addEventListener('click', () => send({ do: 'take', pid: b.dataset.pid }, '交換を押しました。ほしい物は島があずかります（朝 6 時に決まる）')));
-    root.querySelectorAll('.tr-cancel').forEach((b) => b.addEventListener('click', () => send({ do: 'cancel', pid: b.dataset.pid }, '取り下げました。あずけた物は朝に返ります')));
+    root.querySelectorAll('.tr-take').forEach((b) => b.addEventListener('click', () => send({ do: 'take', pid: b.dataset.pid }, '交換を押しました（朝 6 時に決まる）')));
+    root.querySelectorAll('.tr-cancel').forEach((b) => b.addEventListener('click', () => send({ do: 'cancel', pid: b.dataset.pid }, '取り下げました（朝に返る）')));
     root.querySelectorAll('.tr-it, .tr-n').forEach((el) => el.addEventListener('change', readForm));
     root.querySelectorAll('.tr-add').forEach((b) => b.addEventListener('click', () => { readForm(); S[b.dataset.k].push(['', 1]); render(); }));
     root.querySelectorAll('.tr-x').forEach((b) => b.addEventListener('click', () => { readForm(); S[b.dataset.k].splice(+b.dataset.i, 1); render(); }));
@@ -120,7 +120,7 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
       const give = S.give.filter(([it]) => it), want = S.want.filter(([it]) => it);
       if (!give.length || !want.length) { S.err = '出す物とほしい物をえらんでください'; render(); return; }
       if (S.pick && !S.to) { S.err = '指名する相手をえらんでください'; render(); return; }
-      const done = await send({ do: 'post', give, want, ...(S.pick && S.to ? { to: S.to } : {}) }, '出しました。出した物は島があずかります（朝に掲示板に並ぶ）');
+      const done = await send({ do: 'post', give, want, ...(S.pick && S.to ? { to: S.to } : {}) }, '出しました（朝に掲示板に並ぶ）');
       if (done) { S.give = [['', 1]]; S.want = [['', 1]]; S.pick = false; S.to = null; render(); }
     });
   }

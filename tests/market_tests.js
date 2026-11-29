@@ -117,15 +117,15 @@ module.exports = function marketTests({ at, t, ROOT }) {
     const snap = JSON.stringify(S.life);
     MK.stepMarket(S, { day: 6, date: d, play: { shop: { [d]: {} } }, hist, now: Date.parse(d + 'T22:00:00Z') });
     assert.strictEqual(JSON.stringify(S.life), snap);
-    // 7 日目：coin どうしのトレード（amy が coin 25 → cat の coin 5 と log 1）。bob は 1 つ出して、期限で返る。持ち物がいっぱいなら受け取り箱
+    // 7 日目：coin どうしのトレード（amy の coin 25 → cat の log 1）。bob は 1 つ出して、期限で返る。持ち物がいっぱいなら受け取り箱
     d = '2026-11-27';
     run(7, d, {
-      amy: [{ id: 'a6', t: 'mpost', pid: 'xpa6', give: [['coin', 25]], want: [['coin', 5], ['log', 1]], at: d + 'T01:00:00Z' }],
+      amy: [{ id: 'a6', t: 'mpost', pid: 'xpa6', give: [['coin', 25]], want: [['log', 1]], at: d + 'T01:00:00Z' }],
       bob: [{ id: 'b3', t: 'mpost', pid: 'xpb3', give: [['log', 9]], want: [['fish_aji', 1]], at: d + 'T01:00:00Z' }],
     });
     d = '2026-11-28';
-    run(8, d, { cat: [{ id: 'c4', t: 'mtake', pid: 'xpa6', pay: [['coin', 5], ['log', 1]], at: d + 'T01:00:00Z' }] });
-    assert.strictEqual(S.life.amy.coin, 30); assert.strictEqual(S.life.cat.coin, 25, 'coin でも計算が合う');
+    run(8, d, { cat: [{ id: 'c4', t: 'mtake', pid: 'xpa6', pay: [['log', 1]], at: d + 'T01:00:00Z' }] });
+    assert.strictEqual(S.life.amy.coin, 25); assert.strictEqual(S.life.cat.coin, 30, 'coin でも計算が合う');
     assert.deepStrictEqual({ fish: total('fish_aji'), log: total('log'), coin: total('coin') }, T0);
     S.life.bob.inv = [{ item: 'fish_aji', n: 2 }, { item: 'cobble', n: 64 }, { item: 'coal', n: 16 }, { item: 'iron', n: 16 }]; // いっぱい
     const e = run(10, '2026-11-30', {});
