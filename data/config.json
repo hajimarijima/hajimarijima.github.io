@@ -2753,8 +2753,8 @@
     "hall": { "name": "集会所", "dx": 19.5, "dz": -16.5, "r": 6 },
     "plaza": { "name": "広場", "dx": 13, "dz": -11, "r": 5.5 },
     "districts": {
-      "home": { "name": "住む区", "around": "plaza", "rings": [12, 20.5, 29, 37.5, 46], "spacing": 9, "gap": 8, "fit": 4.7, "face": "plaza", "gate": 0.42, "order": "clockwise", "keepOut": ["work"] },
-      "work": { "name": "仕事の区", "dx": 50, "dz": 12, "rings": [0, 11, 21], "spacing": 11.5, "gap": 10.5, "fit": 6.2 }
+      "home": { "name": "住む区", "around": "plaza", "rings": [19.5, 29, 38.5, 48], "spacing": 9.6, "gap": 8, "fit": 4.7, "face": "plaza", "gate": 0.6, "order": "clockwise", "roadIn": 4, "keepOut": ["work"] },
+      "work": { "name": "仕事の区", "dx": 60, "dz": 12, "rings": [0, 11, 21], "spacing": 11.5, "gap": 10.5, "fit": 6.2 }
     },
     "buildings": {
       "hut": "home", "house": "home", "inn": "home",

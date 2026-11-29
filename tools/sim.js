@@ -191,6 +191,12 @@ function stepDay(S) {
   const clearAround = (x, z) => {
     for (const t of IX.trees.near(x, z, clearR - 1e-9, (t) => !t.gone)) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
     for (const r of IX.rocks.near(x, z, clearR - 1e-9, (r) => !r.gone && r.hp > 0)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
+    // 野生の麦畑（wild。人が植えた畑は動かさない）が建てた所にかかれば、別の空いた所へ移す（なければ消す）。番号順の小屋の輪を飛ばさないため
+    for (const f of (world.fields || []).slice()) {
+      if (!f.wild || Math.hypot(f.x - x, f.z - z) >= 6.5) continue;
+      const p = freeSpot(0, 0, 'field');
+      if (p) { f.x = p.x; f.z = p.z; IX.fields.set(f, f.x, f.z); } else world.fields.splice(world.fields.indexOf(f), 1);
+    }
   };
   // 町割り（config.townPlan・js/townplan.js）：広場と集会所の場所には木も岩も置かない（はじめての日に、あった物をどける）
   const TPON = TP.planOn(world, config);

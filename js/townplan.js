@@ -82,7 +82,8 @@ export function planSlots(world, config) {
         if (world.chest && dist(p, world.chest) < fit + 1.5) continue;
         if (tents.some((t) => inTent(t, x, z, fit + 0.6))) continue;
         if (plaza && dist(p, plaza) < plaza.r + fit + 1.5) continue;
-        if (hall && dist(p, hall) < hall.r + fit + 1.5) continue;
+        // 番号順の区は、集会所の予定地を輪の内側に入れる（小屋の奥行きの半分＋すき間だけ空ける）
+        if (hall && dist(p, hall) < hall.r + (ordered ? 3.6 : fit + 1.5)) continue;
         if (others.some((o) => o.c && dist(p, o.c) < o.r + fit)) continue;
         if (out.some((s) => s.zone === id && dist(s, p) < (D.gap || 7.6))) continue; // 内側の輪の目に近すぎる所は使わない（どの 2 つも gap 以上はなれる）
         const face = D.face === 'plaza' && plaza ? plaza : D.face === 'hall' && hall ? hall : R ? C : plaza || C;
@@ -110,7 +111,7 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
   const free = planSlots(world, config).filter((s) => s.zone === zone
     && !world.buildings.some((b) => b.plot === s.id || dist(b, s) < (zoneOf(config, b.type) === zone ? gap : Math.max(gap, fit + 4.5)))
     && !reserved.some((q) => q && dist(q, s) < gap)
-    && !(world.fields || []).some((f) => dist(f, s) < fit + 1.6)
+    && !(world.fields || []).some((f) => dist(f, s) < fit + 1.6 && !(f.wild && s.seq != null)) // 番号順の区では、野生の麦畑はどかして建てる（sim.js）
     && !(world.fieldSlots || []).some((f) => dist(f, s) < fit + 1.6));
   // 番号順の区（order: 'clockwise'）：いちばん大きい番号の建物の、次の番号の場所（ふさがっていれば、その次）。
   //   前の番号の空き（畑がどいた所など）にはもどらない（小屋の「N号」が輪の上で順番に並ぶように）。うしろが無い時だけ前の空き
@@ -126,8 +127,8 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
 }
 // 番号順の住む区（広場を囲む・order: 'clockwise'）の道。[{ x1, z1, x2, z2, w }]（three は使わない。町の画面とテストで共通）
 //   ・門の道：広場の石畳のふちから拠点（たき火）の方へ。外側の輪の道があれば、拠点の向こうまでのばす（拠点の丸の中は引かない）
-//   ・輪の道：輪と輪のあいだ（2 つ目の輪からの家のため）。門から時計回りに、その輪のいちばん先の家まで
-//   ・家の道：家から広場の方へ、すぐ内側の道まで（いちばん内側の輪の家は広場の石畳まで）。家の下で終わる
+//   ・輪の道：家の並ぶ輪のすぐ内側（家の前）を、門から時計回りにいちばん先の家まで（拠点の丸・集会所の予定地・建物の下はとばす）
+//   ・家の道：家の前の輪の道から家まで。家の下で終わる
 //   foot(b)：建物の半径（道を建物の下に通さない）
 export function homeRoads(world, config, foot = () => 4.7) {
   if (!planOn(world, config)) return [];
@@ -138,13 +139,15 @@ export function homeRoads(world, config, foot = () => 4.7) {
   const hall = hallOf(world, config);
   const homes = world.buildings.filter((b) => zoneOf(config, b.type) === id);
   const ringOf = (b) => { const m = /:(\d+):\d+$/.exec(String(b.plot || '')); if (m && String(b.plot).startsWith(id + ':')) return +m[1]; const r = dist(b, plaza); let best = 0; rings.forEach((R, i) => { if (Math.abs(R - r) < Math.abs(rings[best] - r)) best = i; }); return best; };
-  const mid = (ri) => (ri === 0 ? plaza.r - 0.3 : (rings[ri - 1] + rings[ri]) / 2);
+  // 輪の道の半径：家の並ぶ輪から、家の奥行きの半分（2.8）＋道のはばの半分＋すき間だけ内側（家の前を通る）
+  const mid = (ri) => rings[ri] - (D.roadIn || 4);
   const turnOf = (b) => ((ang(plaza, b) - gateA) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
   const at = (a, r) => ({ x: plaza.x + Math.cos(a) * r, z: plaza.z + Math.sin(a) * r });
   const land = (p) => { const isl = islandAt(world, p.x, p.z, 0); return !!isl; };
-  const free = (p) => land(p) && dist(p, sq) > sq.r + 0.3 && !(hall && dist(p, hall) < hall.r) && !world.buildings.some((o) => dist(p, o) < foot(o) * 0.85);
+  // 輪の上の家は、前の壁（奥行きの半分 2.8）まで道を寄せてよい。ほかの建物は半径の 0.85 まで
+  const free = (p) => land(p) && dist(p, sq) > sq.r + 0.3 && !(hall && dist(p, hall) < hall.r) && !world.buildings.some((o) => dist(p, o) < (homes.includes(o) ? 3.0 : foot(o) * 0.85));
   const out = [];
-  const used = [...new Set(homes.map(ringOf))].filter((ri) => ri > 0);
+  const used = [...new Set(homes.map(ringOf))].sort((a, b) => a - b);
   // 門の道
   const rEnd = Math.max(dist(plaza, sq) - sq.r + 0.5, ...used.map(mid));
   for (let r = plaza.r - 0.3; r < rEnd - 1e-6; r += 1) {
@@ -153,7 +156,8 @@ export function homeRoads(world, config, foot = () => 4.7) {
   }
   // 輪の道
   for (const ri of used) {
-    const r = mid(ri), tMax = Math.max(...homes.filter((b) => ringOf(b) === ri).map(turnOf)) + 0.6 / r, step = 1 / r;
+    // 門から時計回りに、その輪のいちばん先の家の前まで（まだ家のない所には引かない。木や畑を横切らない）
+    const r = mid(ri), tMax = Math.max(...homes.filter((b) => ringOf(b) === ri).map(turnOf)) + 3.4 / r, step = 1 / r;
     for (let t = 0; t < tMax - 1e-6; t += step) {
       const p = at(gateA + t, r), q = at(gateA + Math.min(tMax, t + step), r), c = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
       if (free(c)) out.push({ x1: p.x, z1: p.z, x2: q.x, z2: q.z, w: 1.4, kind: 'ring' });

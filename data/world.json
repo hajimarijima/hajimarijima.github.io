@@ -633,8 +633,8 @@
   },
   {
    "id": "f2",
-   "x": -11.01,
-   "z": 8.39,
+   "x": -17.9,
+   "z": 23.9,
    "rot": 0,
    "stage": 4,
    "day": 2,
@@ -645,8 +645,8 @@
   },
   {
    "id": "f3",
-   "x": -19.55,
-   "z": -13.83,
+   "x": -40.7,
+   "z": -17.9,
    "rot": 0,
    "stage": 4,
    "day": 2,
@@ -657,8 +657,8 @@
   },
   {
    "id": "f4",
-   "x": -26.68,
-   "z": -19.04,
+   "x": -25.5,
+   "z": -42.6,
    "rot": 0,
    "stage": 4,
    "day": 2,
@@ -709,10 +709,10 @@
   {
    "id": "hut_0",
    "type": "hut",
-   "x": -25.96,
-   "z": -10,
-   "plot": "home:0:1",
-   "rot": 1.487,
+   "x": -32.35,
+   "z": -15.59,
+   "plot": "home:0:2",
+   "rot": 1.226,
    "day": 3,
    "builders": [
     "78d8bb424b",
@@ -750,10 +750,10 @@
   {
    "id": "hut_1",
    "type": "hut",
-   "x": -6.25,
-   "z": 0.16,
-   "plot": "home:0:6",
-   "rot": -2.439,
+   "x": -26.6,
+   "z": -23.89,
+   "plot": "home:0:3",
+   "rot": 0.702,
    "day": 3,
    "builders": [
     "f513f79825",
@@ -766,10 +766,10 @@
   {
    "id": "hut_2",
    "type": "hut",
-   "x": -15,
-   "z": 2.96,
-   "plot": "home:0:7",
-   "rot": 3.058,
+   "x": -17.47,
+   "z": -28.19,
+   "plot": "home:0:4",
+   "rot": 0.179,
    "day": 3,
    "builders": [
     "f513f79825",
@@ -782,10 +782,10 @@
   {
    "id": "hut_3",
    "type": "hut",
-   "x": -34.11,
-   "z": -12.98,
-   "plot": "home:1:2",
-   "rot": 1.375,
+   "x": -7.41,
+   "z": -27.35,
+   "plot": "home:0:5",
+   "rot": -0.345,
    "day": 3,
    "builders": [
     "54ca827060",
@@ -799,10 +799,10 @@
   {
    "id": "hut_4",
    "type": "hut",
-   "x": -23.43,
-   "z": -27.2,
-   "plot": "home:1:4",
-   "rot": 0.478,
+   "x": 0.89,
+   "z": -21.6,
+   "plot": "home:0:6",
+   "rot": -0.869,
    "day": 3,
    "builders": [
     "cef1e22a99",
@@ -1523,21 +1523,21 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "-1,-1": "2g4b9g2x5b5gx5g5bx11g3b7gox19gf11gx35g2b2gf10g4b5gx4gog5b11gbx3b3gxgo6g3b9gx2g4q12g5q6g3bxg6qg2bg5bg",
-   "-2,-1": "14gt28gp66gx13g4b12g4b11gx4b12g4b12gxgb47g2q10gf3g2q",
+   "-1,-1": "5g4bg4bg2x2bg5bgbx2b2g4bgbx2bg4bg5b2gb4gbox6b10g2bg2b10gx3b14g2b15gb15gb8gx4go18gx6gxgo18gx2g4q12g5q9gxg6q10g",
+   "-2,-1": "14gx28gp50g2b10gf2gbxb13g3b13g3b11gxg3b28gx49g2q10gf3g2q",
    "-2,0": "14g2q14g2q14g2q9gf4g2q15gq24gf33gp29gp87g",
-   "-1,0": "6q9bg6q4bg2bxbg6qbx2b6g5q2g3b6g4q6gf25g3w7go4g5wgu9g5w8gx3g3w4go53gf7gf9go25gp2g",
-   "-1,-2": "94gp26gp31gx19gu25gxgox7gx32g2bgox6gxg",
+   "-1,0": "6q10g6q7gx2g6qgx8g5q11g4q32g3w7go4g5wgu9g5w8gx3g3w4go42gf10gf7gf9go25gp2g",
+   "-1,-2": "94gp26gp24gf6gx19gu25gxgox7gx34gboxb2g2bgxg",
+   "0,-1": "7go2go3gtgxgxo12g2b14g3b13gx2b13g3b7gp5g2b11gu5gx6gu19gx2gx4gtgt3go2gkp3gu5gt18gx24gu7gugx11gx5gp13g",
    "1,-1": "64gx3gp27gxgugx29gk13gpk4gx25gpk14gk2gkgu32gxgx10gk12g",
    "1,0": "k22gp26gkp31gkgt10gkgk45gx18gp31go15gu13gu30g",
-   "0,-1": "7go2go3gtgugpo44gp25gp18gu5gp6gu19gx2gp4gtgt3go2gkp3gu5gt18gx24gu7gugx11gx5gp13g",
    "-1,-4": "7gr5gt13gt18gr9gt2gr10gt17gt2gt10gt6gtgt14gr12gt13gt17gt2gt10gr5gt26gt36gt",
    "-1,1": "gu4go4gu42gugu5gu3gp25gp7gp155g",
    "-2,1": "46gp209g",
    "-2,-2": "252gp3g",
    "-1,-5": "234gt19gtg",
    "-1,-3": "8gr3gt11gtgt47gr18gt17gr13gt130g",
-   "0,-2": "177gp19go16gx3gp5gu3gp23gu3g",
+   "0,-2": "177gp19go16gx3gp5gx3gp23gu3g",
    "0,-3": "4gt2gt2gt3gt3gt6gt6gt19gt2gt8gtgr31gt157g",
    "0,-4": "16gtgt4gtgt8gt17gtgt2gt6gr11gt2gt2gt4gr12gt7gt19gt3gt4grgt18gt4gtgt4grt21gt7gt2gr9gr8gt5gt13gt7gt4g",
    "0,-5": "179gt34gt9gt3gr4gt9gt2gr4gt4g",
@@ -1607,7 +1607,9 @@
   },
   "-18,-16": {
    "born": 1,
-   "logs": 0
+   "logs": 0,
+   "gone": 1,
+   "removedDay": 3
   },
   "-18,18": {
    "regrow": 1,
@@ -1785,18 +1787,24 @@
   },
   "0,-12": {
    "regrow": 1,
-   "born": 2
+   "born": 2,
+   "gone": 1,
+   "removedDay": 3
   },
   "0,-15": {
    "regrow": 1,
    "logs": 0,
-   "cutDay": 2
+   "cutDay": 2,
+   "gone": 1,
+   "removedDay": 3
   },
   "0,-18": {
    "regrow": 2,
    "logs": 0,
    "cutDay": 3,
-   "dig": 1
+   "dig": 1,
+   "gone": 1,
+   "removedDay": 3
   },
   "0,-2": {
    "regrow": 2,
@@ -1987,7 +1995,9 @@
   },
   "1,-7": {
    "regrow": 3,
-   "born": 4
+   "born": 4,
+   "gone": 1,
+   "removedDay": 3
   },
   "1,11": {
    "logs": 0,
@@ -2049,7 +2059,9 @@
   },
   "2,-15": {
    "regrow": 3,
-   "born": 4
+   "born": 4,
+   "gone": 1,
+   "removedDay": 3
   },
   "2,6": {
    "born": 1,
@@ -2057,7 +2069,9 @@
   },
   "3,-9": {
    "regrow": 2,
-   "born": 3
+   "born": 3,
+   "gone": 1,
+   "removedDay": 3
   },
   "3,13": {
    "regrow": 1,
