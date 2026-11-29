@@ -1637,5 +1637,22 @@
   "display": "hira_tta.yunko",
   "via": "dm",
   "joinedAt": "18:31"
+ },
+ {
+  "key": "b508add282",
+  "igId": "c58f4ce27b1b40e4",
+  "name": "bisuketto23435",
+  "userHash": "5106987607118e17",
+  "skin": 98,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "10-03",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "bisuketto23435",
+  "joinedAt": "18:33"
  }
 ]
