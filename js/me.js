@@ -116,6 +116,7 @@ async function run() {
   };
   viewer(document.getElementById('meview'), v, L, config);
   load('villagers').then((vs) => renderReferral(document.getElementById('meref'), v, vs, config)).catch((e) => console.warn('招待', e));
+  if (W.me && W.me.staff) import('./playtime.js').then((m) => m.renderPlaytime(main, W)).catch((e) => console.warn('プレイ時間', e)); // 管理者だけ
   import('./mepost.js').then((m) => m.renderMePost(document.getElementById('mepost'), W)).catch((e) => console.warn('郵便受け', e));
 }
 let demoOre = null, demoBd = null, demoFood = null, demoMbti = null;

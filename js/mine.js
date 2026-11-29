@@ -90,6 +90,7 @@ export async function setupMine() {
   for (const a of document.querySelectorAll('a[href="play.html"], a[href="me.html"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
   const W = await whoami();
   decorateMenu(W);
+  if (W && W.mode === 'live') startPlayClock(W.config);
   if (fresh) showWelcome(W);
 }
 function decorateMenu(W) {
@@ -126,3 +127,13 @@ function showWelcome(W, err) {
   requestAnimationFrame(() => box.querySelector('.mw-card').focus({ preventScroll: true }));
 }
 export { showWelcome as _showWelcome };
+
+// プレイ時間：画面が表に出ている 1 分ごとに 1 足し、5 分たまったら受け口（/play/ping）へ送る。ページを閉じる・裏へ回る時も、たまった分を送る
+let clockOn = false;
+function startPlayClock(config) {
+  if (clockOn || typeof document === 'undefined') return; clockOn = true;
+  let min = 0;
+  const send = () => { if (min <= 0) return; const n = Math.min(5, min); min -= n; api(config, '/play/ping', { min: n }).catch(() => {}); };
+  setInterval(() => { if (document.visibilityState === 'visible') { min++; if (min >= 5) send(); } }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(); });
+}

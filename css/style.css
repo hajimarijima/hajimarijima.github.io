@@ -1246,3 +1246,8 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .cardbtns .emotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; position: relative; }
 .cardbtns .emotes .emote { white-space: nowrap; padding: 5px 2px; border-radius: 10px; background: #fff7dc; color: #7a4a10; border: 2px solid #e0a83a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .cardbtns .emotes[data-msg]::after { content: attr(data-msg); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.94); border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+/* 管理者だけのプレイ時間の表（js/playtime.js） */
+.playtime .pttable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.playtime .pttable th, .playtime .pttable td { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
+.playtime .pttable td:nth-child(n+3) { text-align: right; }

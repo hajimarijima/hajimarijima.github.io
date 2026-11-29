@@ -460,6 +460,16 @@ export async function playApi(request, env, nowMs = Date.now()) {
     const staff = await readJ(kv, 'staff:' + v, null); // 管理者用の村人だけ：自分の村人の行・暮らし（公開のファイルにはいない）
     return res({ ...(staff ? { staff } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [] }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }
+  // プレイ時間（覚醒など、のちの役職で使う）。ランキングは出さない
+  //   POST /play/ping  … { min: 1〜5 }。サイトを開いて画面が表に出ている間、5 分ごとに来る。前の ping からの時間より多くは数えない
+  //   GET  /play/time  … 管理者用の村人（staff）だけ。みんなのプレイ時間 [{ v, total, days: { 日付: 分 } }]（多い順）
+  if (path === '/play/time' && request.method === 'GET') {
+    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const list = await kv.list({ prefix: 'pt:', limit: 1000 }), rows = [];
+    for (const k of list.keys || []) { const d = await readJ(kv, k.name, null); if (d) rows.push({ v: k.name.slice(3), total: d.total || 0, days: d.days || {} }); }
+    rows.sort((x, y) => y.total - x.total);
+    return res({ rows, date });
+  }
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
@@ -478,6 +488,18 @@ export async function playApi(request, env, nowMs = Date.now()) {
     if (hasMbti) { s.mbti = body.mbti; s.mbtiAt = nowIso; }
     await kv.put('set:' + v, JSON.stringify(s));
     return res({ settings: s });
+  }
+  if (path === '/play/ping') {
+    const pt = await readJ(kv, 'pt:' + v, { total: 0, days: {}, last: 0 });
+    const want = Math.max(0, Math.min(5, Math.floor(Number(body.min) || 0)));
+    const since = pt.last ? Math.floor((nowMs - pt.last) / 60e3 + 0.25) : 5; // 前の ping から何分たったか（少しの遅れは 1 分に入れる）
+    const add = Math.min(want, since);
+    if (add > 0) {
+      pt.total = (pt.total || 0) + add; pt.days = pt.days || {}; pt.days[date] = (pt.days[date] || 0) + add; pt.last = nowMs;
+      const ds = Object.keys(pt.days).sort(); while (ds.length > 60) delete pt.days[ds.shift()]; // 日ごとは 60 日分だけ
+      await kv.put('pt:' + v, JSON.stringify(pt));
+    }
+    return res({ add, today: (pt.days || {})[date] || 0 });
   }
   if (path === '/play/fish') {
     if (day.fish >= L.fishPerDay) return res({ error: 'limit', day }, 429);
