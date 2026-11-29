@@ -461,7 +461,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
     return res({ ...(staff ? { staff } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [] }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }
   // プレイ時間（覚醒など、のちの役職で使う）。ランキングは出さない
-  //   POST /play/ping  … { min: 1〜5 }。サイトを開いて画面が表に出ている間、5 分ごとに来る。前の ping からの時間より多くは数えない
+  //   POST /play/ping  … { min: 1〜30 }。サイトを開いて画面が表に出ていた分を、画面が 15〜30 分ためてから送る。前の ping からの時間より多くは数えない
   //   GET  /play/time  … 管理者用の村人（staff）だけ。みんなのプレイ時間 [{ v, total, days: { 日付: 分 } }]（多い順）
   if (path === '/play/time' && request.method === 'GET') {
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
@@ -491,8 +491,8 @@ export async function playApi(request, env, nowMs = Date.now()) {
   }
   if (path === '/play/ping') {
     const pt = await readJ(kv, 'pt:' + v, { total: 0, days: {}, last: 0 });
-    const want = Math.max(0, Math.min(5, Math.floor(Number(body.min) || 0)));
-    const since = pt.last ? Math.floor((nowMs - pt.last) / 60e3 + 0.25) : 5; // 前の ping から何分たったか（少しの遅れは 1 分に入れる）
+    const want = Math.max(0, Math.min(30, Math.floor(Number(body.min) || 0))); // 書き込みを減らすため、画面は 15〜30 分ためてから送る
+    const since = pt.last ? Math.floor((nowMs - pt.last) / 60e3 + 0.25) : 30; // 前の ping から何分たったか（少しの遅れは 1 分に入れる）
     const add = Math.min(want, since);
     if (add > 0) {
       pt.total = (pt.total || 0) + add; pt.days = pt.days || {}; pt.days[date] = (pt.days[date] || 0) + add; pt.last = nowMs;

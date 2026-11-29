@@ -3622,11 +3622,11 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     assert.strictEqual((await call('/play/chore', tb, { kind: 'rock' })).j.choreTotal, 2);
     assert.strictEqual((await call('/play/chore', tb, { kind: 'field' })).j.choreTotal, 3, '畑に水やりもおてつだいに入る');
     // プレイ時間：前の ping からの時間より多くは数えない（1 回 5 分まで）。みんなの分は管理者（staff）だけが読める
-    r = await call('/play/ping', tb, { min: 99 }); assert.strictEqual(r.j.add, 5, '最初は 5 分まで');
+    r = await call('/play/ping', tb, { min: 99 }); assert.strictEqual(r.j.add, 30, '最初は 30 分まで');
     r = await call('/play/ping', tb, { min: 5 }); assert.strictEqual(r.j.add, 0, 'すぐ次の ping は数えない');
     assert.strictEqual((await call('/play/time', tb)).status, 403, 'ふつうの村人はみんなの時間を読めない');
     store.set('staff:alice', JSON.stringify({ villager: { key: 'alice' } }));
-    r = await call('/play/time', t2); assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.j.rows.map((x) => [x.v, x.total]), [['bob', 5]]);
+    r = await call('/play/time', t2); assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.j.rows.map((x) => [x.v, x.total]), [['bob', 30]]);
     store.delete('staff:alice');
     // 宝箱：最初の人だけいちばん乗り
     r = await call('/play/treasure', tb, {}); assert.ok(r.j.first); assert.strictEqual(r.j.treasure.villager, 'bob');

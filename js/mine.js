@@ -128,12 +128,21 @@ function showWelcome(W, err) {
 }
 export { showWelcome as _showWelcome };
 
-// プレイ時間：画面が表に出ている 1 分ごとに 1 足し、5 分たまったら受け口（/play/ping）へ送る。ページを閉じる・裏へ回る時も、たまった分を送る
+// プレイ時間：画面が表に出ている 1 分ごとに 1 足す。受け口の書き込み（KV は 1 日 1000 回まで）を減らすため、
+// 30 分たまるまでは送らず、この端末に取っておく（閉じても次に開いた時に続きから数える）。裏へ回る時は 15 分以上たまっていれば送る
+const PT_KEY = 'hj_playmin', PT_SEND = 30, PT_HIDE = 15;
 let clockOn = false;
 function startPlayClock(config) {
   if (clockOn || typeof document === 'undefined') return; clockOn = true;
-  let min = 0;
-  const send = () => { if (min <= 0) return; const n = Math.min(5, min); min -= n; api(config, '/play/ping', { min: n }).catch(() => {}); };
-  setInterval(() => { if (document.visibilityState === 'visible') { min++; if (min >= 5) send(); } }, 60e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(); });
+  const get = () => { try { return Math.max(0, Math.floor(Number(localStorage.getItem(PT_KEY)) || 0)); } catch (e) { return memMin; } };
+  const set = (n) => { memMin = n; try { localStorage.setItem(PT_KEY, String(n)); } catch (e) { /* 取っておけない時はこのページの間だけ */ } };
+  let memMin = 0;
+  const send = (atLeast) => {
+    const min = get(); if (min < atLeast || min <= 0) return;
+    const n = Math.min(PT_SEND, min); set(min - n);
+    api(config, '/play/ping', { min: n }).catch(() => set(get() + n)); // 送れなかった分はもどす
+  };
+  setInterval(() => { if (document.visibilityState === 'visible') { set(get() + 1); send(PT_SEND); } }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(PT_HIDE); });
+  send(PT_SEND); // 前に取っておいた分が 30 分あれば開いた時に送る
 }
