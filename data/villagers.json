@@ -1058,5 +1058,23 @@
   "display": "yuh_7n",
   "via": "dm",
   "joinedAt": "11:54"
+ },
+ {
+  "key": "4de536ed16",
+  "igId": "7f19da37b88f3ade",
+  "name": "03maru_ko25",
+  "userHash": "fb8d6a30d42a1b4f",
+  "skin": 191,
+  "joined": "2026-11-29",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "05-14",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "03maru_ko25",
+  "via": "dm",
+  "joinedAt": "12:57"
  }
 ]
