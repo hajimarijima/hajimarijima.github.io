@@ -2167,5 +2167,23 @@
   "hidden": false,
   "display": "yuu_takane",
   "joinedAt": "00:03"
+ },
+ {
+  "key": "cb278208d9",
+  "igId": "59701a206a575ebd",
+  "name": "ichta0829",
+  "userHash": "ece4ab7029624d74",
+  "skin": 5,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "profile": {
+   "food": "b"
+  },
+  "birthday": "08-29",
+  "hidden": false,
+  "display": "ichta0829",
+  "profileAt": "2026-11-29T15:03:36.000Z",
+  "joinedAt": "00:04"
  }
 ]
