@@ -1202,5 +1202,23 @@
   "display": "k4366433",
   "via": "dm",
   "joinedAt": "16:09"
+ },
+ {
+  "key": "d0b586efe1",
+  "igId": "790eebbae627e36c",
+  "name": "namonakimono_1710",
+  "userHash": "80b94d26d35b295e",
+  "skin": 112,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "07-10",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "namonakimono_1710",
+  "via": "dm",
+  "joinedAt": "16:15"
  }
 ]
