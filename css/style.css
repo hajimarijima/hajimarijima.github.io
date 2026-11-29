@@ -911,6 +911,7 @@ html.pm-notags .nametag { visibility: hidden; }
 .pguest .pg-btns { justify-content: flex-start; }
 .ptabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 8px; }
 .ptab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.ptab[hidden] { display: none; } /* 洞窟が開くまでの「探索」など、隠したタブは出さない（上の display より強く） */
 .ptab.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 3px 0 #c96a12; }
 .ptab:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
 .pstage { position: relative; height: min(66svh, 560px); min-height: 380px; border-radius: 18px; overflow: hidden; background: #a9d8f2; touch-action: none; box-shadow: var(--shadow); }
