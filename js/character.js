@@ -529,7 +529,8 @@ export function animate(ch, pose, t, phase = null) {
   const B0 = ch.userData.base || { head: 24 * PX, torso: 18 * PX, arm: 24 * PX };
   P.head.position.y = B0.head; P.torso.position.y = B0.torso;
   P.rarm.position.y = B0.arm; P.larm.position.y = B0.arm;
-  P.head.position.z = 0; P.torso.position.z = 0; P.rarm.position.z = 0; P.larm.position.z = 0; if (P.armX) { P.rarm.position.x = -P.armX; P.larm.position.x = P.armX; } // 腕組みで横へずらした分も P.torso.rotation.set(0, 0, 0); // お辞儀で前へ出した・倒した分をもどす
+  P.head.position.z = 0; P.torso.position.z = 0; P.rarm.position.z = 0; P.larm.position.z = 0; if (P.armX) { P.rarm.position.x = -P.armX; P.larm.position.x = P.armX; } // 腕組みで横へずらした分も
+  P.torso.rotation.set(0, 0, 0); // お辞儀で前へ出した・倒した分をもどす
   for (const k of ['rarm', 'larm', 'rleg', 'lleg']) P[k].rotation.set(0, 0, 0);
   if (P.chips) P.chips.visible = false;
   if (P.vsign) for (const v of P.vsign) v.visible = false;
