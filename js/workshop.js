@@ -115,6 +115,82 @@ export function badgeNext(config, L) {
   return out;
 }
 
+// ---------- トレード（掲示板。出した物は島があずかる。画面 js/play/trade.js・受け口の /play/trade・毎日の更新 tools/market.js） ----------
+// 品と数は [[物, 数]]。物は持ち物の物か 'coin'（島コイン。持ち物の枠ではなく L.coin の数。今はまだだれも持っていない）
+// 頼みは工房と同じ列（wk:）に積む。持ち物を本当に動かすのは毎日の更新：
+//   { t: 'mpost', pid, give, want, to? } 出す（give をあずける。to は指名した相手）
+//   { t: 'mtake', pid, pay } 受ける（pay＝募集のほしい物をあずける。朝、押した時刻が早い 1 人だけ入れかえ、ほかの人には返す）
+//   { t: 'mcancel', pid } 取り下げ（朝に give を返す）
+export const MK_DEF = { open: 3, postPerDay: 5, takePerDay: 5, days: 3, fromDay: 3, kinds: 3, maxN: 999, coinMax: 99999, keepDone: 40 };
+export const mkCfg = (config) => ({ ...MK_DEF, ...((config && config.market) || {}) });
+export const MK_COIN = 'coin';
+export const MK_OPS = ['mpost', 'mtake', 'mcancel'];
+export const mkName = (config, it) => (it === MK_COIN ? '島コイン' : wsName(config, it));
+// 出せる物か（道具・耐久のある物・noTrade の物・market.deny は出せない。バッジ・称号は持ち物ではないので出せない）
+export function mkItemOk(config, it) {
+  if (it === MK_COIN) return true;
+  const I = typeof it === 'string' ? wsItem(config, it) : null;
+  return !!I && !wsTool(it) && !I.noTrade && !I.durability && !(mkCfg(config).deny || []).includes(it);
+}
+// 品と数の並びが正しいか（1〜kinds 種類・同じ物は 1 回・数は 1〜maxN、コインは 1〜coinMax）。正しければ null、だめならわけ
+export function mkListBad(config, list) {
+  const K = mkCfg(config), seen = new Set();
+  if (!Array.isArray(list) || !list.length || list.length > K.kinds) return '品の数がちがう';
+  for (const e of list) {
+    if (!Array.isArray(e) || e.length !== 2) return '形がちがう';
+    const [it, n] = e;
+    if (!mkItemOk(config, it)) return `${typeof it === 'string' ? mkName(config, it).slice(0, 20) : '?'}は出せない`;
+    if (seen.has(it)) return '同じ物が 2 回ある';
+    seen.add(it);
+    if (!Number.isInteger(n) || n < 1 || n > (it === MK_COIN ? K.coinMax : K.maxN)) return '数がちがう';
+  }
+  return null;
+}
+export const mkText = (config, list) => (list || []).map(([it, n]) => `${mkName(config, it)}${n > 1 ? ` ${n}` : ''}`).join('・');
+export const mkHave = (L, inv, it) => (it === MK_COIN ? Math.max(0, Math.floor(Number(L && L.coin) || 0)) : countOf(inv, it));
+// あずける：list を inv（と L.coin）からとる。足りなければ何もとらずに { why }。とれたら { coin: 減るコインの数 }
+function mkHold(config, L, inv, list) {
+  for (const [it, n] of list) if (mkHave(L, inv, it) < n) return { why: `${mkName(config, it)}が足りない` };
+  let coin = 0;
+  for (const [it, n] of list) if (it === MK_COIN) coin += n; else takeFrom(inv, it, n);
+  return { coin };
+}
+// 返す・渡す：list を L の持ち物へ入れる（コインは L.coin へ）。入らなかった分 [[物, 数]] を返す
+export function mkGive(config, L, list) {
+  const slots = L.slots || (L.inv || []).length || 3, over = [];
+  L.inv = L.inv || [];
+  for (const [it, n] of list || []) {
+    if (it === MK_COIN) { L.coin = mkHave(L, null, MK_COIN) + n; continue; }
+    const left = addTo(L.inv, slots, it, n, config);
+    if (left) over.push([it, left]);
+  }
+  return over;
+}
+// 頼んでよいか（受け口がその場で確かめる）。よければ null、だめならわけ
+//   ctx：{ v, me（村人の行。joinedDay）, day（町の今の日）, board（data/market.json の posts）, pend（まだ朝に入っていない自分の頼み）, todayOps（きょう積んだ自分の頼み）, isVillager(key) }
+export function mkAskBad(config, ask, ctx) {
+  const K = mkCfg(config), board = ctx.board || [], pend = ctx.pend || [], todays = ctx.todayOps || [];
+  if (!ctx.me || ctx.me.staff) return '島の村人だけ';
+  if (!((ctx.me.joinedDay || 0) + K.fromDay - 1 <= (ctx.day || 0))) return `島に来て ${K.fromDay} 日目から`;
+  const cancelled = new Set(pend.filter((o) => o && o.t === 'mcancel').map((o) => o.pid));
+  if (ask.t === 'mpost') {
+    if (ask.to != null) { if (ask.to === ctx.v) return '自分は指名できない'; if (!ctx.isVillager || !ctx.isVillager(ask.to)) return 'いない村人'; }
+    const open = board.filter((p) => p.by === ctx.v && !cancelled.has(p.id)).length + pend.filter((o) => o && o.t === 'mpost').length;
+    if (open >= K.open) return `出せるのは同時に ${K.open} 件まで`;
+    if (todays.filter((o) => o && o.t === 'mpost').length >= K.postPerDay) return `出せるのは 1 日 ${K.postPerDay} 件まで`;
+    return null;
+  }
+  const p = board.find((x) => x.id === ask.pid);
+  if (!p) return 'もうない募集';
+  if (ask.t === 'mcancel') return p.by !== ctx.v ? '自分の募集ではない' : cancelled.has(p.id) ? 'もう取り下げた' : null;
+  if (ask.t !== 'mtake') return '形がちがう';
+  if (p.by === ctx.v) return '自分の募集';
+  if (p.to && p.to !== ctx.v) return 'ほかの人への申し込み';
+  if (pend.some((o) => o && o.t === 'mtake' && o.pid === p.id)) return 'もう交換を押した';
+  if (todays.filter((o) => o && o.t === 'mtake').length >= K.takePerDay) return `受けられるのは 1 日 ${K.takePerDay} 件まで`;
+  return null;
+}
+
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
 //     { t: 'gain', items, src } 遊ぶで手に入れた物（受け口が、釣れた時・宝を掘った時・おてつだいをぜんぶした時に積む）。頼みと同じ列に時刻の順で並ぶ
@@ -197,6 +273,19 @@ export function applyOp(config, L, op, store = null) {
     if (!takeFrom(inv, 'treasure_box', 1)) return fail('宝箱がない');
     if (addTo(inv, slots, op.got[0], op.got[1], config) > 0) return fail('持ち物がいっぱい');
     text = `${nm(op.got[0])}${op.got[1] > 1 ? ` ${op.got[1]} 個` : ''}${op.stone ? '・ストーン' : ''}`;
+  } else if (MK_OPS.includes(op.t)) { // トレード：出す・受けるは持ち物からあずける（返す・入れかえは毎日の更新 tools/market.js）
+    if (!(typeof op.pid === 'string' && /^[A-Za-z0-9]{4,24}$/.test(op.pid))) return fail('形がちがう');
+    if (op.t === 'mcancel') text = 'トレードの取り下げ';
+    else {
+      const list = op.t === 'mpost' ? op.give : op.pay;
+      const bad = mkListBad(config, list) || (op.t === 'mpost' ? mkListBad(config, op.want) : null);
+      if (bad) return fail(bad);
+      if (op.t === 'mpost' && op.give.some(([it]) => op.want.some(([w]) => w === it))) return fail('出す物とほしい物が同じ');
+      const h = mkHold(config, L, inv, list);
+      if (h.why) return fail(h.why);
+      if (h.coin) L.coin = mkHave(L, null, MK_COIN) - h.coin;
+      text = mkText(config, list);
+    }
   } else return fail('形がちがう');
   L.inv = inv;
   if (gear) L.kit = gear;

@@ -15,6 +15,7 @@ import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
 import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen } from '../workshop.js';
 import { makeCave } from './cave.js';
+import { makeTrade } from './trade.js';
 
 nav('play.html');
 const $ = (id) => document.getElementById(id);
@@ -494,9 +495,9 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag', isCave = k === 'cave', panel = isBag || isCave; // 探索も 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave;
-    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else caveUi.render(); }
+    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', panel = isBag || isCave || isTrade; // 探索・トレードも 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade;
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else toChores();
     if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
@@ -556,9 +557,13 @@ async function main() {
   window.PLAY.cave = caveUi; // 確かめ用
   const caveTab = tabs.find((b) => b.dataset.tab === 'cave');
   if (caveTab) caveTab.hidden = !caveOn;
-  document.querySelector('.ptabs').classList.toggle('five', caveOn);
+  // トレード（掲示板。data/market.json）：タブが 6 つになる時は 3 つずつ 2 段（文字を折り返さない）
+  const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode });
+  window.PLAY.trade = tradeUi; // 確かめ用
+  document.querySelector('.ptabs').classList.toggle('five', !caveOn);
+  document.querySelector('.ptabs').classList.toggle('six', caveOn);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', 'trade', ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 

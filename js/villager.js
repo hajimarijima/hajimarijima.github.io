@@ -4,7 +4,7 @@ import { makeCharacter, animate, setTool, setAccent, setArmor, chibiOf } from '.
 import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { initAuth } from './auth.js';
-import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
+import { load, loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { decodeHours, parseCode, hourOf, hourText } from './hours.js';
@@ -53,6 +53,15 @@ async function main() {
       '<a class="bdgall" href="badges.html">バッジをぜんぶ見る</a>';
     nameEl.after(box);
   }
+  // トレードの申し込み（指名つきの募集。data/market.json）：「〇〇さんからトレードの申し込み」。押すと遊ぶの「トレード」へ
+  load('market').then((M) => {
+    const asks = (M && Array.isArray(M.posts) ? M.posts : []).filter((p) => p && p.to === v.key);
+    if (!asks.length) return;
+    const nm = (k) => (D.villagers.find((x) => x.key === k) || { display: '村人' }).display;
+    const box = document.createElement('div'); box.className = 'trask';
+    box.innerHTML = asks.slice(0, 3).map((p) => `<a href="play.html?tab=trade">${esc(nm(p.by))}さんからトレードの申し込み</a>`).join('');
+    (nameEl.parentNode.querySelector('.titles') || nameEl).after(box);
+  }).catch(() => {});
   // 招待リンクは本人にだけ出す（ほかの人のページでは見出しごと隠したまま）
   const refBox = document.getElementById('refcard'), refH = refBox && refBox.previousElementSibling;
   whoami().then((W) => {

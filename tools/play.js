@@ -54,6 +54,7 @@ function clean(j) {
 }
 // 工房の列（shop：{ 日付: { 村人: [{ id, t, items | recipe | trade・times | got・tier, at }] } }。t: 'gain' は遊ぶで手に入れた物）。できるかどうかは tools/workshop.js が持ち物でもう一度確かめる
 const GEAR_T = ['armor', 'wear', 'scrap', 'socket', 'unsocket', 'crush', 'reroll'];
+const MK_T = ['mpost', 'mtake', 'mcancel']; // トレード（受け口の /play/trade）
 const cleanMods = (m) => (Array.isArray(m) ? m.slice(0, 4).filter((x) => Array.isArray(x) && /^[a-z_]{2,20}$/.test(String(x[0])) && Number.isInteger(x[1])).map((x) => [x[0], x[1]]) : []);
 function cleanStoneOp(x) {
   if (!x || typeof x !== 'object' || !/^[A-Za-z0-9]{4,24}$/.test(String(x.id))) return null;
@@ -68,7 +69,7 @@ function cleanShop(X) {
     out[d] = {};
     for (const [k, list] of Object.entries(m || {})) {
       if (!KEY.test(k) || !Array.isArray(list)) continue;
-      out[d][k] = list.filter((x) => x && ID.test(String(x.id)) && ['send', 'craft', 'trade', 'open', 'gain', ...GEAR_T].includes(x.t)).slice(0, 160).map((x) => {
+      out[d][k] = list.filter((x) => x && ID.test(String(x.id)) && ['send', 'craft', 'trade', 'open', 'gain', ...GEAR_T, ...MK_T].includes(x.t)).slice(0, 160).map((x) => {
         const o = { id: x.id, t: x.t, at: typeof x.at === 'string' ? x.at : null };
         // 防具とストーン（形だけそろえる。正しいかは tools/workshop.js が js/workshop.js の決まりでもう一度確かめる）
         const s = (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), n = (v) => (Number.isInteger(v) ? v : -1);
@@ -81,7 +82,13 @@ function cleanShop(X) {
         if (x.t === 'open' && x.stone) o.stone = cleanStoneOp(x.stone);
         if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore', 'cave'].includes(x.src) ? x.src : null;
         if (x.t === 'send' || x.t === 'gain') o.items = (Array.isArray(x.items) ? x.items : []).filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 12).map((e) => [e[0], e[1]]);
-        if (x.t === 'craft') o.recipe = IT.test(String(x.recipe)) ? x.recipe : '';
+        if (MK_T.includes(x.t)) { // トレード（形だけそろえる。正しいかは js/workshop.js と tools/market.js がもう一度確かめる）
+          const L = (l) => (Array.isArray(l) ? l.filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 6).map((e) => [e[0], e[1]]) : []);
+          o.pid = ID.test(String(x.pid)) ? x.pid : '';
+          if (x.t === 'mpost') { o.give = L(x.give); o.want = L(x.want); o.to = KEY.test(String(x.to)) ? x.to : null; }
+          if (x.t === 'mtake') o.pay = L(x.pay);
+        }
+        if (x.t === 'craft') o.recipe =IT.test(String(x.recipe)) ? x.recipe : '';
         if (x.t === 'trade') {
           o.trade = IT.test(String(x.trade)) ? x.trade : ''; o.times = Number.isInteger(x.times) ? x.times : 1;
           // 「どれでも」で出す物（{ 物: 数 }）。中身が正しいかは js/workshop.js がもう一度確かめる

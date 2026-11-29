@@ -33,6 +33,7 @@ export function iconOf(h) {
   if (t === 'visit') return 'house'; // 仲の良い人の家へ遊びに行った（tools/visit.js）
   if (t === 'level') return 'shovel';
   if (t === 'craft') return 'pickaxe';
+  if (t === 'trade') return 'rotate-cw'; // トレード（tools/market.js）
   if (t === 'find') return 'gem';
   if (t === 'first') return 'flag';
   if (/橋/.test(x)) return 'bridge';

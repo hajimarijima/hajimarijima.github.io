@@ -28,7 +28,7 @@ function memStore(config, P, mode, L) {
   const fixed = (...v) => { let i = 0; return () => (i < v.length ? v[i++] : Math.random()); };
   if (mode === 'demo' && !L0.kit) L0.kit = { armor: [], on: {}, stones: [[0.7, 0.9, 0.5, 0.85], [0.9, 0.9, 0.5, 0.6], [0.97, 0.9, 0.5, 0.3]].map((v) => rollStone(config, fixed(...v), nid())), shards: 30, sf: 0 };
   const cur = () => simulate(config, L0, gains, ops).L;
-  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket'].includes(o.t)).length), perDay: wsCfg(config).perDay, demo: true }; };
+  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t)).length), perDay: wsCfg(config).perDay, demo: true }; };
   const force = (k) => (typeof window !== 'undefined' ? window[k] : undefined);
   const stoneDrop = (src) => { const f = force('__stoneForce'); const st = gearStats(config, cur().kit); return f || Math.random() < gearCfg(config).drop[src] * gearBoost(st, 'u_find') ? rollStone(config, Math.random, nid()) : null; };
   // 受け口と同じく、穴の数・新しいモッドはここで決める（見本だけ window.__holesForce で穴の数を決められる）
@@ -78,6 +78,12 @@ function memStore(config, P, mode, L) {
     // 工房（見本はこの端末の中だけで決める。本番は受け口が決める）
     async shop() { return view(); },
     async shopDo(op) { return push(op); },
+    // トレード（見本は、この端末の中だけ。本番は受け口の /play/trade）
+    async trade(b, board = []) {
+      const op = b.do === 'post' ? { t: 'mpost', pid: nid(), give: b.give, want: b.want, ...(b.to ? { to: b.to } : {}) } : { t: b.do === 'take' ? 'mtake' : 'mcancel', pid: b.pid };
+      if (op.t === 'mtake') { const p = board.find((x) => x.id === b.pid); if (!p) throw Object.assign(new Error('もうない募集'), { code: 'cannot' }); op.pay = p.want; }
+      return push(op);
+    },
     async openBox() {
       // 見本だけ：確かめ用に段を決められる（window.__boxForce = 'legend' など。本番は受け口が決めるので効かない）
       const f = typeof window !== 'undefined' && window.__boxForce, ft = f && boxTiers(config).find((x) => x.id === f);
@@ -111,6 +117,7 @@ function liveStore(config, P0, me) {
     async shop() { return api(config, '/shop/state'); },
     async shopDo(op) { return shopCall('/shop/do', op); },
     async openBox() { return shopCall('/box/open', {}); },
+    async trade(b) { return shopCall('/play/trade', b); },
   };
   return st;
 }
