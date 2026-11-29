@@ -1941,5 +1941,39 @@
   "display": "taiyo1.97",
   "via": "dm",
   "joinedAt": "20:45"
+ },
+ {
+  "key": "a018829529",
+  "igId": "32c218dddd4fdeb4",
+  "name": "shouma2631",
+  "userHash": "a5ebb87af401f47a",
+  "skin": 123,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "05-03",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "shouma2631",
+  "joinedAt": "20:50"
+ },
+ {
+  "key": "7d559b8709",
+  "igId": "84c33686490eb2e2",
+  "name": "mansaku0603",
+  "userHash": "48220576dcf04c6c",
+  "skin": 26,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "06-03",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "mansaku0603",
+  "joinedAt": "20:50"
  }
 ]
