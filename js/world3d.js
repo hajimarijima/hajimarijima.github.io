@@ -78,7 +78,93 @@ function windows(g, w, d, h, floors, color = WINDOW_MAT) {
   }
 }
 const ROOF_VARIANTS = [0xb5523b, 0x3f6e8c, 0x6a8a3c, 0x8c4a7a];
+// 丸太小屋（config の look.style = 'cabin'）：石の土台・丸太を積んだ壁（角で丸太の端が交差）・うろこ状の屋根板・
+//   板を張った妻壁・開き戸（枠・ちょうつがい・取っ手・石段）・窓（枠・雨戸・花の箱）・石の煙突・入口のあかり・薪の山
+const cyl = (r, len, color, x, y, z, axis, parent, seg = 8) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), typeof color === 'object' ? color : mat(color));
+  if (axis === 'x') m.rotation.z = Math.PI / 2; else if (axis === 'z') m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+};
+function makeCabin(L, b) {
+  const g = new THREE.Group();
+  const { w, d, h } = L;
+  const R = rnd('cabin' + ((b && b.id) || ''));
+  const wall = new THREE.Color(L.wall).getHex(), dark = shade(wall, 0.72), end = 0xd8b07a, roofC = new THREE.Color(L.roof).getHex();
+  const FH = 0.5, r = 0.27, step = r * 1.85;
+  // 石の土台（大きさのちがう石を 2 色で並べる）
+  box(w - 0.1, FH, d - 0.1, 0x76746f, 0, FH / 2, 0, g);
+  for (const [len, ax, off] of [[w + 0.3, 'x', d / 2 + 0.05], [w + 0.3, 'x', -d / 2 - 0.05], [d, 'z', w / 2 + 0.05], [d, 'z', -w / 2 - 0.05]]) {
+    let p = -len / 2;
+    while (p < len / 2 - 0.1) { const s = Math.min(0.6 + R() * 0.6, len / 2 - p); const c = R() > 0.5 ? 0x8d8b86 : 0x6f6d68; if (ax === 'x') box(s - 0.06, FH + 0.04, 0.5, c, p + s / 2, FH / 2, off, g); else box(0.5, FH + 0.04, s - 0.06, c, off, FH / 2, p + s / 2, g); p += s; }
+  }
+  // 壁の中身（丸太のすき間から見える暗い面）
+  box(w - 0.2, h - FH, d - 0.2, dark, 0, FH + (h - FH) / 2, 0, g);
+  // 丸太：前後は x 向き、左右は z 向き（半分ずらして組む）。前は扉のところをあける。角から端が 0.35 出る
+  const DW = 2.1, DH = Math.min(3.8, h - FH - 0.35);
+  for (let i = 0; ; i++) {
+    const y = FH + r + i * step; if (y > h - r * 0.5) break;
+    const c = i % 2 ? wall : shade(wall, 1.08);
+    for (const sz of [-1, 1]) {
+      const z = sz * d / 2;
+      if (sz > 0 && y < FH + DH) { // 扉の左右に分ける
+        const seg = (w + 0.7) / 2 - DW / 2;
+        for (const sx of [-1, 1]) cyl(r, seg, c, sx * (DW / 2 + seg / 2), y, z, 'x', g);
+      } else cyl(r, w + 0.7, c, 0, y, z, 'x', g);
+      for (const sx of [-1, 1]) cyl(r * 0.92, 0.04, end, sx * (w / 2 + 0.35), y, z, 'x', g); // 切り口
+    }
+    const ys = y + step / 2; if (ys > h - r * 0.5) continue;
+    for (const sx of [-1, 1]) {
+      cyl(r, d + 0.7, i % 2 ? shade(wall, 1.08) : wall, sx * w / 2, ys, 0, 'z', g);
+      for (const sz of [-1, 1]) cyl(r * 0.92, 0.04, end, sx * w / 2, ys, sz * (d / 2 + 0.35), 'z', g);
+    }
+  }
+  // 扉：枠・板 4 枚・横木・ちょうつがい・取っ手・上の丸太の梁・石段（扉の上は大屋根の軒がおおう）
+  const fz = d / 2 + r;
+  for (const sx of [-1, 1]) box(0.24, DH + 0.1, 0.3, 0x4a301a, sx * (DW / 2 - 0.05), FH + DH / 2, fz - 0.05, g);
+  for (let i = 0; i < 4; i++) box(DW / 4 - 0.04, DH - 0.05, 0.12, i % 2 ? 0x6b4424 : 0x5a3a22, -DW / 2 + 0.12 + (DW - 0.24) / 4 * (i + 0.5), FH + DH / 2, fz - 0.12, g);
+  for (const y of [0.7, DH - 0.7]) { box(DW - 0.3, 0.18, 0.08, 0x4a301a, 0, FH + y, fz - 0.03, g); box(0.5, 0.1, 0.1, 0x2b2b2e, -DW / 2 + 0.35, FH + y, fz + 0.02, g); }
+  box(0.14, 0.14, 0.14, 0xd4af37, DW / 2 - 0.4, FH + DH * 0.48, fz + 0.02, g);
+  cyl(r * 1.1, DW + 0.6, 0x4a301a, 0, FH + DH + r, fz - 0.05, 'x', g);
+  box(DW + 0.6, 0.25, 0.9, 0x8d8b86, 0, 0.125, d / 2 + 0.75, g); box(DW + 0.2, 0.25, 0.5, 0x9a978f, 0, 0.375, d / 2 + 0.55, g);
+  // 窓（前の左・左右の横）：枠・ガラス・十字の桟・雨戸・下に花の箱
+  const win = (x, z, ry) => {
+    const p = new THREE.Group(); p.position.set(x, FH + DH * 0.62, z); p.rotation.y = ry; g.add(p);
+    box(1.5, 1.4, 0.2, 0x4a301a, 0, 0, 0.1, p); box(1.2, 1.1, 0.1, WINDOW_MAT, 0, 0, 0.17, p);
+    box(0.08, 1.1, 0.08, 0x4a301a, 0, 0, 0.24, p); box(1.2, 0.08, 0.08, 0x4a301a, 0, 0, 0.24, p);
+    for (const s of [-1, 1]) { box(0.55, 1.4, 0.1, 0x3f6e5a, s * 1.05, 0, 0.12, p); for (const yy of [-0.4, 0, 0.4]) box(0.45, 0.05, 0.05, 0x2f5446, s * 1.05, yy, 0.19, p); }
+    box(1.6, 0.35, 0.45, 0x6b4424, 0, -0.9, 0.3, p);
+    for (let i = 0; i < 4; i++) { box(0.08, 0.25, 0.08, 0x3f7a2c, -0.55 + i * 0.37, -0.62, 0.3, p); box(0.22, 0.2, 0.22, [0xe8504a, 0xf2c23a, 0xf4f0e8, 0xd070c0][i], -0.55 + i * 0.37, -0.45, 0.3, p); }
+  };
+  win(-w / 2 + 1.35, fz - 0.05, 0);
+  for (const s of [-1, 1]) win(s * (w / 2 + r - 0.05), 0, s * Math.PI / 2);
+  // 屋根：棟は x 向き。前後の斜面をうろこ状の屋根板（段ごとに少し浮かせて色を変える）で葺く
+  const rh = d * 0.5, run = d / 2 + 0.75, Ls = Math.hypot(run, rh), a = Math.atan2(rh, run), NR = 7;
+  for (const s of [-1, 1]) for (let k = 0; k < NR; k++) {
+    const u = (k + 0.5) / NR * Ls;
+    const t = box(w + 1.1, 0.16, Ls / NR + 0.18, shade(roofC, 0.86 + (k % 2) * 0.14 + (R() - 0.5) * 0.06), 0, h + rh * (1 - u / Ls) * 1 - 0.0 + 0.12 + k * 0.025, s * u * Math.cos(a), g);
+    t.position.y = h + (rh - u * Math.sin(a)) + 0.14 + (k % 2) * 0.04; t.rotation.x = s * a;
+  }
+  box(w + 1.3, 0.32, 0.5, shade(roofC, 0.7), 0, h + rh + 0.24, 0, g); // 棟木
+  // 妻壁（板を横に張って、上へ行くほどせまく）と、ななめの破風板
+  for (const sx of [-1, 1]) {
+    const x = sx * (w / 2 + 0.02);
+    for (let y = h; y < h + rh - 0.2; y += 0.42) { const span = 2 * run * (1 - (y + 0.21 - h) / rh) - 1.4; if (span > 0.2) box(0.2, 0.38, span, (Math.round((y - h) / 0.42)) % 2 ? 0xa8743f : 0x9a6a3c, x, y + 0.21, 0, g); }
+    box(0.24, 0.6, 0.6, 0x3e2614, x + sx * 0.02, h + rh * 0.45, 0, g); // 小さな通気口
+    for (const s of [-1, 1]) { const bb = box(0.16, 0.3, Ls + 0.2, 0x4a301a, sx * (w / 2 + 0.58), h + rh / 2 + 0.2, s * run / 2, g); bb.rotation.x = s * a; }
+  }
+  // 煙突（後ろの斜面から出る。石を 2 色で積む）
+  const cx = w * 0.28, cz = -d * 0.22;
+  for (let y = h - 0.5, i = 0; y < h + rh + 1.3; y += 0.45, i++) box(1.0, 0.45, 1.0, i % 2 ? 0x8d8b86 : 0x76746f, cx, y + 0.22, cz, g);
+  box(1.25, 0.25, 1.25, 0x6f6d68, cx, h + rh + 1.45, cz, g);
+  // 入口のあかり（腕木・枠・灯り）と、横の薪の山
+  box(0.5, 0.1, 0.1, 0x2b2b2e, DW / 2 + 0.55, FH + DH - 0.4, fz + 0.2, g);
+  box(0.4, 0.5, 0.4, TORCH_MAT, DW / 2 + 0.8, FH + DH - 0.75, fz + 0.2, g); box(0.5, 0.08, 0.5, 0x2b2b2e, DW / 2 + 0.8, FH + DH - 0.46, fz + 0.2, g);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++) { cyl(0.2, 1.3, j % 2 ? 0x8a5a33 : 0x7a4e2c, w / 2 + 0.75, 0.2 + i * 0.36, -1.2 + (j - (2 - i) / 2) * 0.42, 'z', g); }
+  g.userData.steam = { x: cx, y: h + rh + 1.8, z: cz, dark: true, thin: true };
+  return g;
+}
 export function makeHouse(L, b) {
+  if (L.style === 'cabin') return makeCabin(L, b);
   const g = new THREE.Group();
   const { w, d, h } = L;
   const floors = L.floors || 1;
