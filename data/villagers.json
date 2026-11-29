@@ -1672,5 +1672,23 @@
   "display": "ay0_____0t.16",
   "via": "dm",
   "joinedAt": "18:34"
+ },
+ {
+  "key": "5bf63b5233",
+  "igId": "46c43fde6651f6b3",
+  "name": "sanga.naganuma",
+  "userHash": "88698c1ef1b5a36b",
+  "skin": 121,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "03-31",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "sanga.naganuma",
+  "via": "dm",
+  "joinedAt": "18:37"
  }
 ]
