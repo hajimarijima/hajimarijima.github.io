@@ -1496,5 +1496,23 @@
   "via": "dm",
   "profileAt": "2026-11-29T09:11:17.047Z",
   "joinedAt": "18:11"
+ },
+ {
+  "key": "60bdaed6c9",
+  "igId": "97167e1bf3f4c857",
+  "name": "taigaaa.y",
+  "userHash": "2d6bf08e0891c935",
+  "skin": 130,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "startTool": "fishing_rod",
+  "birthday": "02-24",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "taigaaa.y",
+  "joinedAt": "18:13"
  }
 ]
