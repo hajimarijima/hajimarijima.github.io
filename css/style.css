@@ -535,6 +535,7 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .pj-rows .gc small { margin-left: 4px; color: var(--sub); font-size: 12px; }
 .pj-rows li.done .gc { color: #2e7d32; font-weight: 700; }
 .pj .pj-who { margin-top: 8px; font-size: 12px; }
+.pj .pj-peek { margin-top: 8px; min-height: 34px; gap: 6px; white-space: nowrap; }
 
 /* ---------- 町の画面：上のカード・3D の町・下のパネル ---------- */
 .townpage main { padding: 10px 12px 28px; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
@@ -1025,6 +1026,20 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .r-legend.bg-slot, .bg-row.r-legend .bg-ic, .bg-ic.r-legend, .bg-rd.r-legend .bg-ic { border-color: #e8b020; box-shadow: 0 0 0 2px rgba(255,214,90,.5), 0 0 12px rgba(255,200,60,.65); animation: bgGlow 1.8s ease-in-out infinite; }
 .r-rare.bg-slot, .bg-ic.r-rare { border-color: #9a4fd8; }
 @keyframes bgGlow { 50% { box-shadow: 0 0 0 2px rgba(255,214,90,.8), 0 0 18px rgba(255,200,60,.9); } }
+.bg-food { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 4px 8px; border-radius: 10px; background: #fff; border: 1px solid #ece3d2; font-size: 13px; white-space: nowrap; min-width: 0; }
+.bg-food.on { background: #fff7e6; border-color: #f0c97a; }
+.bg-food b, .bg-food span, .bg-food small { flex: none; }
+.bg-food span { color: #8a5a12; font-weight: 700; }
+.bg-food small { margin-left: auto; font-size: 11px; color: var(--sub); }
+.bg-food small i { font-style: normal; }
+.bg-food .fs { display: none; }
+.bg-food.nosub small { display: none; }
+.bg-food span i { font-style: normal; }
+.bg-food .fs2 { display: none; }
+.bg-food.tiny { font-size: 11px; gap: 4px; }
+.bg-food.tiny span .fl { display: none; }
+.bg-food.tiny span .fs2 { display: inline; }
+@media (max-width: 400px) { .bg-food { font-size: 12px; gap: 5px; padding: 4px 7px; } .bg-food small .fl { display: none; } .bg-food small .fs { display: inline; } }
 .bg-note { display: flex; gap: 4px; align-items: flex-start; font-size: 12px; }
 .bg-msg { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #fff7df; border: 1px solid #ecd89a; font-size: 14px; }
 .bg-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px; }
@@ -1167,9 +1182,11 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .gr-mod { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 8px; background: #fff; border: 1px solid #ece3d2; font-size: 13px; }
 .gr-mod > span, .gr-mod > label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; cursor: default; }
 .gr-mod > label { cursor: pointer; }
-.gr-mod input { margin: 0 2px 0 0; align-self: center; }
+.gr-mod input { margin: 0 5px 0 0; align-self: center; }
 .gr-mod small { font-size: 11px; color: var(--sub); }
-.gr-mod .gr-rg { white-space: nowrap; }
+.gr-mod .gr-mv { white-space: nowrap; display: inline-flex; align-items: center; }
+@media (max-width: 400px) { .gr-sd { grid-template-columns: minmax(0, 1fr); } .gr-sd .gr-sdi { display: none; } }
+.gr-mod .gr-rg { font-weight: 400; font-size: 12px; color: var(--sub); }
 .gr-mod.u { background: linear-gradient(90deg, #fff2e8, #f6efff); border-color: #ffb48a; }
 .gr-mod.u b { color: #c4501c; }
 .gr-mod.spin { background: #fff9e0; }

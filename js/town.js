@@ -30,7 +30,7 @@ import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfo
 import { makeTerrainView } from './terrain.js';
 import { SpatialHash, TILE } from './tilemap.js';
 import { BED, bedParts, sleeperOnBed, bedInHouse } from './beds.js';
-import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 家の前の郵便受けと、家の外の飾り（js/decor.js）
+import { loadHomeDecor, homeDecorSolids, addHomeDecor, makeHomeView } from './decor3d.js'; // 家の前の郵便受けと、家の外の飾り（js/decor.js）
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
@@ -2798,11 +2798,29 @@ async function main() {
     card.hidden = false; card.classList.add('pjcard'); card.classList.remove('fav'); delete card.dataset.key;
     card.innerHTML = `<div class="pj"><p class="pj-name"><b>${esc(buildingLabel(b, world, config))}</b></p>` +
       `<p class="pj-sub">できること</p><ul class="bdesc">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` +
-      (who.length ? `<p class="pj-who muted">住んでいる人：${esc(who.slice(0, 8).join('、'))}${who.length > 8 ? ` ほか ${who.length - 8} 人` : ''}</p>` : '') + '</div>';
+      (who.length ? `<p class="pj-who muted">住んでいる人：${esc(who.slice(0, 8).join('、'))}${who.length > 8 ? ` ほか ${who.length - 8} 人` : ''}</p>` : '') +
+      (canPeek(b) ? `<button type="button" class="btn sub pj-peek">${icon('door-open', { size: 16 })}<span>中を見る</span></button>` : '') + '</div>';
+    const pk = card.querySelector('.pj-peek'); if (pk) pk.onclick = () => peekInside(b);
     const x = document.createElement('button');
     x.className = 'close'; x.setAttribute('aria-label', '閉じる'); x.title = '閉じる'; x.innerHTML = icon('x', { size: 20 });
     x.onclick = closeCard;
     card.append(x);
+  }
+  // 家・小屋（テントから建て替えた小屋・共同の小屋も）の中を見る：家を飾るページの「家の中」と同じ部屋（js/decor3d.js の makeHomeView）
+  function canPeek(b) { const d = config.buildings[b.type]; return !!(d && d.cap && d.look && d.look.kind === 'house'); }
+  function peekInside(b) {
+    const look = config.buildings[b.type].look, H = ((HD && HD.homes) || []).find((h) => h.b.id === b.id);
+    const box = document.createElement('div');
+    box.className = 'vroom hpeek'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', buildingLabel(b, world, config) + 'の中');
+    box.innerHTML = `<div class="vr-top"><b>${esc(buildingLabel(b, world, config))}の中</b><span>ドラッグで回して見られます</span></div><div class="vr-view"></div>` +
+      `<div class="vr-acts"><button type="button" class="btn vr-leave">${icon('door-open', { size: 18 })}<span>外へ出る</span></button></div>`;
+    document.body.append(box); document.documentElement.classList.add('vroom-open');
+    const view = makeHomeView(box.querySelector('.vr-view'), { look, b, controls: OrbitControls, fit: true });
+    view.show('in', H ? H.layout : { in: [], out: [] });
+    const end = () => { view.dispose(); box.remove(); document.documentElement.classList.remove('vroom-open'); removeEventListener('keydown', esc1); };
+    const esc1 = (e) => { if (e.key === 'Escape') end(); };
+    box.querySelector('.vr-leave').onclick = end; addEventListener('keydown', esc1);
+    if (window.TOWN) window.TOWN.peek = { b, layout: H ? H.layout : null }; // 確かめ用
   }
   // ?v=<村人>（DM の返事のリンク）：その人本人（今いる所。歩いていればついて行く）へ寄って、村人カード（プロフィール）を開く
   { const p = QS.get('v') && people.find((q) => q.v.key === QS.get('v')); if (p) { flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 30); openCard(p.v); } }

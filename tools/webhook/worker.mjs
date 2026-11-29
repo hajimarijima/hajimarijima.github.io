@@ -750,17 +750,18 @@ async function playCore(request, env, nowMs = Date.now()) {
     const miss = body.miss === true;
     if (!miss && !fishOk(cfg, body.item, body.cm)) return res({ error: 'bad catch' }, 400);
     day.fish++;
-    let legend = null, stone = null;
+    let legend = null, stone = null, extra = 0;
     if (!miss) {
       (day.catches = day.catches || []).push([body.item, body.cm ?? 0]);
       const rnd = wsRnd(env), st = await wsStats(kv, env, v, nowMs, cfg);
       legend = rollLegend(cfg, 'fish', rnd, gearBoost(st, 'fish')); // 激レア（ここで決める。画面は決めない。くらしの「釣りで良い物」で少し出やすい）
       if (legend) (day.legend = day.legend || []).push(legend);
       stone = wsStone(cfg, st, 'fish', rnd); // まれにストーン
+      if (st.sum.u_catch && rnd() < gearChance(st, 'u_catch')) extra = 1; // ユニーク「豊漁」：たまに同じ魚がもう 1 匹
     }
-    if (!miss) dayGain(day, [[body.item, 1], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）。その日の記録といっしょに 1 回で書く
+    if (!miss) dayGain(day, [[body.item, 1 + extra], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）。その日の記録といっしょに 1 回で書く
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], legend, stone });
+    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], legend, stone, extra });
   }
   if (path === '/play/chore') {
     const f = CHORE_FIELD[body.kind];
@@ -812,7 +813,9 @@ async function exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res }) 
   const done = (day.explore && day.explore.n) || 0;
   if (done >= CV.perDay) return res({ error: 'limit', explore: day.explore }, 429);
   const seed = await sha256Hex([env.DM_QUEUE_TOKEN || '', 'cave', date, v, done, floor, path.join(',')].join('|'));
-  const run = caveRun(cfg, floor, path, typeof env._rnd === 'function' ? env._rnd : caveRng(seed));
+  const rnd = typeof env._rnd === 'function' ? env._rnd : caveRng(seed);
+  let run = caveRun(cfg, floor, path, rnd);
+  { const gst = await wsStats(kv, env, v, nowMs, cfg); if (gst.sum.double) run = caveDouble(cfg, run, gst, rnd); } // くらし「採掘で 2 個」：鉱石がたまに 2 倍
   day.explore = { n: done + 1, f: floor, lost: run.lost, items: run.items };
   if (run.items.length) dayGain(day, run.items, 'cave', nowMs); // 持ち物もその日の記録といっしょに 1 回で書く
   await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
@@ -1310,15 +1313,19 @@ export const GEAR_FAM = { atk: '攻め', def: '守り', life: 'くらし' };
 export const GEAR_MODS = {
   atk: ['atk', '攻撃力', 2, 6, '%', ''], aspd: ['atk', '攻撃速度', 2, 5, '%', ''], crit: ['atk', '会心率', 1, 4, '%', ''], critd: ['atk', '会心ダメージ', 5, 15, '%', ''],
   multi: ['atk', '連撃', 1, 4, '%', 'たまに 2 回当たる'], mob: ['atk', '敵モブへのダメージ', 3, 8, '%', ''], boss: ['atk', 'ボスへのダメージ', 3, 8, '%', ''],
+  cdr: ['atk', '技の待ち時間短縮', 2, 6, '%', ''], first: ['atk', '先制', 5, 15, '%', '戦いの最初の一撃が強い'], rage: ['atk', '背水', 3, 10, '%', '体力が少ないほど攻撃が上がる'],
   hp: ['def', '体力', 2, 6, '%', ''], armor: ['def', '防御', 2, 6, '%', ''], regen: ['def', '自動回復', 1, 3, '', '10 秒ごとに体力が回復'], leech: ['def', '吸収', 1, 3, '%', '与えたダメージの一部で回復'],
   dodge: ['def', '回避', 1, 4, '%', ''], bosshp: ['def', 'ボス戦の体力', 3, 8, '%', ''],
+  getup: ['def', '起き上がりの速さ', 5, 15, '%', '倒れてから早く起きる'], cover: ['def', 'かばう', 2, 6, '%', 'たまに仲間の受けるダメージを代わりに受ける'], healup: ['def', '回復を受ける量', 3, 8, '%', ''], speed: ['def', '素早さ', 2, 5, '%', ''],
   gather: ['life', '採掘・木こりの速さ', 3, 8, '%', ''], fish: ['life', '釣りで良い物', 2, 6, '%', '激レアが出やすい'], dig: ['life', '宝探しで良い物', 2, 6, '%', '宝箱の段が上がりやすい'],
   walk: ['life', '歩く速さ', 2, 5, '%', ''], xp: ['life', '経験値', 3, 8, '%', ''], chore: ['life', 'おてつだいの報酬', 3, 8, '%', '宝箱がもう 1 つ出ることがある'], shard: ['life', 'かけら', 5, 15, '%', '砕いた時のかけらが増える'],
+  cook: ['life', '料理の効果', 5, 15, '%', 'たまに 2 個できる'], double: ['life', '採掘で 2 個', 3, 8, '%', '洞窟の鉱石がたまに 2 倍'], fishwait: ['life', '釣りの待ち時間短縮', 5, 12, '%', ''],
   u_star: ['atk', '流れ星', 10, 20, '%', '会心のあと、次の一撃も会心'], u_wall: ['def', '不動', 1, 1, '回', '倒れる一撃を 1 日に耐える'],
   u_gold: ['life', '黄金の手', 3, 8, '%', '宝箱の段が 1 つ上がる'], u_find: ['life', '石読み', 20, 50, '%', 'ストーンが見つかりやすい'],
+  u_catch: ['life', '豊漁', 10, 25, '%', 'たまに魚が 2 匹'], u_chef: ['life', '料理人の舌', 100, 100, '%', '料理の効果が 2 倍'], u_phoenix: ['def', '不死鳥', 1, 1, '回', '倒れても 1 戦に 1 回、体力半分で起きる'],
 };
 // 今も効くモッド（くらし）。ほかは戦いができたら効く
-export const GEAR_LIVE = ['fish', 'dig', 'walk', 'chore', 'shard', 'u_gold', 'u_find'];
+export const GEAR_LIVE = ['fish', 'dig', 'walk', 'chore', 'shard', 'u_gold', 'u_find', 'cook', 'double', 'fishwait', 'u_catch', 'u_chef'];
 const GID = /^[A-Za-z0-9]{4,24}$/;
 const pickI = (ps, rnd) => { let r = rnd(); for (let i = 0; i < ps.length; i++) { r -= ps[i]; if (r < 0) return i; } return ps.length - 1; };
 export const armorName = (config, part, mat) => { const G = gearCfg(config); return `${(G.mats[mat] || {}).name || mat}の${(G.parts[part] || {}).name || part}`; };
@@ -1327,8 +1334,10 @@ export const stoneIcon = (s) => (s && s.u ? 'stone_unique' : `stone_${(s && s.c)
 export function armorCost(config, part, mat) { const G = gearCfg(config), P = G.parts[part], M = G.mats[mat]; return P && M ? { [M.item]: P.n * M.mul } : null; }
 export const armorDef = (config, part, mat) => { const G = gearCfg(config); return ((G.parts[part] || {}).def || 0) * ((G.mats[mat] || {}).def || 0); };
 const colorMul = (config, c) => { const x = gearCfg(config).colors.find((y) => y[0] === c); return x ? x[2] : 0; };
-// そのモッドがその色で取れる幅 [下限, 上限]
-export function modRange(config, key, c) { const M = GEAR_MODS[key]; if (!M) return null; if (key.startsWith('u_')) return [M[2], M[3]]; return [M[2], Math.max(M[2], Math.round(M[3] * colorMul(config, c)))]; }
+// そのモッドがその色で取れる幅 [下限, 上限]。下限も上限も色の倍率をかける（白 2〜6 → 緑 3〜8・青 4〜11・紫 5〜14・激レア 6〜18）
+export function modRange(config, key, c) { const M = GEAR_MODS[key]; if (!M) return null; if (key.startsWith('u_')) return [M[2], M[3]]; const k = colorMul(config, c), hi = Math.max(M[2], Math.round(M[3] * k)); return [Math.min(hi, Math.max(M[2], Math.round(M[2] * k))), hi]; }
+// 石の検査で許す幅：下限を色で上げる前に出た古い石も有効のまま（下限は白の下限まで許す）
+const modOkRange = (config, key, c) => { const R = modRange(config, key, c); return R && [GEAR_MODS[key][2], R[1]]; };
 export const modText = (key, v) => { const M = GEAR_MODS[key]; return M ? `${M[1]} +${v}${M[4]}` : key; };
 export const holesP = (config) => gearCfg(config).holes;
 export function rollHoles(config, rnd) { return pickI(holesP(config), rnd); }
@@ -1350,7 +1359,7 @@ export function rollStone(config, rnd, id) {
 // 振り直し：数はそのまま。lock（モッドの名前）があればそれだけ残す
 export function rerollMods(config, s, lock, rnd) { const keep = lock ? s.m.filter((x) => x[0] === lock) : []; return rollMods(config, s.f, s.c, s.m.length, rnd, keep); }
 const modsOk = (config, f, c, m) => Array.isArray(m) && m.length >= 1 && m.length <= 4 && new Set(m.map((x) => x && x[0])).size === m.length &&
-  m.every((x) => Array.isArray(x) && x.length === 2 && GEAR_MODS[x[0]] && !x[0].startsWith('u_') && GEAR_MODS[x[0]][0] === f && Number.isInteger(x[1]) && x[1] >= modRange(config, x[0], c)[0] && x[1] <= modRange(config, x[0], c)[1]);
+  m.every((x) => Array.isArray(x) && x.length === 2 && GEAR_MODS[x[0]] && !x[0].startsWith('u_') && GEAR_MODS[x[0]][0] === f && Number.isInteger(x[1]) && x[1] >= modOkRange(config, x[0], c)[0] && x[1] <= modOkRange(config, x[0], c)[1]);
 export function stoneOk(config, s) {
   if (!s || typeof s !== 'object' || !GID.test(String(s.id)) || !colorMul(config, s.c) || !GEAR_FAM[s.f] || !modsOk(config, s.f, s.c, s.m)) return false;
   if (s.u != null) { const R = Array.isArray(s.u) && String(s.u[0]).startsWith('u_') && GEAR_MODS[s.u[0]] && GEAR_MODS[s.u[0]][0] === s.f ? modRange(config, s.u[0], s.c) : null; if (!R || !Number.isInteger(s.u[1]) || s.u[1] < R[0] || s.u[1] > R[1]) return false; }
@@ -1383,8 +1392,19 @@ export function kitLook(L) {
   return out;
 }
 // 今も効くモッドの倍（上限つき）。例：gearBoost(st, 'walk') → 1.08
-const BOOST_CAP = { walk: 30, fish: 100, dig: 60, chore: 60, shard: 200, u_gold: 30, u_find: 200 };
+const BOOST_CAP = { walk: 30, fish: 100, dig: 60, chore: 60, shard: 200, u_gold: 30, u_find: 200, cook: 100, double: 40, fishwait: 40, u_catch: 50, u_chef: 100 };
 export const gearBoost = (st, key) => 1 + Math.min(BOOST_CAP[key] || 100, (st && st.sum && st.sum[key]) || 0) / 100;
+// 「たまに」のモッドの見こみ（0〜1）。例：gearChance(st, 'u_catch') → 0.15
+export const gearChance = (st, key) => gearBoost(st, key) - 1;
+// 採掘で 2 個（くらしの double）：洞窟の探索の鉱石を、見こみで 2 倍にする（受け口と画面の見本で同じ）
+export function caveDouble(config, run, st, rnd) {
+  const p = gearChance(st, 'double'); if (!(p > 0) || !run || run.lost) return run;
+  let more = 0;
+  for (const s of run.steps || []) if (s.kind === 'ore' && rnd() < p) { s.items = s.items.map(([it, n]) => [it, n * 2]); s.double = true; more++; }
+  if (!more) return run;
+  const sum = {}; for (const s of run.steps) for (const [it, n] of s.items) sum[it] = (sum[it] || 0) + n;
+  return { ...run, items: Object.entries(sum).filter(([, n]) => n > 0), double: more };
+}
 // 宝箱の段を 1 つ上げる（黄金の手・宝探しで良い物）。上の段の物から 1 つ
 export function bumpBox(config, g, rnd) { const T = boxTiers(config), i = T.findIndex((x) => x.id === g.tier); if (i < 0 || i >= T.length - 1) return g; const t = T[i + 1], [item, n] = pickW(t.items, rnd); return { tier: t.id, item, n }; }
 // 手に入れた石を入れる。いっぱいならかけらにする（なくさない）

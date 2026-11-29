@@ -94,7 +94,7 @@ async function main() {
   let tab = 'fish';
 
   // ---------- 釣り ----------
-  const F = { state: 'ready', t0: 0, biteAt: 0, land: null, from: null };
+  const F = { state: 'ready', t0: 0, biteAt: 0, land: null, from: null, waitMul: 1 }; // waitMul：ストーンのくらし「釣りの待ち時間短縮」
   function toFishing() {
     place(H, S.fishSpot.x, S.fishSpot.z, S.fishSpot.yaw);
     setTool(H.ch, rodKind); H.mode = 'rod'; H.rod = { phase: 'ready', k: 0 }; H.ch.userData.showFish = null;
@@ -146,7 +146,7 @@ async function main() {
       H.rod.k = Math.min(1, k / 0.3);
       const u = Math.min(1, k / 0.75); bob.visible = true; line.visible = true;
       bob.position.lerpVectors(F.from, F.land, u); bob.position.y = F.from.y + (WATER_Y - F.from.y) * u + Math.sin(u * Math.PI) * 1.6;
-      if (u >= 1) { F.state = 'wait'; F.t0 = t; F.biteAt = t + biteDelay(P); H.rod = { phase: 'wait', k: 0 }; fishUi(); say('浮きが沈むのを待って…'); ring.material.opacity = 0.6; ring.scale.setScalar(1); }
+      if (u >= 1) { F.state = 'wait'; F.t0 = t; F.biteAt = t + biteDelay(P) * F.waitMul; H.rod = { phase: 'wait', k: 0 }; fishUi(); say('浮きが沈むのを待って…'); ring.material.opacity = 0.6; ring.scale.setScalar(1); }
     } else if (F.state === 'wait' || F.state === 'bite') {
       const sink = t >= F.biteAt && t < F.biteAt + P.biteWindow ? Math.sin(Math.min(1, (t - F.biteAt) / 0.25) * Math.PI * 0.5) : 0;
       if (sink > 0 && F.state === 'wait') { F.state = 'bite'; alert.hidden = false; say('今だ！'); }
@@ -548,7 +548,7 @@ async function main() {
   renderer.setAnimationLoop(frame);
   Object.assign(window.PLAY, { frame, F, T, C, S, H, dig, walkHere, doChore, setTab, cast, hook, chest, det, beeper }); // 確かめ用
   // 防具のくらし「歩く速さ」を自分の村人に効かせる（持ち物が変わったら合わせなおす）
-  const gearSpeed = (s) => { H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
+  const gearSpeed = (s) => { const gs = gearStats(config, (s && s.kit) || null); H.speedMul = gearBoost(gs, 'walk'); F.waitMul = Math.max(0.6, 2 - gearBoost(gs, 'fishwait')); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
   const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
   window.PLAY.bag = bag; // 確かめ用
   if (!guest) store.shop().then(gearSpeed).catch(() => {});

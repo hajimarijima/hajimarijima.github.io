@@ -93,6 +93,7 @@ module.exports = function cookingTests({ t, ROOT }) {
     assert.ok(diary.some((x) => /たき火で[^。]*(焼き魚|パン|焼きりんご|木の実の串焼き|木の実のパイ|魚と麦の定食)[^。]*を作って食べた。/.test(x)), '日記に料理名');
     assert.ok(Ls.some((L) => L.dishes && Object.keys(L.dishes).length), '村人ごとに食べた料理を数える');
     assert.ok(Ls.some((L) => L.today && (L.today.meals || []).length), '村人ページの「今日のごはん」');
+    assert.ok(Ls.some((L) => L.today && Array.isArray(L.today.eatAt) && L.today.eatAt.length && L.today.eatAt.every((e) => typeof e[0] === 'string' && e[1] >= 0 && e[1] < 24)), '食べた時刻（料理の一時的な効果）');
     const ev = JSON.stringify(on.hist);
     assert.ok(/島ではじめての(焼き魚|焼きりんご|木の実の串焼き)/.test(ev) || ev.includes('はじめてパンが焼けた'), '島の出来事に「はじめての料理」');
     const offDiary = Object.values(off.life).flatMap((L) => L.diary || []).map((d) => d.text);

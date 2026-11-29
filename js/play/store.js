@@ -4,7 +4,7 @@
 // 見本（?demo-me=1）と、つながっていない時は、その場だけ（何も保存しない・どこにも送らない）。
 import { playCfg, jstDate, emptyDay, demoChoreTotal } from './rules.js';
 import { api } from '../mine.js';
-import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg } from '../workshop.js';
+import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearChance, gearCfg, caveRun, caveCfg, caveDouble } from '../workshop.js';
 
 export function makeStore(W, L = {}) {
   const config = (W && W.config) || {};
@@ -50,7 +50,7 @@ function memStore(config, P, mode, L) {
     async useFish(res) {
       if (day.fish >= P.fishPerDay) throw new Error('きょうの回数はおしまいです');
       day.fish++; st.last = {};
-      if (res) { fish.push([res.item, res.cm ?? 0]); gains.push([res.item, 1]); const lg = rollLegend(config, 'fish', Math.random, gearBoost(gearStats(config, cur().kit), 'fish')); if (lg) { gains.push([lg, 1]); st.last.legend = lg; } const sn = stoneDrop('fish'); if (sn) { ops.push({ id: 'demo' + ++n, t: 'gain', items: [], stones: [sn], src: 'fish', at: new Date().toISOString() }); st.last.stone = sn; } }
+      if (res) { fish.push([res.item, res.cm ?? 0]); const gst = gearStats(config, cur().kit), two = gst.sum.u_catch && Math.random() < gearChance(gst, 'u_catch'); gains.push([res.item, two ? 2 : 1]); if (two) st.last.extra = 1; const lg = rollLegend(config, 'fish', Math.random, gearBoost(gearStats(config, cur().kit), 'fish')); if (lg) { gains.push([lg, 1]); st.last.legend = lg; } const sn = stoneDrop('fish'); if (sn) { ops.push({ id: 'demo' + ++n, t: 'gain', items: [], stones: [sn], src: 'fish', at: new Date().toISOString() }); st.last.stone = sn; } }
       return { ...day };
     },
     async useChore() { if (day.chores >= P.chorePerDay) throw new Error('きょうの回数はおしまいです'); day.chores++; mine++; st.last = {}; if (day.chores === P.chorePerDay) { gains.push(['treasure_box', 1]); st.last.box = 1; } return { ...day }; },
@@ -70,7 +70,7 @@ function memStore(config, P, mode, L) {
     // 洞窟の探索（見本はこの端末の中だけで決める。本番は受け口の /play/explore が決める）
     async explore(floor, path) {
       if (day.explore && day.explore.n >= caveCfg(config).perDay) throw new Error('きょうの探索はおしまいです');
-      const run = caveRun(config, floor, path, Math.random);
+      const run = caveDouble(config, caveRun(config, floor, path, Math.random), gearStats(config, cur().kit), Math.random);
       day.explore = { n: ((day.explore && day.explore.n) || 0) + 1, f: floor, lost: run.lost, items: run.items };
       for (const g of run.items) gains.push(g.slice());
       return run;

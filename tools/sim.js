@@ -658,9 +658,15 @@ function stepDay(S) {
       else COOK.takeFromInv(c.L.inv, d.p.use);
       const L = c.L; L.dishes = L.dishes || {}; L.dishes[d.r.id] = (L.dishes[d.r.id] || 0) + 1;
       (c.dishes = c.dishes || []).push(d.r.id);
+      (c.eatAt = c.eatAt || []).push([d.r.id, h]); // 食べた時（料理の一時的な効果は、ここから数える）
       first('dish_' + d.r.id, CK.firstText && CK.firstText[d.r.id] ? CK.firstText[d.r.id].replace('{who}', c.v.display) : `${c.v.display}が、たき火で${d.r.name}を作った。島ではじめての${d.r.name}。`, { who: [c.v.key], dish: d.r.id });
     }
     if (from === 'chest') syncRes();
+    // ストーンのくらし「料理の効果」：たまにもう 1 個できる（材料はへらさない。おなかは同じ。効く時間が 2 倍）
+    if (c.L.kit && c.eatAt && c.eatAt.length) {
+      const WSX = require('../js/workshop.js'), p = WSX.gearChance(WSX.gearStats(config, c.L.kit), 'cook');
+      if (p > 0 && makeRng(c.v.key + ':cook2:' + day + ':' + c.meals).next() < p) { const e = c.eatAt[c.eatAt.length - 1]; e[2] = 2; c.dishes.push(e[0]); c.L.dishes[e[0]] = (c.L.dishes[e[0]] || 0) + 1; }
+    }
     let k = meal.full;
     // 1 品・2 品でも足りない分は、今までどおり生の食べ物で食べる
     if (k < (CK.minFull ?? 0.85)) k += rawEat(c, H.mealFood * (1 - k)) * (1 - k);
@@ -1461,6 +1467,7 @@ function stepDay(S) {
     // 料理（その日いちばんの 1 食：好物・ごちそうを先に）。食べた料理は村人ページの「今日のごはん」に出す
     if (c.meal) put(c.meal.h + 0.4, COOK.mealText(c.meal.meal, { at: c.meal.h, fav: c.meal.fav, favWord: CK.favWord || '大好きな{dish}が食べられて、うれしい！', tm, place: CK.place }));
     if (c.dishes) L.today.meals = c.dishes;
+    if (c.eatAt) L.today.eatAt = c.eatAt; // [[料理, 時, 2 個なら 2]]（料理の一時的な効果。js/workshop.js の foodBuffNow）
     const lastTrip = (c.tripHs || []).slice(-1)[0];
     if (c.fullStop) put(c.fullStopAt ?? after + 0.2, `チェストまで${c.trips}回往復したが、また持ち物がいっぱいになったので、早めに作業をおしまいにした。`);
     else if (c.trips) put((lastTrip ?? after) + 0.2, `持ち物がいっぱいになって、チェストまで${c.trips}回往復した。`);

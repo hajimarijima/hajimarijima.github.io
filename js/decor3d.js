@@ -281,7 +281,8 @@ export function addHomeDecor(scene, HD, { merge = true } = {}) {
 
 // ---------- 村人のページ・家を飾るページの見た目 ----------
 // 家（外）か、家の中（手前と右の壁を外した部屋）。el に描く。戻り値 { show(mode, layout, flag), dispose }
-export function makeHomeView(el, { look, b = { id: 'home', x: 0, z: 0, rot: 0, variant: 0 }, controls: OrbitControls = null } = {}) {
+// fit：たて長の画面（スマホの全画面）では、部屋がはみ出さないように少し引く
+export function makeHomeView(el, { look, b = { id: 'home', x: 0, z: 0, rot: 0, variant: 0 }, controls: OrbitControls = null, fit = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -311,9 +312,18 @@ export function makeHomeView(el, { look, b = { id: 'home', x: 0, z: 0, rot: 0, v
       cam.position.set(4.2, 4.6, d / 2 + 8.6); setTarget(0, 0.9, d / 2 + 0.6);
     }
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    base = cam.position.clone(); fitCam();
+  }
+  let base = null;
+  const tgt = () => (orbit ? orbit.target : new THREE.Vector3());
+  function fitCam() {
+    if (!fit || !base) return;
+    const t = tgt(), a = Math.min(1, cam.aspect), off = base.clone().sub(t);
+    off.x *= a; // たて長の時は正面寄りから（部屋が左右にはみ出さない）
+    cam.position.copy(off.multiplyScalar(Math.max(1, 1.2 / a))).add(t); if (orbit) orbit.update();
   }
   function setTarget(x, y, z) { if (orbit) { orbit.target.set(x, y, z); orbit.update(); } else cam.lookAt(x, y, z); }
-  const size = () => { const W = el.clientWidth || 300, H = el.clientHeight || 220; renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); };
+  const size = () => { const W = el.clientWidth || 300, H = el.clientHeight || 220; renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); fitCam(); };
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(size) : null; if (ro) ro.observe(el); else addEventListener('resize', size);
   size();
   renderer.setAnimationLoop(() => { if (orbit) orbit.update(); renderer.render(scene, cam); });

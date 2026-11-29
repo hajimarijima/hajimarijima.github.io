@@ -225,8 +225,8 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     assert.deepStrictEqual(G.modCount, [0.5, 0.3, 0.15, 0.05]);
     assert.ok(G.uniqueP > 0 && G.uniqueP <= 0.005, 'ユニークは超低確率');
     const mods = Object.keys(WS.GEAR_MODS).filter((k) => !k.startsWith('u_'));
-    assert.strictEqual(mods.length, 20, 'モッドは 20 種');
-    assert.deepStrictEqual(['atk', 'def', 'life'].map((f) => mods.filter((k) => WS.GEAR_MODS[k][0] === f).length), [7, 6, 7], '攻め 7・守り 6・くらし 7');
+    assert.strictEqual(mods.length, 30, 'モッドは 30 種');
+    assert.deepStrictEqual(['atk', 'def', 'life'].map((f) => mods.filter((k) => WS.GEAR_MODS[k][0] === f).length), [10, 10, 10], '攻め 10・守り 10・くらし 10');
     const hc = [0, 0, 0, 0], cc = {}, nc = [0, 0, 0, 0, 0]; let uq = 0;
     for (let i = 0; i < 20000; i++) {
       hc[WS.rollHoles(C, R.next)]++;
@@ -242,7 +242,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     const u = WS.rollStone(C, seq([0.1, 0.1, 0.0001, 0.6, 0.5, 0.3, 0.2]), 'uniq1');
     assert.ok(u.u && u.u[0].startsWith('u_') && WS.GEAR_MODS[u.u[0]][0] === u.f, 'ユニークは系統に合った特別なモッド');
     assert.ok(WS.modRange(C, 'atk', 'legend')[1] > WS.modRange(C, 'atk', 'rare')[1] && WS.modRange(C, 'atk', 'rare')[1] > WS.modRange(C, 'atk', 'common')[1], '色が上がるほど上限が上がる');
-    assert.strictEqual(WS.modRange(C, 'atk', 'legend')[0], WS.modRange(C, 'atk', 'common')[0], '下限は同じ');
+    assert.deepStrictEqual(['common', 'uncommon', 'rare', 'epic', 'legend'].map((c) => WS.modRange(C, 'atk', c)), [[2, 6], [3, 8], [4, 11], [5, 14], [6, 18]], '下限も色の倍率で上がる（攻撃力）');
     assert.ok(!WS.stoneOk(C, { id: 'bad01', c: 'common', f: 'atk', m: [['atk', 3], ['atk', 4]] }), '同じモッド 2 つはだめ');
     assert.ok(!WS.stoneOk(C, { id: 'bad02', c: 'common', f: 'atk', m: [['atk', 99]] }), '幅の外はだめ');
     assert.ok(!WS.stoneOk(C, { id: 'bad03', c: 'common', f: 'atk', m: [['walk', 3]] }), '系統がちがうモッドはだめ');
@@ -250,6 +250,60 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     for (const p of WS.GEAR_PARTS) for (const m of WS.GEAR_MATS) assert.ok(fs.existsSync(path.join(ROOT, 'icons', WS.armorIcon(p, m) + '.png')), '絵：' + p + m);
     for (const k of ['stone_common', 'stone_uncommon', 'stone_rare', 'stone_epic', 'stone_legend', 'stone_unique', 'stone_shard']) assert.ok(fs.existsSync(path.join(ROOT, 'icons', k + '.png')), '絵：' + k);
     assert.strictEqual(WS.armorName(C, 'head', 'gold'), '金のかんむり', '頭はかんむり');
+  });
+
+  at('ストーン：新しいモッド・色ごとの幅（下限も上がる・古い石も有効）・今も効くくらし・受け口も同じ', async () => {
+    const WS = await imp('js/workshop.js'), W = await imp('tools/webhook/worker.mjs'), C = cfg(), cols = ['common', 'uncommon', 'rare', 'epic', 'legend'];
+    for (const k of ['cdr', 'first', 'rage', 'getup', 'cover', 'healup', 'speed', 'cook', 'double', 'fishwait', 'u_catch', 'u_chef', 'u_phoenix']) {
+      const M = WS.GEAR_MODS[k]; assert.ok(M, k);
+      assert.ok(M[5].length <= 22 && M[1].length <= 10, '説明は短く 1 行：' + k);
+      assert.ok(M[2] <= M[3] && M[2] > 0, '幅：' + k);
+    }
+    for (const k of Object.keys(WS.GEAR_MODS)) {
+      let prev = null;
+      for (const c of cols) {
+        const r = WS.modRange(C, k, c); assert.ok(r[0] <= r[1], k + c);
+        if (prev) assert.ok(r[0] >= prev[0] && r[1] >= prev[1], '色が上がると弱くならない：' + k + c);
+        prev = r;
+      }
+    }
+    // 古い石（下限が白のままの時に出た石）は有効のまま。白の下限より下はだめ
+    assert.ok(WS.stoneOk(C, { id: 'old01', c: 'legend', f: 'atk', m: [['atk', 2]] }), '古い激レアの石（攻撃力 +2%）も有効');
+    assert.ok(!WS.stoneOk(C, { id: 'old02', c: 'legend', f: 'atk', m: [['atk', 1]] }), '白の下限より下はだめ');
+    assert.ok(!WS.stoneOk(C, { id: 'old03', c: 'legend', f: 'atk', m: [['atk', 19]] }), '上限より上はだめ');
+    // 新しいモッドの石は出るし、受け口の検査・振り直しも通す
+    const R = (await imp('js/play/rules.js')).makeRng(5), seen = new Set();
+    for (let i = 0; i < 6000; i++) { const s = WS.rollStone(C, R.next, 'nw' + String(i).padStart(5, '0')); assert.ok(W.stoneOk(C, s), '受け口の検査：' + JSON.stringify(s)); for (const [k] of s.m) seen.add(k); }
+    for (const k of ['cdr', 'first', 'rage', 'getup', 'cover', 'healup', 'speed', 'cook', 'double', 'fishwait']) assert.ok(seen.has(k), '出る：' + k);
+    const ns = { id: 'nw001', c: 'epic', f: 'life', m: [['cook', 9], ['fishwait', 8]] };
+    assert.ok(W.stoneOk(C, ns) && WS.stoneOk(C, ns));
+    for (let i = 0; i < 100; i++) { const m = W.rerollMods(C, ns, 'cook', Math.random); assert.ok(W.stoneOk(C, { ...ns, m }), '受け口の振り直し'); }
+    assert.ok(W.stoneOk(C, { id: 'un001', c: 'common', f: 'life', m: [['xp', 3]], u: ['u_catch', 20] }) && W.stoneOk(C, { id: 'un002', c: 'rare', f: 'def', m: [['hp', 4]], u: ['u_phoenix', 1] }), 'ユニークの新しいモッド');
+    for (const k of ['cook', 'double', 'fishwait', 'u_catch', 'u_chef']) assert.ok(WS.GEAR_LIVE.includes(k), '今も効く：' + k);
+    for (const k of ['cdr', 'first', 'rage', 'getup', 'cover', 'healup', 'speed', 'u_phoenix']) assert.ok(!WS.GEAR_LIVE.includes(k), '戦いができたら：' + k);
+    // 採掘で 2 個：洞窟の鉱石が 2 倍（負けた時はそのまま）
+    const run = { floor: 1, lost: false, steps: [{ kind: 'ore', items: [['iron', 2]] }, { kind: 'fish', items: [['fish_hoshi', 1]] }], items: [['iron', 2], ['fish_hoshi', 1]] };
+    const r2 = WS.caveDouble(C, JSON.parse(JSON.stringify(run)), { sum: { double: 8 } }, () => 0);
+    assert.deepStrictEqual(r2.items, [['iron', 4], ['fish_hoshi', 1]]);
+    assert.strictEqual(WS.caveDouble(C, run, { sum: {} }, () => 0), run, 'モッドがなければそのまま');
+    assert.ok(Math.abs(WS.gearChance({ sum: { u_catch: 999 } }, 'u_catch') - 0.5) < 1e-9, '豊漁は上限つき');
+  });
+
+  at('料理の一時的な効果：料理ごとの効果・残り時間・料理の効果アップ・料理人の舌・2 個', async () => {
+    const WS = await imp('js/workshop.js'), C = cfg();
+    for (const r of C.cooking.recipes) { const b = WS.foodBuffOf(C, r.id); assert.ok(b && WS.FOOD_BUFF_NAME[b[0]] && b[1] > 0 && b[2] > 0, '効果：' + r.id); }
+    const L = { today: { eatAt: [['grilled_fish', 12], ['bread', 18.5]] } };
+    let f = WS.foodBuffNow(C, L, 13);
+    assert.strictEqual(f.now.kind, 'atk'); assert.strictEqual(f.now.v, 5); assert.ok(Math.abs(f.now.left - 2) < 1e-9); assert.strictEqual(f.next.id, 'bread');
+    assert.strictEqual(WS.foodBuffNow(C, L, 16).now, null, '3 時間で切れる');
+    assert.strictEqual(WS.foodBuffNow(C, L, 19).now.id, 'bread', 'あとで食べた料理に入れかわる');
+    assert.strictEqual(WS.foodBuffNow(C, L, 13, { sum: { cook: 10 } }).now.v, 6, '料理の効果 +10%');
+    assert.strictEqual(WS.foodBuffNow(C, L, 13, { sum: { u_chef: 100 } }).now.v, 10, '料理人の舌で 2 倍');
+    assert.ok(Math.abs(WS.foodBuffNow(C, { today: { eatAt: [['grilled_fish', 12, 2]] } }, 13).now.left - 5) < 1e-9, '2 個できたら長く効く');
+    const line = WS.foodBuffLine(C, L, 13);
+    assert.strictEqual(line.main, '焼き魚 攻撃力+5%'); assert.strictEqual(line.left, 'あと2時間'); assert.strictEqual(line.sub, '戦いができたら効く');
+    assert.strictEqual(WS.foodBuffLine(C, L, 8).main, '12:00に焼き魚', 'まだ食べていなければ次の料理');
+    assert.strictEqual(WS.foodBuffLine(C, {}, 8), null);
   });
 
   at('防具とストーン：作る・つける・はめる・外す・砕く（かけら）・振り直す（10／15）・セット効果・見つけた石', async () => {

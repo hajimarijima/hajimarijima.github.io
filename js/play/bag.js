@@ -4,7 +4,8 @@
 import { esc } from '../common.js';
 import { icon } from '../icons.js';
 import { wsCfg, wsTool, wsName, isLegend, invCounts, craftUse, recipeLock, badgeNext, applyOp, boxTiers, groupCount, groupItems, groupAuto, WS_GROUPS, WS_TIER_ORDER, TIER_LOOK, pct,
-  gearCfg, gearOf, gearStats, armorName, armorIcon, armorCost, armorDef, stoneIcon, modText, modRange, GEAR_PARTS, GEAR_MATS, GEAR_FAM, GEAR_MODS, GEAR_LIVE } from '../workshop.js';
+  gearCfg, gearOf, gearStats, armorName, armorIcon, armorCost, armorDef, stoneIcon, modText, modRange, GEAR_PARTS, GEAR_MATS, GEAR_FAM, GEAR_MODS, GEAR_LIVE, foodBuffLine } from '../workshop.js';
+import { jstHour } from './rules.js';
 
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
 const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるはし', shovel: 'シャベル', hoe: 'くわ', sword: '剣' };
@@ -32,14 +33,31 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
     const pend = (S.ops || []).filter((o) => o.ok);
     root.innerHTML = `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
       `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` +
+      foodHtml() +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・朝 6 時に本当に動きます）。</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
       `<div class="bg-tabs" role="tablist">${[['send', 'package', 'チェスト<i class="bg-tx">へ</i>'], ['craft', 'hammer', '作る'], ['gear', 'crown', '防具'], ['trade', 'rotate-cw', '交換所'], ['box', 'gift', '宝箱'], ['skill', 'award', '熟練度']].map(([k, ic, t]) => `<button type="button" class="bg-tab${sub === k ? ' on' : ''}" data-sub="${k}" role="tab" aria-selected="${sub === k}">${icon(ic, { size: 16 })}<span>${t}</span></button>`).join('')}</div>` +
       `<div class="bg-body">${body()}</div>`;
     root.querySelectorAll('.bg-tab').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.sub; msg = ''; render(); }));
+    fitFood();
     wire();
   }
 
+  // ---------- 料理の効果（1 行：料理と効果・残り時間・戦いができたら効く） ----------
+  //   食べた時は毎日の更新が書く L.today.eatAt。見本で食べた記録がない時は、少し前に焼き魚を食べたことにする
+  function foodHtml() {
+    const L2 = mode === 'demo' && !(L.today && L.today.eatAt && L.today.eatAt.length) ? { today: { eatAt: [['grilled_fish', Math.max(0, jstHour() - 0.7)], ['berry_pie', Math.min(23.9, jstHour() + 5)]] } } : L;
+    const f = foodBuffLine(config, L2, jstHour(), gearStats(config, gear()));
+    if (!f) return '';
+    return `<p class="bg-food${f.on ? ' on' : ''}">${icon('apple', { size: 15 })}<b>${esc(f.main)}</b><span><i class="fl">${esc(f.left)}</i><i class="fs2">${esc(f.leftS)}</i></span><small><i class="fl">${esc(f.sub)}</i><i class="fs">${esc(f.subS)}</i></small></p>`;
+  }
+  // 長い料理名（マグロの照り焼き×2 など）でも 1 行に収める：入らなければ「戦いで効く」を外し、それでも入らなければ字を小さく
+  function fitFood() {
+    const el = root.querySelector('.bg-food'); if (!el) return;
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    if (over()) el.classList.add('nosub');
+    if (over()) el.classList.add('tiny');
+  }
   // ---------- チェストへ送る ----------
   function sendBody() {
     const c = counts(), list = Object.entries(c).filter(([k, n]) => n > 0).sort((a, b) => (isLegend(config, a[0]) - isLegend(config, b[0])) || (a[0] < b[0] ? -1 : 1));
@@ -85,7 +103,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
   const stName = (s) => `${GEAR_FAM[s.f]}の石`;
   const stImg = (s, n = 28) => img(stoneIcon(s), n);
   const crushGot = (s) => (GC.shards[s.c] || 1) + (s.u ? GC.shards.unique : 0);
-  const modLi = (k, v, opt = {}) => `<li class="gr-mod${k.startsWith('u_') ? ' u' : ''}${opt.lock ? ' lk' : ''}">${opt.pick ? `<label><input type="radio" name="grlock" value="${esc(k)}"${glock === k ? ' checked' : ''}>` : '<span>'}<b>${esc(modText(k, v))}</b>${GEAR_MODS[k][5] ? `<small>${esc(GEAR_MODS[k][5])}</small>` : ''}${opt.pick ? '</label>' : '</span>'}${opt.range ? `<small class="gr-rg">${esc(opt.range)}</small>` : ''}</li>`;
+  const modLi = (k, v, opt = {}) => `<li class="gr-mod${k.startsWith('u_') ? ' u' : ''}${opt.lock ? ' lk' : ''}">${opt.pick ? '<label>' : '<span>'}<b class="gr-mv">${opt.pick ? `<input type="radio" name="grlock" value="${esc(k)}"${glock === k ? ' checked' : ''}>` : ''}${esc(modText(k, v))}${opt.range ? `<span class="gr-rg">（${esc(opt.range)}）</span>` : ''}</b>${GEAR_MODS[k][5] ? `<small>${esc(GEAR_MODS[k][5])}</small>` : ''}${opt.pick ? '</label>' : '</span>'}</li>`;
   function gearBody() {
     const G = gear(), st = gearStats(config, G), on = G.on;
     const all = [...G.stones.map((s) => ({ s })), ...G.armor.flatMap((a) => a.st.map((s, j) => (s ? { s, a, j } : null)).filter(Boolean))];
