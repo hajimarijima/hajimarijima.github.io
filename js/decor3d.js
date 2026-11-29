@@ -312,15 +312,30 @@ export function makeHomeView(el, { look, b = { id: 'home', x: 0, z: 0, rot: 0, v
       cam.position.set(4.2, 4.6, d / 2 + 8.6); setTarget(0, 0.9, d / 2 + 0.6);
     }
     holder.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    base = cam.position.clone(); fitCam();
+    base = cam.position.clone().sub(orbit ? orbit.target : new THREE.Vector3(0, 0.7, -0.2)); fitCam();
   }
   let base = null;
-  const tgt = () => (orbit ? orbit.target : new THREE.Vector3());
+  // fit（家の中だけ）：部屋の角（床と壁の上のはし）がぜんぶ画面に入り、左右・上下の真ん中に来るように、引きと見る所を決める
+  //   向きは元のななめ上から。たて長の時は少し正面寄りにする
   function fitCam() {
-    if (!fit || !base) return;
-    const t = tgt(), a = Math.min(1, cam.aspect), off = base.clone().sub(t);
-    off.x *= a; // たて長の時は正面寄りから（部屋が左右にはみ出さない）
-    cam.position.copy(off.multiplyScalar(Math.max(1, 1.2 / a))).add(t); if (orbit) orbit.update();
+    if (!fit || !base || mode !== 'in') return;
+    const w = look.w || 4, d = look.d || 3.4, a = Math.min(1, cam.aspect);
+    const dir = base.clone(); dir.x *= 0.3 + 0.7 * a; dir.y *= 1 + (1 - a) * 0.9; dir.normalize(); // たて長は正面寄り・少し上から（縦の空きを使って部屋を大きく）
+    const pts = []; for (const x of [-w / 2 - 0.14, w / 2]) for (const z of [-d / 2 - 0.14, d / 2]) for (const y of [-0.1, 2.4]) pts.push(new THREE.Vector3(x, y, z));
+    const t = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), M = 0.92;
+    const place = (dist) => { cam.position.copy(dir).multiplyScalar(dist).add(t); cam.lookAt(t); cam.updateMatrixWorld(); };
+    const box = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts) { v.copy(p).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return { x0, x1, y0, y1 }; };
+    let dist = 10;
+    for (let k = 0; k < 4; k++) {
+      let lo = 2, hi = 60;
+      for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; place(m); const B = box(); if (Math.max(-B.x0, B.x1, -B.y0, B.y1) > M) lo = m; else hi = m; }
+      dist = hi; place(dist);
+      const B = box(), cx = (B.x0 + B.x1) / 2, cy = (B.y0 + B.y1) / 2, th = Math.tan((cam.fov / 2) * Math.PI / 180) * dist;
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      t.addScaledVector(right, cx * th * cam.aspect).addScaledVector(up, cy * th);
+    }
+    place(dist);
+    if (orbit) { orbit.target.copy(t); orbit.update(); }
   }
   function setTarget(x, y, z) { if (orbit) { orbit.target.set(x, y, z); orbit.update(); } else cam.lookAt(x, y, z); }
   const size = () => { const W = el.clientWidth || 300, H = el.clientHeight || 220; renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); fitCam(); };

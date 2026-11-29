@@ -31,6 +31,7 @@ import { makeTerrainView } from './terrain.js';
 import { SpatialHash, TILE } from './tilemap.js';
 import { BED, bedParts, sleeperOnBed, bedInHouse } from './beds.js';
 import { loadHomeDecor, homeDecorSolids, addHomeDecor, makeHomeView } from './decor3d.js'; // 家の前の郵便受けと、家の外の飾り（js/decor.js）
+import { homeLayoutFor } from './decor.js'; // 家の中を見る（まだ誰も住んでいない家の家具）
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
@@ -2809,19 +2810,21 @@ async function main() {
   // 家・小屋（テントから建て替えた小屋・共同の小屋も）の中を見る：家を飾るページの「家の中」と同じ部屋（js/decor3d.js の makeHomeView）
   function canPeek(b) { const d = config.buildings[b.type]; return !!(d && d.cap && d.look && d.look.kind === 'house'); }
   function peekInside(b) {
-    const look = config.buildings[b.type].look, H = ((HD && HD.homes) || []).find((h) => h.b.id === b.id);
+    const look = config.buildings[b.type].look, H0 = ((HD && HD.homes) || []).find((h) => h.b.id === b.id);
+    const H = H0 || { layout: homeLayoutFor(b, look, [], {}, config) }; // まだ誰も住んでいない家も、もとからある家具で
     const box = document.createElement('div');
     box.className = 'vroom hpeek'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', buildingLabel(b, world, config) + 'の中');
     box.innerHTML = `<div class="vr-top"><b>${esc(buildingLabel(b, world, config))}の中</b><span>ドラッグで回して見られます</span></div><div class="vr-view"></div>` +
       `<div class="vr-acts"><button type="button" class="btn vr-leave">${icon('door-open', { size: 18 })}<span>外へ出る</span></button></div>`;
     document.body.append(box); document.documentElement.classList.add('vroom-open');
     const view = makeHomeView(box.querySelector('.vr-view'), { look, b, controls: OrbitControls, fit: true });
-    view.show('in', H ? H.layout : { in: [], out: [] });
+    view.show('in', H.layout);
     const end = () => { view.dispose(); box.remove(); document.documentElement.classList.remove('vroom-open'); removeEventListener('keydown', esc1); };
     const esc1 = (e) => { if (e.key === 'Escape') end(); };
     box.querySelector('.vr-leave').onclick = end; addEventListener('keydown', esc1);
-    if (window.TOWN) window.TOWN.peek = { b, layout: H ? H.layout : null }; // 確かめ用
+    if (window.TOWN) window.TOWN.peek = { b, layout: H.layout }; // 確かめ用
   }
+  if (window.TOWN) window.TOWN.peekInside = peekInside; // 確かめ用（ふつうの家の形でも開ける）
   // ?v=<村人>（DM の返事のリンク）：その人本人（今いる所。歩いていればついて行く）へ寄って、村人カード（プロフィール）を開く
   { const p = QS.get('v') && people.find((q) => q.v.key === QS.get('v')); if (p) { flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 30); openCard(p.v); } }
 }
