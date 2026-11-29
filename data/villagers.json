@@ -2099,5 +2099,22 @@
   "display": "pokemongo_142857",
   "via": "dm",
   "joinedAt": "22:13"
+ },
+ {
+  "key": "565635b0c4",
+  "igId": "177fa7bf0db56166",
+  "name": "igarashiruma",
+  "userHash": "fe8fa8a1bb824c6e",
+  "skin": 87,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "01-23",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "igarashiruma",
+  "joinedAt": "22:57"
  }
 ]
