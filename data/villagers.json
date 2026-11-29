@@ -1690,5 +1690,23 @@
   "display": "sanga.naganuma",
   "via": "dm",
   "joinedAt": "18:37"
+ },
+ {
+  "key": "6010c71aa8",
+  "igId": "f81106b0d530787a",
+  "name": "shanzhongchuhai",
+  "userHash": "393efd48c20a42b5",
+  "skin": 124,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "04-16",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "shanzhongchuhai",
+  "via": "dm",
+  "joinedAt": "18:43"
  }
 ]
