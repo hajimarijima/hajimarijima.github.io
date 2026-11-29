@@ -2064,5 +2064,40 @@
   "display": "jiu_shingaki",
   "via": "dm",
   "joinedAt": "22:02"
+ },
+ {
+  "key": "f096d64f8d",
+  "igId": "94b7ca2818f3aa72",
+  "name": "raimu.rim",
+  "userHash": "e47fee3be52295c8",
+  "skin": 99,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "09-14",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "raimu.rim",
+  "joinedAt": "22:13"
+ },
+ {
+  "key": "39104bfe42",
+  "igId": "82f1129008bb4b78",
+  "name": "pokemongo_142857",
+  "userHash": "1143ef8766f7c113",
+  "skin": 30,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "10-22",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "pokemongo_142857",
+  "via": "dm",
+  "joinedAt": "22:13"
  }
 ]
