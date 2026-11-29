@@ -1112,5 +1112,41 @@
   "display": "ku.riku310",
   "via": "dm",
   "joinedAt": "15:53"
+ },
+ {
+  "key": "ccc771f62a",
+  "igId": "ddbce05b8ad98757",
+  "name": "yama.vo",
+  "userHash": "d666846b958ddf79",
+  "skin": 51,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "05-16",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "yama.vo",
+  "via": "dm",
+  "joinedAt": "15:55"
+ },
+ {
+  "key": "16a9a9ff37",
+  "igId": "0a42bc3966f1de92",
+  "name": "hiro.10isii",
+  "userHash": "77183b783447d6ca",
+  "skin": 47,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "09-23",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "hiro.10isii",
+  "via": "dm",
+  "joinedAt": "15:55"
  }
 ]
