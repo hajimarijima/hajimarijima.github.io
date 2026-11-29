@@ -1239,5 +1239,23 @@
   "display": "tako4121306",
   "via": "dm",
   "joinedAt": "17:01"
+ },
+ {
+  "key": "c13253d74f",
+  "igId": "f002315893caec62",
+  "name": "a_su.1011",
+  "userHash": "a4b4abbbe5381517",
+  "skin": 8,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "10-11",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "a_su.1011",
+  "via": "dm",
+  "joinedAt": "17:02"
  }
 ]
