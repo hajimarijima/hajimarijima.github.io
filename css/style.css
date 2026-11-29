@@ -1241,4 +1241,8 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .reftiers li.got { background: rgba(240, 190, 52, .22); }
 .reftiers li.got b::after { content: ' ✓'; }
 .js-ref { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -4px 0 10px; font-size: 14px; white-space: nowrap; }
-.cardbtns .btn.emote { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; background: #fff7dc; color: #7a4a10; border: 2px solid #e0a83a; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* 村人カードのエモート（js/town.js の EMOTES）：3 つずつ 2 段。字は折り返さない */
+.cardbtns .emotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; position: relative; }
+.cardbtns .emotes .emote { white-space: nowrap; padding: 5px 2px; border-radius: 10px; background: #fff7dc; color: #7a4a10; border: 2px solid #e0a83a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.cardbtns .emotes[data-msg]::after { content: attr(data-msg); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.94); border-radius: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }

@@ -31,7 +31,7 @@
 //   Variables（任意）：DM_SEND_ID（送る時の /{id}/messages。既定 "me"）・DM_CONFIG_URL（既定 SITE_ORIGIN + "/data/config.json"）
 //
 // 5) 自分の村人（DM の返事に入れる専用のリンク ?me=印）と、遊びのページ（play.html）の記録。下の「5)」と docs/遊びとログインの手順.md
-//   Bindings：TOWN_KV（必須）。Variables（任意）：ME_LINKS（"off" で専用のリンクを入れない）
+//   Bindings：TOWN_KV（必須）。Variables（任意）：ME_LINKS（"off" で専用のリンクを入れない）・OG_PAGES（"10" で、専用のリンクをリンクの絵がちがう入口 i/0〜9.html からランダムに）
 //
 // 6) 手紙と家の飾り（5) と同じ印で。1 日に送れる手紙の数はここで数える）。下の「6)」
 // 7) 誰かの家に遊びに行く（5) と同じ印で。1 日に行ける回数はここで数える）。下の「7)」
@@ -342,7 +342,9 @@ export const jstDate = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOStrin
 export function newMeToken() { return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => ME_CHARS[b % ME_CHARS.length]).join(''); }
 const siteOf = (env) => (env.SITE_ORIGIN || DEFAULT_SITE).replace(/\/+$/, '');
 // 専用のリンク。?v=村人 も付けて、開くとその人の家にカメラが寄ってカードが開く（js/town.js の ?v=）。印は js/mine.js が覚えて URL から消す
-const meUrl = (env, tok, villager) => siteOf(env) + '/?' + (validKey(villager) ? 'v=' + encodeURIComponent(villager) + '&' : '') + 'me=' + tok;
+// OG_PAGES（任意。例 "10"）：リンクの絵がちがう入口（サイトの i/0.html〜i/9.html）から 1 つをランダムにえらぶ。開くとすぐ島へ（?me= はそのまま）
+const ogPage = (env, rnd = Math.random) => { const n = Math.floor(Number(env && env.OG_PAGES) || 0); return n > 0 ? 'i/' + Math.min(n - 1, Math.floor(rnd() * n)) + '.html' : ''; };
+export const meUrl = (env, tok, villager, rnd) => siteOf(env) + '/' + ogPage(env, rnd) + '?' + (validKey(villager) ? 'v=' + encodeURIComponent(villager) + '&' : '') + 'me=' + tok;
 // 返事の文に専用のリンクを入れる（{me} があればそこ（2 つ目からは消す）、なければ最後の行に足す）
 export function meText(text, url) {
   const s = String(text || '');

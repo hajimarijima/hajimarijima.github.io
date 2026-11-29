@@ -3670,6 +3670,10 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     delete env.ME_LINKS;
     // 専用のリンクが作れた時：リンクは 1 つ（専用のリンクだけ）
     const t3 = await W.replyText(env, { text: 'ようこそ → {me} {me}', villager: 'carol', house: H }, Date.now());
+    // OG_PAGES：入口をランダムに（i/0〜9.html）。ない時は今までどおり /?
+    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0.999), 'https://isle.example/i/9.html?v=carol&me=' + 'T'.repeat(32));
+    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0), 'https://isle.example/i/0.html?v=carol&me=' + 'T'.repeat(32));
+    assert.strictEqual(W.meUrl(env, 'T'.repeat(32), 'carol'), 'https://isle.example/?v=carol&me=' + 'T'.repeat(32));
     assert.strictEqual(n(t3, 'https://'), 1); assert.ok(/→ https:\/\/isle\.example\/\?v=carol&me=[A-Za-z0-9]{32} $/.test(t3)); assert.ok(!t3.includes('{me}'));
     // KV が失敗した時：家のリンク 1 つにして送る
     const badEnv = { ...env, TOWN_KV: { ...env.TOWN_KV, get: async () => null, put: async () => { throw new Error('kv down'); }, delete: async () => {} } };

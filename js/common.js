@@ -53,7 +53,8 @@ export function resetMe() { meP = null; }
   } catch (e) { /* なくてもよい */ }
 })();
 // 管理者用の村人（tools/staff.js）は公開のファイルにいない。自分の端末だけ /me が中身を返すので、暮らしと「自分を探す一覧」に足す
-const staffSelf = async () => { const m = await meOnce(); const s = m && m.status === 200 && m.body && m.body.staff; return s && s.villager && s.villager.key ? s : null; };
+// 管理者用の村人は、名前を「admin」と出す（ユーザー名は出さない）
+const staffSelf = async () => { const m = await meOnce(); const s = m && m.status === 200 && m.body && m.body.staff; return s && s.villager && s.villager.key ? { ...s, villager: { ...s.villager, display: 'admin' } } : null; };
 export async function load(name) {
   if (!cache[name]) cache[name] = name === 'life' ? Promise.all([fetchData(name), staffSelf()]).then(([L, s]) => (s && s.life ? { ...L, [s.villager.key]: s.life } : L)) : fetchData(name);
   return cache[name];

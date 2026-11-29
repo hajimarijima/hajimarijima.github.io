@@ -541,7 +541,16 @@ export function animate(ch, pose, t, phase = null) {
     const b = Math.sin((t / (3.2 + seed * 1.6) + seed) * Math.PI * 2) * amp * PX;
     P.head.position.y += b; P.torso.position.y += b * 0.6; P.rarm.position.y += b; P.larm.position.y += b;
   };
-  if (pose === 'walk' || pose === 'carry') {
+  if (pose === 'raise') {
+    // エモート「剣をかかげる」：右手の剣をまっすぐ上へ。左手は腰。少し胸をはって剣の先を見る。剣が小さくゆれる
+    const sw = Math.sin(t * 3) * 0.06;
+    P.rarm.rotation.set(-Math.PI + 0.12 + sw, 0, 0.1);
+    P.larm.rotation.set(0.15, 0, -0.55);
+    if (P.tool) P.tool.rotation.x = Math.PI;
+    P.body.rotation.x = -0.06; P.head.rotation.x = -0.28;
+    P.rleg.rotation.z = -0.08; P.lleg.rotation.z = 0.08;
+    breathe(0.3);
+  } else if (pose === 'walk' || pose === 'carry') {
     // 1 秒に 2 歩くらい（人の歩く速さ）。歩幅は SPEED（town.js）と合う大きさ
     const s = Math.sin(t * 6.2) * 0.5;
     P.rleg.rotation.x = s; P.lleg.rotation.x = -s;
@@ -826,18 +835,48 @@ const FISH_COL = { fish_funa: [0x7f8456, 0xc9c79a], fish_masu: [0x9ea3b8, 0xe7b8
   fish_dojou: [0x7a6a48, 0xc8b88a], fish_bluegill: [0x5f7a5a, 0xe0a050], fish_ugui: [0x8a96a0, 0xd9b07a], fish_aji: [0x6f8fa8, 0xe8ecef], fish_saba: [0x3f7a8c, 0xdfe6ea],
   fish_mebaru: [0x6a5a5e, 0xb9a8a0], fish_kasago: [0xb5502e, 0xe8a070], fish_tai: [0xe06a6a, 0xf8d8d0], fish_maguro: [0x2c3e5c, 0xc8d0d8], fish_hoshi: [0x2a3a78, 0x9fc8ff] };
 export const fishLenPx = (cm) => Math.max(2.2, (+cm || 0) * 0.188);
+// 魚ごとの模様：spots（ぶち）・stripes（背のしま）・dots（点）・glow（光る）・whisker（ひげ）・finlets（尾の前の小さなひれ）
+const FISH_LOOK = { fish_koi: { spots: [0xd8402f, 0xffffff] }, fish_saba: { stripes: 0x1f3f4c }, fish_tai: { dots: 0x5ab0e8 }, fish_maguro: { finlets: 0xe8c43a }, fish_namazu: { whisker: 0x3a3529 },
+  fish_dojou: { whisker: 0x4a3f2a }, fish_hotaru: { glow: 0xd8ff7a }, fish_hoshi: { glow: 0x6a8cff, dots: 0xffffff }, fish_masu: { dots: 0x3a3c48 }, fish_bluegill: { stripes: 0x3f553c }, fish_kasago: { dots: 0x7a2e18 }, fish_tsuki: { glow: 0xfff4c0 } };
+const fishMat = {};
+const fMat = (c, e) => fishMat[c + ':' + (e || 0)] || (fishMat[c + ':' + (e || 0)] = new THREE.MeshLambertMaterial(e ? { color: c, emissive: e, emissiveIntensity: 0.5 } : { color: c }));
 function makeShowFish(key) {
   const [c1, c2] = FISH_COL[key] || [0x8a9aa8, 0xdfe6ea];
-  const m1 = new THREE.MeshLambertMaterial({ color: c1 }), m2 = new THREE.MeshLambertMaterial({ color: c2 }), me = new THREE.MeshLambertMaterial({ color: 0x15171a });
+  const look = FISH_LOOK[key] || {};
+  const dk = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
+  const fin = new THREE.Color(c1).lerp(new THREE.Color(c2), 0.35).getHex();
+  const m1 = fMat(c1, look.glow || 0), m2 = fMat(c2), mb = fMat(dk(c1, 0.72)), mf = fMat(fin), me = fMat(0x15171a), mw = fMat(0xf4f4f0), mg = fMat(dk(c1, 0.55));
   const g = new THREE.Group();
-  const b = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
-  b(0.62, 0.28, 0.14, 0, 0, 0, m1);            // 胴
-  b(0.5, 0.06, 0.145, 0, -0.115, 0, m2);        // 白っぽいおなか
-  b(0.18, 0.22, 0.12, 0.40, -0.01, 0, m1);      // 頭
-  b(0.1, 0.14, 0.08, -0.36, 0, 0, m1);          // 尾の付け根
-  b(0.08, 0.32, 0.04, -0.45, 0, 0, m2);         // 尾びれ
-  b(0.22, 0.06, 0.03, -0.02, 0.17, 0, m2);      // 背びれ
-  b(0.04, 0.04, 0.15, 0.43, 0.04, 0, me);       // 目（左右）
+  const b = (w, h, d, x, y, z, m, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; g.add(o); return o; };
+  // 胴：尾から頭へ、ふくらんでから細くなる 9 つの輪切り。それぞれ 背（こい色）・体・おなか（白っぽい）の 3 段
+  const SEG = [[-0.30, 0.08, 0.13, 0.07], [-0.22, 0.09, 0.19, 0.095], [-0.12, 0.11, 0.25, 0.12], [0.0, 0.13, 0.28, 0.14], [0.12, 0.11, 0.27, 0.14], [0.225, 0.10, 0.24, 0.13], [0.32, 0.09, 0.20, 0.12], [0.405, 0.08, 0.15, 0.10], [0.47, 0.06, 0.09, 0.075]];
+  for (const [x, w, h, d] of SEG) {
+    b(w + 0.002, h * 0.5, d, x, 0.01 + h * 0.08, 0, m1);       // 体のまん中
+    b(w, h * 0.2, d - 0.006, x, 0.01 + h * 0.4, 0, mb);         // 背
+    b(w, h * 0.32, d - 0.004, x, 0.01 - h * 0.32, 0, m2);       // おなか
+  }
+  // 頭：えらの線・目（白目と黒目）・胸びれ・口
+  for (const sz of [-1, 1]) {
+    b(0.012, 0.15, 0.004, 0.36, 0.01, sz * 0.0605, mg);
+    b(0.045, 0.045, 0.004, 0.41, 0.035, sz * 0.0515, mw);
+    b(0.024, 0.026, 0.006, 0.418, 0.035, sz * 0.0545, me);
+    b(0.06, 0.02, 0.004, 0.30, -0.035, sz * 0.0645, mf, -0.5);
+  }
+  b(0.035, 0.012, 0.05, 0.485, -0.015, 0, me);
+  // ひれ：背びれ（段々）・しりびれ・腹びれ・尾の付け根・尾びれ（ふたまた）
+  b(0.20, 0.03, 0.02, -0.02, 0.165, 0, mf); b(0.13, 0.025, 0.018, -0.04, 0.188, 0, mf); b(0.05, 0.012, 0.016, -0.06, 0.198, 0, mf);
+  b(0.10, 0.03, 0.018, -0.17, -0.135, 0, mf); b(0.06, 0.03, 0.03, 0.12, -0.14, 0, mf);
+  b(0.07, 0.07, 0.05, -0.36, 0.0, 0, m1);
+  b(0.10, 0.03, 0.025, -0.43, 0.065, 0, mf, 0.75); b(0.10, 0.03, 0.025, -0.43, -0.065, 0, mf, -0.75); b(0.05, 0.10, 0.02, -0.40, 0.0, 0, mf);
+  // 模様（魚の種類ごとに同じ並び）
+  let hs = String(key).split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
+  const R = () => (hs = (hs * 16807) % 2147483647) / 2147483647;
+  const side = (x) => 0.0705 - Math.abs(x - 0.03) * 0.045;
+  if (look.spots) for (let i = 0; i < 7; i++) { const x = -0.2 + R() * 0.5, y = -0.01 + R() * 0.1, s = 0.05 + R() * 0.04; for (const sz of [-1, 1]) b(s, s * 0.8, 0.004, x, y, sz * side(x), fMat(look.spots[i % 2])); }
+  if (look.stripes) for (let i = 0; i < 6; i++) { const x = -0.2 + i * 0.09; for (const sz of [-1, 1]) b(0.018, 0.07, 0.004, x, 0.08, sz * side(x), fMat(look.stripes), 0.4); }
+  if (look.dots) for (let i = 0; i < 10; i++) { const x = -0.2 + R() * 0.5, y = R() * 0.1; for (const sz of [-1, 1]) b(0.018, 0.018, 0.004, x, y, sz * side(x), fMat(look.dots, look.glow ? look.dots : 0)); }
+  if (look.finlets) for (let i = 0; i < 4; i++) { b(0.02, 0.025, 0.014, -0.32 + i * 0.035, 0.068 - i * 0.004, 0, fMat(look.finlets)); b(0.02, 0.025, 0.014, -0.32 + i * 0.035, -0.068 + i * 0.004, 0, fMat(look.finlets)); }
+  if (look.whisker) for (const sz of [-1, 1]) b(0.09, 0.008, 0.008, 0.455, -0.035, sz * 0.03, fMat(look.whisker), -0.35);
   g.userData.key = key;
   return g;
 }
@@ -858,10 +897,12 @@ function showFishPose(ch, P, B0, t) {
   if (!chibi && L >= 10 * PX) {
     // 大きい魚：両腕を前へ水平に出し、魚を手の上にのせて抱える。腕の上の面（肩の高さ＋腕の厚みの半分）より上に魚の下の面
     // マグロのように腕の幅より長い魚は、手を広げすぎず（φ は -0.64 まで）、はみ出したまま腕にのせる。顔に当たらないよう、魚の胸がわの面は頭より前
-    const hx = Math.min(Math.max(S, L / 2 - 1.2 * PX), S + armLen * 0.6), phi = Math.asin(Math.max(-1, Math.min(1, (S - hx) / armLen)));
-    P.rarm.rotation.set(-Math.PI / 2, 0, phi); P.larm.rotation.set(-Math.PI / 2, 0, -phi);
+    // 腕は前へ少し下げて（th）、胸の高さで抱える。魚の上が頭にかぶらず、顔が見える。魚の下の面は、その位置の腕の上の面より上
+    const th = 0.6, hx = Math.min(Math.max(S, L / 2 - 1.2 * PX), S + armLen * 0.6), phi = Math.asin(Math.max(-1, Math.min(1, (S - hx) / armLen)));
+    P.rarm.rotation.set(-th, 0, phi); P.larm.rotation.set(-th, 0, -phi);
     F.rotation.set(0, wag, 0);
-    F.position.set(0, Ys + armHalf + 0.16 * L + 0.1 * PX, Math.max(armLen * Math.cos(phi) - 1.5 * PX, 6 * PX + 0.09 * L));
+    const zc = Math.max(armLen * Math.sin(th) * Math.cos(phi) * 0.8, 6 * PX + 0.09 * L), sAlong = zc / (Math.sin(th) * Math.cos(phi));
+    F.position.set(0, Ys - Math.cos(th) * sAlong + armHalf / Math.sin(th) + 0.16 * L + 0.1 * PX, zc);
   } else if (!chibi) {
     // 小さい魚：右手を前へまっすぐ出し、指先で尾をつまんで下げる（魚は手の先の面より前。頭が下）
     P.rarm.rotation.set(-Math.PI / 2, 0, 0); P.larm.rotation.set(0.05, 0, -0.05);

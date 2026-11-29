@@ -2047,25 +2047,38 @@ async function main() {
       if (d < need) { p.pos.x += (dx / d) * (need - d); p.pos.z += (dz / d) * (need - d); }
     }
   }
+  // 村人カードのエモート：ボタンの字・姿勢（js/character.js）・持つ道具・phase の渡し方（once：0..1 の 1 回分を 2.2 秒で／sec：始めてからの秒）
+  const EMOTES = {
+    fish: { label: '大物', pose: 'showfish' },
+    sword: { label: '剣', pose: 'raise', tool: 'sword:iron' },
+    wave: { label: '手ふり', pose: 'wave', phase: 'once' },
+    peace: { label: 'ピース', pose: 'pm_peace', phase: 'sec' },
+    jump: { label: 'ジャンプ', pose: 'pm_jump', phase: 'sec' },
+    bow: { label: 'おじぎ', pose: 'bow', phase: 'once' },
+  };
   function updatePerson(p, dt, time) {
     p.t += dt;
     if (p.party && !p.photo && window.TOWN.partyStep && window.TOWN.partyStep(p, dt, time)) return; // 夕方の誕生日パーティ・島の行事（js/party3d.js）
     if (!p.photo && window.TOWN.waterStep && window.TOWN.waterStep(p, dt, time)) return; // 畑の水やり（js/watering3d.js）
     if (p.visit && window.TOWN.visitStep && window.TOWN.visitStep(p, dt, time)) return; // 誰かの家に遊びに行く（js/visit3d.js）
-    if (p.emote && p.mode !== 'sleep') { // 村人カードの「大物を見せる」：その場で止まり、カメラの方を向いて、いちばん大きい魚を持ち上げる（6 秒）
+    if (p.emote && p.mode !== 'sleep') { // 村人カードのエモート（EMOTES）：その場で止まり、カメラの方を向いて 6 秒。大物は今まで釣ったいちばん大きい魚を持ち上げる
       const em = p.emote; if (em.t0 == null) em.t0 = time;
       const k = (time - em.t0) / 6;
       if (k > 1) p.emote = null;
       else {
-        p.ch.visible = true; p.ch.userData.lieY = 0; setCarry(p.ch, null);
+        const E = EMOTES[em.kind] || EMOTES.wave;
+        p.ch.visible = true; p.ch.userData.lieY = 0; setCarry(p.ch, null); setTool(p.ch, E.tool || null);
         if (p.bob) { p.bob.visible = false; p.line.visible = false; }
         turnTo(p.ch, Math.atan2(camera.position.x - p.pos.x, camera.position.z - p.pos.z), dt); p.ch.position.set(p.pos.x, 0, p.pos.z);
-        p.ch.userData.showFish = em.fish;
-        if (p.lod === 'full') animate(p.ch, 'showfish', time + (hash(p.v.key) % 100) / 10);
-        const fo = p.ch.userData.parts && p.ch.userData.parts.fish, top = fo && fo.visible ? _fishBox.setFromObject(fo).max.y : 0;
-        const a = k < 0.08 ? k / 0.08 : k > 0.88 ? (1 - k) / 0.12 : 1, hy = Math.max(4.4, top + 0.45);
-        fx.plus(`${((config.items || {})[em.fish.key] || {}).name || ''} ${em.fish.cm}cm`, p.pos.x, hy, p.pos.z, a, '#ffe27a', 1.4);
-        fx.plus('いちばんの大物！', p.pos.x, hy + 0.75 + Math.sin(time * 6) * 0.05, p.pos.z, a, '#ffcf3a', 1.3);
+        if (em.fish) p.ch.userData.showFish = em.fish;
+        const e = time - em.t0;
+        if (p.lod === 'full') animate(p.ch, E.pose, time + (hash(p.v.key) % 100) / 10, E.phase === 'once' ? (e / 2.2) % 1 : E.phase === 'sec' ? e : null);
+        if (em.fish) {
+          const fo = p.ch.userData.parts && p.ch.userData.parts.fish, top = fo && fo.visible ? _fishBox.setFromObject(fo).max.y : 0;
+          const a = k < 0.08 ? k / 0.08 : k > 0.88 ? (1 - k) / 0.12 : 1, hy = Math.max(4.4, top + 0.45);
+          fx.plus(`${((config.items || {})[em.fish.key] || {}).name || ''} ${em.fish.cm}cm`, p.pos.x, hy, p.pos.z, a, '#ffe27a', 1.4);
+          fx.plus('いちばんの大物！', p.pos.x, hy + 0.75 + Math.sin(time * 6) * 0.05, p.pos.z, a, '#ffcf3a', 1.3);
+        }
         return;
       }
     }
@@ -2710,17 +2723,22 @@ async function main() {
     x.className = 'close'; x.setAttribute('aria-label', '閉じる'); x.title = '閉じる'; x.innerHTML = icon('x', { size: 20 });
     x.onclick = closeCard;
     const btns = document.createElement('div'); btns.className = 'cardbtns'; btns.append(a);
-    { // エモート「大物を見せる」：今まで釣ったいちばん大きい魚を、その人が持ち上げて見せる
+    { // エモート：大物（今まで釣ったいちばん大きい魚。釣ったことのある人だけ）・剣・手をふる・ピース・ジャンプ・おじぎ
       const fb = Object.entries(L.fishBest || {}).sort((p1, p2) => p2[1][0] - p1[1][0])[0];
-      const pp = fb && people.find((q) => q.v.key === v.key);
+      const pp = people.find((q) => q.v.key === v.key);
       if (pp) {
-        const e = document.createElement('button'); e.className = 'btn emote'; e.textContent = '大物を見せる';
-        e.onclick = () => {
-          if (pp.mode === 'sleep') { e.textContent = 'いまは寝ています'; setTimeout(() => { e.textContent = '大物を見せる'; }, 2500); return; }
-          pp.emote = { t0: null, fish: { key: fb[0], cm: fb[1][0], rec: false, k: 0.5 } };
-          flyTo(() => ({ x: pp.ch.position.x, z: pp.ch.position.z }), 18);
-        };
-        btns.append(e);
+        const row = document.createElement('div'); row.className = 'emotes';
+        for (const [kind, E] of Object.entries(EMOTES)) {
+          if (kind === 'fish' && !fb) continue;
+          const e = document.createElement('button'); e.type = 'button'; e.className = 'emote'; e.textContent = E.label;
+          e.onclick = () => {
+            if (pp.mode === 'sleep') { row.dataset.msg = 'いまは寝ています'; setTimeout(() => { delete row.dataset.msg; }, 2500); return; }
+            pp.emote = { kind, t0: null, fish: kind === 'fish' ? { key: fb[0], cm: fb[1][0], rec: false, k: 0.5 } : null };
+            flyTo(() => ({ x: pp.ch.position.x, z: pp.ch.position.z }), 18);
+          };
+          row.append(e);
+        }
+        btns.append(row);
       }
     }
     const ig = igUrl(v);
