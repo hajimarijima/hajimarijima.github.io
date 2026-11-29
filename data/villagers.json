@@ -1094,5 +1094,23 @@
   "display": "rarirurero.da",
   "via": "dm",
   "joinedAt": "13:46"
+ },
+ {
+  "key": "adebd8f5ab",
+  "igId": "13cef68aeca2a159",
+  "name": "ku.riku310",
+  "userHash": "c1a52e8bc374ac23",
+  "skin": 14,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "03-10",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "ku.riku310",
+  "via": "dm",
+  "joinedAt": "15:53"
  }
 ]
