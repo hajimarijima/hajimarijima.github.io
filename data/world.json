@@ -746,6 +746,38 @@
    ],
    "variant": 1,
    "voted": true
+  },
+  {
+   "id": "hut_1",
+   "type": "hut",
+   "x": -19.14,
+   "z": -28.85,
+   "plot": "home:1:4",
+   "rot": 0.253,
+   "day": 3,
+   "builders": [
+    "f513f79825",
+    "adebd8f5ab",
+    "44e4972b9f"
+   ],
+   "variant": 1,
+   "auto": true
+  },
+  {
+   "id": "hut_2",
+   "type": "hut",
+   "x": -10.02,
+   "z": -29.11,
+   "plot": "home:1:5",
+   "rot": -0.195,
+   "day": 3,
+   "builders": [
+    "f513f79825",
+    "adebd8f5ab",
+    "44e4972b9f"
+   ],
+   "variant": 2,
+   "auto": true
   }
  ],
  "plots": [
@@ -1457,16 +1489,16 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "-1,-1": "15g2u10gp10gp21gou19gf11gt39gf19gu4go18gp6gugo18gp2g4q12g5q9gpg6q10g",
+   "-1,-1": "4g9b2gxu3g7bxb7g2bxbg3b16gox19gf11gt39gf19gu4go18gp6gugo18gp2g4q12g5q9gpg6q10g",
    "-2,-1": "14gt28gp66gu44gu32gp49g2q10gf3g2q",
    "-2,0": "14g2q14g2q14g2q9gf4g2q15gq14g2b8gf5g2b14g2b10gp4gb24gp87g",
    "-1,0": "6q10g6q7gp2g6qgp8g5q11gb3q6gf5g3b13g3bg3w7gog3b5wgu6g2bg5w8gx3g3w4go53gf7gf9go25gp2g",
+   "-1,-2": "94gp26gp31gx19gu25gxgox7gx18g2b3g2b8g2boxg4bgxg",
    "1,-1": "64gx3gp27gxgugx29gk13gpk4gx25gpk14gk2gkgu32gxgx10gk12g",
    "1,0": "k22gp26gkp31gkgt10gkgk45gx18gp31go15gu13gu30g",
    "0,-1": "7go2go3gtgugpo44gp25gp18gu5gp6gu19gx2gp4gtgt3go2gkp3gu5gt18gx24gu7gugp11gx5gp13g",
    "-1,-4": "7gr5gt13gt18gr9gt2gr10gt17gt2gt10gt6gtgt14gr12gt13gt17gt2gt10gr5gt26gt36gt",
    "-1,1": "gu4go4gu42gugu5gu3gp25gp7gp155g",
-   "-1,-2": "94gp26gp31gx19gu25gugox7gu35gop6gpg",
    "-2,1": "46gp209g",
    "-2,-2": "252gp3g",
    "-1,-5": "234gt19gtg",
@@ -1482,15 +1514,31 @@
   }
  },
  "objs": {
+  "-10,-14": {
+   "regrow": 3,
+   "born": 4,
+   "gone": 1,
+   "removedDay": 3
+  },
   "-10,19": {
    "regrow": 1,
    "logs": 0,
    "cutDay": 2
   },
+  "-12,22": {
+   "regrow": 3,
+   "born": 4
+  },
   "-14,-19": {
    "regrow": 2,
    "logs": 0,
-   "cutDay": 3
+   "cutDay": 3,
+   "gone": 1,
+   "removedDay": 3
+  },
+  "-14,20": {
+   "regrow": 3,
+   "born": 4
   },
   "-15,-5": {
    "regrow": 2,
@@ -1528,11 +1576,17 @@
   "-1,-16": {
    "regrow": 2,
    "logs": 0,
-   "cutDay": 3
+   "cutDay": 3,
+   "gone": 1,
+   "removedDay": 3
   },
   "-20,-17": {
    "regrow": 2,
    "born": 3
+  },
+  "-20,-5": {
+   "regrow": 3,
+   "born": 4
   },
   "-21,-14": {
    "regrow": 2,
@@ -1553,11 +1607,17 @@
   },
   "-2,-17": {
    "regrow": 2,
-   "born": 3
+   "born": 3,
+   "gone": 1,
+   "removedDay": 3
   },
   "-2,-2": {
    "regrow": 2,
    "born": 3
+  },
+  "-2,-27": {
+   "regrow": 3,
+   "born": 4
   },
   "-2,19": {
    "regrow": 1,
@@ -1571,12 +1631,36 @@
   "-3,-13": {
    "regrow": 1,
    "logs": 0,
-   "cutDay": 2
+   "cutDay": 2,
+   "gone": 1,
+   "removedDay": 3
   },
   "-3,-22": {
    "regrow": 2,
    "logs": 0,
    "cutDay": 3
+  },
+  "-3,-4": {
+   "regrow": 3,
+   "born": 4
+  },
+  "-3,1": {
+   "regrow": 3,
+   "born": 4
+  },
+  "-3,15": {
+   "regrow": 3,
+   "born": 4
+  },
+  "-4,21": {
+   "regrow": 3,
+   "born": 4
+  },
+  "-5,-15": {
+   "regrow": 3,
+   "born": 4,
+   "gone": 1,
+   "removedDay": 3
   },
   "-5,16": {
    "regrow": 1,
@@ -1598,6 +1682,10 @@
    "gone": 1,
    "removedDay": 3,
    "spawned": 4
+  },
+  "-7,-25": {
+   "regrow": 3,
+   "born": 4
   },
   "-7,-7": {
    "regrow": 1,
@@ -1621,13 +1709,17 @@
   },
   "-9,-17": {
    "regrow": 2,
-   "born": 3
+   "born": 3,
+   "gone": 1,
+   "removedDay": 3
   },
   "-9,-20": {
    "regrow": 2,
    "logs": 0,
    "cutDay": 3,
-   "dig": 1
+   "dig": 1,
+   "gone": 1,
+   "removedDay": 3
   },
   "-9,2": {
    "regrow": 2,
@@ -1652,6 +1744,14 @@
    "regrow": 2,
    "born": 3
   },
+  "0,-6": {
+   "regrow": 3,
+   "born": 4
+  },
+  "0,15": {
+   "regrow": 3,
+   "born": 4
+  },
   "0,6": {
    "logs": 0,
    "cutDay": 1,
@@ -1661,6 +1761,10 @@
   "10,-11": {
    "regrow": 2,
    "born": 3
+  },
+  "10,-19": {
+   "regrow": 3,
+   "born": 4
   },
   "10,-6": {
    "born": 1,
@@ -1754,6 +1858,10 @@
    "born": 1,
    "logs": 0
   },
+  "15,19": {
+   "regrow": 3,
+   "born": 4
+  },
   "16,-10": {
    "regrow": 3,
    "logs": 0,
@@ -1796,6 +1904,14 @@
    "logs": 0,
    "cutDay": 3
   },
+  "18,17": {
+   "regrow": 3,
+   "born": 4
+  },
+  "19,10": {
+   "regrow": 3,
+   "born": 4
+  },
   "19,13": {
    "regrow": 3,
    "logs": 0,
@@ -1804,6 +1920,14 @@
   "19,3": {
    "regrow": 1,
    "born": 2
+  },
+  "1,-21": {
+   "regrow": 3,
+   "born": 4
+  },
+  "1,-7": {
+   "regrow": 3,
+   "born": 4
   },
   "1,11": {
    "logs": 0,
@@ -1859,6 +1983,14 @@
    "removedDay": 3,
    "spawned": 4
   },
+  "2,-1": {
+   "regrow": 3,
+   "born": 4
+  },
+  "2,-15": {
+   "regrow": 3,
+   "born": 4
+  },
   "2,6": {
    "born": 1,
    "logs": 0
@@ -1870,6 +2002,10 @@
   "3,13": {
    "regrow": 1,
    "born": 2
+  },
+  "4,-18": {
+   "regrow": 3,
+   "born": 4
   },
   "4,-6": {
    "logs": 0,
@@ -1908,10 +2044,18 @@
    "logs": 0,
    "cutDay": 3
   },
+  "8,22": {
+   "regrow": 3,
+   "born": 4
+  },
   "8,3": {
    "logs": 0,
    "cutDay": 1,
    "spawned": 4
+  },
+  "8,7": {
+   "regrow": 3,
+   "born": 4
   },
   "9,11": {
    "regrow": 3,
@@ -1924,102 +2068,6 @@
   "9,8": {
    "regrow": 2,
    "born": 3
-  },
-  "-2,-27": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-20,-5": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-5,-15": {
-   "regrow": 3,
-   "born": 4
-  },
-  "1,-7": {
-   "regrow": 3,
-   "born": 4
-  },
-  "8,22": {
-   "regrow": 3,
-   "born": 4
-  },
-  "2,-15": {
-   "regrow": 3,
-   "born": 4
-  },
-  "0,15": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-7,-25": {
-   "regrow": 3,
-   "born": 4
-  },
-  "19,10": {
-   "regrow": 3,
-   "born": 4
-  },
-  "2,-1": {
-   "regrow": 3,
-   "born": 4
-  },
-  "18,17": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-4,21": {
-   "regrow": 3,
-   "born": 4
-  },
-  "15,19": {
-   "regrow": 3,
-   "born": 4
-  },
-  "1,-21": {
-   "regrow": 3,
-   "born": 4
-  },
-  "8,7": {
-   "regrow": 3,
-   "born": 4
-  },
-  "0,-6": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-14,20": {
-   "regrow": 3,
-   "born": 4
-  },
-  "10,-19": {
-   "regrow": 3,
-   "born": 4
-  },
-  "4,-18": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-3,15": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-3,1": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-10,-14": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-3,-4": {
-   "regrow": 3,
-   "born": 4
-  },
-  "-12,22": {
-   "regrow": 3,
-   "born": 4
   },
   "-10,-17": {
    "hp": 0,

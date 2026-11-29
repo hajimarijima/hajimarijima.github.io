@@ -6,7 +6,7 @@
  "date": "2026-11-29",
  "demo": false,
  "resources": {
-  "wood": 130,
+  "wood": 90,
   "stone": 151,
   "food": 189
  },
@@ -318,7 +318,7 @@
   "fish_bluegill": 13,
   "apple": 17,
   "seeds": 84,
-  "log": 124,
+  "log": 84,
   "sapling": 6,
   "fish_masu": 19,
   "fish_namazu": 8,
@@ -371,7 +371,7 @@
   "bridge_north": 4
  },
  "res": {
-  "wood": 130.25,
+  "wood": 90.25,
   "stone": 151,
   "food": 189.48
  },
@@ -1054,7 +1054,9 @@
    "food": 92
   },
   "built": [
-   "hut_0"
+   "hut_0",
+   "hut_1",
+   "hut_2"
   ],
   "trips": 79,
   "crafted": [

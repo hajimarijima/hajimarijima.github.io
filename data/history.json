@@ -2557,5 +2557,23 @@
   "who": [
    "42d7826a28"
   ]
+ },
+ {
+  "day": 3,
+  "date": "2026-11-29",
+  "type": "build",
+  "text": "村人が増えて家が足りなくなってきたので、チェストの材料で小屋をもう 1 つ建てた（2 軒目）。",
+  "building": "hut_1",
+  "buildingType": "hut",
+  "auto": true
+ },
+ {
+  "day": 3,
+  "date": "2026-11-29",
+  "type": "build",
+  "text": "村人が増えて家が足りなくなってきたので、チェストの材料で小屋をもう 1 つ建てた（3 軒目）。",
+  "building": "hut_2",
+  "buildingType": "hut",
+  "auto": true
  }
 ]
