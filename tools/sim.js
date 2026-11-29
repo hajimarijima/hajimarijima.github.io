@@ -1948,7 +1948,7 @@ function stepDay(S) {
   require('./mail').stepMail(S, { day, play: S.play, since: Date.parse(jst(addDays(date, -1), 0)), R: makeRng('mail:' + state.seed + ':' + day).next, built: today.built.length ? B(world.buildings.find((b) => b.id === today.built[0]).type).name : '' });
   require('./visit').stepVisit(S, { day, play: S.play, R: makeRng('visit:' + state.seed + ':' + day).next, hist }); // 誰かの家に遊びに行く（tools/visit.js）
   require('./workshop').stepWorkshop(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // 工房：遊ぶで手に入れた物・チェストへ送る・作る・交換・宝箱（tools/workshop.js）
-  require('./market').stepMarket(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // トレード：掲示板に並べる・入れかえる・返す（tools/market.js）
+  if (S.config.market && S.config.market.on) require('./market').stepMarket(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // トレード：掲示板に並べる・入れかえる・返す（tools/market.js）
 
   // ---- 12. 夜（敵が来る・見張りが追い払う）。別の乱数なので、ここまでの結果は変わらない ----
   // 見張りの装備：剣（いちばん良い物）、なければ持っている道具、なければたいまつ、なければ素手。盾はチェストの数だけ、先の見張りから

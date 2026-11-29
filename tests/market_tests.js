@@ -148,7 +148,7 @@ module.exports = function marketTests({ at, t, ROOT }) {
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url) => {
       const u = String(url), J = (o) => new Response(JSON.stringify(o), { status: 200 });
-      if (u.endsWith('/data/config.json')) return new Response(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'), { status: 200 });
+      if (u.endsWith('/data/config.json')) { const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')); c.market = { ...(c.market || {}), on: true }; return new Response(JSON.stringify(c), { status: 200 }); } // 本番は config.market.on が false（テスト中）。ここでは入れて試す
       if (u.endsWith('/data/life.json')) return J(life);
       if (u.endsWith('/data/workshop.json')) return J({ seen: [] });
       if (u.endsWith('/data/villagers.json')) return J(villagers);

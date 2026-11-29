@@ -560,10 +560,15 @@ async function main() {
   // トレード（掲示板。data/market.json）：タブが 6 つになる時は 3 つずつ 2 段（文字を折り返さない）
   const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode });
   window.PLAY.trade = tradeUi; // 確かめ用
-  document.querySelector('.ptabs').classList.toggle('five', !caveOn);
-  document.querySelector('.ptabs').classList.toggle('six', caveOn);
+  // トレードは config.market.on が true の時だけ（まだテスト中。見本では見られる）
+  const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on);
+  const tradeTab = tabs.find((b) => b.dataset.tab === 'trade');
+  if (tradeTab) tradeTab.hidden = !tradeOn;
+  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0);
+  document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
+  document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', 'trade', ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 

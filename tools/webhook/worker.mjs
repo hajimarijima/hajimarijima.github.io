@@ -621,6 +621,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
     return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone });
   }
   if (path === '/play/explore') return exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res });
+  if (path === '/play/trade' && !(cfg.market && cfg.market.on)) return res({ error: 'トレードはまだ準備中です' }, 403); // まだテスト中（config.market.on）
   if (path === '/play/trade') return tradeApi(body, { kv, env, v, date, cfg, nowMs, res }); // トレード（8.5)）
   return res({ error: 'not found' }, 404);
 }
