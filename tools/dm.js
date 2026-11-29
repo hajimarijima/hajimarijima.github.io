@@ -43,9 +43,13 @@ function dmConfig(config) {
 
 // DM の文が入居の言葉か。いちばん前に書いてある言葉を返す（なければ null）。「住みたくない」「入居しない」などは読まない
 const NOT_DM_JOIN = /(住|す)みたくない|(住|す)めない|入居(し|でき)ない|入居しません|入村(し|でき)ない|入村しません/;
+// 「住みてえ」「すみてぇ」「住みたぁい」「住みたーい」「スミタイ」など言い方のちがいは「住みたい」に読みかえる（受け口 worker.mjs の DM_JOIN_LOOSE と同じ）
+const DM_JOIN_LOOSE = /[住すス]\s*[みミ]\s*(?:[たタ]\s*[ぁあァアー〜~]*\s*[いぃイィ]|[てテ]\s*[ぇえェエー〜~])/g;
+const joinLoose = (s) => String(s || '').replace(DM_JOIN_LOOSE, '住みたい');
 function dmJoinWord(text, words) {
-  const t = P.norm(text);
+  const t = joinLoose(P.norm(text));
   if (!t || NOT_DM_JOIN.test(t)) return null;
+  if (t.includes('住みたい') && !(words || DEFAULT_WORDS).some((w) => P.norm(w) === '住みたい')) words = [...(words || DEFAULT_WORDS), '住みたい'];
   let best = null, at = Infinity;
   for (const w of words || DEFAULT_WORDS) { const i = t.indexOf(P.norm(w)); if (i >= 0 && i < at) { at = i; best = P.norm(w); } }
   return best && P.isJoin(t, best) ? best : null;
@@ -101,7 +105,7 @@ function dmJoins(S, dms, { config, owners = [], hidden, date, day, enemies = fal
     // 招待リンクから来た人の印（「紹介 村人の key」）。好きな食べ物などとまちがえないよう、読む前に文から消す
     let ref = null;
     for (const x of hits) { const pr = REF.parseRef(x.m.text); if (pr.ref) ref = pr.ref; }
-    const asJoin = (s) => dc.words.reduce((a, w) => a.split(w).join(` ${JW} `), P.norm(REF.parseRef(s).rest));
+    const asJoin = (s) => dc.words.reduce((a, w) => a.split(w).join(` ${JW} `), joinLoose(P.norm(REF.parseRef(s).rest)));
     const from = { id: igsid, username: username || (known && known.name) || '' };
     const fake = (dc.readOptions ? hits : [last]).map((x) => ({ text: dc.readOptions ? asJoin(x.m.text) : JW, timestamp: x.m.at || new Date().toISOString(), from }));
     const r = P.registrationsFrom(fake, JW, config.startTools, { enemies, mbti: config.mbtiOn !== false })[0] || {};

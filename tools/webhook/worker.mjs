@@ -103,7 +103,7 @@ async function dispatch(env, media, why, type = 'ig-comment') {
 
 // 続けて来たら、DEBOUNCE_SECONDS 秒に 1 回だけ頼む（KV がない時は毎回頼む。Actions の順番待ちが 1 つにまとめる）
 async function dispatchSoon(env, media, why) {
-  const kv = env.TOWN_KV;
+  const kv = await kvOf(env);
   const wait = Math.max(0, Number(env.DEBOUNCE_SECONDS || 30)) * 1000;
   if (kv && wait) {
     try {
@@ -137,25 +137,26 @@ async function readInsta(env, withMedia) {
 }
 
 async function poll(env, nowMs = Date.now()) {
-  if (!env.IG_TOKEN || !env.IG_USER_ID || !env.TOWN_KV) return;
+  if (!env.IG_TOKEN || !env.IG_USER_ID || !(env.TOWN_KV || env.PLAY_DB)) return;
+  const kv = await kvOf(env, nowMs);
   const withMedia = !!env.GH_DISPATCH_TOKEN && env.POLL_COMMENTS !== 'off';
   const got = await readInsta(env, withMedia);
   if (!got) return;
   // フォロワー数（変わって 10 分以上たった時か、6 時間たった時だけ KV に書く）
   if (typeof got.followers === 'number') {
     let st = null;
-    try { st = JSON.parse((await env.TOWN_KV.get('stats')) || 'null'); } catch (e) { st = null; }
+    try { st = JSON.parse((await kv.get('stats')) || 'null'); } catch (e) { st = null; }
     const age = st ? nowMs - Date.parse(st.at || 0) : Infinity;
     if (!st || !(age < STATS_REWRITE) || (st.followers !== got.followers && !(age < STATS_MIN_GAP))) {
-      await env.TOWN_KV.put('stats', JSON.stringify({ followers: got.followers, at: new Date(nowMs).toISOString() }));
+      await kv.put('stats', JSON.stringify({ followers: got.followers, at: new Date(nowMs).toISOString() }));
     }
   }
   if (!withMedia || !got.media) return;
   const now = got.media;
   let before = null;
-  try { before = JSON.parse((await env.TOWN_KV.get('counts')) || 'null'); } catch (e) { before = null; }
+  try { before = JSON.parse((await kv.get('counts')) || 'null'); } catch (e) { before = null; }
   const changed = before ? Object.keys(now).filter((id) => before[id] !== undefined ? before[id] !== now[id] : now[id] > 0) : [];
-  if (JSON.stringify(before) !== JSON.stringify(now)) await env.TOWN_KV.put('counts', JSON.stringify(now));
+  if (JSON.stringify(before) !== JSON.stringify(now)) await kv.put('counts', JSON.stringify(now));
   if (changed.length) await dispatchSoon(env, changed, 'poll');
 }
 
@@ -168,7 +169,7 @@ async function stats(env) {
     'Cache-Control': 'public, max-age=60',
   };
   let st = null;
-  try { st = env.TOWN_KV ? JSON.parse((await env.TOWN_KV.get('stats')) || 'null') : null; } catch (e) { st = null; }
+  try { const kv = await kvOf(env); st = kv ? JSON.parse((await kv.get('stats')) || 'null') : null; } catch (e) { st = null; }
   if (!st || typeof st.followers !== 'number') return new Response('{}', { status: 404, headers });
   return new Response(JSON.stringify({ followers: st.followers, at: st.at }), { status: 200, headers });
 }
@@ -208,7 +209,11 @@ const DM_PROFILE_RE = /^\s*(性別|せいべつ|ひとこと|一言|自己紹介
 const DM_GENDER_ONLY = /^\s*(?:(?:私|わたし|僕|ぼく|俺|おれ)は)?\s*(女の子|女のこ|おんなのこ|女性|女子|女|♀|男の子|男のこ|おとこのこ|男性|男子|男|♂)\s*(です|だよ|でーす)?[!！。]*\s*$/;
 const DM_MBTI_ONLY = /^\s*[EI][NS][TF][JP](?:-?[AT])?\s*$/i;
 export const dmProfileHit = (text) => { const t = nfkc(text); return DM_PROFILE_RE.test(t) || DM_GENDER_ONLY.test(t) || DM_MBTI_ONLY.test(t); };
-export const dmWordHit = (text, words) => { const t = nfkc(text); return (words && words.length ? words : DM_WORDS).some((w) => nfkc(w) && t.includes(nfkc(w))); };
+// 「住みてえ」「すみてぇ」「住みたぁい」「住みたーい」「スミタイ」など言い方のちがいも入居の言葉として読む（tools/dm.js の DM_JOIN_LOOSE と同じ）。
+// 「住みたくない」「住めない」「入居しない」などは読まない（tools/dm.js の NOT_DM_JOIN と同じ）
+export const DM_JOIN_LOOSE = /[住すス]\s*[みミ]\s*(?:[たタ]\s*[ぁあァアー〜~]*\s*[いぃイィ]|[てテ]\s*[ぇえェエー〜~])/;
+const DM_NOT_JOIN = /(住|す)みたくない|(住|す)めない|入居(し|でき)ない|入居しません|入村(し|でき)ない|入村しません/;
+export const dmWordHit = (text, words) => { const t = nfkc(text); if (DM_NOT_JOIN.test(t)) return false; return DM_JOIN_LOOSE.test(t) || (words && words.length ? words : DM_WORDS).some((w) => nfkc(w) && t.includes(nfkc(w))); };
 
 // サイトの data/config.json の dm（enabled・words）。5 分おぼえておく。読めない時は「積んでおく」（入居するかは join.js が config で決め直す）
 let dmCfg = { at: 0, v: null };
@@ -250,8 +255,8 @@ async function sendDm(env, igsid, text) {
 
 // Webhook で来た DM を KV に積み、join を動かす。積んだ数を返す
 async function handleDm(env, msgs) {
-  const kv = env.TOWN_KV;
-  if (!kv || !env.IG_TOKEN) { console.log('DM：TOWN_KV か IG_TOKEN がないので受けられません'); return 0; }
+  if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN) { console.log('DM：TOWN_KV（か PLAY_DB）か IG_TOKEN がないので受けられません'); return 0; }
+  const kv = await kvOf(env);
   const cfg = await dmConfig(env);
   if (!cfg.enabled) return 0;
   let queued = 0;
@@ -316,10 +321,10 @@ export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, reco
   return { pick, pending: [...new Set(pending)], found };
 }
 export async function sweepDm(env, nowMs = Date.now()) {
-  if (!env.TOWN_KV || !env.IG_TOKEN || env.DM_SWEEP === 'off') return 0;
+  if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN || env.DM_SWEEP === 'off') return 0;
   const cfg = await dmConfig(env, nowMs);
   if (!cfg.enabled) return 0;
-  const kv = env.TOWN_KV;
+  const kv = await kvOf(env, nowMs);
   const since = Date.parse(env.DM_SWEEP_SINCE || '') || 0;
   let recover = String(env.DM_RECOVER || '').split(',').map((s) => nfkc(s).replace(/^@/, '').toLowerCase()).filter(Boolean);
   const left = [];
@@ -369,7 +374,7 @@ const jsonRes = (o, status = 200) => new Response(JSON.stringify(o), { status, h
 // GET /dm/queue：積んである DM（100 件まで）
 async function dmQueue(request, env) {
   if (!dmAuth(request, env)) return jsonRes({ error: 'forbidden' }, 403);
-  const kv = env.TOWN_KV;
+  const kv = await kvOf(env, Date.now(), { listKv: false }); // dmq: はもう KV に書かないので、KV の一覧は読まない（list の回数の節約）
   if (!kv) return jsonRes({ items: [] });
   const list = await kv.list({ prefix: 'dmq:', limit: 100 });
   const items = [];
@@ -385,7 +390,7 @@ async function dmQueue(request, env) {
 //   villager（村人の key）があれば、その人専用のリンクの印（?me=）を作って文に入れる（5) を参照。前の印は使えなくなる）
 async function dmDone(request, env, nowMs = Date.now()) {
   if (!dmAuth(request, env)) return jsonRes({ error: 'forbidden' }, 403);
-  const kv = env.TOWN_KV;
+  const kv = await kvOf(env, nowMs);
   if (!kv) return jsonRes({ sent: 0, removed: 0 });
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonRes({ error: 'bad json' }, 400); }
@@ -534,7 +539,7 @@ export async function replyText(env, it, nowMs = Date.now()) {
 }
 // 村人に新しい印を作る（前の印は消す）
 export async function issueMe(env, villager, nowMs = Date.now()) {
-  const kv = env.TOWN_KV, tok = newMeToken(), h = await sha256Hex(tok);
+  const kv = await kvOf(env, nowMs), tok = newMeToken(), h = await sha256Hex(tok);
   const old = await kv.get('mev:' + villager);
   if (old) await kv.delete('me:' + old);
   await kv.put('me:' + h, JSON.stringify({ v: villager, at: new Date(nowMs).toISOString() }));
@@ -543,9 +548,9 @@ export async function issueMe(env, villager, nowMs = Date.now()) {
 }
 async function whoIs(request, env) {
   const m = /^Bearer\s+(\S+)$/.exec(String(request.headers.get('Authorization') || ''));
-  if (!m || !validMe(m[1]) || !env.TOWN_KV) return null;
+  if (!m || !validMe(m[1]) || !(env.TOWN_KV || env.PLAY_DB)) return null;
   let d = null;
-  try { d = JSON.parse((await env.TOWN_KV.get('me:' + (await sha256Hex(m[1])))) || 'null'); } catch (e) { d = null; }
+  try { const kv = await kvOf(env); d = JSON.parse((await kv.get('me:' + (await sha256Hex(m[1])))) || 'null'); } catch (e) { d = null; }
   return d && validKey(d.v) ? d.v : null;
 }
 // サイトの config（遊びの回数・釣りの決まり）。5 分おぼえておく
@@ -577,7 +582,7 @@ const cors = (env, res) => {
   return res;
 };
 // ---------- 書き込みの枠（無料の KV の書き込みは 1 日 1000 回、D1 は 1 日 10 万行。UTC の 0 時＝日本時間 9 時に戻る） ----------
-// 遊び（/play/・/me/・/shop/・/mail/・/visit/・/box/）の記録は D1（PLAY_DB、表 play）に書く。KV は入居の DM（dmq:）・専用のリンク（me:・mev:）・フォロワー数だけ。
+// 遊び（/play/・/me/・/shop/・/mail/・/visit/・/box/）の記録は D1（PLAY_DB、表 play）に書く。入居の DM・専用のリンク・フォロワー数も同じ表（kvOf）。
 // 移るまでの分：D1 に無いキーは KV から読む（KV へは書かない）。消した印は D1 に v = NULL で残す（KV の古い値が出てこないように）
 // 遊びの書き込みは、1 日 PLAY_WRITE_MAX 回で止めて「きょうはここまで」（429 busy）を返す（D1 なら 8 万回、D1 が無い時は KV を守って 800 回）。
 // 数え方：この Worker の中で数え、WC_FLUSH 回ごとに wc:<UTC の日付> に足す（数えるための書き込みは 20 回に 1 回。D1 があれば D1 に）。
@@ -587,7 +592,7 @@ const PLAY_TABLE = 'CREATE TABLE IF NOT EXISTS play (k TEXT PRIMARY KEY, v TEXT,
 let playTableOk = false;
 export function _resetPlayTable() { playTableOk = false; }
 // D1 を KV と同じ形（get・put・delete・list）で使う。kv は読むだけ（D1 に無いキーの分）
-export function playStore(db, kv, nowMs = Date.now()) {
+export function playStore(db, kv, nowMs = Date.now(), { listKv = true } = {}) {
   const alive = (r) => r && r.v != null && (r.exp == null || r.exp > nowMs);
   const upsert = (k, v, exp) => db.prepare('INSERT INTO play (k, v, exp, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET v = excluded.v, exp = excluded.exp, at = excluded.at').bind(k, v, exp, nowMs).run();
   return {
@@ -605,11 +610,18 @@ export function playStore(db, kv, nowMs = Date.now()) {
       const rs = (await db.prepare('SELECT k, v, exp FROM play WHERE k >= ?1 AND k < ?2').bind(prefix, prefix + '\u{10FFFF}').all()).results || [];
       const seen = new Set(), names = [];
       for (const r of rs) { if (!String(r.k).startsWith(prefix)) continue; seen.add(r.k); if (alive(r)) names.push(r.k); }
-      if (kv) { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const x of l.keys || []) if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } cur = l.list_complete ? null : l.cursor; } while (cur); }
+      if (kv && listKv) { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const x of l.keys || []) if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } cur = l.list_complete ? null : l.cursor; } while (cur); }
       names.sort();
       return { keys: names.slice(0, limit).map((name) => ({ name })), list_complete: true };
     },
   };
+}
+// 遊び以外（入居の DM の dmq:・rcv:、専用のリンクの me:・mev:、フォロワー数の stats・counts、lastDispatch）も D1 の同じ表に書く（2026-11-30。
+// KV の 1 日 1000 回の書き込みを使い切ると、入居の DM が積めず返事が止まったため）。KV は読むだけ（D1 に無いキーの分）。PLAY_DB が無い時だけ KV に書く
+export async function kvOf(env, nowMs = Date.now(), opt = {}) {
+  if (!env.PLAY_DB) return env.TOWN_KV || null;
+  if (!playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
+  return playStore(env.PLAY_DB, env.TOWN_KV || null, nowMs, opt);
 }
 // 古くなった遊びの記録を D1 から消す（1 日 1 回、cron から）。消した印（v = NULL）は残す
 export async function playCleanup(env, nowMs = Date.now()) {
@@ -646,7 +658,7 @@ const countingKv = (kv) => {
 const BUSY = { error: 'busy', message: 'きょうの遊びはここまで（島の受け口の書き込みが 1 日の上限に近いため）。日本時間の朝 9 時にまた遊べます' };
 export async function playApi(request, env, nowMs = Date.now()) {
   const path = new URL(request.url).pathname;
-  if (!env.TOWN_KV) return playCore(request, env, nowMs);
+  if (!env.TOWN_KV && !env.PLAY_DB) return playCore(request, env, nowMs);
   if (env.PLAY_DB && !playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
   const store = env.PLAY_DB ? playStore(env.PLAY_DB, env.TOWN_KV, nowMs) : env.TOWN_KV, max = env.PLAY_DB ? PLAY_WRITE_MAX_D1 : PLAY_WRITE_MAX_KV;
   if (path === '/play/pull' || path === '/staff/put' || request.method !== 'POST') return playCore(request, { ...env, PLAY_STORE: store }, nowMs); // 読むだけ・合言葉の口は数えない
@@ -657,7 +669,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
   return r;
 }
 async function playCore(request, env, nowMs = Date.now()) {
-  const url = new URL(request.url), path = url.pathname, kv = env.PLAY_STORE || env.TOWN_KV; // 遊びの記録（D1、無ければ KV）。専用のリンク（me:）は whoIs が KV から読む
+  const url = new URL(request.url), path = url.pathname, kv = env.PLAY_STORE || env.TOWN_KV; // 遊びの記録（D1、無ければ KV）。専用のリンク（me:）は whoIs が D1→KV の順で読む
   if (!kv) return jsonRes({ error: 'no kv' }, 503);
   if (path === '/play/pull') {
     if (!dmAuth(request, env)) return jsonRes({ error: 'forbidden' }, 403);

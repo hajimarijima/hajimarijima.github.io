@@ -3699,8 +3699,8 @@ at('遊びの記録は D1（PLAY_DB）に：KV には書かない・D1 に無い
   const realFetch = globalThis.fetch; globalThis.fetch = async () => new Response('{}', { status: 404 });
   const now = Date.parse('2026-11-30T03:00:00Z');
   try {
-    const tok = await W.issueMe(env, 'alice', now); // 専用のリンクは KV のまま
-    assert.ok([...store.keys()].some((k) => k.startsWith('me:')));
+    const tok = await W.issueMe(env, 'alice', now); // 専用のリンクも D1 に（2026-11-30）
+    assert.ok(![...store.keys()].some((k) => k.startsWith('me:')) && [...rows.keys()].some((k) => k.startsWith('me:')));
     // 移る前に KV にあった分（設定・プレイ時間・きょうの記録・みんなの合計）
     store.set('set:alice', JSON.stringify({ oreMode: 'storage', birthday: '01-02' }));
     store.set('pt:alice', JSON.stringify({ total: 40, days: { '2026-11-30': 40 }, last: now - 3600e3 }));
@@ -3753,11 +3753,105 @@ at('遊びの記録は D1（PLAY_DB）に：KV には書かない・D1 に無い
     rows.set('wc:2026-11-30', { v: '80000', exp: null }); W._resetWriteCount();
     const busy = await call('/play/chore', { kind: 'rock' });
     assert.strictEqual(busy.status, 429); assert.strictEqual(busy.j.error, 'busy');
-    // 入居の DM の受付（専用のリンク）は KV に書く
-    kvPuts = 0; await W.issueMe(env, 'dave', now); assert.ok(kvPuts > 0);
+    // 入居の DM の受付（専用のリンク）も D1 に書く（KV には書かない）
+    kvPuts = 0; await W.issueMe(env, 'dave', now); assert.strictEqual(kvPuts, 0); assert.ok(rows.has('mev:dave'));
     const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
     assert.ok(/min % 1440 === 0\) ctx\.waitUntil\(playCleanup\(env\)/.test(src), 'cron で 1 日 1 回消す');
   } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable(); }
+});
+at('DM で入居：「住みてえ」「すみてぇ」なども入居の言葉（「住みたくない」は読まない）', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  const DM = require('../tools/dm.js');
+  const words = ['住みたい', 'すみたい', '入居', '入村'];
+  const yes = ['住みてえ', '住みてぇ！', 'すみてえ', 'すみてぇ〜', '住みたいです', '住みたぁい', '住みたーい🏠', 'スミタイ', '住み たい', '島に住みてえっす', '入居したい', 'ここに すみたい！！'];
+  const no = ['住みたくない', 'すみたくないです', '住めないです', '入居しない', 'こんにちは', '住所おしえて', 'すごいね'];
+  for (const s of yes) { assert.ok(W.dmWordHit(s, words), '受け口 ' + s); assert.ok(DM.dmJoinWord(s, words), 'dm.js ' + s); }
+  for (const s of no) { assert.ok(!W.dmWordHit(s, words), '受け口 ' + s); assert.strictEqual(DM.dmJoinWord(s, words), null, 'dm.js ' + s); }
+  assert.strictEqual(DM.dmJoinWord('住みてえ', words), '住みたい', '言い方のちがいは「住みたい」として読む');
+  assert.strictEqual(DM.dmJoinWord('住みてえ', ['入居']), '住みたい', 'config の言葉に「住みたい」が無くても');
+  // 取りこぼしを拾う（sweepPick）でも
+  const now = Date.parse('2026-11-30T01:00:00Z');
+  const conv = { updated_time: new Date(now - 30 * 60e3).toISOString(), messages: { data: [{ id: 'm1', created_time: new Date(now - 30 * 60e3).toISOString(), from: { id: '601', username: 'perupe' }, message: '住みてえ' }] } };
+  assert.deepStrictEqual(W.sweepPick([conv], { nowMs: now, own: ['17841'], words }).pick.map((x) => x.username), ['perupe']);
+});
+at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専用のリンク・フォロワー数も D1 に。KV は読むだけ）', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetDmConfig(); W._resetSiteConfig(); W._resetPlayTable(); W._resetDmTable(); W._resetWriteCount();
+  const sha = (s) => require('crypto').createHash('sha256').update(s).digest('hex');
+  const store = new Map(); let kvLists = 0;
+  const full = async () => { throw new Error('KV put() limit exceeded for the day.'); };
+  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: full, delete: full, list: async ({ prefix }) => { kvLists++; return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
+  const rows = new Map(), out = new Map(), rate = new Map();
+  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
+    first: async () => { if (/^SELECT v, exp FROM play/.test(sql)) { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; } if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
+    all: async () => {
+      if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...rows.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, v: r.v, exp: r.exp })) };
+      if (/FROM dm_out WHERE due/.test(sql)) return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) };
+      throw new Error('知らない文 ' + sql);
+    },
+    run: async () => {
+      if (/^CREATE TABLE/.test(sql)) return { meta: {} };
+      if (/^INSERT INTO play/.test(sql)) { rows.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; }
+      if (/^INSERT INTO dm_out/.test(sql)) { const o = out.get(a[0]); out.set(a[0], { text: a[1], due: o ? o.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
+      if (/^DELETE FROM dm_out/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
+      if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
+      if (/^DELETE FROM dm_rate/.test(sql)) return { meta: { changes: 0 } };
+      throw new Error('知らない文 ' + sql);
+    } }; return st; } };
+  const now = Date.now(), QT = 'q'.repeat(24); // handleDm・dmQueue は今の時刻で書く・読む
+  const conv = { updated_time: new Date(now - 11 * 3600e3).toISOString(), messages: { data: [{ id: 'mx1', created_time: new Date(now - 11 * 3600e3).toISOString(), from: { id: '7002', username: 'perupe' }, message: '住みてえ' }] } };
+  const sends = [], gh = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.endsWith('/data/config.json')) return new Response(JSON.stringify({ dm: { enabled: true, words: ['住みたい', 'すみたい'] } }), { status: 200 });
+    if (/\/7001\?fields=username/.test(u)) return new Response(JSON.stringify({ username: 'reyre', is_user_follow_business: true }), { status: 200 });
+    if (/\/conversations\?platform=instagram/.test(u)) return new Response(JSON.stringify({ data: [conv] }), { status: 200 });
+    if (/fields=followers_count/.test(u)) return new Response(JSON.stringify({ followers_count: 321 }), { status: 200 });
+    if (/\/messages$/.test(u)) { sends.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); }
+    if (/api\.github\.com/.test(u)) { gh.push(u); return new Response(null, { status: 204 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const env = { TOWN_KV: kv, PLAY_DB: db, IG_TOKEN: 'IGtest', IG_USER_ID: '17841', DM_SEND_ID: '17841', GH_DISPATCH_TOKEN: 'gh', DM_QUEUE_TOKEN: QT, SITE_ORIGIN: 'https://isle.example', _rnd: () => 0.5, _sleep: async () => {} };
+  try {
+    // Webhook の DM を積む（KV の put は失敗する日）
+    assert.strictEqual(await W.handleDm(env, [{ mid: 'mid1', igsid: '7001', text: '住みたいです', at: new Date(now - 60e3).toISOString() }]), 1);
+    assert.strictEqual(gh.length, 1, 'join を動かす');
+    assert.ok([...rows.keys()].some((k) => k.startsWith('dmq:')));
+    // 取りこぼし（DM_SWEEP_SINCE より前・DM_RECOVER の人）も拾い、rcv: も D1 に
+    const env2 = { ...env, DM_SWEEP_SINCE: new Date(now - 3600e3).toISOString(), DM_RECOVER: 'dgmryf,Perupe' };
+    assert.strictEqual(await W.sweepDm(env2, now), 1);
+    assert.ok(rows.has('rcv:perupe'));
+    assert.strictEqual(await W.sweepDm(env2, now), 0, '同じ人は 2 回拾わない');
+    // /dm/queue は D1 から（もう KV に積まないので KV の一覧は読まない）
+    const q = await (await W.dmQueue(new Request('https://w.example/dm/queue', { headers: { Authorization: 'Bearer ' + QT } }), env)).json();
+    assert.deepStrictEqual(q.items.map((x) => x.igsid).sort(), ['7001', '7002']);
+    assert.strictEqual(kvLists, 0);
+    // /dm/done：専用のリンクを D1 に作り、返事は順番待ちへ。送るのは 1 人 1 通
+    const items = q.items.map((x) => ({ ids: [x.id], text: 'ようこそ！', villager: x.igsid === '7001' ? 'reyre' : 'perupe' }));
+    const d = await (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items }) }), env, now)).json();
+    assert.deepStrictEqual(d, { sent: 0, removed: 2, queued: 2 });
+    assert.ok(rows.has('mev:reyre') && rows.has('mev:perupe'));
+    assert.strictEqual(await W.dmSendDue(env, now + 10 * 60e3), 2);
+    assert.strictEqual(await W.dmSendDue(env, now + 12 * 60e3), 0);
+    assert.deepStrictEqual(sends.map((s) => s.recipient.id).sort(), ['7001', '7002'], '二重に送らない');
+    const tok = /me=([A-Za-z0-9]{32})/.exec(sends.find((s) => s.recipient.id === '7001').message.text)[1];
+    // 遊ぶページのログイン確認（whoIs）：D1 の印で通る
+    const me = (t) => W.playApi(new Request('https://w.example/me', { headers: { Authorization: 'Bearer ' + t } }), env, now);
+    assert.strictEqual((await me(tok)).status, 200);
+    // 移る前に KV に作った印も通る（D1 に無い時だけ KV から読む）。作り直すと KV の古い印は使えない
+    const old = 'A'.repeat(32);
+    store.set('me:' + sha(old), JSON.stringify({ v: 'carol', at: '2026-11-29T00:00:00Z' })); store.set('mev:carol', sha(old));
+    assert.strictEqual((await me(old)).status, 200);
+    const fresh = await W.issueMe(env, 'carol', now);
+    assert.notStrictEqual((await me(old)).status, 200, '前の印は使えない');
+    assert.strictEqual((await me(fresh)).status, 200);
+    // フォロワー数も D1 に
+    await W.poll({ ...env, GH_DISPATCH_TOKEN: '' }, now);
+    assert.strictEqual(JSON.parse(rows.get('stats').v).followers, 321);
+    assert.strictEqual((await (await W.stats(env)).json()).followers, 321);
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.ok(!/env\.TOWN_KV\.(put|delete|get)\(/.test(src), 'TOWN_KV に直に書かない（kvOf を通す）');
+  } finally { globalThis.fetch = realFetch; W._resetDmConfig(); W._resetSiteConfig(); W._resetPlayTable(); W._resetDmTable(); W._resetWriteCount(); }
 });
 
 // ---------- 島の決まり：動物は攻撃すると逃げる（肉は柵で囲ってから）・海にはサメがいて入れない ----------
@@ -3907,12 +4001,14 @@ at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・秒もば
   const store = new Map();
   const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
   // D1 のかんたんなまね（dm_out・dm_rate の文だけ）
-  const out = new Map(), rate = new Map(); let made = 0;
+  const out = new Map(), rate = new Map(), play = new Map(); let made = 0;
   const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
-    first: async () => { if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
-    all: async () => { assert.ok(/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql), sql); return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) }; },
+    first: async () => { if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; if (/^SELECT v, exp FROM play/.test(sql)) return play.get(a[0]) || null; throw new Error('知らない文 ' + sql); },
+    all: async () => { if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...play.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, ...r })) }; assert.ok(/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql), sql); return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) }; },
     run: async () => {
       if (/^CREATE TABLE IF NOT EXISTS dm_(out|rate)/.test(sql)) { made++; return { meta: {} }; }
+      if (/^CREATE TABLE IF NOT EXISTS play/.test(sql)) return { meta: {} };
+      if (/^INSERT INTO play/.test(sql)) { play.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; } // dmq: を消した印（KV には書かない）
       assert.ok(made >= 2, '表を作ってから使う');
       if (/^INSERT INTO dm_out/.test(sql)) { const old = out.get(a[0]); out.set(a[0], { text: a[1], due: old ? old.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
       if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
