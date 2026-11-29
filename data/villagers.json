@@ -1779,5 +1779,23 @@
   "display": "daikon151",
   "via": "dm",
   "joinedAt": "20:02"
+ },
+ {
+  "key": "1b01fbeb3c",
+  "igId": "a8b9683f30be0091",
+  "name": "aka_carrot14",
+  "userHash": "2faa22befa15491d",
+  "skin": 139,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "09-29",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "aka_carrot14",
+  "via": "dm",
+  "joinedAt": "20:04"
  }
 ]
