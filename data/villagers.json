@@ -1220,5 +1220,24 @@
   "display": "namonakimono_1710",
   "via": "dm",
   "joinedAt": "16:15"
+ },
+ {
+  "key": "4beaecf7dc",
+  "igId": "f1dd0592c118dd9c",
+  "name": "tako4121306",
+  "userHash": "c11f13cb5b86c0fb",
+  "skin": 176,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "03-06",
+  "profile": {
+   "food": "きのこ"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "tako4121306",
+  "via": "dm",
+  "joinedAt": "17:01"
  }
 ]
