@@ -1871,5 +1871,22 @@
   "titles": [
    "villager_100"
   ]
+ },
+ {
+  "key": "f4e38a8528",
+  "igId": "ab54aa5267c2ee9e",
+  "name": "taig.a7852",
+  "userHash": "eb664819a95e9542",
+  "skin": 86,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "02-01",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "taig.a7852",
+  "joinedAt": "20:37"
  }
 ]
