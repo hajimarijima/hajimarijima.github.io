@@ -28,6 +28,7 @@ const FZ = require('./fishsize'); // 釣った魚の大きさと釣りランキ�
 const SMT = require('../js/smithing.js'); // 鍛冶屋と鍛冶職人（道具の作り直し・防具）
 const TN = require('../js/tents.js'); // テント（家のない人の寝床。1 つに何人・いくつまで）
 const OM = require('./oremode'); // 鉱石の持ち方（自分で持つ／島の倉庫）。コメントと web の設定（data/inbox/play.json）
+const TP = require('../js/townplan.js'); // 町割り（集会所・広場・住む区・仕事の区。config.townPlan）
 const EV = require('../js/islandevents.js'); // 島の行事（冬祭りなど）と誕生日パーティ
 const ORE_ITEMS = new Set(Object.values(O.ORE_ITEM)); // 石炭・鉄・金・ダイヤ（自分で持つ人は、チェストに入れない）
 // 村のまん中（拠点）。前のデータは (0, -1)
@@ -160,7 +161,8 @@ function stepDay(S) {
   // 建物（建てる場所も）のまわり clearBlocks ブロックには、木も岩も置かない・生やさない（無限の地形と同じ決まり）
   const clearR = ((config.terrain && config.terrain.clearBlocks) ?? 4) * 1.9 + 2.5;
   const nearBuilding = (x, z, extra = 0) => world.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < clearR + extra)
-    || !!(state.plan && state.plan.site && state.plan.site.plot !== 'ring' && Math.hypot(state.plan.site.x - x, state.plan.site.z - z) < clearR + extra);
+    || !!(state.plan && state.plan.site && state.plan.site.plot !== 'ring' && Math.hypot(state.plan.site.x - x, state.plan.site.z - z) < clearR + extra)
+    || TP.inReserved(world, config, x, z, 2); // 町割りの広場と集会所の場所（config.townPlan）
   // 島の形の町（world.islands）：陸かどうか・まだ行けない島は js/island.js で決める。橋のたもとと橋の上には何も生やさない
   const ISL = !!world.islands;
   const nearBridge = (x, z) => (world.bridges || []).some((b) => IS.bridgeDist(b, x, z) < 6);
@@ -187,6 +189,31 @@ function stepDay(S) {
   const clearAround = (x, z) => {
     for (const t of IX.trees.near(x, z, clearR - 1e-9, (t) => !t.gone)) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
     for (const r of IX.rocks.near(x, z, clearR - 1e-9, (r) => !r.gone && r.hp > 0)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
+  };
+  // 町割り（config.townPlan・js/townplan.js）：広場と集会所の場所には木も岩も置かない（はじめての日に、あった物をどける）
+  const TPON = TP.planOn(world, config);
+  if (TPON) {
+    for (const q of [TP.plazaOf(world, config), TP.hallOf(world, config)].filter(Boolean)) {
+      for (const t of IX.trees.near(q.x, q.z, q.r + 2, (t) => !t.gone)) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
+      for (const r of IX.rocks.near(q.x, q.z, q.r + 2, (r) => !r.gone && r.hp > 0)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
+    }
+    first('townplan', `町割りが決まった。${TP.hallOf(world, config).name}の場所と、その前の${TP.plazaOf(world, config).name}をあけた。家は${TP.plazaOf(world, config).name}を囲むように建て、作業台や倉庫などは住む所と分けて建てていく。`);
+  }
+  // 町割りで決まった建てる場所（区のある建物だけ。なければ null）。near：投票で選ばれた所（区の中で、そこに近い所）
+  const zoneSite = (type, near) => {
+    const zone = TPON && TP.zoneOf(config, type);
+    if (!zone) return null;
+    if (zone === 'hall' || zone === 'plaza') { const q = zone === 'hall' ? TP.hallOf(world, config) : TP.plazaOf(world, config); return q && { x: q.x, z: q.z, plot: zone, label: q.name, rot: zone === 'hall' ? q.rot : 0 }; }
+    const s = TP.pickSlot(world, config, zone, { near, reserved: state.plan && state.plan.site && state.plan.site.plot !== 'ring' ? [state.plan.site] : [] });
+    return s && { x: s.x, z: s.z, plot: s.id, label: config.townPlan.districts[zone].name, rot: s.rot };
+  };
+  // 区のない建物：選ばれた区画が町割りの場所（広場・集会所・区）にかかる時は、かからない空いた区画のうち近い所へ
+  const outsidePlan = (o) => {
+    if (!TPON || !TP.inPlanArea(world, config, o.x, o.z)) return null;
+    const used = new Set(world.buildings.map((b) => b.plot));
+    const p = world.plots.map((q, i) => ({ ...q, plot: i })).filter((q) => !used.has(q.plot) && !q.island && !TP.inPlanArea(world, config, q.x, q.z) && world.buildings.every((b) => Math.hypot(b.x - q.x, b.z - q.z) >= 7.6))
+      .sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0];
+    return p ? { x: p.x, z: p.z, plot: p.plot, label: o.name, moved: true } : null;
   };
 
   // ---- 1. 参加の登録（「参加したい」コメント） ----
@@ -317,7 +344,12 @@ function stepDay(S) {
       result.build = opt.build;
       state.plan = { build: opt.build, day, site: null, leveled: 0 };
       // 「どこに建てる？」の投票を開いていない時（持ち主が飛ばした時）は、広場の近くに建てる（場所の決まりがある建物は除く）
-      if (!B(opt.build).plot && !state.votes.some((x) => x.kind === 'where')) { const o = siteOptions(world, state)[2]; if (o) state.plan.site = { x: o.x, z: o.z, plot: o.plot, label: o.name }; }
+      if ((!B(opt.build).plot || B(opt.build).plot === 'center') && !state.votes.some((x) => x.kind === 'where')) {
+        const o = siteOptions(world, state)[2];
+        const zs = zoneSite(opt.build, o || null); // 町割りの区のある建物は、その区の中（config.townPlan）
+        if (zs) state.plan.site = zs;
+        else if (o && !B(opt.build).plot) state.plan.site = outsidePlan(o) || { x: o.x, z: o.z, plot: o.plot, label: o.name };
+      }
       const i = state.pool.indexOf(opt.build);
       if (i >= 0) { state.pool.splice(i, 1); if (!B(opt.build).unique) state.pool.push(opt.build); } // 何度も建つ物は列の後ろへ
       hist('vote_result', `「何を建てる？」の投票で「${win} ${opt.name}」に決まった${tail}。`, { kind: 'what', key: win, votes: vote.votes, voters: vote.voters });
@@ -326,14 +358,17 @@ function stepDay(S) {
       const def = state.plan && B(state.plan.build);
       if (state.plan && !state.plan.site) {
         const farm = world.buildings.find((b) => b.type === 'farm');
-        if (def.plot === 'ring') state.plan.site = { ...ctrOf(world), plot: 'ring', label: '町のまわり' };
+        const zs = (!def.plot || def.plot === 'center') && zoneSite(state.plan.build, { x: opt.x, z: opt.z }); // 町割りの区のある建物は、その区の中の、選ばれた所に近い所
+        if (zs) state.plan.site = zs;
+        else if (def.plot === 'ring') state.plan.site = { ...ctrOf(world), plot: 'ring', label: '町のまわり' };
         else if (def.plot === 'farm' && farm) state.plan.site = { x: +(farm.x + Math.cos(farm.rot) * 4.4).toFixed(2), z: +(farm.z - Math.sin(farm.rot) * 4.4).toFixed(2), plot: 'farm', label: '畑のとなり', rot: farm.rot };
         else if (def.plot && world.special[def.plot]) state.plan.site = { ...world.special[def.plot], plot: def.plot, label: def.plot === 'center' ? '町のまん中' : '海べ' };
-        else state.plan.site = { x: opt.x, z: opt.z, plot: opt.plot, label: opt.name };
+        else state.plan.site = outsidePlan(opt) || { x: opt.x, z: opt.z, plot: opt.plot, label: opt.name };
       }
       result.site = state.plan ? state.plan.site : null;
       const fixed = state.plan && state.plan.site && state.plan.site.label !== opt.name;
-      hist('vote_result', `「どこに建てる？」の投票で「${win} ${opt.name}」に決まった${tail}。${fixed ? `${def.name}は${state.plan.site.label}にしか建てられないので、${state.plan.site.label}に建てる。` : ''}`, { kind: 'where', key: win, votes: vote.votes, voters: vote.voters });
+      const moved = state.plan && state.plan.site && state.plan.site.moved;
+      hist('vote_result', `「どこに建てる？」の投票で「${win} ${opt.name}」に決まった${tail}。${fixed ? `${def.name}は${state.plan.site.label}にしか建てられないので、${state.plan.site.label}に建てる。` : moved ? '広場や家を建てる所はあけておくので、少しずらして建てる。' : ''}`, { kind: 'where', key: win, votes: vote.votes, voters: vote.voters });
     } else {
       result.recipe = opt.recipe;
       state.toolGoal = opt.recipe;
@@ -1640,12 +1675,15 @@ function stepDay(S) {
         const used = new Set(world.buildings.map((b) => b.plot));
         if (state.plan && state.plan.site) used.add(state.plan.site.plot);
         const near = (p) => Math.min(...huts().map((h) => Math.hypot(h.x - p.x, h.z - p.z)));
-        const plot = world.plots.map((p, i) => ({ ...p, plot: i })).filter((p) => !used.has(p.plot) && !p.island && Math.hypot(p.x - C0.x, p.z - C0.z) <= (AH.maxR || 30) && world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= (AH.gap || 7.6))).sort((a, b) => near(a) - near(b))[0];
+        // 町割り（config.townPlan）があれば、住む区の輪（広場を囲む。内側の輪から）。輪がうまったら前の区画（広場・区にかからない所）
+        const zs = zoneSite('hut', null);
+        const plot = zs ? { x: zs.x, z: zs.z, plot: zs.plot, rot: zs.rot }
+          : world.plots.map((p, i) => ({ ...p, plot: i })).filter((p) => !used.has(p.plot) && !p.island && Math.hypot(p.x - C0.x, p.z - C0.z) <= (AH.maxR || 30) && world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= (AH.gap || 7.6)) && !TP.inPlanArea(world, config, p.x, p.z)).sort((a, b) => near(a) - near(b))[0];
         if (!plot) break;
         for (const r of RES) if (cost[r]) spend(r, cost[r]);
         const id = 'hut_' + world.buildings.length;
         const crew = active.slice().sort((a, b) => hashStr(a.key + ':ah' + day + k) - hashStr(b.key + ':ah' + day + k)).slice(0, 3).map((v) => v.key);
-        const b = { id, type: 'hut', x: plot.x, z: plot.z, plot: plot.plot, rot: +Math.atan2(-(plot.x - C0.x), -(plot.z - C0.z)).toFixed(3), day, builders: crew, variant: R.int(0, 3), auto: true };
+        const b = { id, type: 'hut', x: plot.x, z: plot.z, plot: plot.plot, rot: plot.rot ?? +Math.atan2(-(plot.x - C0.x), -(plot.z - C0.z)).toFixed(3), day, builders: crew, variant: R.int(0, 3), auto: true };
         world.buildings.push(b);
         clearAround(b.x, b.z);
         for (const key of crew) if (life[key]) { life[key].built.push(id); life[key].xp += IC.xp.build; if (life[key].diary.length) life[key].diary[life[key].diary.length - 1].text += `村人が増えてきたので、みんなで小屋をもう 1 つ建てた。`; }

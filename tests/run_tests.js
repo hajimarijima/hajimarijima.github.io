@@ -1815,7 +1815,10 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
   const mp = r.w.plots.filter((p) => !p.island);
   assert.ok(mp.every((p) => Math.hypot(p.x - C.x, p.z - C.z) < 42), '区画は拠点のまわり（輪は 12〜40）');
   assert.ok(Date.parse(r.st.votes.find((v) => v.kind === 'what').opensAt) >= Date.parse(r.st.base.closesAt) - 1000, '拠点の票は「何を」に数えない');
-  for (const b of r.w12.buildings) assert.ok(b.plot === 'ring' || b.island || Math.hypot(b.x - C.x, b.z - C.z) < 30 || /coast/.test(b.plot), '建物は拠点のまわり ' + b.id);
+  // 町割り（config.townPlan）の区に建つ物は、区の中（拠点からのずれで決まる）
+  const TPq = require('../js/townplan.js');
+  const inZone = (b) => { const z = TPq.zoneOf(r.cfg, b.type), D = z && r.cfg.townPlan.districts[z]; return D && Math.hypot(b.x - TPq.districtCenter(r.w12, r.cfg, z).x, b.z - TPq.districtCenter(r.w12, r.cfg, z).z) <= TPq.districtR(D) + 0.01; };
+  for (const b of r.w12.buildings) assert.ok(b.plot === 'ring' || b.island || Math.hypot(b.x - C.x, b.z - C.z) < 30 || /coast/.test(b.plot) || (/^(home|work):/.test(b.plot) && inZone(b)), '建物は拠点のまわり ' + b.id);
   // 票がない時：決めない（1 日目になっても拠点の投票は開いたまま。次の朝にまた数える）
   const r0 = run(null);
   assert.strictEqual(r0.st.day, 1);
@@ -1823,6 +1826,91 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
   const ov = r0.st.votes.find((v) => v.kind === 'base');
   assert.ok(ov && ov.closesDay === 2, '拠点の投票は開いたまま（次の朝に数える）');
 });
+// ---------- 町割り（config.townPlan・js/townplan.js）：集会所・広場・住む区・仕事の区 ----------
+{
+  const TPm = require('../js/townplan.js'), TNm = require('../js/tents.js');
+  const cfgTP = liveCfg();
+  const live = () => STORE.readWorld(path.join(ROOT, 'data')); // 本番の島（読むだけ）
+  // 建物の四角（look の w・d、なければ半径の丸を四角に）。pad だけ広げる
+  const rectOf = (b, pad = 0.3) => { const L = cfgTP.buildings[b.type].look; const w = (L.w || 4) / 2 + pad, d = (L.d || 4) / 2 + pad; const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => ({ x: b.x + u * c + v * s, z: b.z - u * s + v * c })); };
+  const overlap = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q.z - p.z, nz = p.x - q.x; const pr = (Q) => Q.map((o) => o.x * nx + o.z * nz); const a = pr(A), b = pr(B); if (Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a)) return false; } return true; };
+  // 小屋を n 軒、町割りどおりに足していく（sim.js の自動の小屋と同じ pickSlot）
+  const addHuts = (w, n) => { const out = []; for (let i = 0; i < n; i++) { const s = TPm.pickSlot(w, cfgTP, 'home'); if (!s) break; const b = { id: 'hut_' + w.buildings.length, type: 'hut', x: s.x, z: s.z, plot: s.id, rot: s.rot, ring: s.ring }; w.buildings.push(b); out.push(b); } return out; };
+  t('町割り：集会所の前に広場、広場を囲む住む区に 30 軒ほど、仕事の区は別の所', () => {
+    const w = live();
+    assert.ok(TPm.planOn(w, cfgTP), '拠点が決まった島で町割りが使える');
+    const pl = TPm.plazaOf(w, cfgTP), hall = TPm.hallOf(w, cfgTP), sq = w.square;
+    // 広場は集会所と拠点（たき火）の間（集会所の前）
+    assert.ok(Math.hypot(pl.x - sq.x, pl.z - sq.z) < Math.hypot(hall.x - sq.x, hall.z - sq.z), '広場は集会所より拠点の側');
+    assert.ok(Math.hypot(pl.x - hall.x, pl.z - hall.z) < pl.r + hall.r + 4, '広場は集会所のすぐ前');
+    for (const q of [pl, hall]) {
+      assert.ok(ISX.shoreDist(w.islands[0], q.x, q.z) > q.r + 8, '海にかからない');
+      assert.ok(Math.hypot(q.x - w.pond.x, q.z - w.pond.z) > q.r + w.pond.r + 2, '池にかからない');
+      assert.ok(Math.hypot(q.x - w.campfire.x, q.z - w.campfire.z) > q.r + 2 && Math.hypot(q.x - w.chest.x, q.z - w.chest.z) > q.r + 1.5, 'たき火・チェストにかからない');
+      assert.ok(!(w.bridges || []).some((b) => ISX.bridgeDist(b, q.x, q.z) < q.r + 4), '橋にかからない');
+      assert.ok(!w.buildings.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + 4), 'もう建っている家にかからない');
+      for (const T of TNm.tentCandidates(w.square, 4).slice(0, 3)) assert.ok(!TNm.inTent(T, q.x, q.z, q.r), 'テントにかからない');
+    }
+    const huts = addHuts(w, 40);
+    assert.ok(huts.length >= 20, '住む区に小屋 ' + huts.length + ' 軒分');
+    const wc = TPm.districtCenter(w, cfgTP, 'work'), wR = TPm.districtR(cfgTP.townPlan.districts.work);
+    for (let i = 0; i < huts.length; i++) {
+      const b = huts[i];
+      if (i) assert.ok(b.ring >= huts[i - 1].ring, '内側の輪がうまってから外側の輪 ' + b.id);
+      assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, pl)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, pl)))) < 1e-3, '小屋は広場の方を向く ' + b.id);
+      assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4.6 && Math.hypot(b.x - hall.x, b.z - hall.z) > hall.r + 4.6, '広場・集会所の場所に建たない ' + b.id);
+      assert.ok(Math.hypot(b.x - wc.x, b.z - wc.z) > wR, '仕事の区に入らない ' + b.id);
+      assert.ok(ISX.shoreDist(w.islands[0], b.x, b.z) > 7, '陸の上 ' + b.id);
+      assert.ok(Math.hypot(b.x - w.pond.x, b.z - w.pond.z) > w.pond.r + 4.5 && Math.hypot(b.x - w.campfire.x, b.z - w.campfire.z) > 6, '池・たき火にかからない ' + b.id);
+      for (const T of TNm.tentCandidates(w.square, 4).slice(0, 3)) assert.ok(!TNm.inTent(T, b.x, b.z, 4.5), 'テントにかからない ' + b.id);
+      for (const o of w.buildings) if (o !== b) assert.ok(!overlap(rectOf(b), rectOf(o)), `小屋どうしが重ならない ${b.id} と ${o.id}`);
+    }
+    // 小屋は広場をぐるりと囲む（広場から見た向きが 4 方向のうち 3 つ以上に散らばる）
+    assert.ok(new Set(huts.map((b) => Math.floor(((Math.atan2(b.z - pl.z, b.x - pl.x) + Math.PI) / (Math.PI / 2)) % 4))).size >= 3, '広場を囲む');
+    // 仕事の建物は仕事の区の中（住む区の輪には入らない）
+    const w2 = live();
+    for (const type of ['workbench', 'storehouse', 'pen', 'smithy', 'barn']) {
+      assert.strictEqual(TPm.zoneOf(cfgTP, type), 'work');
+      const s = TPm.pickSlot(w2, cfgTP, 'work', { near: w2.square });
+      assert.ok(s, '仕事の区に場所がある ' + type);
+      w2.buildings.push({ id: type + '_' + w2.buildings.length, type, x: s.x, z: s.z, plot: s.id, rot: s.rot });
+      assert.ok(Math.hypot(s.x - wc.x, s.z - wc.z) <= wR && Math.hypot(s.x - wc.x, s.z - wc.z) < Math.hypot(s.x - pl.x, s.z - pl.z),'仕事の区の中で、住む区とは分かれている ' + type);
+      assert.ok(!TPm.planSlots(w2, cfgTP).some((h) => h.zone === 'home' && Math.hypot(h.x - s.x, h.z - s.z) < 8), '住む区の場所にかからない ' + type);
+    }
+    // 区も建物の種類も config に足すだけで増える
+    const cfg2 = JSON.parse(JSON.stringify(cfgTP));
+    cfg2.townPlan.districts.guild = { name: 'ギルドの区', dx: -2, dz: -40, rings: [0, 9], spacing: 9, fit: 4.7 };
+    cfg2.townPlan.buildings.guildhall = 'guild';
+    assert.strictEqual(TPm.zoneOf(cfg2, 'guildhall'), 'guild');
+    assert.ok(TPm.planSlots(live(), cfg2).some((s) => s.zone === 'guild'), '新しい区の場所ができる');
+  });
+  t('町割り：毎日の sim で、自動の小屋は住む区に、広場には木も岩も建物も置かない', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-plan-'));
+    for (const f of fs.readdirSync(path.join(ROOT, 'data'))) { const p = path.join(ROOT, 'data', f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(dir, f)); else fs.cpSync(p, path.join(dir, f), { recursive: true }); }
+    fs.rmSync(path.join(dir, 'inbox'), { recursive: true, force: true });
+    const w0 = STORE.readWorld(dir), n0 = w0.buildings.length;
+    const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+    st.res.wood = Math.max(st.res.wood, 300); fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st)); // 小屋の材料を足しておく
+    execFileSync(process.execPath, [path.join(ROOT, 'tools/sim.js'), '--days', '2'], { env: { ...process.env, TOWN_DATA: dir }, encoding: 'utf8' });
+    const w = STORE.readWorld(dir), cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+    const pl = TPm.plazaOf(w, cfg), hall = TPm.hallOf(w, cfg);
+    const added = w.buildings.slice(n0);
+    assert.ok(added.some((b) => b.type === 'hut'), '小屋が建った');
+    for (const b of added) {
+      const z = TPm.zoneOf(cfg, b.type);
+      if (z === 'home' || z === 'work') assert.ok(String(b.plot).startsWith(z + ':'), `${b.id} は${z}の区の場所 ${b.plot}`);
+      assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4, '広場に建たない ' + b.id);
+    }
+    for (const q of [pl, hall]) {
+      assert.ok(!w.trees.some((t) => !t.gone && t.state !== 'removed' && Math.hypot(t.x - q.x, t.z - q.z) < q.r + 1), '広場・集会所の場所に木がない');
+      assert.ok(!w.rocks.some((r) => r.hp > 0 && Math.hypot(r.x - q.x, r.z - q.z) < q.r + 1), '広場・集会所の場所に岩がない');
+    }
+    assert.ok(w.buildings.find((b) => b.id === 'hut_0' && b.x === w0.buildings[0].x && b.z === w0.buildings[0].z), 'もう建っている小屋は動かさない');
+    const H = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8'));
+    assert.ok(H.some((h) => h.type === 'first' && /町割りが決まった/.test(h.text)), '歴史に町割りが残る');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+}
 t('拠点の投票：config の until を過ぎたら、0 日目のうちに受付（join.js）で決まる', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-base2-'));
   const cfg = liveCfg();
@@ -2075,8 +2163,9 @@ t('住みたい：join.js で入った人に誕生日・食べ物が入り、前
   // 称号：いちばん最初に住んだ人（old_one）だけに「はじまりの村人」。歴史と日記に 1 回だけ
   const titleCheck = () => {
     const vs2 = JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8'));
-    assert.deepStrictEqual(vs2.filter((v) => (v.titles || []).length).map((v) => [v.name, v.titles]), [['old_one', ['first_villager']]]);
-    const h = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8')).filter((x) => x.type === 'title');
+    // 「はじまりの村人」だけを見る（日が進むと、鉄を初めて掘った人などの別の称号はつくことがある）
+    assert.deepStrictEqual(vs2.filter((v) => (v.titles || []).includes('first_villager')).map((v) => [v.name, v.titles.filter((x) => x === 'first_villager')]), [['old_one', ['first_villager']]]);
+    const h = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8')).filter((x) => x.type === 'title' && /はじまりの村人/.test(x.text));
     assert.strictEqual(h.length, 1); assert.strictEqual(h[0].text, 'old_one に称号『はじまりの村人』がおくられた。');
     const dy = STORE.readLife(dir)['51dd020030'].diary;
     assert.strictEqual(dy.filter((e) => e.text.includes('称号「はじまりの村人」をもらった')).length, 1, '本人の日記に 1 回');

@@ -34,6 +34,7 @@ import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
+import { planOn, plazaOf, hallOf, zoneOf } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { seededRng, fightNight, roundsOf } from './combat.js';
 import { makeFloatText } from './floattext.js';
 import { closeOf, greetOf, moreLines } from './chat.js'; // 立ち話のあいさつと言葉
@@ -253,7 +254,8 @@ async function main() {
   const TC = config.terrain || {};
   const keepOut = world.buildings.map((b) => ({ x: b.x, z: b.z, r: 2.5 }))
     .concat(state.plan && state.plan.site ? [{ x: state.plan.site.x, z: state.plan.site.z, r: 3 }] : [])
-    .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))));
+    .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
+    .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []); // 町割りの広場と集会所の場所
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   const VIEW_R = LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8);
   const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE });
@@ -288,12 +290,32 @@ async function main() {
   }
   // 道（広場があれば石畳、なければ土）
   const hasPlaza = world.buildings.some((b) => b.type === 'plaza');
+  // 町割り（config.townPlan）の広場：石畳の丸（地面より少し上。ふちは濃い石）。住む区の家からの道は広場へ
+  const PLZ = planOn(world, config) ? plazaOf(world, config) : null;
+  if (PLZ) {
+    const R0 = rnd('plaza'), stones = [0xc9c1ad, 0xbdb49e, 0xd3ccb9, 0xb2a993];
+    const tiles = [];
+    for (let x = -PLZ.r; x <= PLZ.r; x += 0.95) for (let z = -PLZ.r; z <= PLZ.r; z += 0.95) if (Math.hypot(x, z) <= PLZ.r - 0.5) tiles.push([x, z, Math.floor(R0() * stones.length)]);
+    const geo = new THREE.BoxGeometry(0.9, 0.06, 0.9);
+    stones.forEach((c, ci) => {
+      const mine = tiles.filter((t) => t[2] === ci);
+      const inst = new THREE.InstancedMesh(geo, mat(c), Math.max(1, mine.length)); const m4 = new THREE.Matrix4();
+      mine.forEach(([x, z], i) => { m4.makeTranslation(PLZ.x + x, 0.03, PLZ.z + z); inst.setMatrixAt(i, m4); });
+      inst.count = mine.length; inst.receiveShadow = true; scene.add(inst);
+    });
+    const rim = new THREE.Mesh(new THREE.RingGeometry(PLZ.r - 0.5, PLZ.r, 48), mat(0x8d846f));
+    rim.rotation.x = -Math.PI / 2; rim.position.set(PLZ.x, 0.045, PLZ.z); rim.receiveShadow = true; scene.add(rim);
+  }
   for (const b of world.buildings) {
     if (b.type === 'plaza' || b.plot === 'coast' || b.plot === 'coast2' || b.plot === 'coast3' || !onMain(b)) continue; // ほかの島の建物には、まん中からの道を引かない（海の上になる）
-    const len = Math.hypot(b.x - CTR.x, b.z - CTR.z);
-    const path = new THREE.Mesh(new THREE.PlaneGeometry(1.2, len), mat(hasPlaza ? 0xc2b59a : 0xb59a72));
-    path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(b.x - CTR.x, b.z - CTR.z);
-    path.position.set((b.x + CTR.x) / 2, 0.02, (b.z + CTR.z) / 2); path.receiveShadow = true; scene.add(path);
+    const to = PLZ && zoneOf(config, b.type) === 'home' ? PLZ : CTR;
+    const len = Math.hypot(b.x - to.x, b.z - to.z) - (to === PLZ ? PLZ.r - 0.3 : 0);
+    if (len <= 0.5) continue;
+    const ux = (b.x - to.x) / Math.hypot(b.x - to.x, b.z - to.z), uz = (b.z - to.z) / Math.hypot(b.x - to.x, b.z - to.z);
+    const s0 = to === PLZ ? PLZ.r - 0.3 : 0; // 広場へは、石畳のふちから
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(1.2, len), mat(hasPlaza || PLZ ? 0xc2b59a : 0xb59a72));
+    path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(b.x - to.x, b.z - to.z);
+    path.position.set(to.x + ux * (s0 + len / 2), 0.02, to.z + uz * (s0 + len / 2)); path.receiveShadow = true; scene.add(path);
   }
 
   const objById = {};
@@ -628,7 +650,7 @@ async function main() {
       for (const [x, z] of [[-sw, -sd], [sw, -sd], [-sw, sd], [sw, sd]]) box(0.16, sh, 0.16, 0x9b6b3d, x, sh / 2, z, g);
       for (const y of [1.1, Math.min(sh - 0.2, 2.4)]) { box(sw * 2 + 0.2, 0.14, 0.14, 0x8a5a33, 0, y, -sd, g); box(sw * 2 + 0.2, 0.14, 0.14, 0x8a5a33, 0, y, sd, g); box(0.14, 0.14, sd * 2 + 0.2, 0x8a5a33, -sw, y, 0, g); box(0.14, 0.14, sd * 2 + 0.2, 0x8a5a33, sw, y, 0, g); }
     }
-    g.position.set(plan.site.x, 0, plan.site.z); g.rotation.y = Math.atan2(-(plan.site.x - CTR.x), -(plan.site.z - CTR.z)); scene.add(g);
+    g.position.set(plan.site.x, 0, plan.site.z); g.rotation.y = plan.site.rot ?? Math.atan2(-(plan.site.x - CTR.x), -(plan.site.z - CTR.z)); scene.add(g);
     g.userData.project = 'plan'; projPicks.push(g);
     const stN = ['土台', '壁', '屋根', 'できあがり'][prog >= 1 ? 3 : prog >= st[1] ? 2 : prog >= st[0] ? 1 : 0];
     const tag = document.createElement('div'); tag.className = 'btag new'; tag.textContent = '建てている：' + config.buildings[plan.build].name + (plan.started ? `（${stN} ${Math.round(prog * 100)}%）` : '（材料と部品を集めている）');
