@@ -1478,17 +1478,20 @@ const islandRun = (() => {
   return () => {
     if (memo) return memo;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-island-'));
-    fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
+    { // 北の島の橋は「村人 1 人・8 日目から」にして、8 日目に作り始めるか見る
+      const c0 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
+      Object.assign(c0.expansion.bridges.north, { villagers: 1, minDay: 8 });
+      fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c0, null, 2));
+    }
     const env = { ...process.env, TOWN_DATA: dir };
     const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8' });
     node('tools/init.js', '--demo', '--start', '2026-11-01');
     const w0 = STORE.readWorld(dir);
     const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
-    const need = cfg.expansion.bridges.north.followers;
     const inbox = path.join(dir, 'inbox.json');
     const days = [];
     for (let d = 1; d <= 20; d++) {
-      fs.writeFileSync(inbox, JSON.stringify({ followers: d < 8 ? 10 : need + d })); // 8 日目にフォロワーが節目をこえる
+      fs.writeFileSync(inbox, JSON.stringify({ followers: 10 })); // フォロワーは少ないまま（橋は村人の数で決まる）
       node('tools/sim.js', '--inbox', inbox);
       days.push({ state: JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')), world: STORE.readWorld(dir), life: STORE.readLife(dir) });
     }
@@ -1538,7 +1541,7 @@ t('小さな島：建物・家・テントは陸の上で、重ならない', ()
   for (const k in life) { const h = life[k].home; if (h) assert.ok(world.buildings.some((b) => b.id === h && ISX.onLand(world, b.x, b.z, 2)), '家が陸の上 ' + h); }
   assert.ok(ISX.shoreDist(world.islands[0], world.campfire.x, world.campfire.z) > 30, 'テントはたき火のそば（島のまん中）');
 });
-t('橋：フォロワーが節目をこえると橋を作り始め、できると北の島で働く（それまでは北の島の木と岩にさわらない）', () => {
+t('橋：村人が節目をこえると橋を作り始め、できると北の島で働く（それまでは北の島の木と岩にさわらない）', () => {
   const { days, history, cfg } = islandRun();
   const north = (w) => w.islands.find((i) => i.id === 'north');
   const onN = (w, o) => ISX.shoreDist(north(w), o.x, o.z) > 0;
@@ -1585,7 +1588,7 @@ t('海の島々：重ならず、橋は陸から陸へ（とちゅうで別の�
     for (let k = 0; k < 72; k++) { const p = ISX.shorePoint(a, (k / 72) * Math.PI * 2); assert.ok(ISX.shoreDist(b, p.x, p.z) < -10, `${a.id} と ${b.id} が近すぎる`); }
   }
   const EXB = cfg.expansion.bridges;
-  let prev = EXB.north.followers;
+  let prev = EXB.north.villagers;
   for (const br of w0.bridges) {
     const from = w0.islands.find((i) => i.id === (br.from || 'main')), to = w0.islands.find((i) => i.id === br.to);
     assert.ok(EXB[br.id], '開く条件 ' + br.id);
@@ -1594,7 +1597,8 @@ t('海の島々：重ならず、橋は陸から陸へ（とちゅうで別の�
       const x = br.a.x + (br.b.x - br.a.x) * u, z = br.a.z + (br.b.z - br.a.z) * u;
       for (const o of w0.islands) if (o !== from && o !== to) assert.ok(ISX.shoreDist(o, x, z) < -3, `${br.id} の橋が ${o.id} を通る`);
     }
-    if (br.from) { assert.ok(EXB[br.id].followers > prev, '開く順に followers が大きい ' + br.id); prev = EXB[br.id].followers; }
+    assert.ok(EXB[br.id].followers == null, 'フォロワーの条件は使わない ' + br.id);
+    if (br.from) { assert.ok(EXB[br.id].villagers > prev, '開く順に villagers が大きい ' + br.id); prev = EXB[br.id].villagers; }
   }
 });
 t('周りの島：前の world.json も読む時に今の形・特徴へ（はじまり島は広がるだけで物は動かない）。行き先選び用の一覧・地形の木と岩は段や崖に埋まらない', () => {
@@ -1641,7 +1645,7 @@ t('周りの島：前の world.json も読む時に今の形・特徴へ（は�
 });
 t('海の島々：北の島のあと、1 つずつ橋を作って開き、開いた日に木と岩が置かれる', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-isles-'));
-  fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
+  { const c0 = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')); for (const b of Object.values(c0.expansion.bridges)) b.villagers = 0; fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c0, null, 2)); }
   const env = { ...process.env, TOWN_DATA: dir };
   const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8' });
   node('tools/init.js', '--demo', '--start', '2026-11-01');

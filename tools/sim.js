@@ -1759,7 +1759,7 @@ function stepDay(S) {
   }
 
   // ---- 8.2 となりの島へ橋をかける（config.json の expansion）----
-  // フォロワーが followers 人に届いた日から、チェストの木材と石を毎日 perDay まで使って橋を作る（keep の分はチェストに残す）。
+  // 村人（管理者はのぞく）が villagers 人に届いた日から、チェストの木材と石を毎日 perDay まで使って橋を作る（keep の分はチェストに残す）。
   // cost の分がそろうと橋ができあがり、その島へ行けるようになる（木・岩・区画・動物が使える）。投票とは別に進む
   if (ISL && config.expansion && config.expansion.bridges) {
     if (!state.expansion) state.expansion = {};
@@ -1771,7 +1771,8 @@ function stepDay(S) {
       const ex = state.expansion[br.id];
       const nm = isl.name || 'となりの島';
       if (!ex) {
-        if (state.followers < def.followers || day < (def.minDay || 1) || !active.length) continue;
+        const need = def.villagers != null ? def.villagers : (def.followers || 0); // 前の config（followers）も読む
+        if (active.length < need || day < (def.minDay || 1) || !active.length) continue;
         // 海の島への橋（from のある橋）：元の島が開いていて、ほかの橋を作っていない時だけ始める（材料を取り合わない）
         const fromIsl = world.islands.find((i) => i.id === (br.from || IS.MAIN));
         if (br.from && (!IS.isOpen(fromIsl) || Object.values(state.expansion).some((e) => !e.built))) continue;
@@ -1779,7 +1780,7 @@ function stepDay(S) {
         const m0 = world.islands[0], ddx = isl.x - m0.x, ddz = isl.z - m0.z;
         const dirJa = Math.abs(ddz) > Math.abs(ddx) * 2 ? (ddz < 0 ? '北' : '南') : Math.abs(ddx) > Math.abs(ddz) * 2 ? (ddx < 0 ? '西' : '東') : (ddz < 0 ? '北' : '南') + (ddx < 0 ? '西' : '東');
         const via = br.from && fromIsl && fromIsl.id !== IS.MAIN ? `${fromIsl.name || 'となりの島'}から、` : '';
-        hist('event', `フォロワーが${def.followers}人をこえた。${via}${dirJa}の海の向こうに見える「${nm}」へ、橋をかけることになった。チェストの木材と石を少しずつ使って作る。`, { expansion: br.id, stage: 'start' });
+        hist('event', `村人が${need}人をこえた。${via}${dirJa}の海の向こうに見える「${nm}」へ、橋をかけることになった。チェストの木材と石を少しずつ使って作る。`, { expansion: br.id, stage: 'start' });
         for (const v of active) addLine(v.key, `${nm}へ橋をかけることになった。`);
         continue;
       }
