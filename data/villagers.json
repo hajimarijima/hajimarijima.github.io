@@ -2222,5 +2222,23 @@
   "display": "reyre_y415",
   "via": "dm",
   "joinedAt": "04:30"
+ },
+ {
+  "key": "d6698907fd",
+  "igId": "dc1b385903033896",
+  "name": "peruperu2000",
+  "userHash": "ac25669d01c6d769",
+  "skin": 29,
+  "joined": "2026-11-29",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "11-21",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "peruperu2000",
+  "via": "dm",
+  "joinedAt": "04:40"
  }
 ]
