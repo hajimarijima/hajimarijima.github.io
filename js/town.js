@@ -2862,7 +2862,7 @@ function renderPanel(D) {
   const sn = startNote(state, config); // 0 日目（町が始まる前）の案内
   document.getElementById('dayline').textContent = sn || fmtDate(state.date); // 日目は下のチップに出すので、見出しは日付だけ
   const t = state.today || { jobs: {}, built: [] };
-  const builtNames = (t.built || []).map((id) => { const b = world.buildings.find((x) => x.id === id); return b ? config.buildings[b.type].name : ''; }).filter(Boolean);
+  const builtNames = (t.built || []).map((id) => { const b = world.buildings.find((x) => x.id === id); return b && b.type !== 'hut' ? config.buildings[b.type].name : ''; }).filter(Boolean); // 小屋は「〇〇ができた」を出さない
   // 最近のできごと：0 日目の案内は上の見出し（dayline）に出しているので重ねない。年表のいちばん新しい話の行を 3 つまでと、年表へのリンク
   const latest = latestLinesHtml(config, history, D.villagers, 3);
   document.getElementById('today').innerHTML =

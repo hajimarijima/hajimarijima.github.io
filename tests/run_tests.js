@@ -497,7 +497,7 @@ t('バッジ：はじまりの住人と技能バッジ（銅・銀・金・ダ�
   assert.strictEqual(CB.badgeCount(L, 'gathered.wood'), 600);
   assert.strictEqual(CB.badgeCount(L, 'built'), 5, '配列は数');
   assert.strictEqual(CB.badgeCount(L, 'nothing.here'), 0);
-  assert.deepStrictEqual(CB.badgesOf(L, { joinedDay: 1 }, BG), { founder: 0, guard: 1, lumber: 0, builder: 1 }); // 木こりは 100/1000/5000/10000 本（600 本は銅）・食べもの 50 はまだ
+  assert.deepStrictEqual(CB.badgesOf(L, { joinedDay: 1 }, BG), { founder: 0, guard: 1, lumber: 0 }); // 木こりは 100/1000/5000/10000 本（600 本は銅）・食べもの 50 はまだ・大工は 10 軒から（5 軒はまだ）
   assert.ok(!('founder' in CB.badgesOf(L, { joinedDay: BG.list.founder.founder + 1 }, BG)), 'あとから来た人ははじまりの住人ではない');
   for (const [id, B] of Object.entries(BG.list)) {
     assert.ok(B.name && B.note, id + ' の名前と説明');
