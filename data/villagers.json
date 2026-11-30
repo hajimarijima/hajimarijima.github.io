@@ -1908,9 +1908,7 @@
   "display": "ay0_____0t.16",
   "via": "dm",
   "joinedAt": "18:34",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "5bf63b5233",
@@ -1944,15 +1942,15 @@
   "source": "comment",
   "birthday": "11-17",
   "profile": {
-   "food": "きのこ"
+   "food": "からあげ"
   },
   "hidden": false,
   "display": "shanzhongchuhai",
   "via": "dm",
   "joinedAt": "18:43",
-  "oreAt": "2026-11-29T10:02:13.618Z",
+  "oreAt": "2026-11-30T08:50:13.894Z",
   "oreMode": "keep",
-  "profileAt": "2026-11-29T10:02:13.618Z",
+  "profileAt": "2026-11-30T08:50:13.894Z",
   "titles": [
    "big_catch"
   ]
@@ -2046,9 +2044,7 @@
   "display": "aka_carrot14",
   "via": "dm",
   "joinedAt": "20:04",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "6363ad485c",
@@ -2215,7 +2211,8 @@
   "display": "shouma2631",
   "joinedAt": "20:50",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "first_gold"
   ]
  },
  {
@@ -2565,7 +2562,10 @@
   "hidden": false,
   "display": "kuromame23549547566",
   "via": "dm",
-  "joinedAt": "08:02"
+  "joinedAt": "08:02",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "a5eb0c2c4f",
@@ -2646,7 +2646,7 @@
   "joined": "2026-11-30",
   "joinedDay": 4,
   "source": "comment",
-  "birthday": "11-11",
+  "birthday": "12-26",
   "profile": {
    "food": "木の実"
   },
@@ -2654,7 +2654,11 @@
   "hidden": false,
   "display": "noa959981",
   "via": "dm",
-  "joinedAt": "16:45"
+  "joinedAt": "16:45",
+  "oreAt": "2026-11-30T13:05:42.147Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-30T13:05:42.147Z",
+  "mbti": "ESFP"
  },
  {
   "key": "c3a490768c",
@@ -2722,13 +2726,17 @@
   "source": "comment",
   "birthday": "07-21",
   "profile": {
-   "food": "魚"
+   "food": "ラーメン"
   },
   "skinBody": "male",
   "hidden": false,
   "display": "f.gaku721",
   "via": "dm",
-  "joinedAt": "17:13"
+  "joinedAt": "17:13",
+  "oreAt": "2026-11-30T08:19:11.812Z",
+  "oreMode": "chest",
+  "profileAt": "2026-11-30T08:19:11.812Z",
+  "mbti": "ESFP"
  },
  {
   "key": "9adb6b4d91",
@@ -2832,12 +2840,15 @@
   "source": "comment",
   "birthday": "12-29",
   "profile": {
-   "food": "りんご"
+   "food": "マスカット"
   },
   "hidden": false,
   "display": "jyo._._.1229",
   "via": "dm",
-  "joinedAt": "17:50"
+  "joinedAt": "17:50",
+  "oreAt": "2026-11-30T08:58:18.447Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-30T08:58:18.447Z"
  },
  {
   "key": "37c7912984",
@@ -2921,12 +2932,15 @@
   "source": "comment",
   "birthday": "04-22",
   "profile": {
-   "food": "たまご"
+   "food": "馬刺し"
   },
   "hidden": false,
   "display": "taion0422",
   "via": "dm",
-  "joinedAt": "19:53"
+  "joinedAt": "19:53",
+  "oreAt": "2026-11-30T11:03:36.179Z",
+  "oreMode": "keep",
+  "profileAt": "2026-11-30T11:03:36.179Z"
  },
  {
   "key": "eb7df40a8e",
@@ -3017,7 +3031,10 @@
   "hidden": false,
   "display": "rei324422",
   "via": "dm",
-  "joinedAt": "22:24"
+  "joinedAt": "22:24",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "53975e3235",

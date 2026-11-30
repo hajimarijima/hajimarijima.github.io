@@ -2,18 +2,18 @@
  "title": "はじまり島",
  "seed": "machi-12",
  "startDate": "2026-11-27",
- "day": 4,
- "date": "2026-11-30",
+ "day": 5,
+ "date": "2026-12-01",
  "demo": false,
  "resources": {
-  "wood": 9,
-  "stone": 290,
-  "food": 383
+  "wood": 38,
+  "stone": 308,
+  "food": 834
  },
  "totals": {
-  "wood": 407.5,
-  "stone": 260,
-  "food": 451.02
+  "wood": 437.5,
+  "stone": 275,
+  "food": 994.62
  },
  "followers": 280,
  "followerLog": [
@@ -36,31 +36,35 @@
   {
    "day": 4,
    "followers": 211
+  },
+  {
+   "day": 5,
+   "followers": 280
   }
  ],
  "reached": [],
  "vote": {
-  "kind": "hall",
-  "question": "集会所はどれにする？",
-  "openedDay": 4,
-  "closesDay": 5,
-  "opensAt": "2026-11-30T00:00:00+09:00",
-  "closesAt": "2026-12-01T00:00:00+09:00",
+  "kind": "what",
+  "question": "何を建てる？",
+  "openedDay": 5,
+  "closesDay": 6,
+  "opensAt": "2026-12-01T00:00:00+09:00",
+  "closesAt": "2026-12-02T00:00:00+09:00",
   "options": [
    {
     "key": "A",
-    "design": "stage_gazebo",
-    "name": "舞台のある集会所＋たき火の東屋"
+    "build": "storehouse",
+    "name": "倉庫"
    },
    {
     "key": "B",
-    "design": "gazebo",
-    "name": "たき火の東屋だけ"
+    "build": "pen",
+    "name": "動物の柵"
    },
    {
     "key": "C",
-    "design": "stage",
-    "name": "舞台のある集会所だけ"
+    "build": "farm",
+    "name": "畑"
    }
   ],
   "votes": {
@@ -78,103 +82,84 @@
  },
  "votes": [
   {
-   "kind": "hall",
-   "question": "集会所はどれにする？",
-   "openedDay": 4,
-   "closesDay": 5,
-   "opensAt": "2026-11-30T00:00:00+09:00",
-   "closesAt": "2026-12-01T00:00:00+09:00",
+   "kind": "what",
+   "question": "何を建てる？",
+   "openedDay": 5,
+   "closesDay": 6,
+   "opensAt": "2026-12-01T00:00:00+09:00",
+   "closesAt": "2026-12-02T00:00:00+09:00",
    "options": [
     {
      "key": "A",
-     "design": "stage_gazebo",
-     "name": "舞台のある集会所＋たき火の東屋"
+     "build": "storehouse",
+     "name": "倉庫"
     },
     {
      "key": "B",
-     "design": "gazebo",
-     "name": "たき火の東屋だけ"
+     "build": "pen",
+     "name": "動物の柵"
     },
     {
      "key": "C",
-     "design": "stage",
-     "name": "舞台のある集会所だけ"
+     "build": "farm",
+     "name": "畑"
     }
    ],
    "votes": {
-    "A": 13,
-    "B": 2,
-    "C": 8
+    "A": 0,
+    "B": 0,
+    "C": 0
    },
    "manual": {
     "A": 0,
     "B": 0,
     "C": 0
    },
-   "voters": 23,
-   "timeline": [
+   "voters": 0,
+   "timeline": []
+  },
+  {
+   "kind": "where",
+   "question": "どこに建てる？",
+   "openedDay": 6,
+   "closesDay": 7,
+   "opensAt": "2026-12-02T00:00:00+09:00",
+   "closesAt": "2026-12-03T00:00:00+09:00",
+   "options": [
     {
-     "t": "2026-11-29T15:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
+     "key": "A",
+     "name": "海のそば",
+     "x": -24.59,
+     "z": 25.82,
+     "plot": 18
     },
     {
-     "t": "2026-11-29T18:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
+     "key": "B",
+     "name": "北の島の森の入口",
+     "x": 18.82,
+     "z": -92.37,
+     "plot": 50
     },
     {
-     "t": "2026-11-29T21:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    },
-    {
-     "t": "2026-11-30T00:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    },
-    {
-     "t": "2026-11-30T03:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    },
-    {
-     "t": "2026-11-30T06:00:00.000Z",
-     "A": 0,
-     "B": 0,
-     "C": 0
-    },
-    {
-     "t": "2026-11-30T09:00:00.000Z",
-     "A": 11,
-     "B": 2,
-     "C": 4
-    },
-    {
-     "t": "2026-11-30T12:00:00.000Z",
-     "A": 13,
-     "B": 2,
-     "C": 7
-    },
-    {
-     "t": "2026-11-30T15:00:00.000Z",
-     "A": 13,
-     "B": 2,
-     "C": 8
+     "key": "C",
+     "name": "広場の近く",
+     "x": -29.38,
+     "z": 12.82,
+     "plot": 1
     }
    ],
-   "postUrl": "https://www.instagram.com/reel/DgW2QArhVKl/",
-   "counted": {
-    "A": 13,
-    "B": 2,
-    "C": 8
+   "votes": {
+    "A": 0,
+    "B": 0,
+    "C": 0
    },
-   "commentCount": 23
+   "manual": {
+    "A": 0,
+    "B": 0,
+    "C": 0
+   },
+   "voters": 0,
+   "timeline": []
   }
  ],
  "decisions": [
@@ -369,6 +354,103 @@
     }
    ],
    "build": "workbench"
+  },
+  {
+   "kind": "hall",
+   "question": "集会所はどれにする？",
+   "key": "A",
+   "name": "舞台のある集会所＋たき火の東屋",
+   "day": 5,
+   "openedDay": 4,
+   "votes": {
+    "A": 13,
+    "B": 2,
+    "C": 8
+   },
+   "voters": 23,
+   "tie": false,
+   "pct": {
+    "A": 56.5,
+    "B": 8.7,
+    "C": 34.8
+   },
+   "options": [
+    {
+     "key": "A",
+     "design": "stage_gazebo",
+     "name": "舞台のある集会所＋たき火の東屋"
+    },
+    {
+     "key": "B",
+     "design": "gazebo",
+     "name": "たき火の東屋だけ"
+    },
+    {
+     "key": "C",
+     "design": "stage",
+     "name": "舞台のある集会所だけ"
+    }
+   ],
+   "opensAt": "2026-11-30T00:00:00+09:00",
+   "closesAt": "2026-12-01T00:00:00+09:00",
+   "timeline": [
+    {
+     "t": "2026-11-29T15:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-29T18:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-29T21:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-30T00:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-30T03:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-30T06:00:00.000Z",
+     "A": 0,
+     "B": 0,
+     "C": 0
+    },
+    {
+     "t": "2026-11-30T09:00:00.000Z",
+     "A": 11,
+     "B": 2,
+     "C": 4
+    },
+    {
+     "t": "2026-11-30T12:00:00.000Z",
+     "A": 13,
+     "B": 2,
+     "C": 7
+    },
+    {
+     "t": "2026-11-30T15:00:00.000Z",
+     "A": 13,
+     "B": 2,
+     "C": 8
+    }
+   ],
+   "postUrl": "https://www.instagram.com/reel/DgW2QArhVKl/",
+   "hall": "stage_gazebo"
   }
  ],
  "plan": null,
@@ -393,53 +475,53 @@
  ],
  "toolGoal": null,
  "store": {
-  "cobble": 290,
-  "wool": 69,
-  "fish_funa": 56,
-  "fish_bluegill": 25,
-  "apple": 19,
-  "seeds": 152,
-  "log": 0,
-  "sapling": 11,
-  "fish_masu": 34,
-  "fish_namazu": 17,
-  "fish_saba": 50,
-  "fish_mebaru": 69,
-  "flower_r": 30,
-  "fish_aji": 83,
-  "flower_y": 37,
-  "old_boot": 19,
-  "fish_tai": 26,
-  "old_coin": 14,
-  "stump": 46,
-  "fish_koi": 15,
-  "fish_kasago": 29,
-  "fish_ugui": 17,
-  "driftwood": 19,
+  "cobble": 308,
+  "wool": 264,
+  "fish_funa": 79,
+  "seeds": 490,
+  "sapling": 12,
+  "fish_masu": 44,
+  "fish_namazu": 28,
+  "fish_saba": 88,
+  "fish_mebaru": 111,
+  "flower_r": 114,
+  "fish_aji": 143,
+  "flower_y": 117,
+  "old_boot": 25,
+  "fish_tai": 42,
+  "old_coin": 19,
+  "stump": 47,
+  "fish_koi": 23,
+  "fish_kasago": 63,
+  "fish_ugui": 34,
+  "driftwood": 33,
   "diamond": 1,
-  "treasure_box": 34,
-  "fish_hoshi": 14,
-  "fish_tsuki": 2,
-  "pearl": 8,
-  "iron": 6,
-  "berry": 151,
-  "fish_hotaru": 4,
-  "planks": 1,
-  "stick": 3,
-  "fish_dojou": 2,
-  "wheat": 3,
-  "coal": 16,
+  "treasure_box": 40,
+  "fish_hoshi": 19,
+  "fish_tsuki": 6,
+  "pearl": 14,
+  "berry": 926,
+  "coal": 13,
   "rainbow_shell": 2,
-  "bone_meal": 4,
-  "old_crown": 1
+  "bone_meal": 8,
+  "old_crown": 1,
+  "log": 22,
+  "torch": 4,
+  "fish_bluegill": 8,
+  "fish_dojou": 7,
+  "fish_maguro": 1,
+  "fish_same": 2,
+  "fish_hotaru": 1,
+  "gold": 2,
+  "ancient_compass": 1
  },
  "bonus": {
   "wood": 0,
   "stone": 0,
   "food": 0
  },
- "weather": "雨",
- "updated": "2026-11-29T21:40:51.175Z",
+ "weather": "くもり",
+ "updated": "2026-11-30T21:50:08.237Z",
  "startedAt": "2026-11-27T06:31:57.280Z",
  "firsts": {
   "fish": 1,
@@ -464,12 +546,14 @@
   "dish_tuna_teriyaki": 4,
   "dish_berry_pie": 4,
   "dish_berry_skewer": 4,
-  "dish_fish_set": 4
+  "dish_fish_set": 4,
+  "same": 5,
+  "torch": 5
  },
  "res": {
-  "wood": 9.75,
-  "stone": 290,
-  "food": 383.56000000000006
+  "wood": 38.5,
+  "stone": 308,
+  "food": 834.64
  },
  "fishing": {
   "top": {
@@ -485,6 +569,11 @@
      4
     ],
     [
+     42,
+     "4de536ed16",
+     5
+    ],
+    [
      40,
      "6010c71aa8",
      4
@@ -493,6 +582,11 @@
      40,
      "71265ea329",
      4
+    ],
+    [
+     40,
+     "4de536ed16",
+     5
     ],
     [
      39,
@@ -513,16 +607,6 @@
      34,
      "6764b0cb0a",
      4
-    ],
-    [
-     30,
-     "54ca827060",
-     2
-    ],
-    [
-     30,
-     "0c5cb2e5ea",
-     4
     ]
    ],
    "fish_funa": [
@@ -542,9 +626,19 @@
      4
     ],
     [
+     29,
+     "4de536ed16",
+     5
+    ],
+    [
      28,
      "486848d5b1",
      3
+    ],
+    [
+     28,
+     "71265ea329",
+     5
     ],
     [
      26,
@@ -563,16 +657,6 @@
     ],
     [
      25,
-     "6764b0cb0a",
-     4
-    ],
-    [
-     23,
-     "54ca827060",
-     2
-    ],
-    [
-     22,
      "6764b0cb0a",
      4
     ]
@@ -599,6 +683,16 @@
      4
     ],
     [
+     19,
+     "71265ea329",
+     5
+    ],
+    [
+     19,
+     "4de536ed16",
+     5
+    ],
+    [
      18,
      "fecbebe3e7",
      1
@@ -617,19 +711,14 @@
      18,
      "a018829529",
      4
-    ],
-    [
-     17,
-     "ce4a151f67",
-     4
-    ],
-    [
-     17,
-     "4de536ed16",
-     4
     ]
    ],
    "fish_saba": [
+    [
+     53,
+     "cef1e22a99",
+     5
+    ],
     [
      44,
      "1b01fbeb3c",
@@ -671,17 +760,17 @@
      4
     ],
     [
-     34,
-     "78d8bb424b",
-     3
-    ],
-    [
-     34,
-     "649787876a",
-     4
+     40,
+     "16a9a9ff37",
+     5
     ]
    ],
    "fish_namazu": [
+    [
+     69,
+     "0c5cb2e5ea",
+     5
+    ],
     [
      59,
      "a018829529",
@@ -698,6 +787,11 @@
      3
     ],
     [
+     49,
+     "60bdaed6c9",
+     5
+    ],
+    [
      46,
      "fecbebe3e7",
      3
@@ -708,29 +802,19 @@
      3
     ],
     [
+     43,
+     "98bbbbbff8",
+     5
+    ],
+    [
      41,
      "fecbebe3e7",
      4
     ],
     [
-     40,
-     "54ca827060",
-     1
-    ],
-    [
-     31,
-     "6764b0cb0a",
-     2
-    ],
-    [
-     31,
-     "54ca827060",
-     4
-    ],
-    [
-     28,
-     "54ca827060",
-     3
+     41,
+     "ce4a151f67",
+     5
     ]
    ],
    "fish_mebaru": [
@@ -755,33 +839,33 @@
      4
     ],
     [
+     29,
+     "bae359feea",
+     5
+    ],
+    [
+     29,
+     "c06220e21f",
+     5
+    ],
+    [
+     28,
+     "649787876a",
+     5
+    ],
+    [
+     28,
+     "c06220e21f",
+     5
+    ],
+    [
+     28,
+     "28ba1558ca",
+     5
+    ],
+    [
      26,
      "3cb1e3c794",
-     4
-    ],
-    [
-     25,
-     "cef1e22a99",
-     3
-    ],
-    [
-     25,
-     "f4d33a7e3d",
-     3
-    ],
-    [
-     23,
-     "cef1e22a99",
-     1
-    ],
-    [
-     23,
-     "9b50e3146e",
-     4
-    ],
-    [
-     23,
-     "16a9a9ff37",
      4
     ]
    ],
@@ -802,39 +886,39 @@
      4
     ],
     [
+     34,
+     "649787876a",
+     5
+    ],
+    [
+     32,
+     "bae359feea",
+     5
+    ],
+    [
+     32,
+     "a543a9dbdb",
+     5
+    ],
+    [
+     32,
+     "3481070c61",
+     5
+    ],
+    [
+     31,
+     "19cae71ac6",
+     5
+    ],
+    [
+     31,
+     "486848d5b1",
+     5
+    ],
+    [
      30,
      "f4d33a7e3d",
      2
-    ],
-    [
-     30,
-     "cef1e22a99",
-     4
-    ],
-    [
-     30,
-     "23aa0db579",
-     4
-    ],
-    [
-     29,
-     "ddfacc1c10",
-     4
-    ],
-    [
-     28,
-     "f096d64f8d",
-     4
-    ],
-    [
-     27,
-     "23aa0db579",
-     1
-    ],
-    [
-     27,
-     "cef1e22a99",
-     3
     ]
    ],
    "fish_dojou": [
@@ -842,6 +926,11 @@
      18,
      "1330c415f0",
      4
+    ],
+    [
+     17,
+     "54ca827060",
+     5
     ],
     [
      16,
@@ -864,6 +953,11 @@
      4
     ],
     [
+     14,
+     "2f697069e6",
+     5
+    ],
+    [
      12,
      "54ca827060",
      1
@@ -877,16 +971,6 @@
      12,
      "54ca827060",
      4
-    ],
-    [
-     12,
-     "ce4a151f67",
-     4
-    ],
-    [
-     10,
-     "fecbebe3e7",
-     2
     ]
    ],
    "fish_tai": [
@@ -906,9 +990,29 @@
      4
     ],
     [
+     54,
+     "19cae71ac6",
+     5
+    ],
+    [
      53,
      "90f5cb3ce1",
      4
+    ],
+    [
+     53,
+     "a543a9dbdb",
+     5
+    ],
+    [
+     52,
+     "f7f2e6f8f4",
+     5
+    ],
+    [
+     52,
+     "19cae71ac6",
+     5
     ],
     [
      48,
@@ -916,29 +1020,9 @@
      2
     ],
     [
-     47,
-     "cef1e22a99",
-     4
-    ],
-    [
-     40,
-     "90f5cb3ce1",
-     4
-    ],
-    [
-     39,
-     "eb0f8e02f4",
-     4
-    ],
-    [
-     38,
-     "23aa0db579",
-     1
-    ],
-    [
-     38,
-     "78d8bb424b",
-     3
+     48,
+     "c4ae8d4d43",
+     5
     ]
    ],
    "fish_koi": [
@@ -948,9 +1032,19 @@
      3
     ],
     [
+     59,
+     "0c5cb2e5ea",
+     5
+    ],
+    [
      56,
      "6764b0cb0a",
      2
+    ],
+    [
+     55,
+     "60bdaed6c9",
+     5
     ],
     [
      48,
@@ -981,16 +1075,6 @@
      34,
      "6764b0cb0a",
      4
-    ],
-    [
-     27,
-     "6764b0cb0a",
-     4
-    ],
-    [
-     24,
-     "1330c415f0",
-     4
     ]
    ],
    "fish_kasago": [
@@ -1010,9 +1094,24 @@
      3
     ],
     [
+     27,
+     "3cb1e3c794",
+     5
+    ],
+    [
+     26,
+     "c4ae8d4d43",
+     5
+    ],
+    [
      25,
      "677d1a8768",
      4
+    ],
+    [
+     25,
+     "3cb1e3c794",
+     5
     ],
     [
      24,
@@ -1028,21 +1127,6 @@
      24,
      "19cae71ac6",
      4
-    ],
-    [
-     22,
-     "f4d33a7e3d",
-     3
-    ],
-    [
-     20,
-     "cef1e22a99",
-     2
-    ],
-    [
-     20,
-     "28ba1558ca",
-     3
     ]
    ],
    "fish_ugui": [
@@ -1062,9 +1146,19 @@
      3
     ],
     [
+     25,
+     "c7214b1e49",
+     5
+    ],
+    [
      24,
      "71265ea329",
      4
+    ],
+    [
+     24,
+     "55762cb66b",
+     5
     ],
     [
      23,
@@ -1082,26 +1176,36 @@
      4
     ],
     [
-     17,
-     "f513f79825",
-     4
-    ],
-    [
-     17,
-     "cb6b5021fa",
-     4
-    ],
-    [
-     16,
-     "0c5cb2e5ea",
-     4
+     20,
+     "74952709b6",
+     5
     ]
    ],
    "fish_tsuki": [
     [
+     128,
+     "74952709b6",
+     5
+    ],
+    [
+     78,
+     "74952709b6",
+     5
+    ],
+    [
      64,
      "cb6b5021fa",
      4
+    ],
+    [
+     63,
+     "cb6b5021fa",
+     5
+    ],
+    [
+     59,
+     "1330c415f0",
+     5
     ],
     [
      44,
@@ -1110,6 +1214,11 @@
     ]
    ],
    "fish_hoshi": [
+    [
+     37,
+     "f7f2e6f8f4",
+     5
+    ],
     [
      28,
      "28ba1558ca",
@@ -1136,6 +1245,11 @@
      179,
      "677d1a8768",
      4
+    ],
+    [
+     81,
+     "486848d5b1",
+     5
     ]
    ],
    "fish_hotaru": [
@@ -1150,6 +1264,16 @@
      4
     ],
     [
+     3.8,
+     "cb6b5021fa",
+     5
+    ],
+    [
+     3.3,
+     "1330c415f0",
+     5
+    ],
+    [
      3.1,
      "1330c415f0",
      4
@@ -1158,10 +1282,27 @@
      2.8,
      "1330c415f0",
      4
+    ],
+    [
+     2.2,
+     "1330c415f0",
+     5
+    ]
+   ],
+   "fish_same": [
+    [
+     210,
+     "28ba1558ca",
+     5
+    ],
+    [
+     121,
+     "a543a9dbdb",
+     5
     ]
    ]
   },
-  "catches": 393
+  "catches": 612
  },
  "nextTool": {
   "item": "stone_pickaxe",
@@ -1190,151 +1331,62 @@
  },
  "night": null,
  "today": {
-  "weather": "雨",
+  "weather": "くもり",
   "jobs": {
-   "wood": 34,
-   "stone": 24,
-   "food": 60
+   "wood": 1,
+   "stone": 1,
+   "food": 149
   },
   "gained": {
-   "wood": 177,
-   "stone": 109,
-   "food": 197
+   "wood": 29,
+   "stone": 9,
+   "food": 487.6
   },
-  "built": [
-   "workbench_5",
-   "hut_6",
-   "hut_7"
-  ],
-  "trips": 174,
+  "built": [],
+  "trips": 77,
   "crafted": [
    {
-    "who": "9b50e3146e",
-    "item": "wood_fishing_rod"
+    "who": "aa20ae47bb",
+    "item": "iron_axe"
    },
    {
-    "who": "d0b586efe1",
-    "item": "wood_fishing_rod"
+    "who": "81f3648e60",
+    "item": "iron_axe"
    },
    {
-    "who": "d6698907fd",
-    "item": "wood_fishing_rod"
+    "who": "f2244e56e0",
+    "item": "stone_axe"
    },
    {
-    "who": "ddfacc1c10",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "8f3e77efad",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "df72134563",
-    "item": "wood_axe"
-   },
-   {
-    "who": "a4c16377ef",
-    "item": "wood_axe"
-   },
-   {
-    "who": "764fd0f6ad",
-    "item": "wood_axe"
-   },
-   {
-    "who": "5bf63b5233",
-    "item": "wood_axe"
-   },
-   {
-    "who": "6010c71aa8",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "32a8db630b",
-    "item": "wood_axe"
-   },
-   {
-    "who": "44e4972b9f",
-    "item": "wood_axe"
-   },
-   {
-    "who": "5640544678",
-    "item": "wood_axe"
-   },
-   {
-    "who": "a7f015cd75",
-    "item": "wood_axe"
-   },
-   {
-    "who": "7657063664",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "7b76ff0df6",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "6cc0db3251",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "23aa0db579",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "ccc771f62a",
-    "item": "wood_axe"
-   },
-   {
-    "who": "6764b0cb0a",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "54ca827060",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "fecbebe3e7",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "cef1e22a99",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "6c3b30ecc3",
-    "item": "wood_axe"
-   },
-   {
-    "who": "140743ab0c",
-    "item": "wood_axe"
-   },
-   {
-    "who": "2f697069e6",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "a2de7ce980",
-    "item": "wood_pickaxe"
+    "who": "51dd020030",
+    "item": "torch"
    }
   ],
-  "leveled": [
-   "site"
-  ],
-  "eaten": 36.48,
-  "meals": 36,
+  "leveled": [],
+  "eaten": 99.78,
+  "meals": 94,
+  "craftNeed": {
+   "item": "diamond_pickaxe",
+   "missing": {
+    "diamond": 2,
+    "log": 1
+   }
+  },
+  "watered": 8,
+  "guardCrafts": 1,
   "birthdays": [
-   "649787876a"
+   "0316f71f99"
   ],
   "events": [
    {
     "id": "birthday",
     "name": "誕生日パーティ",
     "who": [
-     "649787876a"
+     "0316f71f99"
     ],
     "icon": "cake",
     "gifts": {
-     "649787876a": "berry"
+     "0316f71f99": "egg"
     }
    }
   ],
@@ -1492,11 +1544,11 @@
    }
   ]
  },
- "huntFails": 2,
+ "huntFails": 3,
  "penAsked": 4,
  "cave": {
   "open": 0,
   "need": 200,
-  "have": 120
+  "have": 151
  }
 }
