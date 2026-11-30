@@ -536,20 +536,6 @@
    "regrow": 1
   },
   {
-   "id": "b2",
-   "x": 36.72,
-   "z": 9.53,
-   "ready": true,
-   "regrow": 0
-  },
-  {
-   "id": "b3",
-   "x": 34.83,
-   "z": 11.49,
-   "ready": false,
-   "regrow": 2
-  },
-  {
    "id": "b4",
    "x": 36.48,
    "z": -6.34,
@@ -590,13 +576,6 @@
    "z": -6.08,
    "ready": false,
    "regrow": 2
-  },
-  {
-   "id": "b10",
-   "x": 32.08,
-   "z": 13.13,
-   "ready": false,
-   "regrow": 1
   },
   {
    "id": "b11",
@@ -824,10 +803,10 @@
   {
    "id": "workbench_5",
    "type": "workbench",
-   "x": 22.74,
-   "z": 10.02,
-   "plot": "work:1:3",
-   "rot": 1.201,
+   "x": 33,
+   "z": 14,
+   "plot": "work:0:0",
+   "rot": -2.154,
    "day": 4,
    "builders": [
     "c34edc2cfa",
@@ -1855,10 +1834,10 @@
    "-2,-2": "252gx2gb",
    "-1,-2": "94gx26gx13gb4gx32gx5gb15gb5go3gf40go9g",
    "0,-2": "118g2b8gb16gx2gx28gx3gx4gb9gbo4gb9gb5gx9gx23gx3g",
-   "0,0": "8gx29gb15gbgx34g2b3gxgx21gx3gx3gx8gx6go10go21gx33gt6gp4gp8gu3go3gp2gp12g",
+   "1,0": "k4gp17gp9gx16gkx33gx27gb19gx29gx31go15gu13gu30g",
    "0,-1": "6gxo2go3gx4go4gb15gb49gx16g2bx12gx27gxgx3go2gkx3gx5gx43gx7gx11gb7gx7g2b4g",
+   "0,0": "8gx29gb15gbgx39gxgx21gx3gx3gx8gx6go10go21gx33gt6gp4gp8gu3go3gp2gp12g",
    "1,-1": "66gbgx13gb15gx31gk13gxkx21gp7gpkp13gk2gkgu11gp33gk4gp7g",
-   "1,0": "k4gp17gp9gp16gkt31gkgt10gkgk34gp29gp31go15gu13gu30g",
    "-1,-4": "7go5gu13gx18go9gu2go10gx17gu2gx10gx6gugt14gr12gx13gx17gx2gx10go5gx26gu36gt",
    "-1,1": "gu4go4gu19gp22gugu5gu3gp25gp7gp155g",
    "-2,1": "9gp36gt16gp192g",
@@ -2456,7 +2435,9 @@
   },
   "17,2": {
    "regrow": 3,
-   "born": 4
+   "born": 4,
+   "gone": 1,
+   "removedDay": 4
   },
   "18,-10": {
    "regrow": 2,
@@ -2481,7 +2462,9 @@
   },
   "19,10": {
    "regrow": 3,
-   "born": 4
+   "born": 4,
+   "gone": 1,
+   "removedDay": 4
   },
   "19,13": {
    "regrow": 2,
@@ -2490,7 +2473,9 @@
   },
   "19,3": {
    "born": 2,
-   "logs": 0
+   "logs": 0,
+   "gone": 1,
+   "removedDay": 4
   },
   "1,-21": {
    "regrow": 3,
@@ -2539,11 +2524,15 @@
    "born": 1,
    "logs": 4,
    "owner": "2d0248f554",
-   "work": 12
+   "work": 12,
+   "gone": 1,
+   "removedDay": 4
   },
   "21,8": {
    "regrow": 3,
-   "born": 4
+   "born": 4,
+   "gone": 1,
+   "removedDay": 4
   },
   "23,1": {
    "regrow": 1,
