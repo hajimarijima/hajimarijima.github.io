@@ -51,7 +51,15 @@ function setup() {
   bar.innerHTML = `<button type="button" class="fs-btn fs-rand" aria-label="ランダムな人の家へ" title="シャッフル">${icon('dices', { size: 22 })}</button>`
     + `<button type="button" class="fs-btn fs-photo" aria-label="写真をとる" title="写真をとる">${icon('camera', { size: 20 })}</button>`
     + `<button type="button" class="fs-back" aria-label="全画面をやめてもどる">${icon('x', { size: 18 })}<span>もどる</span></button>`;
-  map.append(open, bar);
+  // 町の上の文字（小屋の番号・建物の札・名前札・ふきだし）をまとめて隠す。全画面ボタンの左と、全画面中のバーの左はし
+  const tagsBtn = (cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = icon('tag', { size: 20 }); return b; };
+  const tg1 = tagsBtn('fs-open fs-tags'), tg2 = tagsBtn('fs-btn fs-tags');
+  let off = false; try { off = localStorage.getItem('town.tags') === 'off'; } catch (e) { off = false; }
+  const setTags = () => { document.body.classList.toggle('notags', off); for (const b of [tg1, tg2]) { b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '町の文字を出す' : '町の文字を隠す'; b.setAttribute('aria-label', b.title); } };
+  for (const b of [tg1, tg2]) b.addEventListener('click', () => { off = !off; try { localStorage.setItem('town.tags', off ? 'off' : 'on'); } catch (e) { /* 覚えられなくても切りかえる */ } setTags(); });
+  setTags();
+  bar.prepend(tg2);
+  map.append(tg1, open, bar);
   const rand = document.getElementById('randbtn');
   const fr = bar.querySelector('.fs-rand');
   fr.addEventListener('click', () => rand && rand.click()); // 検索欄の横のサイコロと同じ動き

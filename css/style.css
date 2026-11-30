@@ -994,7 +994,10 @@ html.pm-notags .nametag { visibility: hidden; }
 /* ---------- 町の全画面（js/fullscreen.js）。右上の角のボタンで町だけを画面いっぱいに ---------- */
 .fs-open { position: absolute; top: 8px; right: 8px; z-index: 6; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); border-radius: 12px; background: rgba(255,253,247,.95); color: var(--ink); cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .fs-open:hover { color: var(--accent-ink); }
-.townpage .hud { right: 56px; } /* 右上の全画面ボタンに札がかからないように */
+.townpage .hud { right: 104px; } /* 右上の文字ボタン・全画面ボタンに札がかからないように */
+.fs-open.fs-tags { right: 56px; } /* 全画面ボタンの左。町の文字をまとめて隠す（js/fullscreen.js） */
+.fs-tags[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+body.notags .btag, body.notags .nametag, body.notags .bubble { display: none !important; }
 .fs-bar { display: none; }
 .fs-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
 .fs-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
@@ -1006,6 +1009,7 @@ html.pm-notags .nametag { visibility: hidden; }
 html.fs-on, html.fs-on body { overflow: hidden; }
 html.fs-on .townpage .map, html.fs-on .map { position: fixed; inset: 0; z-index: 45; width: 100%; height: 100% !important; min-height: 0; max-height: none; margin: 0; border-radius: 0; box-shadow: none; }
 html.fs-on .fs-open, html.fs-on .findmsg { display: none; }
+html.photo-on .fs-open { display: none; }
 html.fs-on .fs-bar { display: flex; align-items: center; gap: 8px; position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 7; }
 html.photo-on .fs-bar { display: none; }
 html.fs-on .hud { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(214px + env(safe-area-inset-right)); }
