@@ -24,13 +24,14 @@ import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコ
 import { bandHtml as versusBand } from './versus.js'; // 一週間の対決投票の赤と青の割合バー
 // 動画の書き出し（?video=1）で開いた時
 let IS_VIDEO = false;
-// 小屋の番号札（1号・2号…）を出す・隠す：町の上のカードの「番号」ボタン。えらんだ方はこの端末に覚えておく
+// 小屋の番号札（小屋 1 号・2 号…）：ふだんは出さない（css の body:not(.showhuttag) .btag.huttag）。
+//   町の上のカードに「番号」ボタン（#hutbtn）があれば、それで出せる。えらんだ方はこの端末に覚えておく
 (function hutTagToggle() {
   const b = typeof document !== 'undefined' && document.getElementById('hutbtn');
   if (!b) return;
-  let off = false; try { off = localStorage.getItem('town.hutTags') === 'off'; } catch (e) { off = false; }
-  const set = () => { document.body.classList.toggle('nohuttag', off); b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '小屋の番号を出す' : '小屋の番号を隠す'; b.setAttribute('aria-label', b.title); };
-  b.addEventListener('click', () => { off = !off; try { localStorage.setItem('town.hutTags', off ? 'off' : 'on'); } catch (e) { /* 覚えられなくても切りかえる */ } set(); });
+  let off = true; try { off = localStorage.getItem('town.hutTags2') !== 'on'; } catch (e) { off = true; }
+  const set = () => { document.body.classList.toggle('showhuttag', !off); b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '小屋の番号を出す' : '小屋の番号を隠す'; b.setAttribute('aria-label', b.title); };
+  b.addEventListener('click', () => { off = !off; try { localStorage.setItem('town.hutTags2', off ? 'off' : 'on'); } catch (e) { /* 覚えられなくても切りかえる */ } set(); });
   set();
 })();
 import { makeTerrain, BLOCK, CHUNK } from './terrain_gen.js';
@@ -1217,23 +1218,6 @@ async function main() {
       list.forEach((p, k) => { q.setFromAxisAngle(up, p.bedAt.yaw); m4.compose(new THREE.Vector3(p.bedAt.cx, 0, p.bedAt.cz), q, one); im.setMatrixAt(k, m4); });
       im.castShadow = !LITE; im.receiveShadow = true; scene.add(im);
     }
-  }
-  // 家の中で寝ている人がいる家の上に「寝ている」の札（家は外から中が見えないので、札で分かるようにする）
-  const sleepTags = new Map();
-  function updateSleepTags() {
-    const n = new Map();
-    for (const p of people) if (p.mode === 'sleep' && p.sleepAt && p.sleepAt.inside && p.homeB) n.set(p.homeB.id, (n.get(p.homeB.id) || 0) + 1);
-    for (const [id, c] of n) {
-      let t = sleepTags.get(id);
-      if (!t) {
-        const b = objById[id], el = document.createElement('div'); el.className = 'btag sleeptag';
-        const obj = new CSS2DObject(el); obj.position.set(b.x, ((config.buildings[b.type].look || {}).h || 2) + 0.9, b.z); scene.add(obj);
-        t = { el, obj }; sleepTags.set(id, t);
-      }
-      t.el.textContent = c > 1 ? `Zz ${c} 人が寝ている` : 'Zz 寝ている';
-      t.obj.visible = true; t.el.style.display = '';
-    }
-    for (const [id, t] of sleepTags) if (!n.has(id)) { t.obj.visible = false; t.el.style.display = 'none'; }
   }
   // 仕事のあとの時間の場所（人と時刻から決まる。おしゃべりは 2 人で同じ場所を出して向かい合う）
   const FREE_ACT = new Set(['walk', 'chat', 'view', 'water', 'pet', 'help']);
@@ -2670,7 +2654,7 @@ async function main() {
       if (!p.ch.visible) p.bubble.hidden = true; // 家の中で寝ている人の札は出さない（CSS2D は親が見えなくても出るため）
       p.label.style.fontSize = dd > 70 * VIEW_K ? '10px' : '11px';
     }
-    if ((frame & 7) === 0) updateSleepTags();
+    // 家の上の「Zz ○人が寝ている」の札は出さない（町の上が札でうるさくなるので、やめた）
     // 名前の札の重なりよけは止めた（人が動くたびに札がずれたり消えたりしてチカチカするため。重なってもよい）
     frame++;
     if (false) {

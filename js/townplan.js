@@ -252,7 +252,11 @@ function streetRoads(world, config, ST, foot) {
     const { s, v } = ST.sv(b);
     let p, q;
     if (s > HS + 2) { p = ST.at(s - 2.8, v); q = ST.at(back, v); }
-    else { const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V); }
+    else {
+      const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V);
+      // 拠点の裏の小屋の区（通りのない所）で、前の道より内側の家は、拠点の丸のふちから家まで（外側の家の下を通さない）
+      if (s < (D.streetFrom ?? 3) && Math.abs(v) < V) { const L = dist(b, sq) || 1, r = sq.r + 0.3; q = { x: sq.x + (b.x - sq.x) / L * r, z: sq.z + (b.z - sq.z) / L * r }; }
+    }
     out.push({ x1: r2(q.x), z1: r2(q.z), x2: r2(b.x), z2: r2(b.z), w: 1.3, kind: 'home', id: b.id, from: { x: r2(p.x), z: r2(p.z) } });
   }
   return out;

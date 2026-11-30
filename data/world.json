@@ -532,8 +532,8 @@
  "fields": [
   {
    "id": "f0",
-   "x": -26.97,
-   "z": 24.96,
+   "x": -21.8,
+   "z": 37.43,
    "rot": 0,
    "stage": 2,
    "day": 2,
@@ -558,8 +558,8 @@
   },
   {
    "id": "f2",
-   "x": -17.9,
-   "z": 23.9,
+   "x": -15.18,
+   "z": 34.04,
    "rot": 0,
    "stage": 2,
    "day": 2,
@@ -584,8 +584,8 @@
   },
   {
    "id": "f4",
-   "x": -30.76,
-   "z": 30.01,
+   "x": -39.85,
+   "z": 35.26,
    "rot": 0,
    "stage": 2,
    "day": 2,
@@ -610,8 +610,8 @@
   },
   {
    "id": "f6",
-   "x": -12.35,
-   "z": 24.77,
+   "x": -11.04,
+   "z": 34.68,
    "rot": 0,
    "stage": 2,
    "day": 2,
@@ -947,6 +947,66 @@
    "day": 4,
    "builders": [],
    "variant": 0,
+   "auto": true
+  },
+  {
+   "id": "hut_17",
+   "type": "hut",
+   "x": -29.97,
+   "z": 19.39,
+   "plot": "home:s:16",
+   "rot": -2.439,
+   "day": 4,
+   "builders": [],
+   "variant": 3,
+   "auto": true
+  },
+  {
+   "id": "hut_18",
+   "type": "hut",
+   "x": -22.63,
+   "z": 28.06,
+   "plot": "home:s:17",
+   "rot": -2.439,
+   "day": 4,
+   "builders": [],
+   "variant": 2,
+   "auto": true
+  },
+  {
+   "id": "hut_19",
+   "type": "hut",
+   "x": -30.65,
+   "z": 34.85,
+   "plot": "home:s:18",
+   "rot": -2.44,
+   "day": 4,
+   "builders": [],
+   "variant": 1,
+   "auto": true
+  },
+  {
+   "id": "hut_20",
+   "type": "hut",
+   "x": -37.98,
+   "z": 26.17,
+   "plot": "home:s:19",
+   "rot": -2.439,
+   "day": 4,
+   "builders": [],
+   "variant": 0,
+   "auto": true
+  },
+  {
+   "id": "hut_21",
+   "type": "hut",
+   "x": -11.59,
+   "z": 25.64,
+   "plot": "home:s:20",
+   "rot": -2.44,
+   "day": 4,
+   "builders": [],
+   "variant": 3,
    "auto": true
   }
  ],
@@ -1881,18 +1941,18 @@
   "chunks": {
    "-1,-1": "60go97go27go19gxg4q11gb5q11g6q10g",
    "-2,-1": "15gb27gx14g2b126gx51g2q10gf3g2q",
-   "-2,0": "14g2q14g2q14g2q9gf4g2q15gq24gf33gt29gp19gx48gx17gf",
-   "-1,0": "6q4gx5g6q10g6q10g5q11g4q7gx24g3w7go4g5wgx9g5w12g3w4gogxbgx13gb23gf10gf7gf3gx5go25gx2g",
+   "-2,0": "14g2q14g2q14g2q9gf4g2q15gq24gf33gt29gx6gb12gx30g2b16gx18g",
+   "-1,0": "6q4gx5g6q10g6q10g5q11g4q7gx24g3w7go4g5wgx9g5w8gb3g3w4gogxbgx13gb42g2b2gx5gob24gx2g",
    "-2,-2": "252gx2gb",
    "-1,-2": "94gx26gx13gb4gx32gx5gb15gb5go3gf40go9g",
    "0,-2": "118g2b8gb16gx2gx28gx3gx4gb9gbo4gb9gb5gx9gx23gx3g",
    "0,-1": "6gxo2go3gb4go4gb15gb49gx16g2bx12gx33go3gx3gx49gx7gx11gb7gx7g2b4g",
    "0,0": "8gx29gb15gbgx39gxgb21gx3gx3gx8gx6go10go21gx33gx6gp4gp8gu3go3gx2gp12g",
    "1,-1": "66gbgx13gb15gx45gxgx21gx7gxgx18gx11gx38gp7g",
+   "-2,1": "9gx33gf2gxb15gx192g",
+   "-1,1": "gx4go4gx12gf6gxb9gf9gfgxgu5gu3gx25gp7gp155g",
    "1,0": "5gp17gp9gx16gkx33gx47gx29gx31go15gu13gu30g",
    "-1,-4": "7go5gu13gx18go9gu2go10gx17gu2gx10gx6gugt14gr12gx13gx17gx2gx10go5gx26gu36gt",
-   "-1,1": "gx4go4gx19gx22gugu5gu3gx25gp7gp155g",
-   "-2,1": "9gx36gx16gx192g",
    "-1,-5": "234gx19gxg",
    "-1,-3": "8gr3gx11gugu18gp28gr18gx17go13gx130g",
    "0,-3": "4gx2gx2gt3gu3gx6gt6gx19gt2gu8gxgo31gu157g",
@@ -1923,7 +1983,9 @@
   "-10,19": {
    "logs": 0,
    "cutDay": 2,
-   "spawned": 4
+   "spawned": 4,
+   "gone": 1,
+   "removedDay": 4
   },
   "-12,22": {
    "regrow": 3,
@@ -2026,7 +2088,9 @@
   },
   "-24,10": {
    "regrow": 1,
-   "born": 3
+   "born": 3,
+   "gone": 1,
+   "removedDay": 4
   },
   "-2,-27": {
    "regrow": 3,

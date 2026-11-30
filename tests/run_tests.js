@@ -1967,7 +1967,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     fs.rmSync(path.join(dir, 'inbox'), { recursive: true, force: true });
     const w0 = STORE.readWorld(dir), n0 = w0.buildings.length;
     const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
-    st.res.wood = Math.max(st.res.wood, 300); fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st)); // 小屋の材料を足しておく
+    st.res.wood = Math.max(st.res.wood, 300); st.store.log = Math.max(st.store.log || 0, 300); fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st)); // 小屋の材料を足しておく
     execFileSync(process.execPath, [path.join(ROOT, 'tools/sim.js'), '--days', '2'], { env: { ...process.env, TOWN_DATA: dir }, encoding: 'utf8' });
     const w = STORE.readWorld(dir), cfg = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
     const pl = TPm.plazaOf(w, cfg), hall = TPm.hallOf(w, cfg);
@@ -2412,7 +2412,9 @@ t('ベッド：家ができたら家の中（床の中に並べる）。家が�
   assert.ok(/if \(p\.homeB\) \{[\s\S]{0,200}bedInHouse\(p\.homeB/.test(src), '家があれば家の中のベッド');
   assert.ok(/p\.bedAt\.inside \? \{ x: p\.home\.x/.test(src), '家の中のベッドで寝る人は外から見えない（家の扉まで歩いて入る）');
   assert.ok(/filter\(\(p\) => !p\.bedAt\.inside\)/.test(src), '家の中のベッドは描かない');
-  assert.ok(/Zz 寝ている/.test(src), '家の上に「寝ている」の札');
+  assert.ok(!/'Zz 寝ている'/.test(src) &&!/sleeptag/.test(src), '家の上に「Zz 寝ている」の札は出さない');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(/body:not\(\.showhuttag\) \.btag\.huttag \{ display: none/.test(css), '小屋の番号札はふだん出さない');
 });
 t('テント：家のない人は大きいテントの中（1 つに perTent 人、maxTents まで）。ベッドはテントか家の中だけ。入れない人はたき火のそば', () => {
   const TN = require('../js/tents.js'), BD = require('../js/beds.js');

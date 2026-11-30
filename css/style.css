@@ -129,7 +129,6 @@ h2 { font-size: 17px; margin: 22px 0 10px; }
 .bdgcard .tiers figure.none .bdgimg { filter: grayscale(1) brightness(1.15) contrast(.6); opacity: .5; }
 @media (max-width: 420px) { .bdgcard > .bdgimg { width: 48px; height: 48px; } }
 .nametag .tstar { color: #ffd34d; margin-left: 2px; font-size: 9px; }
-.btag.sleeptag { background: rgba(44,52,96,.82); color: #e8ecff; font-size: 10px; border-color: rgba(255,255,255,.25); }
 
 /* 村人カード（地図の上） */
 .vcard {
@@ -769,7 +768,7 @@ details[open] > summary .tl-lines { display: none; } /* 開いた時はおもな
 /* ---------- 写真モード（js/photomode.js） ---------- */
 .tc-links { display: flex; align-items: center; gap: 8px; }
 .photobtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-body.nohuttag .btag.huttag { display: none !important; } /* 「番号」ボタンで小屋の番号札を隠す（js/town.js の hutTagToggle） */
+body:not(.showhuttag) .btag.huttag { display: none !important; } /* 小屋の番号札はふだん出さない。「番号」ボタンがあればそれで出す（js/town.js の hutTagToggle） */
 .hutbtn[aria-pressed="true"] { opacity: .5; text-decoration: line-through; }
 .cardbtns .pm-cardbtn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #fff; color: var(--accent-ink); border: 2px solid var(--accent); }
 .sm-join.sm-photo { margin-top: 10px; border-color: var(--line); }
