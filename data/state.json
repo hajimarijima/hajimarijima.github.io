@@ -39,8 +39,83 @@
   }
  ],
  "reached": [],
- "vote": null,
- "votes": [],
+ "vote": {
+  "kind": "hall",
+  "question": "集会所はどれにする？",
+  "openedDay": 4,
+  "closesDay": 5,
+  "opensAt": "2026-11-30T00:00:00+09:00",
+  "closesAt": "2026-12-01T00:00:00+09:00",
+  "options": [
+   {
+    "key": "A",
+    "design": "stage_gazebo",
+    "name": "舞台のある集会所＋たき火の東屋"
+   },
+   {
+    "key": "B",
+    "design": "gazebo",
+    "name": "たき火の東屋だけ"
+   },
+   {
+    "key": "C",
+    "design": "stage",
+    "name": "舞台のある集会所だけ"
+   }
+  ],
+  "votes": {
+   "A": 0,
+   "B": 0,
+   "C": 0
+  },
+  "manual": {
+   "A": 0,
+   "B": 0,
+   "C": 0
+  },
+  "voters": 0,
+  "timeline": []
+ },
+ "votes": [
+  {
+   "kind": "hall",
+   "question": "集会所はどれにする？",
+   "openedDay": 4,
+   "closesDay": 5,
+   "opensAt": "2026-11-30T00:00:00+09:00",
+   "closesAt": "2026-12-01T00:00:00+09:00",
+   "options": [
+    {
+     "key": "A",
+     "design": "stage_gazebo",
+     "name": "舞台のある集会所＋たき火の東屋"
+    },
+    {
+     "key": "B",
+     "design": "gazebo",
+     "name": "たき火の東屋だけ"
+    },
+    {
+     "key": "C",
+     "design": "stage",
+     "name": "舞台のある集会所だけ"
+    }
+   ],
+   "votes": {
+    "A": 0,
+    "B": 0,
+    "C": 0
+   },
+   "manual": {
+    "A": 0,
+    "B": 0,
+    "C": 0
+   },
+   "voters": 0,
+   "timeline": [],
+   "postUrl": "https://www.instagram.com/reel/DgW2QArhVKl/"
+  }
+ ],
  "decisions": [
   {
    "kind": "what",
