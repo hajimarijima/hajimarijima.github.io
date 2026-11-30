@@ -99,7 +99,10 @@ loadAll().then(({ state, config }) => {
     // 投票の投稿の URL（config.votePostUrl。インスタの投稿の URL を貼る）。あればコメントへ行く大きいボタンを出す
     // 投稿の URL が空の時は、インスタのプロフィール（config.profileUrl）へ
     const IG = /^https:\/\/(www\.)?instagram\.com\//;
-    const post = IG.test(config.votePostUrl || '') ? config.votePostUrl : '';
+    // 投票ごとの投稿（v.postUrl）があればそこへ。まだなければ今の URL（ほかの投票で使った投稿なら出さない）
+    const pk = (u) => (/\/(?:reel|p)\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || '';
+    const usedElse = [...votes, ...(state.decisions || [])].some((x) => x !== v && x.postUrl && pk(x.postUrl) === pk(config.votePostUrl));
+    const post = IG.test(v.postUrl || '') ? v.postUrl : IG.test(config.votePostUrl || '') && !usedElse ? config.votePostUrl : '';
     const prof = !post && IG.test(config.profileUrl || '') ? config.profileUrl : '';
     const go = post ? `<a class="btn igpost" href="${esc(post)}" target="_blank" rel="noopener">インスタの投稿にコメントして投票する</a>`
       : prof ? `<a class="btn igpost" href="${esc(prof)}" target="_blank" rel="noopener">インスタで投票の投稿にコメントする</a>` : '';

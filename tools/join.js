@@ -129,6 +129,10 @@ if (bv) {
 //   始まっていない投票は数えない。締め切りのあとのコメントは数えない
 if (inbox && inbox.voteComments) {
   for (const v of (S.state.votes || []).filter((x) => x.kind !== 'base' && x.opensAt && Date.parse(x.opensAt) <= NOW.getTime())) {
+    // その投票の投稿のコメントだけ数える（ほかの動画の投稿の A・B・C は拾わない）
+    const hadPost = v.postUrl;
+    if (!P.voteCountsPost(v, S.state, config, NOW.getTime())) continue;
+    if (!hadPost) stateChanged = true;
     const before = JSON.stringify([v.votes, v.voters, v.commentCount]);
     const close = v.closesAt && Date.parse(v.closesAt) < NOW.getTime() ? v.closesAt : NOW.toISOString();
     const t = P.tallyVote(inbox.voteComments, { opensAt: v.opensAt, closesAt: close, exclude: owners });

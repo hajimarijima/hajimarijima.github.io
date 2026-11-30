@@ -326,6 +326,8 @@ function stepDay(S) {
     }
   };
   const retally = (vote) => {
+    // 本物のコメントは、その投票の投稿の時だけ数える（P.voteCountsPost）。ちがう投稿なら、前に数えた票のまま
+    if (inbox && inbox.voteComments && !P.voteCountsPost(vote, state, config)) return { who: [] };
     const comments = (inbox && inbox.voteComments) || vote.demoComments || [];
     const tally = P.tallyVote(comments, { opensAt: vote.opensAt, closesAt: vote.closesAt });
     const manual = vote.manual || { A: 0, B: 0, C: 0 }; // 手で書いた票（data/state.json の votes[].manual）
@@ -339,7 +341,7 @@ function stepDay(S) {
   // 特別な建物（時計台など）は、フォロワーの数では候補に入らない。入れる時は config の choicePool に手で足す
   // （コメントのリクエストは tools/requests.js で数えるだけで、投票は変えない）
   // 締め切った投票を決める（何を → どこに の順）
-  const ORDER = { what: 0, where: 1, tool: 2 };
+  const ORDER = { what: 0, where: 1, tool: 2, hall: 3 };
   for (const vote of state.votes.filter((v) => day >= v.closesDay).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])) {
     closedVoters = closedVoters.concat(retally(vote).who);
     const max = Math.max(vote.votes.A, vote.votes.B, vote.votes.C);
@@ -348,13 +350,18 @@ function stepDay(S) {
     const opt = vote.options.find((o) => o.key === win);
     const total = vote.votes.A + vote.votes.B + vote.votes.C;
     const result = {
-      kind: vote.kind, question: KIND_Q[vote.kind], key: win, name: opt.name, day, openedDay: vote.openedDay,
+      kind: vote.kind, question: vote.question || KIND_Q[vote.kind], key: win, name: opt.name, day, openedDay: vote.openedDay,
       votes: vote.votes, voters: vote.voters, tie: tops.length > 1,
       pct: Object.fromEntries(['A', 'B', 'C'].map((k) => [k, total ? Math.round((vote.votes[k] / total) * 1000) / 10 : 0])),
       options: vote.options, opensAt: vote.opensAt, closesAt: vote.closesAt, timeline: vote.timeline,
+      ...(vote.postUrl ? { postUrl: vote.postUrl } : {}), // 使った投稿（次の投票で同じ投稿を数えない）
     };
     const tail = `（A ${vote.votes.A} 票・B ${vote.votes.B} 票・C ${vote.votes.C} 票、${vote.voters} 人が投票${tops.length > 1 ? '、同点のためくじ引き' : ''}）`;
-    if (vote.kind === 'what') {
+    if (vote.kind === 'hall') {
+      // 集会所の形の投票（手で state.votes に足す）。決まった形を残すだけで、建てるのは別に入れる
+      result.hall = opt.design || win;
+      hist('vote_result', `「${vote.question || '集会所はどれにする？'}」の投票で「${win} ${opt.name}」に決まった${tail}。`, { kind: 'hall', key: win, votes: vote.votes, voters: vote.voters });
+    } else if (vote.kind === 'what') {
       result.build = opt.build;
       state.plan = { build: opt.build, day, site: null, leveled: 0 };
       // 「どこに建てる？」の投票を開いていない時（持ち主が飛ばした時）は、広場の近くに建てる（場所の決まりがある建物は除く）

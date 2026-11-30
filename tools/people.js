@@ -491,4 +491,18 @@ function movedBefore(moved, r) {
   return moved.some((m) => ((u && m.u === u) || (ig && (m.ig || []).includes(ig))) && at <= Date.parse(m.at));
 }
 
-module.exports = { loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };
+// 投票の投稿は、その動画の投票だけで数える（ほかの投票の投稿のコメントを拾わない）。
+//   vote.postUrl：その投票の投稿。始まった投票に postUrl がなく、今の votePostUrl がほかの投票（締めた結果も）で使われていなければ、それをこの投票の投稿にする。
+//   数えてよいのは vote.postUrl が今の votePostUrl と同じ時だけ（読んでいるコメントはその投稿のもの）
+const postKey = (u) => { const m = /instagram\.com\/(?:[^/]+\/)?(?:reel|p)\/([A-Za-z0-9_-]+)/.exec(String(u || '')); return m ? m[1] : ''; };
+function voteCountsPost(vote, state, config, now = Date.now()) {
+  const cur = postKey(config && config.votePostUrl);
+  if (!cur) return false;
+  if (!vote.postUrl && vote.opensAt && Date.parse(vote.opensAt) <= now) {
+    const used = [...(state.votes || []), ...(state.decisions || [])].some((v) => v !== vote && postKey(v.postUrl) === cur);
+    if (!used) vote.postUrl = config.votePostUrl;
+  }
+  return postKey(vote.postUrl) === cur;
+}
+
+module.exports = { postKey, voteCountsPost, loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };
