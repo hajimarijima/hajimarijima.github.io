@@ -117,7 +117,7 @@ async function run() {
     try {
       if (demo) { say('見本なので保存していません（本番では、次の毎日の更新で町の家に出ます）。'); return; }
       await api(config, '/me/decor', { out: lay.out, in: lay.in });
-      say('保存しました。次の毎日の更新（朝 6 時）で、町の家に出ます。');
+      say('保存しました。次の毎日の更新（夜 0 時）で、町の家に出ます。');
     } catch (err) { say('保存できませんでした：' + err.message); }
   };
   draw();

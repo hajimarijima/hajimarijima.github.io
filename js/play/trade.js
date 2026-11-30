@@ -1,6 +1,6 @@
 // 遊ぶ（play.html）の「トレード」：掲示板に「出す物 → ほしい物」を出す・受ける・取り下げる。相手を指名することもできる。
 //   出した物（受ける人はほしい物）は、押した時から島があずかる（持ち物から減って見える。二重に使えない）。
-//   本当に入れかわるのは次の朝 6 時の更新（tools/market.js）。同じ募集に 2 人来たら、押した時刻が早い人。
+//   本当に入れかわるのは次の夜 0 時の更新（tools/market.js）。同じ募集に 2 人来たら、押した時刻が早い人。
 //   決まりは js/workshop.js の「トレード」（受け口の /play/trade と同じ）。掲示板は data/market.json（毎朝の更新が書く）。
 //   島コイン（coin）は、品と数の作りでは物と同じに扱える。今はだれも持っていないので、えらぶ欄には出さない。
 import { esc } from '../common.js';
@@ -41,7 +41,7 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     const forMe = !guest && me && p.to === me.key;
     let act = '';
     if (mine) act = cancel ? '<span class="tr-st">取り下げ中（朝に返る）</span>' : `<button type="button" class="btn sub tr-cancel" data-pid="${esc(p.id)}">取り下げ</button>`;
-    else if (took) act = '<span class="tr-st">交換を押した（朝 6 時に決まる）</span>';
+    else if (took) act = '<span class="tr-st">交換を押した（夜 0 時に決まる）</span>';
     else if (p.to && !forMe) act = '<span class="tr-st">指名つき</span>';
     else if (!guest && canUse) act = `<button type="button" class="btn tr-take" data-pid="${esc(p.id)}">${icon('rotate-cw', { size: 16 })}<span>交換する</span></button>`;
     return `<div class="tr-post${forMe ? ' tr-forme' : ''}">` +
@@ -78,7 +78,7 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     const P = pend(), all = board();
     const mineOpen = me ? all.filter((p) => p.by === me.key).length + P.filter((o) => o.t === 'mpost').length : 0;
     let h = `<h2>${icon('rotate-cw', { size: 20 })}<span>トレード</span>${guest ? '' : `<small class="tr-left">あと ${Math.max(0, K.open - mineOpen)} 件出せる</small>`}</h2>`;
-    h += `<p class="muted tr-lead">交換は次の朝 6 時。早く押した人が先</p>`;
+    h += `<p class="muted tr-lead">交換は次の夜 0 時。早く押した人が先</p>`;
     if (S.msg) h += `<p class="bg-msg" role="status">${esc(S.msg)}</p>`;
     if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
     const toMe = me ? all.filter((p) => p.to === me.key) : [];
@@ -105,7 +105,7 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     try { await store.trade(b, board()); S.msg = ok; return true; } catch (e) { S.err = e.message || 'うまく送れませんでした'; return false; } finally { S.busy = false; await refresh(); }
   }
   function wire() {
-    root.querySelectorAll('.tr-take').forEach((b) => b.addEventListener('click', () => send({ do: 'take', pid: b.dataset.pid }, '交換を押しました（朝 6 時に決まる）')));
+    root.querySelectorAll('.tr-take').forEach((b) => b.addEventListener('click', () => send({ do: 'take', pid: b.dataset.pid }, '交換を押しました（夜 0 時に決まる）')));
     root.querySelectorAll('.tr-cancel').forEach((b) => b.addEventListener('click', () => send({ do: 'cancel', pid: b.dataset.pid }, '取り下げました（朝に返る）')));
     root.querySelectorAll('.tr-it, .tr-n').forEach((el) => el.addEventListener('change', readForm));
     root.querySelectorAll('.tr-add').forEach((b) => b.addEventListener('click', () => { readForm(); S[b.dataset.k].push(['', 1]); render(); }));
