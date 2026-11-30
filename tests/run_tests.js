@@ -201,12 +201,12 @@ t('同じ種なら同じ町になる', () => {
 // ---------- 持ち物欄 ----------
 const I = require('../tools/inventory');
 const IC = liveCfg().inventory;
-t('枠の数：最初 3・レベルと在籍日数で増える・上限 27', () => {
-  assert.strictEqual(I.slotCount(1, 1, IC), 3);
-  assert.strictEqual(I.slotCount(3, 1, IC), 4);
-  assert.strictEqual(I.slotCount(6, 7, IC), 6);
-  assert.strictEqual(I.slotCount(10, 14, IC), 8);
-  assert.strictEqual(I.slotCount(20, 30, IC), 11);
+t('枠の数：最初 6・レベルと在籍日数で増える・上限 27', () => {
+  assert.strictEqual(I.slotCount(1, 1, IC), 6);
+  assert.strictEqual(I.slotCount(3, 1, IC), 7);
+  assert.strictEqual(I.slotCount(6, 7, IC), 9);
+  assert.strictEqual(I.slotCount(10, 14, IC), 11);
+  assert.strictEqual(I.slotCount(20, 30, IC), 14);
   assert.strictEqual(I.slotCount(90, 100, IC), 27, '節目をぜんぶ通ると 27');
   assert.strictEqual(I.slotCount(99, 999, IC), 27);
   const locks = I.lockList(5, I.xpForLevel(5, IC), 10, 20, IC);
@@ -3156,7 +3156,7 @@ t('役職の変更：木の道具を持ちかえる（石の道具は持った�
   assert.ok(note.includes('作業が漁業になったので'), note);
   // 持ち物がいっぱい：仕事だけ変わる
   const v2 = { key: 'k2', joinedDay: 1, startTool: 'hoe', jobChangedTo: 'hoe' };
-  const L2 = life.k2 = { startTool: 'pickaxe', inv: [{ item: 'stone_pickaxe', dur: 50 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }], xp: 0, diary: [] };
+  const L2 = life.k2 = { startTool: 'pickaxe', inv: [{ item: 'stone_pickaxe', dur: 50 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }], xp: 0, diary: [] }; // 最初の 6 枠をぜんぶうめる
   const n2 = W.ensureLife(L2, v2, { day: 3, life, config: cfg });
   assert.strictEqual(L2.startTool, 'hoe'); assert.ok(L2.inv.some((s) => s && s.item === 'stone_pickaxe'), '石のつるはしは持ったまま');
   assert.ok(n2.includes('持てなかった'), n2);

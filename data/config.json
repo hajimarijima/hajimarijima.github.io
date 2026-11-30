@@ -406,7 +406,7 @@
   "siteUrl": "",
   "siteUrlNote": "公開したサイトの URL（例 https://ユーザー名.github.io/town/）。DM の招待リンクに使う",
   "inventory": {
-    "base": 3,
+    "base": 6,
     "max": 27,
     "stack": 64,
     "levelSlots": [
