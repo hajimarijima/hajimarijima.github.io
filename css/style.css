@@ -404,6 +404,7 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 /* 拠点の場所の投票中（0 日目）：地図の上の帯と、候補 A/B/C の札 */
 .map .basevote { position: absolute; left: 10px; right: 10px; top: 46px; z-index: 5; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 7px 12px; border-radius: var(--radius); background: rgba(255,247,223,.96); border: 1px solid #ecd9a4; color: #5a4520; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.15); text-align: center; }
 .basevote .bv-title { font-weight: 700; font-size: 14px; line-height: 1.4; }
+.basevote .bv-nw { display: inline-block; white-space: nowrap; }
 .basevote .bv-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 12px; }
 .basevote .bv-opt { white-space: nowrap; }
 .basevote .bv-opt b { font-variant-numeric: tabular-nums; }
@@ -1012,7 +1013,10 @@ html.fs-on .fs-open, html.fs-on .findmsg { display: none; }
 html.photo-on .fs-open { display: none; }
 html.fs-on .fs-bar { display: flex; align-items: center; gap: 8px; position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 7; }
 html.photo-on .fs-bar { display: none; }
-html.fs-on .hud { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(214px + env(safe-area-inset-right)); }
+html.fs-on .hud { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: var(--fs-hud-right, calc(270px + env(safe-area-inset-right))); }
+/* 横に並べると重なる幅（js/fullscreen.js が fs-stack を付ける）：札はボタンの下の行へ */
+html.fs-on.fs-stack .hud { top: calc(60px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+html.fs-on .map .mapbands { top: var(--fs-bands-top, calc(94px + env(safe-area-inset-top))); }
 html.fs-on .townpage .hint, html.fs-on .hint { bottom: calc(10px + env(safe-area-inset-bottom)); left: calc(10px + env(safe-area-inset-left)); }
 html.fs-on .townpage .scroll-more, html.fs-on .scroll-more { bottom: calc(10px + env(safe-area-inset-bottom)); right: calc(10px + env(safe-area-inset-right)); }
 html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-area-inset-bottom)); }

@@ -7,7 +7,23 @@ const S = { on: false, native: false, scroll: 0 };
 const root = document.documentElement;
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const canNative = () => !!(root.requestFullscreen || root.webkitRequestFullscreen);
-const redraw = () => { dispatchEvent(new Event('resize')); requestAnimationFrame(() => dispatchEvent(new Event('resize'))); }; // 町（renderer・camera）を今の大きさで描き直す
+const redraw = () => { layout(); dispatchEvent(new Event('resize')); requestAnimationFrame(() => { layout(); dispatchEvent(new Event('resize')); }); }; // 町（renderer・camera）を今の大きさで描き直す
+
+// 全画面の上の段：札（日目・時刻・天気・村人）は左、ボタンは右上。横に並べると重なる幅（スマホの縦など）では
+// 札をボタンの下の行へ下ろす（html.fs-stack）。投票などの帯（.mapbands）は札とボタンの両方より下に置く。
+function layout() {
+  const map = document.getElementById('map');
+  const hud = document.getElementById('hud');
+  const bar = map && map.querySelector('.fs-bar');
+  if (!S.on || !map || !hud || !bar) { root.classList.remove('fs-stack'); return; }
+  const mr = map.getBoundingClientRect(), br = bar.getBoundingClientRect();
+  const chips = [...hud.children];
+  const need = chips.reduce((s, c) => s + c.getBoundingClientRect().width, 0) + 6 * Math.max(0, chips.length - 1);
+  map.style.setProperty('--fs-hud-right', Math.ceil(mr.right - br.left + 12) + 'px');
+  root.classList.toggle('fs-stack', need > br.left - hud.getBoundingClientRect().left - 12);
+  const hr = hud.getBoundingClientRect();
+  map.style.setProperty('--fs-bands-top', Math.ceil(Math.max(chips.length ? hr.bottom : 0, br.bottom) - mr.top + 8) + 'px');
+}
 
 function enter() {
   if (S.on) return;
@@ -27,7 +43,7 @@ function enter() {
 function exit(fromPop) {
   if (!S.on) return;
   S.on = false;
-  root.classList.remove('fs-on');
+  root.classList.remove('fs-on', 'fs-stack');
   if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* なくてもよい */ } }
   S.native = false;
   if (!fromPop && history.state && history.state.townFs) { try { history.back(); } catch (e) { /* なくてもよい */ } }
@@ -85,6 +101,8 @@ function setup() {
     exit();
   });
   addEventListener('orientationchange', () => setTimeout(redraw, 120)); // 向きが変わった時も大きさを合わせ直す
+  // 札の中身（時刻・村人の数）やボタンの数が変わった時も上の段を並べ直す
+  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => layout()); ro.observe(map); ro.observe(bar); const hud = document.getElementById('hud'); if (hud) new MutationObserver(() => layout()).observe(hud, { childList: true, subtree: true, characterData: true }); }
   window.TOWN_FS = { enter, exit, state: S }; // 確かめ用
 }
 if (typeof document !== 'undefined') {

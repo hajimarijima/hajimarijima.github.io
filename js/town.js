@@ -2853,7 +2853,7 @@ function baseBanner(v, cfg) {
   const IG = /^https:\/\/(www\.)?instagram\.com\//;
   const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(cfg.profileUrl || '') ? cfg.profileUrl : '';
   // スマホでも 1 行に収まる長さ（拠点のほかは「「何を建てる？」投票中！ コメントに A・B・C」）
-  const title = v.kind === 'base' ? '拠点の場所を投票中！ コメントに A・B・C のどれかを書いてね' : `「${esc(v.question || '')}」投票中！ コメントに A・B・C`;
+  const title = v.kind === 'base' ? '拠点の場所を投票中！ コメントに A・B・C のどれかを書いてね' : `<span class="bv-nw">「${esc(v.question || '')}」投票中！</span> <span class="bv-nw">コメントに A・B・C</span>`; // 問いが長くてせまい時は「コメントに A・B・C」ごと次の行へ（とちゅうで切らない）
   return `<a class="basevote" href="${post ? esc(post) + '" target="_blank" rel="noopener' : 'vote.html'}"><span class="bv-title">${title}</span><span class="bv-tally">${tally}</span></a>`;
 }
 // いま受付中の投票（拠点のほか。始まる前・締めた後は出さない）
