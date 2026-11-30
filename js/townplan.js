@@ -36,6 +36,35 @@ export const districtR = (D) => Math.max(0, ...(D.rings || [0])) + (D.fit || 4.7
 // その建物の種類の区（'home'・'work'・'hall'・'plaza'。書いていなければ null）
 export function zoneOf(config, type) { const P = config && config.townPlan; return (P && P.buildings && P.buildings[type]) || null; }
 
+// 通りの町（住む区の layout: 'street'）：拠点（たき火）から集会所へまっすぐ大通り。広場は大通りのとちゅう。
+//   場所は大通りにそったものさし (s, v) で書く。s：拠点から大通りぞいに進んだ長さ、v：大通りから横へのずれ（+ が左右どちらかは axis で決まる）
+//   axis：大通りの向き [dx, dz]。slots：小屋の場所 [[s, v], …]（この順に 1 号、2 号…）。street：小屋の前の道の v、cross：横の道の s
+export function streetOf(world, config) {
+  const P = config && config.townPlan;
+  if (!P || !world || !world.square) return null;
+  const id = Object.keys(P.districts || {}).find((k) => P.districts[k].layout === 'street');
+  if (!id) return null;
+  const D = P.districts[id], ax = D.axis || [1, 0], A = Math.atan2(ax[1], ax[0]);
+  const d = { x: Math.cos(A), z: Math.sin(A) }, n = { x: -d.z, z: d.x }, S = world.square;
+  const at = (s, v) => ({ x: S.x + d.x * s + n.x * v, z: S.z + d.z * s + n.z * v });
+  const sv = (p) => ({ s: (p.x - S.x) * d.x + (p.z - S.z) * d.z, v: (p.x - S.x) * n.x + (p.z - S.z) * n.z });
+  return { id, D, A, d, n, at, sv };
+}
+// 通りの町の、決まった道（大通り・小屋の前の道・横の道）。[{ s1, v1, s2, v2, w, kind }]
+function streetLines(world, config, ST) {
+  const D = ST.D, hall = hallOf(world, config), plaza = plazaOf(world, config);
+  const HS = hall ? ST.sv(hall).s : 40, PS = plaza ? ST.sv(plaza).s : null, PR = plaza ? plaza.r : 0;
+  const s0 = world.square.r + 0.3, V = D.street || 22, C = D.cross || [];
+  const sEnd = Math.max(HS + (hall ? hall.r : 0) + 1, ...C);
+  const out = [];
+  if (PS != null) { out.push({ s1: s0, v1: 0, s2: PS - PR + 0.3, v2: 0, w: D.avenue || 3.6, kind: 'gate' }); out.push({ s1: PS + PR - 0.3, v1: 0, s2: HS - (hall ? hall.r : 0) + 1.8, v2: 0, w: (D.avenue || 3.6) - 0.4, kind: 'gate' }); }
+  for (const s of C) out.push({ s1: s, v1: -V, s2: s, v2: V, w: D.road || 2.2, kind: 'ring' });
+  for (const v of [-V, V]) out.push({ s1: D.streetFrom ?? 3, v1: v, s2: Math.min(sEnd, Math.max(...C, HS)), v2: v, w: D.road || 2.2, kind: 'ring' });
+  return out;
+}
+// 小屋の向き：集会所より奥の小屋は集会所を向く。ほかは大通りの方（同じ s の大通りの上）を向く
+const streetFace = (world, config, ST, s, v) => { const hall = hallOf(world, config), HS = hall ? ST.sv(hall).s : Infinity; return s > HS + 2 && hall ? hall : ST.at(s, 0); };
+
 // 区ごとの、建てる場所の候補（地形だけで決まる。建物・畑はあとで pickSlot が見る）。
 //   [{ id: 'home:輪:番号', zone, ring, x, z, rot }]。内側の輪から順
 const cache = new WeakMap();
@@ -53,6 +82,29 @@ export function planSlots(world, config) {
   const out = [];
   for (const id of ids) {
     const D = P.districts[id], C = districtCenter(world, config, id), fit = D.fit || 4.7;
+    // 通りの町の住む区：slots の順に 1 号、2 号…（海・池・橋・岸の建物・やぶ・たき火・チェスト・広場・集会所にかかる所は使わない）
+    if (D.layout === 'street') {
+      const ST = streetOf(world, config);
+      if (!ST || ST.id !== id) continue;
+      let seq = 0;
+      (D.slots || []).forEach(([s, v], k) => {
+        const q = ST.at(s, v), x = r2(q.x), z = r2(q.z), p = { x, z };
+        const isl = islandAt(world, x, z, 0);
+        if (!isl || isl.id !== MAIN || !main || shoreDist(main, x, z) < fit + (D.shore ?? 2.5)) return;
+        if (world.pond && dist(p, world.pond) < world.pond.r + fit + 1.5) return;
+        if ((world.bridges || []).some((b) => bridgeDist(b, x, z) < fit + 3.5)) return;
+        if (coast.some((q2) => dist(p, q2) < fit + 5)) return;
+        if ((world.bushes || []).some((b) => dist(p, b) < fit + 1)) return;
+        if (world.campfire && dist(p, world.campfire) < fit + 2.5) return;
+        if (world.square && dist(p, world.square) < world.square.r + fit - 1) return;
+        if (world.chest && dist(p, world.chest) < fit + 1.5) return;
+        if (tents.some((t) => inTent(t, x, z, fit + 0.6))) return;
+        if (plaza && dist(p, plaza) < plaza.r + fit + 1.5) return;
+        if (hall && dist(p, hall) < hall.r + 3.6) return;
+        out.push({ id: `${id}:s:${k}`, zone: id, ring: 0, x, z, rot: faceTo(x, z, streetFace(world, config, ST, s, v)), s, v, seq: ++seq });
+      });
+      continue;
+    }
     if (!C) continue;
     // 門（拠点の側の、広場へ入る道）は空けておく
     const gateA = D.gate && plaza ? ang(plaza, world.square) : null;
@@ -85,6 +137,10 @@ export function planSlots(world, config) {
         // 番号順の区は、集会所の予定地を輪の内側に入れる（小屋の奥行きの半分＋すき間だけ空ける）
         if (hall && dist(p, hall) < hall.r + (ordered ? 3.6 : fit + 1.5)) continue;
         if (others.some((o) => o.c && dist(p, o.c) < o.r + fit)) continue;
+        // 広場から離れた区（dx・dz で決めた区）は、広場より区の中心に近い所だけ（住む所と分ける）
+        if (!D.around && plaza && dist(p, plaza) < dist(p, C)) continue;
+        // ほかの区の場所（通りの町の小屋の場所など）にかからない
+        if (out.some((s) => s.zone !== id && dist(s, p) < Math.max(D.gap || 7.6, (P.districts[s.zone] || {}).gap || 7.6))) continue;
         if (out.some((s) => s.zone === id && dist(s, p) < (D.gap || 7.6))) continue; // 内側の輪の目に近すぎる所は使わない（どの 2 つも gap 以上はなれる）
         const face = D.face === 'plaza' && plaza ? plaza : D.face === 'hall' && hall ? hall : R ? C : plaza || C;
         // turn：門から時計回りに何度目か（上から見て北が上・東が右の時の時計回り＝角度 atan2(z, x) が増える向き）
@@ -133,7 +189,9 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
 export function homeRoads(world, config, foot = () => 4.7) {
   if (!planOn(world, config)) return [];
   const P = config.townPlan, plaza = plazaOf(world, config), sq = world.square;
-  const id = Object.keys(P.districts || {}).find((k) => P.districts[k].around === 'plaza' && P.districts[k].order === 'clockwise');
+  const ST = streetOf(world, config);
+  if (ST) return streetRoads(world, config, ST, foot);
+  const id =Object.keys(P.districts || {}).find((k) => P.districts[k].around === 'plaza' && P.districts[k].order === 'clockwise');
   if (!id || !plaza) return [];
   const D = P.districts[id], rings = D.rings || [0], gateA = ang(plaza, sq);
   const hall = hallOf(world, config);
@@ -170,6 +228,45 @@ export function homeRoads(world, config, foot = () => 4.7) {
   }
   return out;
 }
+// 通りの町の道：決まった道（1 ずつに切って、海・拠点の丸・建物の下はとばす）と、家から前の道までの道
+function streetRoads(world, config, ST, foot) {
+  const sq = world.square, out = [], D = ST.D, V = D.street || 22;
+  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === ST.id);
+  const land = (p) => !!islandAt(world, p.x, p.z, 0);
+  const under = (c) => world.buildings.some((o) => dist(c, o) < (homes.includes(o) ? 3.0 : foot(o) * 0.85));
+  // 広場の石畳・集会所の予定地の中には引かない（大通りは石畳のふちでつながる）
+  const PL = plazaOf(world, config), HL = hallOf(world, config);
+  const inside = (p) => (PL && dist(p, PL) < PL.r - 0.4) || (HL && dist(p, HL) < HL.r - 0.4);
+  for (const L of streetLines(world, config, ST)) {
+    const len = Math.hypot(L.s2 - L.s1, L.v2 - L.v1), n = Math.max(1, Math.ceil(len));
+    for (let k = 0; k < n; k++) {
+      const t1 = k / n, t2 = (k + 1) / n;
+      const p = ST.at(L.s1 + (L.s2 - L.s1) * t1, L.v1 + (L.v2 - L.v1) * t1), q = ST.at(L.s1 + (L.s2 - L.s1) * t2, L.v1 + (L.v2 - L.v1) * t2);
+      const c = { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 };
+      if (dist(c, sq) > sq.r + 0.3 && land(c) && !under(c) && !inside(p) && !inside(q)) out.push({ x1: r2(p.x), z1: r2(p.z), x2: r2(q.x), z2: r2(q.z), w: L.w, kind: L.kind });
+    }
+  }
+  // 家の道：大通りの方を向く家は、前の道（v = ±street）まで。集会所の奥の家は、いちばん奥の横の道まで
+  const hall = hallOf(world, config), HS = hall ? ST.sv(hall).s : Infinity, back = Math.max(...(D.cross || [HS]));
+  for (const b of homes) {
+    const { s, v } = ST.sv(b);
+    let p, q;
+    if (s > HS + 2) { p = ST.at(s - 2.8, v); q = ST.at(back, v); }
+    else { const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V); }
+    out.push({ x1: r2(q.x), z1: r2(q.z), x2: r2(b.x), z2: r2(b.z), w: 1.3, kind: 'home', id: b.id, from: { x: r2(p.x), z: r2(p.z) } });
+  }
+  return out;
+}
+// 通りの町で、道の上か（木・岩・畑を置かない。pad はまわりの余白）
+export function onStreet(world, config, x, z, pad = 0) {
+  const ST = streetOf(world, config);
+  if (!ST) return false;
+  const { s, v } = ST.sv({ x, z });
+  return streetLines(world, config, ST).some((L) => {
+    const sMin = Math.min(L.s1, L.s2), sMax = Math.max(L.s1, L.s2), vMin = Math.min(L.v1, L.v2), vMax = Math.max(L.v1, L.v2), h = L.w / 2 + pad;
+    return s > sMin - h && s < sMax + h && v > vMin - h && v < vMax + h;
+  });
+}
 // 番号順の区の、n 番目（1 から）の場所（なければ null）
 export function slotBySeq(world, config, zone, n) {
   if (!planOn(world, config)) return null;
@@ -190,5 +287,5 @@ export function inPlanArea(world, config, x, z, pad = 4.7) {
 export function inReserved(world, config, x, z, pad = 1.5) {
   if (!planOn(world, config)) return false;
   const p = { x, z };
-  return [plazaOf(world, config), hallOf(world, config)].some((q) => q && dist(p, q) < q.r + pad);
+  return [plazaOf(world, config), hallOf(world, config)].some((q) => q && dist(p, q) < q.r + pad) || onStreet(world, config, x, z, pad * 0.5);
 }

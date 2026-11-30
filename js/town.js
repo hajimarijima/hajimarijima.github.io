@@ -34,7 +34,7 @@ import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
-import { planOn, plazaOf, hallOf, zoneOf, homeRoads } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
+import { planOn, plazaOf, hallOf, zoneOf, homeRoads, streetOf } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { seededRng, fightNight, roundsOf } from './combat.js';
 import { makeFloatText } from './floattext.js';
 import { closeOf, greetOf, moreLines } from './chat.js'; // 立ち話のあいさつと言葉
@@ -308,6 +308,7 @@ async function main() {
   }
   // 番号順の住む区（config.townPlan の order: 'clockwise'）：門の道・輪と輪のあいだの道・家から内側の道（js/townplan.js の homeRoads）
   const HR = PLZ ? homeRoads(world, config, (b) => footprint(b, config)) : [];
+  const STREET = PLZ && streetOf(world, config);
   const homeRoadIds = new Set(HR.filter((s) => s.kind === 'home').map((s) => s.id));
   for (const s of HR) {
     const L = Math.hypot(s.x2 - s.x1, s.z2 - s.z1) + (s.kind === 'home' ? 0 : s.w * 0.5);
@@ -317,6 +318,22 @@ async function main() {
   }
   for (const b of world.buildings) {
     if (b.type === 'plaza' || b.plot === 'coast' || b.plot === 'coast2' || b.plot === 'coast3' || !onMain(b) || homeRoadIds.has(b.id)) continue; // ほかの島の建物には、まん中からの道を引かない（海の上になる）
+    // 通りの町では、いちばん近い道（大通り・前の道・横の道）へつなぐ
+    if (STREET) {
+      let best = null;
+      for (const s of HR) {
+        if (s.kind === 'home') continue;
+        const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((b.x - s.x1) * dx + (b.z - s.z1) * dz) / L2));
+        const p = { x: s.x1 + dx * t, z: s.z1 + dz * t }, d = Math.hypot(b.x - p.x, b.z - p.z);
+        if (!best || d < best.d) best = { ...p, d };
+      }
+      if (best && best.d > 0.5) {
+        const path = new THREE.Mesh(new THREE.PlaneGeometry(1.2, best.d), mat(0xc2b59a));
+        path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(b.x - best.x, b.z - best.z);
+        path.position.set((b.x + best.x) / 2, 0.02, (b.z + best.z) / 2); path.receiveShadow = true; scene.add(path);
+      }
+      continue;
+    }
     const to = PLZ && zoneOf(config, b.type) === 'home' ? PLZ : CTR;
     const len = Math.hypot(b.x - to.x, b.z - to.z) - (to === PLZ ? PLZ.r - 0.3 : 0);
     if (len <= 0.5) continue;

@@ -1857,25 +1857,25 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     }
     const huts = addHuts(w, 40);
     const nHome = w.buildings.filter((b) => TPm.zoneOf(cfgTP, b.type) === 'home').length; // もう建っている家も入れて
-    assert.ok(nHome >= 20, '住む区に小屋 ' + nHome + ' 軒分');
+    assert.ok(nHome >= 15, '住む区に小屋 ' + nHome + ' 軒分');
+    const ST = TPm.streetOf(w, cfgTP);
     const wc = TPm.districtCenter(w, cfgTP, 'work'), wR = TPm.districtR(cfgTP.townPlan.districts.work);
     for (let i = 0; i < huts.length; i++) {
       const b = huts[i];
       if (i) assert.ok(b.ring >= huts[i - 1].ring, '内側の輪がうまってから外側の輪 ' + b.id);
-      assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, pl)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, pl)))) < 1e-3, '小屋は広場の方を向く ' + b.id);
-      assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4.6 && Math.hypot(b.x - hall.x, b.z - hall.z) > hall.r + 4.6, '広場・集会所の場所に建たない ' + b.id);
-      assert.ok(Math.hypot(b.x - wc.x, b.z - wc.z) > wR, '仕事の区に入らない ' + b.id);
+      { const q = ST.sv(b), f = q.s > ST.sv(hall).s + 2 ? hall : ST.at(q.s, 0); assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, f)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, f)))) < 1e-3, '小屋は大通り（奥の小屋は集会所）の方を向く ' + b.id); }
+      assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4.6 && Math.hypot(b.x - hall.x, b.z - hall.z) > hall.r + 3.3, '広場・集会所の場所に建たない ' + b.id);
       assert.ok(ISX.shoreDist(w.islands[0], b.x, b.z) > 7, '陸の上 ' + b.id);
       assert.ok(Math.hypot(b.x - w.pond.x, b.z - w.pond.z) > w.pond.r + 4.5 && Math.hypot(b.x - w.campfire.x, b.z - w.campfire.z) > 6, '池・たき火にかからない ' + b.id);
       if (TNm.tentCfg(cfgTP).on) for (const T of TNm.tentCandidates(w.square, 4).slice(0, 3)) assert.ok(!TNm.inTent(T, b.x, b.z, 4.5), 'テントにかからない ' + b.id);
       assert.ok(Math.hypot(b.x - w.square.x, b.z - w.square.z) > w.square.r + 3.5, '拠点（たき火の丸）にかからない ' + b.id);
       for (const o of w.buildings) if (o !== b) assert.ok(!overlap(rectOf(b), rectOf(o)), `小屋どうしが重ならない ${b.id} と ${o.id}`);
     }
-    // 小屋は広場をぐるりと囲む（広場から見た向きが 4 方向のうち 3 つ以上に散らばる）
-    assert.ok(new Set(w.buildings.filter((b) => TPm.zoneOf(cfgTP, b.type) === 'home').map((b) => Math.floor(((Math.atan2(b.z - pl.z, b.x - pl.x) + Math.PI) / (Math.PI / 2)) % 4))).size >= 3, '広場を囲む');
+    // 小屋は大通りの両側に並ぶ
+    { const vs = w.buildings.filter((b) => TPm.zoneOf(cfgTP, b.type) === 'home').map((b) => ST.sv(b).v); assert.ok(vs.some((v) => v < -10) && vs.some((v) => v > 10), '大通りの両側'); }
     // 仕事の建物は仕事の区の中（住む区の輪には入らない）
     const w2 = live();
-    for (const type of ['workbench', 'storehouse', 'pen', 'smithy', 'barn']) {
+    for (const type of ['workbench', 'storehouse', 'pen', 'smithy']) { // 通りの町で、島の東がわは小屋の通りになった（仕事の区は今の作業台のほかに 4 つ）
       assert.strictEqual(TPm.zoneOf(cfgTP, type), 'work');
       const s = TPm.pickSlot(w2, cfgTP, 'work', { near: w2.square });
       assert.ok(s, '仕事の区に場所がある ' + type);
@@ -1885,36 +1885,33 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     }
     // 区も建物の種類も config に足すだけで増える
     const cfg2 = JSON.parse(JSON.stringify(cfgTP));
-    cfg2.townPlan.districts.guild = { name: 'ギルドの区', dx: -2, dz: -40, rings: [0, 9], spacing: 9, fit: 4.7 };
+    cfg2.townPlan.districts.guild = { name: 'ギルドの区', dx: -6, dz: 30, rings: [0, 9], spacing: 9, fit: 4.7 };
     cfg2.townPlan.buildings.guildhall = 'guild';
     assert.strictEqual(TPm.zoneOf(cfg2, 'guildhall'), 'guild');
     assert.ok(TPm.planSlots(live(), cfg2).some((s) => s.zone === 'guild'), '新しい区の場所ができる');
   });
-  t('小屋の番号順：広場を囲む輪に、拠点の側の入口から時計回りに 1 号、2 号…。広場のまん中は空いている。テントは小屋に建てかえた', () => {
-    const w = live(), D = cfgTP.townPlan.districts.home, pl = TPm.plazaOf(w, cfgTP);
-    assert.strictEqual(D.order, 'clockwise', '住む区は番号順');
-    // いちばん内の円：同じ半径・同じ間隔で、門のまん中だけ空けて飛ばさずに並ぶ。集会所の予定地は円の内側で、小屋にかからない
-    {
-      const r0 = TPm.planSlots(w, cfgTP).filter((s) => s.zone === 'home' && s.ring === 0).sort((a, b) => a.seq - b.seq);
-      assert.ok(r0.length >= 8, '円に小屋 ' + r0.length + ' 軒分');
-      const hall = TPm.hallOf(w, cfgTP), n = Math.floor((2 * Math.PI * D.rings[0]) / D.spacing), stepA = (2 * Math.PI) / n;
-      r0.forEach((s, i) => {
-        assert.strictEqual(s.seq, i + 1, '円の番号は 1 から続く');
-        assert.ok(Math.abs(Math.hypot(s.x - pl.x, s.z - pl.z) - D.rings[0]) < 0.05, '同じ半径 ' + s.id);
-        if (i) { const da = Math.atan2(s.z - pl.z, s.x - pl.x) - Math.atan2(r0[i - 1].z - pl.z, r0[i - 1].x - pl.x); assert.ok(Math.abs(Math.atan2(Math.sin(da - stepA), Math.cos(da - stepA))) < 0.01, `同じ間隔で時計回り ${r0[i - 1].id} → ${s.id}`); }
-        assert.ok(Math.hypot(s.x - hall.x, s.z - hall.z) > hall.r + 3.3, '集会所の予定地にかからない ' + s.id);
-      });
-      assert.strictEqual(r0.length, n - 3, '空いているのは門のまん中とその両どなりだけ');
-      assert.ok(Math.hypot(hall.x - pl.x, hall.z - pl.z) + hall.r < D.rings[0] - 3, '集会所の予定地は円の内側');
-    }
+  t('小屋の番号順：拠点（たき火）から集会所へ大通り。その両側と集会所の奥に 1 号、2 号…。広場は大通りのとちゅうで空いている。テントは小屋に建てかえた', () => {
+    const w = live(), D = cfgTP.townPlan.districts.home, pl = TPm.plazaOf(w, cfgTP), hall = TPm.hallOf(w, cfgTP), ST = TPm.streetOf(w, cfgTP);
+    assert.strictEqual(D.layout, 'street', '住む区は通りの町');
+    // 広場と集会所は大通りの上で、拠点 → 広場 → 集会所の順
+    const sp = ST.sv(pl), sh = ST.sv(hall);
+    assert.ok(Math.abs(sp.v) < 0.1 && Math.abs(sh.v) < 0.1, '広場と集会所は大通りの上');
+    assert.ok(sp.s > w.square.r + pl.r && sh.s > sp.s + pl.r, '拠点 → 広場 → 集会所');
     const slots = TPm.planSlots(w, cfgTP).filter((s) => s.zone === 'home');
     const seqOf = Object.fromEntries(slots.map((s) => [s.id, s]));
-    // 番号（seq）は内側の輪から、門から時計回り（上から見て 北→東→南。角度 atan2(z, x) が増える向き）
-    const gateA = Math.atan2(w.square.z - pl.z, w.square.x - pl.x);
-    const turn = (p) => ((Math.atan2(p.z - pl.z, p.x - pl.x) - gateA) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
     const bySeq = slots.slice().sort((a, b) => a.seq - b.seq);
-    bySeq.forEach((s, i) => { assert.strictEqual(s.seq, i + 1); if (i && s.ring === bySeq[i - 1].ring) assert.ok(turn(s) > turn(bySeq[i - 1]), '同じ輪では時計回り ' + s.id); if (i) assert.ok(s.ring >= bySeq[i - 1].ring, '内側の輪から'); });
-    assert.ok(slots.every((s) => turn(s) > D.gate - 1e-6 && turn(s) < 2 * Math.PI - D.gate + 1e-6), '拠点の側の入口（門）は空ける');
+    assert.ok(bySeq.length >= 15, '小屋の場所 ' + bySeq.length + ' 軒分');
+    let lastK = -1;
+    bySeq.forEach((s, i) => {
+      assert.strictEqual(s.seq, i + 1, '番号は 1 から続く');
+      const k = +s.id.split(':')[2]; assert.ok(k > lastK, 'config の slots の順 ' + s.id); lastK = k;
+      const [cs, cv] = D.slots[k], p = ST.at(cs, cv); assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 0.02, 'slots の場所 ' + s.id);
+      // 集会所より手前の小屋は大通りの方、奥の小屋は集会所の方を向く
+      const face = cs > sh.s + 2 ? hall : ST.at(cs, 0);
+      assert.ok(Math.abs(s.rot - TPm.faceTo(s.x, s.z, face)) < 1e-6, '向き ' + s.id);
+      assert.ok(Math.hypot(s.x - hall.x, s.z - hall.z) > hall.r + 3.3 && Math.hypot(s.x - pl.x, s.z - pl.z) > pl.r + 4.6, '集会所・広場にかからない ' + s.id);
+    });
+    assert.ok(bySeq.slice(0, 8).some((s) => s.v < 0) && bySeq.slice(0, 8).some((s) => s.v > 0), '大通りの両側に並ぶ');
     // 今の小屋：「小屋 N号」（建物の並びの順）が、番号の場所の順に並ぶ
     const huts = w.buildings.filter((b) => b.type === 'hut');
     assert.ok(huts.length >= 5, '小屋 ' + huts.length);
@@ -1925,8 +1922,10 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     });
     // 次に建つ小屋（sim.js の自動の小屋と同じ pickSlot）も、番号の続きの場所
     const last = Math.max(...huts.map((b) => seqOf[b.plot].seq));
-    const more = addHuts(w, 6);
-    assert.ok(more.length === 6, '次の小屋の場所がある');
+    const rest = bySeq.length - huts.length;
+    assert.ok(rest >= 4, '次の小屋の場所がまだ ' + rest + ' 軒分');
+    const more = addHuts(w, rest);
+    assert.ok(more.length === rest, '次の小屋の場所がある');
     more.forEach((b, i) => assert.strictEqual(seqOf[b.plot].seq, last + i + 1, '次の小屋は次の番号の場所（飛ばさない） ' + b.plot));
     // 小屋どうし・畑・たき火・チェストにかからない（あとから足した小屋も）
     const w0 = live();

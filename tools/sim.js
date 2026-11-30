@@ -206,6 +206,11 @@ function stepDay(S) {
       for (const t of IX.trees.near(q.x, q.z, q.r + 2, (t) => t.state !== 'removed')) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
       for (const r of IX.rocks.near(q.x, q.z, q.r + 2, (r) => !r.gone && r.hp > 0)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
     }
+    // 通りの町（住む区の layout: 'street'）：道の上の木・切り株・苗木・岩もどける
+    if (TP.streetOf(world, config)) {
+      for (const t of world.trees) if (t.state !== 'removed' && TP.onStreet(world, config, t.x, t.z, 0.8)) { t.gone = 1; t.state = 'removed'; t.removedDay = day; }
+      for (const r of world.rocks) if (!r.gone && r.hp > 0 && TP.onStreet(world, config, r.x, r.z, 1.2)) { r.hp = 0; r.back = day + config.respawn.rockDays[0]; }
+    }
     first('townplan', `町割りが決まった。${TP.hallOf(world, config).name}の場所と、その前の${TP.plazaOf(world, config).name}をあけた。家は${TP.plazaOf(world, config).name}を囲むように建て、作業台や倉庫などは住む所と分けて建てていく。`);
   }
   // 町割りで決まった建てる場所（区のある建物だけ。なければ null）。near：投票で選ばれた所（区の中で、そこに近い所）
@@ -1731,7 +1736,9 @@ function stepDay(S) {
         const near = (p) => Math.min(...huts().map((h) => Math.hypot(h.x - p.x, h.z - p.z)));
         // 町割り（config.townPlan）があれば、住む区の輪（広場を囲む。内側の輪から）。輪がうまったら前の区画（広場・区にかからない所）
         const zs = zoneSite('hut', null);
+        //   通りの町（住む区の layout: 'street'）は、通りの場所がうまったら前の区画には建てない（ばらばらに建てない。小屋の拡張を待つ）
         const plot = zs ? { x: zs.x, z: zs.z, plot: zs.plot, rot: zs.rot }
+          : TPON && TP.streetOf(world, config) ? null
           : world.plots.map((p, i) => ({ ...p, plot: i })).filter((p) => !used.has(p.plot) && !p.island && Math.hypot(p.x - C0.x, p.z - C0.z) <= (AH.maxR || 30) && world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= (AH.gap || 7.6)) && !TP.inPlanArea(world, config, p.x, p.z)).sort((a, b) => near(a) - near(b))[0];
         if (!plot) break;
         for (const r of RES) if (cost[r]) spend(r, cost[r]);
