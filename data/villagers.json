@@ -2813,5 +2813,40 @@
   "display": "tauso58",
   "via": "dm",
   "joinedAt": "18:13"
+ },
+ {
+  "key": "ca6a7888a7",
+  "igId": "804e0f2013d26ba0",
+  "name": "irisanzu",
+  "userHash": "6461f65a0ace638e",
+  "skin": 60,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "12-13",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "irisanzu",
+  "joinedAt": "19:26"
+ },
+ {
+  "key": "98bbbbbff8",
+  "igId": "a7159b53194f5ec3",
+  "name": "rinta_0905_",
+  "userHash": "28ca37a3d32a8593",
+  "skin": 173,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "09-05",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "rinta_0905_",
+  "via": "dm",
+  "joinedAt": "19:26"
  }
 ]
