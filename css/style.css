@@ -183,7 +183,9 @@ dd .vlink { display: inline-block; margin: 2px 4px 2px 0; text-decoration: none;
 .person canvas { width: 32px; height: 32px; flex: none; border-radius: 4px; }
 .person span { min-width: 0; }
 .person b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person small { color: var(--sub); font-size: 12px; }
+.person small { display: block; color: var(--sub); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person .bdgrow { flex-wrap: nowrap; align-items: center; }
+.bdgmore { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; margin-left: 2px; border-radius: 999px; background: var(--line, #eadfc8); color: var(--sub, #6b5b45); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #ece5d3; color: #5a4e38; }
 .tag.wood { background: #efdcc4; } .tag.stone { background: #e1e3e6; } .tag.food { background: #dcebd2; }
 

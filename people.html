@@ -111,7 +111,7 @@ loadAll().then(async (D) => {
       if (me !== run) return; // 途中でページを変えた
       a.append(face);
       const s = document.createElement('span');
-      s.innerHTML = `<b>${esc(v.display)}</b>${titleBadges(v, D.config, L)}<small>${esc(JOB[L.job] || '')}・${v.joinedDay}日目から</small>`;
+      s.innerHTML = `<b>${esc(v.display)}</b>${titleBadges(v, D.config, L, 3)}<small>${esc(JOB[L.job] || `${v.joinedDay}日目から`)}</small>`; // 1 行に入る分だけ（くわしくは村人のページ）
       a.append(s); box.append(a);
     }
     pager.innerHTML = pages > 1 ? `<button class="btn" data-d="-1" ${page ? '' : 'disabled'}>前へ</button><span>${page + 1} / ${pages} ページ</span><button class="btn" data-d="1" ${page < pages - 1 ? '' : 'disabled'}>次へ</button>` : '';

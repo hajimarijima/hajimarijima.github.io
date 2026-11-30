@@ -153,16 +153,21 @@ export function badgeList(v, config, L) {
 // バッジの絵 1 つ（絵がない称号は印の文字）
 export const badgeIcon = (b, size = 24) => (b.src ? `<img class="bdgimg pixel" src="${esc(b.src)}" alt="${esc(b.name)}" width="${size}" height="${size}" loading="lazy" decoding="async">` : `<span class="bdgtxt">${esc(b.icon || '★')}</span>`);
 // 小さなバッジの並び（町のカード・住人一覧）。称号が 2 つまでなら名前も出す。それより多い時と技能バッジは絵だけ（名前と説明は title に）
-export const titleBadges = (v, config, L) => {
+// バッジのめずらしさ（大きいほどめずらしい）：称号 ＞ 技能バッジの段の高い物 ＞ はじまりの住人
+export const badgeRarity = (b) => (b.kind === 'title' ? 100 : b.founder ? 5 : 10 + (b.tier || 0) * 10);
+//   max：その数まで（めずらしい順）。のこりは「+N」（全部は村人のページで見る）
+export const titleBadges = (v, config, L, max = 0) => {
   let list = badgeList(v, config, L);
   // はじまりの称号（金のバッジ）がある人は、同じ意味の「はじまりの住人」バッジは重ねて出さない
   if (list.some((b) => b.kind === 'title' && /はじまり/.test(b.name))) list = list.filter((b) => !b.founder);
   if (!list.length) return '';
+  let more = 0;
+  if (max && list.length > max) { list = list.map((b, i) => ({ b, i })).sort((x, y) => badgeRarity(y.b) - badgeRarity(x.b) || x.i - y.i).map((o) => o.b); more = list.length - max; list = list.slice(0, max); }
   // カードはバッジの絵だけ（名前は押した時・長押しの説明で出す）
   return '<span class="bdgrow">' + list.map((b) => {
     const tip = esc(b.name + (b.desc ? '：' + b.desc : ''));
     return `<span class="bdgi" title="${tip}">${badgeIcon(b, 24)}</span>`;
-  }).join('') + '</span>';
+  }).join('') + (more ? `<span class="bdgmore" title="ほかに ${more} 個">+${more}</span>` : '') + '</span>';
 };
 // いちばん大きい魚（life の fishBest）。「いちばんの大物：コイ 59cm」。釣っていなければ ''
 // 今日たき火で作って食べた料理（data/config.json の cooking。同じ料理は「×2」）と、いちばんよく食べる料理
