@@ -509,10 +509,12 @@ async function main() {
   const emitters = [];
   const btags = [];
   const lightAnchors = [];
+  const hutPicks = []; // 小屋の模型（押すと小屋の画面）
   const anim = { blades: [], boats: [], cows: [], lamps: [], hands: [], canals: [] };
   for (const b of world.buildings) {
     const o = makeBuilding(b, config); scene.add(o);
     objById[b.id] = { ...b, obj: o };
+    if (b.type === 'hut') { o.userData.hutB = b; hutPicks.push(o); } // 小屋の模型を押すと小屋の画面（人が手前にいれば人が先）
     o.updateMatrixWorld(true);
     if (o.userData.steam) { const s = o.userData.steam; const p = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(o.matrixWorld); emitters.push({ ...s, wx: p.x, wy: p.y, wz: p.z, t: 0 }); }
     if (o.userData.blades) anim.blades.push(o.userData.blades);
@@ -645,11 +647,16 @@ async function main() {
   const debrisObj = !world.square || !world.square.leveled ? makeDebris(world.debris || []) : null;
   if (debrisObj) scene.add(debrisObj);
   // チェスト（集めた物が入る）
-  let chestObj = null;
+  let chestObj = null, chestHit = null;
   if (world.chest && world.chest.day) {
     chestObj = makeChest(); chestObj.position.set(world.chest.x, 0, world.chest.z); chestObj.rotation.y = Math.atan2(-(world.chest.x - CTR.x), -(world.chest.z - CTR.z)); chestObj.scale.setScalar(1.3); scene.add(chestObj);
     const tag = document.createElement('a'); tag.className = 'btag chesttag'; tag.href = '#chestcard'; tag.textContent = '町のチェスト'; tag.style.pointerEvents = 'auto';
     const lo = new CSS2DObject(tag); lo.position.set(world.chest.x, 2.6, world.chest.z); scene.add(lo); btags.push(lo);
+    // 札・チェストを押すと、ページ下へ飛ばずにその場のパネルで中身を見せる（js/chestpanel.js）
+    tag.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openChestPop(); });
+    // 押せる範囲：チェストより少し大きい見えない箱（指でも押しやすい。まわりに人が集まっていても、ここに当たればチェストが先）
+    chestHit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.9, 1.7), new THREE.MeshBasicMaterial({ visible: false }));
+    chestHit.position.set(world.chest.x, 0.95, world.chest.z); chestHit.rotation.y = chestObj.rotation.y; scene.add(chestHit);
   }
   // 建てている所（投票で決まった物・場所。整地が終わったら足場）
   const plan = state.plan;
@@ -1401,7 +1408,7 @@ async function main() {
     if ((v.titles || []).includes('first_villager') && !IS_VIDEO) { const st = document.createElement('span'); st.className = 'tstar'; st.textContent = '★'; st.title = 'はじまりの村人'; tagEl.append(st); } // 名札の小さな★は、はじまりの村人だけ（ほかの称号では付けない）
     tagEl.style.pointerEvents = 'auto';
     if (favColor(v)) { tagEl.classList.add('fav'); tagEl.style.setProperty('--fav', favEdge(favColor(v))); } // 好きな色を書いた人は、名札のふちと下の線をその色に
-    tagEl.addEventListener('click', (e) => { e.stopPropagation(); openCard(v); });
+    tagEl.addEventListener('click', (e) => { e.stopPropagation(); if (chestUnder(e.clientX, e.clientY)) openChestPop(); else openCard(v); }); // 名札がチェストに重なっていたら、チェストが先
     const label = new CSS2DObject(tagEl);
     label.position.set(0, 1.0, 0); // キャラの頭の上（scale 1.9 の中）
     ch.add(label);
@@ -2530,14 +2537,36 @@ async function main() {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 500) return;
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    // 町のチェストはいちばん先（手前に人がいても、チェストに当たればチェストの中身を出す）
+    if (chestHit && ray.intersectObject(chestHit, false).length) { openChestPop(); return; }
     const hit = ray.intersectObjects(clickables, false)[0];
     if (hit) openCard(hit.object.userData.owner.userData.villager);
     else {
+      // 小屋の模型（人には当たらなかった時だけ）
+      { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent; if (o) { openBuilding(o.userData.hutB); return; } }
       const ph = ray.intersectObjects(projPicks, true)[0];
       let o = ph && ph.object; while (o && !o.userData.project) o = o.parent;
-      if (o) openProject(o.userData.project); else closeCard();
+      if (o) openProject(o.userData.project); else { closeCard(); closeChestPop(); }
     }
   });
+  // 画面のその点の向こうに町のチェストがあるか（人や名札が手前にあっても、チェストを先に開くため）
+  function chestUnder(cx, cy) {
+    if (!chestHit) return false;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+    return ray.intersectObject(chestHit, false).length > 0;
+  }
+  // 町のチェストの画面（js/chestpanel.js）：中身を大きく見せて、「自分の物を入れる」（遊ぶページと同じ受け口の /shop/do に送る）
+  let chestUi = null;
+  function closeChestPop() { if (chestUi) chestUi.close(); }
+  async function openChestPop() {
+    if (!chestObj) return;
+    closeCard();
+    if (!chestUi) { const { makeChestPanel } = await import('./chestpanel.js'); chestUi = makeChestPanel({ state, config, life, hour: () => hourNow() }); }
+    chestUi.open();
+  }
+  // 確かめ用：町の中の点が画面のどこに映るか（撮影の時、そこを押してみる）
+  window.TOWN.screenOf = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; };
 
   // ---------- 大きさ ----------
   function resize() {
@@ -2817,8 +2846,21 @@ async function main() {
     x.onclick = closeCard;
     card.append(x);
   }
+  // 小屋の画面（js/chestpanel.js の openHutPanel）：住んでいる人（顔・名前）・番号・できた日・中の飾り
+  let decorJ;
+  async function openHut(b) {
+    closeCard();
+    if (decorJ === undefined) decorJ = await fetch('data/decor.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const res = active.filter((v) => (life[v.key] || {}).home === b.id).sort((a, c) => (a.joinedDay ?? 0) - (c.joinedDay ?? 0));
+    const [{ openHutPanel }, { ROOMS }] = await Promise.all([import('./chestpanel.js'), import('./hutrooms.js')]);
+    const name = buildingLabel(b, world, config);
+    openHutPanel({ label: name, b, residents: res, life, jobs: JOB, faceCanvas, decor: decorJ, rooms: ROOMS,
+      onPerson: (v) => openCard(v),
+      onInside: async () => { const { openHutRooms } = await import('./hutrooms.js'); openHutRooms({ name, residents: res }); } });
+  }
   // できた建物の札：名前・できること（js/common.js の buildingDesc）・住んでいる人
   function openBuilding(b) {
+    if (b.type === 'hut') { openHut(b); return; }
     const lines = buildingDesc(b.type, config);
     const who = active.filter((v) => (life[v.key] || {}).home === b.id).map((v) => v.display);
     card.hidden = false; card.classList.add('pjcard'); card.classList.remove('fav'); delete card.dataset.key;

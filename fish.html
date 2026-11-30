@@ -43,7 +43,7 @@
 </main>
 <script type="module">
 import { loadAll, nav, esc, villagerUrl, showError, emptyNote } from './js/common.js';
-nav('fish.html');
+nav('rank.html'); // 釣りはランキング（rank.html）の中にもある
 loadAll().then((D) => {
   const FC = D.config.fishing || {}, sizes = FC.sizes || {};
   const F = D.state.fishing || {}, top = F.top || {};

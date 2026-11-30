@@ -2548,7 +2548,7 @@ t('釣り：町を進めると大きさつきで記録され、データは小�
   // 同じ日・同じ魚の新記録は 1 行
   assert.strictEqual(new Set(recs.map((h) => h.day + h.item)).size, recs.length);
   // ページ：ナビに釣り、fish.html、村人ページ、町の画面の「+1 フナ 23cm」
-  assert.ok(/\['fish\.html', '釣り'\]/.test(fs.readFileSync(path.join(ROOT, 'js/common.js'), 'utf8')));
+  assert.ok(/\['rank\.html', 'ランキング'\]/.test(fs.readFileSync(path.join(ROOT, 'js/common.js'), 'utf8')));
   const page = fs.readFileSync(path.join(ROOT, 'fish.html'), 'utf8');
   assert.ok(/state\.fishing/.test(page) && /v\.display/.test(page), 'ランキングは表示名（かくしている人はあだ名）');
   assert.ok(/fishBest/.test(fs.readFileSync(path.join(ROOT, 'js/villager.js'), 'utf8')));

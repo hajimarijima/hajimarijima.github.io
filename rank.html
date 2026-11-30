@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ランキング | はじまり島</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="はじまり島">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));</script>
+<style>
+/* ランキングのページだけで使う見た目。文字はどれも 1 行（長い名前は字を小さくして入れる。fitLine） */
+.rk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.rk-tabs button {
+  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card); color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.rk-tabs button .ic { flex: none; color: var(--accent-ink); }
+.rk-tabs button[aria-selected="true"] { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
+.rk-tabs button[aria-selected="true"] .ic { color: #ffd27a; }
+.rk-head { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 18px; white-space: nowrap; }
+.rk-head .ic { flex: none; color: var(--accent-ink); }
+.rk-note { margin: 0 0 10px; white-space: nowrap; overflow: hidden; }
+.rk-list { list-style: none; margin: 0; padding: 0; }
+.rk-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rk-list li:last-child { border-bottom: 0; }
+.rk-list li.empty { display: block; color: var(--sub); padding: 10px 0; text-align: center; white-space: nowrap; }
+.rk-list li.me { background: var(--accent-soft); border-radius: var(--radius-s); padding-right: 8px; }
+#extra .rk-head { margin: 24px 0 10px; }
+.rk-list li.mine-sep { margin-top: 6px; border-top: 1px dashed var(--line); }
+.rk-no { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; font-weight: 700; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 2px; }
+.rk-no .ic { flex: none; }
+.rk-no.g1 { color: #c58b2b; } .rk-no.g2 { color: #8a96a3; } .rk-no.g3 { color: #b0703c; }
+.rk-who { min-width: 0; }
+.rk-who .l1, .rk-who .l2 { display: block; white-space: nowrap; overflow: hidden; }
+.rk-who .l2 { color: var(--sub); font-size: 12px; line-height: 1.4; }
+.rk-who .you { display: inline-block; font-size: 11px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: #fff; vertical-align: 1px; }
+.rk-val { font-weight: 700; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rk-val small { font-weight: 400; font-size: 12px; margin-left: 1px; }
+.legend { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #ffe066; color: #6a4a00; font-weight: 700; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+.big { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #fff0c2; color: #7a5a12; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+.fgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.fgrid .card { min-width: 0; }
+.fgrid .card h3 { margin: 0 0 2px; font-size: 16px; white-space: nowrap; overflow: hidden; }
+.fgrid .card .range { margin: 0 0 6px; white-space: nowrap; overflow: hidden; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>ランキング</h1>
+  <div id="empty"></div>
+  <div class="rk-tabs" role="tablist" id="tabs"></div>
+  <section class="card" id="panel" role="tabpanel"></section>
+  <div id="extra"></div>
+</main>
+<script type="module">
+import { loadAll, load, nav, esc, villagerUrl, showError, emptyNote } from './js/common.js';
+import { icon } from './js/icons.js';
+nav('rank.html');
+const TOP = 10; // 何位まで並べるか
+
+// 1 行に入らない時は、字を少しずつ小さくして入れる（折り返し・「…」にしない）
+function fitLine(root) {
+  for (const el of root.querySelectorAll('.l1, .l2, .rk-note, .fgrid h3, .fgrid .range')) {
+    el.style.fontSize = '';
+    let fs = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 0.5 && fs > 9) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+  }
+}
+
+Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), import('./js/mine.js').then((m) => m.whoami()).catch(() => null)]).then(([D, WS, ME]) => {
+  if (!D.active.length) document.getElementById('empty').innerHTML = emptyNote(D.config);
+  const me = ME && ME.villager ? ME.villager.key : null;
+  const people = D.active.filter((v) => !v.left && !v.gone);
+  const byKey = new Map(D.villagers.map((v) => [v.key, v]));
+  const life = (k) => D.life[k] || {};
+  const nameOf = (it) => (D.config.items[it] || {}).name || it;
+  const who = (k) => { const v = byKey.get(k); return v ? `<a href="${villagerUrl(v)}">${esc(v.display)}</a>` : '<span class="muted">（もういない村人）</span>'; };
+  const num = (n) => Math.floor(n).toLocaleString();
+
+  // 数のランキング：[[key, 値, 並べかえの 2 つ目の値]] → 同じ値は同じ順位
+  const ranked = (rows) => {
+    rows = rows.filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1] || (b[2] || 0) - (a[2] || 0));
+    let prev = null, no = 0;
+    return rows.map((r, i) => { const k = r[1] + ':' + (r[2] || 0); if (k !== prev) { no = i + 1; prev = k; } return { key: r[0], val: r[1], sub: r[2], no }; });
+  };
+  const noCell = (no) => `<span class="rk-no${no <= 3 ? ' g' + no : ''}">${no <= 3 ? icon(no === 1 ? 'crown' : 'medal', { size: 16 }) : ''}${no}</span>`;
+  const you = (k) => (k && k === me ? '<span class="you">あなた</span>' : '');
+  const rowHtml = (r, fmt, extraCls = '') => `<li class="${r.key === me ? 'me ' : ''}${extraCls}">${noCell(r.no)}` +
+    `<span class="rk-who"><span class="l1">${who(r.key)}${you(r.key)}</span>${fmt.l2 ? `<span class="l2">${fmt.l2(r)}</span>` : ''}</span>` +
+    `<span class="rk-val">${fmt.val(r)}</span></li>`;
+  // 上位 TOP 人と、ランク外の自分（つながっている時だけ）
+  const listHtml = (rows, fmt, emptyText) => {
+    if (!rows.length) return `<ol class="rk-list"><li class="empty">${emptyText}</li></ol>`;
+    let h = rows.slice(0, TOP).map((r) => rowHtml(r, fmt)).join('');
+    const mine = me && rows.findIndex((r) => r.key === me);
+    if (me && mine >= TOP) h += rowHtml(rows[mine], fmt, 'mine-sep');
+    return `<ol class="rk-list">${h}</ol>`;
+  };
+
+  // ---- 釣り（大きさ）：state.fishing.top（魚ごとの上位）から島ぜんぶの大きい順。前の fish.html と同じ ----
+  const FC = D.config.fishing || {}, sizes = FC.sizes || {};
+  const F = D.state.fishing || {}, top = F.top || {};
+  const leg = (it) => ((D.config.items[it] || {}).rarity === 'legend' ? '<span class="legend">激レア</span>' : '');
+  const bigTag = (it, cm) => (sizes[it] && cm > sizes[it].max ? '<span class="big">大物</span>' : '');
+  const fishSize = () => {
+    const all = [];
+    for (const [it, list] of Object.entries(top)) for (const r of list) all.push({ it, cm: r[0], key: r[1], day: r[2] });
+    all.sort((a, b) => b.cm - a.cm || a.day - b.day);
+    let prev = null, no = 0;
+    all.forEach((r, i) => { if (r.cm !== prev) { no = i + 1; prev = r.cm; } r.no = no; r.val = r.cm; });
+    const fmt = { l2: (r) => `${esc(nameOf(r.it))}${leg(r.it)}${bigTag(r.it, r.cm)}・${r.day}日目`, val: (r) => `${r.cm}<small>cm</small>` };
+    // 自分は、いちばん大きい 1 匹だけ（上位に入っていなければ村人の記録 fishBest から）
+    let h;
+    if (!all.length) h = `<ol class="rk-list"><li class="empty">まだだれも魚を釣っていません。</li></ol>`;
+    else {
+      let rows = all.slice(0, TOP).map((r) => rowHtml(r, fmt)).join('');
+      if (me) {
+        const i = all.findIndex((r) => r.key === me);
+        if (i >= TOP) rows += rowHtml(all[i], fmt, 'mine-sep');
+        else if (i < 0) {
+          const fb = Object.entries(life(me).fishBest || {}).sort((a, b) => b[1][0] - a[1][0])[0];
+          if (fb) rows += `<li class="me mine-sep"><span class="rk-no">-</span><span class="rk-who"><span class="l1">${who(me)}${you(me)}</span><span class="l2">${esc(nameOf(fb[0]))}・ランク外</span></span><span class="rk-val">${fb[1][0]}<small>cm</small></span></li>`;
+        }
+      }
+      h = `<ol class="rk-list">${rows}</ol>`;
+    }
+    return { body: h, extra: speciesHtml() };
+  };
+  // 魚ごとの記録（前の fish.html の「魚ごとの記録」）
+  const speciesHtml = () => {
+    const kinds = Object.keys(sizes);
+    if (!kinds.length) return '';
+    const ks = (l) => new Set((l || []).map(([k]) => k));
+    const day = ks(FC.fish), sea = ks(FC.seaFish), seaN = ks(FC.seaNightFish), pondN = ks((D.config.hours || {}).nightFish);
+    const tagOf = (it) => {
+      const pl = [(day.has(it) || pondN.has(it)) && '池', (sea.has(it) || seaN.has(it)) && '海べ'].filter(Boolean).join('・');
+      return `${pl}${!day.has(it) && !sea.has(it) ? '・夜だけ' : ''}`;
+    };
+    const fmt = { l2: (r) => `${r.day}日目${bigTag(r.it, r.cm)}`, val: (r) => `${r.cm}<small>cm</small>` };
+    return `<h2 class="rk-head">${icon('fish', { size: 20 })}魚ごとの記録</h2><div class="fgrid">` + kinds.map((it) => {
+      const s = sizes[it], tg = tagOf(it);
+      let prev = null, no = 0; // 同じ大きさは同じ順位
+      const list = (top[it] || []).map((r, i) => { if (r[0] !== prev) { no = i + 1; prev = r[0]; } return { it, cm: r[0], key: r[1], day: r[2], no }; });
+      return `<div class="card"><h3><img src="icons/${esc(it)}.png" alt="" width="24" height="24" style="image-rendering:pixelated;vertical-align:-5px"> ${esc(nameOf(it))}${leg(it)}${tg ? ` <small class="muted">${tg}</small>` : ''}</h3>` +
+        `<p class="muted range">ふつう ${s.min}〜${s.max}cm・大物は ${s.bigMax || s.max}cm まで</p>` +
+        `<ol class="rk-list">${list.map((r) => rowHtml(r, fmt)).join('') || '<li class="empty">まだ釣れていません。</li>'}</ol></div>`;
+    }).join('') + '</div>';
+  };
+
+  // ---- 数のランキング（life.json・workshop.json・villagers.json） ----
+  const kept = (D.config.workshop && D.config.workshop.keepDays) || 8;
+  const playN = {};
+  for (const r of Object.values((WS && WS.results) || {})) if (r && r.ok && r.t === 'gain' && r.who) playN[r.who] = (playN[r.who] || 0) + 1;
+  const refN = {};
+  for (const v of D.villagers) if (v.referredBy && !v.left) refN[v.referredBy] = (refN[v.referredBy] || 0) + 1;
+  const count = (get, unit, sub) => () => ({ body: listHtml(ranked(people.map((v) => [v.key, get(v), sub ? sub(v) : 0])), { val: (r) => `${num(r.val)}<small>${unit}</small>` }, 'まだ記録がありません。') });
+
+  // 種類：[id, タブの名前, アイコン, 見出し, 説明（1 行）, 作る関数, 出すか]
+  const KINDS = [
+    ['fish', '釣り', 'fish', '釣り（大きさ）', `島でいちばん大きな魚${F.catches ? `（これまでに ${num(F.catches)} 匹）` : ''}`, fishSize, true],
+    ['catch', '釣った数', 'waves', '釣った数', '釣った魚の数（遊ぶの釣りもふくむ）', count((v) => life(v.key).fished || 0, '匹'), true],
+    ['level', 'レベル', 'crown', 'レベル', 'レベルが高い順（同じなら経験値が多い順）', () => ({ body: listHtml(ranked(people.map((v) => [v.key, life(v.key).level || 0, life(v.key).xp || 0])), { val: (r) => `<small>Lv</small> ${r.val}`, l2: (r) => `経験値 ${num(r.sub || 0)}` }, 'まだ記録がありません。') }), true],
+    ['wood', '木こり', 'trees', '木こり', '木を切って集めた数', count((v) => (life(v.key).gathered || {}).wood || 0, '個'), true],
+    ['stone', '石掘り', 'pickaxe', '石掘り', '岩を掘って集めた数', count((v) => (life(v.key).gathered || {}).stone || 0, '個'), true],
+    ['food', '食べもの', 'apple', '食べもの係', '畑・木の実などで集めた食べもの', count((v) => (life(v.key).gathered || {}).food || 0, '個'), true],
+    ['build', '大工', 'hammer', '大工', '建てるのを手伝った建物の数', count((v) => (life(v.key).built || []).length, '軒'), true],
+    ['play', '遊ぶ', 'gamepad-2', '遊ぶ', `この ${kept} 日に遊ぶで手に入れた回数`, count((v) => playN[v.key] || 0, '回'), true],
+    ['ref', '招待', 'user-plus', '招待', '招待のリンクから島に住んだ人の数', count((v) => refN[v.key] || 0, '人'), Object.keys(refN).length > 0],
+  ].filter((k) => k[6]);
+
+  const tabs = document.getElementById('tabs'), panel = document.getElementById('panel'), extra = document.getElementById('extra');
+  tabs.innerHTML = KINDS.map(([id, label, ic]) => `<button type="button" role="tab" data-id="${id}" aria-selected="false">${icon(ic, { size: 16 })}<span>${label}</span></button>`).join('');
+  const show = (id) => {
+    const K = KINDS.find((k) => k[0] === id) || KINDS[0];
+    for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-selected', b.dataset.id === K[0] ? 'true' : 'false');
+    const out = K[5]();
+    panel.innerHTML = `<h2 class="rk-head">${icon(K[2], { size: 20 })}${K[3]}</h2><p class="muted rk-note">${K[4]}</p>${out.body}`;
+    extra.innerHTML = out.extra || '';
+    fitLine(document.querySelector('main'));
+    if (location.hash.slice(1) !== K[0]) history.replaceState(null, '', '#' + K[0]);
+  };
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) show(b.dataset.id); });
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => fitLine(document.querySelector('main')), 150); });
+  show(location.hash.slice(1));
+}).catch(showError);
+</script>
+</body>
+</html>
