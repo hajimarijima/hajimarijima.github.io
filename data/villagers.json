@@ -2884,5 +2884,24 @@
   "display": "king_potato429",
   "via": "dm",
   "joinedAt": "20:21"
+ },
+ {
+  "key": "79738770ae",
+  "igId": "db5e0a02dea11489",
+  "name": "kanagawa_4649",
+  "userHash": "c5296ec05be4a172",
+  "skin": 36,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "12-13",
+  "profile": {
+   "food": "にんじん"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "kanagawa_4649",
+  "via": "dm",
+  "joinedAt": "20:52"
  }
 ]
