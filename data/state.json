@@ -1050,17 +1050,6 @@
    ],
    "prog": 1,
    "built": 3
-  },
-  "iwa": {
-   "started": 4,
-   "paid": {
-    "wood": 0,
-    "stone": 0
-   },
-   "cost": {
-    "wood": 150,
-    "stone": 100
-   }
   }
  },
  "night": null,

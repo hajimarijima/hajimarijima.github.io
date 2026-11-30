@@ -2391,13 +2391,13 @@
     "note": "島を広げる決まり（小さな島の町だけ。前の広い平地の町では動かない）。北の海の向こうに「北の島」があり、はじめは行けない。村人（管理者はのぞく）が villagers 人をこえた日から、チェストの木材と石を毎日 perDay まで使って橋を作る（keep の分はチェストに残す）。cost の分がそろうと橋ができあがり、次の日から村人が北の島で木を切り・岩を掘り・家を建てられる。workShare：橋ができたあと、木こりと石掘りのうち北の島へ働きに行く人の割合。crew：毎日橋を作る人数。数を変えれば早くも遅くもできる。north のほかの橋は海の島々（tools/island_layout.js の SEA_ISLES）へ：world.json の橋の from の島が開いていて、ほかの橋を作っていない時だけ、villagers・minDay がそろえば 1 つずつ作り始める。できた日に、その島に木・岩・家の区画が置かれる",
     "bridges": {
       "north": { "villagers": 50, "minDay": 2, "cost": { "wood": 60, "stone": 24 }, "perDay": {"wood": 60, "stone": 24}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.35, "crew": 3 },
-      "iwa": { "villagers": 80, "minDay": 4, "cost": {"wood": 150, "stone": 100}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "minami": { "villagers": 120, "minDay": 6, "cost": {"wood": 170, "stone": 110}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "kame": { "villagers": 170, "minDay": 8, "cost": {"wood": 190, "stone": 120}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "kujira": { "villagers": 230, "minDay": 10, "cost": {"wood": 210, "stone": 140}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "mori": { "villagers": 300, "minDay": 12, "cost": {"wood": 230, "stone": 150}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "umineko": { "villagers": 380, "minDay": 14, "cost": {"wood": 250, "stone": 160}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "takara": { "villagers": 470, "minDay": 16, "cost": {"wood": 270, "stone": 180}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "iwa": { "villagers": 200, "minDay": 4, "cost": {"wood": 150, "stone": 100}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "minami": { "villagers": 250, "minDay": 6, "cost": {"wood": 170, "stone": 110}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "kame": { "villagers": 300, "minDay": 8, "cost": {"wood": 190, "stone": 120}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "kujira": { "villagers": 350, "minDay": 10, "cost": {"wood": 210, "stone": 140}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "mori": { "villagers": 400, "minDay": 12, "cost": {"wood": 230, "stone": 150}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "umineko": { "villagers": 450, "minDay": 14, "cost": {"wood": 250, "stone": 160}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "takara": { "villagers": 500, "minDay": 16, "cost": {"wood": 270, "stone": 180}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
       "yuuhi": { "villagers": 570, "minDay": 18, "cost": {"wood": 290, "stone": 190}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
       "hoshi": { "villagers": 680, "minDay": 20, "cost": {"wood": 320, "stone": 210}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 }
     }
