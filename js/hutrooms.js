@@ -16,7 +16,10 @@ function cyl(r, h, c, x, y, z, p, seg = 10) { const m = new THREE.Mesh(new THREE
 const shade = (c, k) => { const o = new THREE.Color(c); o.multiplyScalar(k); return o.getHex(); };
 const GLOW = new THREE.MeshLambertMaterial({ color: 0xfff1b8, emissive: 0xffd77a, emissiveIntensity: 0.55 });
 
-const IW = 19, ID = 15, WH = 5.4, PH = 4.6, F = 0.5, HALL = 1.7;
+// 1 部屋の広さは、部屋の模様替え（room_test）の部屋と同じ はば 6・奥行き 5。この絵では 1 が K（人を 1.9 倍で出す大きさに合わせる）
+export const ROOM_W = 6, ROOM_D = 5;
+const K = 2.2, WH = 5.4, PH = 4.6, F = 0.5, HALL = 1.7;
+const IW = 2 * (ROOM_W * K + HALL), ID = 2 * ROOM_D * K;
 const WOOD = 0x8a5c34, WOOD_D = 0x5e3d22, WOOD_L = 0xa8743f, LOG = 0x9b6b3d, LOG_D = 0x7a5230;
 const COLORS = [0xc8484a, 0x3f7ec8, 0x5aa04a, 0xe0a83a];
 
@@ -80,7 +83,7 @@ export function roomSpots() {
 function buildHut() {
   const g = new THREE.Group();
   box(IW + 1.2, F, ID + 1.2, 0x8f8a80, 0, F / 2, 0, g);
-  for (let i = 0; i < 34; i++) box(IW / 34 - 0.03, 0.1, ID, i % 2 ? 0x9a6a3c : 0x8a5c34, -IW / 2 + IW / 34 * (i + 0.5), F - 0.04, 0, g);
+  const NP = Math.round(IW / 0.56); for (let i = 0; i < NP; i++) box(IW / NP - 0.03, 0.1, ID, i % 2 ? 0x9a6a3c : 0x8a5c34, -IW / 2 + IW / NP * (i + 0.5), F - 0.04, 0, g);
   logWallX(g, -ID / 2 - 0.27, -IW / 2 - 0.6, IW / 2 + 0.6, F + WH);
   logWallZ(g, -IW / 2 - 0.27, -ID / 2, ID / 2 + 0.55, F + WH);
   logWallZ(g, IW / 2 + 0.27, -ID / 2, ID / 2 + 0.55, F + WH);
@@ -125,7 +128,7 @@ export function openHutRooms({ name, residents = [], skinUrl = skinSrc }) {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xdff2ff, 0x5a7a3a, 1.35));
   const sun = new THREE.DirectionalLight(0xfff2da, 2.1); sun.position.set(-16, 30, 20); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 }); sun.shadow.bias = -0.0006;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -IW / 2 - 4, right: IW / 2 + 4, top: ID / 2 + 4, bottom: -ID / 2 - 4, near: 1, far: 90 }); sun.shadow.bias = -0.0006;
   scene.add(sun); scene.add(new THREE.AmbientLight(0xffe2b8, 0.45));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0x6db04c)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   scene.add(buildHut());
@@ -151,7 +154,7 @@ export function openHutRooms({ name, residents = [], skinUrl = skinSrc }) {
   const orbit = new OrbitControls(cam, renderer.domElement);
   orbit.enablePan = false; orbit.enableDamping = true;
   orbit.minPolarAngle = 0.25; orbit.maxPolarAngle = 1.0; orbit.minAzimuthAngle = -0.7; orbit.maxAzimuthAngle = 0.7;
-  orbit.minDistance = 18; orbit.maxDistance = 48;
+  orbit.minDistance = 22; orbit.maxDistance = 60;
   orbit.target.set(0, 0.4, 0.4);
   const size = () => {
     const W = view.clientWidth || 300, H = view.clientHeight || 300;
@@ -160,7 +163,7 @@ export function openHutRooms({ name, residents = [], skinUrl = skinSrc }) {
     const halfW = IW / 2 + 1.5, halfH = ID / 2 + 3;
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
     const dist = Math.max(halfW / Math.tan(hf), halfH / Math.tan(vf)) + 6;
-    orbit.minDistance = Math.min(18, dist * 0.6); orbit.maxDistance = Math.max(48, dist * 1.3); // スマホの縦長では遠くまで引く
+    orbit.minDistance = Math.min(22, dist * 0.6); orbit.maxDistance = Math.max(60, dist * 1.3); // スマホの縦長では遠くまで引く
     cam.position.set(0, dist * 0.8, dist * 0.6).add(orbit.target); cam.position.sub(orbit.target).setLength(dist).add(orbit.target); // 上から 37° ぐらい（仕切りの向こうも見えて、顔も見える）
     orbit.update();
   };
