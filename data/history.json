@@ -4436,5 +4436,15 @@
    "d0b586efe1"
   ],
   "title": "homeowner"
+ },
+ {
+  "day": 4,
+  "date": "2026-11-30",
+  "time": "16:15",
+  "type": "join",
+  "text": "gamisan71 が村に住むことになった。",
+  "who": [
+   "615781a796"
+  ]
  }
 ]
