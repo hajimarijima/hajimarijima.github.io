@@ -20,6 +20,7 @@ html.cpanel-open, html.cpanel-open body { overflow: hidden; }
 .cpanel .cpn-t b { font-size: 19px; white-space: nowrap; }
 .cpanel .cpn-t small { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cpanel .cpn-x { margin-left: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; cursor: pointer; }
+.cpanel .cpn-x:focus:not(:focus-visible) { outline: none; }
 .cpanel .cpn-b { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px 18px; -webkit-overflow-scrolling: touch; }
 .cpanel .cpn-b .restot { margin-bottom: 4px; }
 .cpanel .cpn-b .chg { font-size: 15px; margin: 16px 0 8px; }
