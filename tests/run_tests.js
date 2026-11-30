@@ -1885,7 +1885,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     }
     // 区も建物の種類も config に足すだけで増える
     const cfg2 = JSON.parse(JSON.stringify(cfgTP));
-    cfg2.townPlan.districts.guild = { name: 'ギルドの区', dx: -6, dz: 30, rings: [0, 9], spacing: 9, fit: 4.7 };
+    cfg2.townPlan.districts.guild = { name: 'ギルドの区', dx: -6, dz: -30, rings: [0, 9], spacing: 9, fit: 4.7 }; // 拠点の北（dz 30）は新しい小屋の区（17 号から）になったので、南の空き地で試す
     cfg2.townPlan.buildings.guildhall = 'guild';
     assert.strictEqual(TPm.zoneOf(cfg2, 'guildhall'), 'guild');
     assert.ok(TPm.planSlots(live(), cfg2).some((s) => s.zone === 'guild'), '新しい区の場所ができる');

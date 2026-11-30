@@ -6,7 +6,7 @@
  "date": "2026-11-30",
  "demo": false,
  "resources": {
-  "wood": 189,
+  "wood": 109,
   "stone": 290,
   "food": 383
  },
@@ -263,7 +263,7 @@
   "fish_bluegill": 25,
   "apple": 19,
   "seeds": 152,
-  "log": 180,
+  "log": 100,
   "sapling": 11,
   "fish_masu": 34,
   "fish_namazu": 17,
@@ -331,7 +331,7 @@
   "dish_fish_set": 4
  },
  "res": {
-  "wood": 189.75,
+  "wood": 109.75,
   "stone": 290,
   "food": 383.56000000000006
  },
