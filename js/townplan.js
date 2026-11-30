@@ -62,8 +62,8 @@ function streetLines(world, config, ST) {
   for (const v of [-V, V]) out.push({ s1: D.streetFrom ?? 3, v1: v, s2: Math.min(sEnd, Math.max(...C, HS)), v2: v, w: D.road || 2.2, kind: 'ring' });
   return out;
 }
-// 小屋の向き：集会所より奥の小屋は集会所を向く。ほかは大通りの方（同じ s の大通りの上）を向く
-const streetFace = (world, config, ST, s, v) => { const hall = hallOf(world, config), HS = hall ? ST.sv(hall).s : Infinity; return s > HS + 2 && hall ? hall : ST.at(s, 0); };
+// 小屋の向き：集会所より奥の小屋は、まっすぐ拠点の側（大通りと同じ向き。ななめにしない）を向く。ほかは大通りの方（同じ s の大通りの上）を向く
+const streetFace = (world, config, ST, s, v) => { const hall = hallOf(world, config), HS = hall ? ST.sv(hall).s : Infinity; return s > HS + 2 ? ST.at(s - 10, v) : ST.at(s, 0); };
 
 // 区ごとの、建てる場所の候補（地形だけで決まる。建物・畑はあとで pickSlot が見る）。
 //   [{ id: 'home:輪:番号', zone, ring, x, z, rot }]。内側の輪から順

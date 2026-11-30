@@ -1863,7 +1863,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     for (let i = 0; i < huts.length; i++) {
       const b = huts[i];
       if (i) assert.ok(b.ring >= huts[i - 1].ring, '内側の輪がうまってから外側の輪 ' + b.id);
-      { const q = ST.sv(b), f = q.s > ST.sv(hall).s + 2 ? hall : ST.at(q.s, 0); assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, f)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, f)))) < 1e-3, '小屋は大通り（奥の小屋は集会所）の方を向く ' + b.id); }
+      { const q = ST.sv(b), f = q.s > ST.sv(hall).s + 2 ? ST.at(q.s - 10, q.v) : ST.at(q.s, 0); assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, f)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, f)))) < 1e-3, '小屋は大通り（奥の小屋はまっすぐ拠点の側）の方を向く ' + b.id); }
       assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4.6 && Math.hypot(b.x - hall.x, b.z - hall.z) > hall.r + 3.3, '広場・集会所の場所に建たない ' + b.id);
       assert.ok(ISX.shoreDist(w.islands[0], b.x, b.z) > 7, '陸の上 ' + b.id);
       assert.ok(Math.hypot(b.x - w.pond.x, b.z - w.pond.z) > w.pond.r + 4.5 && Math.hypot(b.x - w.campfire.x, b.z - w.campfire.z) > 6, '池・たき火にかからない ' + b.id);
@@ -1906,8 +1906,8 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       assert.strictEqual(s.seq, i + 1, '番号は 1 から続く');
       const k = +s.id.split(':')[2]; assert.ok(k > lastK, 'config の slots の順 ' + s.id); lastK = k;
       const [cs, cv] = D.slots[k], p = ST.at(cs, cv); assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 0.02, 'slots の場所 ' + s.id);
-      // 集会所より手前の小屋は大通りの方、奥の小屋は集会所の方を向く
-      const face = cs > sh.s + 2 ? hall : ST.at(cs, 0);
+      // 集会所より手前の小屋は大通りの方、奥の小屋はまっすぐ拠点の側（ななめにしない）を向く
+      const face = cs > sh.s + 2 ? ST.at(cs - 10, cv) : ST.at(cs, 0);
       assert.ok(Math.abs(s.rot - TPm.faceTo(s.x, s.z, face)) < 1e-6, '向き ' + s.id);
       assert.ok(Math.hypot(s.x - hall.x, s.z - hall.z) > hall.r + 3.3 && Math.hypot(s.x - pl.x, s.z - pl.z) > pl.r + 4.6, '集会所・広場にかからない ' + s.id);
     });
