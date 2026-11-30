@@ -512,10 +512,10 @@ async function main() {
     if (o.userData.canal) anim.canals.push(o.userData.canal);
     if (o.userData.clockHand) anim.hands.push(...o.userData.clockHand);
     for (const l of o.userData.lights || []) { const p = new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(o.matrixWorld); lightAnchors.push({ x: p.x, y: p.y, z: p.z }); }
-    // 名前札（今日できた建物は目立たせる）
-    const tag = document.createElement('div');
-    tag.className = 'btag' + (b.day === state.day ? ' new' : '');
-    tag.textContent = (b.day === state.day ? '今日できた ' : '') + buildingLabel(b, world, config);
+    // 名前札（今日できた建物は目立たせる。小屋は番号だけ出す）
+    const tag = document.createElement('div'), isNew = b.day === state.day && b.type !== 'hut';
+    tag.className = 'btag' + (isNew ? ' new' : '');
+    tag.textContent = (isNew ? '今日できた ' : '') + buildingLabel(b, world, config);
     // 押すと「この建物でできること」と住んでいる人の札
     tag.style.pointerEvents = 'auto'; tag.style.cursor = 'pointer';
     tag.addEventListener('click', (e) => { e.stopPropagation(); openBuilding(b); });

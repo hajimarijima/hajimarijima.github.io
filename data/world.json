@@ -965,6 +965,18 @@
    "variant": 3,
    "auto": true,
    "gift": true
+  },
+  {
+   "id": "hut_12",
+   "type": "hut",
+   "x": -3.57,
+   "z": 18.85,
+   "plot": "home:s:11",
+   "rot": -2.439,
+   "day": 4,
+   "builders": [],
+   "variant": 2,
+   "auto": true
   }
  ],
  "plots": [
