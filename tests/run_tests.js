@@ -3856,6 +3856,52 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
     assert.ok(!/env\.TOWN_KV\.(put|delete|get)\(/.test(src), 'TOWN_KV に直に書かない（kvOf を通す）');
   } finally { globalThis.fetch = realFetch; W._resetDmConfig(); W._resetSiteConfig(); W._resetPlayTable(); W._resetDmTable(); W._resetWriteCount(); }
 });
+at('受け口の STORE_MODE：kv・dual・d1kv（既定）・d1 で KV と D1 のどちらに読み書きするか・D1 が無ければ kv', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  const mk = () => {
+    const store = new Map(), c = { put: 0, get: 0 };
+    const kv = { store, c, get: async (k) => { c.get++; return store.has(k) ? store.get(k) : null; }, put: async (k, v) => { c.put++; store.set(k, v); }, delete: async (k) => { c.put++; store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true }) };
+    const rows = new Map();
+    const db = { rows, prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
+      first: async () => { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; },
+      all: async () => ({ results: [...rows.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, v: r.v, exp: r.exp })) }),
+      run: async () => { if (/^CREATE TABLE/.test(sql)) return { meta: {} }; if (/^INSERT INTO play/.test(sql)) { rows.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; } throw new Error('知らない文 ' + sql); } }; return st; } };
+    return { kv, db };
+  };
+  assert.strictEqual(W.storeMode({ TOWN_KV: {} }), 'kv', 'D1 が無ければ kv');
+  assert.strictEqual(W.storeMode({ TOWN_KV: {}, PLAY_DB: {}, STORE_MODE: 'd1' }), 'd1');
+  assert.strictEqual(W.storeMode({ TOWN_KV: {}, PLAY_DB: {} }), 'd1kv', '入れていない時は今までと同じ');
+  assert.strictEqual(W.storeMode({ TOWN_KV: {}, PLAY_DB: {}, STORE_MODE: 'へん' }), 'd1kv');
+  assert.strictEqual(W.storeMode({ PLAY_DB: {}, STORE_MODE: 'dual' }), 'd1', 'KV が無ければ d1');
+  assert.strictEqual(W.storeMode({ TOWN_KV: {}, STORE_MODE: 'd1' }), 'kv', 'D1 が無ければ d1 と書いても kv');
+  const now = Date.parse('2026-11-30T03:00:00Z');
+  for (const mode of W.STORE_MODES) {
+    W._resetPlayTable();
+    const { kv, db } = mk(), env = { TOWN_KV: kv, PLAY_DB: db, STORE_MODE: mode };
+    kv.store.set('old:x', 'kv の古い値');
+    const s = await W.kvOf(env, now);
+    await s.put('a', '1', { expirationTtl: 3600 });
+    await s.put('b', '2');
+    await s.delete('b');
+    const inKv = kv.store.has('a'), inD1 = db.rows.has('a');
+    assert.strictEqual(inKv, mode === 'kv' || mode === 'dual', mode + '：KV に書くか');
+    assert.strictEqual(inD1, mode !== 'kv', mode + '：D1 に書くか');
+    if (inD1) assert.strictEqual(db.rows.get('a').exp, now + 3600e3, mode + '：期限も D1 に');
+    assert.strictEqual(await s.get('a'), '1');
+    assert.strictEqual(await s.get('b'), null, mode + '：消した物は読まない');
+    assert.strictEqual(await s.get('old:x'), mode === 'd1' ? null : 'kv の古い値', mode + '：D1 に無い物を KV から読むか');
+    assert.deepStrictEqual((await s.list({ prefix: 'old:' })).keys.map((x) => x.name), mode === 'd1' ? [] : ['old:x']);
+    if (mode === 'd1') assert.strictEqual(kv.c.get + kv.c.put, 0, 'd1：KV に触らない');
+    if (mode === 'dual') assert.ok(!kv.store.has('b'), 'dual：KV からも消す');
+  }
+  // dual：KV の書き込みが上限で失敗しても、D1 には書けて止まらない
+  W._resetPlayTable();
+  const { kv, db } = mk(); kv.put = async () => { throw new Error('KV put() limit exceeded for the day.'); };
+  const s = await W.kvOf({ TOWN_KV: kv, PLAY_DB: db, STORE_MODE: 'dual' }, now);
+  await s.put('dmq:1', '{}', { expirationTtl: 60 });
+  assert.ok(db.rows.has('dmq:1'));
+  W._resetPlayTable();
+});
 
 // ---------- 島の決まり：動物は攻撃すると逃げる（肉は柵で囲ってから）・海にはサメがいて入れない ----------
 t('動物の体と柵：柵の中の置き場は重ならず柵に入る・外の動物は柵にかからない・逃げる向きは反対', () => {

@@ -31,6 +31,7 @@
 //   Variables（任意）：DM_SEND_ID（送る時の /{id}/messages。既定 "me"）・DM_CONFIG_URL（既定 SITE_ORIGIN + "/data/config.json"）
 //
 // 5) 自分の村人（DM の返事に入れる専用のリンク ?me=印）と、遊びのページ（play.html）の記録。下の「5)」と docs/遊びとログインの手順.md
+//   STORE_MODE（任意）：'kv' | 'dual' | 'd1kv'（既定）| 'd1'。KV と D1 のどちらに読み書きするか（下の storeMode）
 //   Bindings：TOWN_KV（必須）・PLAY_DB（D1 town-play。あれば遊びの記録はこちらに書く。下の「書き込みの枠」）。Variables（任意）：ME_LINKS（"off" で専用のリンクを入れない）・OG_PAGES（"10" で、専用のリンクをリンクの絵がちがう入口 i/0〜9.html からランダムに）
 //
 // 6) 手紙と家の飾り（5) と同じ印で。1 日に送れる手紙の数はここで数える）。下の「6)」
@@ -592,36 +593,58 @@ const PLAY_TABLE = 'CREATE TABLE IF NOT EXISTS play (k TEXT PRIMARY KEY, v TEXT,
 let playTableOk = false;
 export function _resetPlayTable() { playTableOk = false; }
 // D1 を KV と同じ形（get・put・delete・list）で使う。kv は読むだけ（D1 に無いキーの分）
-export function playStore(db, kv, nowMs = Date.now(), { listKv = true } = {}) {
+//   kvRead: false … KV を読まない（D1 だけ。KV の中身を D1 に写し終わってから）
+//   kvWrite: true … KV にも同じ物を書く（STORE_MODE 'dual'。KV の書き込みが失敗しても D1 の分は止めない）
+export function playStore(db, kv, nowMs = Date.now(), { listKv = true, kvRead = true, kvWrite = false } = {}) {
   const alive = (r) => r && r.v != null && (r.exp == null || r.exp > nowMs);
   const upsert = (k, v, exp) => db.prepare('INSERT INTO play (k, v, exp, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET v = excluded.v, exp = excluded.exp, at = excluded.at').bind(k, v, exp, nowMs).run();
+  const rkv = kvRead ? kv : null, wkv = kvWrite ? kv : null;
+  const mirror = async (fn) => { try { await fn(); } catch (e) { console.log('store：KV に写せませんでした（D1 には書きました）', String(e && e.message || e).slice(0, 120)); } };
   return {
     async get(k) {
       const r = await db.prepare('SELECT v, exp FROM play WHERE k = ?1').bind(k).first();
       if (r) return alive(r) ? r.v : null;
-      return kv ? kv.get(k) : null;
+      return rkv ? rkv.get(k) : null;
     },
     async put(k, v, o = {}) {
       const exp = o && o.expirationTtl ? nowMs + Number(o.expirationTtl) * 1000 : o && o.expiration ? Number(o.expiration) * 1000 : null;
       await upsert(k, String(v), exp);
+      if (wkv) await mirror(() => wkv.put(k, String(v), o));
     },
-    async delete(k) { await upsert(k, null, null); },
+    async delete(k) { await upsert(k, null, null); if (wkv) await mirror(() => wkv.delete(k)); },
     async list({ prefix = '', limit = 1000 } = {}) {
       const rs = (await db.prepare('SELECT k, v, exp FROM play WHERE k >= ?1 AND k < ?2').bind(prefix, prefix + '\u{10FFFF}').all()).results || [];
       const seen = new Set(), names = [];
       for (const r of rs) { if (!String(r.k).startsWith(prefix)) continue; seen.add(r.k); if (alive(r)) names.push(r.k); }
-      if (kv && listKv) { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const x of l.keys || []) if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } cur = l.list_complete ? null : l.cursor; } while (cur); }
+      if (rkv && listKv) { let cur; do { const l = await rkv.list({ prefix, cursor: cur }); for (const x of l.keys || []) if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } cur = l.list_complete ? null : l.cursor; } while (cur); }
       names.sort();
       return { keys: names.slice(0, limit).map((name) => ({ name })), list_complete: true };
     },
   };
 }
+// どこに読み書きするか（vars.STORE_MODE）。入れていない時は今までと同じ 'd1kv'
+//   'kv'   … KV だけ（D1 に移る前の動き。戻す時用）
+//   'dual' … D1 と KV の両方に書く。読むのは D1（無ければ KV）
+//   'd1kv' … D1 に書く。読むのは D1（無ければ KV）＝ 2026-11-30 からの本番の動き（既定）
+//   'd1'   … D1 だけ（KV は読みも書きもしない。KV の中身を D1 に写し終わってから）
+// PLAY_DB が無ければいつも 'kv'。TOWN_KV が無ければ 'kv'・'dual'・'d1kv' は 'd1' と同じ
+export const STORE_MODES = ['kv', 'dual', 'd1kv', 'd1'];
+export function storeMode(env) {
+  if (!env.PLAY_DB) return 'kv';
+  const m = STORE_MODES.includes(env.STORE_MODE) ? env.STORE_MODE : 'd1kv';
+  return !env.TOWN_KV && m !== 'd1' ? 'd1' : m;
+}
+async function storeOf(env, nowMs, opt = {}) {
+  const mode = storeMode(env);
+  if (mode === 'kv') return env.TOWN_KV || null;
+  if (!playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
+  return playStore(env.PLAY_DB, mode === 'd1' ? null : env.TOWN_KV, nowMs, { ...opt, kvWrite: mode === 'dual' });
+}
 // 遊び以外（入居の DM の dmq:・rcv:、専用のリンクの me:・mev:、フォロワー数の stats・counts、lastDispatch）も D1 の同じ表に書く（2026-11-30。
 // KV の 1 日 1000 回の書き込みを使い切ると、入居の DM が積めず返事が止まったため）。KV は読むだけ（D1 に無いキーの分）。PLAY_DB が無い時だけ KV に書く
+//   どちらに読み書きするかは STORE_MODE（上の storeMode）
 export async function kvOf(env, nowMs = Date.now(), opt = {}) {
-  if (!env.PLAY_DB) return env.TOWN_KV || null;
-  if (!playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
-  return playStore(env.PLAY_DB, env.TOWN_KV || null, nowMs, opt);
+  return storeOf(env, nowMs, opt);
 }
 // 古くなった遊びの記録を D1 から消す（1 日 1 回、cron から）。消した印（v = NULL）は残す
 export async function playCleanup(env, nowMs = Date.now()) {
@@ -659,8 +682,8 @@ const BUSY = { error: 'busy', message: 'きょうの遊びはここまで（島�
 export async function playApi(request, env, nowMs = Date.now()) {
   const path = new URL(request.url).pathname;
   if (!env.TOWN_KV && !env.PLAY_DB) return playCore(request, env, nowMs);
-  if (env.PLAY_DB && !playTableOk) { await env.PLAY_DB.prepare(PLAY_TABLE).run(); playTableOk = true; }
-  const store = env.PLAY_DB ? playStore(env.PLAY_DB, env.TOWN_KV, nowMs) : env.TOWN_KV, max = env.PLAY_DB ? PLAY_WRITE_MAX_D1 : PLAY_WRITE_MAX_KV;
+  const store = await storeOf(env, nowMs), max = storeMode(env) === 'kv' ? PLAY_WRITE_MAX_KV : PLAY_WRITE_MAX_D1;
+  if (!store) return playCore(request, env, nowMs);
   if (path === '/play/pull' || path === '/staff/put' || request.method !== 'POST') return playCore(request, { ...env, PLAY_STORE: store }, nowMs); // 読むだけ・合言葉の口は数えない
   if ((await playWrites(store, nowMs)) >= max) return cors(env, jsonRes(BUSY, 429));
   const ck = countingKv(store);
