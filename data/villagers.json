@@ -2557,5 +2557,23 @@
   "hidden": false,
   "display": "gamisan71",
   "joinedAt": "16:15"
+ },
+ {
+  "key": "f785154c64",
+  "igId": "9184a65382b5c340",
+  "name": "kaker_u0518",
+  "userHash": "0e96f83094e0dc2f",
+  "skin": 199,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "05-18",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "kaker_u0518",
+  "via": "dm",
+  "joinedAt": "16:44"
  }
 ]
