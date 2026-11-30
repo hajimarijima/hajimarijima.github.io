@@ -2921,5 +2921,23 @@
   "display": "riyuuki1038",
   "via": "dm",
   "joinedAt": "21:50"
+ },
+ {
+  "key": "e8f46fc602",
+  "igId": "9280e49808f10cb3",
+  "name": "so_1.218",
+  "userHash": "ce18df43e2421460",
+  "skin": 6,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "02-18",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "so_1.218",
+  "via": "dm",
+  "joinedAt": "21:52"
  }
 ]
