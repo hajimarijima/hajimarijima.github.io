@@ -1,5 +1,5 @@
 // オフラインでも開けるようにする。町のデータ（data/*.json）は毎日変わるので、まずネットから取り、つながらない時だけ前のを使う。
-const CACHE = 'town-v15';
+const CACHE = 'town-v16';
 const CORE = ['./', './index.html', './people.html', './villager.html', './vote.html', './history.html',
   './css/style.css', './js/common.js', './js/town.js', './js/icons.js', './js/joinsheet.js', './js/menu.js', './js/islandpanel.js', './js/photomode.js', './js/fullscreen.js','./js/character.js', './js/villager.js', './manifest.webmanifest', './icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
@@ -12,7 +12,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const fresh = url.origin === location.origin && (url.pathname.includes('/data/') || req.mode === 'navigate' || /\.(js|css|html)$/.test(url.pathname));
   if (fresh) {
-    e.respondWith(fetch(req).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; })
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; })
       .catch(() => caches.match(req, { ignoreSearch: true })));
   } else {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
