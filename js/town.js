@@ -2799,6 +2799,16 @@ async function main() {
     card.innerHTML = `<div class="pj"><p class="pj-name"><b>${esc(buildingLabel(b, world, config))}</b></p>` +
       `<p class="pj-sub">できること</p><ul class="bdesc">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` +
       (who.length ? `<p class="pj-who muted">住んでいる人：${esc(who.slice(0, 8).join('、'))}${who.length > 8 ? ` ほか ${who.length - 8} 人` : ''}</p>` : '') + '</div>';
+    if (b.type === 'hut') { // 小屋の中を見る（4 部屋・1 人 1 部屋。js/hutrooms.js）
+      const acts = document.createElement('div'); acts.className = 'pj-acts';
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'btn sub'; go.textContent = '小屋の中を見る';
+      go.onclick = async () => {
+        const res = active.filter((v) => (life[v.key] || {}).home === b.id).sort((a, c) => (a.joinedDay ?? 0) - (c.joinedDay ?? 0));
+        const { openHutRooms } = await import('./hutrooms.js');
+        openHutRooms({ name: buildingLabel(b, world, config), residents: res });
+      };
+      acts.append(go); card.querySelector('.pj').append(acts);
+    }
     const x = document.createElement('button');
     x.className = 'close'; x.setAttribute('aria-label', '閉じる'); x.title = '閉じる'; x.innerHTML = icon('x', { size: 20 });
     x.onclick = closeCard;
