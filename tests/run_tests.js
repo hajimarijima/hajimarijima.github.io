@@ -1863,7 +1863,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     for (let i = 0; i < huts.length; i++) {
       const b = huts[i];
       if (i) assert.ok(b.ring >= huts[i - 1].ring, '内側の輪がうまってから外側の輪 ' + b.id);
-      { const q = ST.sv(b), f = q.s > ST.sv(hall).s + 2 ? ST.at(q.s - 10, q.v) : ST.at(q.s, 0); assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, f)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, f)))) < 1e-3, '小屋は大通り（奥の小屋はまっすぐ拠点の側）の方を向く ' + b.id); }
+      { const q = ST.sv(b), f = q.s > ST.sv(hall).s + 2 ? ST.at(q.s - 10, q.v) : ST.at(q.s, 0); assert.ok(Math.abs(Math.atan2(Math.sin(b.rot - TPm.faceTo(b.x, b.z, f)), Math.cos(b.rot - TPm.faceTo(b.x, b.z, f)))) < 3e-3, '小屋は大通り（奥の小屋はまっすぐ拠点の側）の方を向く ' + b.id); } // 場所の丸め（小数 2 けた）の分だけゆるく
       assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4.6 && Math.hypot(b.x - hall.x, b.z - hall.z) > hall.r + 3.3, '広場・集会所の場所に建たない ' + b.id);
       assert.ok(ISX.shoreDist(w.islands[0], b.x, b.z) > 7, '陸の上 ' + b.id);
       assert.ok(Math.hypot(b.x - w.pond.x, b.z - w.pond.z) > w.pond.r + 4.5 && Math.hypot(b.x - w.campfire.x, b.z - w.campfire.z) > 6, '池・たき火にかからない ' + b.id);
