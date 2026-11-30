@@ -768,6 +768,8 @@ details[open] > summary .tl-lines { display: none; } /* 開いた時はおもな
 /* ---------- 写真モード（js/photomode.js） ---------- */
 .tc-links { display: flex; align-items: center; gap: 8px; }
 .photobtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+body.nohuttag .btag.huttag { display: none !important; } /* 「番号」ボタンで小屋の番号札を隠す（js/town.js の hutTagToggle） */
+.hutbtn[aria-pressed="true"] { opacity: .5; text-decoration: line-through; }
 .cardbtns .pm-cardbtn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #fff; color: var(--accent-ink); border: 2px solid var(--accent); }
 .sm-join.sm-photo { margin-top: 10px; border-color: var(--line); }
 @media (max-width: 600px) {

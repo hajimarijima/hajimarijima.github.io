@@ -710,7 +710,18 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path.startsWith('/shop/') || path.startsWith('/box/')) return shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env }); // 工房（8)）
   if (path.startsWith('/visit/')) return visitApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 遊びに行く（7)）
   if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
+  // 最後にログインした時（サイトを専用のリンクの印つきで開くと /me が呼ばれる）。書き込みを減らすため 30 分に 1 回だけ書く
+  //   GET /play/seen?k=村人 … 管理者用の村人（staff）だけ。{ at: ISO か null }（村人のページに管理者だけ出す）
+  if (path === '/play/seen' && request.method === 'GET') {
+    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const k = url.searchParams.get('k') || '';
+    if (!validKey(k)) return res({ error: 'bad key' }, 400);
+    const at = Number(await readJ(kv, 'ls:' + k, 0)) || 0;
+    return res({ at: at ? new Date(at).toISOString() : null });
+  }
   if (path === '/me' && request.method === 'GET') {
+    const ls = Number(await readJ(kv, 'ls:' + v, 0)) || 0;
+    if (nowMs - ls > 30 * 60e3) await kv.put('ls:' + v, String(nowMs));
     const staff = await readJ(kv, 'staff:' + v, null); // 管理者用の村人だけ：自分の村人の行・暮らし（公開のファイルにはいない）
     return res({ ...(staff ? { staff } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [], ...(day.explore ? { explore: day.explore } : {}) }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }

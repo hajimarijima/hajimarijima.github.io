@@ -4,7 +4,7 @@ import { makeCharacter, animate, setTool, setAccent, setArmor, chibiOf } from '.
 import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { initAuth } from './auth.js';
-import { load, loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
+import { meOnce, load, loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { decodeHours, parseCode, hourOf, hourText } from './hours.js';
@@ -97,9 +97,9 @@ async function main() {
     ['体力・おなか', `<span class="pgauges">${gaugeHtml('heart', L.hp, (D.config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (D.config.needs || {}).max || 20)}</span>` + (L.restWhy === 'weak' ? ' <small class="muted">休んで戻している</small>' : ''), true],
     ...(mealsText(L, D.config) ? [['今日のごはん', mealsText(L, D.config)]] : []),
     ['スキン', v.look ? `${esc(BODY_LABEL[v.look.body] || '')}・${v.look.seed} 番（プロフィールで選んだ見た目）` : v.skinBody ? `${esc(BODY_LABEL[v.skinBody] || '')}・${v.skin} 番` : `${v.skin} 番`],
-    ['体型', v.body === 'chibi' ? '2 頭身' : '通常'],
     ...(bestFishText(L, D.config) ? [['釣り', bestFishText(L, D.config)]] : []),
   ].map(([k, val, html]) => `<dt>${k}</dt><dd>${html || k === 'スキン' || k === '体力' || k === 'おなか' ? val : esc(val)}</dd>`).join('') + (v.hidden ? '<dt>表示</dt><dd>名前をかくしてあだ名で出しています</dd>' : '');
+  lastLogin(v.key, D.config); // 最後にログインした日時（管理者だけに見える）
   document.getElementById('stats').innerHTML = ['wood', 'stone', 'food'].map((r) => `<div class="stat"><b>${Math.floor(L.gathered[r])}</b><small>${RES[r]}</small></div>`).join('');
   const built = L.built.map((id) => D.world.buildings.find((b) => b.id === id)).filter(Boolean);
   document.getElementById('built').innerHTML = built.length ? built.map((b) => `<span class="tag">${esc(buildingLabel(b, D.world, D.config))}（${b.day}日目）</span>`).join(' ') : 'まだありません。';
@@ -187,6 +187,21 @@ function renderSocial(v, D) {
 function profileValues(v) { return { ...(v.profile || {}), ...(v.look ? { look: v.look.body + ':' + v.look.seed + ':' + (v.lookRerolls || 0) } : {}), ...(v.body ? { body: v.body } : {}), ...(v.mbti ? { mbti: v.mbti } : {}), ...(v.birthday ? { birthday: v.birthday } : {}) }; }
 // 最初の道具（参加した時に選ぶ。選ばなかった人は、人が少ない仕事の道具）
 const startOpt = (config, id) => ((config.startTools && config.startTools.options) || []).find((o) => o.id === id);
+// 最後にログインした日時：管理者用の村人（staff）でつながっている端末だけ、受け口の /play/seen から聞いて「情報」のいちばん上に出す
+async function lastLogin(key, config) {
+  const m = await meOnce().catch(() => null);
+  if (!(m && m.status === 200 && m.body && m.body.staff)) return;
+  let tok = null; try { tok = new URLSearchParams(location.search).get('me') || localStorage.getItem('town.me'); } catch (e) { tok = null; }
+  const base = String((config.play && config.play.apiUrl) || '').trim().replace(/\/+$/, '');
+  if (!tok || !base) return;
+  try {
+    const r = await fetch(base + '/play/seen?k=' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({})), el = document.getElementById('info');
+    if (!r.ok || !el) return;
+    const txt = j.at ? new Date(j.at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'まだ記録がありません';
+    el.insertAdjacentHTML('afterbegin', `<dt>最後のログイン</dt><dd>${esc(txt)} <small class="muted">管理者だけに見えます</small></dd>`);
+  } catch (e) { /* 聞けなくても出さないだけ */ }
+}
 function startToolText(v, L, config) {
   const o = startOpt(config, v.startTool || L.startTool);
   if (!o) return 'まだなし';

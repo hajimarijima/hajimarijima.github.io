@@ -24,6 +24,15 @@ import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコ
 import { bandHtml as versusBand } from './versus.js'; // 一週間の対決投票の赤と青の割合バー
 // 動画の書き出し（?video=1）で開いた時
 let IS_VIDEO = false;
+// 小屋の番号札（1号・2号…）を出す・隠す：町の上のカードの「番号」ボタン。えらんだ方はこの端末に覚えておく
+(function hutTagToggle() {
+  const b = typeof document !== 'undefined' && document.getElementById('hutbtn');
+  if (!b) return;
+  let off = false; try { off = localStorage.getItem('town.hutTags') === 'off'; } catch (e) { off = false; }
+  const set = () => { document.body.classList.toggle('nohuttag', off); b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '小屋の番号を出す' : '小屋の番号を隠す'; b.setAttribute('aria-label', b.title); };
+  b.addEventListener('click', () => { off = !off; try { localStorage.setItem('town.hutTags', off ? 'off' : 'on'); } catch (e) { /* 覚えられなくても切りかえる */ } set(); });
+  set();
+})();
 import { makeTerrain, BLOCK, CHUNK } from './terrain_gen.js';
 import { foeIsland, foeArea, foeObstacles, makeFoeFits, spawnFoes, foeGoal, foesTouch, foeKinds, MOB_KINDS } from './foemove.js'; // 3 つ目の島の夜の魔物
 import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfoes.js';
@@ -514,7 +523,7 @@ async function main() {
     for (const l of o.userData.lights || []) { const p = new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(o.matrixWorld); lightAnchors.push({ x: p.x, y: p.y, z: p.z }); }
     // 名前札（今日できた建物は目立たせる。小屋は番号だけ出す）
     const tag = document.createElement('div'), isNew = b.day === state.day && b.type !== 'hut';
-    tag.className = 'btag' + (isNew ? ' new' : '');
+    tag.className = 'btag' + (isNew ? ' new' : '') + (b.type === 'hut' ? ' huttag' : ''); // 小屋の番号札は右上のボタンで隠せる（hutTagToggle）
     tag.textContent = (isNew ? '今日できた ' : '') + buildingLabel(b, world, config);
     // 押すと「この建物でできること」と住んでいる人の札
     tag.style.pointerEvents = 'auto'; tag.style.cursor = 'pointer';
