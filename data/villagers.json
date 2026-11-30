@@ -1918,8 +1918,8 @@
  {
   "key": "c556201208",
   "igId": "773107c04f555150",
-  "name": "takeruyang",
-  "userHash": "aa872bf0e6917079",
+  "name": "takeruyakedo",
+  "userHash": "4033ae11fc821d65",
   "skin": 96,
   "joined": "2026-11-29",
   "joinedDay": 3,
@@ -1929,8 +1929,9 @@
    "food": "きのこ"
   },
   "hidden": false,
-  "display": "takeruyang",
-  "joinedAt": "19:12"
+  "display": "takeruyakedo",
+  "joinedAt": "19:12",
+  "renamed": 1
  },
  {
   "key": "32a8db630b",
@@ -2974,5 +2975,24 @@
   "hidden": false,
   "display": "raymon35473",
   "joinedAt": "23:45"
+ },
+ {
+  "key": "ebac983df8",
+  "igId": "dae4bb8282793efb",
+  "name": "ma_sa04180",
+  "userHash": "807579d4bd1168d5",
+  "skin": 81,
+  "joined": "2026-11-30",
+  "joinedDay": 4,
+  "source": "comment",
+  "startTool": "pickaxe",
+  "birthday": "03-26",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "ma_sa04180",
+  "via": "dm",
+  "joinedAt": "00:14"
  }
 ]
