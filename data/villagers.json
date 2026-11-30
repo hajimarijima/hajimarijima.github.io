@@ -3071,5 +3071,23 @@
   "display": "ma_sa04180",
   "via": "dm",
   "joinedAt": "00:14"
+ },
+ {
+  "key": "ad73750212",
+  "igId": "1dc83cbe296203ba",
+  "name": "yuyu625625",
+  "userHash": "ed4111212044fa85",
+  "skin": 36,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "06-25",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "yuyu625625",
+  "via": "dm",
+  "joinedAt": "07:05"
  }
 ]
