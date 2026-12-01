@@ -270,13 +270,16 @@ function streetRoads(world, config, ST, foot) {
     // 拠点の裏の小屋の区（lanes のある所）：小屋の前（向いている側）のいちばん近い小道まで
     const lane = s < (D.streetFrom ?? 3) && laneFront(D, ST, b, s, v);
     if (lane) { p = ST.at(s, v + lane.sg * 2.8); q = ST.at(s, lane.v); }
-    else if (s > HS + 2) {
+    else if (s > HS + 2 && Math.abs(v) < V + 8.6) {
       // 集会所の奥の家：前（拠点の側）にすぐ縦の小道（lanes の s が一定のもの）があればそこまで、なければいちばん奥の横の道まで
       const ls = (D.lanes || []).filter((L) => L[0] === L[2] && v >= Math.min(L[1], L[3]) - 0.5 && v <= Math.max(L[1], L[3]) + 0.5 && s - L[0] > 2.8 && s - L[0] < 8.6).map((L) => L[0]);
       p = ST.at(s - 2.8, v); q = ST.at(ls.length ? Math.max(...ls) : back, v);
     }
     else {
-      const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V);
+      const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8));
+      // 前の道より外側の列の家：前（大通りの側）にすぐ横の小道（lanes の v が一定のもの）があればそこまで
+      const lv = Math.abs(v) > V + 8.6 ? (D.lanes || []).filter((L) => L[1] === L[3] && Math.sign(L[1]) === sg && s >= Math.min(L[0], L[2]) - 0.5 && s <= Math.max(L[0], L[2]) + 0.5 && Math.abs(v) - Math.abs(L[1]) > 2.8 && Math.abs(v) - Math.abs(L[1]) < 8.6).map((L) => Math.abs(L[1])) : [];
+      q = ST.at(s, sg * (lv.length ? Math.max(...lv) : V));
       // 拠点の裏の小屋の区（通りのない所）で、前の道より内側の家は、拠点の丸のふちから家まで（外側の家の下を通さない）
       if (s < (D.streetFrom ?? 3) && Math.abs(v) < V) { const L = dist(b, sq) || 1, r = sq.r + 0.3; q = { x: sq.x + (b.x - sq.x) / L * r, z: sq.z + (b.z - sq.z) / L * r }; }
     }

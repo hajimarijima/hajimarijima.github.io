@@ -1970,12 +1970,17 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       assert.strictEqual(s.seq, i + 1, `小屋 ${i + 1}号は円の ${i + 1} 番目`);
     });
     // 次に建つ小屋（sim.js の自動の小屋と同じ pickSlot）も、番号の続きの場所
-    const last = Math.max(...huts.map((b) => seqOf[b.plot].seq));
-    const rest = bySeq.length - huts.length;
-    assert.ok(rest >= 4, '次の小屋の場所がまだ ' + rest + ' 軒分');
-    const more = addHuts(w, rest);
+    //   番号の場所がもう小屋でうまっている時は、新しい方の 4 軒をどけた町で確かめる（どけた場所に、同じ番号の順でもどる）
+    const rest0 = bySeq.length - huts.length;
+    assert.ok(rest0 >= 0, '番号の場所より小屋が多くない');
+    const cut = rest0 >= 4 ? 0 : 4 - rest0;
+    const wA = cut ? { ...w, buildings: w.buildings.filter((b) => !(b.type === 'hut' && seqOf[b.plot].seq > huts.length - cut)) } : w;
+    const last = Math.max(...wA.buildings.filter((b) => b.type === 'hut').map((b) => seqOf[b.plot].seq));
+    const rest = rest0 + cut;
+    const more = addHuts(wA, rest);
     assert.ok(more.length === rest, '次の小屋の場所がある');
     more.forEach((b, i) => assert.strictEqual(seqOf[b.plot].seq, last + i + 1, '次の小屋は次の番号の場所（飛ばさない） ' + b.plot));
+    if (cut) more.slice(0, cut).forEach((b) => { const o = huts.find((h) => h.plot === b.plot); assert.ok(o && o.x === b.x && o.z === b.z, '今の小屋と同じ場所 ' + b.plot); });
     // 小屋どうし・畑・たき火・チェストにかからない（あとから足した小屋も）
     const w0 = live();
     for (const b of w.buildings.filter((x) => x.type === 'hut')) {
@@ -2010,6 +2015,17 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       for (const s of RD.filter((x) => x.kind === 'home')) { const q = { x: s.x1, z: s.z1 }; assert.ok(net.some((n) => segD(q, n) < 1.3) || Math.abs(Math.hypot(q.x - w0.square.x, q.z - w0.square.z) - w0.square.r) < 0.6, '家の道は道か拠点の丸から ' + s.id); }
       // 小屋 13〜16 号は右の縦の列（5〜8 号）の裏（外側）の列。間の縦の小道につながる
       for (const id of ['hut_13', 'hut_14', 'hut_15', 'hut_16']) { const b = w0.buildings.find((x) => x.id === id), sv = ST0.sv(b), h = RD.find((s) => s.kind === 'home' && s.id === id); assert.ok(b && Math.abs(sv.s - 62) < 0.1, id + ' は右の列の裏'); assert.ok(h && Math.abs(ST0.sv({ x: h.x1, z: h.z1 }).s - 56.75) < 0.1, id + ' は間の小道から'); }
+      // 小屋 22 号〜は右下の列（v=28）の裏（外側 v=38.5）の列。間の横の小道（v=33.25）につながり、小道は上下の道につながる
+      const hutsW = w0.buildings.filter((b) => b.type === 'hut'), noOf = (b) => hutsW.indexOf(b) + 1;
+      // 右下の列（v=28）は 9〜13 号が順に並ぶ（21 号だった小屋は 13 号。住人はその小屋のまま）。裏の列は 9〜12 号の裏に 22〜25 号
+      assert.deepStrictEqual(hutsW.filter((b) => Math.abs(ST0.sv(b).v - 28) < 0.1).sort((a, b) => ST0.sv(b).s - ST0.sv(a).s).map(noOf), [9, 10, 11, 12, 13], '右下の列は 9〜13 号');
+      assert.deepStrictEqual(hutsW.filter((b) => Math.abs(ST0.sv(b).v - 38.5) < 0.1).sort((a, b) => ST0.sv(b).s - ST0.sv(a).s).map(noOf), [22, 23, 24, 25], '右下の列の裏は 22〜25 号');
+      { const lifeW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'life.json'), 'utf8')), perW = {}; for (const k in lifeW) if (lifeW[k].home) perW[lifeW[k].home] = (perW[lifeW[k].home] || 0) + 1;
+        assert.strictEqual(perW.hut_21, 4, '13 号（もとの 21 号）の住人はそのまま'); for (const h of Object.keys(perW)) assert.ok(hutsW.some((b) => b.id === h), '住人の家がある ' + h); }
+      const outer = w0.buildings.filter((b) => b.type === 'hut' && Math.abs(ST0.sv(b).v - 38.5) < 0.1);
+      assert.ok(outer.length >= 4 && outer.every((b) => +b.id.split('_')[1] >= 22), '右下の列の裏に小屋 22 号〜');
+      for (const b of outer) { const h = RD.find((s) => s.kind === 'home' && s.id === b.id); assert.ok(h && Math.abs(ST0.sv({ x: h.x1, z: h.z1 }).v - 33.25) < 0.1, b.id + ' は間の小道から'); assert.ok(Math.abs(Math.cos(b.rot - outer[0].rot)) > 0.99, b.id + ' は小道の方を向く'); }
+      assert.ok(cfgTP.townPlan.districts.home.lanes.some((L) => L[0] === L[2] && Math.min(L[1], L[3]) <= 22 && Math.max(L[1], L[3]) >= 33.25), '間の小道は前の道につながる');
       assert.ok(/skip: \(b\) => homeRoadIds\.has\(b\.id\) \|\| !!STREET/.test(fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8')), '通りの町は前の町の輪の道（切れた土の輪）を作らない');
     }
     // テント：やめた（家のない人は たき火のそば）。テントで寝ていた 8 人は小屋 4号・5号に住む
@@ -2024,7 +2040,11 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-plan-'));
     for (const f of fs.readdirSync(path.join(ROOT, 'data'))) { const p = path.join(ROOT, 'data', f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(dir, f)); else fs.cpSync(p, path.join(dir, f), { recursive: true }); }
     fs.rmSync(path.join(dir, 'inbox'), { recursive: true, force: true });
-    const w0 = STORE.readWorld(dir), n0 = w0.buildings.length;
+    const w0 = STORE.readWorld(dir);
+    // 番号の場所がもう小屋でうまっている時は、新しい方の 3 軒をどけておく（自動の小屋がそこに建つかを見る）
+    { const c0 = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')), sq0 = Object.fromEntries(TPm.planSlots(w0, c0).filter((s) => s.zone === 'home').map((s) => [s.id, s.seq]));
+      if (!TPm.pickSlot(w0, c0, 'home')) { const top = Math.max(...w0.buildings.filter((b) => b.type === 'hut').map((b) => sq0[b.plot] || 0)); w0.buildings = w0.buildings.filter((b) => !(b.type === 'hut' && sq0[b.plot] > top - 3)); STORE.writeWorld(dir, w0); } }
+    const n0 = w0.buildings.length;
     const st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
     st.res.wood = Math.max(st.res.wood, 300); st.store.log = Math.max(st.store.log || 0, 300); fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st)); // 小屋の材料を足しておく
     execFileSync(process.execPath, [path.join(ROOT, 'tools/sim.js'), '--days', '2'], { env: { ...process.env, TOWN_DATA: dir }, encoding: 'utf8' });
