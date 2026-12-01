@@ -3257,5 +3257,23 @@
   "display": "yotsu_2.8",
   "via": "dm",
   "joinedAt": "21:38"
+ },
+ {
+  "key": "22d6586251",
+  "igId": "1a3f0a2ee01c77cf",
+  "name": "fukuasahi",
+  "userHash": "3b58b089d087f464",
+  "skin": 163,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "09-15",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "fukuasahi",
+  "via": "dm",
+  "joinedAt": "21:45"
  }
 ]
