@@ -3293,5 +3293,23 @@
   "display": "mitaniiii_1014",
   "via": "dm",
   "joinedAt": "21:55"
+ },
+ {
+  "key": "93d1978bff",
+  "igId": "c8992c70b9823964",
+  "name": "taketan.ttt",
+  "userHash": "6f575386646984f2",
+  "skin": 39,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "01-02",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "taketan.ttt",
+  "via": "dm",
+  "joinedAt": "22:25"
  }
 ]
