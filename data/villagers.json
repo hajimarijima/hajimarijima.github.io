@@ -3107,5 +3107,23 @@
   "display": "keigo.sugi.070",
   "via": "dm",
   "joinedAt": "18:56"
+ },
+ {
+  "key": "ad9e87b6b2",
+  "igId": "73bc7c9ebc0727f4",
+  "name": "llama.5670586",
+  "userHash": "05074191f9b6161a",
+  "skin": 160,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "08-02",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "llama.5670586",
+  "via": "dm",
+  "joinedAt": "19:22"
  }
 ]
