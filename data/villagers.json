@@ -3330,5 +3330,23 @@
   "display": "mina03073",
   "via": "dm",
   "joinedAt": "23:07"
+ },
+ {
+  "key": "04704a2bc8",
+  "igId": "eb376677787a14f3",
+  "name": "a1m_cpk168",
+  "userHash": "6068c153a08ad4f5",
+  "skin": 81,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "07-19",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "a1m_cpk168",
+  "via": "dm",
+  "joinedAt": "00:00"
  }
 ]
