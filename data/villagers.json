@@ -3239,5 +3239,23 @@
   "display": "kl_hu2plea",
   "via": "dm",
   "joinedAt": "21:16"
+ },
+ {
+  "key": "2325858a95",
+  "igId": "baddc03279cfbebb",
+  "name": "yotsu_2.8",
+  "userHash": "7ce0bd9b6445b316",
+  "skin": 30,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "02-07",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "yotsu_2.8",
+  "via": "dm",
+  "joinedAt": "21:38"
  }
 ]
