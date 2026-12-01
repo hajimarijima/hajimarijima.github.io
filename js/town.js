@@ -513,6 +513,7 @@ async function main() {
   const btags = [];
   const lightAnchors = [];
   const hutPicks = []; // 小屋の模型（押すと小屋の画面）
+  const bldHits = []; // 大きい建物の見えない当たり箱（userData.hitB。押すとその建物の画面。人より先）
   const anim = { blades: [], boats: [], cows: [], lamps: [], hands: [], canals: [] };
   // 博物館（config.museum・js/museum3d.js）：展示（data/museum.json）は建った後だけ読む。水そうのまん中のサメと、並んだ魚の数を建物に渡す
   const MUC = config.museum || null, muSt = state.museum || null;
@@ -532,6 +533,8 @@ async function main() {
     }
     objById[b.id] = { ...b, obj: o };
     if (b.type === 'hut') { o.userData.hutB = b; hutPicks.push(o); } // 小屋の模型を押すと小屋の画面（人が手前にいれば人が先）
+    // 集会所：見えない当たり箱（js/hall3d.js の userData.hit）。チェストと同じく、手前に人や名札があっても建物の画面が先
+    if (b.type === 'hall') o.traverse((m) => { if (m.userData.hit) { m.userData.hitB = b; bldHits.push(m); } });
     o.updateMatrixWorld(true);
     if (o.userData.steam) { const s = o.userData.steam; const p = new THREE.Vector3(s.x, s.y, s.z).applyMatrix4(o.matrixWorld); emitters.push({ ...s, wx: p.x, wy: p.y, wz: p.z, t: 0 }); }
     if (o.userData.blades) anim.blades.push(o.userData.blades);
@@ -1425,7 +1428,7 @@ async function main() {
     if ((v.titles || []).includes('first_villager') && !IS_VIDEO) { const st = document.createElement('span'); st.className = 'tstar'; st.textContent = '★'; st.title = 'はじまりの村人'; tagEl.append(st); } // 名札の小さな★は、はじまりの村人だけ（ほかの称号では付けない）
     tagEl.style.pointerEvents = 'auto';
     if (favColor(v)) { tagEl.classList.add('fav'); tagEl.style.setProperty('--fav', favEdge(favColor(v))); } // 好きな色を書いた人は、名札のふちと下の線をその色に
-    tagEl.addEventListener('click', (e) => { e.stopPropagation(); if (chestUnder(e.clientX, e.clientY)) openChestPop(); else openCard(v); }); // 名札がチェストに重なっていたら、チェストが先
+    tagEl.addEventListener('click', (e) => { e.stopPropagation(); if (chestUnder(e.clientX, e.clientY)) openChestPop(); else { const bb = bldUnder(e.clientX, e.clientY); if (bb) openBuilding(bb); else openCard(v); } }); // 名札がチェスト・集会所などに重なっていたら、建物が先
     const label = new CSS2DObject(tagEl);
     label.position.set(0, 1.0, 0); // キャラの頭の上（scale 1.9 の中）
     ch.add(label);
@@ -2556,7 +2559,8 @@ async function main() {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
     // 町のチェストはいちばん先（手前に人がいても、チェストに当たればチェストの中身を出す）
     if (chestHit && ray.intersectObject(chestHit, false).length) { openChestPop(); return; }
-    const hit = ray.intersectObjects(clickables, false)[0];
+    { const bh = ray.intersectObjects(bldHits, false)[0]; if (bh) { openBuilding(bh.object.userData.hitB); return; } } // 集会所など（人より先）
+    const hit =ray.intersectObjects(clickables, false)[0];
     if (hit) openCard(hit.object.userData.owner.userData.villager);
     else {
       // 小屋の模型（人には当たらなかった時だけ）
@@ -2572,6 +2576,14 @@ async function main() {
     const r = renderer.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
     return ray.intersectObject(chestHit, false).length > 0;
+  }
+  // 画面のその点の向こうにある大きい建物（集会所など。名札が重なっていても建物を先に開くため）
+  function bldUnder(cx, cy) {
+    if (!bldHits.length) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+    const h = ray.intersectObjects(bldHits, false)[0];
+    return h ? h.object.userData.hitB : null;
   }
   // 町のチェストの画面（js/chestpanel.js）：中身を大きく見せて、「自分の物を入れる」（遊ぶページと同じ受け口の /shop/do に送る）
   let chestUi = null;
@@ -2876,8 +2888,16 @@ async function main() {
       onInside: async () => { const { openHutRooms } = await import('./hutrooms.js'); openHutRooms({ name, residents: res }); } });
   }
   // できた建物の札：名前・できること（js/common.js の buildingDesc）・住んでいる人
+  // 集会所の画面（js/chestpanel.js の openHallPanel）→「舞台の中を見る」（js/hallinside.js）
+  async function openHall(b) {
+    closeCard();
+    const { openHallPanel } = await import('./chestpanel.js');
+    const name = buildingLabel(b, world, config);
+    openHallPanel({ label: name, b, onInside: async () => { const { openHallInside } = await import('./hallinside.js'); openHallInside({ name }); } });
+  }
   function openBuilding(b) {
     if (b.type === 'hut') { openHut(b); return; }
+    if (b.type === 'hall') { openHall(b); return; }
     const lines = buildingDesc(b.type, config);
     const who = active.filter((v) => (life[v.key] || {}).home === b.id).map((v) => v.display);
     card.hidden = false; card.classList.add('pjcard'); card.classList.remove('fav'); delete card.dataset.key;

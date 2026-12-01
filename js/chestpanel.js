@@ -227,3 +227,44 @@ export function openHutPanel({ label, b, residents = [], life = {}, jobs = {}, f
   el.querySelector('.cpn-x').focus({ preventScroll: true });
   return { close };
 }
+
+// 小屋の画面と同じ形のパネル（見出し・中身・下のボタン）。集会所・博物館で使う。
+//   body：中身の HTML、foot：下の右のボタンの HTML（data-act を付けると acts[act] を呼ぶ）
+function openPanel({ label, sub = '', ic = 'house', body = '', foot = '', acts = {} }) {
+  if (!document.getElementById('cpanel-css')) { const st = document.createElement('style'); st.id = 'cpanel-css'; st.textContent = CSS; document.head.append(st); }
+  if (!document.getElementById('hpanel-css')) { const st = document.createElement('style'); st.id = 'hpanel-css'; st.textContent = HUT_CSS; document.head.append(st); }
+  document.querySelector('.cpanel.hpanel')?.remove();
+  const el = document.createElement('div'); el.className = 'cpanel hpanel';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label);
+  el.innerHTML = `<div class="cpn"><div class="cpn-h"><span class="hp-ic">${icon(ic, { size: 24 })}</span><div class="cpn-t"><b>${esc(label)}</b><small>${esc(sub)}</small></div>` +
+    `<button type="button" class="cpn-x" data-act="close" aria-label="閉じる" title="閉じる">${icon('x', { size: 22 })}</button></div>` +
+    `<div class="cpn-b">${body}</div><div class="cpn-f"><button type="button" class="btn sub" data-act="close">閉じる</button>${foot}</div></div>`;
+  document.body.append(el); document.documentElement.classList.add('cpanel-open');
+  const close = () => { el.remove(); document.documentElement.classList.remove('cpanel-open'); removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', onKey);
+  for (const t of ['pointerdown', 'wheel', 'touchstart']) el.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
+  el.addEventListener('click', (e) => {
+    if (e.target === el && !matchMedia('(max-width: 700px)').matches) return close();
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'close') close();
+    else if (acts[a.dataset.act]) acts[a.dataset.act]({ close, el });
+  });
+  el.querySelector('.cpn-x').focus({ preventScroll: true });
+  return { close, el, body: el.querySelector('.cpn-b') };
+}
+
+// 集会所の画面（町の画面で集会所＝舞台の建物・東屋を押した時）：何の建物か・できた日・できること、「舞台の中を見る」
+export function openHallPanel({ label, b, desc = [], onInside }) {
+  const nB = (b.builders || []).length;
+  const body = `<h3 class="chg">集会所のこと</h3>` +
+    `<div class="hp-row"><span>形</span><b>舞台＋東屋（投票で A）</b></div>` +
+    `<div class="hp-row"><span>左の建物</span><b>みんなの舞台</b></div>` +
+    `<div class="hp-row"><span>右の建物</span><b>みんなの広場（たき火）</b></div>` +
+    (b.day ? `<div class="hp-row"><span>できた日</span><b>${b.day} 日目</b></div>` : '') +
+    (nB ? `<div class="hp-row"><span>建てた人</span><b>${nB} 人</b></div>` : '') +
+    (desc.length ? `<h3 class="chg">できること</h3><ul class="bdesc">${desc.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '');
+  return openPanel({ label, sub: (b.day ? `${b.day} 日目にできた・` : '') + '舞台＋東屋', ic: 'users', body,
+    foot: `<button type="button" class="btn go" data-act="inside">${icon('door-open', { size: 18 })}<span>舞台の中を見る</span></button>`,
+    acts: { inside: ({ close }) => { close(); if (onInside) onInside(); } } });
+}

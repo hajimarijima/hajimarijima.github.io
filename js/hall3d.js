@@ -185,6 +185,11 @@ export function makeHall({ windowMat = null } = {}) {
   const g = new THREE.Group();
   const A = makeStageHall(g, -5.4), B = makeGazebo(g, 5.0);
   flags(g, A.flagFrom, B.flagTo);
+  // 押せる当たり箱（見えない・影なし）：舞台の建物（屋根まで）と東屋（柱の間もふくむ）。町の画面で押すと集会所の画面
+  const HIT = new THREE.MeshBasicMaterial({ visible: false }); // 町のチェストの当たり箱と同じ（描かないが、光線は当たる）
+  for (const [w, h, d, x, z] of [[7.6, 6.2, 8.4, -5.4, -0.7], [7.2, 5.8, 7.2, 5.0, -0.4]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT); m.position.set(x, h / 2, z); m.userData.hit = true; g.add(m);
+  }
   g.userData.lights = [...A.lights, ...B.lights];
   return g;
 }

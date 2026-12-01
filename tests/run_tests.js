@@ -4733,6 +4733,13 @@ t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会
   const src = fs.readFileSync(path.join(ROOT, 'js', 'hall3d.js'), 'utf8');
   assert.ok(/export function makeHall/.test(src) && src.includes('みんなの舞台') && src.includes('みんなの広場'));
   assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'world3d.js'), 'utf8').includes("kind === 'hall'"));
+  // 押すと集会所の画面 → 舞台の中（見えない当たり箱・人や名札より先）
+  assert.ok(src.includes('userData.hit = true'), '集会所の当たり箱');
+  const town = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
+  assert.ok(town.includes('bldHits') && town.includes('bldUnder(') && town.includes("b.type === 'hall') { openHall(b)"), '押すと集会所の画面');
+  assert.ok(/export function openHallPanel/.test(fs.readFileSync(path.join(ROOT, 'js', 'chestpanel.js'), 'utf8')));
+  const ins = fs.readFileSync(path.join(ROOT, 'js', 'hallinside.js'), 'utf8');
+  assert.ok(/export function openHallInside/.test(ins) && ins.includes('みんなの舞台') && ins.includes('bench('), '中は舞台と客席のベンチ');
 });
 require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
