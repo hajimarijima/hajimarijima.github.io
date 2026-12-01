@@ -202,7 +202,12 @@ module.exports = function museumTests({ t, at, ROOT }) {
     const main = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
     assert.ok(!main.includes('makeDonate'), '遊ぶページでは寄贈しない');
     const cp = fs.readFileSync(path.join(ROOT, 'js', 'chestpanel.js'), 'utf8');
-    assert.ok(/export function openMuseumPanel/.test(cp) && cp.includes('makeDonate(') && cp.includes('makeStore(W'), '博物館の画面で、遊ぶページと同じ仕組みで寄贈');
+    const dj = fs.readFileSync(path.join(ROOT, 'js', 'play', 'donate.js'), 'utf8');
+    assert.ok(/export function openMuseumPanel/.test(cp) && cp.includes('mountDonate(') && dj.includes('makeStore(W'), '博物館の画面で、遊ぶページと同じ仕組みで寄贈');
+    assert.ok(/data-act="donate"/.test(cp) && cp.includes("btn: p.el.querySelector('[data-act=\"donate\"]')"), '寄贈するのボタンは下の行（閉じるの横）');
+    assert.ok(dj.includes('S.sel') && dj.includes('role="option"'), '一覧で 1 つ選んでから寄贈する');
+    const mhtml = fs.readFileSync(path.join(ROOT, 'museum.html'), 'utf8');
+    assert.ok(mhtml.includes('mountDonate(') && mhtml.includes('id="dnbtn"') && !mhtml.includes('町の博物館から寄贈'), '展示のページでもそのまま寄贈');
     assert.ok(!/openMuseumPanel[\s\S]*href="play\.html"/.test(cp), '博物館の画面から遊ぶページへは飛ばさない');
     assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'play', 'donate.js'), 'utf8').includes('dn-guest'), 'つながっていない人は、寄贈するを押すとその場でつなぎ方');
     const tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');

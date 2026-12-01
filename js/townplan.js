@@ -60,6 +60,8 @@ function streetLines(world, config, ST) {
   if (PS != null) { out.push({ s1: s0, v1: 0, s2: PS - PR + 0.3, v2: 0, w: D.avenue || 3.6, kind: 'gate' }); out.push({ s1: PS + PR - 0.3, v1: 0, s2: HS - (hall ? hall.r : 0) + 1.8, v2: 0, w: (D.avenue || 3.6) - 0.4, kind: 'gate' }); }
   for (const s of C) out.push({ s1: s, v1: -V, s2: s, v2: V, w: D.road || 2.2, kind: 'ring' });
   for (const v of [-V, V]) out.push({ s1: D.streetFrom ?? 3, v1: v, s2: Math.min(sEnd, Math.max(...C, HS)), v2: v, w: D.road || 2.2, kind: 'ring' });
+  // 拠点の裏の小屋の区の小道（config の lanes：[s1, v1, s2, v2, はば]）。小屋の並びの前を通って、前の道・拠点の丸につなぐ
+  for (const L of D.lanes || []) out.push({ s1: L[0], v1: L[1], s2: L[2], v2: L[3], w: L[4] || 1.8, kind: 'ring' });
   return out;
 }
 // 小屋の向き：集会所より奥の小屋は、まっすぐ拠点の側（大通りと同じ向き。ななめにしない）を向く。ほかは大通りの方（同じ s の大通りの上）を向く
@@ -87,10 +89,11 @@ export function planSlots(world, config) {
       const ST = streetOf(world, config);
       if (!ST || ST.id !== id) continue;
       let seq = 0;
-      (D.slots || []).forEach(([s, v], k) => {
+      // 3 つめ（あれば）：その場所だけの決まり { shore：岸からの余白、face：向く所 [s, v] }
+      (D.slots || []).forEach(([s, v, o], k) => {
         const q = ST.at(s, v), x = r2(q.x), z = r2(q.z), p = { x, z };
         const isl = islandAt(world, x, z, 0);
-        if (!isl || isl.id !== MAIN || !main || shoreDist(main, x, z) < fit + (D.shore ?? 2.5)) return;
+        if (!isl || isl.id !== MAIN || !main || shoreDist(main, x, z) < fit + ((o && o.shore) ?? D.shore ?? 2.5)) return;
         if (world.pond && dist(p, world.pond) < world.pond.r + fit + 1.5) return;
         if ((world.bridges || []).some((b) => bridgeDist(b, x, z) < fit + 3.5)) return;
         if (coast.some((q2) => dist(p, q2) < fit + 5)) return;
@@ -101,7 +104,7 @@ export function planSlots(world, config) {
         if (tents.some((t) => inTent(t, x, z, fit + 0.6))) return;
         if (plaza && dist(p, plaza) < plaza.r + fit + 1.5) return;
         if (hall && dist(p, hall) < hall.r + 3.6) return;
-        out.push({ id: `${id}:s:${k}`, zone: id, ring: 0, x, z, rot: faceTo(x, z, streetFace(world, config, ST, s, v)), s, v, seq: ++seq });
+        out.push({ id: `${id}:s:${k}`, zone: id, ring: 0, x, z, rot: faceTo(x, z, o && o.face ? ST.at(o.face[0], o.face[1]) : streetFace(world, config, ST, s, v)), s, v, seq: ++seq });
       });
       continue;
     }
@@ -228,6 +231,19 @@ export function homeRoads(world, config, foot = () => 4.7) {
   }
   return out;
 }
+// 小屋の向いている側（v の向き）にある、いちばん近い横の小道（lanes のうち v が一定のもの）。{ v, sg } か null
+function laneFront(D, ST, b, s, v) {
+  const f = { x: Math.sin(b.rot || 0), z: Math.cos(b.rot || 0) }, fv = f.x * ST.n.x + f.z * ST.n.z;
+  if (Math.abs(fv) < 0.7) return null;
+  const sg = Math.sign(fv);
+  let best = null;
+  for (const L of D.lanes || []) {
+    if (L[1] !== L[3] || s < Math.min(L[0], L[2]) - 0.5 || s > Math.max(L[0], L[2]) + 0.5) continue;
+    const d = (L[1] - v) * sg;
+    if (d > 2.8 && d < 8.6 && (!best || d < best.d)) best = { v: L[1], sg, d }; // 小屋のすぐ前の小道だけ（ほかの小屋の向こうの道へは引かない）
+  }
+  return best;
+}
 // 通りの町の道：決まった道（1 ずつに切って、海・拠点の丸・建物の下はとばす）と、家から前の道までの道
 function streetRoads(world, config, ST, foot) {
   const sq = world.square, out = [], D = ST.D, V = D.street || 22;
@@ -251,7 +267,10 @@ function streetRoads(world, config, ST, foot) {
   for (const b of homes) {
     const { s, v } = ST.sv(b);
     let p, q;
-    if (s > HS + 2) { p = ST.at(s - 2.8, v); q = ST.at(back, v); }
+    // 拠点の裏の小屋の区（lanes のある所）：小屋の前（向いている側）のいちばん近い小道まで
+    const lane = s < (D.streetFrom ?? 3) && laneFront(D, ST, b, s, v);
+    if (lane) { p = ST.at(s, v + lane.sg * 2.8); q = ST.at(s, lane.v); }
+    else if (s > HS + 2) { p = ST.at(s - 2.8, v); q = ST.at(back, v); }
     else {
       const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V);
       // 拠点の裏の小屋の区（通りのない所）で、前の道より内側の家は、拠点の丸のふちから家まで（外側の家の下を通さない）

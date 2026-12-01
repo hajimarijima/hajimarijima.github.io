@@ -1955,7 +1955,8 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       const k = +s.id.split(':')[2]; assert.ok(k > lastK, 'config の slots の順 ' + s.id); lastK = k;
       const [cs, cv] = D.slots[k], p = ST.at(cs, cv); assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < 0.02, 'slots の場所 ' + s.id);
       // 集会所より手前の小屋は大通りの方、奥の小屋はまっすぐ拠点の側（ななめにしない）を向く
-      const face = cs > sh.s + 2 ? ST.at(cs - 10, cv) : ST.at(cs, 0);
+      //   slots の 3 つめに face [s, v] があれば、そこを向く（大通りの上の v = 0 の並びなど）
+      const o = D.slots[k][2], face = o && o.face ? ST.at(o.face[0], o.face[1]) : cs > sh.s + 2 ? ST.at(cs - 10, cv) : ST.at(cs, 0);
       assert.ok(Math.abs(s.rot - TPm.faceTo(s.x, s.z, face)) < 1e-6, '向き ' + s.id);
       assert.ok(Math.hypot(s.x - hall.x, s.z - hall.z) > hall.r + 3.3 && Math.hypot(s.x - pl.x, s.z - pl.z) > pl.r + 4.6, '集会所・広場にかからない ' + s.id);
     });
@@ -2000,6 +2001,15 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       const p = { x: s.x1 + (s.x2 - s.x1) * k / 10, z: s.z1 + (s.z2 - s.z1) * k / 10 };
       for (const o of w0.buildings) if (o.id !== s.id && TPm.zoneOf(cfgTP, o.type)) assert.ok(!inRect(rectOf(o, 0.2), p), `道（${s.kind}）が ${o.id} の下を通らない`);
       assert.ok(Math.hypot(p.x - pl.x, p.z - pl.z) > pl.r - 0.5, '道は広場の石畳のふちから外');
+    }
+    // 道がつながっている：どの家の道も、ほかの道（または拠点の丸のふち）から出る。小屋 13〜16 号は拠点の裏の区（17〜20 号の 2×2 の続き）
+    const ST0 = TPm.streetOf(w0, cfgTP);
+    if (ST0) {
+      const segD = (p, s) => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((p.x - s.x1) * dx + (p.z - s.z1) * dz) / L2)); return Math.hypot(p.x - s.x1 - dx * u, p.z - s.z1 - dz * u); };
+      const net = RD.filter((s) => s.kind !== 'home');
+      for (const s of RD.filter((x) => x.kind === 'home')) { const q = { x: s.x1, z: s.z1 }; assert.ok(net.some((n) => segD(q, n) < 1.3) || Math.abs(Math.hypot(q.x - w0.square.x, q.z - w0.square.z) - w0.square.r) < 0.6, '家の道は道か拠点の丸から ' + s.id); }
+      for (const id of ['hut_13', 'hut_14', 'hut_15', 'hut_16']) { const b = w0.buildings.find((x) => x.id === id); assert.ok(b && ST0.sv(b).s < 0, id + ' は拠点の裏の区'); }
+      assert.ok(/skip: \(b\) => homeRoadIds\.has\(b\.id\) \|\| !!STREET/.test(fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8')), '通りの町は前の町の輪の道（切れた土の輪）を作らない');
     }
     // テント：やめた（家のない人は たき火のそば）。テントで寝ていた 8 人は小屋 4号・5号に住む
     assert.strictEqual(TNm.tentCfg(cfgTP).on, false, 'テントはやめた');

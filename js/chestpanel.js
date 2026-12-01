@@ -257,14 +257,10 @@ function openPanel({ label, sub = '', ic = 'house', body = '', foot = '', acts =
 // 博物館の画面（町の画面で博物館の建物を押した時）：展示の数と、持ち物からそのまま寄贈（js/play/donate.js と同じ。送り先は受け口の /play/donate）。
 //   住人としてつながっている人（と見本 ?demo-me=1）だけ寄贈できる。つながっていない人は「寄贈する」を押すと、その場でつなぎ方を出す
 export function openMuseumPanel({ label, b, config, museum, life = {} }) {
-  const p = openPanel({ label, sub: (b.day ? `${b.day} 日目にできた・` : '') + '持ち物から寄贈できる', ic: 'landmark', body: '<p class="muted">読みこんでいます…</p>' });
-  (async () => {
-    let W = null; try { W = await whoami(); } catch (e) { W = null; }
-    const v = W && W.villager, on = v && (W.mode === 'live' || W.mode === 'demo');
-    const [{ makeDonate }, store] = await Promise.all([import('./play/donate.js'), on ? import('./play/store.js').then(({ makeStore }) => makeStore(W, life[v.key] || {})) : null]);
-    if (!p.el.isConnected) return;
-    makeDonate({ root: p.body, store, config, museum, guest: !on, mode: W && W.mode }).render(); // つながっていない人は、寄贈するを押すとその場でつなぎ方（別のページへは飛ばさない）
-  })();
+  const p = openPanel({ label, sub: (b.day ? `${b.day} 日目にできた・` : '') + '持ち物から寄贈できる', ic: 'landmark', body: '<p class="muted">読みこんでいます…</p>',
+    foot: '<button type="button" class="btn go" data-act="donate" disabled>寄贈する</button>' });
+  // 「寄贈する」は下の行（閉じるの横）。一覧で 1 つ選んでから押す。つながっていない人は押すとその場でつなぎ方（別のページへは飛ばさない）
+  import('./play/donate.js').then(({ mountDonate }) => { if (p.el.isConnected) mountDonate({ root: p.body, config, museum, life, btn: p.el.querySelector('[data-act="donate"]') }); });
   return p;
 }
 

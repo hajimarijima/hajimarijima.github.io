@@ -563,8 +563,8 @@ async function main() {
   }
   // 道と家の前の小道
   // 番号順の住む区の家は、前の区画の輪の道を作らない（広場を囲む道は上の homeRoads）
-  //   通りの町の博物館（みんなの区）・集会所は、前の町の輪の道を作らない（いちばん近い通りへの道は上で引く）
-  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || (!!STREET && ['common', 'hall'].includes(zoneOf(config, b.type))) }));
+  //   通りの町は、どの建物も前の町の輪の道・広場からの道を作らない（拠点のまわりに切れた土の輪が残るため。いちばん近い通りへの道は上で引く）
+  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || !!STREET }));
   addHomeDecor(scene, HD, { merge: true });
   // 建てている物・作っている橋（押すと「あと何個いるか」の札。userData.project に projectList の id）
   const projPicks = [];
@@ -1735,8 +1735,8 @@ async function main() {
   const RD = 2.6, DIE = 1.8, SHOT_D = 1.4, SHOT_REL = 0.84, ARROW_T = 0.4, RAID_WALK = 4, RAID = 8, PAUSE = 5;
   TM0.ready = performance.now();
   Object.assign(window.TOWN, { mobs, people, timing: Object.fromEntries(Object.entries(TM0).map(([k, v]) => [k, Math.round(v - TM0.start)])) }); // 確かめ用
-  // 誕生日パーティ・島の行事（js/party3d.js）が使う：今日のデータ・広場・歩く道具・ぶつかる物を足す・元の行動にもどす
-  Object.assign(window.TOWN, { state, world, life, objById, villagers: D.villagers, square: CTR, hourNow, walk: { walkTo, turnTo, keepApart, safeRoute, setTool, setCarry, endChat }, solids, addSolid: (x, z, r) => { const o = { x, z, r }; solids.push(o); walls.push({ x, z, r: r + 0.8 }); if (solidIx) solidIx.set(o, x, z, o); return o; }, reAct: (p) => setAct(p, actNow(life[p.v.key] || {}, curHour), false) });
+  // 誕生日パーティ・島の行事（js/party3d.js）が使う：今日のデータ・広場（plaza：町割りの丸い石畳の広場。あればそのまん中でやる）・歩く道具・ぶつかる物を足す・元の行動にもどす
+  Object.assign(window.TOWN, { state, world, life, objById, villagers: D.villagers, square: CTR, plaza: PLZ, hourNow, walk: { walkTo, turnTo, keepApart, safeRoute, setTool, setCarry, endChat }, solids, addSolid: (x, z, r) => { const o = { x, z, r }; solids.push(o); walls.push({ x, z, r: r + 0.8 }); if (solidIx) solidIx.set(o, x, z, o); return o; }, reAct: (p) => setAct(p, actNow(life[p.v.key] || {}, curHour), false) });
   const ft = makeFloatText(THREE); // ダメージの数字・クリティカル・ガード・たおした・たおれた
   // 戦いの中身：sim の記録。古いデータ（見張りの体力がない形）は、見張りの装備から決まった乱数でここで戦わせる
   const FT = (() => {

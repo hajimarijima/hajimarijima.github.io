@@ -437,8 +437,7 @@ export function makeRoads(buildings, plots, config, { skip = () => false } = {})
   const blocked = (x, z) => blocks.some((o) => o.r > 0 && Math.hypot(x - o.x, z - o.z) < o.r);
   const ringOfB = (b) => (skip(b) ? -1 : ringOf(b));
   const used = new Set(buildings.map(ringOfB).filter((i) => i >= 0));
-  if (!used.size) return g;
-  const outer = Math.max(...used);
+  const outer = used.size ? Math.max(...used) : -1; // 輪の道のない町（通りの町）も、足もとの地面は作る
   // 輪の道
   for (const i of used) {
     const r = RINGS[i] - ROAD_IN, N = 72;
@@ -457,7 +456,7 @@ export function makeRoads(buildings, plots, config, { skip = () => false } = {})
     for (let k = 0; k < 30; k++) { const a = -Math.PI / 2 + qd * Math.PI / 2 - Math.PI / 4 + (k / 30) * Math.PI / 2; const c = clear(a); if (c > bc) { bc = c; best = a; } }
     spokes.push(best);
   }
-  for (const a of spokes) {
+  for (const a of outer < 0 ? [] : spokes) {
     const r1 = RINGS[outer] - ROAD_IN;
     for (let r = 2.5; r < r1; r += 1) {
       const p = ell(a, r), q = ell(a, Math.min(r1, r + 1));

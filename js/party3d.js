@@ -291,7 +291,8 @@ function build(events) {
   const fishWin = fest && fest.id === 'fishing' && fest.winner;
   // 誕生日：1 列目・2 列目・旗の柱。行事：木や飾りを囲む輪・屋台・旗の柱（屋台の外）。置けない所はとばす
   const R1 = 5.6, R2 = 8.6, RT = 7.6, RS = 13.4, RP = bd ? 11.4 : 17.0;
-  const spot = findSpot(bd ? 4.0 : 4.4); // まん中（ケーキ・横断幕・飾り）が空いている、広場にいちばん近い所
+  // まん中（ケーキ・横断幕・飾り）：町割りの丸い石畳の広場（TOWN.plaza）があれば、そのまん中。なければ広場にいちばん近い空いた所
+  const PZ = TW.plaza, spot = PZ && freeAt(PZ.x, PZ.z, bd ? 4.0 : 4.4) ? { x: PZ.x, z: PZ.z } : findSpot(bd ? 4.0 : 4.4);
   if (!spot) return;
   const C = { x: spot.x, z: spot.z };
   P.center = C;
