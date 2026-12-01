@@ -3089,5 +3089,23 @@
   "display": "yuyu625625",
   "via": "dm",
   "joinedAt": "07:05"
+ },
+ {
+  "key": "b44d1d8884",
+  "igId": "0a9a19f08d525074",
+  "name": "keigo.sugi.070",
+  "userHash": "7f8c5816e1b1af3f",
+  "skin": 57,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "07-24",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "keigo.sugi.070",
+  "via": "dm",
+  "joinedAt": "18:56"
  }
 ]
