@@ -2894,12 +2894,18 @@ async function main() {
       onInside: async () => { const { openHutRooms } = await import('./hutrooms.js'); openHutRooms({ name, residents: res }); } });
   }
   // できた建物の札：名前・できること（js/common.js の buildingDesc）・住んでいる人
-  // 集会所の画面（js/chestpanel.js の openHallPanel）→「舞台の中を見る」（js/hallinside.js）
+  // 集会所（舞台の建物）を押すと、すぐ舞台の中（js/hallinside.js）。東屋は押しても何も開かない（村人がたき火を囲む所）
+  //   ときどき（9〜20 時の 3 時間のうち 2 時間）村人が 7 人ほど集まり、1 人が舞台で話して、ほかは客席で聞く
+  function hallCrowd() {
+    const h = Math.floor(hourNow()), d = state.day || 0, n = active.length;
+    if (h < 9 || h > 20 || (d * 31 + h * 7) % 3 === 0 || !n) return [];
+    const k = Math.min(7, n), s = (d * 13 + h * 5) % n;
+    return Array.from({ length: k }, (_, i) => active[(s + i * 17) % n]).filter((v, i, a) => a.indexOf(v) === i);
+  }
   async function openHall(b) {
     closeCard();
-    const { openHallPanel } = await import('./chestpanel.js');
-    const name = buildingLabel(b, world, config);
-    openHallPanel({ label: name, b, onInside: async () => { const { openHallInside } = await import('./hallinside.js'); openHallInside({ name }); } });
+    const { openHallInside } = await import('./hallinside.js');
+    openHallInside({ name: buildingLabel(b, world, config), people: hallCrowd() });
   }
   // 博物館の画面（js/chestpanel.js の openMuseumPanel）：展示の数・持ち物からそのまま寄贈（受け口の /play/donate）
   async function openMuseum(b) {

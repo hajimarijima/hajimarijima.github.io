@@ -268,17 +268,3 @@ export function openMuseumPanel({ label, b, config, museum, life = {} }) {
   return p;
 }
 
-// 集会所の画面（町の画面で集会所＝舞台の建物・東屋を押した時）：何の建物か・できた日・できること、「舞台の中を見る」
-export function openHallPanel({ label, b, desc = [], onInside }) {
-  const nB = (b.builders || []).length;
-  const body = `<h3 class="chg">集会所のこと</h3>` +
-    `<div class="hp-row"><span>形</span><b>舞台＋東屋（投票で A）</b></div>` +
-    `<div class="hp-row"><span>左の建物</span><b>みんなの舞台</b></div>` +
-    `<div class="hp-row"><span>右の建物</span><b>みんなの広場（たき火）</b></div>` +
-    (b.day ? `<div class="hp-row"><span>できた日</span><b>${b.day} 日目</b></div>` : '') +
-    (nB ? `<div class="hp-row"><span>建てた人</span><b>${nB} 人</b></div>` : '') +
-    (desc.length ? `<h3 class="chg">できること</h3><ul class="bdesc">${desc.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : '');
-  return openPanel({ label, sub: (b.day ? `${b.day} 日目にできた・` : '') + '舞台＋東屋', ic: 'users', body,
-    foot: `<button type="button" class="btn go" data-act="inside">${icon('door-open', { size: 18 })}<span>舞台の中を見る</span></button>`,
-    acts: { inside: ({ close }) => { close(); if (onInside) onInside(); } } });
-}
