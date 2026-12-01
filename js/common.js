@@ -61,9 +61,18 @@ export async function load(name) {
 }
 // 自分を探す時の村人の一覧（管理者用の村人なら自分を足す。js/mine.js）
 export const loadAllVillagers = () => Promise.all([fetchData('villagers'), staffSelf()]).then(([vs, s]) => (s && Array.isArray(vs) && !vs.some((v) => v.key === s.villager.key) ? [...vs, s.villager] : vs));
+// 投票のお休み中か（config.votePause.on）。お休みの間は新しい投票を開かない
+export const votePaused = (config) => !!(config && config.votePause && config.votePause.on);
 export async function loadAll() {
   const [config, state, villagers, world, life, history, social] = await Promise.all([...['config', 'state', 'villagers', 'world', 'life', 'history'].map(load), load('social').catch(() => ({ pairs: {}, talks: [], view: {}, edges: [] }))]);
   const active = villagers.filter((v) => v.joinedDay <= state.day);
+  // 投票のお休み（config.votePause.on）の間は、お休みのあとに始まった投票を画面に出さない（帯・投票のページ・案内。tools/people.js の voteInPause と同じ決まり）
+  if (votePaused(config) && Array.isArray(state.votes)) {
+    const f = String(config.votePause.from || '').trim();
+    const from = f ? Date.parse(f.replace(' ', 'T') + (/[+Z]/.test(f.slice(10)) ? '' : '+09:00')) : 0;
+    state.votes = state.votes.filter((v) => v.kind === 'base' || (v.opensAt && Date.parse(v.opensAt) < from));
+    state.vote = state.votes[0] || null;
+  }
   // world.json の木と岩は地図の文字で入っているので、いつもの一覧に戻す
   return { config, state, villagers, active, world: decodeWorld(world), life, history, social };
 }

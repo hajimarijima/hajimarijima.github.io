@@ -2908,7 +2908,7 @@ function renderPanel(D) {
   const nextEl = document.getElementById('next');
   if (plan) {
     nextEl.innerHTML = `<b>${esc(config.buildings[plan.build].name)}</b>` + (plan.site ? `（${esc(plan.site.label)}）` : '（場所は投票中）') + ' <a href="#chestcard">あつまり具合を見る</a>';
-  } else nextEl.textContent = (state.votes || []).some((v) => v.kind === 'base') ? 'まず拠点（チェストとたき火を置く所）の場所を投票で決めます。建物は、そのまわりに建てます。' : active.length ? '投票で決めます。' : '村人が来たら、投票で決めます。';
+  } else nextEl.textContent = (state.votes || []).some((v) => v.kind === 'base') ? 'まず拠点（チェストとたき火を置く所）の場所を投票で決めます。建物は、そのまわりに建てます。' : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' : active.length ? '投票で決めます。' : '村人が来たら、投票で決めます。';
   const hm = (iso, end) => { const d = new Date(iso), h = (d.getUTCHours() + 9) % 24; return end && h === 0 && !d.getUTCMinutes() ? '23時59分' : `${h}時`; };
   // 拠点の投票は、needPost の間は投票の投稿の URL を貼るまで始まっていない（地図の帯と同じ決まり）ので出さない
   const baseOn = !(config.baseVote || {}).needPost || /instagram\.com\//.test(String(config.votePostUrl || ''));
@@ -2918,6 +2918,7 @@ function renderPanel(D) {
   document.getElementById('votebox').hidden = baseWait;
   document.getElementById('votebox').innerHTML = votes.length
     ? votes.map((v) => `<b>${esc(v.question)}</b>（${v.kind === 'base' ? (v.closesAt ? `${((d) => `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${d.getUTCHours()}時`)(new Date(Date.parse(v.closesAt) + 9 * 3600e3))}まで` : '町が始まる時まで') : `${hm(v.opensAt)}〜${hm(v.closesAt, true)}`}）<br>` + v.options.map((o) => `${esc(o.key + ' ' + o.name)} <span class="muted">${v.votes[o.key]}票</span>`).join(' / ')).join('<br>') + ' <a href="vote.html">票を見る</a>'
+    : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。<a href="vote.html">これまでの投票</a>'
     : active.length ? '次の投票は、今の建物ができたあとに開きます。<a href="vote.html">くわしく</a>' : '村人が来たら「何を建てる？」の投票が始まります。';
   // 町のチェスト
   // 町のチェスト：木材・石・食べ物の量 → 今つくっている物（あつまった数／いる数）→ 中身（材料・部品・食べ物・道具・その他）

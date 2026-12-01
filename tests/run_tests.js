@@ -12,6 +12,15 @@ const P = require('../tools/people');
 const STORE = require('../tools/store'); // world.json（地図の文字）と日記（人ごとのファイル）を読む
 
 const ROOT = path.join(__dirname, '..');
+// 投票のお休み（config.votePause）は、本番で on にしていても、テストではお休みしていない形で試す（お休みは専用のテストで試す）。
+//   一時フォルダへ本番の config.json を写す所は、みなここを通る
+//   本番の config.json を読む所・一時フォルダへ写す所は、みなここを通る（読んだ文字の "votePause": { "on": true を false にする）
+const LIVE_CFG = path.join(ROOT, 'data', 'config.json');
+const isLive = (p) => typeof p === 'string' && path.resolve(p) === path.resolve(LIVE_CFG);
+const read0 = fs.readFileSync, copy0 = fs.copyFileSync;
+const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false');
+fs.readFileSync = (p, ...a) => { const r = read0(p, ...a); return isLive(p) && typeof r === 'string' ? unpause(r) : r; };
+fs.copyFileSync = (src, dst, ...a) => (isLive(src) ? fs.writeFileSync(dst, unpause(read0(LIVE_CFG, 'utf8'))) : copy0(src, dst, ...a));
 // 本番の config.json を読む。拠点の投票（needPost）は、投票の投稿の URL を貼った後として試す
 function liveCfg() {
   const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
@@ -181,6 +190,44 @@ t('sim.js にコメントを入れると村人が増え、投票が数えられ�
   node('tools/import_followers.js');
   vs = JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8'));
   assert.strictEqual(vs.length, 6, '3 人 + フォロワー 3 人（2 回取り込んでも同じ）');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+t('投票のお休み（config.votePause）：お休みの間は新しい投票を開かず、お休みの後の投票は消す。前の投票の結果は残す。on を false で再開', () => {
+  const live = JSON.parse(read0(LIVE_CFG, 'utf8')); // 本番のまま読む
+  assert.ok(live.votePause && live.votePause.on === true && live.votePause.from === '2026-12-01 00:00', '本番は 12/1 0:00 からお休み');
+  const cfg = { votePause: { on: true, from: '2026-12-01 00:00' } };
+  assert.strictEqual(P.voteInPause({ kind: 'hall', opensAt: '2026-11-30T00:00:00+09:00' }, cfg), false, '11/30 の投票はお休みの前');
+  assert.strictEqual(P.voteInPause({ kind: 'what', opensAt: '2026-12-01T00:00:00+09:00' }, cfg), true, '12/1 0:00 からの投票はお休み');
+  assert.strictEqual(P.voteInPause({ kind: 'base', opensAt: '2026-12-01T00:00:00+09:00' }, cfg), false, '拠点の投票は止めない');
+  assert.strictEqual(P.voteInPause({ kind: 'what', opensAt: '2026-12-01T00:00:00+09:00' }, { votePause: { on: false, from: '2026-12-01 00:00' } }), false, 'on が false なら止めない');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-test-'));
+  const c = JSON.parse(fs.readFileSync(LIVE_CFG, 'utf8'));
+  c.votePause = { on: false, from: '2026-11-02 00:00' };
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c));
+  const env = { ...process.env, TOWN_DATA: dir };
+  const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8' });
+  node('tools/init.js', '--seed', 'test', '--start', '2026-11-01', '--fixed-base');
+  const inbox = path.join(dir, 'inbox.json');
+  fs.writeFileSync(inbox, JSON.stringify({ followers: sample.followers, joinComments: sample.joinComments, voteComments: null }));
+  node('tools/sim.js', '--inbox', inbox); // お休みの前：「何を」「どこに」が開く
+  let st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.strictEqual(st.votes.length, 2);
+  const [vw, vp] = st.votes;
+  // 「何を」はお休みの前に始まった投票、「どこに」はお休みの後に始まる投票にする
+  vw.opensAt = '2026-11-01T00:00:00+09:00'; vw.closesAt = '2026-11-02T00:00:00+09:00'; vw.closesDay = st.day + 1;
+  vp.opensAt = '2026-11-02T00:00:00+09:00'; vp.closesAt = '2026-11-03T00:00:00+09:00'; vp.manual = { A: 0, B: 5, C: 0 };
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st));
+  c.votePause.on = true; fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c));
+  node('tools/sim.js', '--inbox', inbox);
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.strictEqual(st.decisions.length, 1, 'お休みの前の「何を」は締めて結果を残す');
+  assert.strictEqual(st.decisions[0].kind, 'what');
+  assert.strictEqual(st.votes.length, 0, 'お休みの後の「どこに」は消える');
+  assert.strictEqual(st.vote, null);
+  node('tools/sim.js', '--inbox', inbox, '--days', '2');
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.strictEqual(st.votes.length, 0, 'お休みの間は新しい投票を開かない');
+  assert.strictEqual(st.decisions.length, 1, '結果は残ったまま');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

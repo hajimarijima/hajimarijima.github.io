@@ -70,9 +70,10 @@ function setup() {
   // 町の上の文字（小屋の番号・建物の札・名前札・ふきだし）をまとめて隠す。全画面ボタンの左と、全画面中のバーの左はし
   const tagsBtn = (cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = icon('tag', { size: 20 }); return b; };
   const tg1 = tagsBtn('fs-open fs-tags'), tg2 = tagsBtn('fs-btn fs-tags');
-  let off = false; try { off = localStorage.getItem('town.tags') === 'off'; } catch (e) { off = false; }
-  const setTags = () => { document.body.classList.toggle('notags', off); for (const b of [tg1, tg2]) { b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '町の文字を出す' : '町の文字を隠す'; b.setAttribute('aria-label', b.title); } };
-  for (const b of [tg1, tg2]) b.addEventListener('click', () => { off = !off; try { localStorage.setItem('town.tags', off ? 'off' : 'on'); } catch (e) { /* 覚えられなくても切りかえる */ } setTags(); });
+  // 小屋の番号札はふだん出さない（css の body:not(.showhuttag)）。このボタンで「出す」にした時だけ、ほかの文字といっしょに出す（hut）
+  let off = false, hut = false; try { off = localStorage.getItem('town.tags') === 'off'; hut = !off && localStorage.getItem('town.huttags') === 'on'; } catch (e) { off = false; hut = false; }
+  const setTags = () => { document.body.classList.toggle('notags', off); document.body.classList.toggle('showhuttag', hut); for (const b of [tg1, tg2]) { b.setAttribute('aria-pressed', off ? 'true' : 'false'); b.title = off ? '町の文字を出す' : '町の文字を隠す'; b.setAttribute('aria-label', b.title); } };
+  for (const b of [tg1, tg2]) b.addEventListener('click', () => { off = !off; hut = !off; try { localStorage.setItem('town.tags', off ? 'off' : 'on'); localStorage.setItem('town.huttags', hut ? 'on' : 'off'); } catch (e) { /* 覚えられなくても切りかえる */ } setTags(); });
   setTags();
   bar.prepend(tg2);
   map.append(tg1, open, bar);

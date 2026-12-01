@@ -29,7 +29,7 @@
   <p class="muted">「図書館たててほしい」「温泉ほしい」のようにコメントしてください。数えておいて、次の A・B・C の候補を選ぶ時の参考にします（投票の結果は変わりません）。</p>
 </main>
 <script type="module">
-import { loadAll, nav, esc, fmtDate, showError, buildingDesc } from './js/common.js';
+import { loadAll, votePaused, nav, esc, fmtDate, showError, buildingDesc } from './js/common.js';
 let CONFIG = null; // 建物の候補の下に「できること」を出すため
 import { bandHtml as versusBand, pastHtml as versusPast } from './js/versus.js';
 nav('vote.html');
@@ -111,7 +111,7 @@ loadAll().then(({ state, config }) => {
       <div class="card" style="margin-top:12px">${options(v)}
       <p class="muted" style="margin-bottom:0">${v.voters} 人が投票・合計 ${total} 票</p></div>
       <h2>時間ごとの票の伸び</h2><div class="card">${chart(v.timeline)}</div>`;
-  }).join('') : '<h2>いまは投票していません</h2><p class="muted">今の建物ができたら、次の「何を建てる？」が始まります。</p>';
+  }).join('') : votePaused(config) ? '<h2>いまは投票をお休みしています</h2><p class="muted">次の投票が決まったら、ここでお知らせします。</p>' : '<h2>いまは投票していません</h2><p class="muted">今の建物ができたら、次の「何を建てる？」が始まります。</p>';
 
   // 拠点の場所の投票（state.base）も、いちばん古い結果として並べる
   const past = (state.base ? [state.base] : []).concat(state.decisions || []);

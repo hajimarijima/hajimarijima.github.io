@@ -127,6 +127,13 @@ if (bv) {
 }
 // 「何を建てる？」「どこに建てる？」などの投票も、受付のたびに票を数え直す（決めるのは朝の sim.js。ここは数えて見せるだけ）。
 //   始まっていない投票は数えない。締め切りのあとのコメントは数えない
+// 投票のお休み（config.votePause.on）の間は、お休みのあとに始まった投票を消す（帯も出さない）
+if (P.votePaused(config) && (S.state.votes || []).some((v) => P.voteInPause(v, config))) {
+  S.state.votes = S.state.votes.filter((v) => !P.voteInPause(v, config));
+  S.state.vote = S.state.votes[0] || null; // 前の形で読む画面のため
+  stateChanged = true;
+  console.log('投票はお休み中なので、お休みのあとに始まった投票を消した');
+}
 if (inbox && inbox.voteComments) {
   for (const v of (S.state.votes || []).filter((x) => x.kind !== 'base' && x.opensAt && Date.parse(x.opensAt) <= NOW.getTime())) {
     // その投票の投稿のコメントだけ数える（ほかの動画の投稿の A・B・C は拾わない）

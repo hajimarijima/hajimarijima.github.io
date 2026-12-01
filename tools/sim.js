@@ -342,6 +342,8 @@ function stepDay(S) {
   // （コメントのリクエストは tools/requests.js で数えるだけで、投票は変えない）
   // 締め切った投票を決める（何を → どこに の順）
   const ORDER = { what: 0, where: 1, tool: 2, hall: 3 };
+  // 投票のお休み（config.votePause.on）の間は、お休みのあとに始まった投票を決めずに消す（前の投票は下でふつうに締めて結果を残す）
+  if (P.votePaused(config)) state.votes = state.votes.filter((v) => !P.voteInPause(v, config));
   for (const vote of state.votes.filter((v) => day >= v.closesDay).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])) {
     closedVoters = closedVoters.concat(retally(vote).who);
     const max = Math.max(vote.votes.A, vote.votes.B, vote.votes.C);
@@ -439,7 +441,7 @@ function stepDay(S) {
     state.votes.push(v);
     return v;
   };
-  if (!state.votes.length && active.length) {
+  if (!state.votes.length && active.length && !P.votePaused(config)) { // お休みの間は新しい投票を開かない
     if (!state.plan) {
       const what = choices();
       if (what.length === 3) {

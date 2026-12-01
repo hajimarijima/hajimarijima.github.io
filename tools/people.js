@@ -505,4 +505,14 @@ function voteCountsPost(vote, state, config, now = Date.now()) {
   return postKey(vote.postUrl) === cur;
 }
 
-module.exports = { postKey, voteCountsPost, loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };
+// 投票のお休み（config.votePause）。on の間は新しい投票を開かず、from（日本時間）より後に始まった投票は数えずに消す。
+//   from より前に始まった投票（お休みの前の投票）は、ふつうに締めて結果を残す。on を false にもどすと、次の朝から投票が始まる
+const votePaused = (config) => !!(config && config.votePause && config.votePause.on);
+function voteInPause(vote, config) {
+  if (!votePaused(config) || !vote || vote.kind === 'base') return false;
+  const f = String(config.votePause.from || '').trim();
+  const from = f ? Date.parse(f.replace(' ', 'T') + (/[+Z]/.test(f.slice(10)) ? '' : '+09:00')) : 0;
+  return !vote.opensAt || !(Date.parse(vote.opensAt) < from);
+}
+
+module.exports = { votePaused, voteInPause, postKey, voteCountsPost,loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };

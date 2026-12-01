@@ -15,6 +15,8 @@
   "joinWord": "住みたい",
   "mbtiOn": true,
   "mbtiOnNote": "コメントで MBTI（INFP・ENTJ・INFP-T など）を受け付けて、村人のページとカードに「MBTI：INFP」と出すか。書いた人だけに出る（書いていない人には入れない）。false にすると読まないし出さない。サイトの案内の例（住みたい ピッケル 12/11 りんご INFP）からも INFP が消える",
+  "votePause": { "on": true, "from": "2026-12-01 00:00" },
+  "votePauseNote": "投票のお休み。on が true の間は「何を建てる？」「どこに建てる？」「どの道具を作る？」の投票を新しく開かない。from（日本時間）より後に始まった投票は数えずに消し、町の画面の「投票中」の帯・投票のページ・投票の案内にも出さない（from より前の投票の結果はそのまま残る）。再開する時は on を false にする（次の朝の daily から投票が始まる）。拠点の投票と一週間の対決投票（versus）はここでは止めない",
   "votePostUrl": "https://www.instagram.com/reel/DgW2QArhVKl/",
   "votePostUrlNote": "投票の投稿（インスタ）の URL をここに貼る。例 \"https://www.instagram.com/p/XXXXXXXX/\"。貼ると、投票のページと町のページの投票の帯に「インスタの投稿にコメントして投票する」ボタンが出る。投票はこの投稿のコメントだけで数える。スマホからは GitHub の Actions →「投稿の URL を変える」→ Run workflow に URL を貼るだけで変えられる（ここを手で書きかえてもよい）。空のあいだは Secrets の IG_VOTE_MEDIA を使う",
   "joinPostUrl": ["https://www.instagram.com/reel/DgMZ0TDhrKI/", "https://www.instagram.com/reel/DgUJZBDBe4B/"],
