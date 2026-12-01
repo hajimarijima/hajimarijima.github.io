@@ -19,7 +19,7 @@ function memStore(config, P, mode, L) {
   const date = jstDate();
   const day = emptyDay(), fish = [];
   let mine = 0;
-  const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)), slots: Math.max(L.slots || 3, 12) }; // 見本は枠を多めに
+  const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)), slots: Math.max(L.slots || 3, 16) }; // 見本は枠を多めに（見本の持ち物 11 種のあとでも、作業台で道具を作れるように）
   const gains = DEMO_GAINS.map((g) => g.slice()), ops = [], donated = [];
   let n = 0, sid = 0;
   const nid = () => 'dm' + Date.now().toString(36).slice(-5) + ++sid;

@@ -265,4 +265,11 @@ export function openMuseumPanel({ label, b, config, museum, life = {} }) {
   import('./play/donate.js').then(({ mountDonate }) => { if (p.el.isConnected) mountDonate({ root: p.body, config, museum, life, btn: p.el.querySelector('[data-act="donate"]') }); });
   return p;
 }
+// 作業台の画面（テスト中・js/play/craft.js）：道具を作る・ランクを上げる。博物館の画面と同じ作りで、「作る」は下の行（閉じるの横）
+export function openWorkbenchPanel({ label, b, config, life = {} }) {
+  const p = openPanel({ label, sub: '道具を作る・ランクを上げる', ic: 'hammer', body: '<p class="muted">読みこんでいます…</p>',
+    foot: '<button type="button" class="btn go" data-act="craft" disabled>作る</button>' });
+  import('./play/craft.js').then(({ mountWorkbench }) => { if (p.el.isConnected) mountWorkbench({ root: p.body, config, life, btn: p.el.querySelector('[data-act="craft"]') }); });
+  return p;
+}
 

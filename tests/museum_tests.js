@@ -211,7 +211,7 @@ module.exports = function museumTests({ t, at, ROOT }) {
     assert.ok(!/openMuseumPanel[\s\S]*href="play\.html"/.test(cp), '博物館の画面から遊ぶページへは飛ばさない');
     assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'play', 'donate.js'), 'utf8').includes('dn-guest'), 'つながっていない人は、寄贈するを押すとその場でつなぎ方');
     const tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
-    assert.ok(tw.includes('openMuseum(b)') && /b\.type === MUC\.build\) \{ \/\/ 博物館：建物の大きさ/.test(tw), '博物館の当たり箱・押すと博物館の画面');
+    assert.ok(tw.includes('openMuseum(b)') && /b\.type === MUC\.build\)(?: \|\| b\.type === 'workbench'\))? \{ \/\/ 博物館(?:・作業台)?：建物の大きさ/.test(tw), '博物館の当たり箱・押すと博物館の画面');
     const dn = fs.readFileSync(path.join(ROOT, 'js', 'play', 'donate.js'), 'utf8');
     assert.ok(dn.includes('donatable(') && dn.includes('store.donate('), '持ち物の中で、まだない物だけ');
     const store = fs.readFileSync(path.join(ROOT, 'js', 'play', 'store.js'), 'utf8');

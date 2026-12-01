@@ -4748,6 +4748,7 @@ require('./home_tests.js')({ t, at, ROOT });
 require('./visit_tests.js')({ t, at, ROOT });
 require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属探知機）
 require('./museum_tests.js')({ t, at, ROOT }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
+require('./workbench_tests.js')({ t, at, ROOT }); // 作業台（テスト中）：道具を作る・ランクを上げる
 t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会所の場所に 1 つ建っている・年表に残る・道や広場にかからない', () => {
   const ST0 = require('../tools/store.js'), cfg = liveCfg();
   const w = ST0.readWorld(path.join(ROOT, 'data'));

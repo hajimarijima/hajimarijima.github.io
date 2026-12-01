@@ -536,8 +536,8 @@ async function main() {
     if (b.type === 'hut') { o.userData.hutB = b; hutPicks.push(o); } // 小屋の模型を押すと小屋の画面（人が手前にいれば人が先）
     // 集会所：見えない当たり箱（js/hall3d.js の userData.hit）。チェストと同じく、手前に人や名札があっても建物の画面が先
     if (b.type === 'hall') o.traverse((m) => { if (m.userData.hit) { m.userData.hitB = b; bldHits.push(m); } });
-    if (MUC && b.type === MUC.build) { // 博物館：建物の大きさ（config の look）の見えない当たり箱。押すと博物館の画面（そのまま寄贈できる）
-      const L = (config.buildings[b.type] || {}).look || {}, k = L.scale || 1, w = (L.w || 10) * k, d = (L.d || 8) * k, h = (L.h || 5) * k; // look.scale（博物館を大きくした分）もかける
+    if ((MUC && b.type === MUC.build) || b.type === 'workbench') { // 博物館・作業台：建物の大きさ（config の look × look.scale）の見えない当たり箱。押すとその画面（寄贈・道具を作る）
+      const wb = b.type === 'workbench', L = (config.buildings[b.type] || {}).look || {}, k = L.scale || 1, w = (L.w || (wb ? 3.4 : 10)) * k, d = (L.d || (wb ? 2.8 : 8)) * k, h = (L.h || 5) * k;
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h + 1, d), new THREE.MeshBasicMaterial({ visible: false }));
       m.position.y = (h + 1) / 2; m.userData.hitB = b; o.add(m); bldHits.push(m);
     }
@@ -2913,10 +2913,17 @@ async function main() {
     const { openMuseumPanel } = await import('./chestpanel.js');
     openMuseumPanel({ label: buildingLabel(b, world, config), b, config, museum: MUJ || { items: {} }, life });
   }
+  // 作業台の画面（テスト中・js/chestpanel.js の openWorkbenchPanel）：持ち物の材料で道具を作る・ランクを上げる（受け口の /shop/do の craft）
+  async function openWorkbench(b) {
+    closeCard();
+    const { openWorkbenchPanel } = await import('./chestpanel.js');
+    openWorkbenchPanel({ label: buildingLabel(b, world, config), b, config, life });
+  }
   function openBuilding(b) {
     if (b.type === 'hut') { openHut(b); return; }
     if (b.type === 'hall') { openHall(b); return; }
     if (MUC && b.type === MUC.build) { openMuseum(b); return; }
+    if (b.type === 'workbench') { openWorkbench(b); return; }
     const lines = buildingDesc(b.type, config);
     const who = active.filter((v) => (life[v.key] || {}).home === b.id).map((v) => v.display);
     card.hidden = false; card.classList.add('pjcard'); card.classList.remove('fav'); delete card.dataset.key;
