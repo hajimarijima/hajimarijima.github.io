@@ -1716,10 +1716,10 @@ function stepDay(S) {
     if (pos.rot !== undefined) b.rot = pos.rot;
     world.buildings.push(b);
     clearAround(b.x, b.z); // 建物のまわりの木と岩をどける（そこにはもう生えない）
-    if (plan.build === 'farm') { // 畑の区画（3 × 2）。建った場所の向きにそろえる
-      const n = config.farming.plotsPerFarm, c = Math.cos(b.rot), s = Math.sin(b.rot);
+    if (plan.build === 'farm') { // 畑の区画（横 3 列 × plotsPerFarm/3 行。9 なら 3 × 3）。建った場所の向きにそろえる
+      const n = config.farming.plotsPerFarm, c = Math.cos(b.rot), s = Math.sin(b.rot), rows = Math.ceil(n / 3);
       for (let i = 0; i < n; i++) {
-        const lx = ((i % 3) - 1) * 2.3, lz = (Math.floor(i / 3) - 0.5) * 2.5;
+        const lx = ((i % 3) - 1) * 2.3, lz = (Math.floor(i / 3) - (rows - 1) / 2) * 2.5;
         { const fs0 = { x: +(b.x + lx * c + lz * s).toFixed(2), z: +(b.z - lx * s + lz * c).toFixed(2), farm: b.id, rot: b.rot }; world.fieldSlots.push(fs0); IX.slots.set(fs0, fs0.x, fs0.z); }
       }
     }

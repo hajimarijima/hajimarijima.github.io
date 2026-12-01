@@ -1559,7 +1559,7 @@
       }
     },
     "farm": {
-      "desc": ["畑が 6 区画でき、作物を育てられる"],
+      "desc": ["畑が 9 区画でき、作物を育てられる"],
       "name": "畑",
       "cost": {
         "wood": 30
@@ -2302,7 +2302,7 @@
   },
   "farming": {
     "note": "くわで耕す → 種をまく → 何日かで育つ（育つ日数は crops の days）→ 収穫。水路のそばの畑は、毎日 canalBoost の確率でもう 1 段育つ。雨の日も 1 段育つ。畑は投票で「畑」を建てると、その場所に区画ができる",
-    "plotsPerFarm": 6,
+    "plotsPerFarm": 9,
     "canalBoost": 0.6,
     "canalRange": 8,
     "crops": {
