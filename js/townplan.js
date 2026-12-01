@@ -270,7 +270,11 @@ function streetRoads(world, config, ST, foot) {
     // 拠点の裏の小屋の区（lanes のある所）：小屋の前（向いている側）のいちばん近い小道まで
     const lane = s < (D.streetFrom ?? 3) && laneFront(D, ST, b, s, v);
     if (lane) { p = ST.at(s, v + lane.sg * 2.8); q = ST.at(s, lane.v); }
-    else if (s > HS + 2) { p = ST.at(s - 2.8, v); q = ST.at(back, v); }
+    else if (s > HS + 2) {
+      // 集会所の奥の家：前（拠点の側）にすぐ縦の小道（lanes の s が一定のもの）があればそこまで、なければいちばん奥の横の道まで
+      const ls = (D.lanes || []).filter((L) => L[0] === L[2] && v >= Math.min(L[1], L[3]) - 0.5 && v <= Math.max(L[1], L[3]) + 0.5 && s - L[0] > 2.8 && s - L[0] < 8.6).map((L) => L[0]);
+      p = ST.at(s - 2.8, v); q = ST.at(ls.length ? Math.max(...ls) : back, v);
+    }
     else {
       const sg = Math.sign(v) || 1; p = ST.at(s, sg * (Math.abs(v) - 2.8)); q = ST.at(s, sg * V);
       // 拠点の裏の小屋の区（通りのない所）で、前の道より内側の家は、拠点の丸のふちから家まで（外側の家の下を通さない）

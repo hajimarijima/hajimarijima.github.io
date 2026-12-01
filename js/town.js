@@ -520,7 +520,7 @@ async function main() {
   const MUJ = MUC && muSt && muSt.open ? await fetch('data/museum.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
   const muItems = (MUJ && MUJ.items) || {};
   for (const b of world.buildings) {
-    if (MUC && b.type === MUC.build) b._museum = { center: muItems[MUC.center] ? MUC.center : null, fish: Object.keys(muItems).filter((k) => k.startsWith('fish_') && k !== MUC.center).length };
+    if (MUC && b.type === MUC.build) b._museum = { scale: ((config.buildings[b.type] || {}).look || {}).scale || 1, center: muItems[MUC.center] ? MUC.center : null, fish: Object.keys(muItems).filter((k) => k.startsWith('fish_') && k !== MUC.center).length };
     const o = makeBuilding(b, config); scene.add(o);
     if (MUC && b.type === MUC.build && o.userData.tankPos) { // 水そうの名札（寄贈した人の名前。押すと博物館のページ）
       o.updateMatrixWorld(true);
@@ -537,7 +537,7 @@ async function main() {
     // 集会所：見えない当たり箱（js/hall3d.js の userData.hit）。チェストと同じく、手前に人や名札があっても建物の画面が先
     if (b.type === 'hall') o.traverse((m) => { if (m.userData.hit) { m.userData.hitB = b; bldHits.push(m); } });
     if (MUC && b.type === MUC.build) { // 博物館：建物の大きさ（config の look）の見えない当たり箱。押すと博物館の画面（そのまま寄贈できる）
-      const L = (config.buildings[b.type] || {}).look || {}, w = L.w || 10, d = L.d || 8, h = L.h || 5;
+      const L = (config.buildings[b.type] || {}).look || {}, k = L.scale || 1, w = (L.w || 10) * k, d = (L.d || 8) * k, h = (L.h || 5) * k; // look.scale（博物館を大きくした分）もかける
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h + 1, d), new THREE.MeshBasicMaterial({ visible: false }));
       m.position.y = (h + 1) / 2; m.userData.hitB = b; o.add(m); bldHits.push(m);
     }
@@ -557,7 +557,7 @@ async function main() {
     tag.style.pointerEvents = 'auto'; tag.style.cursor = 'pointer';
     tag.addEventListener('click', (e) => { e.stopPropagation(); openBuilding(b); });
     const lo = new CSS2DObject(tag);
-    const top = config.buildings[b.type].look.h || 2;
+    const top = (config.buildings[b.type].look.h || 2) * (config.buildings[b.type].look.scale || 1); // 名札は屋根の上（look.scale で大きくした建物も）
     lo.position.set(b.x, Math.min(12, top + 3), b.z); scene.add(lo);
     btags.push(lo);
   }

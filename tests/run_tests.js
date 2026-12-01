@@ -2008,7 +2008,8 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       const segD = (p, s) => { const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((p.x - s.x1) * dx + (p.z - s.z1) * dz) / L2)); return Math.hypot(p.x - s.x1 - dx * u, p.z - s.z1 - dz * u); };
       const net = RD.filter((s) => s.kind !== 'home');
       for (const s of RD.filter((x) => x.kind === 'home')) { const q = { x: s.x1, z: s.z1 }; assert.ok(net.some((n) => segD(q, n) < 1.3) || Math.abs(Math.hypot(q.x - w0.square.x, q.z - w0.square.z) - w0.square.r) < 0.6, '家の道は道か拠点の丸から ' + s.id); }
-      for (const id of ['hut_13', 'hut_14', 'hut_15', 'hut_16']) { const b = w0.buildings.find((x) => x.id === id); assert.ok(b && ST0.sv(b).s < 0, id + ' は拠点の裏の区'); }
+      // 小屋 13〜16 号は右の縦の列（5〜8 号）の裏（外側）の列。間の縦の小道につながる
+      for (const id of ['hut_13', 'hut_14', 'hut_15', 'hut_16']) { const b = w0.buildings.find((x) => x.id === id), sv = ST0.sv(b), h = RD.find((s) => s.kind === 'home' && s.id === id); assert.ok(b && Math.abs(sv.s - 62) < 0.1, id + ' は右の列の裏'); assert.ok(h && Math.abs(ST0.sv({ x: h.x1, z: h.z1 }).s - 56.75) < 0.1, id + ' は間の小道から'); }
       assert.ok(/skip: \(b\) => homeRoadIds\.has\(b\.id\) \|\| !!STREET/.test(fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8')), '通りの町は前の町の輪の道（切れた土の輪）を作らない');
     }
     // テント：やめた（家のない人は たき火のそば）。テントで寝ていた 8 人は小屋 4号・5号に住む

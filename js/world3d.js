@@ -218,7 +218,11 @@ export function makeTower(L) {
   return g;
 }
 export function makeSpecial(kind, b) {
-  if (kind === 'hakubutsukan') return makeMuseum((b && b._museum) || {}); // 博物館（js/museum3d.js。水そうのサメ・魚は町の画面が b._museum に入れる）
+  if (kind === 'hakubutsukan') { // 博物館（js/museum3d.js。水そうのサメ・魚は町の画面が b._museum に入れる）。scale：config の look.scale（村人と並べて小さく見えないように）
+    const m = (b && b._museum) || {}, g = makeMuseum(m), s = m.scale || 1;
+    if (s !== 1) { const w = new THREE.Group(); g.scale.setScalar(s); w.add(g); w.userData = { ...g.userData, r: (g.userData.r || 0) * s }; if (g.userData.tankPos) w.userData.tankPos = g.userData.tankPos.clone().multiplyScalar(s); return w; }
+    return g;
+  }
   if (kind === 'hall') return makeHall({ windowMat: WINDOW_MAT }); // 集会所（舞台のある集会所＋たき火の東屋。js/hall3d.js）
   const g = new THREE.Group();
   if (kind === 'plaza') {
@@ -363,7 +367,7 @@ export function footprint(b, config) {
   const L = config.buildings[b.type].look;
   if (L.kind === 'house') return Math.hypot(L.w, L.d) / 2 + 0.35;
   if (L.kind === 'tower') return L.w * 0.75 + 0.3;
-  return R_SPECIAL[L.kind] ?? 2;
+  return (R_SPECIAL[L.kind] ?? 2) * (L.scale || 1);
 }
 export function obstaclesFor(world, config, { trees = true } = {}) {
   const obs = [];
