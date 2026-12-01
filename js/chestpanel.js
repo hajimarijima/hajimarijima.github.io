@@ -254,6 +254,20 @@ function openPanel({ label, sub = '', ic = 'house', body = '', foot = '', acts =
   return { close, el, body: el.querySelector('.cpn-b') };
 }
 
+// 博物館の画面（町の画面で博物館の建物を押した時）：展示の数と、持ち物からそのまま寄贈（js/play/donate.js と同じ。送り先は受け口の /play/donate）。
+//   住人としてつながっている人（と見本 ?demo-me=1）だけ寄贈できる。つながっていない人は「寄贈する」を押すと、その場でつなぎ方を出す
+export function openMuseumPanel({ label, b, config, museum, life = {} }) {
+  const p = openPanel({ label, sub: (b.day ? `${b.day} 日目にできた・` : '') + '持ち物から寄贈できる', ic: 'landmark', body: '<p class="muted">読みこんでいます…</p>' });
+  (async () => {
+    let W = null; try { W = await whoami(); } catch (e) { W = null; }
+    const v = W && W.villager, on = v && (W.mode === 'live' || W.mode === 'demo');
+    const [{ makeDonate }, store] = await Promise.all([import('./play/donate.js'), on ? import('./play/store.js').then(({ makeStore }) => makeStore(W, life[v.key] || {})) : null]);
+    if (!p.el.isConnected) return;
+    makeDonate({ root: p.body, store, config, museum, guest: !on, mode: W && W.mode }).render(); // つながっていない人は、寄贈するを押すとその場でつなぎ方（別のページへは飛ばさない）
+  })();
+  return p;
+}
+
 // 集会所の画面（町の画面で集会所＝舞台の建物・東屋を押した時）：何の建物か・できた日・できること、「舞台の中を見る」
 export function openHallPanel({ label, b, desc = [], onInside }) {
   const nB = (b.builders || []).length;

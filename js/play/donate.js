@@ -18,7 +18,13 @@ export function makeDonate({ root, store, config, museum, guest, mode }) {
     let h = `<h2>${icon('landmark', { size: 20 })}<span>博物館に寄贈</span></h2>` +
       `<div class="dn-prog"><span class="cb-t">展示 <b>${pg.n}</b> / ${pg.total}</span><span class="cb-bar"><i style="width:${pg.total ? Math.min(100, (pg.n / pg.total) * 100) : 0}%"></i></span></div>` +
       `<p class="dn-in"><a class="btn sub" href="museum.html${mode === 'demo' ? '?demo=1' : ''}">博物館を見る</a></p>`;
-    if (guest) { root.innerHTML = h + '<p class="muted">つながると、自分の持ち物を寄贈できます。</p>'; return; }
+    if (guest) { // つながっていない人：別のページへは飛ばさず、「寄贈する」を押したらその場でつなぎ方を出す
+      const jw = esc(config.joinWord || '住みたい');
+      root.innerHTML = h + `<p class="dn-left">自分の持ち物から選んで寄贈できます</p><p><button type="button" class="btn dn-go dn-guest">寄贈する</button></p>` +
+        (S.guestAsk ? `<div class="dn-today dn-join"><p class="dn-msg">DM で「${jw}」と送ると専用リンクが届きます</p><p class="dn-note muted">リンクを開くと、ここから寄贈できます</p></div>` : '');
+      root.querySelector('.dn-guest').addEventListener('click', () => { S.guestAsk = true; render(); });
+      return;
+    }
     let d, shop;
     try { [d, shop] = await Promise.all([store.donations(), store.shop()]); }
     catch (e) { root.innerHTML = h + `<p class="err">${esc(e.message || '読みこめませんでした')}</p>`; return; }

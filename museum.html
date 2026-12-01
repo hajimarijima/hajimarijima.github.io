@@ -78,7 +78,7 @@ loadAll().then(async (D) => {
   } else {
     top = `<div class="mu-prog"><span class="cb-t">展示 <b>${pg.n}</b> / ${pg.total} 点</span><span class="cb-bar"><i style="width:${pg.total ? (pg.n / pg.total) * 100 : 0}%"></i></span></div>` +
       (M.complete || pg.complete ? '<p class="mu-done">博物館コンプリート！</p>' : '') +
-      `<p class="muted mu-lead">寄贈は 1 日 ${MC.perDay} 点まで <a href="play.html?tab=donate${demo ? '&demo-me=1&museum=1' : ''}">遊ぶで寄贈する</a></p>`;
+      `<p class="muted mu-lead">寄贈は 1 日 ${MC.perDay} 点まで <a href="index.html${demo ? '?demo-me=1' : ''}">町の博物館から寄贈</a></p>`;
   }
   document.getElementById('top').innerHTML = top;
   const tile = (it) => {

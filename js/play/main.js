@@ -16,8 +16,6 @@ import { makeBag } from './bag.js';
 import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen } from '../workshop.js';
 import { makeCave } from './cave.js';
 import { makeTrade } from './trade.js';
-import { makeDonate } from './donate.js';
-import { museumIsOpen, demoMuseum } from '../museum.js';
 
 nav('play.html');
 const $ = (id) => document.getElementById(id);
@@ -33,11 +31,6 @@ async function main() {
   const caveDemo = W.mode === 'demo' && new URLSearchParams(location.search).get('cave') === '1';
   const cave = caveDemo ? { open: 1, floor: 2, prog: 40, need: 160 } : (stateJ && stateJ.cave) || null;
   const caveOn = caveIsOpen(cave);
-  // 博物館（config.museum）：毎日の更新が state.museum に建った日を書くまで「寄贈」は出さない。見本だけ ?museum=1 で建った形を見られる
-  const museumDemo = W.mode === 'demo' && new URLSearchParams(location.search).get('museum') === '1';
-  const museumSt = museumDemo ? { open: 1 } : (stateJ && stateJ.museum) || null;
-  const museumOn = museumIsOpen(museumSt);
-  const museumJ = museumDemo ? demoMuseum(config) : museumOn ? await load('museum').catch(() => ({ items: {} })) : null;
   const v = W.villager || { key: 'sample', display: '見本の村人', skin: 7 };
   const L = (life && life[v.key]) || {};
   const store = makeStore(W, L), P = store.P;
@@ -502,9 +495,9 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isDonate = k === 'donate', panel = isBag || isCave || isTrade || isDonate; // 探索・トレード・寄贈も 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; donateEl.hidden = !isDonate;
-    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else if (isDonate) donateUi.render(); else caveUi.render(); }
+    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', panel = isBag || isCave || isTrade; // 探索・トレードも 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade;
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else toChores();
     if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
@@ -571,17 +564,13 @@ async function main() {
   const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on);
   const tradeTab = tabs.find((b) => b.dataset.tab === 'trade');
   if (tradeTab) tradeTab.hidden = !tradeOn;
-  // 寄贈のタブ（博物館が建った時だけ。js/play/donate.js）
-  const donateEl = $('donate'), donateUi = makeDonate({ root: donateEl, store, config, museum: museumJ, guest, mode: W.mode });
-  window.PLAY.donate = donateUi; // 確かめ用
-  const donateTab = tabs.find((b) => b.dataset.tab === 'donate');
-  if (donateTab) donateTab.hidden = !museumOn;
-  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (museumOn ? 1 : 0);
+  // 寄贈は遊ぶページには出さない（町の画面で博物館を押した画面から寄贈する。js/chestpanel.js の openMuseumPanel）
+  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0);
   document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(museumOn ? ['donate'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 
