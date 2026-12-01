@@ -50,6 +50,21 @@ function clean(j) {
   if (j && (j.mail || j.decor)) Object.assign(out, cleanHome(j));
   if (j && j.visits) out.visits = cleanVisits(j.visits);
   if (j && j.shop) out.shop = cleanShop(j.shop);
+  if (j && j.donate) out.donate = cleanDonate(j.donate);
+  return out;
+}
+// 博物館の寄贈（donate：{ 日付: { 村人: [{ id, item, at }] } }。受け口の /play/donate）。並べるか・早い者勝ちは tools/museum.js が決める
+function cleanDonate(X) {
+  const out = {}, ID = /^[A-Za-z0-9]{4,24}$/, IT = /^[a-z_0-9]{2,40}$/;
+  for (const [d, m] of Object.entries(X || {})) {
+    if (!DATE.test(d) || !m || typeof m !== 'object') continue;
+    out[d] = {};
+    for (const [k, list] of Object.entries(m)) {
+      if (!KEY.test(k) || !Array.isArray(list)) continue;
+      const ok = list.filter((x) => x && ID.test(String(x.id)) && IT.test(String(x.item)) && Number.isFinite(Date.parse(x.at))).slice(0, 10).map((x) => ({ id: x.id, item: x.item, at: new Date(Date.parse(x.at)).toISOString() }));
+      if (ok.length) out[d][k] = ok;
+    }
+  }
   return out;
 }
 // 工房の列（shop：{ 日付: { 村人: [{ id, t, items | recipe | trade・times | got・tier, at }] } }。t: 'gain' は遊ぶで手に入れた物）。できるかどうかは tools/workshop.js が持ち物でもう一度確かめる

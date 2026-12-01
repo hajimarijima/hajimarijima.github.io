@@ -164,6 +164,7 @@ function stepDay(S) {
   const clearR = ((config.terrain && config.terrain.clearBlocks) ?? 4) * 1.9 + 2.5;
   const nearBuilding = (x, z, extra = 0) => world.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < clearR + extra)
     || !!(state.plan && state.plan.site && state.plan.site.plot !== 'ring' && Math.hypot(state.plan.site.x - x, state.plan.site.z - z) < clearR + extra)
+    || !!(state.museum && state.museum.site && !state.museum.open && Math.hypot(state.museum.site.x - x, state.museum.site.z - z) < clearR + extra + 2) // 博物館の建設中の場所（tools/museum.js）
     || TP.inReserved(world, config, x, z, 2); // 町割りの広場と集会所の場所（config.townPlan）
   // 島の形の町（world.islands）：陸かどうか・まだ行けない島は js/island.js で決める。橋のたもとと橋の上には何も生やさない
   const ISL = !!world.islands;
@@ -218,7 +219,9 @@ function stepDay(S) {
     const zone = TPON && TP.zoneOf(config, type);
     if (!zone) return null;
     if (zone === 'hall' || zone === 'plaza') { const q = zone === 'hall' ? TP.hallOf(world, config) : TP.plazaOf(world, config); return q && { x: q.x, z: q.z, plot: zone, label: q.name, rot: zone === 'hall' ? q.rot : 0 }; }
-    const s = TP.pickSlot(world, config, zone, { near, reserved: state.plan && state.plan.site && state.plan.site.plot !== 'ring' ? [state.plan.site] : [] });
+    const ms = state.museum && state.museum.site && !state.museum.open ? state.museum.site : null; // 博物館の建設中の場所は取っておく（tools/museum.js）。大きい建物なので、まわりにも点を置いて広めに
+    const museumSite = ms ? [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([dx, dz]) => ({ x: ms.x + dx, z: ms.z + dz })) : [];
+    const s = TP.pickSlot(world, config, zone, { near, reserved: (state.plan && state.plan.site && state.plan.site.plot !== 'ring' ? [state.plan.site] : []).concat(museumSite) });
     return s && { x: s.x, z: s.z, plot: s.id, label: config.townPlan.districts[zone].name, rot: s.rot };
   };
   // 区のない建物：選ばれた区画が町割りの場所（広場・集会所・区）にかかる時は、かからない空いた区画のうち近い所へ
@@ -295,6 +298,8 @@ function stepDay(S) {
   if (newcomers.length) hist('join', newcomers.map((v) => v.display).join('、') + ' が村に住むことになった。', { who: newcomers.map((v) => v.key) });
   for (const v of villagers) delete v._new;
 
+  // 博物館の寄贈（tools/museum.js）：1 日の動き（荷物をチェストへ運ぶ）より前に、きのう押された寄贈を持ち物から取っておく。歴史と日記は工房のあと
+  if (config.museum) S._museumGot = require('./museum').settleMuseum(S, { day, active, play: S.play });
   // ---- 2. フォロワー数 ----
   if (inbox && typeof inbox.followers === 'number') state.followers = inbox.followers;
   else if (demo) {
@@ -1966,6 +1971,15 @@ function stepDay(S) {
   require('./visit').stepVisit(S, { day, play: S.play, R: makeRng('visit:' + state.seed + ':' + day).next, hist }); // 誰かの家に遊びに行く（tools/visit.js）
   require('./workshop').stepWorkshop(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // 工房：遊ぶで手に入れた物・チェストへ送る・作る・交換・宝箱（tools/workshop.js）
   if (S.config.market && S.config.market.on) require('./market').stepMarket(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // トレード：掲示板に並べる・入れかえる・返す（tools/market.js）
+  // 博物館（config.museum・tools/museum.js）：村人が unlockVillagers 人になった朝に島の在庫で建つ。建ったあとは遊ぶの「寄贈」を並べる（工房のあと＝きのう手に入れた物も寄贈できる）
+  if (config.museum) {
+    const muDiary = (k, t) => { const L = life[k], d = L && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += t; };
+    const muSite = () => { const z = zoneSite(config.museum.build || 'hakubutsukan', TPON ? TP.hallOf(world, config) : null); return z ? { x: z.x, z: z.z, rot: z.rot ?? 0, plot: z.plot, label: z.label } : null; };
+    const mu = require('./museum').stepMuseum(S, { day, active, play: S.play, hist, first, diary: muDiary, pickSite: muSite, res: state.res, spend, addBuilding: (b) => { world.buildings.push(b); clearAround(b.x, b.z); today.built.push(b.id); for (const k of b.builders || []) if (life[k]) life[k].built.push(b.id); },
+      crew: () => active.slice().sort((a, b) => hashStr(a.key + ':mu' + day) - hashStr(b.key + ':mu' + day)).slice(0, 3).map((v) => v.key) });
+    syncRes();
+    if (mu && mu.open) today.museum = { n: mu.n || 0, total: mu.total || 0, ...(mu.today || {}) };
+  }
 
   // ---- 12. 夜（敵が来る・見張りが追い払う）。別の乱数なので、ここまでの結果は変わらない ----
   // 見張りの装備：剣（いちばん良い物）、なければ持っている道具、なければたいまつ、なければ素手。盾はチェストの数だけ、先の見張りから
@@ -2044,6 +2058,7 @@ const S = {
   visits: read('visits.json', null), // 遊びに行った・来た人ノート（tools/visit.js）
   workshop: read('workshop.json', null), // 工房の当てた分（tools/workshop.js。受け口が二重に数えないように読む）
   market: read('market.json', null), // トレードの掲示板（tools/market.js）
+  museum: read('museum.json', null), // 博物館の展示と寄贈した人（tools/museum.js）
 };
 const STAFF = require('./staff'); // 管理者用の村人：暗号の箱から足す（書く時は STAFF.pub でぬく）
 STAFF.load(S, DATA);
@@ -2097,6 +2112,10 @@ if (S.decor) write('decor.json', S.decor);
 if (S.visits) write('visits.json', S.visits);
 if (S.workshop) write('workshop.json', PUB.workshop);
 if (S.market) write('market.json', S.market);
+if (S.museum) { // 博物館（tools/museum.js）。管理者用の村人の名前は公開のファイルに書かない（admin と出す）
+  const sk = STAFF.staffKeys(S.villagers), M = S.museum;
+  write('museum.json', { ...M, items: Object.fromEntries(Object.entries(M.items || {}).map(([it, e]) => [it, e && sk.has(e.by) ? { ...e, by: 'admin', name: 'admin' } : e])), log: (M.log || []).filter((e) => !sk.has(e.v)) });
+}
 require('./requests').updateFiles( // コメントがない日もファイルは作る（daily.yml の git add で使う）
 DATA, reqComments, S.config, S.state.day);
 console.log(`${S.state.day} 日目まで進めました（村人 ${PUB.villagers.filter((v) => v.joinedDay <= S.state.day).length} 人・建物 ${S.world.buildings.length}・フォロワー ${S.state.followers}）`);

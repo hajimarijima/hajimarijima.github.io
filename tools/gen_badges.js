@@ -160,10 +160,13 @@ for (const id of Object.keys((CFG.badges && CFG.badges.list) || {}).filter((k) =
   if (!fs.existsSync(path.join(OUT, id + '.png'))) { console.warn('魚のアイコンがない：' + id); continue; }
   emb[id] = iconEmblem(id, 28); ORDER.push(id);
 }
+// 寄贈（博物館に寄贈した数。段は config の tiers の数だけ）：真ん中は宝物の王冠のアイコン
+emb.donor = iconEmblem('old_crown', 28); ORDER.push('donor');
+const tierN = (id) => ((((CFG.badges || {}).list || {})[id] || {}).tiers || TIERS).length;
 const made = [];
 const save = (name, px) => { writePNG(path.join(OUT, name + '.png'), S, S, px); made.push([name, px]); };
 save('badge_founder', medal(FOUNDER, emb.founder, 0, true));
-for (const id of ORDER.slice(1)) TIERS.forEach((t, i) => save(`badge_${id}_${i}`, medal(t, emb[id], i + 1, i === 3)));
+for (const id of ORDER.slice(1)) TIERS.slice(0, tierN(id)).forEach((t, i) => save(`badge_${id}_${i}`, medal(t, emb[id], i + 1, i === 3)));
 console.log(`${made.length} 枚つくりました（icons/badge_*.png）`);
 
 // 見本（4 倍に広げて並べる）

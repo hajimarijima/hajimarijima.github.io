@@ -710,6 +710,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     await pullHome(kv, dates, out, each); // 手紙と家の飾り（6)）
     await pullVisits(kv, dates, out, each); // 遊びに行く（7)）
     await pullShop(kv, dates, out, each); // 工房（8)）
+    await pullDonate(kv, dates, out, each); // 博物館の寄贈（5.6)）
     return jsonRes(out);
   }
   // 管理者用の村人（tools/staff.js）：公開のファイルには書かないので、毎日の更新・受付がここに置く。本人の /me だけが受け取る
@@ -758,6 +759,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     rows.sort((x, y) => y.total - x.total);
     return res({ rows, date });
   }
+  if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
@@ -844,7 +846,43 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path === '/play/explore') return exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res });
   if (path === '/play/trade' && !(cfg.market && cfg.market.on)) return res({ error: 'トレードはまだ準備中です' }, 403); // まだテスト中（config.market.on）
   if (path === '/play/trade') return tradeApi(body, { kv, env, v, date, cfg, nowMs, res }); // トレード（8.5)）
+  if (path === '/play/donate') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res });
   return res({ error: 'not found' }, 404);
+}
+// ---------- 5.6) 博物館の寄贈（play.html の「寄贈」。決まりは js/museum.js の donateAsk と同じ。毎日の更新の側は tools/museum.js） ----------
+//   GET  /play/donate … { donate: { items: [きょう押した { id, item, at }] }, left, perDay }
+//   POST /play/donate … { item }。博物館が建っているか（data/state.json の museum）・まだない物か（data/museum.json）・持っているか（持ち物）・1 日 perDay 点まで
+//   KV の書き込みは 1 寄贈 1 回：dn:<日付>:<村人>（8 日で消える）。並べる・持ち物を減らす・早い者勝ちは毎日の更新（押した時刻 at の早い順）
+export const MUSEUM_PER_DAY = 3;
+const museumList = (cfg) => { const s = []; for (const r of Object.values(((cfg && cfg.museum) || {}).rooms || {})) for (const it of (r && r.items) || []) if (!s.includes(it)) s.push(it); return s; };
+async function donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }) {
+  const MC = (cfg && cfg.museum) || {}, perDay = MC.perDay || MUSEUM_PER_DAY, k = `dn:${date}:${v}`;
+  const rec = await readJ(kv, k, { items: [] });
+  rec.items = Array.isArray(rec.items) ? rec.items : [];
+  if (request.method === 'GET') return res({ donate: rec, left: Math.max(0, perDay - rec.items.length), perDay });
+  const st = (await siteFile(env, 'state', nowMs)) || {}, M = (await siteFile(env, 'museum', nowMs)) || { items: {} };
+  const item = typeof body.item === 'string' ? body.item.slice(0, 40) : '';
+  let bad = null;
+  if (MC.enabled === false || !(st.museum && st.museum.open > 0)) bad = 'closed';
+  else if (!museumList(cfg).includes(item)) bad = 'bad item';
+  else if (M.items && M.items[item]) bad = 'taken';
+  else if (rec.items.some((x) => x && x.item === item)) bad = 'again';
+  else if (rec.items.length >= perDay) bad = 'limit';
+  else {
+    const P = await wsPending(kv, env, v, nowMs), sim = simulate(cfg, P.L0, P.gains, P.ops);
+    if (countOf(sim.L.inv, item) < 1) bad = 'no item';
+  }
+  if (bad) return res({ error: bad, left: Math.max(0, perDay - rec.items.length) }, bad === 'closed' ? 403 : bad === 'limit' ? 429 : bad === 'taken' || bad === 'again' ? 409 : 400);
+  rec.items.push({ id: rid(), item, at: new Date(nowMs).toISOString() });
+  await kv.put(k, JSON.stringify(rec), { expirationTtl: DAY_TTL });
+  return res({ donate: rec, left: Math.max(0, perDay - rec.items.length), perDay });
+}
+async function pullDonate(kv, dates, out, each) {
+  out.donate = {};
+  for (const d of dates) {
+    out.donate[d] = {};
+    await each(`dn:${d}:`, async (k) => { const r = await readJ(kv, k, { items: [] }); if (Array.isArray(r.items) && r.items.length) out.donate[d][k.slice(4 + d.length)] = r.items; });
+  }
 }
 // ---------- 5.5) 洞窟の探索（play.html の「探索」。決まりは「工房の決まり」の中の「洞窟と探索」＝ js/workshop.js の写し） ----------
 //   POST /play/explore … { floor: 階, path: ['left' | 'straight' | 'down' を steps 個] }。洞窟が開いているか・開いている階は data/state.json の cave（毎日の更新が書く）

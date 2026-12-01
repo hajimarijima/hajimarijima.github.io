@@ -7,7 +7,7 @@
  "demo": false,
  "resources": {
   "wood": 38,
-  "stone": 308,
+  "stone": 208,
   "food": 834
  },
  "totals": {
@@ -358,7 +358,7 @@
  ],
  "toolGoal": null,
  "store": {
-  "cobble": 308,
+  "cobble": 208,
   "wool": 264,
   "fish_funa": 79,
   "seeds": 490,
@@ -431,11 +431,12 @@
   "dish_berry_skewer": 4,
   "dish_fish_set": 4,
   "same": 5,
-  "torch": 5
+  "torch": 5,
+  "museum_open": 5
  },
  "res": {
   "wood": 38.5,
-  "stone": 308,
+  "stone": 208,
   "food": 834.64
  },
  "fishing": {
@@ -1433,5 +1434,18 @@
   "open": 0,
   "need": 200,
   "have": 151
+ },
+ "museum": {
+  "open": 5,
+  "need": 150,
+  "have": 152,
+  "site": {
+   "x": -28.03,
+   "z": -15.47,
+   "rot": 0.702,
+   "plot": "common:avenue",
+   "label": "大通りの入口"
+  },
+  "building": "hakubutsukan_22"
  }
 }

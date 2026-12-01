@@ -1356,3 +1356,23 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .tr-post-go { white-space: nowrap; justify-content: center; margin-top: 4px; }
 .trask { display: grid; gap: 4px; margin: 6px 0; }
 .trask a { display: block; padding: 6px 10px; border-radius: 10px; background: #fff7ec; border: 2px solid var(--accent); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+
+/* 遊ぶの「寄贈」（js/play/donate.js）。タブが 7 つ（見本でトレード・探索・寄贈が全部出る時）は 4 つと 3 つの 2 段 */
+.playpage .ptabs.seven { grid-template-columns: repeat(4, 1fr); }
+.dn-prog { display: grid; gap: 4px; margin: 6px 0 8px; }
+.dn-prog .cb-t { white-space: nowrap; font-size: 13px; }
+.dn-in { margin: 0 0 8px; }
+.dn-left { margin: 6px 0; font-size: 14px; white-space: nowrap; }
+.dn-today { margin: 6px 0 10px; }
+.dn-t { margin: 0 0 4px; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.dn-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.dn-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 12px; background: #fffaf0; box-shadow: 0 0 0 2px rgba(255, 210, 90, .35) inset; }
+.dn-row img { width: 32px; height: 32px; }
+.dn-nm { display: grid; min-width: 0; line-height: 1.25; }
+.dn-nm b, .dn-nm small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dn-nm small { color: var(--sub); font-size: 12px; }
+.dn-go { white-space: nowrap; min-width: 0; padding-left: 12px; padding-right: 12px; }
+.dn-msg { margin: 6px 0; color: #2f7d32; font-weight: 700; white-space: nowrap; }
+.dn-note { font-size: 12px; white-space: nowrap; }
+.pdonate h2 { margin-top: 0; }
+.pdonate[hidden] { display: none; }

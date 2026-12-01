@@ -209,8 +209,28 @@ for (const n of [1, 3, 5, 10, 20, 30, 50]) EMB['ref_' + n] = LETTER;
 EMB.first_iron =['................', '................', '................', ...ingot('S', 's', 'x'), '................', '................', '................'];
 EMB.first_gold = ['................', '................', '................', ...ingot('A', 'a', 'e'), '................', '................', '................'];
 
+// 博物館に寄贈した数（donor_5・10・25）：柱の並んだ博物館。数が増えるほど、ふちが銅 → 銀 → 金
+const MUSEUM = [
+  '.......Wa.......',
+  '.....WSSSSs.....',
+  '...WSSSSSSSSs...',
+  '.WSSSSSSSSSSSSs.',
+  'xxxxxxxxxxxxxxxx',
+  '.Ws..Ws..Ws..Ws.',
+  '.Ws..Ws..Ws..Ws.',
+  '.Ws..Ws..Ws..Ws.',
+  '.Ws..Ws..Ws..Ws.',
+  'SSSSSSSSSSSSSSSs',
+  'ssssssssssssssss',
+  '................',
+];
+for (const n of [5, 10, 25]) EMB['donor_' + n] = MUSEUM;
+
 // メダルのふちの色・リボンの色
 const STYLE = {
+  donor_5: { rim: [184, 112, 58], ribbon: [150, 96, 60] },
+  donor_10: { rim: [196, 204, 216], ribbon: [58, 120, 210] },
+  donor_25: { rim: [240, 190, 52], ribbon: [130, 70, 190], sparkle: true },
   villager_100: { rim: [184, 112, 58], ribbon: [70, 150, 70] },
   villager_1000: { rim: [196, 204, 216], ribbon: [58, 120, 210] },
   villager_10000: { rim: [240, 190, 52], ribbon: [204, 52, 58], sparkle: true },

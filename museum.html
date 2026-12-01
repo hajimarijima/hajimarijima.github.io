@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>博物館 | はじまり島</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="はじまり島">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));</script>
+<style>
+/* 博物館だけで使う見た目（展示の札・水そう・？のシルエット） */
+.mu-head { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.mu-head h1 { margin: 0; white-space: nowrap; }
+.mu-demo { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #fff0c2; color: #7a5a12; white-space: nowrap; }
+.mu-prog { display: grid; gap: 4px; margin: 8px 0 12px; }
+.mu-prog .cb-t { white-space: nowrap; font-size: 14px; }
+.mu-build { display: grid; gap: 6px; }
+.mu-build b { white-space: nowrap; }
+.mu-room { margin: 14px 0 6px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.mu-room small { color: var(--sub); font-weight: 400; font-size: 13px; }
+.mu-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.mu-it { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px 6px; border-radius: 12px; background: linear-gradient(#fffdf6, #f3ead6); border: 2px solid #e2d3b0; box-shadow: 0 2px 0 #d5c39b, inset 0 1px 0 #fff; text-align: center; min-width: 0; }
+.mu-it img { width: 40px; height: 40px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .18)); }
+.mu-it .nm { font-size: 12px; font-weight: 700; white-space: nowrap; letter-spacing: -0.03em; max-width: 100%; }
+.mu-it .plate { display: block; max-width: 100%; font-size: 11px; white-space: nowrap; overflow: hidden; padding: 1px 6px; border-radius: 4px; background: linear-gradient(#d9b25a, #b58a32); color: #3a2a08; box-shadow: inset 0 1px 0 #f3d78e, 0 1px 0 #8a6420; }
+.mu-it .plate a { color: inherit; }
+.mu-it.no { background: linear-gradient(#ece8e0, #ddd7cb); border-color: #cfc7b8; box-shadow: 0 2px 0 #bdb3a1, inset 0 1px 0 #f7f4ee; }
+.mu-it.no img { filter: brightness(0) opacity(.28); }
+.mu-it.no .q { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-weight: 800; font-size: 20px; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.mu-it.no .nm { color: #8a8274; }
+.mu-it.no .plate { background: #cfc7b8; color: #6f6758; box-shadow: none; }
+/* 水そう（魚の部屋のまん中。激レアのサメを大きく） */
+.mu-tank { position: relative; margin: 0 0 10px; padding: 14px 10px 10px; border-radius: 16px; background: linear-gradient(#bfe8f5, #4fa8cc 70%, #2f7fa6); border: 3px solid #2d5f78; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 3px 0 #23485b; display: grid; justify-items: center; gap: 4px; overflow: hidden; }
+.mu-tank::before { content: ""; position: absolute; inset: auto 0 0 0; height: 18px; background: linear-gradient(#e8d6a4, #c9b17a); }
+.mu-tank img { position: relative; width: 96px; height: 96px; image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(0, 30, 60, .3)); }
+.mu-tank.no img { filter: brightness(0) opacity(.35); }
+.mu-tank .tk { position: relative; font-size: 12px; color: #eaf7ff; white-space: nowrap; }
+.mu-tank .nm { position: relative; font-weight: 800; font-size: 16px; color: #fff; text-shadow: 0 1px 0 #1f4f66; white-space: nowrap; }
+.mu-tank .plate { position: relative; font-size: 12px; white-space: nowrap; padding: 2px 10px; border-radius: 4px; background: linear-gradient(#d9b25a, #b58a32); color: #3a2a08; box-shadow: inset 0 1px 0 #f3d78e, 0 1px 0 #8a6420; }
+.mu-tank .plate a { color: inherit; }
+.mu-tank .q { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); font-weight: 800; font-size: 34px; color: #fff; }
+.mu-lead { white-space: nowrap; }
+.mu-done { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: #fff3c4; color: #6a4a00; font-weight: 700; white-space: nowrap; text-align: center; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="mu-head"><h1>博物館</h1><span class="mu-demo" id="demo" hidden>見本</span></div>
+  <div id="top"></div>
+  <div id="rooms"></div>
+</main>
+<script type="module">
+import { loadAll, nav, esc, villagerUrl, showError, load } from './js/common.js';
+import { museumCfg, museumRooms, museumProgress, museumIsOpen, demoMuseum } from './js/museum.js';
+nav('museum.html');
+const demo = new URLSearchParams(location.search).get('demo') === '1';
+loadAll().then(async (D) => {
+  const config = D.config, MC = museumCfg(config), items = config.items || {};
+  const st = demo ? { open: 1 } : D.state.museum || null, open = museumIsOpen(st);
+  const M = demo ? demoMuseum(config) : await load('museum').catch(() => ({ items: {} }));
+  const byKey = new Map(D.villagers.map((v) => [v.key, v]));
+  const nm = (it) => (items[it] || {}).name || it;
+  // 寄贈した人の名前（村人ページへ。いない人・管理者は名前だけ）
+  const who = (e) => { const v = byKey.get(e.by); return v ? `<a href="${villagerUrl(v)}">${esc(v.display)}</a>さん` : `${esc(e.name || e.by)}${e.name === 'admin' ? '' : 'さん'}`; };
+  document.getElementById('demo').hidden = !demo;
+  const pg = museumProgress(config, M);
+  let top = '';
+  if (!open) {
+    const have = (st && st.have) || D.active.length, need = MC.unlockVillagers;
+    top = `<div class="card mu-build"><b>博物館 建設中（村人 ${need} 人で完成）</b>` +
+      `<div class="mu-prog"><span class="cb-t">いまの村人 <b>${have}</b> / ${need} 人</span><span class="cb-bar"><i style="width:${Math.min(100, (have / need) * 100)}%"></i></span></div>` +
+      `<p class="muted">できたら、遊ぶの「寄贈」で魚・鉱石・宝物を寄贈できます。寄贈した人の名前が展示に残ります。</p></div>`;
+  } else {
+    top = `<div class="mu-prog"><span class="cb-t">展示 <b>${pg.n}</b> / ${pg.total} 点</span><span class="cb-bar"><i style="width:${pg.total ? (pg.n / pg.total) * 100 : 0}%"></i></span></div>` +
+      (M.complete || pg.complete ? '<p class="mu-done">博物館コンプリート！</p>' : '') +
+      `<p class="muted mu-lead">寄贈は 1 日 ${MC.perDay} 点まで <a href="play.html?tab=donate${demo ? '&demo-me=1&museum=1' : ''}">遊ぶで寄贈する</a></p>`;
+  }
+  document.getElementById('top').innerHTML = top;
+  const tile = (it) => {
+    const e = (M.items || {})[it];
+    if (!e) return `<div class="mu-it no"><img src="icons/${esc(it)}.png" alt=""><span class="q">？</span><span class="nm">？？？</span><span class="plate">まだ</span></div>`;
+    return `<div class="mu-it"><img src="icons/${esc(it)}.png" alt=""><span class="nm">${esc(nm(it))}</span><span class="plate">${who(e)}</span></div>`;
+  };
+  const tank = (it) => {
+    const e = (M.items || {})[it];
+    return e ? `<div class="mu-tank"><span class="tk">水そうのまん中・激レア</span><img src="icons/${esc(it)}.png" alt=""><span class="nm">${esc(nm(it))}</span><span class="plate">${who(e)}が寄贈</span></div>`
+      : `<div class="mu-tank no"><span class="tk">水そうのまん中・激レア</span><img src="icons/${esc(it)}.png" alt=""><span class="q">？</span><span class="nm">？？？</span><span class="plate">まだだれも寄贈していません</span></div>`;
+  };
+  document.getElementById('rooms').innerHTML = museumRooms(config).map((r) => {
+    const n = r.items.filter((it) => (M.items || {})[it]).length;
+    const center = r.items.includes(MC.center) ? MC.center : null;
+    return `<h2 class="mu-room">${esc(r.name)}<small>${n} / ${r.items.length}</small></h2>` + (center ? tank(center) : '') +
+      `<div class="mu-grid">${r.items.filter((it) => it !== center).map(tile).join('')}</div>`;
+  }).join('');
+}).catch(showError);
+</script>
+</body>
+</html>

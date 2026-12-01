@@ -1008,6 +1008,21 @@
    "builders": [],
    "variant": 3,
    "auto": true
+  },
+  {
+   "id": "hakubutsukan_22",
+   "type": "hakubutsukan",
+   "x": -28.03,
+   "z": -15.47,
+   "plot": "common:avenue",
+   "rot": 0.702,
+   "day": 5,
+   "builders": [
+    "f045208ae1",
+    "5640544678",
+    "6f79c58bf4"
+   ],
+   "auto": true
   }
  ],
  "plots": [
@@ -2139,8 +2154,8 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "-1,-1": "2b14gb43go97go27go3g2b13g3b4q9g3b5q8g3b6q8g2b",
-   "-2,-1": "13g3b10g3bg2b9g4b12g4b12g4b13g2b146g2q10gf3g2q",
+   "-1,-1": "2b14gb43go20gb14g3b13g4b12g4b12g3b11go27go3g2b13g3b4q9g3b5q8g3b6q8g2b",
+   "-2,-1": "13g3b10g3bg2b9g4b12g4b12g4b13g2b19gb15gb15gb94g2q10gf3g2q",
    "-2,0": "14g2q12gpg2q14g2q9gf4g2q15gq24gf33gu4gb14g2b14g2b11g2bg2b10g4b12g4b12g4b12g4b2g",
    "-1,0": "6q10g6q10g6q10g5q11g4q32g3w7go4g5w8g2bg5w4g7bg3w4go7b9g6b7g2bg5b2g2b3g4b6g4b2g4b6gbo2b2g4b6g4b3g2b5g",
    "-2,-2": "223gb13g3b13g3b",
@@ -2153,21 +2168,25 @@
    "-1,1": "bg4bo9g2b6gf7g2b8gf5g2b2gf3gu5gugb27gp7gp155g",
    "-2,1": "14g2b14g2b11gfg3b14g2b15gb176g",
    "1,0": "5gp17gt26gk144go15gu13gu30g",
-   "-1,-4": "7go5gu32go9gu2go28gu20gugu14go58go32gu36gu",
    "-1,-3": "8go15gugu18gp28go20gp15go144g",
+   "-1,-4": "7go5gu32go9gu2go28gu20gugu14go58go32gu36gu",
+   "-1,-5": "207gp48g",
    "0,-4": "52gugu2gu6go11gu10gop39gu3gu4go20gu4gugu4gou29gu2go9go5gp2gx5gu13gu7gu3gp",
    "0,1": "19gp2gu6gugu3go27g2p16go14gp7gp151g",
    "0,-3": "10gu3gu10gu26gx2gu10go31gu157g",
    "0,-5": "228go14gu2go4gu4g",
    "1,-4": "145gx31gu15gu62g",
-   "1,1": "18gp237g",
-   "-1,-5": "207gp48g"
+   "1,1": "18gp237g"
   }
  },
  "objs": {
   "-12,22": {
    "regrow": 2,
    "born": 4
+  },
+  "-1,-43": {
+   "regrow": 3,
+   "born": 5
   },
   "-1,-49": {
    "regrow": 3,
@@ -2178,6 +2197,14 @@
    "regrow": 3,
    "logs": 0,
    "cutDay": 5
+  },
+  "-1,-68": {
+   "regrow": 3,
+   "born": 5
+  },
+  "-20,1": {
+   "regrow": 3,
+   "born": 5
   },
   "-22,8": {
    "regrow": 3,
@@ -2279,6 +2306,10 @@
    "cutDay": 4,
    "dig": 1
   },
+  "11,7": {
+   "regrow": 3,
+   "born": 5
+  },
   "12,-51": {
    "regrow": 2,
    "born": 4
@@ -2375,6 +2406,10 @@
   "24,-1": {
    "regrow": 2,
    "born": 4
+  },
+  "26,-6": {
+   "regrow": 3,
+   "born": 5
   },
   "2,-42": {
    "regrow": 2,
@@ -2476,26 +2511,6 @@
    "regrow": 2,
    "logs": 0,
    "cutDay": 4
-  },
-  "-1,-68": {
-   "regrow": 3,
-   "born": 5
-  },
-  "11,7": {
-   "regrow": 3,
-   "born": 5
-  },
-  "-20,1": {
-   "regrow": 3,
-   "born": 5
-  },
-  "26,-6": {
-   "regrow": 3,
-   "born": 5
-  },
-  "-1,-43": {
-   "regrow": 3,
-   "born": 5
   },
   "-10,-17": {
    "hp": 0,

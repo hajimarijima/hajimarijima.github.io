@@ -549,7 +549,8 @@ t('バッジ：はじまりの住人と技能バッジ（銅・銀・金・ダ�
   for (const [id, B] of Object.entries(BG.list)) {
     assert.ok(B.name && B.note, id + ' の名前と説明');
     if (B.founder) { assert.ok(fs.existsSync(path.join(ROOT, 'icons', `badge_${id}.png`)), id + ' の絵'); continue; }
-    assert.strictEqual(B.tiers.length, BG.tierNames.length, id + ' は 4 段');
+    if (id === 'donor') assert.strictEqual(B.tiers.length, 3, '寄贈（博物館）は 3 段'); // 寄贈できる数が限られるので銅・銀・金まで
+    else assert.strictEqual(B.tiers.length, BG.tierNames.length, id + ' は 4 段');
     assert.ok(B.tiers.every((v, i) => i === 0 || v > B.tiers[i - 1]), id + ' の段は増えていく');
     B.tiers.forEach((_, i) => assert.ok(fs.existsSync(path.join(ROOT, 'icons', `badge_${id}_${i}.png`)), `${id} ${BG.tierNames[i]} の絵`));
   }
@@ -4715,6 +4716,7 @@ require('./home_tests.js')({ t, at, ROOT });
 // ---------- 誰かの家に遊びに行く（tests/visit_tests.js） ----------
 require('./visit_tests.js')({ t, at, ROOT });
 require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属探知機）
+require('./museum_tests.js')({ t, at, ROOT }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
 require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
 require('./market_tests.js')({ t, at, ROOT }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）

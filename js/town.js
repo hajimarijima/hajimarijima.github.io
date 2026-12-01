@@ -45,6 +45,8 @@ import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
 import { planOn, plazaOf, hallOf, zoneOf, homeRoads, streetOf } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
+import { pickSlot as tpPickSlot } from './townplan.js'; // 博物館の建設中の場所（見本の ?museum=site だけ。ふだんは state.museum.site）
+import { makeBuildSite } from './museum3d.js'; // 建設中の姿（博物館の 150 人待ち・材料を集めている建物）
 import { seededRng, fightNight, roundsOf } from './combat.js';
 import { makeFloatText } from './floattext.js';
 import { closeOf, greetOf, moreLines } from './chat.js'; // 立ち話のあいさつと言葉
@@ -512,8 +514,22 @@ async function main() {
   const lightAnchors = [];
   const hutPicks = []; // 小屋の模型（押すと小屋の画面）
   const anim = { blades: [], boats: [], cows: [], lamps: [], hands: [], canals: [] };
+  // 博物館（config.museum・js/museum3d.js）：展示（data/museum.json）は建った後だけ読む。水そうのまん中のサメと、並んだ魚の数を建物に渡す
+  const MUC = config.museum || null, muSt = state.museum || null;
+  const MUJ = MUC && muSt && muSt.open ? await fetch('data/museum.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  const muItems = (MUJ && MUJ.items) || {};
   for (const b of world.buildings) {
+    if (MUC && b.type === MUC.build) b._museum = { center: muItems[MUC.center] ? MUC.center : null, fish: Object.keys(muItems).filter((k) => k.startsWith('fish_') && k !== MUC.center).length };
     const o = makeBuilding(b, config); scene.add(o);
+    if (MUC && b.type === MUC.build && o.userData.tankPos) { // 水そうの名札（寄贈した人の名前。押すと博物館のページ）
+      o.updateMatrixWorld(true);
+      const tp = o.userData.tankPos.clone().applyMatrix4(o.matrixWorld), e = muItems[MUC.center];
+      const nm = (it) => ((config.items || {})[it] || {}).name || it, san = (x) => (x.name === 'admin' ? 'admin' : x.name + 'さん');
+      const last = Object.entries(muItems).sort((p, q) => (q[1].day || 0) - (p[1].day || 0))[0];
+      const t2 = document.createElement('a'); t2.className = 'btag mutag'; t2.href = 'museum.html'; t2.style.pointerEvents = 'auto';
+      t2.textContent = e ? `水そう：${nm(MUC.center)}（${san(e)}）` : last ? `${nm(last[0])}（${san(last[1])}が寄贈）` : '水そう：まだ空っぽ';
+      const l2 = new CSS2DObject(t2); l2.position.copy(tp); scene.add(l2); btags.push(l2);
+    }
     objById[b.id] = { ...b, obj: o };
     if (b.type === 'hut') { o.userData.hutB = b; hutPicks.push(o); } // 小屋の模型を押すと小屋の画面（人が手前にいれば人が先）
     o.updateMatrixWorld(true);
@@ -538,7 +554,8 @@ async function main() {
   }
   // 道と家の前の小道
   // 番号順の住む区の家は、前の区画の輪の道を作らない（広場を囲む道は上の homeRoads）
-  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) }));
+  //   通りの町の博物館（みんなの区）・集会所は、前の町の輪の道を作らない（いちばん近い通りへの道は上で引く）
+  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || (!!STREET && ['common', 'hall'].includes(zoneOf(config, b.type))) }));
   addHomeDecor(scene, HD, { merge: true });
   // 建てている物・作っている橋（押すと「あと何個いるか」の札。userData.project に projectList の id）
   const projPicks = [];
@@ -663,19 +680,18 @@ async function main() {
   const plan = state.plan;
   if (plan && plan.site && plan.leveled && plan.site.plot !== 'ring') {
     // 建てる段階：材料・部品を集めている間は足場と材料の山。建て始めたら 土台 → 壁 → 屋根 と少しずつできる（sim の hourProg）
-    const g = new THREE.Group();
     const L = (config.buildings[plan.build] || {}).look || {};
     const W = Math.max(2.4, Math.min(7, L.w || 4)) / 2, D = Math.max(2.4, Math.min(7, L.d || L.w || 4)) / 2, Hh = Math.max(1.6, Math.min(4.5, L.h || 2.4));
+    // 材料を集めている間は「建設中」の姿（js/museum3d.js の makeBuildSite。足場・半分の壁・柵・材木と石の山・看板）
+    const sumOf = (o) => Object.values(o || {}).reduce((a, n) => a + (Number(n) || 0), 0), pNeed = sumOf(plan.need), pGot = sumOf(plan.got);
+    const g = plan.started ? new THREE.Group() : makeBuildSite({ w: W * 2, d: D * 2, h: Hh, wall: L.wall, prog: 0.35 + 0.4 * (pNeed ? pGot / pNeed : 0), title: `${config.buildings[plan.build].name} 建設中`, sub: pNeed ? `材料 ${pGot}/${pNeed}` : '材料を集めている', signProg: pNeed ? pGot / pNeed : null });
     const hp = Array.isArray(plan.hourProg) ? plan.hourProg[((Math.floor(hourNow()) % 24) + 24) % 24] : null;
     const prog = plan.started ? Math.max(0, Math.min(1, hp ?? (plan.buildNeed ? (plan.buildH || 0) / plan.buildNeed : 0))) : 0;
     const st = (config.construction || {}).stages || [0.34, 0.67];
     const k0 = Math.min(1, prog / st[0]), k1 = Math.max(0, Math.min(1, (prog - st[0]) / (st[1] - st[0]))), k2 = Math.max(0, Math.min(1, (prog - st[1]) / (1 - st[1])));
     const wallC = new THREE.Color(L.wall || '#b08a5c').getHex(), roofC = new THREE.Color(L.roof || '#7a4a2e').getHex();
-    box(W * 2 + 1.0, 0.06, D * 2 + 1.0, 0xb59a72, 0, 0.03, 0, g); // ならした地面
-    if (!plan.started) { // 材料と部品の山（集めている間）
-      for (let i = 0; i < 3; i++) box(1.6, 0.22, 0.26, 0xa87a48, -W + 0.9, 0.12 + i * 0.24, D + 0.9 + (i % 2) * 0.1, g);
-      for (let i = 0; i < 3; i++) box(0.5, 0.42, 0.5, 0x9a9da2, W - 0.4 - i * 0.55, 0.21, D + 0.9, g);
-    }
+    if (plan.started) box(W * 2 + 1.0, 0.06, D * 2 + 1.0, 0xb59a72, 0, 0.03, 0, g); // ならした地面
+    else g.scale.setScalar(Math.min(1, 4.6 / Math.max(W + 2.3, D + 2.9))); // 建設中の柵が、となりの区画にはみ出さない大きさ（全体を同じ割合で縮める）
     if (prog > 0) box(W * 2 + 0.3, 0.42 * k0, D * 2 + 0.3, 0x8f9296, 0, 0.21 * k0, 0, g); // 土台（石材）
     if (k0 >= 1) { // 壁：四すみの柱が立ち、壁が下から上へ
       const hw = Hh * k1;
@@ -689,7 +705,7 @@ async function main() {
       const n = Math.max(1, Math.ceil(k2 * 4));
       for (let i = 0; i < n; i++) { const t = (i + 0.5) / 4, y = 0.42 + Hh + t * Hh * 0.55, w2 = (W + 0.35) * (1 - t * 0.85); box(w2 * 2, 0.22, (D + 0.35) * 2 * (1 - t * 0.85), roofC, 0, y, 0, g); }
     }
-    if (prog < 1) { // 足場
+    if (plan.started && prog < 1) { // 足場（材料を集めている間は makeBuildSite の足場）
       const sw = W + 0.5, sd = D + 0.5, sh = 0.42 + Hh + 0.8;
       for (const [x, z] of [[-sw, -sd], [sw, -sd], [-sw, sd], [sw, sd]]) box(0.16, sh, 0.16, 0x9b6b3d, x, sh / 2, z, g);
       for (const y of [1.1, Math.min(sh - 0.2, 2.4)]) { box(sw * 2 + 0.2, 0.14, 0.14, 0x8a5a33, 0, y, -sd, g); box(sw * 2 + 0.2, 0.14, 0.14, 0x8a5a33, 0, y, sd, g); box(0.14, 0.14, sd * 2 + 0.2, 0x8a5a33, -sw, y, 0, g); box(0.14, 0.14, sd * 2 + 0.2, 0x8a5a33, sw, y, 0, g); }
@@ -700,6 +716,23 @@ async function main() {
     const tag = document.createElement('div'); tag.className = 'btag new'; tag.textContent = '建てている：' + config.buildings[plan.build].name + (plan.started ? `（${stN} ${Math.round(prog * 100)}%）` : '（材料と部品を集めている）');
     pjTag(tag, 'plan');
     const lo = new CSS2DObject(tag); lo.position.set(plan.site.x, 4.2, plan.site.z); scene.add(lo); btags.push(lo);
+  }
+  // 博物館の建設中（村人が config.museum.unlockVillagers 人になるまで。場所は毎日の更新が決めた state.museum.site）。
+  //   見本だけ ?museum=site で、まだ場所がない時も町割りの「みんなの区」から場所を出して見られる（データは書かない）
+  let muSiteSolid = null; // 建設中の囲い（村人が通りぬけないように、下の obstacles・solids に足す）
+  if (MUC && MUC.enabled !== false && !(muSt && muSt.open)) {
+    let site = muSt && muSt.site;
+    if (!site && new URLSearchParams(location.search).get('museum') === 'site' && planOn(world, config)) { const s = tpPickSlot(world, config, (config.townPlan.buildings || {})[MUC.build] || 'common', { near: hallOf(world, config) }); if (s) site = { x: s.x, z: s.z, rot: s.rot }; }
+    if (site) {
+      const need = MUC.unlockVillagers || 150, have = (muSt && muSt.have) || active.length, BL = (config.buildings[MUC.build] || {}).look || {};
+      const g = makeBuildSite({ w: 8.4, d: 6.6, h: BL.h ? BL.h - 1 : 3.6, wall: '#efe6d2', prog: 0.3 + 0.4 * Math.min(1, have / need), title: `${(config.buildings[MUC.build] || {}).name || '博物館'} 建設中（村人 ${need} 人で完成）`, sub: `${have} / ${need} 人`, signProg: have / need });
+      g.position.set(site.x, 0, site.z); g.rotation.y = site.rot ?? Math.atan2(-(site.x - CTR.x), -(site.z - CTR.z)); scene.add(g);
+      const tag = document.createElement('a'); tag.className = 'btag mutag'; tag.href = 'museum.html'; tag.style.pointerEvents = 'auto';
+      tag.textContent = `博物館 建設中 ${have}/${need}`;
+      const lo = new CSS2DObject(tag); lo.position.set(site.x, 6.4, site.z); scene.add(lo); btags.push(lo);
+      window.TOWN.museumSite = g; // 確かめ用
+      muSiteSolid = { x: site.x, z: site.z, r: 6.4 };
+    }
   }
   // 「どこに建てる？」の投票中は、A/B/C の場所に旗
   const markers = [];
@@ -871,7 +904,7 @@ async function main() {
   const drop = world.chest && world.chest.day ? { x: world.chest.x, z: world.chest.z } : { x: camp.x + 1.5, z: camp.z + 1.5 };
   const people = [];
   const clickables = [];
-  const obstacles = obstaclesFor(world, config).concat(Object.values(tentPos).map((p) => ({ x: p.x, z: p.z, r: 0 })));
+  const obstacles = obstaclesFor(world, config).concat(Object.values(tentPos).map((p) => ({ x: p.x, z: p.z, r: 0 })), muSiteSolid ? [muSiteSolid] : []);
   // 道は読まれた時に初めて作る（あとから p.routes.night などを入れるのはそのまま使える）
   const lazyRoutes = (pairs) => {
     const r = {};
@@ -895,7 +928,7 @@ async function main() {
     const at = (z) => ({ x: b.x + lx * cs + z * sn, z: b.z - lx * sn + z * cs });
     return { ...at(lz + 0.2), stand: at(lz + 1.5) };
   };
-  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD));
+  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : []);
   for (const t of world.trees) if (t.state === 'tree' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.95 * (t.size || 1), tree: t });
   for (const t of world.trees) if (t.state === 'stump' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.75 * (t.size || 1) }); // 切り株にも乗らない
   for (const t of tents) { // テントの奥の壁・両はしの壁・前の壁（入口のところはあける。中は歩ける）

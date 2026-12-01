@@ -20,7 +20,7 @@ function memStore(config, P, mode, L) {
   const day = emptyDay(), fish = [];
   let mine = 0;
   const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)), slots: Math.max(L.slots || 3, 12) }; // 見本は枠を多めに
-  const gains = DEMO_GAINS.map((g) => g.slice()), ops = [];
+  const gains = DEMO_GAINS.map((g) => g.slice()), ops = [], donated = [];
   let n = 0, sid = 0;
   const nid = () => 'dm' + Date.now().toString(36).slice(-5) + ++sid;
   // 見本の防具とストーン：石を 3 つとかけら 30 個から（その場だけ）
@@ -75,6 +75,15 @@ function memStore(config, P, mode, L) {
       for (const g of run.items) gains.push(g.slice());
       return run;
     },
+    // 博物館の寄贈（見本はこの端末の中だけ。本番は受け口の /play/donate）
+    async donations() { const per = (config.museum && config.museum.perDay) || 3; return { donate: { items: donated.slice() }, left: Math.max(0, per - donated.length), perDay: per }; },
+    async donate(item) {
+      const per = (config.museum && config.museum.perDay) || 3;
+      if (donated.length >= per) throw new Error('きょうの寄贈はおしまいです');
+      if (donated.some((x) => x.item === item)) throw new Error('きょうはもう寄贈しました');
+      donated.push({ id: 'demo' + ++n, item, at: new Date().toISOString() });
+      return st.donations();
+    },
     // 工房（見本はこの端末の中だけで決める。本番は受け口が決める）
     async shop() { return view(); },
     async shopDo(op) { return push(op); },
@@ -114,6 +123,8 @@ function liveStore(config, P0, me) {
     async claimTreasure() { const j = await api(config, '/play/treasure', {}); day = { ...day, ...j.day }; st.last = { got: j.got || null, tier: j.tier || null, legend: j.legend || null, stone: j.stone || null }; return { first: !!j.first, finder: j.treasure && j.treasure.villager }; },
     async catches() { return catches.slice(); },
     async explore(floor, path) { const j = await api(config, '/play/explore', { floor, path }); day = { ...day, explore: j.explore }; return j.run; },
+    async donations() { return api(config, '/play/donate'); },
+    async donate(item) { try { return await api(config, '/play/donate', { item }); } catch (e) { const w = { closed: '博物館はまだ建っていません', 'bad item': '博物館に並べない物です', taken: 'もうほかの人が寄贈しました', again: 'きょうはもう寄贈しました', limit: 'きょうの寄贈はおしまいです', 'no item': '持っていません' }[e.body && e.body.error]; throw w ? new Error(w) : e; } },
     async shop() { return api(config, '/shop/state'); },
     async shopDo(op) { return shopCall('/shop/do', op); },
     async openBox() { return shopCall('/box/open', {}); },

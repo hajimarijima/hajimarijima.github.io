@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeTree as treeModel, makeRock as rockModel } from './blocks.js';
 import { makeFarm, makeCanal, makePen } from './farm3d.js';
+import { makeMuseum } from './museum3d.js';
 
 // ---------- 小さな道具 ----------
 const matCache = {};
@@ -216,6 +217,7 @@ export function makeTower(L) {
   return g;
 }
 export function makeSpecial(kind, b) {
+  if (kind === 'hakubutsukan') return makeMuseum((b && b._museum) || {}); // 博物館（js/museum3d.js。水そうのサメ・魚は町の画面が b._museum に入れる）
   const g = new THREE.Group();
   if (kind === 'plaza') {
     box(9, 0.1, 9, 0xc9c0ad, 0, 0.05, 0, g).receiveShadow = true;
@@ -354,7 +356,7 @@ export function makeBuilding(b, config) {
 
 // ---------- 通れない所（建物・木・岩）をよけて歩く ----------
 const STOREHOUSE_SCALE = 1.7;
-const R_SPECIAL = { storehouse: 3.6 * STOREHOUSE_SCALE, workbench: 1.8, plaza: 0, garden: 0, dock: 0, fence: 0, wall: 0, lamps: 0, watch: 1.8, well: 1.3, onsen: 3.8, windmill: 2.2, ranch: 5.6, farm: 0, canal: 0, pen: 0, market: 3.2, castle: 5.2, fountain: 3.4 };
+const R_SPECIAL = { storehouse: 3.6 * STOREHOUSE_SCALE, workbench: 1.8, plaza: 0, garden: 0, dock: 0, fence: 0, wall: 0, lamps: 0, watch: 1.8, well: 1.3, onsen: 3.8, windmill: 2.2, ranch: 5.6, farm: 0, canal: 0, pen: 0, market: 3.2, castle: 5.2, fountain: 3.4, hakubutsukan: 5.2 };
 export function footprint(b, config) {
   const L = config.buildings[b.type].look;
   if (L.kind === 'house') return Math.hypot(L.w, L.d) / 2 + 0.35;

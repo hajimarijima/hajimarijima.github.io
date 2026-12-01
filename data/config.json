@@ -385,7 +385,10 @@
         "img": "icons/title_villager_10000.png",
         "auto": "nth",
         "n": 10000
-      }
+      },
+      { "id": "donor_5", "name": "博物館の友", "desc": "博物館に 5 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 5 点寄贈する", "img": "icons/title_donor_5.png", "auto": "count", "stat": "donated", "n": 5 },
+      { "id": "donor_10", "name": "博物館の常連", "desc": "博物館に 10 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 10 点寄贈する", "img": "icons/title_donor_10.png", "auto": "count", "stat": "donated", "n": 10 },
+      { "id": "donor_25", "name": "名誉館長", "desc": "博物館に 25 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 25 点寄贈する", "img": "icons/title_donor_25.png", "auto": "count", "stat": "donated", "n": 25 }
     ]
   },
   "buildVote": {
@@ -1597,6 +1600,29 @@
       "look": {
         "kind": "pen"
       }
+    },
+    "hakubutsukan": {
+      "desc": ["魚・鉱石・宝物を寄贈して並べる", "寄贈した人の名前が展示に残る"],
+      "name": "博物館",
+      "cost": { "wood": 60, "stone": 40 },
+      "note": "投票では建てない。村人が museum.unlockVillagers 人になった朝に、島の在庫で自動で建つ（tools/museum.js）。美術館（museum）とは別の建物",
+      "unique": true,
+      "auto": true,
+      "look": { "kind": "hakubutsukan", "w": 10, "d": 8, "h": 5.2 }
+    }
+  },
+  "museum": {
+    "note": "博物館（js/museum.js・tools/museum.js・museum.html・遊ぶの「寄贈」・受け口の /play/donate）。村人が unlockVillagers 人になった日の朝の更新で、島の在庫（チェスト）の cost を使って build の建物が町割りの「みんなの区」（集会所の近く）に自動で建つ（足りなければ足りた朝）。それまでは場所に「建設中」の足場が出る。島に 1 つ。寄贈：遊ぶの「寄贈」で持ち物の中のまだない物を押すと、次の朝の更新で並ぶ。同じ物は最初の 1 人（同じ朝なら押した時刻が早い人）。寄贈したら持ち物から 1 つ減る。1 人 1 日 perDay 点まで。rooms：部屋ごとの物（まだの物は「？」のシルエット）。center：水そうのまん中に大きく置く物。全部うまると「博物館コンプリート」の行事。寄贈した数のバッジは badges.list.donor、称号は titles の donor_*",
+    "enabled": true,
+    "unlockVillagers": 150,
+    "build": "hakubutsukan",
+    "cost": { "wood": 60, "stone": 40 },
+    "perDay": 3,
+    "center": "fish_same",
+    "rooms": {
+      "fish": { "name": "魚の部屋", "items": ["fish_same", "fish_funa", "fish_koi", "fish_masu", "fish_namazu", "fish_dojou", "fish_bluegill", "fish_ugui", "fish_aji", "fish_saba", "fish_mebaru", "fish_kasago", "fish_tai", "fish_maguro", "fish_hoshi", "fish_hotaru", "fish_tsuki"] },
+      "ore": { "name": "鉱石の部屋", "items": ["cobble", "iron", "gold", "diamond"] },
+      "treasure": { "name": "宝物の部屋", "items": ["old_coin", "pearl", "golden_fish", "rainbow_shell", "mermaid_comb", "moon_drop", "old_crown", "star_shard", "ancient_compass", "sun_stone", "dragon_scale", "phoenix_feather"] }
     }
   },
   "profileWord": "プロフ",
@@ -2746,7 +2772,8 @@
       "fish_tai": {"name":"タイ釣り","stat":"fishedBy.fish_tai","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったタイの数","fish":true},
       "fish_maguro": {"name":"マグロ釣り","stat":"fishedBy.fish_maguro","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったマグロの数","fish":true},
       "fish_same": {"name":"サメ釣り","stat":"fishedBy.fish_same","unit":" 匹","tiers":[1,5,20,50],"note":"釣ったサメの数","fish":true},
-      "fish_hoshi": {"name":"ホシアカリ釣り","stat":"fishedBy.fish_hoshi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホシアカリの数","fish":true}
+      "fish_hoshi": {"name":"ホシアカリ釣り","stat":"fishedBy.fish_hoshi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホシアカリの数","fish":true},
+      "donor": {"name":"寄贈","stat":"donated","unit":" 点","tiers":[5,10,25],"note":"博物館に寄贈した物の数"}
     }
   },
   "autoHut": { "on": true, "perDay": 10, "keep": { "wood": 60 }, "maxR": 30, "note": "村人が家（cap の合計）より多い時、チェストの材料で小屋を投票なしで足す。1 日 perDay 軒まで。keep の分は投票の建物用に残す。500 人ぐらいになったら小屋の拡張を考える" },
@@ -2757,12 +2784,14 @@
     "plaza": { "name": "広場", "dx": 18.32, "dz": -15.5, "r": 6.5 },
     "districts": {
       "home": { "name": "住む区", "layout": "street", "axis": [19.5, -16.5], "street": 22, "cross": [18, 31.5, 45.5], "gap": 8, "fit": 4.7, "slots": [[7,-28],[17.5,-28],[28,-28],[38.5,-28],[51.5,-17],[51.5,-5.7],[51.5,5.7],[51.5,17],[38.5,28],[28,28],[17.5,28],[7,28],[62,-11.35],[62,0],[62,11.35],[62,22.7],[-13.5,11.36],[-13.5,22.72],[-24,22.72],[-24,11.36],[-3.5,28],[7,37],[17.5,37],[28,37],[38.5,37]] },
-      "work": { "name": "仕事の区", "dx": 60, "dz": 12, "rings": [0, 11, 21, 31], "spacing": 11.5, "gap": 10.5, "fit": 6.2 }
+      "work": { "name": "仕事の区", "dx": 60, "dz": 12, "rings": [0, 11, 21, 31], "spacing": 11.5, "gap": 10.5, "fit": 6.2 },
+      "common": { "name": "みんなの区", "around": "hall", "rings": [14, 20], "spacing": 8, "gap": 11, "fit": 6.2, "face": "hall" }
     },
     "buildings": {
       "hut": "home", "house": "home", "inn": "home",
       "workbench": "work", "storehouse": "work", "workshop": "work", "smithy": "work", "armory": "work", "pen": "work", "barn": "work", "ranch": "work", "windmill": "work", "bakery": "work", "market": "work", "shop": "work", "farm": "work", "guild": "work",
-      "hall": "hall", "plaza": "plaza"
+      "hall": "hall", "plaza": "plaza",
+      "hakubutsukan": "common"
     }
   },
   "construction": {
