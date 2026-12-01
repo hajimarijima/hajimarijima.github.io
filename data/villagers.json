@@ -1833,7 +1833,10 @@
   },
   "hidden": false,
   "display": "carin_yamamuro",
-  "joinedAt": "18:31"
+  "joinedAt": "18:31",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "52330dc5a0",
@@ -1850,7 +1853,10 @@
   },
   "hidden": false,
   "display": "shanbenjiangsheng8",
-  "joinedAt": "18:31"
+  "joinedAt": "18:31",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "f2244e56e0",
@@ -1869,7 +1875,10 @@
   "hidden": false,
   "display": "hira_tta.yunko",
   "via": "dm",
-  "joinedAt": "18:31"
+  "joinedAt": "18:31",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "b508add282",
@@ -1889,7 +1898,10 @@
   "joinedAt": "18:33",
   "oreAt": "2026-11-29T11:11:01.988Z",
   "oreMode": "keep",
-  "profileAt": "2026-11-29T11:11:01.988Z"
+  "profileAt": "2026-11-29T11:11:01.988Z",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "cb6b5021fa",
@@ -1908,7 +1920,9 @@
   "display": "ay0_____0t.16",
   "via": "dm",
   "joinedAt": "18:34",
-  "titles": []
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "5bf63b5233",
@@ -1929,7 +1943,10 @@
   "joinedAt": "18:37",
   "oreAt": "2026-11-29T09:40:06.709Z",
   "oreMode": "keep",
-  "profileAt": "2026-11-29T09:40:06.709Z"
+  "profileAt": "2026-11-29T09:40:06.709Z",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "6010c71aa8",
@@ -1952,7 +1969,8 @@
   "oreMode": "keep",
   "profileAt": "2026-11-30T08:50:13.894Z",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "homeowner"
   ]
  },
  {
@@ -1971,7 +1989,10 @@
   "hidden": false,
   "display": "kieru_hitomp.1",
   "via": "dm",
-  "joinedAt": "18:54"
+  "joinedAt": "18:54",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "c556201208",
@@ -1989,7 +2010,10 @@
   "hidden": false,
   "display": "takeruyakedo",
   "joinedAt": "19:12",
-  "renamed": 1
+  "renamed": 1,
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "32a8db630b",
@@ -2007,7 +2031,10 @@
   "hidden": false,
   "display": "kmkmkmt.0227",
   "profileAt": "2026-11-29T10:51:26.000Z",
-  "joinedAt": "19:51"
+  "joinedAt": "19:51",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "fcf5db2861",
@@ -2025,7 +2052,10 @@
   "hidden": false,
   "display": "daikon151",
   "via": "dm",
-  "joinedAt": "20:02"
+  "joinedAt": "20:02",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "1b01fbeb3c",
@@ -2044,7 +2074,9 @@
   "display": "aka_carrot14",
   "via": "dm",
   "joinedAt": "20:04",
-  "titles": []
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "6363ad485c",
@@ -2062,7 +2094,10 @@
   "hidden": false,
   "display": "zhaoyang275",
   "via": "dm",
-  "joinedAt": "20:17"
+  "joinedAt": "20:17",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "44e4972b9f",
@@ -2084,7 +2119,10 @@
   "oreAt": "2026-11-29T11:31:26.507Z",
   "oreMode": "keep",
   "profileAt": "2026-11-29T11:31:26.507Z",
-  "mbti": "ISFP"
+  "mbti": "ISFP",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "7e567074df",
@@ -2102,7 +2140,10 @@
   "hidden": false,
   "display": "rintar_k1108tennis",
   "via": "dm",
-  "joinedAt": "20:34"
+  "joinedAt": "20:34",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "ae757f5e92",
@@ -2121,7 +2162,8 @@
   "display": "k.a.i1229",
   "joinedAt": "20:35",
   "titles": [
-   "villager_100"
+   "villager_100",
+   "homeowner"
   ]
  },
  {
@@ -3179,5 +3221,23 @@
   "display": "emn_____225",
   "via": "dm",
   "joinedAt": "20:49"
+ },
+ {
+  "key": "303b537446",
+  "igId": "413c102f4bca3036",
+  "name": "kl_hu2plea",
+  "userHash": "c3004fa2246018bd",
+  "skin": 141,
+  "joined": "2026-12-01",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "11-21",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kl_hu2plea",
+  "via": "dm",
+  "joinedAt": "21:16"
  }
 ]

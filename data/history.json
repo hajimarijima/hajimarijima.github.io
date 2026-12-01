@@ -5632,5 +5632,40 @@
   "type": "first",
   "text": "5日目、島に集会所（舞台＋東屋）ができた。",
   "hall": "open"
+ },
+ {
+  "day": 5,
+  "date": "2026-12-01",
+  "time": "21:16",
+  "type": "join",
+  "text": "kl_hu2plea が村に住むことになった。",
+  "who": [
+   "303b537446"
+  ]
+ },
+ {
+  "day": 5,
+  "date": "2026-12-01",
+  "type": "title",
+  "text": "carin_yamamuro、shanbenjiangsheng8、hira_tta.yunko、bisuketto23435、ay0_____0t.16 ほか 11 人 に称号『マイホーム』がおくられた。",
+  "who": [
+   "a2de7ce980",
+   "52330dc5a0",
+   "f2244e56e0",
+   "b508add282",
+   "cb6b5021fa",
+   "5bf63b5233",
+   "6010c71aa8",
+   "19cae71ac6",
+   "c556201208",
+   "32a8db630b",
+   "fcf5db2861",
+   "1b01fbeb3c",
+   "6363ad485c",
+   "44e4972b9f",
+   "7e567074df",
+   "ae757f5e92"
+  ],
+  "title": "homeowner"
  }
 ]
