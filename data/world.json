@@ -525,8 +525,8 @@
    "id": "b7",
    "x": 35.15,
    "z": 5.99,
-   "ready": false,
-   "regrow": 1
+   "ready": true,
+   "regrow": 0
   }
  ],
  "fields": [
@@ -535,65 +535,100 @@
    "x": -21.8,
    "z": 37.43,
    "rot": 0,
-   "stage": 4,
+   "stage": 3,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
    "wet": 5,
-   "harvested": 1
+   "harvested": 2,
+   "meal": 6
   },
   {
    "id": "f2",
    "x": -15.18,
    "z": 34.04,
    "rot": 0,
-   "stage": 4,
+   "stage": 3,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
    "wet": 5,
-   "harvested": 1
+   "harvested": 2,
+   "meal": 6
   },
   {
    "id": "f3",
    "x": -4.28,
    "z": -36.35,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
    "wet": 5,
-   "harvested": 1
+   "harvested": 2
   },
   {
    "id": "f4",
    "x": -39.85,
    "z": 35.26,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
    "wet": 5,
-   "harvested": 1
+   "harvested": 2
   },
   {
    "id": "f6",
    "x": -11.04,
    "z": 34.68,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
    "wet": 5,
-   "harvested": 1
+   "harvested": 2
+  },
+  {
+   "id": "f5",
+   "x": -11.01,
+   "z": 3.88,
+   "rot": 0,
+   "stage": 0,
+   "day": 6,
+   "crop": "wheat",
+   "max": 4,
+   "wild": 1
+  },
+  {
+   "id": "f6",
+   "x": -3.18,
+   "z": 7.46,
+   "rot": 0,
+   "stage": 0,
+   "day": 6,
+   "crop": "wheat",
+   "max": 4,
+   "wild": 1
+  },
+  {
+   "id": "f7",
+   "x": -40.27,
+   "z": 4.98,
+   "rot": 0,
+   "stage": 0,
+   "day": 6,
+   "crop": "wheat",
+   "max": 4,
+   "wild": 1
   }
  ],
  "fieldSlots": [],
@@ -1625,7 +1660,7 @@
   "z": 3.6,
   "day": 1
  },
- "treeSeq": 103,
+ "treeSeq": 107,
  "noGrow": [
   [
    1.28,
@@ -2166,6 +2201,22 @@
   [
    17.59,
    -123.98
+  ],
+  [
+   -41.27,
+   16.44
+  ],
+  [
+   28.9,
+   -96.22
+  ],
+  [
+   33.74,
+   -103.56
+  ],
+  [
+   8.75,
+   -84.64
   ]
  ],
  "base": {
@@ -2180,368 +2231,344 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "-1,-1": "60go51gb15gb29go27go21g4q11gb5q11g6q10g",
-   "-2,-1": "15gb42g2b178g2q14g2q",
-   "-2,0": "14g2q12gpg2q14g2q14g2q15gq58gx36gb43g2b35g",
-   "-1,0": "6q10g6q10g6q10g5q11g4q32g3w7go4g5w11g5w8gb3g3w4gog2bgb13gb42g2b8gob27g",
-   "-2,-2": "255gb",
-   "-1,-2": "135gb43gb15gb5go3gf40go9g",
-   "0,-2": "118g2b8gb57gb9gbo4gb9gb43g",
-   "0,-1": "7go2go3gb4go4gb15gb8gb15gb41g2b47go77gb15g2b4g",
-   "0,0": "38gb15gb7gb35gb7gb15gbx13go6go10go9g2b42gb8gp4gpgb6gu3go6gx12g",
-   "1,-1": "66gb15gb87gp77gp7g",
-   "-2,1": "43gf3gb208g",
-   "-1,1": "6go17gf7gb9gf9gf3gu5gu29gp7gp155g",
-   "1,0": "5gp17gt26gk144go15gu13gu30g",
+   "-1,-1": "2b14gb30gb9gp2go2gb15g2b14g4b13g3b13g3b13g2b12go27go3g2b13g3b4q9g3b5q8g3b6q8g2b",
+   "-2,-1": "13g3b10g3bg2b9g4b12g4b12g4b13g2b19gb14g2b14g2b15gb78g2q14g2q",
+   "-2,0": "14g2q12gpg2q10gf3g2q14g2q15gq63gb14g2b14g2b11g2bg2b10g4b12g4b12g4b12g4b2g",
+   "-1,0": "6q10g6q10g6q4gf5g5q9gfg4q32g3w7go4g5w8g2bg5w4g7bg3w4go7b9g6b7g2bg5b2g2b3g4b6g4b2g4b3gb2gbo2b2g4b3gb2g4b3g2b5g",
+   "-2,-2": "223gb13g3b13g3b",
+   "-1,-2": "103g2b13g4b5gb5g5b4g2b5g5b4g2b2g3bg3b6gbg5b11g5b3go3gf3g5b10gb2gb12g2b4go9g",
+   "0,-2": "85g3b8g2b3g4b7g3bg5b7g3b2g4b7g3b3g2b8g2b7g4b6g3b2g5b5g3bobg5b5g5b2g4b6g4b6g3b4gb3gb3g4b",
+   "0,-1": "6gbo2bog4b3go2g5bg7b3g5b2g7b3g3b6g4b7g3b2g3b7g4b12g5b11g4b13g2b15go19gb15g2b14g2b7g3b4g2b6g5b3gb7g5b3g",
+   "0,0": "6gb2g4b8g4bgb2g3b4g5b3g4b4g5b3g4bg3bg3b4g9b3g4bg8b3g4b4g4b4g4b5g2b2g2bg4b4go3g4b3go8g4b12g4b8g3bg3b9g4b6gp4gp4b4gu3go3g4b12g",
+   "1,-2": "240gb15g",
+   "1,-1": "b15gb32g3b12g5b11g5b11g4b70gp77gp7g",
+   "-1,1": "bg4bo9g2b6gf7g2b8gf5g2b2gf3gu5gugb27gp7gp155g",
+   "-2,1": "14g2b14g2b11gfg3b14g2b15gb176g",
+   "1,0": "5gp17gxr7gb15gbgk144go15gu13gu30g",
+   "0,1": "gb17gp2gu6gugu31g2p16go14gp7gp151g",
    "-1,-3": "8go15gugu18gp28go20gp15go144g",
    "-1,-4": "7go5gu32go9gu2go28gu20gugu14go58go32gu36gu",
    "-1,-5": "207gp48g",
-   "0,-4": "52gugu2gu6go11gu10gop39gu3gu4go20gu4gugu4gou29gu2go9go5gp2gx5gu13gu7gu3gp",
-   "0,1": "19gp2gu6gugu3go27g2p16go14gp7gp151g",
-   "0,-3": "10gu3gu10gu26gx2gu10go31gu157g",
+   "0,-4": "52gugu2gu6go11gu10gop18gp20gu3gu4go20gu4gugu4gou6gr22gu2go9go5gp8gu13gu7gu3gp",
+   "0,-3": "gp8gu3gu10gu29gu10go31gu157g",
    "0,-5": "228go14gu2go4gu4g",
-   "1,-4": "145gx31gu15gu62g",
+   "1,-4": "177gu15gu62g",
    "1,1": "18gp237g"
   }
  },
  "objs": {
   "-12,22": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "-1,-43": {
-   "regrow": 3,
+   "regrow": 2,
    "born": 5
   },
   "-1,-49": {
-   "regrow": 3,
+   "regrow": 2,
    "logs": 0,
    "cutDay": 5
   },
   "-1,-58": {
-   "regrow": 3,
+   "regrow": 2,
    "logs": 0,
    "cutDay": 5
   },
   "-1,-68": {
-   "regrow": 3,
+   "regrow": 2,
    "born": 5
   },
   "-20,1": {
-   "regrow": 3,
+   "regrow": 2,
    "born": 5
   },
-  "-22,8": {
-   "regrow": 3,
-   "born": 2,
-   "logs": 0,
-   "cutDay": 5,
-   "gone": true,
-   "removedDay": 5
-  },
   "-2,19": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 2,
    "spawned": 4
   },
   "-3,-46": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "-3,-58": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-3,-64": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-4,21": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "-6,-47": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-6,-51": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-8,-47": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-8,-59": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-8,-61": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "-8,19": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 2,
    "spawned": 4
   },
   "0,-56": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "0,20": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "0,22": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "10,-48": {
-   "regrow": 3,
+   "regrow": 2,
    "logs": 0,
    "cutDay": 5
   },
   "10,13": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "11,-49": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4,
    "dig": 1
   },
   "11,-54": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "11,-65": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4,
    "dig": 1
   },
-  "11,7": {
-   "regrow": 3,
-   "born": 5,
-   "gone": true,
-   "removedDay": 5
-  },
   "12,-51": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "12,-60": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "13,17": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 3,
    "dig": 1,
    "spawned": 5
   },
   "14,-48": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "14,-55": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4,
    "dig": 1
   },
   "15,-49": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
-  "15,-51": {
-   "regrow": 3,
-   "logs": 0,
-   "cutDay": 5,
-   "gone": 1,
-   "removedDay": 5,
-   "spawned": 5
-  },
   "15,13": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "15,17": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 1,
    "logs": 0,
    "cutDay": 4
   },
   "15,19": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "17,-52": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "17,-53": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4,
    "dig": 1
   },
-  "17,-55": {
-   "regrow": 3,
-   "logs": 0,
-   "cutDay": 5,
-   "gone": 1,
-   "removedDay": 5,
-   "spawned": 5
-  },
   "17,14": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 3
+   "cutDay": 3,
+   "spawned": 6
   },
   "18,17": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "19,13": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 3
+   "cutDay": 3,
+   "spawned": 6
   },
   "21,0": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "23,1": {
+   "regrow": 3,
    "born": 3,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 6,
+   "gone": 1,
+   "removedDay": 6,
+   "spawned": 6
   },
   "24,-1": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "26,-6": {
-   "regrow": 3,
+   "regrow": 2,
    "born": 5
   },
   "2,-42": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4,
    "dig": 1
   },
   "3,-49": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "3,-54": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "3,-65": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
-  "3,15": {
-   "regrow": 2,
-   "born": 4,
-   "gone": true,
-   "removedDay": 5
-  },
   "3,17": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
-  "4,-45": {
-   "regrow": 3,
-   "logs": 0,
-   "cutDay": 5,
-   "gone": 1,
-   "removedDay": 5,
-   "spawned": 5
-  },
   "4,-56": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "4,-61": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "5,-50": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "5,-54": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "6,-61": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "6,17": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 3,
    "dig": 1,
    "spawned": 5
   },
   "7,-45": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "8,-59": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "8,14": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 3
+   "cutDay": 3,
+   "spawned": 6
   },
   "8,22": {
-   "regrow": 2,
+   "regrow": 1,
    "born": 4
   },
   "9,-47": {
-   "regrow": 3,
+   "regrow": 2,
    "logs": 0,
    "cutDay": 5
   },
   "9,-52": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
   },
   "9,-61": {
-   "regrow": 2,
+   "regrow": 1,
    "logs": 0,
    "cutDay": 4
+  },
+  "11,-58": {
+   "regrow": 3,
+   "born": 6
+  },
+  "-7,-13": {
+   "regrow": 3,
+   "born": 6
+  },
+  "1,-48": {
+   "regrow": 3,
+   "born": 6
   },
   "-10,-17": {
    "hp": 0,
@@ -2717,11 +2744,14 @@
    "blocks": "sssssssis",
    "back": 8
   },
-  "3,18": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "sssssss",
-   "back": 6
+  "2,-53": {
+   "id": "r3_18",
+   "x": 3.96,
+   "z": -99.54,
+   "hp": 8,
+   "max": 8,
+   "blocks": "ssssssss",
+   "gen": 1
   },
   "4,-66": {
    "hp": 0,
@@ -2765,11 +2795,15 @@
    "blocks": "sssssssss",
    "back": 12
   },
-  "9,8": {
-   "hp": 0,
-   "max": 8,
-   "blocks": "ssscssss",
-   "back": 6
+  "24,1": {
+   "id": "r9_8",
+   "x": 47.09,
+   "z": 2.59,
+   "kind": 2,
+   "hp": 6,
+   "max": 6,
+   "blocks": "ssssds",
+   "gen": 1
   }
  }
 }
