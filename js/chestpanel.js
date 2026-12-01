@@ -16,6 +16,8 @@ html.cpanel-open, html.cpanel-open body { overflow: hidden; }
 .cpanel .cpn { position: relative; display: flex; flex-direction: column; width: min(780px, 92vw); height: min(760px, 88vh); background: #fffdf6; color: #2a2a2a; border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
 .cpanel .cpn-h { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px 18px; background: #7a4e22; color: #fff6dc; }
 .cpanel .cpn-h img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+.cpanel .cpn-h .cpn-ic { position: relative; width: 40px; height: 40px; flex: none; }
+.cpanel .cpn-h .cpn-ic img { position: absolute; inset: 0; }
 .cpanel .cpn-t { display: flex; flex-direction: column; min-width: 0; }
 .cpanel .cpn-t b { font-size: 19px; white-space: nowrap; }
 .cpanel .cpn-t small { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -92,7 +94,7 @@ export function makeChestPanel({ state, config, life = {}, hour = () => 12 }) {
 
   let view = 'chest', pick = {}, msg = '', got = [], S = null, busy = false, sure = false;
   function head(t, sub) {
-    return `<div class="cpn-h"><img class="pixel" src="icons/chest_base.png" alt=""><div class="cpn-t"><b>${esc(t)}</b><small>${esc(sub)}</small></div>` +
+    return `<div class="cpn-h"><span class="cpn-ic"><img class="pixel" src="icons/chest_base.png" alt=""><img class="pixel" src="icons/chest_lid.png" alt=""></span><div class="cpn-t"><b>${esc(t)}</b><small>${esc(sub)}</small></div>` +
       `<button type="button" class="cpn-x" data-act="close" aria-label="閉じる" title="閉じる">${icon('x', { size: 22 })}</button></div>`;
   }
   function render() {
