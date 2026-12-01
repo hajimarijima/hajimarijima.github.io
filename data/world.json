@@ -1023,6 +1023,23 @@
     "6f79c58bf4"
    ],
    "auto": true
+  },
+  {
+   "id": "hall_23",
+   "type": "hall",
+   "x": 2.39,
+   "z": -22.87,
+   "plot": "hall",
+   "rot": -0.868,
+   "day": 5,
+   "builders": [
+    "aa20ae47bb",
+    "cef1e22a99",
+    "7d3df78f28",
+    "cb6b5021fa"
+   ],
+   "design": "stage_gazebo",
+   "auto": true
   }
  ],
  "plots": [
@@ -2154,14 +2171,14 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "-1,-1": "2b14gb43go20gb14g3b13g4b12g4b12g3b11go27go3g2b13g3b4q9g3b5q8g3b6q8g2b",
+   "-1,-1": "2b14gb30gb12go2gb15gbgb13g4b13g4b12g4b12g3b11go27go3g2b13g3b4q9g3b5q8g3b6q8g2b",
    "-2,-1": "13g3b10g3bg2b9g4b12g4b12g4b13g2b19gb15gb15gb94g2q10gf3g2q",
    "-2,0": "14g2q12gpg2q14g2q9gf4g2q15gq24gf33gu4gb14g2b14g2b11g2bg2b10g4b12g4b12g4b12g4b2g",
    "-1,0": "6q10g6q10g6q10g5q11g4q32g3w7go4g5w8g2bg5w4g7bg3w4go7b9g6b7g2bg5b2g2b3g4b6g4b2g4b6gbo2b2g4b6g4b3g2b5g",
    "-2,-2": "223gb13g3b13g3b",
    "-1,-2": "103g2b13g4b5gb5g5b4g2b5g5b4g2b2g3bg3b6gbg5b11g5b3go3gf3g5b10gb2gb12g2b4go9g",
    "0,-2": "85g3b8g2b3g4b7g3bg5b7g3b2g4b7g3b3g2b8g2b7g4b6g3b2g5b5g3bobg5b5g5b2g4b6g4b6g3b4gb3gb3g4b",
-   "0,-1": "6gbo2bog4b3go2g5bg4b6g5b2g3b7g3b17g3b12g4b12g5b11g4b13g2b15go19gb15g2b14g2b7g3b4g2b6g5b3gb7g5b3g",
+   "0,-1": "6gbo2bog4b3go2g5bg7b3g5b2g7b3g3b6g4b7g3b2g3b7g4b12g5b11g4b13g2b15go19gb15g2b14g2b7g3b4g2b6g5b3gb7g5b3g",
    "0,0": "6gb2g4b8g4bgb9g5b11g5b8g3bg3b8g5b11g5b11g4b7gp5g2b6go6go10go62gp4gp8gu3go6gp12g",
    "1,-2": "240gb15g",
    "1,-1": "b15gb32g3b12g5b11g5b11g4b70gp77gp7g",

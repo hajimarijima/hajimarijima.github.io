@@ -432,7 +432,8 @@
   "dish_fish_set": 4,
   "same": 5,
   "torch": 5,
-  "museum_open": 5
+  "museum_open": 5,
+  "hall_open": 5
  },
  "res": {
   "wood": 38.5,

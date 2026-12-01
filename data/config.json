@@ -1609,6 +1609,15 @@
       "unique": true,
       "auto": true,
       "look": { "kind": "hakubutsukan", "w": 10, "d": 8, "h": 5.2 }
+    },
+    "hall": {
+      "desc": ["舞台のある集会所「みんなの舞台」と、たき火の東屋「みんなの広場」", "11/30 の投票で A（舞台＋東屋）に決まった"],
+      "name": "集会所",
+      "cost": {},
+      "note": "投票では建てない。町割りの集会所の場所（townPlan.hall）に 1 つ。形は state.votes の kind: 'hall' の結果（stage_gazebo）。3D は js/hall3d.js",
+      "unique": true,
+      "auto": true,
+      "look": { "kind": "hall", "design": "stage_gazebo", "w": 17.8, "d": 8.9, "h": 8 }
     }
   },
   "museum": {

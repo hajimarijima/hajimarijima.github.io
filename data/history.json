@@ -5615,5 +5615,22 @@
   "type": "first",
   "text": "5日目、島に博物館ができた。",
   "museum": "open"
+ },
+ {
+  "day": 5,
+  "date": "2026-12-01",
+  "type": "build",
+  "text": "11/30 の投票で決まったとおり、町割りの集会所の場所に、舞台のある集会所「みんなの舞台」と、たき火の東屋「みんなの広場」が建った（集会所：舞台＋東屋）。大通りの先、広場の向こう。",
+  "building": "hall_23",
+  "buildingType": "hall",
+  "hall": "stage_gazebo",
+  "auto": true
+ },
+ {
+  "day": 5,
+  "date": "2026-12-01",
+  "type": "first",
+  "text": "5日目、島に集会所（舞台＋東屋）ができた。",
+  "hall": "open"
  }
 ]

@@ -1900,7 +1900,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       assert.ok(Math.hypot(q.x - w.pond.x, q.z - w.pond.z) > q.r + w.pond.r + 2, '池にかからない');
       assert.ok(Math.hypot(q.x - w.campfire.x, q.z - w.campfire.z) > q.r + 2 && Math.hypot(q.x - w.chest.x, q.z - w.chest.z) > q.r + 1.5, 'たき火・チェストにかからない');
       assert.ok(!(w.bridges || []).some((b) => ISX.bridgeDist(b, q.x, q.z) < q.r + 4), '橋にかからない');
-      assert.ok(!w.buildings.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + 4), 'もう建っている家にかからない');
+      assert.ok(!w.buildings.some((b) => b.type !== 'hall' && Math.hypot(b.x - q.x, b.z - q.z) < q.r + 4), 'もう建っている家にかからない'); // 集会所そのものは場所の上に建つ
       if (TNm.tentCfg(cfgTP).on) for (const T of TNm.tentCandidates(w.square, 4).slice(0, 3)) assert.ok(!TNm.inTent(T, q.x, q.z, q.r), 'テントにかからない');
     }
     const huts = addHuts(w, 40);
@@ -4717,6 +4717,23 @@ require('./home_tests.js')({ t, at, ROOT });
 require('./visit_tests.js')({ t, at, ROOT });
 require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属探知機）
 require('./museum_tests.js')({ t, at, ROOT }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
+t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会所の場所に 1 つ建っている・年表に残る・道や広場にかからない', () => {
+  const ST0 = require('../tools/store.js'), cfg = liveCfg();
+  const w = ST0.readWorld(path.join(ROOT, 'data'));
+  const hs = w.buildings.filter((b) => b.type === 'hall');
+  assert.strictEqual(hs.length, 1, '集会所は 1 つ');
+  const H = cfg.townPlan.hall, b = hs[0];
+  assert.ok(Math.hypot(b.x - (w.square.x + H.dx), b.z - (w.square.z + H.dz)) < 0.05, '集会所の場所');
+  assert.strictEqual(cfg.buildings.hall.look.kind, 'hall');
+  assert.strictEqual(cfg.buildings.hall.look.design, 'stage_gazebo');
+  const st = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'state.json'), 'utf8'));
+  assert.ok([...(st.decisions || []), ...(st.votes || [])].some((v) => v.kind === 'hall' && v.hall === 'stage_gazebo'), '投票の結果は A');
+  const hist = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'history.json'), 'utf8'));
+  assert.ok(hist.some((h) => h.type === 'build' && h.buildingType === 'hall' && /舞台/.test(h.text) && /東屋/.test(h.text)), '年表に「集会所（舞台＋東屋）が建った」');
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'hall3d.js'), 'utf8');
+  assert.ok(/export function makeHall/.test(src) && src.includes('みんなの舞台') && src.includes('みんなの広場'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'world3d.js'), 'utf8').includes("kind === 'hall'"));
+});
 require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
 require('./market_tests.js')({ t, at, ROOT }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
