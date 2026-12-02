@@ -3378,5 +3378,23 @@
   "display": "kottyandayo5",
   "via": "dm",
   "joinedAt": "15:59"
+ },
+ {
+  "key": "a353e8d8dd",
+  "igId": "80c60c183e5f36f5",
+  "name": "riku_sb0207",
+  "userHash": "3205375eb20c2dc8",
+  "skin": 51,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "02-07",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "riku_sb0207",
+  "via": "dm",
+  "joinedAt": "17:40"
  }
 ]
