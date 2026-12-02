@@ -6369,5 +6369,15 @@
   "building": "pen_28",
   "buildingType": "pen",
   "auto": true
+ },
+ {
+  "day": 6,
+  "date": "2026-12-02",
+  "time": "18:41",
+  "type": "join",
+  "text": "sana._.0520_ が村に住むことになった。",
+  "who": [
+   "df23d5daf1"
+  ]
  }
 ]

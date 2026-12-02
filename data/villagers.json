@@ -3396,5 +3396,25 @@
   "display": "riku_sb0207",
   "via": "dm",
   "joinedAt": "17:40"
+ },
+ {
+  "key": "df23d5daf1",
+  "igId": "1ce7cb596da357a5",
+  "name": "sana._.0520_",
+  "userHash": "4979262565abb490",
+  "skin": 10,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "profile": {
+   "food": "ー"
+  },
+  "birthday": "05-20",
+  "skinBody": "female",
+  "hidden": false,
+  "display": "sana._.0520_",
+  "via": "dm",
+  "profileAt": "2026-12-02T09:41:30.158Z",
+  "joinedAt": "18:41"
  }
 ]
