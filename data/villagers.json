@@ -3544,5 +3544,23 @@
   "display": "gomisuke_3010",
   "via": "dm",
   "joinedAt": "00:31"
+ },
+ {
+  "key": "f1054347a3",
+  "igId": "0d42ff0268bd577f",
+  "name": "u.sosuke1101",
+  "userHash": "2474792410bbe652",
+  "skin": 160,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "11-01",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "u.sosuke1101",
+  "via": "dm",
+  "joinedAt": "01:19"
  }
 ]
