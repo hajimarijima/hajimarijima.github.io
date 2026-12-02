@@ -63,6 +63,70 @@
    "to": "2f10679a2e",
    "text": "こんにちは、jgpdbj.331です。夕やけがきれいだったね。また会ったら声をかけてね。",
    "kind": "villager"
+  },
+  {
+   "id": "v7-0",
+   "day": 7,
+   "from": "54ca827060",
+   "to": "7657063664",
+   "text": "ayano.ay.0907さん、こんにちは。いい天気で、海がきらきらしてたね。また広場で話そうね。",
+   "kind": "villager"
+  },
+  {
+   "id": "v7-1",
+   "day": 7,
+   "from": "6cc0db3251",
+   "to": "486848d5b1",
+   "text": "こんにちは、himanano.2303です。いい天気で、海がきらきらしてたね。また会ったら声をかけてね。",
+   "kind": "villager"
+  },
+  {
+   "id": "v7-2",
+   "day": 7,
+   "from": "16a9a9ff37",
+   "to": "8f3e77efad",
+   "text": "rarirurero.daさん、はじめて手紙を書きます。夕やけがきれいだったね。また会ったら声をかけてね。",
+   "kind": "villager"
+  },
+  {
+   "id": "v7-3",
+   "day": 7,
+   "from": "40d0f308e8",
+   "to": "24feda5354",
+   "text": "otter.4957139さん、はじめて手紙を書きます。いい天気で、海がきらきらしてたね。また会ったら声をかけてね。",
+   "kind": "villager"
+  },
+  {
+   "id": "z7-1-486848d5b1",
+   "day": 7,
+   "from": "b44d1d8884",
+   "to": "486848d5b1",
+   "text": "keigo.sugi.070さんが遊びに来たよ。",
+   "kind": "visit"
+  },
+  {
+   "id": "z7-1-6cc0db3251",
+   "day": 7,
+   "from": "b44d1d8884",
+   "to": "6cc0db3251",
+   "text": "keigo.sugi.070さんが遊びに来たよ。",
+   "kind": "visit"
+  },
+  {
+   "id": "z7-1-4265731a82",
+   "day": 7,
+   "from": "b44d1d8884",
+   "to": "4265731a82",
+   "text": "keigo.sugi.070さんが遊びに来たよ。",
+   "kind": "visit"
+  },
+  {
+   "id": "z7-1-661c3a683a",
+   "day": 7,
+   "from": "b44d1d8884",
+   "to": "661c3a683a",
+   "text": "keigo.sugi.070さんが遊びに来たよ。",
+   "kind": "visit"
   }
  ],
  "seen": [],
@@ -75,5 +139,5 @@
  "reports": {},
  "banned": [],
  "needTerms": {},
- "day": 6
+ "day": 7
 }

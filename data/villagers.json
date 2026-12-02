@@ -139,7 +139,8 @@
   "display": "dinosaur101007",
   "joinedAt": "17:45",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "big_catch"
   ]
  },
  {
@@ -1318,8 +1319,7 @@
   "via": "dm",
   "joinedAt": "16:03",
   "titles": [
-   "homeowner",
-   "big_catch"
+   "homeowner"
   ]
  },
  {
@@ -1817,7 +1817,8 @@
   "display": "hama92973",
   "joinedAt": "18:31",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "big_catch"
   ]
  },
  {
@@ -2644,7 +2645,10 @@
   },
   "hidden": false,
   "display": "aiaiai_0622",
-  "joinedAt": "15:38"
+  "joinedAt": "15:38",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "615781a796",
@@ -3079,9 +3083,7 @@
   "display": "rei324422",
   "via": "dm",
   "joinedAt": "22:24",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "53975e3235",
@@ -3146,14 +3148,17 @@
   "joined": "2026-12-01",
   "joinedDay": 5,
   "source": "comment",
-  "birthday": "07-24",
+  "birthday": "11-09",
   "profile": {
    "food": "ミルク"
   },
   "hidden": false,
   "display": "keigo.sugi.070",
   "via": "dm",
-  "joinedAt": "18:56"
+  "joinedAt": "18:56",
+  "oreAt": "2026-12-01T22:59:19.820Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-01T22:59:19.820Z"
  },
  {
   "key": "ad9e87b6b2",
@@ -3341,7 +3346,10 @@
   "hidden": false,
   "display": "mina03073",
   "via": "dm",
-  "joinedAt": "23:07"
+  "joinedAt": "23:07",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "04704a2bc8",
@@ -3444,15 +3452,18 @@
   "joined": "2026-12-02",
   "joinedDay": 6,
   "source": "comment",
-  "birthday": "06-02",
+  "birthday": "02-28",
   "profile": {
-   "food": "たまご"
+   "food": "からあげ"
   },
   "skinBody": "female",
   "hidden": false,
   "display": "sayaka94233",
   "via": "dm",
-  "joinedAt": "19:03"
+  "joinedAt": "19:03",
+  "oreAt": "2026-12-02T10:19:25.700Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-02T10:19:25.700Z"
  },
  {
   "key": "dfe32a8e44",
