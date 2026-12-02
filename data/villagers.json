@@ -3609,5 +3609,23 @@
   "display": "entp_nene",
   "via": "dm",
   "joinedAt": "03:10"
+ },
+ {
+  "key": "cb5307f3ee",
+  "igId": "47b0b8ab0cc2085c",
+  "name": "mnt2712g0105",
+  "userHash": "96739690e83c3af6",
+  "skin": 179,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "01-05",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "mnt2712g0105",
+  "via": "dm",
+  "joinedAt": "03:14"
  }
 ]
