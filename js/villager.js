@@ -4,39 +4,24 @@ import { makeCharacter, animate, setTool, setAccent, setArmor, chibiOf } from '.
 import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { initAuth } from './auth.js';
-import { meOnce, load, loadAll, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
+import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
-import { decodeHours, parseCode, hourOf, hourText } from './hours.js';
 import { heldOf } from './invslots.js';
 import { badgeCount } from './combat.js';
 import { renderReferral } from './referral.js';
 import { whoami } from './mine.js';
-
-// 今の時刻（日本時間。?hour=N で決められる）の行動と、1 日の予定（同じ行動が続く所をまとめる）
-function hourRows(L) {
-  const arr = decodeHours(L.hours);
-  if (arr.length !== 24) return [];
-  const q = Number(new URLSearchParams(location.search).get('hour'));
-  const h = Number.isFinite(q) && new URLSearchParams(location.search).has('hour') ? ((Math.floor(q) % 24) + 24) % 24 : (new Date().getUTCHours() + 9) % 24;
-  const runs = [];
-  arr.forEach((c, i) => {
-    const t = hourText(parseCode(c)) || '—';
-    const last = runs[runs.length - 1];
-    if (last && last.t === t) last.b = i; else runs.push({ a: i, b: i, t });
-  });
-  const plan = runs.map((r) => `${r.a}${r.b > r.a ? '〜' + r.b : ''}時 ${r.t}`).join('／');
-  const rows = [['今していること', `${h}時・${hourText(hourOf(L, h)) || '—'}`], ['きょうの 24 時間', plan]];
-  rows.push(['ねる所', (L.bed ? 'ベッド' : '木かげや地面') + (L.chrono ? `・${L.chrono}` : '')]);
-  return rows;
-}
 
 nav('people.html');
 
 async function main() {
   const D = await loadAll();
   const key = new URLSearchParams(location.search).get('k');
-  const v = D.active.find((x) => x.key === key) || D.active[0];
+  // 管理者用の村人（staff）は公開の村人の一覧にいないので、本人の端末だけ /me から足した一覧で探す（前は見つからず、一覧の最初の人のページが出ていた）
+  let v = D.active.find((x) => x.key === key) || D.villagers.find((x) => x.key === key);
+  if (!v && key) v = (await loadAllVillagers().catch(() => [])).find((x) => x.key === key) || null;
+  if (!v && key) { document.getElementById('main').innerHTML = '<h1>村人</h1><p>この村人は見つかりませんでした（引っこした人かもしれません）。</p><p class="muted"><a href="people.html">村人の一覧を見る</a></p>'; return; }
+  if (!v) v = D.active[0];
   if (!v) { document.getElementById('main').innerHTML = '<h1>村人</h1>' + emptyNote(D.config) + '<p class="muted"><a href="./">町を見る</a></p>'; return; }
   const L = D.life[v.key] || { gathered: { wood: 0, stone: 0, food: 0 }, built: [], diary: [] };
   document.title = v.display + ' | はじまり島';
@@ -90,15 +75,13 @@ async function main() {
     ...(fr.length ? [['仲のよい人', fr.map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join(''), true]] : []),
     ['今の作業', `${JOB[L.job] || 'まだなし'}${L.action ? '（' + ACTION[L.action] + '）' : ''}${L.smith && L.job !== 'smith' ? '・村の鍛冶職人' : ''}`],
     ['装備', gearNames(L, D.config.items).join('・') || 'なし（素手）'],
-    ...hourRows(L),
     ['住んでいる家', homeName(L, D.world, D.config, D.state)],
     ['最初の道具', startToolText(v, L, D.config)],
     // 体力とおなかは 1 行に並べる
     ['体力・おなか', `<span class="pgauges">${gaugeHtml('heart', L.hp, (D.config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (D.config.needs || {}).max || 20)}</span>` + (L.restWhy === 'weak' ? ' <small class="muted">休んで戻している</small>' : ''), true],
     ...(mealsText(L, D.config) ? [['今日のごはん', mealsText(L, D.config)]] : []),
-    ['スキン', v.look ? `${esc(BODY_LABEL[v.look.body] || '')}・${v.look.seed} 番（プロフィールで選んだ見た目）` : v.skinBody ? `${esc(BODY_LABEL[v.skinBody] || '')}・${v.skin} 番` : `${v.skin} 番`],
     ...(bestFishText(L, D.config) ? [['釣り', bestFishText(L, D.config)]] : []),
-  ].map(([k, val, html]) => `<dt>${k}</dt><dd>${html || k === 'スキン' || k === '体力' || k === 'おなか' ? val : esc(val)}</dd>`).join('') + (v.hidden ? '<dt>表示</dt><dd>名前をかくしてあだ名で出しています</dd>' : '');
+  ].map(([k, val, html]) => `<dt>${k}</dt><dd>${html ? val : esc(val)}</dd>`).join('') + (v.hidden ? '<dt>表示</dt><dd>名前をかくしてあだ名で出しています</dd>' : '');
   lastLogin(v.key, D.config); // 最後にログインした日時（管理者だけに見える）
   document.getElementById('stats').innerHTML = ['wood', 'stone', 'food'].map((r) => `<div class="stat"><b>${Math.floor(L.gathered[r])}</b><small>${RES[r]}</small></div>`).join('');
   const built = L.built.map((id) => D.world.buildings.find((b) => b.id === id)).filter(Boolean);
@@ -219,7 +202,7 @@ function showValue(f, val) {
 }
 function renderProfileView(v, config) {
   const vals = profileValues(v);
-  const rows = (config.profileFields || []).filter((f) => f.public && vals[f.id] !== undefined && vals[f.id] !== '');
+  const rows = (config.profileFields || []).filter((f) => f.public && f.type !== 'skin' && vals[f.id] !== undefined && vals[f.id] !== '');
   document.getElementById('profview').innerHTML = rows.length ? rows.map((f) => `<dt>${esc(f.label)}</dt><dd>${showValue(f, vals[f.id])}</dd>`).join('') : '<dt>プロフィール</dt><dd>まだ登録されていません。</dd>';
 }
 // Google ログインで自分の村人を書きかえる
