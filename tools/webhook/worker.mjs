@@ -688,8 +688,32 @@ export async function playApi(request, env, nowMs = Date.now()) {
   if ((await playWrites(store, nowMs)) >= max) return cors(env, jsonRes(BUSY, 429));
   const ck = countingKv(store);
   const r = await playCore(request, { ...env, PLAY_STORE: ck }, nowMs);
+  if (r.status === 400) await noteSuspect(ck, request, env, path, r, nowMs); // チート疑い（ふつうの画面からは来ない頼み）
   await addPlayWrites(store, ck.n, nowMs);
   return r;
+}
+// ---------- チート疑い（管理者の画面の「チート疑い」。js/playtime.js） ----------
+// ふつうの画面からは送られない形の頼み（決まりの外の魚・大きさ、ない種類のおてつだい、ない頼み、形のおかしい飾りの並べ方、
+// ない階・道の探索、寄贈できない物）が来たら、その村人の sus:<村人> に残す。材料が足りない（cannot）・回数切れ（limit）は
+// 画面が古いだけでも起きるので数えない。書き込みを使いすぎないよう、1 人 1 日 SUS_PER_DAY 回まで（それより多い分は数えない）
+//   GET /play/suspects … 管理者用の村人（staff）だけ。[{ v, n, days: { 日付: 回数 }, last: [{ at, path, error }] }]（新しい順）
+export const SUS_PER_DAY = 5;
+export const SUS_ERRORS = ['bad catch', 'bad kind', 'bad op', 'bad layout', 'bad floor', 'bad path', 'bad item'];
+async function noteSuspect(kv, request, env, path, r, nowMs) {
+  try {
+    const j = await r.clone().json().catch(() => ({}));
+    const error = String((j && j.error) || '');
+    if (!SUS_ERRORS.includes(error)) return;
+    const v = await whoIs(request, env); if (!v) return;
+    const date = jstDate(nowMs), k = 'sus:' + v;
+    const s = await readJ(kv, k, { n: 0, days: {}, last: [] });
+    s.days = s.days && typeof s.days === 'object' ? s.days : {};
+    if ((s.days[date] || 0) >= SUS_PER_DAY) return;
+    s.n = (s.n || 0) + 1; s.days[date] = (s.days[date] || 0) + 1;
+    const ds = Object.keys(s.days).sort(); while (ds.length > 30) delete s.days[ds.shift()]; // 日ごとは 30 日分だけ
+    s.last = [{ at: new Date(nowMs).toISOString(), path: String(path).slice(0, 30), error }, ...(Array.isArray(s.last) ? s.last : [])].slice(0, 10);
+    await kv.put(k, JSON.stringify(s));
+  } catch (e) { /* 残せなくても、頼みの答えはそのまま */ }
 }
 async function playCore(request, env, nowMs = Date.now()) {
   const url = new URL(request.url), path = url.pathname, kv = env.PLAY_STORE || env.TOWN_KV; // 遊びの記録（D1、無ければ KV）。専用のリンク（me:）は whoIs が D1→KV の順で読む
@@ -757,6 +781,13 @@ async function playCore(request, env, nowMs = Date.now()) {
     const list = await kv.list({ prefix: 'pt:', limit: 1000 }), rows = [];
     for (const k of list.keys || []) { const d = await readJ(kv, k.name, null); if (d) rows.push({ v: k.name.slice(3), total: d.total || 0, days: d.days || {} }); }
     rows.sort((x, y) => y.total - x.total);
+    return res({ rows, date });
+  }
+  if (path === '/play/suspects' && request.method === 'GET') {
+    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const list = await kv.list({ prefix: 'sus:', limit: 1000 }), rows = [];
+    for (const k of list.keys || []) { const d = await readJ(kv, k.name, null); if (d && d.n) rows.push({ v: k.name.slice(4), n: d.n, days: d.days || {}, last: Array.isArray(d.last) ? d.last : [] }); }
+    rows.sort((x, y) => String((y.last[0] || {}).at || '').localeCompare(String((x.last[0] || {}).at || '')));
     return res({ rows, date });
   }
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）

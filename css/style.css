@@ -1263,6 +1263,10 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .playtime .pttable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .playtime .pttable th, .playtime .pttable td { padding: 4px 6px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
 .playtime .pttable td:nth-child(n+3) { text-align: right; }
+.playtime .pttable td.nm { max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; }
+.playtime .sustable td:nth-child(n+2) { text-align: right; }
+.playtime .sustable td:last-child { text-align: left; }
+#suspects { margin-top: 12px; }
 
 /* 遊ぶの「探索」（洞窟。js/play/cave.js）。タブが 5 つになる時は、せまい画面で絵をはずして 1 行に収める */
 .playpage .ptabs.five { grid-template-columns: repeat(5, 1fr); }

@@ -128,21 +128,46 @@ function showWelcome(W, err) {
 }
 export { showWelcome as _showWelcome };
 
-// プレイ時間：画面が表に出ている 1 分ごとに 1 足す。受け口の書き込み（KV は 1 日 1000 回まで）を減らすため、
-// 30 分たまるまでは送らず、この端末に取っておく（閉じても次に開いた時に続きから数える）。裏へ回る時は 15 分以上たまっていれば送る
-const PT_KEY = 'hj_playmin', PT_SEND = 30, PT_HIDE = 15;
+// プレイ時間：画面が表に出ている間の「秒」をこの端末にためる。受け口の書き込み（KV は 1 日 1000 回まで）を減らすため、まとめて送る。
+// 前は「同じページに 60 秒いた時だけ 1 分足す」「15 分たまらないと送らない」だったので、ページを行き来する人・短く遊ぶ人の時間が
+// 1 度も受け口に届かず、管理者の画面に「まだ記録がありません」と出ていた。今は：
+//   ・ページを移っても続きから秒で数える（15 秒ごと・裏へ回る時・ページを閉じる時に足す）
+//   ・30 分たまったら送る。裏へ回る・閉じる時は 5 分以上で送る。前に送ってから 3 時間たっていれば 1 分からでも送る
+//   ・閉じる時でも届くように keepalive で送る
+const PT_KEY = 'hj_playsec', PT_OLD = 'hj_playmin', PT_LAST = 'hj_playlast', PT_SEND = 30, PT_HIDE = 5, PT_GAP = 3 * 3600e3;
+// 送る分（分）。sec：たまった秒、last：前に送った時刻、hide：裏へ回る・閉じる時か
+export function ptPlan(sec, last, now, hide = false) {
+  const min = Math.floor(Math.max(0, sec) / 60);
+  if (min <= 0) return 0;
+  if (min >= PT_SEND || (hide && min >= PT_HIDE) || now - (last || 0) >= PT_GAP) return Math.min(PT_SEND, min);
+  return 0;
+}
 let clockOn = false;
 function startPlayClock(config) {
   if (clockOn || typeof document === 'undefined') return; clockOn = true;
-  const get = () => { try { return Math.max(0, Math.floor(Number(localStorage.getItem(PT_KEY)) || 0)); } catch (e) { return memMin; } };
-  const set = (n) => { memMin = n; try { localStorage.setItem(PT_KEY, String(n)); } catch (e) { /* 取っておけない時はこのページの間だけ */ } };
-  let memMin = 0;
-  const send = (atLeast) => {
-    const min = get(); if (min < atLeast || min <= 0) return;
-    const n = Math.min(PT_SEND, min); set(min - n);
-    api(config, '/play/ping', { min: n }).catch(() => set(get() + n)); // 送れなかった分はもどす
+  let mem = { sec: 0, last: 0 };
+  const num = (k) => { try { return Math.max(0, Number(localStorage.getItem(k)) || 0); } catch (e) { return null; } };
+  const put = (k, n) => { try { localStorage.setItem(k, String(n)); } catch (e) { /* 取っておけない時はこのページの間だけ */ } };
+  const getSec = () => { const s = num(PT_KEY); return s === null ? mem.sec : s; };
+  const setSec = (n) => { mem.sec = n; put(PT_KEY, Math.floor(n)); };
+  const getLast = () => { const s = num(PT_LAST); return s === null ? mem.last : s; };
+  // 前の数え方（分）でためていた分は秒に直して引きつぐ
+  const old = num(PT_OLD); if (old) { setSec(getSec() + old * 60); try { localStorage.removeItem(PT_OLD); } catch (e) { /* なくてもよい */ } }
+  let mark = document.visibilityState === 'visible' ? Date.now() : 0;
+  const tick = () => { // 表に出ていた時間を足す（1 回に 30 秒まで。スリープ明けなどで大きく足さない）
+    if (mark) { const now = Date.now(); setSec(getSec() + Math.min(30, Math.max(0, (now - mark) / 1000))); mark = document.visibilityState === 'visible' ? now : 0; }
+    else if (document.visibilityState === 'visible') mark = Date.now();
   };
-  setInterval(() => { if (document.visibilityState === 'visible') { set(get() + 1); send(PT_SEND); } }, 60e3);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(PT_HIDE); });
-  send(PT_SEND); // 前に取っておいた分が 30 分あれば開いた時に送る
+  const send = (hide) => {
+    const n = ptPlan(getSec(), getLast(), Date.now(), hide); if (!n) return;
+    setSec(getSec() - n * 60); mem.last = Date.now(); put(PT_LAST, mem.last);
+    const base = apiBase(config), tok = getToken(); if (!base || !tok) { setSec(getSec() + n * 60); return; }
+    fetch(base + '/play/ping', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ min: n }), cache: 'no-store' })
+      .then((r) => { if (!r.ok && r.status !== 401) throw new Error(String(r.status)); })
+      .catch(() => setSec(getSec() + n * 60)); // 送れなかった分はもどす
+  };
+  setInterval(() => { tick(); send(false); }, 15e3);
+  document.addEventListener('visibilitychange', () => { tick(); if (document.visibilityState === 'hidden') send(true); });
+  addEventListener('pagehide', () => { tick(); send(true); });
+  send(false); // 前に取っておいた分（30 分たまった・3 時間ぶり）は開いた時に送る
 }
