@@ -338,12 +338,53 @@
    ],
    "postUrl": "https://www.instagram.com/reel/DgW2QArhVKl/",
    "hall": "stage_gazebo"
+  },
+  {
+   "kind": "what",
+   "question": "何を建てる？",
+   "key": "A",
+   "name": "動物の柵",
+   "day": 6,
+   "openedDay": 5,
+   "votes": {
+    "A": 2,
+    "B": 1,
+    "C": 1
+   },
+   "voters": 5,
+   "tie": false,
+   "pct": {
+    "A": 50,
+    "B": 25,
+    "C": 25
+   },
+   "options": [
+    {
+     "key": "A",
+     "build": "pen",
+     "name": "動物の柵"
+    },
+    {
+     "key": "B",
+     "build": "farm",
+     "name": "畑"
+    },
+    {
+     "key": "C",
+     "build": "smithy",
+     "name": "鍛冶屋"
+    }
+   ],
+   "opensAt": "2026-12-01T00:00:00+09:00",
+   "closesAt": "2026-12-02T00:00:00+09:00",
+   "source": "instagram",
+   "note": "インスタの part7 の投稿のコメントで数えた（「AかB」の 1 件は数えていない）",
+   "build": "pen"
   }
  ],
  "plan": null,
  "pool": [
   "storehouse",
-  "pen",
   "farm",
   "house",
   "well",
