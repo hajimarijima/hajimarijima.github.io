@@ -3573,5 +3573,41 @@
   "display": "u.sosuke1101",
   "via": "dm",
   "joinedAt": "01:19"
+ },
+ {
+  "key": "a7a5730768",
+  "igId": "a6573a5097646f68",
+  "name": "aotokun",
+  "userHash": "ec794bb3e49d2026",
+  "skin": 117,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "07-20",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "aotokun",
+  "via": "dm",
+  "joinedAt": "03:10"
+ },
+ {
+  "key": "7558632341",
+  "igId": "8a4f359556fda124",
+  "name": "entp_nene",
+  "userHash": "ce2bc56dbf7cc200",
+  "skin": 32,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "12-06",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "entp_nene",
+  "via": "dm",
+  "joinedAt": "03:10"
  }
 ]
