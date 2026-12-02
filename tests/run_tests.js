@@ -4828,6 +4828,44 @@ at('交換所の「どれでも」：pick でえらんだ魚だけ出す・合�
   assert.ok(require(path.join(ROOT, 'tools', 'sync_workshop.js')).block(W) === require(path.join(ROOT, 'tools', 'sync_workshop.js')).block(fs.readFileSync(path.join(ROOT, 'js', 'workshop.js'), 'utf8')), '受け口の決まりが同じ');
 });
 
+at('管理者の画面：チート疑い（ふつうの画面から来ない頼みだけ・1 日 5 回まで・管理者だけ読める）・プレイ時間を送る決まり・木の育ち', async () => {
+  const W = await import('../tools/webhook/worker.mjs');
+  W._resetWriteCount();
+  const kvm = new Map(), kv = { get: async (k) => (kvm.has(k) ? kvm.get(k) : null), put: async (k, v) => { kvm.set(k, v); }, delete: async (k) => { kvm.delete(k); }, list: async ({ prefix = '' } = {}) => ({ keys: [...kvm.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'secret-q-0123456789', SITE_ORIGIN: 'https://site.example' };
+  const call = async (p, tok, body) => { const r = await W.playApi(new Request('https://w.example' + p, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }), env); return { status: r.status, j: await r.json().catch(() => ({})) }; };
+  const tc = await W.issueMe(env, 'cheater'), ta = await W.issueMe(env, 'boss');
+  assert.strictEqual((await call('/play/fish', tc, { item: 'fish_nope', cm: 999 })).status, 400);
+  assert.strictEqual((await call('/me/settings', tc, { birthday: '02-30' })).status, 400, '入力のまちがいは数えない');
+  assert.strictEqual((await call('/play/chore', tc, { kind: 'lava' })).status, 400);
+  let s = JSON.parse(kvm.get('sus:cheater'));
+  assert.strictEqual(s.n, 2); assert.deepStrictEqual(s.last.map((e) => e.error), ['bad kind', 'bad catch']);
+  for (let i = 0; i < 6; i++) await call('/play/fish', tc, { item: 'fish_nope', cm: 1 });
+  s = JSON.parse(kvm.get('sus:cheater'));
+  assert.strictEqual(s.n, W.SUS_PER_DAY, '1 日 5 回まで（書き込みを使いすぎない）');
+  assert.strictEqual((await call('/play/suspects', tc)).status, 403, 'ふつうの村人は読めない');
+  kvm.set('staff:boss', JSON.stringify({ villager: { key: 'boss' } }));
+  const r = await call('/play/suspects', ta);
+  assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.j.rows.map((x) => [x.v, x.n]), [['cheater', 5]]);
+  const PT = await import('../js/playtime.js').catch(() => null);
+  if (PT) for (const e of W.SUS_ERRORS) assert.ok(PT.SUS_LABEL[e], '画面に名前がある：' + e);
+  // プレイ時間：ページを移っても秒でためる。30 分で送る・裏へ回る時は 5 分・3 時間ぶりなら 1 分から（前は 15 分ためないと送らず、記録が届かなかった）
+  const MI = await import('../js/mine.js');
+  const now = Date.now();
+  assert.strictEqual(MI.ptPlan(59, 0, now), 0, '1 分に足りない');
+  assert.strictEqual(MI.ptPlan(4 * 60, now - 60e3, now, true), 0, '少し前に送ったばかりで 5 分に足りない');
+  assert.strictEqual(MI.ptPlan(5 * 60, now - 60e3, now, true), 5, '裏へ回る時は 5 分から');
+  assert.strictEqual(MI.ptPlan(2 * 60, 0, now), 2, '3 時間ぶり（はじめて）なら 1 分から');
+  assert.strictEqual(MI.ptPlan(95 * 60, now - 60e3, now), 30, '1 回に 30 分まで');
+  // 木：切ってから 3 日で木になる（前は 6 日）
+  const RS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).respawn;
+  assert.ok(RS.stumpDays + RS.saplingDays <= 3 && RS.stumpRotDays > RS.stumpDays, '木が早く生える');
+  // 村人のページ：今日の 24 時間・寝る所・スキンの番号は出さない。管理者用の村人のページも開ける
+  const VJ = fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8');
+  assert.ok(!/きょうの 24 時間|ねる所|\['スキン'/.test(VJ), 'プロフィールの項目を減らした');
+  assert.ok(/loadAllVillagers\(\)/.test(VJ), '一覧にいない人（管理者用の村人）も探す');
+});
+
 at('管理者用の村人：受け口の /staff/put に送る・/me で本人にだけ返す', async () => {
   const SF = require('../tools/staff');
   const { staff, life } = global.__staffForPush;
