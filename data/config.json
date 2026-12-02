@@ -1846,8 +1846,8 @@
   },
   "respawn": {
     "note": "切り株は、その場所にはもう生えない。stumpDays たつと別の空いた場所に苗木が出て、saplingDays で木になる。切り株はたたくと（stumpDig の確率で、stumpHits 回）原木 1 本か「切り株」が落ちて消える。stumpRotDays で朽ちて消える。岩は同じ場所か別の場所に出る",
-    "stumpDays": 3,
-    "saplingDays": 3,
+    "stumpDays": 1,
+    "saplingDays": 2,
     "rockDays": [
       4,
       7
