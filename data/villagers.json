@@ -3507,5 +3507,23 @@
   "display": "aoi81278",
   "via": "dm",
   "joinedAt": "23:57"
+ },
+ {
+  "key": "0fde99f97d",
+  "igId": "69e24eb19eb5be79",
+  "name": "ryu_u_u_u_a",
+  "userHash": "edd14fb9e6d49002",
+  "skin": 79,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "01-28",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "ryu_u_u_u_a",
+  "via": "dm",
+  "joinedAt": "00:07"
  }
 ]
