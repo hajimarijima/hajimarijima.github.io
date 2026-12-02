@@ -3434,5 +3434,24 @@
   "display": "maruatsu4",
   "via": "dm",
   "joinedAt": "18:43"
+ },
+ {
+  "key": "97ca93381f",
+  "igId": "47156c99207663a2",
+  "name": "sayaka94233",
+  "userHash": "4d56dea3b35e6db7",
+  "skin": 27,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "06-02",
+  "profile": {
+   "food": "たまご"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "sayaka94233",
+  "via": "dm",
+  "joinedAt": "19:03"
  }
 ]
