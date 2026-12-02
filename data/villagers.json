@@ -3471,5 +3471,23 @@
   "display": "sanibrown.h",
   "via": "dm",
   "joinedAt": "20:26"
+ },
+ {
+  "key": "347c895e8c",
+  "igId": "930ccd7a5f2cad45",
+  "name": "hakuto.89107",
+  "userHash": "c019a56e931e0382",
+  "skin": 19,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "01-07",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "hakuto.89107",
+  "via": "dm",
+  "joinedAt": "21:26"
  }
 ]
