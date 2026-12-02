@@ -3416,5 +3416,23 @@
   "via": "dm",
   "profileAt": "2026-12-02T09:41:30.158Z",
   "joinedAt": "18:41"
+ },
+ {
+  "key": "b64c83948c",
+  "igId": "d1e88eaa1229cbdb",
+  "name": "maruatsu4",
+  "userHash": "e93422e441b30ff0",
+  "skin": 18,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "10-26",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "maruatsu4",
+  "via": "dm",
+  "joinedAt": "18:43"
  }
 ]
