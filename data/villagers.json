@@ -3489,5 +3489,23 @@
   "display": "hakuto.89107",
   "via": "dm",
   "joinedAt": "21:26"
+ },
+ {
+  "key": "96bbfb1ec3",
+  "igId": "c6a4b9a04ae7bc85",
+  "name": "aoi81278",
+  "userHash": "9bf3ce4cee26d8ab",
+  "skin": 9,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "11-12",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "aoi81278",
+  "via": "dm",
+  "joinedAt": "23:57"
  }
 ]
