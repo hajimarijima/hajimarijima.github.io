@@ -37,11 +37,45 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const vs = [{ key: 'b', joinedDay: 3 }, { key: 'a', joinedDay: 1 }], life = { a: { home: 'h1' }, b: { home: 'h1' } };
     const res = DC.residentsOf({ id: 'h1' }, vs, life);
     assert.deepStrictEqual(res.map((x) => x.key), ['a', 'b']);
-    const hl = DC.houseLayout({ id: 'h1' }, look, res, { a: { own: { flowerbed: 1 }, out: [['flowerbed', 0, 0, 0]], in: [] }, b: { own: { flowerbed: 2 }, out: [['flowerbed', 0, 0, 0], ['flowerbed', 1, 0, 0]], in: [] } });
-    assert.deepStrictEqual(hl.out, [['flowerbed', 0, 0, 0, 'a'], ['flowerbed', 1, 0, 0, 'b']]);
+    // 家の外は区画：2 人なら 1 番目が左（A・C）、2 番目が右（B・D）。ほかの人の区画には置けない
+    const hl = DC.houseLayout({ id: 'h1' }, look, res, { a: { own: { flowerbed: 1 }, out: [['flowerbed', 0, 0, 0]], in: [] }, b: { own: { flowerbed: 2 }, out: [['flowerbed', 1, 0, 0], ['flowerbed', 5, 0, 0]], in: [] } });
+    assert.deepStrictEqual(hl.out, [['flowerbed', 0, 0, 0, 'a'], ['flowerbed', 5, 0, 0, 'b']]);
     assert.ok(DC.canPlace('out', [], look, own, 'flowerbed', 0, 0) && !DC.canPlace('out', [], look, own, 'flowerbed', DC.PATH_COL, 0));
     assert.strictEqual(DC.leftOf(own, out, [], 'flowerbed'), 0);
     for (const id of DC.DECOR_IDS) assert.ok(DC.EARN[DC.DECOR[id].from], '手に入れ方がある：' + id);
+  });
+
+  at('家の外の区画：1 軒に 4 人で分ける（重ならない・庭をぜんぶ使う・どこもベンチが入る・人数で分け方が変わる・毎日の更新も区画の外を外す）', async () => {
+    const DC = await imp('js/decor.js');
+    const look = { w: 4, d: 3.4 }, g = DC.outGrid(look);
+    const free = []; for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) if (!DC.blockedCell('out', look, i, j)) free.push(i + ',' + j);
+    const seen = new Set();
+    for (const [k, P] of DC.OUT_PLOTS.entries()) {
+      for (const [i, j] of P.cells) { const c = i + ',' + j; assert.ok(free.includes(c), '置けるマスだけ：' + P.id + c); assert.ok(!seen.has(c), '区画は重ならない：' + c); seen.add(c); assert.strictEqual(DC.plotAt(i, j), k); }
+      assert.ok(P.cells.length >= 4, '1 区画 4 マス以上：' + P.id);
+      const allow = new Set(P.cells.map(([i, j]) => i + ',' + j));
+      const fitsBench = P.cells.some(([i, j]) => [0, 1].some((r) => DC.canPlace('out', [], look, { bench: 1 }, 'bench', i, j, r, null, allow)));
+      assert.ok(fitsBench, 'ベンチが入る：' + P.id);
+    }
+    assert.strictEqual(seen.size, free.length, '4 つの区画で庭のマスをぜんぶ使う');
+    // 人数で分け方が変わる
+    assert.deepStrictEqual(DC.plotsOf(0, 1), [0, 1, 2, 3], '1 人なら庭ぜんぶ');
+    assert.deepStrictEqual([DC.plotsOf(0, 2), DC.plotsOf(1, 2)], [[0, 2], [1, 3]], '2 人なら左と右');
+    assert.deepStrictEqual([0, 1, 2, 3].map((i) => DC.plotsOf(i, 4)), [[0], [1], [2], [3]], '4 人なら 1 人 1 区画');
+    assert.deepStrictEqual(DC.plotsOf(4, 5), [], '5 人目は区画なし');
+    // 4 人の家：ほかの人の区画には置けない。それぞれ自分の区画には置ける
+    const vs = ['a', 'b', 'c', 'd'].map((key, n) => ({ key, joinedDay: n })), life = Object.fromEntries(vs.map((v) => [v.key, { home: 'h1' }]));
+    const res = DC.residentsOf({ id: 'h1' }, vs, life);
+    const decor = Object.fromEntries(vs.map((v) => [v.key, { own: { flowerbed: 2 }, out: [['flowerbed', 0, 0, 0], ['flowerbed', ...DC.OUT_PLOTS[res.indexOf(v)].cells[1], 0]], in: [] }]));
+    const hl = DC.houseLayout({ id: 'h1' }, look, res, decor);
+    assert.deepStrictEqual(hl.out.map((e) => e[4] + ':' + e[1] + ',' + e[2]), ['a:0,0', 'a:1,0', 'b:6,0', 'c:2,1', 'd:4,1'], '左・家側の (0,0) は a だけ');
+    // 毎日の更新（tools/decor.js）：区画の外に置いてあった物は外す
+    const DEC = require(path.join(ROOT, 'tools', 'decor.js'));
+    const c = cfg(); c.decor = { ...c.decor, enabled: true };
+    const S = { config: c, villagers: vs, life, world: { buildings: [{ id: 'h1', type: 'house' }] }, history: [], state: { day: 9 }, decor: JSON.parse(JSON.stringify(decor)) };
+    DEC.stepDecor(S, { day: 9, play: null });
+    assert.deepStrictEqual(S.decor.b.out, [['flowerbed', 6, 0, 0]], 'b の (0,0) は外れる');
+    assert.deepStrictEqual(S.decor.a.out, [['flowerbed', 0, 0, 0], ['flowerbed', 1, 0, 0]], 'a はそのまま');
   });
 
   at('手紙：本文の決まり（長さ・禁止語・URL）・コメントの読み取り・村人どうしの文の型', async () => {

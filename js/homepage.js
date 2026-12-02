@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAll, nav, esc, showError } from './common.js';
 import { icon } from './icons.js';
 import { whoami, api, withDemo } from './mine.js';
-import { DECOR, EARN, gridOf, blockedCell, sizeOf, cleanLayout, takenBy, leftOf, residentsOf, houseLayout, MAILBOX_CELL, PATH_COL, decorOn, decorSoonText, SOON_BADGE, soonBadge } from './decor.js';
+import { DECOR, EARN, gridOf, blockedCell, sizeOf, cleanLayout, takenBy, leftOf, residentsOf, houseLayout, MAILBOX_CELL, PATH_COL, OUT_PLOTS, plotsOf, outAllow, decorOn, decorSoonText, SOON_BADGE, soonBadge } from './decor.js';
 import { makeHomeView, decorIcon } from './decor3d.js';
 import { loadDecor, loadMail, demoDecor, homeOf } from './homedata.js';
 
@@ -28,11 +28,16 @@ async function run() {
   let lay = { out: (mine.out || []).map((e) => e.slice(0, 4)), in: (mine.in || []).map((e) => e.slice(0, 4)) };
   // 同じ家に住むほかの人の飾り（そのマスは使えない）。町と同じく、来た日の順に重ねて決める
   const others = { out: [], in: [] };
+  // 家の外は 4 つの区画（js/decor.js の OUT_PLOTS）を、住む人の順に分ける。自分の区画のマスにだけ置ける（家がない時は見本の家をぜんぶ使える）
+  let myIdx = 0, nRes = 1;
   if (H.real) {
     const res = residentsOf(H.b, D.active, D.life);
+    myIdx = res.findIndex((x) => x.key === v.key); nRes = Math.max(1, res.length);
     const hl = houseLayout(H.b, look, res, { ...all, [v.key]: { ...mine, out: lay.out, in: lay.in } });
     for (const p of ['out', 'in']) { others[p] = hl[p].filter((e) => e[4] !== v.key); lay[p] = hl[p].filter((e) => e[4] === v.key).map((e) => e.slice(0, 4)); }
   }
+  const allow = myIdx < 0 ? new Set() : outAllow(myIdx, nRes), myPlots = myIdx < 0 ? [] : plotsOf(myIdx, nRes);
+  const plotText = myPlots.length === OUT_PLOTS.length ? 'あなたの区画：庭ぜんぶ' : myPlots.length ? 'あなたの区画：' + myPlots.map((k) => OUT_PLOTS[k].name).join('／') : '庭に置ける区画がありません';
   const mail = await loadMail();
   const flag = (mail.letters || []).some((L) => L.to === v.key && L.day === D.state.day);
   let tab = new URLSearchParams(location.search).get('tab') === 'in' ? 'in' : 'out', pick = null, sel = null;
@@ -41,7 +46,7 @@ async function run() {
     (H.real ? '' : '<p class="muted hnote">まだ家がありません（テントにいます）。家ができると、ここで並べた飾りが町の家に出ます。今は見本の家で並べられます。</p>') +
     '<div class="htabs" role="tablist"><button type="button" role="tab" data-t="out">家の外</button><button type="button" role="tab" data-t="in">家の中</button></div>' +
     '<div class="hgrid2"><div class="card hviewcard"><div class="hview" id="hview"></div><p class="muted hhint">ドラッグで回して見られます</p></div>' +
-    '<div class="card hplancard"><div class="hplanhead"><b id="hpt"></b><span class="muted" id="hpn"></span></div><div class="hplanwrap"><div class="hhouse" id="hhouse"></div><div class="hplan" id="hplan"></div><div class="hdoor" id="hdoor"></div></div>' +
+    '<div class="card hplancard"><div class="hplanhead"><b id="hpt"></b><span class="muted" id="hpn"></span></div><div class="hplanwrap"><div class="hhouse" id="hhouse"></div><div class="hplan" id="hplan"></div><div class="hdoor" id="hdoor"></div></div><p class="muted hplot" id="hplot"></p>' +
     `<div class="hsel" id="hsel" hidden><span id="hseln"></span><button type="button" class="btn sub" id="hrot">${icon('rotate-cw', { size: 16 })}<span>回す</span></button><button type="button" class="btn sub" id="hdel">${icon('trash-2', { size: 16 })}<span>しまう</span></button></div>` +
     '<h3 class="hh3">持っている飾り</h3><div class="hpal" id="hpal"></div>' +
     `<div class="me-save"><button type="button" class="savebtn" id="hsave">保存</button><span class="muted" id="hmsg" role="status"></span></div></div></div>` +
@@ -62,11 +67,12 @@ async function run() {
     main.querySelector('#hpn').textContent = pick ? `「${DECOR[pick].name}」を置くマスを選んでね` : 'マスを押すと、置いた物を選べます';
     main.querySelector('#hhouse').hidden = tab !== 'out';
     main.querySelector('#hdoor').hidden = tab !== 'in';
+    const hp = main.querySelector('#hplot'); hp.hidden = tab !== 'out'; hp.textContent = plotText;
     plan.style.setProperty('--cols', g.cols); plan.style.setProperty('--rows', g.rows);
     let h = '';
     for (let j = 0; j < g.rows; j++) for (let i = 0; i < g.cols; i++) {
-      const bl = blockedCell(tab, look, i, j);
-      h += `<button type="button" class="hcell${bl ? ' bl-' + bl : ''}" data-i="${i}" data-j="${j}" aria-label="${i + 1} 列 ${j + 1} 段${bl === 'path' ? '（小道）' : bl === 'mailbox' ? '（郵便受け）' : bl === 'door' ? '（扉の前）' : ''}">${bl === 'path' ? '<i>道</i>' : bl === 'door' ? '<i>扉</i>' : ''}</button>`;
+      const bl = blockedCell(tab, look, i, j), pl = tab === 'out' && !bl ? (allow.has(i + ',' + j) ? ' pl-mine' : ' pl-other') : '';
+      h += `<button type="button" class="hcell${bl ? ' bl-' + bl : ''}${pl}" data-i="${i}" data-j="${j}" aria-label="${i + 1} 列 ${j + 1} 段${bl === 'path' ? '（小道）' : bl === 'mailbox' ? '（郵便受け）' : bl === 'door' ? '（扉の前）' : pl === ' pl-other' ? '（ほかの人の区画）' : ''}">${bl === 'path' ? '<i>道</i>' : bl === 'door' ? '<i>扉</i>' : ''}</button>`;
     }
     const ov = (e, cls) => { const [id, i, j, r] = e, [sw, sd] = sizeOf(id, r), wall = DECOR[id].layer === 'wall'; return `<span class="hitem ${cls} ly-${DECOR[id].layer}" style="left:${(i / g.cols) * 100}%;top:${(j / g.rows) * 100}%;width:${(sw / g.cols) * 100}%;height:${((wall ? 0.42 : sd) / g.rows) * 100}%"><img src="${decorIcon(id)}" alt="${esc(DECOR[id].name)}">${wall ? '' : `<b class="hdir" style="transform:rotate(${r * 90}deg)" aria-hidden="true">▼</b>`}</span>`; };
     h += others[tab].map((e) => ov(e, 'other')).join('');
@@ -81,7 +87,7 @@ async function run() {
     if (sel != null) { const e = lay[tab][sel]; main.querySelector('#hseln').textContent = `「${DECOR[e[0]].name}」`; main.querySelector('#hrot').disabled = DECOR[e[0]].layer === 'wall'; }
     view.show(tab, { out: [...others.out, ...lay.out], in: [...others.in, ...lay.in] }, flag);
   }
-  const fits = (list) => cleanLayout(tab, list, look, mine.own, taken()).length === list.length;
+  const fits = (list) => cleanLayout(tab, list, look, mine.own, taken(), tab === 'out' ? allow : null).length === list.length;
   main.querySelector('.htabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; pick = null; sel = null; say(''); draw(); };
   pal.onclick = (e) => { const b = e.target.closest('.hpi'); if (!b || b.disabled) return; pick = pick === b.dataset.id ? null : b.dataset.id; sel = null; say(''); draw(); };
   plan.onclick = (e) => {
@@ -89,7 +95,7 @@ async function run() {
     const i = +c.dataset.i, j = +c.dataset.j;
     if (pick) {
       const next = [...lay[tab], [pick, i, j, 0]];
-      if (!fits(next)) { const nb = [...lay[tab], [pick, i, j, 1]]; if (sizeOf(pick, 0)[0] !== sizeOf(pick, 0)[1] && fits(nb)) { lay[tab] = nb; } else { say(DECOR[pick].layer === 'wall' ? '絵は奥の壁ぎわ（いちばん上の段）にかけられます' : 'そこには置けません（はみ出す・ほかの物と重なる・小道や扉の前）'); return; } }
+      if (!fits(next)) { const nb = [...lay[tab], [pick, i, j, 1]]; if (sizeOf(pick, 0)[0] !== sizeOf(pick, 0)[1] && fits(nb)) { lay[tab] = nb; } else { say(DECOR[pick].layer === 'wall' ? '絵は奥の壁ぎわ（いちばん上の段）にかけられます' : tab === 'out' && !allow.has(i + ',' + j) ? 'そこはほかの人の区画です' : 'そこには置けません（はみ出す・ほかの物と重なる・小道や扉の前）'); return; } }
       else lay[tab] = next;
       sel = lay[tab].length - 1;
       if (!leftOf(mine.own, lay.out, lay.in, pick)) pick = null;

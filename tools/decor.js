@@ -13,6 +13,14 @@ const lookOf = (config, life, world, key) => {
   if (def && def.look && def.look.kind === 'house') return def.look;
   return (config.buildings && config.buildings.house && config.buildings.house.look) || { w: 4, d: 3.4 };
 };
+// 家の外で置いてよいマス（1 軒に 4 人まで。js/decor.js の OUT_PLOTS の区画を、来た日の順に分ける）。家がない人（テント）は null（見本の家で並べられる）
+const allowOf = (S, key, day) => {
+  const L = S.life && S.life[key], b = L && L.home && S.world && (S.world.buildings || []).find((x) => x.id === L.home);
+  if (!b) return null;
+  const res = DC.residentsOf(b, (S.villagers || []).filter((v) => v.joinedDay <= day && !v.staff), S.life); // 町の画面（js/common.js の loadAll の active）と同じ人たち
+  const idx = res.findIndex((v) => v.key === key);
+  return idx < 0 ? new Set() : DC.outAllow(idx, res.length);
+};
 const entry = (decor, k) => (decor[k] = decor[k] || { own: {}, out: [], in: [], got: [], earned: [] });
 
 // 1 つ手に入れる（同じわけ・同じ日には 1 回。持てる数は maxOwn まで）。手に入れた飾りか null
@@ -66,15 +74,15 @@ function stepDecor(S, { day, play }) {
     const E = entry(S.decor, k);
     if (E.at && lay.at && String(lay.at) <= String(E.at)) continue;
     const look = lookOf(S.config, S.life, S.world, k);
-    E.out = DC.cleanLayout('out', lay.out, look, E.own);
+    E.out = DC.cleanLayout('out', lay.out, look, E.own, null, allowOf(S, k, day));
     E.in = DC.cleanLayout('in', lay.in, look, E.own);
     E.at = lay.at || null;
   }
-  // 持っている数より多く置いてある物は外す（あげた時など）
+  // 持っている数より多く置いてある物・自分の区画の外の物（同じ家に人が増えて区画が変わった時など）は外す（あげた時など）
   for (const k of Object.keys(S.decor)) {
     if (!S.life[k]) { delete S.decor[k]; continue; }
     const E = S.decor[k], look = lookOf(S.config, S.life, S.world, k);
-    E.out = DC.cleanLayout('out', E.out, look, E.own);
+    E.out = DC.cleanLayout('out', E.out, look, E.own, null, allowOf(S, k, day));
     E.in = DC.cleanLayout('in', E.in, look, E.own);
   }
 }

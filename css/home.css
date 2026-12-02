@@ -51,6 +51,10 @@
 .hcell.bl-door { background: #d8c08a; cursor: default; }
 .hcell.bl-mailbox, .hcell.bl-anvil { background: rgba(0, 0, 0, .12); cursor: default; }
 .hcell i { font-style: normal; font-size: 11px; color: #6a5638; }
+/* 家の外の区画（1 軒に 4 人。js/decor.js の OUT_PLOTS）：自分の区画は明るく、ほかの人の区画は暗く */
+.hcell.pl-mine { background: rgba(255, 255, 255, .22); }
+.hcell.pl-other { background: rgba(0, 0, 0, .16); cursor: not-allowed; }
+.hplot { margin: 6px 2px 0; white-space: nowrap; }
 .hitem { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; box-sizing: border-box; }
 .hitem img { width: 92%; height: 92%; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .28)); }
 .hdir { position: absolute; right: 3px; bottom: 3px; width: 15px; height: 15px; border-radius: 50%; background: rgba(255, 255, 255, .85); color: var(--accent-ink); font-size: 9px; line-height: 15px; text-align: center; }
