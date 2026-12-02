@@ -3525,5 +3525,24 @@
   "display": "ryu_u_u_u_a",
   "via": "dm",
   "joinedAt": "00:07"
+ },
+ {
+  "key": "05aeceb012",
+  "igId": "e5883689f175c680",
+  "name": "gomisuke_3010",
+  "userHash": "080668b74a177c10",
+  "skin": 74,
+  "joined": "2026-12-02",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "06-04",
+  "profile": {
+   "food": "魚"
+  },
+  "skinBody": "male",
+  "hidden": false,
+  "display": "gomisuke_3010",
+  "via": "dm",
+  "joinedAt": "00:31"
  }
 ]
