@@ -3975,5 +3975,23 @@
   "display": "yuki7_kitty",
   "via": "dm",
   "joinedAt": "06:55"
+ },
+ {
+  "key": "0ab1422551",
+  "igId": "5394dd1b33126827",
+  "name": "suratti.ch",
+  "userHash": "5116d172159fb82f",
+  "skin": 5,
+  "joined": "2026-12-04",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "07-03",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "suratti.ch",
+  "via": "dm",
+  "joinedAt": "07:23"
  }
 ]
