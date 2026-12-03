@@ -3754,5 +3754,24 @@
   "display": "pikara_0223",
   "via": "dm",
   "joinedAt": "20:28"
+ },
+ {
+  "key": "8e59ae842e",
+  "igId": "ebf578ddf91f000d",
+  "name": "hiroki20503",
+  "userHash": "c2712a2c6bd81d3e",
+  "skin": 112,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "profile": {
+   "food": "あ"
+  },
+  "birthday": "05-03",
+  "hidden": false,
+  "display": "hiroki20503",
+  "via": "dm",
+  "profileAt": "2026-12-03T11:43:06.082Z",
+  "joinedAt": "20:43"
  }
 ]
