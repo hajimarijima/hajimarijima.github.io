@@ -7487,5 +7487,921 @@
   "who": [
    "855e921338"
   ]
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "find",
+  "text": "ys.u_23が金鉱石を見つけた。",
+  "who": [
+   "81f3648e60"
+  ],
+  "item": "gold",
+  "rock": "r11_9"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "fish",
+  "text": "motineko_110が 24cm のブルーギルを釣った！ 島の新記録",
+  "who": [
+   "c7214b1e49"
+  ],
+  "item": "fish_bluegill",
+  "cm": 24
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "first",
+  "text": "はじめて木の剣を作った。見張りが素手で戦わなくてよくなった。",
+  "item": "wood_sword"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "tatsuomi06080608・kbokn0219・dinosaur101007・peco_1019は同じ家で暮らす家族になった。",
+  "who": [
+   "aa20ae47bb",
+   "23aa0db579",
+   "e59b5baeec",
+   "dc36f7f32b"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "_mayu1030・kasu._.1111・naoto68483・yecha737は同じ家で暮らす家族になった。",
+  "who": [
+   "6764b0cb0a",
+   "90b16eb3df",
+   "677d1a8768",
+   "ac1879066f"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "jgpdbj.331・ayano.ay.0907・chunchun_diary_01・seiryu.0322は同じ家で暮らす家族になった。",
+  "who": [
+   "54ca827060",
+   "7657063664",
+   "fecbebe3e7",
+   "b88fde425a"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "toa.1029・hamduck.gwa98・zhentian852・chocolatecookie1212は同じ家で暮らす家族になった。",
+  "who": [
+   "cef1e22a99",
+   "4e90987092",
+   "65d68ad0b1",
+   "fcea4cfde3"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "miiiiiiii_____m5・hayaton863・arukkkkkkkkeeeee・yuto_0104_saikoは同じ家で暮らす家族になった。",
+  "who": [
+   "234056791e",
+   "e590bc4458",
+   "2f10679a2e",
+   "478e2b16e6"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "kou6.15・rino._.15・nanasi774_ou・ru1.0612は同じ家で暮らす家族になった。",
+  "who": [
+   "0eac15b2ec",
+   "f513f79825",
+   "dbbcd225b8",
+   "f4d33a7e3d"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "toa.1029とarukkkkkkkkeeeeeがライバルになった。",
+  "who": [
+   "cef1e22a99",
+   "2f10679a2e"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "hayaton863とnanasi774_ouがライバルになった。",
+  "who": [
+   "e590bc4458",
+   "dbbcd225b8"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "arukkkkkkkkeeeeeとyuh_7nがライバルになった。",
+  "who": [
+   "2f10679a2e",
+   "55b76b2c6c"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "____mai.iとkou_8024がライバルになった。",
+  "who": [
+   "661c3a683a",
+   "6dcb263a7d"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "atsuto0628とgorigorira43がライバルになった。",
+  "who": [
+   "3481070c61",
+   "cecf6f573b"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "atsuto0628とhama92973がライバルになった。",
+  "who": [
+   "3481070c61",
+   "362ccf06f2"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "manami._.1013とmya68167がライバルになった。",
+  "who": [
+   "46e1af4ce1",
+   "7b76ff0df6"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "kokoro032313とhiyori.0831がライバルになった。",
+  "who": [
+   "a4c16377ef",
+   "71265ea329"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "social",
+  "text": "kokoro032313とtaigaaa.yがライバルになった。",
+  "who": [
+   "a4c16377ef",
+   "60bdaed6c9"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "visit",
+  "text": "_mayu1030がdinosaur101007の家へ、atsuto0628がharuto121172の家へ、kanac595が09lik.eの家へ遊びに行った。",
+  "who": [
+   "6764b0cb0a",
+   "e59b5baeec",
+   "3481070c61",
+   "bae359feea",
+   "486848d5b1",
+   "1272bce6bb"
+  ],
+  "small": true
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "find",
+  "text": "yuto_0104_saikoさんが激レアの虹色の貝を見つけた！",
+  "who": [
+   "478e2b16e6"
+  ],
+  "item": "rainbow_shell",
+  "rarity": "legend"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "find",
+  "text": "shanzhongchuhaiさんが激レアの黄金の魚を見つけた！",
+  "who": [
+   "6010c71aa8"
+  ],
+  "item": "golden_fish",
+  "rarity": "legend"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "chest",
+  "text": "jh1r_hさんがアジ 3 個を島のチェストに入れた。",
+  "who": [
+   "7347aaf035"
+  ],
+  "items": [
+   [
+    "fish_aji",
+    3
+   ]
+  ]
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "museum",
+  "text": "maruatsu4さんがサバを博物館に寄贈した。",
+  "who": [
+   "b64c83948c"
+  ],
+  "item": "fish_saba",
+  "room": "fish"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kbokn0219が「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "23aa0db579"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "peco_1019が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 10 匹）。",
+  "who": [
+   "dc36f7f32b"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "_mayu1030が「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 11 匹）。",
+  "who": [
+   "6764b0cb0a"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "jgpdbj.331が「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 10 匹）。",
+  "who": [
+   "54ca827060"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "chunchun_diary_01が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 54 匹）。",
+  "who": [
+   "fecbebe3e7"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "yuto_0104_saikoが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "478e2b16e6"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kanac595が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 56 匹）。",
+  "who": [
+   "486848d5b1"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kanac595が「アジ釣り」の銅バッジをもらった（釣ったアジの数 11 匹）。",
+  "who": [
+   "486848d5b1"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kanac595が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 13 匹）。",
+  "who": [
+   "486848d5b1"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "ohima_nahitoが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 56 匹）。",
+  "who": [
+   "28ba1558ca"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "motineko_110が「ブルーギル釣り」の銅バッジをもらった（釣ったブルーギルの数 10 匹）。",
+  "who": [
+   "c7214b1e49"
+  ],
+  "badge": "fish_bluegill",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "03maru_ko25が「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 11 匹）。",
+  "who": [
+   "4de536ed16"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "hiro.10isiiが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "16a9a9ff37"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "hiro.10isiiが「メバル釣り」の銅バッジをもらった（釣ったメバルの数 12 匹）。",
+  "who": [
+   "16a9a9ff37"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "atsuto0628が「フナ釣り」の銅バッジをもらった（釣ったフナの数 11 匹）。",
+  "who": [
+   "3481070c61"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "haruto121172が「サバ釣り」の銅バッジをもらった（釣ったサバの数 11 匹）。",
+  "who": [
+   "bae359feea"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "haruto121172が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 12 匹）。",
+  "who": [
+   "bae359feea"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kokoro032313が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 16 匹）。",
+  "who": [
+   "a4c16377ef"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "shanbenjiangsheng8が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "52330dc5a0"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "aka_carrot14が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "1b01fbeb3c"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "fukuoka259が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 53 匹）。",
+  "who": [
+   "649787876a"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "fukuoka259が「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "649787876a"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "fukuoka259が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 12 匹）。",
+  "who": [
+   "649787876a"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "shouma2631が「フナ釣り」の銅バッジをもらった（釣ったフナの数 11 匹）。",
+  "who": [
+   "a018829529"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "pur1n1126が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 11 匹）。",
+  "who": [
+   "90f5cb3ce1"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "reyre_y415が「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "3cb1e3c794"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "kuromame23549547566が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "74952709b6"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "7182somaが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "4a4c7981c3"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "mugitar099が「アジ釣り」の銅バッジをもらった（釣ったアジの数 11 匹）。",
+  "who": [
+   "a543a9dbdb"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "rinta_0905_が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "98bbbbbff8"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "rei324422が「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "f7f2e6f8f4"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "rei324422が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 11 匹）。",
+  "who": [
+   "f7f2e6f8f4"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "raymon35473が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "53975e3235"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "ma_sa04180が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 15 匹）。",
+  "who": [
+   "ebac983df8"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "yuyu625625が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 10 匹）。",
+  "who": [
+   "ad73750212"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "riku_sb0207が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 16 匹）。",
+  "who": [
+   "a353e8d8dd"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "sayaka94233が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 18 匹）。",
+  "who": [
+   "97ca93381f"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "aotokunが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a7a5730768"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "entp_neneが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "7558632341"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "mnt2712g0105が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "cb5307f3ee"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "masiro2420が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "147ad2a639"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "jh1r_hが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "7347aaf035"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "jinchi20141014が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "5844ff8a5f"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "tak_58etoが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b5d05cb23d"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "daikingu118が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "d1c615fd80"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "ryuubaaaaが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "f4d98f9a85"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "pikara_0223が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "70f6888b82"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "hiroki20503が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "8e59ae842e"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "yg_5567が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "011ceeaf6c"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "nari_11777が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "93af565904"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "knltaiyo10が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a19e26f9f2"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "rito_spiker_10が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "2a4488596f"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "ko0yoが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "e19cc3b05a"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "masa95737が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "3c18922c34"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "atsutokonnoが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "35663d0d60"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "f.j_0722が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "1ccc5f390c"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "badge",
+  "text": "fusan0925が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "855e921338"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "title",
+  "text": "motineko_110 に称号『大物ハンター』がおくられた。",
+  "who": [
+   "c7214b1e49"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-04",
+  "type": "title",
+  "text": "kbokn0219 に称号『人気者』がおくられた。",
+  "who": [
+   "23aa0db579"
+  ],
+  "title": "popular"
  }
 ]

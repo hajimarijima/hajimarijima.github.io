@@ -118,7 +118,8 @@
   "hidden": false,
   "display": "kbokn0219",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "popular"
   ]
  },
  {
@@ -1172,7 +1173,8 @@
   "oreMode": "keep",
   "profileAt": "2026-11-29T02:09:50.619Z",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "big_catch"
   ]
  },
  {
@@ -2743,7 +2745,11 @@
   "hidden": false,
   "display": "7182soma",
   "via": "dm",
-  "joinedAt": "17:06"
+  "joinedAt": "17:06",
+  "oreAt": "2026-12-03T12:04:55.359Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-03T12:04:55.359Z",
+  "mbti": "ENFP"
  },
  {
   "key": "c46dd8f9bd",
@@ -3289,9 +3295,7 @@
   "display": "fukuasahi",
   "via": "dm",
   "joinedAt": "21:45",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "82f082928c",
