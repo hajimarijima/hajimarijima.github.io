@@ -3736,5 +3736,23 @@
   "display": "ryuubaaaa",
   "via": "dm",
   "joinedAt": "20:26"
+ },
+ {
+  "key": "70f6888b82",
+  "igId": "1b95d9c41ca83105",
+  "name": "pikara_0223",
+  "userHash": "1d2d576f27bd86ed",
+  "skin": 185,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "02-23",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "pikara_0223",
+  "via": "dm",
+  "joinedAt": "20:28"
  }
 ]
