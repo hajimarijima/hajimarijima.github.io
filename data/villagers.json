@@ -3809,5 +3809,23 @@
   "display": "nari_11777",
   "via": "dm",
   "joinedAt": "21:24"
+ },
+ {
+  "key": "a19e26f9f2",
+  "igId": "badb555c13d5672d",
+  "name": "knltaiyo10",
+  "userHash": "d4994e57c7e0a99e",
+  "skin": 159,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "09-20",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "knltaiyo10",
+  "via": "dm",
+  "joinedAt": "21:56"
  }
 ]
