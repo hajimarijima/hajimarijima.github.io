@@ -3682,5 +3682,23 @@
   "display": "jinchi20141014",
   "via": "dm",
   "joinedAt": "08:39"
+ },
+ {
+  "key": "b5d05cb23d",
+  "igId": "ac29ccbdc59a0ada",
+  "name": "tak_58eto",
+  "userHash": "0c4fd6173230f919",
+  "skin": 24,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "04-01",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "tak_58eto",
+  "via": "dm",
+  "joinedAt": "18:08"
  }
 ]
