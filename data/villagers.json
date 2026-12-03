@@ -4012,5 +4012,23 @@
   "via": "dm",
   "profileAt": "2026-12-03T22:32:26.697Z",
   "joinedAt": "07:32"
+ },
+ {
+  "key": "c5d230afc7",
+  "igId": "a940a494e6ad7d6f",
+  "name": "n.kyogo0119",
+  "userHash": "4f5c4fdc80aa3450",
+  "skin": 70,
+  "joined": "2026-12-04",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "01-19",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "n.kyogo0119",
+  "via": "dm",
+  "joinedAt": "07:39"
  }
 ]
