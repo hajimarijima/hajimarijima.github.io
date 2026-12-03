@@ -144,7 +144,7 @@ module.exports = function museumTests({ t, at, ROOT }) {
     const W = await imp('tools/webhook/worker.mjs');
     W._resetSiteConfig(); W._resetSiteFiles();
     const store = new Map(); let puts = 0;
-    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { if (!String(k).startsWith('sus:')) puts++; store.set(k, v); } /* sus:（チート疑いの記録。寄贈できない物を送った時）は寄贈の書き込みに数えない */, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     let stateJ = { day: 5, museum: { open: 0, need: 150, have: 114 } }, museumJ = { items: {} };
     const lifeJ = { bob: { inv: [{ item: 'fish_aji', n: 2 }, { item: 'fish_same', n: 1 }, { item: 'iron', n: 1 }, { item: 'gold', n: 1 }, { item: 'pearl', n: 1 }, { item: 'log', n: 5 }], slots: 9 } };
     const realFetch = globalThis.fetch;
@@ -227,7 +227,7 @@ module.exports = function museumTests({ t, at, ROOT }) {
     const wd = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8');
     assert.ok(wd.includes('data/museum.json'), '毎日の更新で museum.json もコミットする');
     const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'museum.json'), 'utf8'));
-    assert.deepStrictEqual(j.items, {}, 'はじめは空');
+    assert.ok(j.items && typeof j.items === 'object' && !Array.isArray(j.items), '展示は { 品: {by,...} } の形（本番では寄贈が入るので空とは限らない）');
   });
 
   t('博物館：sim.js を写しのデータで流す（人数が届いた朝に建ち、次の朝に寄贈が並ぶ）', () => {

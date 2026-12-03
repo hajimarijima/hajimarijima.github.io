@@ -356,7 +356,8 @@ t('sim の関係・会話・誕生日（同じ種なら同じ結果、年は持�
   for (const tk of soc.talks) { const s = perDay[tk.day] || (perDay[tk.day] = new Set()); assert.ok(!s.has(tk.a) && !s.has(tk.b)); s.add(tk.a); s.add(tk.b); }
   assert.ok(a.hist.some((h) => h.type === 'social'));
   for (const v of a.vs) if (v.birthday) assert.ok(/^\d{2}-\d{2}$/.test(v.birthday), '月日だけ');
-  for (const h of a.hist.filter((x) => x.type === 'birthday')) { const v = a.vs.find((x) => x.key === h.who[0]); assert.strictEqual(v.birthday, h.date.slice(5)); }
+  // 見本では、名前から決めた誕生日（autoBirthday）のあとにプロフィールで誕生日が変わることがある（profileDay）。変わる前の誕生日会は、今の誕生日とは比べない（始める日しだいで落ちていた）
+  for (const h of a.hist.filter((x) => x.type === 'birthday')) { const v = a.vs.find((x) => x.key === h.who[0]); if (v.profileDay != null && v.profileDay > h.day) continue; assert.strictEqual(v.birthday, h.date.slice(5)); }
 });
 
 const PF = require('../js/profile-fields.js');
@@ -2022,6 +2023,18 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       assert.deepStrictEqual(hutsW.filter((b) => Math.abs(ST0.sv(b).v - 38.5) < 0.1).sort((a, b) => ST0.sv(b).s - ST0.sv(a).s).map(noOf), [22, 23, 24, 25], '右下の列の裏は 22〜25 号');
       { const lifeW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'life.json'), 'utf8')), perW = {}; for (const k in lifeW) if (lifeW[k].home) perW[lifeW[k].home] = (perW[lifeW[k].home] || 0) + 1;
         assert.strictEqual(perW.hut_21, 4, '13 号（もとの 21 号）の住人はそのまま'); for (const h of Object.keys(perW)) assert.ok(hutsW.some((b) => b.id === h), '住人の家がある ' + h); }
+      // 家でない建物から道への道は、縦・横だけ（斜めなし）。小屋の下を通らない。道につながる
+      const homeRoadIdsT = (x) => RD.some((s) => s.kind === 'home' && s.id === x.id);
+      const onMainT = (x) => { const i = ISX.islandAt(w0, x.x, x.z, 0); return i && i.id === 'main'; };
+      for (const b of w0.buildings.filter((x) => x.type !== 'hut' && x.type !== 'plaza' && !/^coast/.test(String(x.plot)) && onMainT(x) && !homeRoadIdsT(x))) {
+        const segs = TPm.streetLink(b, RD, ST0);
+        for (const [p, q] of segs) {
+          const a = ST0.sv(p), c = ST0.sv(q);
+          assert.ok(Math.abs(a.s - c.s) < 0.05 || Math.abs(a.v - c.v) < 0.05, '建物からの道は縦か横 ' + b.id);
+          for (let k = 1; k < 10; k++) { const m = { x: p.x + (q.x - p.x) * k / 10, z: p.z + (q.z - p.z) * k / 10 }; for (const h of w0.buildings.filter((x) => x.type === 'hut')) { const r = ST0.sv(h), t = ST0.sv(m); assert.ok(Math.abs(r.s - t.s) > 2.9 || Math.abs(r.v - t.v) > 2.9, `建物からの道が小屋の下を通らない ${b.id} ${h.id}`); } }
+        }
+        if (segs.length) { const e = segs[segs.length - 1][1]; assert.ok(RD.filter((s) => s.kind !== 'home').some((s) => segD(e, s) < 0.2), '建物からの道は道につながる ' + b.id); }
+      }
       const outer = w0.buildings.filter((b) => b.type === 'hut' && Math.abs(ST0.sv(b).v - 38.5) < 0.1);
       assert.ok(outer.length >= 4 && outer.every((b) => +b.id.split('_')[1] >= 22), '右下の列の裏に小屋 22 号〜');
       for (const b of outer) { const h = RD.find((s) => s.kind === 'home' && s.id === b.id); assert.ok(h && Math.abs(ST0.sv({ x: h.x1, z: h.z1 }).v - 33.25) < 0.1, b.id + ' は間の小道から'); assert.ok(Math.abs(Math.cos(b.rot - outer[0].rot)) > 0.99, b.id + ' は小道の方を向く'); }

@@ -287,6 +287,28 @@ function streetRoads(world, config, ST, foot) {
   }
   return out;
 }
+// 通りの町で、家でない建物（博物館・作業台・柵など）から、いちばん近い決まった道までの道。通りと同じ縦・横の向きだけ（斜めにしない）。
+//   HR：homeRoads の答え。[[p, q], …]（x, z の点の組。1 本か、角で曲がる 2 本）
+export function streetLink(b, HR, ST) {
+  const o = ST.sv(b);
+  let best = null;
+  for (const r of HR) {
+    if (r.kind === 'home') continue;
+    const a = ST.sv({ x: r.x1, z: r.z1 }), c = ST.sv({ x: r.x2, z: r.z2 });
+    const horiz = Math.abs(a.v - c.v) < 0.05, vert = Math.abs(a.s - c.s) < 0.05;
+    if (!horiz && !vert) continue;
+    const sMin = Math.min(a.s, c.s), sMax = Math.max(a.s, c.s), vMin = Math.min(a.v, c.v), vMax = Math.max(a.v, c.v);
+    // 道の上のいちばん近い点（縦・横に曲がって行く長さ ＝ s と v の差の和 で比べる）
+    const ts = Math.max(sMin, Math.min(sMax, o.s)), tv = Math.max(vMin, Math.min(vMax, o.v));
+    const d = Math.abs(o.s - ts) + Math.abs(o.v - tv);
+    if (!best || d < best.d - 1e-6) best = { d, s: ts, v: tv };
+  }
+  if (!best || best.d < 0.5) return [];
+  const B = ST.at(o.s, o.v), E = ST.at(best.s, best.v);
+  if (Math.abs(o.s - best.s) < 0.05 || Math.abs(o.v - best.v) < 0.05) return [[B, E]];
+  const K = ST.at(o.s, best.v); // 角：建物から v の向きに出て、s の向きに道へ
+  return [[B, K], [K, E]];
+}
 // 通りの町で、道の上か（木・岩・畑を置かない。pad はまわりの余白）
 export function onStreet(world, config, x, z, pad = 0) {
   const ST = streetOf(world, config);
