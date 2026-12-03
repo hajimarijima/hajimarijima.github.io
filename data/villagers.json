@@ -3827,5 +3827,23 @@
   "display": "knltaiyo10",
   "via": "dm",
   "joinedAt": "21:56"
+ },
+ {
+  "key": "2a4488596f",
+  "igId": "6832ef21f8af09a5",
+  "name": "rito_spiker_10",
+  "userHash": "254506646f0187a3",
+  "skin": 37,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "11-25",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "rito_spiker_10",
+  "via": "dm",
+  "joinedAt": "22:28"
  }
 ]
