@@ -1963,7 +1963,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     });
     assert.ok(bySeq.slice(0, 8).some((s) => s.v < 0) && bySeq.slice(0, 8).some((s) => s.v > 0), '大通りの両側に並ぶ');
     // 今の小屋：「小屋 N号」（建物の並びの順）が、番号の場所の順に並ぶ
-    const huts = w.buildings.filter((b) => b.type === 'hut');
+    const huts = w.buildings.filter((b) => b.type === 'hut' && !(w.plots[b.plot] || {}).island); // 橋の向こうの島の小屋は番号の場所に入れない
     assert.ok(huts.length >= 5, '小屋 ' + huts.length);
     huts.forEach((b, i) => {
       const s = seqOf[b.plot];
@@ -1975,8 +1975,8 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     const rest0 = bySeq.length - huts.length;
     assert.ok(rest0 >= 0, '番号の場所より小屋が多くない');
     const cut = rest0 >= 4 ? 0 : 4 - rest0;
-    const wA = cut ? { ...w, buildings: w.buildings.filter((b) => !(b.type === 'hut' && seqOf[b.plot].seq > huts.length - cut)) } : w;
-    const last = Math.max(...wA.buildings.filter((b) => b.type === 'hut').map((b) => seqOf[b.plot].seq));
+    const wA = cut ? { ...w, buildings: w.buildings.filter((b) => !(huts.includes(b) && seqOf[b.plot].seq > huts.length - cut)) } : w;
+    const last = Math.max(...wA.buildings.filter((b) => huts.includes(b)).map((b) => seqOf[b.plot].seq));
     const rest = rest0 + cut;
     const more = addHuts(wA, rest);
     assert.ok(more.length === rest, '次の小屋の場所がある');
@@ -2070,7 +2070,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     assert.ok(added.some((b) => b.type === 'hut'), '小屋が建った');
     for (const b of added) {
       const z = TPm.zoneOf(cfg, b.type);
-      if (z === 'home' || z === 'work') assert.ok(String(b.plot).startsWith(z + ':'), `${b.id} は${z}の区の場所 ${b.plot}`);
+      if (z === 'home' || z === 'work') assert.ok(String(b.plot).startsWith(z + ':') || (z === 'home' && (w.plots[b.plot] || {}).island), `${b.id} は${z}の区の場所 ${b.plot}`); // 区がうまったら橋の向こうの島の区画
       assert.ok(Math.hypot(b.x - pl.x, b.z - pl.z) > pl.r + 4, '広場に建たない ' + b.id);
     }
     for (const q of [pl, hall]) {

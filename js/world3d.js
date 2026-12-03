@@ -490,5 +490,42 @@ export function makeRoads(buildings, plots, config, { skip = () => false } = {})
   g.userData.spokes = spokes;
   return g;
 }
+// 橋の向こうの島（開いた島）の道：島のまん中の小さな丸い広場から、橋のたもとへ 1 本と、各建物の扉へ 1 本ずつ。
+//   onIsl(b)：その建物がどの島か（id）。建物の下・海の上はとばす（1 ずつに切って確かめる）
+export function islandRoads(world, config, onIsl) {
+  const g = new THREE.Group();
+  const isls = (world.islands || []).filter((i) => i.id !== 'main' && i.open);
+  const blocks = world.buildings.map((b) => ({ x: b.x, z: b.z, r: footprint(b, config) * 0.85 }));
+  // 岩・木の下にも道を通さない（岩に道がささって見えないように）
+  for (const r of world.rocks || []) if (!r.gone && r.hp !== 0) blocks.push({ x: r.x, z: r.z, r: 1.3 });
+  for (const t of world.trees || []) if (!t.gone) blocks.push({ x: t.x, z: t.z, r: 0.9 });
+  const lay = (a, b, w) => {
+    const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L));
+    for (let k = 0; k < n; k++) {
+      const p = { x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n }, q = { x: a.x + (b.x - a.x) * (k + 1) / n, z: a.z + (b.z - a.z) * (k + 1) / n };
+      const cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2;
+      if (seaAt(cx, cz) || blocks.some((o) => o.r > 0 && Math.hypot(cx - o.x, cz - o.z) < o.r)) continue;
+      const m = new THREE.Mesh(segGeo, roadMat);
+      m.scale.set(w, 1, Math.hypot(q.x - p.x, q.z - p.z) + w * 0.5); m.position.set(cx, 0.03, cz); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      m.receiveShadow = true; g.add(m);
+    }
+  };
+  for (const isl of isls) {
+    const homes = world.buildings.filter((b) => onIsl(b) === isl.id);
+    if (!homes.length) continue;
+    const c = { x: isl.x, z: isl.z };
+    const sq = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.05, 20), roadMat); sq.position.set(c.x, 0.03, c.z); sq.receiveShadow = true; g.add(sq);
+    for (const br of world.bridges || []) {
+      if (!br.built) continue;
+      if (br.to === isl.id) lay(br.b, c, 1.6);
+      else if (br.from === isl.id) lay(br.a, c, 1.6);
+    }
+    for (const b of homes) {
+      const fr = footprint(b, config); // 足もとの地面は makeRoads が作る
+      lay({ x: b.x + Math.sin(b.rot || 0) * (fr - 0.6), z: b.z + Math.cos(b.rot || 0) * (fr - 0.6) }, c, 1.1);
+    }
+  }
+  return g;
+}
 // 道の上の点（村人が道を通って歩くため）：輪の道の半径
 export const roadRadius = (b) => { const i = ringOf(b); return i < 0 ? null : RINGS[i] - ROAD_IN; };

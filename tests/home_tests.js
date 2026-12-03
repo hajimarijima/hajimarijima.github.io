@@ -335,4 +335,23 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
     assert.ok(cfg.decor && cfg.decor.enabled === false, '家の飾りは休み（1 軒 4〜8 人になったため）');
   });
+
+  t('小屋の自動追加：はじまり島がうまったら、橋のかかった島の区画へ（先に開いた島から・橋のたもとに近い順・開いていない島には建てない）', () => {
+    const IL = require(path.join(ROOT, 'tools', 'island_layout.js'));
+    const world = {
+      islands: [{ id: 'main', x: 0, z: 0, r: 55 }, { id: 'north', x: 0, z: -100, r: 32, open: 4 }, { id: 'iwa', x: 100, z: 0, r: 30, open: 8 }, { id: 'kame', x: -100, z: 0, r: 30, open: 0 }],
+      bridges: [{ id: 'north', to: 'north', a: { x: 0, z: -55 }, b: { x: 0, z: -72 }, built: 3 }, { id: 'iwa', to: 'iwa', a: { x: 55, z: 0 }, b: { x: 72, z: 0 }, built: 8 }],
+      plots: [{ x: 10, z: 10 }, { x: -12, z: -110, island: 'north' }, { x: 12, z: -90, island: 'north' }, { x: 85, z: 10, island: 'iwa' }, { x: -80, z: 0, island: 'kame' }, { x: 0, z: -86, island: 'north' }],
+      buildings: [],
+    };
+    const p1 = IL.islandHutPlot(world, new Set());
+    assert.strictEqual(p1.plot, 2, '北の島の、橋のたもとに近い区画から');
+    world.buildings.push({ x: p1.x, z: p1.z, plot: 2 });
+    assert.strictEqual(IL.islandHutPlot(world, new Set([2])).plot, 1);
+    world.buildings.push({ x: -12, z: -110, plot: 1 }); // (0, -86) は橋から島のまん中への道の上なので空けたまま
+    assert.strictEqual(IL.islandHutPlot(world, new Set([1, 2])).plot, 3, '北の島がうまったら次に開いた島');
+    assert.strictEqual(IL.islandHutPlot(world, new Set([1, 2, 3])), null, '開いていない島には建てない');
+    const sim = fs.readFileSync(path.join(ROOT, 'tools', 'sim.js'), 'utf8');
+    assert.ok(/islandHutPlot\(world, used/.test(sim), 'sim の autoHut が使う');
+  });
 };

@@ -10,7 +10,7 @@ import { kitLook } from './workshop.js'; // 持ち物で作った防具（かん
 const setTool = (ch, k) => { if (ch.userData.parts) setTool0(ch, k); };
 const setCarry = (ch, k) => { if (ch.userData.parts) setCarry0(ch, k); };
 const setShield = (ch, on) => { if (ch.userData.parts) setShield0(ch, on); };
-import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, setTownCenter, footprint } from './world3d.js';
+import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, islandRoads, setTownCenter, footprint } from './world3d.js';
 import { makeField, makePond, animatePond, makeBobber, makeAnimal, animateAnimal, animalPos, makeShark, animateShark } from './farm3d.js';
 import { bodyQuad, bodyOf, insidePen, clearOfPen, penSlot, outsidePen, penFencePoints, fleeHeading, fwd, faceOf, angDiff, toLocal, toWorld, quadsOverlap, quadDepth, sharkPos } from './animalmove.js'; // 動物が逃げる・柵の中・海のサメ
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
@@ -82,7 +82,13 @@ function routeAround(a, b, obs) {
   const hops = [];
   for (let k = ib; prev.get(k); k = prev.get(k).at) hops.unshift(prev.get(k));
   const out = []; let s = a;
-  for (const { br, at } of hops) { const [p, q] = (br.from || MAIN) === at ? [br.a, br.b] : [br.b, br.a]; out.push(...routeAround0(s, p, obs), { x: q.x, z: q.z }); s = q; }
+  // 橋の上は進む向きの片側（行きと帰りですれちがえるように、まん中から 0.6 ずらす）
+  for (const { br, at } of hops) {
+    const [p0, q0] = (br.from || MAIN) === at ? [br.a, br.b] : [br.b, br.a];
+    const L = Math.hypot(q0.x - p0.x, q0.z - p0.z) || 1, ox = -(q0.z - p0.z) / L * 0.6, oz = (q0.x - p0.x) / L * 0.6;
+    const p = { x: p0.x + ox, z: p0.z + oz }, q = { x: q0.x + ox, z: q0.z + oz };
+    out.push(...routeAround0(s, p, obs), q); s = q;
+  }
   return [...out, ...routeAround0(s, b, obs)];
 }
 
@@ -561,7 +567,8 @@ async function main() {
   // 道と家の前の小道
   // 番号順の住む区の家は、前の区画の輪の道を作らない（広場を囲む道は上の homeRoads）
   //   通りの町は、どの建物も前の町の輪の道・広場からの道を作らない（拠点のまわりに切れた土の輪が残るため。いちばん近い通りへの道は上で引く）
-  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || !!STREET }));
+  scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || !!STREET || !onMain(b) }));
+  if (ISLANDS) scene.add(islandRoads(world, config, (b) => (islandAt(world, b.x, b.z, -3) || { id: MAIN }).id)); // 橋の向こうの島の道（橋のたもと・家の扉から島のまん中へ）
   addHomeDecor(scene, HD, { merge: true });
   // 建てている物・作っている橋（押すと「あと何個いるか」の札。userData.project に projectList の id）
   const projPicks = [];
@@ -2133,6 +2140,15 @@ async function main() {
       if (o.owner === p.v.key) continue;
       const dx = p.pos.x - o.x, dz = p.pos.z - o.z, d = Math.hypot(dx, dz) || 0.01, need = o.r + bodyR(yaw, -dx, -dz) + 0.02;
       if (d < need) { p.pos.x += (dx / d) * (need - d); p.pos.z += (dz / d) * (need - d); }
+    }
+    // 橋の上では、よけても手すりの内側から出ない（手すりにめり込まない・海へ落ちない）
+    for (const br of ROUTE.bridges) {
+      const vx = br.b.x - br.a.x, vz = br.b.z - br.a.z, L2 = vx * vx + vz * vz || 1;
+      const u = ((p.pos.x - br.a.x) * vx + (p.pos.z - br.a.z) * vz) / L2;
+      const L = Math.sqrt(L2), cut = 2.2 / L; // 両はしの陸の上（岸から 2.5 入った所まで）はよけてよい
+      if (u < cut || u > 1 - cut) continue;
+      const nx = -vz / L, nz = vx / L, off = (p.pos.x - br.a.x) * nx + (p.pos.z - br.a.z) * nz, lim = (br.w || 3) / 2 - 0.55;
+      if (Math.abs(off) > lim && Math.abs(off) < lim + 1.2) { const c = Math.sign(off) * lim - off; p.pos.x += nx * c; p.pos.z += nz * c; }
     }
   }
   // 村人カードのエモート：ボタンの字・姿勢（js/character.js）・持つ道具・phase の渡し方（once：0..1 の 1 回分を 2.2 秒で／sec：始めてからの秒）

@@ -1751,9 +1751,12 @@ function stepDay(S) {
         // 町割り（config.townPlan）があれば、住む区の輪（広場を囲む。内側の輪から）。輪がうまったら前の区画（広場・区にかからない所）
         const zs = zoneSite('hut', null);
         //   通りの町（住む区の layout: 'street'）は、通りの場所がうまったら前の区画には建てない（ばらばらに建てない。小屋の拡張を待つ）
-        const plot = zs ? { x: zs.x, z: zs.z, plot: zs.plot, rot: zs.rot }
+        let plot = zs ? { x: zs.x, z: zs.z, plot: zs.plot, rot: zs.rot }
           : TPON && TP.streetOf(world, config) ? null
           : world.plots.map((p, i) => ({ ...p, plot: i })).filter((p) => !used.has(p.plot) && !p.island && Math.hypot(p.x - C0.x, p.z - C0.z) <= (AH.maxR || 30) && world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= (AH.gap || 7.6)) && !TP.inPlanArea(world, config, p.x, p.z)).sort((a, b) => near(a) - near(b))[0];
+        // はじまり島がうまったら、橋のかかった島（北の島など）の区画へ。橋のたもとに近い区画から（となりの小屋から 7.6 以上あける）
+        const isl = !plot && ISL && require('./island_layout').islandHutPlot(world, used, AH.gap || 7.6);
+        if (isl) plot = isl;
         if (!plot) break;
         for (const r of RES) if (cost[r]) spend(r, cost[r]);
         const id = 'hut_' + world.buildings.length;

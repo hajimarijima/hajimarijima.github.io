@@ -261,4 +261,25 @@ function extendMainPlots(world) {
   return world;
 }
 
-module.exports = { buildIslandWorld, basePlots, extendMainPlots, populateIsland, seaIslands, seaBridges, SEA_ISLES, MAIN, NORTH, FARLAND };
+// 小屋の自動追加（sim.js の autoHut）で、はじまり島がうまった時に使う区画：橋のかかった（open の）島の、まだ使っていない区画。
+//   先に開いた島から、橋のたもと（向こう岸）に近い順。となりの建物から gap 以上あける。扉は島のまん中を向く。なければ null
+function islandHutPlot(world, used, gap = 7.6) {
+  const open = (world.islands || []).filter((i) => i.id !== MAIN && IS.isOpen(i));
+  const built = (world.bridges || []).filter((b) => b.built);
+  let best = null, bd = Infinity;
+  (world.plots || []).forEach((p, i) => {
+    if (!p.island || used.has(i)) return;
+    const isl = open.find((o) => o.id === p.island);
+    if (!isl || !world.buildings.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= gap)) return;
+    const ends = built.filter((b) => b.to === isl.id);
+    // 橋のたもとから島のまん中への道（js/world3d.js の islandRoads）をふさがない：道の線から 5 以内には建てない
+    const onWay = (e) => { const vx = isl.x - e.x, vz = isl.z - e.z, L2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((p.x - e.x) * vx + (p.z - e.z) * vz) / L2)); return Math.hypot(e.x + vx * u - p.x, e.z + vz * u - p.z) < 5; };
+    if (built.some((b) => (b.to === isl.id && onWay(b.b)) || (b.from === isl.id && onWay(b.a)))) return;
+    // 先に開いた島から（北の島がうまってから次の島へ）。同じ島の中は橋のたもとに近い順
+    const d = (+isl.open || 0) * 1e4 + (ends.length ? Math.min(...ends.map((b) => Math.hypot(b.b.x - p.x, b.b.z - p.z))) : Math.hypot(p.x - isl.x, p.z - isl.z));
+    if (d < bd) { bd = d; best = { x: p.x, z: p.z, plot: i, rot: +Math.atan2(-(p.x - isl.x), -(p.z - isl.z)).toFixed(3), island: isl.id }; }
+  });
+  return best;
+}
+
+module.exports = { islandHutPlot, buildIslandWorld, basePlots, extendMainPlots, populateIsland, seaIslands, seaBridges, SEA_ISLES, MAIN, NORTH, FARLAND };

@@ -34,6 +34,8 @@ export function districtCenter(world, config, id) {
 // 区のはば（外の輪＋建物の大きさ）
 export const districtR = (D) => Math.max(0, ...(D.rings || [0])) + (D.fit || 4.7);
 // その建物の種類の区（'home'・'work'・'hall'・'plaza'。書いていなければ null）
+// はじまり島の建物か（橋の向こうの島に建てた小屋は、町割りの区・番号・道に入れない）
+const onMainB = (world, b) => !(world.islands && world.islands.length) || (islandAt(world, b.x, b.z, -3) || { id: MAIN }).id === MAIN;
 export function zoneOf(config, type) { const P = config && config.townPlan; return (P && P.buildings && P.buildings[type]) || null; }
 
 // 通りの町（住む区の layout: 'street'）：拠点（たき火）から集会所へまっすぐ大通り。広場は大通りのとちゅう。
@@ -112,7 +114,7 @@ export function planSlots(world, config) {
     // 門（拠点の側の、広場へ入る道）は空けておく
     const gateA = D.gate && plaza ? ang(plaza, world.square) : null;
     const others = ids.filter((o) => o !== id && (D.keepOut || []).includes(o)).map((o) => ({ c: districtCenter(world, config, o), r: districtR(P.districts[o]) }));
-    const own = world.buildings.filter((b) => zoneOf(config, b.type) === id);
+    const own = world.buildings.filter((b) => zoneOf(config, b.type) === id && onMainB(world, b));
     const ordered = D.order === 'clockwise' && gateA != null;
     (D.rings || [0]).forEach((R, ri) => {
       const n = R ? Math.max(1, Math.floor((2 * Math.PI * R) / (D.spacing || 8))) : 1;
@@ -166,7 +168,7 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
   const D = config.townPlan.districts[zone];
   if (!D) return null;
   const gap = D.gap || 7.6, fit = D.fit || 4.7;
-  const own = world.buildings.filter((b) => zoneOf(config, b.type) === zone);
+  const own = world.buildings.filter((b) => zoneOf(config, b.type) === zone && onMainB(world, b));
   const free = planSlots(world, config).filter((s) => s.zone === zone
     && !world.buildings.some((b) => b.plot === s.id || dist(b, s) < (zoneOf(config, b.type) === zone ? gap : Math.max(gap, fit + 4.5)))
     && !reserved.some((q) => q && dist(q, s) < gap)
@@ -198,7 +200,7 @@ export function homeRoads(world, config, foot = () => 4.7) {
   if (!id || !plaza) return [];
   const D = P.districts[id], rings = D.rings || [0], gateA = ang(plaza, sq);
   const hall = hallOf(world, config);
-  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === id);
+  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === id && onMainB(world, b));
   const ringOf = (b) => { const m = /:(\d+):\d+$/.exec(String(b.plot || '')); if (m && String(b.plot).startsWith(id + ':')) return +m[1]; const r = dist(b, plaza); let best = 0; rings.forEach((R, i) => { if (Math.abs(R - r) < Math.abs(rings[best] - r)) best = i; }); return best; };
   // 輪の道の半径：家の並ぶ輪から、家の奥行きの半分（2.8）＋道のはばの半分＋すき間だけ内側（家の前を通る）
   const mid = (ri) => rings[ri] - (D.roadIn || 4);
@@ -247,7 +249,7 @@ function laneFront(D, ST, b, s, v) {
 // 通りの町の道：決まった道（1 ずつに切って、海・拠点の丸・建物の下はとばす）と、家から前の道までの道
 function streetRoads(world, config, ST, foot) {
   const sq = world.square, out = [], D = ST.D, V = D.street || 22;
-  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === ST.id);
+  const homes = world.buildings.filter((b) => zoneOf(config, b.type) === ST.id && onMainB(world, b));
   const land = (p) => !!islandAt(world, p.x, p.z, 0);
   const under = (c) => world.buildings.some((o) => dist(c, o) < (homes.includes(o) ? 3.0 : foot(o) * 0.85));
   // 広場の石畳・集会所の予定地の中には引かない（大通りは石畳のふちでつながる）
