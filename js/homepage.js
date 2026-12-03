@@ -53,7 +53,7 @@ async function run() {
     '<div id="visitcards"></div>' + // 遊びに行く・来た人ノート（js/visitcards.js）
     `<section class="card mecard"><h2 class="me-h">${icon('gift', { size: 20 })}<span>飾りの手に入れ方</span></h2><ul class="hhow">${Object.entries({ fish: '遊ぶページで釣りをすると、ときどき', chore: 'おてつだいを 3 回すると、ときどき', treasure: '宝箱を見つけた日', event: '島の行事に出た日', thanks: '手紙を送ると、お礼の手紙に添えて' }).map(([k, t]) => `<li><b>${esc(EARN[k])}</b><span>${esc(t)}：${Object.keys(DECOR).filter((id) => DECOR[id].from === k).map((id) => esc(DECOR[id].name)).join('・')}</span></li>`).join('')}</ul>` +
     ((mine.got || []).length ? `<p class="muted">最近手に入れた飾り：${mine.got.slice().reverse().map(([d, id, why]) => `${esc(DECOR[id] ? DECOR[id].name : id)}（${d}日目・${esc(EARN[why] || '')}）`).join('、')}</p>` : '') + '</section>' +
-    `<div class="me-btns"><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人へ</span></a><a class="btn sub" href="${withDemo('mail.html')}">${icon('mail', { size: 18 })}<span>手紙</span></a></div>`;
+    `<div class="me-btns"><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人へ</span></a></div>`;
 
   const view = makeHomeView(main.querySelector('#hview'), { look, b: H.b, controls: OrbitControls });
   import('./visitcards.js').then((m) => m.renderVisitCards(main.querySelector('#visitcards'), { W, D, H })).catch((e) => console.error(e));
@@ -134,7 +134,7 @@ function soonHtml(config, demo) {
   return `<h1>家を飾る ${SOON_BADGE}</h1>` + (demo ? '<p><span class="demo">見本の画面</span></p>' : '') +
     `<section class="card soon-card"><div class="soon-ic" aria-hidden="true">${icon('house', { size: 34 })}</div><div><h2 class="me-h">もうすぐ開きます</h2><p>${esc(decorSoonText(config))}</p></div></section>` +
     '<div id="visitcards"></div>' +
-    `<div class="me-btns"><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人へ</span></a><a class="btn sub" href="${withDemo('mail.html')}">${icon('mail', { size: 18 })}<span>手紙</span></a></div>`;
+    `<div class="me-btns"><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人へ</span></a></div>`;
 }
 function soonPage(W, D, H, demo) {
   main.innerHTML = soonHtml(D.config, demo);

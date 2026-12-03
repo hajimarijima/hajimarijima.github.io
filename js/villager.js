@@ -58,7 +58,7 @@ async function main() {
   const fc = favColor(v);
   if (fc) { nameEl.classList.add('favname'); nameEl.style.setProperty('--fav', favEdge(fc)); }
   if (genderText(v)) { const g = document.createElement('span'); g.className = 'pgtag'; g.textContent = genderText(v); nameEl.append(g); }
-  const tr = treasureOf(L, D.config), fr = bestFriends(v, D.social, D.active, 3), lived = livedDays(v, D.state);
+  const tr = treasureOf(L, D.config), fr = bestFriends(v, D.social, D.active, 8), lived = livedDays(v, D.state);
   // [見出し, 値, 値が HTML か]（HTML の時は、中の文字をここでエスケープしてある）
   document.getElementById('info').innerHTML = [
     ['参加した日', v.joinedAt && /^\d{2}:\d{2}$/.test(v.joinedAt) ? `${fmtDate(v.joined)} ${v.joinedAt} に島に来た（${v.joinedDay}日目）` : `${fmtDate(v.joined)}（${v.joinedDay}日目）`],
@@ -70,22 +70,18 @@ async function main() {
     ...(ps && !ps.hidden ? [] : [...(v.birthday ? [['誕生日', `${mdText(v.birthday)}（${zodiac(v.birthday)}・${birthdayRest(v.birthday)}）`]] : []), ...(v.profile && v.profile.food ? [['好きな食べ物', v.profile.food]] : []), ...(mbtiText(v, D.config) ? [['MBTI', mbtiText(v, D.config).replace('MBTI：', '')]] : [])]),
     ...(fc ? [['好きな色', `<span class="favchip" style="margin:0"><i style="background:${fc}"></i>${esc(colorName(fc) || '好きな色')}</span>`, true]] : []),
     ...(hobbyText(v) ? [['趣味', hobbyText(v)]] : []),
-    ...(moodText(L, D.config) ? [['今日の気分', moodText(L, D.config)]] : []),
     ...(tr ? [['宝物', `<span class="treasure${tr.legend ? ' legend' : ''}">${tr.legend ? '★' : ''}${esc(tr.name)}</span>`, true]] : []),
-    ...(fr.length ? [['仲のよい人', fr.map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join(''), true]] : []),
+    // 仲のよい人：最初の 3 人だけ。残りは「…」で開く
+    ...(fr.length ? [['仲のよい人', fr.slice(0, 3).map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join('') + moreHtml(fr.slice(3).map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join(''), 'ほかの仲のよい人', 'span'), true]] : []),
     ['今の作業', `${JOB[L.job] || 'まだなし'}${L.action ? '（' + ACTION[L.action] + '）' : ''}${L.smith && L.job !== 'smith' ? '・村の鍛冶職人' : ''}`],
     ['装備', gearNames(L, D.config.items).join('・') || 'なし（素手）'],
     ['住んでいる家', homeName(L, D.world, D.config, D.state)],
-    ['最初の道具', startToolText(v, L, D.config)],
     // 体力とおなかは 1 行に並べる
     ['体力・おなか', `<span class="pgauges">${gaugeHtml('heart', L.hp, (D.config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (D.config.needs || {}).max || 20)}</span>` + (L.restWhy === 'weak' ? ' <small class="muted">休んで戻している</small>' : ''), true],
-    ...(mealsText(L, D.config) ? [['今日のごはん', mealsText(L, D.config)]] : []),
     ...(bestFishText(L, D.config) ? [['釣り', bestFishText(L, D.config)]] : []),
   ].map(([k, val, html]) => `<dt>${k}</dt><dd>${html ? val : esc(val)}</dd>`).join('') + (v.hidden ? '<dt>表示</dt><dd>名前をかくしてあだ名で出しています</dd>' : '');
   lastLogin(v.key, D.config); // 最後にログインした日時（管理者だけに見える）
   document.getElementById('stats').innerHTML = ['wood', 'stone', 'food'].map((r) => `<div class="stat"><b>${Math.floor(L.gathered[r])}</b><small>${RES[r]}</small></div>`).join('');
-  const built = L.built.map((id) => D.world.buildings.find((b) => b.id === id)).filter(Boolean);
-  document.getElementById('built').innerHTML = built.length ? built.map((b) => `<span class="tag">${esc(buildingLabel(b, D.world, D.config))}（${b.day}日目）</span>`).join(' ') : 'まだありません。';
   // 釣った一番大きな魚（魚ごとに 1 つ。島の記録を持っている魚には印）
   const fb = Object.entries(L.fishBest || {}).sort((a, b) => b[1][0] - a[1][0]);
   const fsec = document.getElementById('fishsec');
@@ -98,12 +94,13 @@ async function main() {
     }).join(' ');
   }
   const diary = await loadDiary(v.key, L);
-  document.getElementById('diary').innerHTML = diary.slice().reverse().map((d) => `<li><span class="d">${d.day}日目</span><span>${esc(d.text)}</span></li>`).join('') || '<li>まだ日記がありません。</li>';
+  // 日記：新しい 2 日だけ。3 日目は「…」で開く（開いても 3 日分まで）
+  const dl = diary.slice().reverse().slice(0, 3).map((d) => `<li><span class="d">${d.day}日目</span><span>${esc(d.text)}</span></li>`);
+  document.getElementById('diary').innerHTML = dl.length ? dl.slice(0, 2).join('') + (dl.length > 2 ? `<li class="morerow">${moreHtml(`<ul class="list diary">${dl.slice(2).join('')}</ul>`, '前の日の日記')}</li>` : '') : '<li>まだ日記がありません。</li>';
 
   // 持ち物
   renderInventory(L, D.config, v);
   renderSocial(v, D);
-  import('./villagerhome.js').then((m) => m.renderVillagerHome(v, D)).catch((e) => console.warn('家と手紙', e)); // 家（飾り）と手紙の欄
   renderProfile(v, D.config, { day: D.state.day, L });
 
   // 3D の姿
@@ -142,13 +139,16 @@ async function main() {
   const hint = document.createElement('div');
   hint.className = 'hint'; hint.textContent = 'タップで作業の動き'; el.appendChild(hint);
 }
-// 関係の一覧と最近の立ち話
+// 「…」を押すと開く（中身が空なら何も出さない）。tag は外側の要素（dd の中は span、ul の中は li で包む）
+export const moreHtml = (inner, label, tag = 'div') => (inner ? `<${tag} class="vmore"><details><summary aria-label="${label}を見る">…</summary>${inner}</details></${tag}>` : '');
+// 関係の一覧（最初の 3 人だけ。残りは「…」で開く）
 function renderSocial(v, D) {
   const byKey = Object.fromEntries(D.villagers.map((x) => [x.key, x]));
   const rels = ((D.social.view || {})[v.key] || []).filter((r) => byKey[r.other]);
   const ul = document.getElementById('rels');
   if (!rels.length) ul.innerHTML = '<li class="muted">まだ親しい人はいません。いっしょに働くと仲よくなります。</li>';
-  for (const r of rels) {
+  let restUl = null;
+  rels.forEach((r, i) => {
     const o = byKey[r.other];
     const li = document.createElement('li');
     const pct = Math.max(0, Math.min(100, r.s));
@@ -156,13 +156,10 @@ function renderSocial(v, D) {
       `<span class="kind" style="background:${KIND_COLOR[r.kind]}">${KIND[r.kind]}</span>` +
       `<span class="bar" title="仲のよさ ${r.s}"><i style="width:${pct}%;background:${KIND_COLOR[r.kind]}"></i></span>`;
     faceCanvas(o, 28).then((c) => li.querySelector('.face').append(c));
-    ul.append(li);
-  }
-  const talks = (D.social.talks || []).filter((t) => t.a === v.key || t.b === v.key).slice(-6).reverse();
-  document.getElementById('talks').innerHTML = talks.map((t) => {
-    const other = byKey[t.a === v.key ? t.b : t.a];
-    return `<li><div class="d">${t.day}日目・${esc(other ? other.display : '')}と</div>` + t.lines.map(([w, s]) => `<div class="line${w === v.key ? ' me' : ''}"><b>${esc((byKey[w] || {}).display || '')}</b><span>${esc(s)}</span></div>`).join('') + '</li>';
-  }).join('') || '<li class="muted">まだ立ち話をしていません。</li>';
+    if (i < 3) { ul.append(li); return; }
+    if (!restUl) { const m = document.createElement('li'); m.className = 'morerow'; m.innerHTML = moreHtml('<ul class="rels"></ul>', 'ほかの関係'); ul.append(m); restUl = m.querySelector('ul'); }
+    restUl.append(li);
+  });
 }
 
 // MBTI と誕生日の入力（ここでは保存しない。コメント用の文を作るだけ）
@@ -444,8 +441,11 @@ function renderBadges(L, config, after, v) {
   const sk = Object.entries(BG.list).filter(([, B]) => !B.founder && Array.isArray(B.tiers));
   const skMain = sk.filter(([, B]) => !B.fish), fish = sk.filter(([, B]) => B.fish);
   const wrap = document.createElement('div'); wrap.className = 'skills';
-  wrap.innerHTML = `<h3 class="sk-h">熟練度の進み具合</h3><ul class="sk-list">${skMain.map(([id, B]) => row(id, B)).join('')}</ul>` +
-    (fish.length ? fishBook(fish) : '');
+  // 熟練度は、いちばん進んでいるもの 1 行だけ。残り（ほかの熟練度・魚図鑑）は「…」で開く
+  const rank = ([id, B]) => [got[id] ?? -1, badgeCount(L2, B.stat)];
+  const ord = skMain.slice().sort((a, b) => { const [ta, na] = rank(a), [tb, nb] = rank(b); return tb - ta || nb - na; });
+  wrap.innerHTML = `<h3 class="sk-h">熟練度の進み具合</h3><ul class="sk-list">${ord.slice(0, 1).map(([id, B]) => row(id, B)).join('')}</ul>` +
+    moreHtml(`<ul class="sk-list">${ord.slice(1).map(([id, B]) => row(id, B)).join('')}</ul>` + (fish.length ? fishBook(fish) : ''), 'ほかの熟練度');
   (box.children.length ? box : p).after(wrap);
 }
 

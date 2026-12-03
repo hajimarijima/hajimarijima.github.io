@@ -3,24 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>手紙 | はじまり島</title>
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/home.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1e2a4f">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<title>はじまり島</title>
+<!-- 手紙の機能はなくした（島のチャット欄があるため）。前のリンクから来た人は町の画面へ -->
+<meta http-equiv="refresh" content="0; url=index.html">
 <meta name="robots" content="noindex">
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));</script>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<script>location.replace('index.html' + (/[?&]demo-me=1/.test(location.search) ? '?demo-me=1' : ''));</script>
 </head>
 <body>
-<main class="wrap mailpage" id="main"><h1>手紙</h1><p class="muted">読みこんでいます…</p></main>
-<script type="module" src="js/mailpage.js"></script>
+<main class="wrap"><p class="muted"><a href="index.html">町の画面へ</a></p></main>
 </body>
 </html>

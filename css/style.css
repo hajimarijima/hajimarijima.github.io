@@ -1380,3 +1380,13 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .dn-note { font-size: 12px; white-space: nowrap; }
 .pdonate h2 { margin-top: 0; }
 .pdonate[hidden] { display: none; }
+/* 村人のページの「…」（押すと残りが開く。1 行の小さなボタン） */
+.vmore { display: block; }
+span.vmore { display: inline-block; vertical-align: middle; }
+.vmore > details > summary { list-style: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--sub); font-weight: 700; letter-spacing: 2px; cursor: pointer; white-space: nowrap; }
+.vmore > details > summary::-webkit-details-marker { display: none; }
+.vmore > details[open] > summary { margin-bottom: 8px; }
+span.vmore > details[open] { display: inline; }
+.rels li.morerow, .diary li.morerow { display: block; border-bottom: 0; padding: 8px 0 0; }
+.diary li.morerow .diary { margin: 0; padding: 0; list-style: none; }
+.skills .vmore { margin-top: 8px; }

@@ -295,21 +295,44 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const hp = fs.readFileSync(path.join(ROOT, 'js', 'homepage.js'), 'utf8');
     assert.ok(/if \(!decorOn\(config\)\) \{ soonPage/.test(hp) && /soon-card/.test(hp) && /decorSoonText/.test(hp) && /visitcards/.test(hp));
     for (const f of ['js/mepost.js', 'js/mailpage.js']) assert.ok(/soonBadge\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
-    for (const f of ['js/decor3d.js', 'js/villagerhome.js', 'js/visit3d.js']) assert.ok(/homeLayoutFor\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
+    for (const f of ['js/decor3d.js', 'js/visit3d.js']) assert.ok(/homeLayoutFor\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
   });
 
   t('手紙と家の飾り：ページ・3D のファイル・言葉の決まり', () => {
     const files = ['mail.html', 'home.html', 'js/letters.js', 'js/decor.js', 'js/decor3d.js', 'js/mailbox3d.js', 'js/mailpage.js', 'js/homepage.js', 'js/homedata.js', 'js/letterview.js', 'js/mepost.js', 'js/villagerhome.js', 'tools/mail.js', 'tools/decor.js', 'css/home.css'];
     const all = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
     assert.ok(!/マイクラ|マインクラフト/.test(all), '作品の名前を入れない');
-    for (const f of ['mail.html', 'home.html']) { const h = fs.readFileSync(path.join(ROOT, f), 'utf8'); assert.ok(/noindex/.test(h) && /css\/home\.css/.test(h)); }
+    { const h = fs.readFileSync(path.join(ROOT, 'home.html'), 'utf8'); assert.ok(/noindex/.test(h) && /css\/home\.css/.test(h)); }
+    { const h = fs.readFileSync(path.join(ROOT, 'mail.html'), 'utf8'); assert.ok(/noindex/.test(h) && /location\.replace\('index\.html'/.test(h) && !/mailpage\.js/.test(h), '手紙のページは町の画面へ送るだけ'); }
     const town = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
     assert.ok(/loadHomeDecor\(D\)/.test(town) && /homeDecorSolids\(HD\)/.test(town) && /addHomeDecor\(scene, HD/.test(town), '町の画面は 3 つ呼ぶだけ');
+    assert.ok(/decorOn\(D\.config\) \? await loadHomeDecor\(D\) : \{ homes: \[\] \}/.test(town), '家の飾りが休みの間は、町に郵便受けも飾りも出さない');
     const sim = fs.readFileSync(path.join(ROOT, 'tools', 'sim.js'), 'utf8');
     assert.ok(/require\('\.\/decor'\)\.stepDecor/.test(sim) && /require\('\.\/mail'\)\.stepMail/.test(sim) && /write\('mail\.json'/.test(sim));
     const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8');
     assert.ok(/tools\/play\.js pull/.test(yml) && /data\/mail\.json/.test(yml));
     const vh = fs.readFileSync(path.join(ROOT, 'villager.html'), 'utf8');
-    assert.ok(/id="mailsec"/.test(vh) && /id="homesec"/.test(vh));
+    assert.ok(!/id="mailsec"/.test(vh) && !/id="homesec"/.test(vh), '村人のページに手紙と家（飾り）の欄はない');
+  });
+
+  t('村人のページ：消した項目・「…」で開く（仲のよい人 3 人・日記 2 日〔開いて 3 日〕・熟練度 1 行）・手紙の入口をなくす', () => {
+    const vh = fs.readFileSync(path.join(ROOT, 'villager.html'), 'utf8'), vj = fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8');
+    for (const s of ['最近の立ち話', 'id="talks"', '建てるのに関わった建物', 'id="built"', '手紙']) assert.ok(!vh.includes(s), 'villager.html に ' + s + ' がない');
+    for (const s of ["['今日の気分'", "['最初の道具'", "['今日のごはん'", "getElementById('talks')", "getElementById('built')", 'villagerhome.js']) assert.ok(!vj.includes(s), 'villager.js に ' + s + ' がない');
+    assert.ok(/export const moreHtml = /.test(vj) && /<summary aria-label="\$\{label\}を見る">…<\/summary>/.test(vj), '「…」を押すと開く');
+    assert.ok(/fr\.slice\(0, 3\)/.test(vj) && /moreHtml\(fr\.slice\(3\)/.test(vj), '仲のよい人は 3 人。残りは「…」');
+    assert.ok(/if \(i < 3\) \{ ul\.append\(li\); return; \}/.test(vj), '関係も 3 人。残りは「…」');
+    assert.ok(/reverse\(\)\.slice\(0, 3\)/.test(vj) && /dl\.slice\(0, 2\)/.test(vj) && /dl\.slice\(2\)/.test(vj), '日記は 2 日、開いて 3 日まで');
+    assert.ok(/ord\.slice\(0, 1\)/.test(vj) && /moreHtml\(`<ul class="sk-list">\$\{ord\.slice\(1\)/.test(vj), '熟練度は 1 行。残りは「…」');
+    // 「…」のボタンは 1 行（折り返さない）
+    const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+    assert.ok(/\.vmore > details > summary \{[^}]*white-space: nowrap/.test(css));
+    // 手紙の入口：自分の村人の郵便受け・家を飾るページのボタン・手紙のページ
+    const me = fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8'), hp = fs.readFileSync(path.join(ROOT, 'js', 'homepage.js'), 'utf8');
+    assert.ok(!/import\('\.\/mepost\.js'\)/.test(me) && !/id="mepost"/.test(me), '自分の村人に郵便受けを出さない');
+    assert.ok(!/mail\.html/.test(hp), '家を飾るページから手紙へのボタンはない');
+    for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'mail.html' && f !== 'terms.html')) assert.ok(!/href="mail\.html/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' に手紙へのリンクがない');
+    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
+    assert.ok(cfg.decor && cfg.decor.enabled === false, '家の飾りは休み（1 軒 4〜8 人になったため）');
   });
 };

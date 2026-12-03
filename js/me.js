@@ -59,7 +59,7 @@ async function run() {
     `</fieldset><div class="me-save"><button type="submit" class="savebtn">保存</button><span class="muted" id="setmsg" role="status"></span></div>` +
     '<p class="muted">保存した設定は、次の日の島の暮らしから使われます。</p></form></section>' +
     `<h2 class="me-h">${icon('user-plus', { size: 20 })}<span>友だちを招待</span></h2><section class="card mecard refcard" id="meref"></section>` + // 招待リンクは本人のここだけ（js/referral.js）
-    '<div id="mepost"></div>' + // 郵便受けと家を飾る（js/mepost.js）
+    // 郵便受け（手紙）と家を飾る（js/mepost.js）は出さない：手紙はなくした（チャット欄があるため）・家の飾りは 1 軒 4〜8 人になったので今は休み
     `<section class="card mecard me-out"><p class="muted">この端末で自分の村人として遊ぶのをやめる時は「この端末から出る」。もう一度遊ぶには、DM のリンクを開き直します。</p><button type="button" class="btn sub" id="out">${icon('log-out', { size: 18 })}<span>この端末から出る</span></button><span class="muted" id="outmsg"></span></section>`;
 
   // 設定
@@ -117,7 +117,6 @@ async function run() {
   viewer(document.getElementById('meview'), v, L, config);
   load('villagers').then((vs) => renderReferral(document.getElementById('meref'), v, vs, config)).catch((e) => console.warn('招待', e));
   if (W.me && W.me.staff) import('./playtime.js').then((m) => m.renderPlaytime(main, W)).catch((e) => console.warn('プレイ時間', e)); // 管理者だけ
-  import('./mepost.js').then((m) => m.renderMePost(document.getElementById('mepost'), W)).catch((e) => console.warn('郵便受け', e));
 }
 let demoOre = null, demoBd = null, demoFood = null, demoMbti = null;
 const MBTI16 = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];

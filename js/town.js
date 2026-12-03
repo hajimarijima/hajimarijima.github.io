@@ -41,6 +41,7 @@ import { makeTerrainView } from './terrain.js';
 import { SpatialHash, TILE } from './tilemap.js';
 import { BED, bedParts, sleeperOnBed, bedInHouse } from './beds.js';
 import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 家の前の郵便受けと、家の外の飾り（js/decor.js）
+import { decorOn } from './decor.js';
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
@@ -99,7 +100,8 @@ function addPuff(scene, src) {
 async function main() {
   const TM0 = { start: performance.now() }; // 開くまでの時間の内わけ（確かめ用：window.TOWN.timing）
   const D = await loadAll();
-  const HD = await loadHomeDecor(D); // 家の飾りと郵便受け（data/decor.json・data/mail.json。なければ郵便受けだけ）
+  // 家の飾りと郵便受け（data/decor.json・data/mail.json）。手紙をなくし、家の飾りも休みの間（config.decor.enabled が false）は、郵便受けも飾りも出さない
+  const HD = decorOn(D.config) ? await loadHomeDecor(D) : { homes: [] };
   TM0.data = performance.now();
   const { config, state, world, life, active } = D;
   // 小さな島の町（world.islands）：木と岩は少ないので、遠い物も 1 本ずつぶつかる物として扱う（far の印は使わない）
