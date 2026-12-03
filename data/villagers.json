@@ -3700,5 +3700,23 @@
   "display": "tak_58eto",
   "via": "dm",
   "joinedAt": "18:08"
+ },
+ {
+  "key": "d1c615fd80",
+  "igId": "ab89ed4fd24c7f79",
+  "name": "daikingu118",
+  "userHash": "85c1c14249340a5d",
+  "skin": 196,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "01-18",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "daikingu118",
+  "via": "dm",
+  "joinedAt": "20:00"
  }
 ]
