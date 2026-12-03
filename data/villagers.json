@@ -3917,5 +3917,23 @@
   "display": "f.j_0722",
   "via": "dm",
   "joinedAt": "23:12"
+ },
+ {
+  "key": "855e921338",
+  "igId": "f025a43dd95e8f9e",
+  "name": "fusan0925",
+  "userHash": "6d616624a513052a",
+  "skin": 139,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "09-25",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "fusan0925",
+  "via": "dm",
+  "joinedAt": "01:52"
  }
 ]
