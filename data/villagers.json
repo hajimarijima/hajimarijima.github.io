@@ -3993,5 +3993,24 @@
   "display": "suratti.ch",
   "via": "dm",
   "joinedAt": "07:23"
+ },
+ {
+  "key": "f55b5c8e45",
+  "igId": "67b3a78978f0c653",
+  "name": "rento_soccer52",
+  "userHash": "bfbd7903f703bbe0",
+  "skin": 44,
+  "joined": "2026-12-04",
+  "joinedDay": 8,
+  "source": "comment",
+  "profile": {
+   "food": "ですー"
+  },
+  "birthday": "04-14",
+  "hidden": false,
+  "display": "rento_soccer52",
+  "via": "dm",
+  "profileAt": "2026-12-03T22:32:26.697Z",
+  "joinedAt": "07:32"
  }
 ]
