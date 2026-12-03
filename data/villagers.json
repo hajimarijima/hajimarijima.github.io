@@ -3845,5 +3845,23 @@
   "display": "rito_spiker_10",
   "via": "dm",
   "joinedAt": "22:28"
+ },
+ {
+  "key": "e19cc3b05a",
+  "igId": "2b44a7aa27dd4253",
+  "name": "ko0yo",
+  "userHash": "d98967a09b548982",
+  "skin": 134,
+  "joined": "2026-12-03",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "06-05",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "ko0yo",
+  "via": "dm",
+  "joinedAt": "22:31"
  }
 ]
