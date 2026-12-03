@@ -225,8 +225,11 @@ function populateIsland(world, isl, { seed, ores, gather } = {}) {
       if (IS.shoreDist(isl, p.x, p.z) >= 6 && !nearBridge(p.x, p.z, 7) && flatAround(world, p.x, p.z, 2) && !near(plots, p.x, p.z, 6.5)) plots.push(p);
     }
   }
-  // 区画の上の木と岩はよける
-  const free = (o) => !plots.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 3.2);
+  // 大きめの島（半径 24 以上）は、輪のかわりに通りの町：橋のたもとから島のまん中を通る大通りと、まん中で交わる横の道。家は道の両側に交互に、道を向いて並ぶ
+  const stp = isl.r >= 24 ? streetPlots(world, isl) : null;
+  if (stp && stp.plots.length >= 6) { plots.length = 0; plots.push(...stp.plots); isl.street = stp.street; }
+  // 区画と通りの上の木と岩はよける
+  const free = (o) => !plots.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < (isl.street ? 6 : 3.2)) && !onStreet(isl, o.x, o.z, 2.2);
   const T = trees.filter(free), K = rocks.filter(free);
   world.trees.push(...T); world.rocks.push(...K); world.plots.push(...plots);
   return { trees: T, rocks: K, plots };
@@ -261,6 +264,59 @@ function extendMainPlots(world) {
   return world;
 }
 
+// ---------- 橋の向こうの島の通りの町 ----------
+// 大通り：橋のたもと（向こう岸）から島のまん中を通って奥の岸の手前まで。横の道：まん中で直角に交わる。
+//   家は道の両側に、道から 6.3（家の奥行きの半分＋前の小道＋道のはばの半分）はなれて、10.5 おきに（はじまり島の通りと同じ）。左右で半分ずらす（千鳥）。扉は道を向く
+//   isl.street = { lines: [[a, b], …] }（js/world3d.js の islandRoads が道をしく）
+const segDist = (a, b, x, z) => { const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / L2)); return Math.hypot(a.x + vx * u - x, a.z + vz * u - z); };
+function onStreet(isl, x, z, d) { return !!(isl.street && isl.street.lines.some(([a, b]) => segDist(a, b, x, z) < d)); }
+function streetPlots(world, isl) {
+  const br = (world.bridges || []).find((b) => b.to === isl.id) || (world.bridges || []).find((b) => b.from === isl.id);
+  if (!br) return null;
+  const e = br.to === isl.id ? br.b : br.a, c = { x: isl.x, z: isl.z };
+  const L0 = Math.hypot(c.x - e.x, c.z - e.z) || 1, u = { x: (c.x - e.x) / L0, z: (c.z - e.z) / L0 }, n = { x: -u.z, z: u.x };
+  const r2 = (v) => +v.toFixed(2);
+  // 道の端は岸から 4 手前まで
+  const reach = (o, d) => { let t = 0; while (t < isl.r * 2 && IS.shoreDist(isl, o.x + d.x * (t + 1), o.z + d.z * (t + 1)) >= 4) t += 1; return t; };
+  const far = reach(c, u), sideA = reach(c, n), sideB = reach(c, { x: -n.x, z: -n.z });
+  const main = [{ x: r2(e.x), z: r2(e.z) }, { x: r2(c.x + u.x * far), z: r2(c.z + u.z * far) }];
+  const cross = [{ x: r2(c.x - n.x * sideB), z: r2(c.z - n.z * sideB) }, { x: r2(c.x + n.x * sideA), z: r2(c.z + n.z * sideA) }];
+  const street = { lines: [main, cross] };
+  const plots = [];
+  const ok = (p) => IS.shoreDist(isl, p.x, p.z) >= 5.5 && !plots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 9.5)
+    && street.lines.every(([a, b]) => segDist(a, b, p.x, p.z) >= 6.2) && !(world.bridges || []).some((b) => IS.bridgeDist(b, p.x, p.z) < 6);
+  const row = (o, d, len, side, off) => { // 道 o + d*t の、side（+1/-1）の側に
+    for (let t = off; t <= len; t += 10.5) {
+      const sp = { x: o.x + d.x * t, z: o.z + d.z * t }, nn = { x: -d.z * side, z: d.x * side };
+      const p = { x: r2(sp.x + nn.x * 6.3), z: r2(sp.z + nn.z * 6.3) };
+      if (ok(p)) plots.push({ ...p, island: isl.id, rot: +Math.atan2(sp.x - p.x, sp.z - p.z).toFixed(3) });
+    }
+  };
+  // 大通り（橋の側から）・横の道（まん中から両側へ）。まん中の交わる所の 4 すみはあける
+  row(e, u, L0 + far, 1, 6); row(e, u, L0 + far, -1, 11.25);
+  for (const s of [1, -1]) { const d = { x: n.x * s, z: n.z * s }; row(c, d, s > 0 ? sideA : sideB, 1, 10.5); row(c, d, s > 0 ? sideA : sideB, -1, 15.75); }
+  return { plots, street };
+}
+// もう開いている島（前の輪の区画のまま）を通りの町に直す。その島の区画にまだ建物がない時だけ。区画の番号は前の島の区画を使い回して、足りない分は後ろに足す。
+//   通りと区画の上の木と岩は取りのぞく（tools/store.js が読む時に呼ぶ。何度呼んでも同じ）
+function relayoutIslands(world) {
+  if (!world || !Array.isArray(world.plots) || !world.islands) return world;
+  for (const isl of world.islands) {
+    if (isl.id === MAIN || !isl.open || isl.street || isl.r < 24) continue;
+    const idx = world.plots.map((p, i) => (p.island === isl.id ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length || world.buildings.some((b) => idx.includes(b.plot) || IS.shoreDist(isl, b.x, b.z) > 0)) continue;
+    const stp = streetPlots(world, isl);
+    if (!stp || stp.plots.length < 6) continue;
+    isl.street = stp.street;
+    stp.plots.forEach((p, k) => { if (k < idx.length) world.plots[idx[k]] = p; else world.plots.push(p); });
+    for (const i of idx.slice(stp.plots.length).reverse()) world.plots[i] = { ...world.plots[i], island: isl.id + ':old' }; // 余った前の区画は使わない（番号は残す）
+    const clear = (o) => onStreet(isl, o.x, o.z, 2.2) || stp.plots.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 6);
+    world.trees = world.trees.filter((t) => !clear(t));
+    world.rocks = world.rocks.filter((r) => !clear(r));
+  }
+  return world;
+}
+
 // 小屋の自動追加（sim.js の autoHut）で、はじまり島がうまった時に使う区画：橋のかかった（open の）島の、まだ使っていない区画。
 //   先に開いた島から、橋のたもと（向こう岸）に近い順。となりの建物から gap 以上あける。扉は島のまん中を向く。なければ null
 function islandHutPlot(world, used, gap = 7.6) {
@@ -277,9 +333,36 @@ function islandHutPlot(world, used, gap = 7.6) {
     if (built.some((b) => (b.to === isl.id && onWay(b.b)) || (b.from === isl.id && onWay(b.a)))) return;
     // 先に開いた島から（北の島がうまってから次の島へ）。同じ島の中は橋のたもとに近い順
     const d = (+isl.open || 0) * 1e4 + (ends.length ? Math.min(...ends.map((b) => Math.hypot(b.b.x - p.x, b.b.z - p.z))) : Math.hypot(p.x - isl.x, p.z - isl.z));
-    if (d < bd) { bd = d; best = { x: p.x, z: p.z, plot: i, rot: +Math.atan2(-(p.x - isl.x), -(p.z - isl.z)).toFixed(3), island: isl.id }; }
+    if (d < bd) { bd = d; best = { x: p.x, z: p.z, plot: i, rot: p.rot ?? +Math.atan2(-(p.x - isl.x), -(p.z - isl.z)).toFixed(3), island: isl.id }; }
   });
   return best;
 }
 
-module.exports = { islandHutPlot, buildIslandWorld, basePlots, extendMainPlots, populateIsland, seaIslands, seaBridges, SEA_ISLES, MAIN, NORTH, FARLAND };
+// 町割り（config.townPlan）が変わった時の引っ越し（tools/store.js が読む時に呼ぶ。何度呼んでも同じ）
+//   ・仕事の区が動いて区の外に出た、または小屋の区画の上になった仕事の建物（動物の柵など）は、今の仕事の区のあいている場所へ。柵の動物もいっしょに
+//   ・これから建てる予定地（config.townPlan.soon：教会など）の上の木と岩は取りのぞく
+function applyPlan(world, config) {
+  const TP = require('../js/townplan.js');
+  if (!world || !config || !TP.planOn(world, config)) return world;
+  const D = config.townPlan.districts && config.townPlan.districts.work;
+  if (D) {
+    const c = TP.districtCenter(world, config, 'work'), R = TP.districtR(D), homeSlots = TP.planSlots(world, config).filter((h) => h.zone === 'home');
+    for (const b of world.buildings) {
+      if (TP.zoneOf(config, b.type) !== 'work' || !/^work:/.test(String(b.plot)) || (Math.hypot(b.x - c.x, b.z - c.z) <= R && !homeSlots.some((h) => Math.hypot(h.x - b.x, h.z - b.z) < 8))) continue;
+      const s = TP.pickSlot({ ...world, buildings: world.buildings.filter((o) => o !== b) }, config, 'work', { near: world.square });
+      if (!s) continue;
+      const dx = s.x - b.x, dz = s.z - b.z;
+      for (const a of world.animals || []) if (a.pen === b.id) { a.x = +(a.x + dx).toFixed(2); a.z = +(a.z + dz).toFixed(2); }
+      Object.assign(b, { x: s.x, z: s.z, plot: s.id, rot: s.rot });
+    }
+  }
+  const soon = TP.soonSites(world, config);
+  if (soon.length) {
+    const on = (o) => soon.some((q) => Math.hypot(q.x - o.x, q.z - o.z) < q.r + 1.5);
+    world.trees = (world.trees || []).filter((t) => !on(t));
+    world.rocks = (world.rocks || []).filter((r) => !on(r));
+  }
+  return world;
+}
+
+module.exports = { applyPlan, islandHutPlot, streetPlots, relayoutIslands, buildIslandWorld, basePlots, extendMainPlots, populateIsland, seaIslands, seaBridges, SEA_ISLES, MAIN, NORTH, FARLAND };

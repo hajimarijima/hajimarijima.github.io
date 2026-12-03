@@ -1924,7 +1924,27 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     { const vs = w.buildings.filter((b) => TPm.zoneOf(cfgTP, b.type) === 'home').map((b) => ST.sv(b).v); assert.ok(vs.some((v) => v < -10) && vs.some((v) => v > 10), '大通りの両側'); }
     // 仕事の建物は仕事の区の中（住む区の輪には入らない）
     const w2 = live();
-    for (const type of ['workbench', 'storehouse', 'pen', 'smithy']) { // 通りの町で、島の東がわは小屋の通りになった（仕事の区は今の作業台のほかに 4 つ）
+    // 動物の柵は、仕事の区が南へ動いたので読む時に新しい区へ引っ越す（tools/island_layout.js の applyPlan）。柵の動物もいっしょ。前の柵の所は小屋の区画
+    for (const b of w2.buildings.filter((o) => o.type === 'pen')) {
+      assert.ok(Math.hypot(b.x - wc.x, b.z - wc.z) <= wR && !TPm.planSlots(w2, cfgTP).some((h) => h.zone === 'home' && Math.hypot(h.x - b.x, h.z - b.z) < 8), '柵は仕事の区の中で、小屋の区画にかからない ' + b.id);
+      for (const a of (w2.animals || []).filter((x) => x.pen === b.id)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 9, '柵の動物も柵のそば ' + a.id);
+    }
+    { // 教会 2 つの予定地：集会所をはさんで向かい合い、どちらも集会所の方を向く。家・小屋の場所・道・海にかからない
+      const S = TPm.soonSites(w2, cfgTP);
+      assert.strictEqual(S.length, 2, '教会の予定地 2 つ');
+      assert.ok(Math.hypot((S[0].x + S[1].x) / 2 - hall.x, (S[0].z + S[1].z) / 2 - hall.z) < 0.5, '集会所をはさんで向かい合う');
+      for (const q of S) {
+        assert.ok(Math.abs(Math.atan2(Math.sin(q.rot - TPm.faceTo(q.x, q.z, hall)), Math.cos(q.rot - TPm.faceTo(q.x, q.z, hall)))) < 1e-3, '集会所の方を向く ' + q.id);
+        assert.ok(Math.hypot(q.x - hall.x, q.z - hall.z) > hall.r + q.r + 1, '集会所にかからない ' + q.id);
+        assert.ok(ISX.shoreDist(w2.islands[0], q.x, q.z) > q.r + 6, '陸の上 ' + q.id);
+        assert.ok(!w2.buildings.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + 5), '建物にかからない ' + q.id);
+        assert.ok(!TPm.planSlots(w2, cfgTP).some((s) => s.zone === 'home' && Math.hypot(s.x - q.x, s.z - q.z) < q.r + 5), '小屋の場所にかからない ' + q.id);
+        const v = Math.abs(ST.sv(q).v), hw = (cfgTP.buildings.hall.look.w || 12) / 2; assert.ok(v + q.r < (ST.D.street || 22) - 1.1 && v - q.r > hw + 1.5, '集会所の建物（東屋まで）と横の通りの間 ' + q.id);
+      }
+      const h2 = addHuts(live(), 60); assert.ok(!h2.some((b) => S.some((q) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + 4)), '小屋がうまっても予定地には建たない');
+    }
+    for (const q of TPm.soonSites(w2, cfgTP)) assert.ok(!w2.trees.some((t) => Math.hypot(t.x - q.x, t.z - q.z) < q.r + 1.5), '教会の予定地に木がない ' + q.id);
+    for (const type of ['workbench', 'storehouse']) { // 通りの町で、島の東がわは小屋の通り、柵のあった所も小屋の区画になった（はじまり島の仕事の区は、柵のほかに 2 つ）
       assert.strictEqual(TPm.zoneOf(cfgTP, type), 'work');
       const s = TPm.pickSlot(w2, cfgTP, 'work', { near: w2.square });
       assert.ok(s, '仕事の区に場所がある ' + type);

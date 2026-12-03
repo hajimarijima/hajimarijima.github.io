@@ -514,6 +514,21 @@ export function islandRoads(world, config, onIsl) {
     const homes = world.buildings.filter((b) => onIsl(b) === isl.id);
     if (!homes.length) continue;
     const c = { x: isl.x, z: isl.z };
+    if (isl.street) { // 通りの町（tools/island_layout.js の streetPlots）：決まった道と、家の扉からいちばん近い道まで（道に直角）
+      const lines = isl.street.lines;
+      for (const [a, b] of lines) lay(a, b, 2.2);
+      for (const b of homes) {
+        const fr = footprint(b, config), door = { x: b.x + Math.sin(b.rot || 0) * (fr - 0.6), z: b.z + Math.cos(b.rot || 0) * (fr - 0.6) };
+        let best = null, bd = Infinity;
+        for (const [p, q] of lines) {
+          const vx = q.x - p.x, vz = q.z - p.z, L2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((door.x - p.x) * vx + (door.z - p.z) * vz) / L2));
+          const f = { x: p.x + vx * u, z: p.z + vz * u }, d = Math.hypot(f.x - door.x, f.z - door.z);
+          if (d < bd) { bd = d; best = f; }
+        }
+        if (best) lay(door, best, 1.1);
+      }
+      continue;
+    }
     const sq = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.05, 20), roadMat); sq.position.set(c.x, 0.03, c.z); sq.receiveShadow = true; g.add(sq);
     for (const br of world.bridges || []) {
       if (!br.built) continue;

@@ -11,7 +11,8 @@ const readJSON = (p, d) => (fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'ut
 const writeJSON = (p, o) => fs.writeFileSync(p, JSON.stringify(o, null, 1) + '\n');
 
 // 読む時に、はじまり島の広さ・周りの島（js/isles.js）と、広げた岸の内側の区画（island_layout の extendMainPlots）を今の決まりに合わせる
-function readWorld(dir) { return require('./island_layout').extendMainPlots(TM.decodeWorld(readJSON(path.join(dir, 'world.json')))); }
+//   橋のかかった島で、まだ家のない島は、輪の区画から通りの町に直す（island_layout の relayoutIslands）
+function readWorld(dir) { const IL = require('./island_layout'), cf = path.join(dir, 'config.json'); const w = IL.relayoutIslands(IL.extendMainPlots(TM.decodeWorld(readJSON(path.join(dir, 'world.json'))))); return fs.existsSync(cf) ? IL.applyPlan(w, readJSON(cf)) : w; } // applyPlan：町割りが変わった時の引っ越し（動物の柵・教会の予定地）
 function writeWorld(dir, world, opt) { writeJSON(path.join(dir, 'world.json'), TM.encodeWorld(world, opt)); }
 
 const groupRaw = new Map(); // 読んだ時の組のファイルの中身（書く時に、変わったかを比べる）

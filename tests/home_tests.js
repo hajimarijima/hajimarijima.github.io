@@ -354,4 +354,27 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const sim = fs.readFileSync(path.join(ROOT, 'tools', 'sim.js'), 'utf8');
     assert.ok(/islandHutPlot\(world, used/.test(sim), 'sim の autoHut が使う');
   });
+
+  t('橋の向こうの島の通りの町：大通りと横の道・家は道の両側に交互・道を向く・重ならない・前の輪の区画から直す', () => {
+    const IL = require(path.join(ROOT, 'tools', 'island_layout.js'));
+    const isl = { id: 'north', x: 0, z: -104, r: 32, open: 4 };
+    const world = { islands: [{ id: 'main', x: 0, z: 0, r: 55 }, isl], bridges: [{ id: 'north', to: 'north', a: { x: 0, z: -55 }, b: { x: 0, z: -73 }, w: 3.4, built: 3 }], plots: [{ x: 1, z: 1 }, { x: 5, z: -100, island: 'north' }], buildings: [], trees: [{ x: 0, z: -95 }, { x: 20, z: -80 }], rocks: [] };
+    IL.relayoutIslands(world);
+    assert.ok(isl.street && isl.street.lines.length === 2, '大通りと横の道');
+    const ps = world.plots.filter((p) => p.island === 'north');
+    assert.ok(ps.length >= 8, '区画 ' + ps.length);
+    assert.strictEqual(world.plots[1].island, 'north', '前の区画の番号を使い回す');
+    const sd = (a, b, p) => { const vx = b.x - a.x, vz = b.z - a.z, u = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz))); return Math.hypot(a.x + vx * u - p.x, a.z + vz * u - p.z); };
+    for (const p of ps) {
+      assert.ok(isl.street.lines.every(([a, b]) => sd(a, b, p) >= 6.2), '道にかからない');
+      assert.ok(ps.every((q) => q === p || Math.hypot(q.x - p.x, q.z - p.z) >= 9.5), '家どうし重ならない');
+      const f = { x: p.x + Math.sin(p.rot) * 6.3, z: p.z + Math.cos(p.rot) * 6.3 };
+      assert.ok(isl.street.lines.some(([a, b]) => sd(a, b, f) < 0.6), '扉は道を向く');
+    }
+    assert.ok(!world.trees.some((t) => t.z === -95), '大通りの上の木はどける');
+    world.buildings.push({ x: ps[0].x, z: ps[0].z, plot: 1 });
+    const before = JSON.stringify(world.plots);
+    delete isl.street; IL.relayoutIslands(world);
+    assert.strictEqual(JSON.stringify(world.plots), before, '家が建った島は直さない');
+  });
 };

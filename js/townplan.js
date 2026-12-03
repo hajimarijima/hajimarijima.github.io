@@ -22,6 +22,15 @@ export function planOn(world, config) {
 const at = (world, o) => ({ x: r2(world.square.x + (o.dx || 0)), z: r2(world.square.z + (o.dz || 0)) });
 // 集会所・広場の場所（{ x, z, r, rot, name }）
 export function hallOf(world, config) { const H = config.townPlan.hall; return H ? { ...at(world, H), r: H.r || 6, rot: H.rot ?? faceTo(world.square.x + (H.dx || 0), world.square.z + (H.dz || 0), config.townPlan.plaza ? at(world, config.townPlan.plaza) : world.square), name: H.name || '集会所' } : null; }
+// これから建てる予定の建物の場所（config.townPlan.soon：[{ id, name, s, v, r }]。通りの町の s・v で置く）。
+//   中身はまだなので、町の画面では黒いシルエットと「？」だけ出す。向きは集会所の方。ほかの建物はここに建てない（pickSlot）
+export function soonSites(world, config) {
+  const P = config && config.townPlan, L = (P && P.soon) || [];
+  if (!L.length || !planOn(world, config)) return [];
+  const ST = streetOf(world, config), hall = hallOf(world, config);
+  if (!ST) return [];
+  return L.map((q) => { const p0 = ST.at(q.s, q.v), p = { x: r2(p0.x), z: r2(p0.z) }; return { id: q.id, name: q.name || '名前募集中', x: p.x, z: p.z, r: q.r || 5, rot: hall ? faceTo(p.x, p.z, hall) : 0, kind: q.kind || 'church' }; });
+}
 export function plazaOf(world, config) { const Q = config.townPlan.plaza; return Q ? { ...at(world, Q), r: Q.r || 5, name: Q.name || '広場' } : null; }
 // 区の中心
 export function districtCenter(world, config, id) {
@@ -172,6 +181,7 @@ export function pickSlot(world, config, zone, { near = null, reserved = [] } = {
   const free = planSlots(world, config).filter((s) => s.zone === zone
     && !world.buildings.some((b) => b.plot === s.id || dist(b, s) < (zoneOf(config, b.type) === zone ? gap : Math.max(gap, fit + 4.5)))
     && !reserved.some((q) => q && dist(q, s) < gap)
+    && !soonSites(world, config).some((q) => dist(q, s) < q.r + fit + 1.5) // 教会などの予定地
     && !(world.fields || []).some((f) => dist(f, s) < fit + 1.6 && !(f.wild && s.seq != null)) // 番号順の区では、野生の麦畑はどかして建てる（sim.js）
     && !(world.fieldSlots || []).some((f) => dist(f, s) < fit + 1.6));
   // 番号順の区（order: 'clockwise'）：いちばん大きい番号の建物の、次の番号の場所（ふさがっていれば、その次）。

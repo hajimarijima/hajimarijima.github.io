@@ -45,7 +45,7 @@ import { decorOn } from './decor.js';
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
-import { planOn, plazaOf, hallOf, zoneOf, homeRoads, streetOf, streetLink } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
+import { planOn, plazaOf, hallOf, soonSites, zoneOf, homeRoads, streetOf, streetLink } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { pickSlot as tpPickSlot } from './townplan.js'; // 博物館の建設中の場所（見本の ?museum=site だけ。ふだんは state.museum.site）
 import { makeBuildSite } from './museum3d.js'; // 建設中の姿（博物館の 150 人待ち・材料を集めている建物）
 import { seededRng, fightNight, roundsOf } from './combat.js';
@@ -275,7 +275,7 @@ async function main() {
   const keepOut = world.buildings.map((b) => ({ x: b.x, z: b.z, r: 2.5 }))
     .concat(state.plan && state.plan.site ? [{ x: state.plan.site.x, z: state.plan.site.z, r: 3 }] : [])
     .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
-    .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []); // 町割りの広場と集会所の場所
+    .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []); // 町割りの広場と集会所の場所
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   const VIEW_R = LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8);
   const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE });
@@ -569,6 +569,39 @@ async function main() {
   //   通りの町は、どの建物も前の町の輪の道・広場からの道を作らない（拠点のまわりに切れた土の輪が残るため。いちばん近い通りへの道は上で引く）
   scene.add(makeRoads(world.buildings, (world.plots || []).filter((p) => !p.island), config, { skip: (b) => homeRoadIds.has(b.id) || !!STREET || !onMain(b) }));
   if (ISLANDS) scene.add(islandRoads(world, config, (b) => (islandAt(world, b.x, b.z, -3) || { id: MAIN }).id)); // 橋の向こうの島の道（橋のたもと・家の扉から島のまん中へ）
+  // これから建てる予定の建物（config.townPlan.soon：教会など）：中身はまだ作らず、黒いシルエットと「？」。扉は集会所の方。
+  //   集会所の横から扉の前を通って、横の通り（大通りと並ぶ道）までまっすぐの小道でつなぐ
+  const SOON = planOn(world, config) ? soonSites(world, config) : [];
+  const soonSolids = [];
+  if (SOON.length) {
+    const HL = hallOf(world, config), dark = 0x1c1d23;
+    const qTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = 'bold 104px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = '#1c1d23'; x.strokeText('？', 64, 70); x.fillStyle = '#ffe27a'; x.fillText('？', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const roofGeo = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.lineTo(-w / 2, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; };
+    for (const q of SOON) {
+      const g = new THREE.Group();
+      box(5, 3.8, 5.4, dark, 0, 1.9, -0.3, g); // 身廊（集会所と横の通りの間に収まる大きさ）
+      const roof = new THREE.Mesh(roofGeo(5.8, 2.5, 5.9), mat(dark)); roof.position.set(0, 3.8, -0.3); roof.castShadow = true; g.add(roof);
+      box(2.2, 6.6, 2.2, dark, 0, 3.3, 2.4, g); // 正面の塔（扉は塔の下）
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.75, 3.2, 4), mat(dark)); spire.rotation.y = Math.PI / 4; spire.position.set(0, 6.6 + 1.6, 2.4); spire.castShadow = true; g.add(spire);
+      box(0.22, 1.4, 0.22, dark, 0, 10.5, 2.4, g); box(0.85, 0.22, 0.22, dark, 0, 10.75, 2.4, g); // 十字
+      box(1.2, 2.1, 0.08, 0x0c0c10, 0, 1.05, 3.53, g); // 扉
+      g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: qTex, depthWrite: false })); sp.scale.set(3.4, 3.4, 1); sp.position.set(0, 12.9, 2.4); g.add(sp);
+      g.position.set(q.x, 0, q.z); g.rotation.y = q.rot; scene.add(g);
+      // 当たり：身廊と塔
+      for (const [k, r] of [[-1.6, 2.9], [1.1, 2.9], [2.6, 1.6]]) soonSolids.push({ x: q.x + Math.sin(q.rot) * k, z: q.z + Math.cos(q.rot) * k, r });
+      // 小道：集会所のふちから、扉の前・教会の裏を通って横の通りまで
+      if (HL && STREET) {
+        const ux = Math.sin(q.rot), uz = Math.cos(q.rot), v = STREET.sv(q).v, sg = Math.sign(v) || 1, V = STREET.D.street || 22;
+        const a = { x: HL.x - ux * (HL.r - 0.4), z: HL.z - uz * (HL.r - 0.4) }, e = STREET.at(STREET.sv(q).s, sg * V);
+        const L = Math.hypot(e.x - a.x, e.z - a.z), path = new THREE.Mesh(new THREE.PlaneGeometry(2.2, L), mat(0xc2b59a));
+        path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(e.x - a.x, e.z - a.z); path.position.set((a.x + e.x) / 2, 0.02, (a.z + e.z) / 2); path.receiveShadow = true; scene.add(path);
+      }
+      // 名札：名前はまだ募集中
+      const tag = document.createElement('div'); tag.className = 'btag soontag'; tag.textContent = q.name;
+      const lo = new CSS2DObject(tag); lo.position.set(q.x + Math.sin(q.rot) * 2.4, 15.2, q.z + Math.cos(q.rot) * 2.4); scene.add(lo); btags.push(lo);
+    }
+  }
   addHomeDecor(scene, HD, { merge: true });
   // 建てている物・作っている橋（押すと「あと何個いるか」の札。userData.project に projectList の id）
   const projPicks = [];
@@ -941,7 +974,7 @@ async function main() {
     const at = (z) => ({ x: b.x + lx * cs + z * sn, z: b.z - lx * sn + z * cs });
     return { ...at(lz + 0.2), stand: at(lz + 1.5) };
   };
-  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : []);
+  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : [], soonSolids);
   for (const t of world.trees) if (t.state === 'tree' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.95 * (t.size || 1), tree: t });
   for (const t of world.trees) if (t.state === 'stump' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.75 * (t.size || 1) }); // 切り株にも乗らない
   for (const t of tents) { // テントの奥の壁・両はしの壁・前の壁（入口のところはあける。中は歩ける）
