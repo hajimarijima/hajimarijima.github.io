@@ -3957,5 +3957,23 @@
   "display": "nihenge_",
   "via": "dm",
   "joinedAt": "06:50"
+ },
+ {
+  "key": "e71d645b8d",
+  "igId": "fe19d584f1ef107c",
+  "name": "yuki7_kitty",
+  "userHash": "1ef388e199f122e4",
+  "skin": 98,
+  "joined": "2026-12-04",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "06-16",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "yuki7_kitty",
+  "via": "dm",
+  "joinedAt": "06:55"
  }
 ]
