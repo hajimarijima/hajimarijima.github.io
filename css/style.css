@@ -1492,6 +1492,16 @@ html.pg-wait body > main { visibility: hidden; }
 .bg-view .bg-row { grid-template-columns: 36px minmax(0, 1fr); }
 @media (min-width: 700px) { .bg-view { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pinv-soon { margin: 12px 0 0; text-align: center; font-size: 14px; }
+/* 遊ぶの入り口（持ち物だけの時。js/play/invonly.js）：白い角丸のタイルを 3 列。今は「持ち物」だけ */
+.phub-wrap[hidden], .pinv-back[hidden] { display: none; }
+.phub { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 0; }
+.phub-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 92px; padding: 14px 6px; border: 2px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 0 rgba(120, 90, 40, .08); }
+.phub-tile:hover, .phub-tile:focus-visible { border-color: var(--accent, #f08a24); outline: none; }
+.phub-tile:active { transform: translateY(1px); }
+@media (min-width: 700px) { .phub { grid-template-columns: repeat(3, minmax(0, 200px)); } .phub-tile { min-height: 110px; font-size: 16px; } }
+.phub-wrap .pinv-soon { text-align: left; }
+.pinv-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 12px 6px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--sub); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.pinv-back:hover, .pinv-back:focus-visible { background: rgba(0, 0, 0, .05); outline: none; }
 /* 開けないページへのリンクはかくす。投票は町の札・帯に入っているので、押せないだけにする */
 html.pg-off-rank a[href^="rank.html"], html.pg-off-badges a[href^="badges.html"], html.pg-off-play a[href^="play.html"] { display: none !important; }
 html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor: default; }
