@@ -2871,6 +2871,21 @@ at('インスタのアカウント：config.instagram.username の 1 か所か�
   // DM の案内の {account}
   const how = IGA.fillAccount(cfg.dm.howTo, c1);
   assert.ok(how.includes('@new_acct.1') && !how.includes('{account}'));
+  // 引っ越しの案内：前からの印でログインしている端末だけ・新しい ID でログインするまで 1 日 1 回
+  const md = { ...c1, instagram: { ...c1.instagram, moveDeadline: '2026-12-18' } };
+  assert.strictEqual(AN.deadlineText(md), '12月18日（金）');
+  assert.strictEqual(AN.deadlineText({ instagram: { moveDeadline: '2026-02-30' } }), '');
+  const tok = 'A'.repeat(32), now = Date.parse('2026-12-05T03:00:00Z');
+  assert.strictEqual(AN.moveDue(md, { token: tok, now }), true, 'ログイン中・まだ出していない');
+  assert.strictEqual(AN.moveDue(md, { token: null, now }), false, 'ログインしていない人には出さない');
+  assert.strictEqual(AN.moveDue(md, { token: tok, byId: true, now }), false, '新しい ID でログインしたら出さない');
+  assert.strictEqual(AN.moveDue(md, { token: tok, seen: '2026-12-05', now }), false, '今日はもう出した');
+  assert.strictEqual(AN.moveDue(md, { token: tok, seen: '2026-12-05', now: now + 86400e3 }), true, '次の日にまた出す');
+  assert.strictEqual(AN.moveDue({ ...md, instagram: { ...md.instagram, moveDeadline: '' } }, { token: tok, now }), false, '期限が空なら出さない');
+  assert.strictEqual(AN.moveDue(withName(''), { token: tok, now }), false);
+  const mh = AN.moveHtml(md);
+  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('12月18日（金）までに') && mh.includes('遊べなくなります') && mh.includes('とじる'));
+  assert.ok(/loginById/.test(fs.readFileSync(path.join(ROOT, 'js/mine.js'), 'utf8')), 'ID でログインした印は mine.js が覚える');
   // 町のアカウント（今のと前の）は村人にしない・票に数えない
   const own = W.ownerNames(null, c1);
   assert.ok(own.includes('new_acct.1'));
@@ -4251,7 +4266,7 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.ok(W.dmDelayMs(() => 0) === 10 * 60e3 && W.dmDelayMs(() => 0.999999) <= 40 * 60e3 && W.dmDelayMs(() => 0.999999) > 39.9 * 60e3, '10〜40 分');
     // 見回りの間隔：既定 60 分・30 分より短くしない。町のユーザー名は vars で変えられる
     assert.strictEqual(W.pollEveryMin({}), 60); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '5' }), 30); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '120' }), 120);
-    assert.strictEqual(W.ownUsername({}), 'comment_de_sodatsu'); assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }), 'new_isle');
+    assert.strictEqual(W.ownUsername({}), liveCfg().instagram.username, '受け口の名前は config.instagram.username と同じ'); assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }), 'new_isle');
 
     // /dm/done はすぐ送らない。文は受け口が作り直す（URL なし）。最後の行は ID（送る時に作る）
     const now = Date.parse('2026-12-01T03:10:00Z');

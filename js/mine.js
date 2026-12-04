@@ -8,6 +8,7 @@ import { load, loadAllVillagers, meOnce, resetMe, esc, skinSrc, loadImage, drawF
 import { icon } from './icons.js';
 
 const ME_KEY = 'town.me';
+const BYID_KEY = 'town.loginById'; // ID でログインした端末（js/accountnotice.js の BYID_KEY と同じ）
 const qs = () => new URLSearchParams(location.search);
 export const isDemo = () => qs().get('demo-me') === '1';
 export const validToken = (t) => typeof t === 'string' && /^[A-Za-z0-9]{32}$/.test(t);
@@ -61,7 +62,7 @@ export function whoami() {
   })();
   return cur;
 }
-export function forget() { clearToken(); cur = null; resetMe(); }
+export function forget() { clearToken(); try { localStorage.removeItem(BYID_KEY); } catch (e) { /* なくてもよい */ } cur = null; resetMe(); }
 
 // ---------- ログイン用の ID（DM の返事の最後の行。受け口 worker.mjs の 4.7)） ----------
 // 英小文字と数字の 10 字（0・o・1・l・i は使わない）。入れると受け口が専用のリンクと同じ印を返すので、この端末に覚える（?me= の時と同じ。毎回入れなくてよい）
@@ -82,6 +83,7 @@ export async function loginWithId(config, raw, fetchFn = (...a) => fetch(...a)) 
   if (r.status === 401) throw loginErr('ID が合いません。DM の最後の行を見てね', 'nomatch');
   if (!r.ok || !validToken(j.token)) throw loginErr('受け口でつまずきました（' + r.status + '）', r.status);
   if (!setToken(j.token)) throw loginErr('この端末では覚えられませんでした', 'store');
+  try { localStorage.setItem(BYID_KEY, '1'); } catch (e) { /* なくてもよい */ } // 新しい ID でログインした（引っ越しの案内を出さない。js/accountnotice.js）
   cur = null; resetMe();
   return j.villager || null;
 }

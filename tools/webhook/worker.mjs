@@ -326,8 +326,8 @@ export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, reco
   }
   return { pick, pending: [...new Set(pending)], found };
 }
-// 町のインスタのユーザー名（vars.DM_OWN_USERNAME。入れていない時は前のアカウントの名前）
-export const ownUsername = (env) => nfkc((env && env.DM_OWN_USERNAME) || 'comment_de_sodatsu').replace(/^@/, '');
+// 町のインスタのユーザー名（vars.DM_OWN_USERNAME。入れていない時は今のアカウントの名前＝data/config.json の instagram.username と同じにしておく）
+export const ownUsername = (env) => nfkc((env && env.DM_OWN_USERNAME) || 'minade_island').replace(/^@/, '');
 export async function sweepDm(env, nowMs = Date.now()) {
   if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN || env.DM_SWEEP !== 'on') return 0;
   const cfg = await dmConfig(env, nowMs);
