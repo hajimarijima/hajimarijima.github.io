@@ -146,5 +146,23 @@
   "display": "mofujam1120",
   "via": "dm",
   "joinedAt": "08:02"
+ },
+ {
+  "key": "094298950e",
+  "igId": "d8fcb6012d2dd0e6",
+  "name": "____ayu.s2zt",
+  "userHash": "7187c3aeb3fe3a52",
+  "skin": 87,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "09-04",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "____ayu.s2zt",
+  "via": "dm",
+  "joinedAt": "08:16"
  }
 ]
