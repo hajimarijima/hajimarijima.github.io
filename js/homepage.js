@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAll, nav, esc, showError } from './common.js';
 import { icon } from './icons.js';
 import { whoami, api, withDemo } from './mine.js';
-import { DECOR, EARN, gridOf, blockedCell, sizeOf, cleanLayout, takenBy, leftOf, residentsOf, houseLayout, MAILBOX_CELL, PATH_COL, OUT_PLOTS, plotsOf, outAllow, decorOn, decorSoonText, SOON_BADGE, soonBadge } from './decor.js';
+import { DECOR, EARN, gridOf, blockedCell, sizeOf, cleanLayout, takenBy, leftOf, residentsOf, houseLayout, MAILBOX_CELL, PATH_COL, OUT_PLOTS, plotsOf, outAllow, decorOn, decorSoonText, SOON_BADGE, soonBadge, STARTER_OWN, starterRoom } from './decor.js';
 import { makeHomeView, decorIcon } from './decor3d.js';
 import { loadDecor, loadMail, demoDecor, homeOf } from './homedata.js';
 
@@ -22,10 +22,10 @@ async function run() {
   const H = homeOf(v, D), look = H.look;
   if (!decorOn(config)) { soonPage(W, D, H, demo); return; }
   const all = await loadDecor();
-  let mine = all[v.key] || (demo ? demoDecor(look) : { own: {}, out: [], in: [], got: [] });
+  let mine = all[v.key] || (demo ? demoDecor(look) : { own: { ...STARTER_OWN }, out: [], in: null, got: [] }); // in が null：まだ並べていない（ベッドとその人のチェストだけ）
   // 受け口に保存してあって、まだ毎日の更新に入っていない並べ方
   if (!demo) { try { const s = await api(config, '/mail/state'); if (s.decor && (!mine.at || s.decor.at > mine.at)) mine = { ...mine, out: cleanLayout('out', s.decor.out, look, mine.own), in: cleanLayout('in', s.decor.in, look, mine.own) }; } catch (e) { /* つながらない時は町のデータのまま */ } }
-  let lay = { out: (mine.out || []).map((e) => e.slice(0, 4)), in: (mine.in || []).map((e) => e.slice(0, 4)) };
+  let lay = { out: (mine.out || []).map((e) => e.slice(0, 4)), in: mine.in == null ? null : mine.in.map((e) => e.slice(0, 4)) };
   // 同じ家に住むほかの人の飾り（そのマスは使えない）。町と同じく、来た日の順に重ねて決める
   const others = { out: [], in: [] };
   // 家の外は 4 つの区画（js/decor.js の OUT_PLOTS）を、住む人の順に分ける。自分の区画のマスにだけ置ける（家がない時は見本の家をぜんぶ使える）
@@ -36,6 +36,7 @@ async function run() {
     const hl = houseLayout(H.b, look, res, { ...all, [v.key]: { ...mine, out: lay.out, in: lay.in } });
     for (const p of ['out', 'in']) { others[p] = hl[p].filter((e) => e[4] !== v.key); lay[p] = hl[p].filter((e) => e[4] === v.key).map((e) => e.slice(0, 4)); }
   }
+  if (lay.in == null) lay.in = starterRoom(look, [v.key]).map((e) => e.slice(0, 4));
   const allow = myIdx < 0 ? new Set() : outAllow(myIdx, nRes), myPlots = myIdx < 0 ? [] : plotsOf(myIdx, nRes);
   const plotText = myPlots.length === OUT_PLOTS.length ? 'あなたの区画：庭ぜんぶ' : myPlots.length ? 'あなたの区画：' + myPlots.map((k) => OUT_PLOTS[k].name).join('／') : '庭に置ける区画がありません';
   const mail = await loadMail();

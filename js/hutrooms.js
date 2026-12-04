@@ -1,5 +1,5 @@
 // 小屋の中を見る（町の画面で小屋を押した札の「小屋の中を見る」）。1 軒に 4 部屋、1 部屋に 1 人。
-//   まん中に廊下、左右に 2 部屋ずつ。部屋にはベッド・窓・あかりだけ（家具の置き場所はまだ変えられない）。
+//   まん中に廊下、左右に 2 部屋ずつ。部屋の家具はベッドと、住む人のチェスト（その人の物。町のチェストとは別）だけ。ほかは窓・あかり（家具の置き場所はまだ変えられない）。
 //   住んでいる人はベッドのそばに立つ。住む人のいない部屋は「あき部屋」。名前は部屋の上に 1 行で出す。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -65,6 +65,20 @@ function bed(g, x, z, color) { // 長さは z 向き、まくらは -z 側
   box(2.38, 0.14, 2.9, color, 0, 1.2, 0.72, b); box(2.42, 0.1, 0.32, shade(color, 1.25), 0, 1.24, -0.62, b);
   box(1.5, 0.3, 0.8, 0xffffff, 0, 1.3, -1.7, b);
 }
+// その人のチェスト（四角い木のチェスト。前は +z。原点は床・まん中。はば 1.6・奥行き 1.24（角の木わくまで）・高さ 1.32）
+export const CHEST_D = 1.24;
+function chest(g, x, z) {
+  const c = new THREE.Group(); c.position.set(x, F, z); g.add(c);
+  const wood = 0xa0703a, edge = 0x7a5230;
+  box(1.56, 0.86, 1.2, wood, 0, 0.43, 0, c); // 箱
+  box(1.58, 0.42, 1.22, shade(wood, 1.08), 0, 1.07, 0, c); // ふた
+  box(1.6, 0.08, 1.24, WOOD_D, 0, 0.88, 0, c); // ふたと箱のさかい目
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.12, 1.28, 0.12, edge, sx * 0.74, 0.64, sz * 0.56, c); // 角の木わく
+  box(1.6, 0.06, 1.24, edge, 0, 1.29, 0, c); // ふたの上のふち
+  for (const sx of [-0.37, 0.37]) box(0.04, 0.7, 0.02, shade(wood, 0.88), sx, 0.43, 0.61, c); // 板の継ぎ目
+  box(0.26, 0.34, 0.1, 0xc9c9c9, 0, 0.9, 0.64, c); box(0.12, 0.12, 0.04, 0x3a3a40, 0, 0.86, 0.7, c); // 金具とかぎ穴
+  return c;
+}
 function wallLamp(g, x, z, rotY) { const l = new THREE.Group(); l.position.set(x, F + 3.6, z); l.rotation.y = rotY; g.add(l); box(0.2, 0.14, 0.5, 0x2b2b2e, 0, 0, 0.25, l); box(0.42, 0.55, 0.42, GLOW, 0, 0.32, 0.45, l); box(0.52, 0.1, 0.52, 0x2b2b2e, 0, 0.64, 0.45, l); }
 
 // 4 部屋の場所（0 左奥・1 右奥・2 左手前・3 右手前）
@@ -73,6 +87,8 @@ export function roomSpots() {
   return [[-1, zb], [1, zb], [-1, zf], [1, zf]].map(([sx, z]) => ({
     sx, z, back: z < 0,
     bed: { x: sx * (outer - 1.45), z: z + (z < 0 ? 0.2 : 0.5) },
+    // 住む人のチェスト：ベッドの頭のうしろ、部屋の奥の壁ぎわ（奥の部屋は丸太の壁 z = -ID/2、手前の部屋は仕切りの下の横木 z = 0.16 に、すき間 0.03 で）
+    chest: { x: sx * (outer - 1.45), z: z < 0 ? -ID / 2 + 0.03 + CHEST_D / 2 : 0.16 + 0.03 + CHEST_D / 2 },
     // ベッドと廊下の間（ベッド・仕切りから 1 マス以上あける）。奥の部屋は、手前の仕切りにかくれないように奥寄り
     stand: { x: sx * (outer - 4.4), z: z < 0 ? z - 1.4 : z + 0.4 },
     // 名前は部屋の手前のふち（奥の部屋は仕切りの上、手前の部屋は低い外壁の上）。人の頭にかぶらない
@@ -143,6 +159,7 @@ export function openHutRooms({ name, residents = [], skinUrl = skinSrc }) {
     labels.append(tag);
     r.tag = tag;
     if (!v) return;
+    chest(scene, r.chest.x, r.chest.z).userData.chestOf = v.key || ''; // その人のチェスト（あき部屋には置かない）
     const m = makeCharacter(skinUrl(v), { slim: skinSlim(v), chibi: chibiOf(v) });
     const root = new THREE.Group(); root.scale.setScalar(1.9); root.add(m);
     root.position.set(r.stand.x, F, r.stand.z); root.rotation.y = r.sx * -0.35; // 少し廊下側（まん中）を向く

@@ -24,6 +24,8 @@ export const DECOR = {
   plant: { name: '観葉植物', place: 'in', size: [1, 1], layer: 'floor', from: 'fish' },
   rug: { name: 'じゅうたん', place: 'in', size: [2, 2], layer: 'rug', from: 'fish' },
   picture: { name: '絵', place: 'in', size: [1, 1], layer: 'wall', from: 'event' },
+  // その人のチェスト（家ができた時に、ベッドといっしょに 1 人 1 つ置く。町のチェストとは別。活動では手に入らない：from 'home'）
+  chest: { name: 'チェスト', place: 'in', size: [1, 1], layer: 'floor', from: 'home' },
 };
 export const DECOR_IDS = Object.keys(DECOR);
 export const isDecor = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(DECOR, id);
@@ -38,13 +40,43 @@ export const decorSoonText = (config) => String((config && config.decor && confi
 // メニューやボタンの「家を飾る」に付ける「近日」の印（閉じている間だけ）
 export const SOON_BADGE = '<b class="soon">近日</b>';
 export const soonBadge = (config) => (decorOn(config) ? '' : SOON_BADGE);
-// もとからある家具（家を飾るが閉じている間の家の中。遊びに行った時もこれを見る）。入らない物は cleanLayout が捨てる
-export const BASIC_ROOM = [['bed', 0, 0, 0], ['shelf', 1, 0, 0], ['desk', 2, 0, 3], ['chair', 1, 1, 0], ['picture', 2, 0, 0], ['lamp', 2, 2, 0]];
-// 家の飾り（町・村人のページ・遊びに行った家で共通）。閉じている間は、外は何もなし・中はもとからある家具
+// もとからある家具：家ができた時に置くのは、住む人 1 人ごとに「ベッド 1 つ」と「その人のチェスト 1 つ」だけ（机・いす・棚・飾りは置かない）。
+//   ベッド（1×2）の頭の横（扉から遠い方）にチェスト。1 人目から順に、奥の壁ぎわを左から、入らなければ手前の段（扉の前はあける）
+export const STARTER_ITEMS = ['bed', 'chest'];
+export const STARTER_OWN = { bed: 1, chest: 1 };
+// 1 人分の置き場の候補（[[bed, i, j, 0], [chest, i+1, j, 0]] の並び）
+export function starterSpots(look) {
+  const g = inGrid(look), out = [];
+  const nearDoor = (i, j) => j >= g.rows - 2 && Math.abs(g.x0 + i * g.cell) < 0.6; // 扉の前の通り道
+  for (const j of [...new Set([0, Math.max(0, g.rows - 2)])]) {
+    for (let i = 0; i + 1 < g.cols; i++) {
+      if (nearDoor(i, j) || nearDoor(i, j + 1) || nearDoor(i + 1, j)) continue;
+      out.push([['bed', i, j, 0], ['chest', i + 1, j, 0]]);
+    }
+  }
+  return out;
+}
+// 住む人ごとのベッドとチェスト。taken：もうふさがっているマス（takenBy の形）。戻り値 [[飾り, i, j, 向き, 村人]]
+export function starterRoom(look, residents, taken = null) {
+  const res = [], used = {};
+  for (const L of Object.keys(taken || {})) used[L] = [...taken[L]];
+  const spots = starterSpots(look);
+  for (const v of residents || []) {
+    const key = v && typeof v === 'object' ? v.key : v;
+    const ok = spots.find((s) => cleanLayout('in', s, look, null, used).length === s.length);
+    if (!ok) continue;
+    for (const e of ok) res.push([...e, key]);
+    const t = takenBy(ok);
+    for (const L of Object.keys(t)) used[L] = [...(used[L] || []), ...t[L]];
+  }
+  return res;
+}
+// もとの見本（テストで使う）：1 人の家
+export const BASIC_ROOM = [['bed', 0, 0, 0], ['chest', 1, 0, 0]];
+// 家の飾り（町・村人のページ・遊びに行った家で共通）。閉じている間は、外は何もなし・中は住む人ごとのベッドとチェスト
 export function homeLayoutFor(b, look, residents, decor, config) {
   if (decorOn(config)) return houseLayout(b, look, residents, decor);
-  const who = residents && residents[0] ? residents[0].key : '';
-  return { out: [], in: cleanLayout('in', BASIC_ROOM, look).map((e) => [...e, who]) };
+  return { out: [], in: starterRoom(look, residents || []) };
 }
 
 // ---------- マス ----------
@@ -171,6 +203,14 @@ export function houseLayout(b, look, residents, decor) {
     let taken = {};
     for (const [idx, v] of residents.entries()) {
       const D = (decor || {})[v.key];
+      // まだ家の中を並べていない人（飾りのデータがない・in が null）は、もとからあるベッドとチェスト
+      if (place === 'in' && (!D || !Array.isArray(D.in))) {
+        const ok = starterRoom(look, [v], taken);
+        res.in.push(...ok);
+        const t = takenBy(ok);
+        for (const L of Object.keys(t)) taken[L] = [...(taken[L] || []), ...t[L]];
+        continue;
+      }
       if (!D) continue;
       const ok = cleanLayout(place, D[place], look, D.own, taken, place === 'out' ? outAllow(idx, residents.length) : null);
       for (const e of ok) res[place].push([...e, v.key]);

@@ -42,7 +42,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     assert.deepStrictEqual(hl.out, [['flowerbed', 0, 0, 0, 'a'], ['flowerbed', 5, 0, 0, 'b']]);
     assert.ok(DC.canPlace('out', [], look, own, 'flowerbed', 0, 0) && !DC.canPlace('out', [], look, own, 'flowerbed', DC.PATH_COL, 0));
     assert.strictEqual(DC.leftOf(own, out, [], 'flowerbed'), 0);
-    for (const id of DC.DECOR_IDS) assert.ok(DC.EARN[DC.DECOR[id].from], '手に入れ方がある：' + id);
+    for (const id of DC.DECOR_IDS) assert.ok(DC.EARN[DC.DECOR[id].from] || DC.DECOR[id].from === 'home', '手に入れ方がある（その人のチェストは家ができた時だけ）：' + id);
   });
 
   at('家の外の区画：1 軒に 4 人で分ける（重ならない・庭をぜんぶ使う・どこもベンチが入る・人数で分け方が変わる・毎日の更新も区画の外を外す）', async () => {
@@ -272,7 +272,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const look = c.buildings.house.look, b = { id: 'h1', x: 0, z: 0, rot: 0 };
     const res = [{ key: 'a' }], decor = { a: { own: { lantern: 1, plant: 1 }, out: [['lantern', 0, 0, 0]], in: [['plant', 0, 0, 0]] } };
     const off = DC.homeLayoutFor(b, look, res, decor, c), on = DC.homeLayoutFor(b, look, res, decor, { ...c, decor: { enabled: true } });
-    assert.deepStrictEqual(off.out, []); assert.ok(off.in.some((e) => e[0] === 'chair') && off.in.some((e) => e[0] === 'shelf') && off.in.every((e) => e[4] === 'a'), 'いす・本だながある');
+    assert.deepStrictEqual(off.out, []); assert.deepStrictEqual(off.in.map((e) => e[0]).sort(), ['bed', 'chest'], 'ベッドとその人のチェストだけ'); assert.ok(off.in.every((e) => e[4] === 'a'));
     assert.strictEqual(off.in.length, DC.cleanLayout('in', DC.BASIC_ROOM, look).length, '入る物はみな置ける');
     assert.deepStrictEqual(on, DC.houseLayout(b, look, res, decor), 'true にすれば今の形');
     // 毎日の更新：釣り・宝探し・行事でも飾りは増えず、web で置いた並べ方も入れない。お礼の手紙に飾りは添えない
@@ -296,6 +296,50 @@ module.exports = function homeTests({ t, at, ROOT }) {
     assert.ok(/if \(!decorOn\(config\)\) \{ soonPage/.test(hp) && /soon-card/.test(hp) && /decorSoonText/.test(hp) && /visitcards/.test(hp));
     for (const f of ['js/mepost.js', 'js/mailpage.js']) assert.ok(/soonBadge\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
     for (const f of ['js/decor3d.js', 'js/visit3d.js']) assert.ok(/homeLayoutFor\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
+  });
+
+  at('家ができた時の家具：住む人 1 人ごとにベッド 1 つとその人のチェスト 1 つだけ（家・小屋・宿、4 人まで。重ならない・扉の前はあける・飾りを開いても同じ）', async () => {
+    const DC = await imp('js/decor.js');
+    const DEC = require(path.join(ROOT, 'tools', 'decor.js'));
+    const c = cfg();
+    assert.ok(DC.isDecor('chest') && DC.DECOR.chest.place === 'in' && !Object.keys(DC.EARN).some((w) => DC.poolOf(w).includes('chest')), 'チェストは家の中の物で、活動では手に入らない');
+    const four = ['a', 'b', 'c', 'd'].map((key, i) => ({ key, joinedDay: i }));
+    for (const type of ['house', 'hut', 'inn']) {
+      const look = c.buildings[type].look, cap = c.buildings[type].cap, g = DC.inGrid(look), b = { id: 'h-' + type, x: 0, z: 0, rot: 0 };
+      for (let n = 1; n <= Math.min(4, cap); n++) {
+        const res = four.slice(0, n);
+        for (const conf of [c, { ...c, decor: { enabled: true } }]) {
+          const lay = DC.homeLayoutFor(b, look, res, {}, conf);
+          assert.deepStrictEqual(lay.out, [], type + '：庭には何も置かない');
+          for (const v of res) assert.deepStrictEqual(lay.in.filter((e) => e[4] === v.key).map((e) => e[0]).sort(), ['bed', 'chest'], `${type} ${n} 人：${v.key} はベッドとチェストだけ`);
+          assert.strictEqual(lay.in.length, n * 2, type + '：ほかの家具はない');
+          assert.strictEqual(DC.cleanLayout('in', lay.in, look).length, lay.in.length, type + '：重ならない・はみ出さない・扉の前に置かない');
+          for (const [id, i, j, r] of lay.in) for (const [a, k] of DC.cellsOf(id, i, j, r)) assert.ok(!(k >= g.rows - 2 && Math.abs(g.x0 + a * g.cell) < 0.6), type + '：扉の前の通り道はあける');
+          // チェストはその人のベッドの頭の横
+          for (const v of res) { const bd = lay.in.find((e) => e[4] === v.key && e[0] === 'bed'), ch = lay.in.find((e) => e[4] === v.key && e[0] === 'chest'); assert.ok(ch[1] === bd[1] + 1 && ch[2] === bd[2], type + '：チェストはベッドの頭の横'); }
+        }
+      }
+    }
+    // 飾りを開いた時：まだ並べていない人（データなし・in が null）はベッドとチェスト、並べた人はその並べ方
+    const look = c.buildings.house.look, b = { id: 'h1', x: 0, z: 0, rot: 0 }, on = { ...c, decor: { enabled: true } };
+    const hl = DC.homeLayoutFor(b, look, four.slice(0, 2), { a: { own: { plant: 1 }, out: [], in: [['plant', 0, 0, 0]] }, b: { own: { ...DC.STARTER_OWN }, out: [], in: null } }, on);
+    assert.deepStrictEqual(hl.in.filter((e) => e[4] === 'a').map((e) => e[0]), ['plant']);
+    assert.deepStrictEqual(hl.in.filter((e) => e[4] === 'b').map((e) => e[0]).sort(), ['bed', 'chest']);
+    assert.ok(!hl.in.some((e, k) => hl.in.some((f, m) => m !== k && DC.DECOR[e[0]].layer === DC.DECOR[f[0]].layer && DC.cellsOf(e[0], e[1], e[2], e[3]).some(([x, y]) => DC.cellsOf(f[0], f[1], f[2], f[3]).some(([p, q]) => p === x && q === y)))), '先の人の物と重ならない');
+    // 毎日の更新：はじめての人の飾りのデータは、ベッドとチェストを持っていて in は null のまま（並べていない）。チェストは人にあげられない
+    const P = require(path.join(ROOT, 'tools', 'people.js'));
+    const mk = (key, name) => ({ key, name, display: name, joinedDay: 0, igId: P.igHash('id-' + key), userHash: P.userHash(name) });
+    const villagers = [mk('a', 'alice'), mk('c', 'carol')], life = {};
+    for (const v of villagers) life[v.key] = { inv: [], slots: 3, diary: [{ day: 5, text: '' }], home: null };
+    const S = { config: on, villagers, life, state: { day: 5, date: '2026-12-01' }, history: [], world: { buildings: [] }, decor: {} };
+    DEC.stepDecor(S, { day: 5, play: { days: { '2026-11-30': { a: { treasure: true } } } } });
+    assert.deepStrictEqual(S.decor.a.own.bed >= 1 && S.decor.a.own.chest, 1, 'ベッドとチェストを持っている');
+    assert.strictEqual(S.decor.a.in, null, 'まだ並べていない');
+    assert.strictEqual(DEC.give(S, 'a', 'c', 'chest', 5), false, 'その人のチェストはあげられない');
+    // 小屋（js/hutrooms.js）：住む人の部屋にだけチェスト。ほかの家具（机・いす・棚）は作らない
+    const hr = fs.readFileSync(path.join(ROOT, 'js', 'hutrooms.js'), 'utf8');
+    assert.ok(/chest\(scene, r\.chest\.x, r\.chest\.z\)/.test(hr) && /if \(!v\) return;\s*\n\s*chest\(/.test(hr), '住む人の部屋にチェスト');
+    assert.ok(!/function (desk|chair|shelf)\(/.test(hr), 'ほかの家具はない');
   });
 
   t('手紙と家の飾り：ページ・3D のファイル・言葉の決まり', () => {

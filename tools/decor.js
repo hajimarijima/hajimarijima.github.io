@@ -21,7 +21,8 @@ const allowOf = (S, key, day) => {
   const idx = res.findIndex((v) => v.key === key);
   return idx < 0 ? new Set() : DC.outAllow(idx, res.length);
 };
-const entry = (decor, k) => (decor[k] = decor[k] || { own: {}, out: [], in: [], got: [], earned: [] });
+// はじめての人は、もとからあるベッドとその人のチェストを持っている（in が null の間は、家の中はその 2 つを置いた形で見せる：js/decor.js の houseLayout）
+const entry = (decor, k) => (decor[k] = decor[k] || { own: { ...DC.STARTER_OWN }, out: [], in: null, got: [], earned: [] });
 
 // 1 つ手に入れる（同じわけ・同じ日には 1 回。持てる数は maxOwn まで）。手に入れた飾りか null
 function earn(S, k, why, day, onceKey, { item = null, diary = true } = {}) {
@@ -43,7 +44,7 @@ function earn(S, k, why, day, onceKey, { item = null, diary = true } = {}) {
 function give(S, from, to, id, day) {
   if (!DC.decorOn(S.config)) return false;
   const A = entry(S.decor, from);
-  if (!DC.isDecor(id) || DC.leftOf(A.own, A.out, A.in, id) <= 0) return false;
+  if (!DC.isDecor(id) || DC.DECOR[id].from === 'home' || DC.leftOf(A.own, A.out, A.in, id) <= 0) return false;
   A.own[id]--; if (!A.own[id]) delete A.own[id];
   return !!earn(S, to, 'gift', day, null, { item: id, diary: false });
 }
@@ -83,7 +84,7 @@ function stepDecor(S, { day, play }) {
     if (!S.life[k]) { delete S.decor[k]; continue; }
     const E = S.decor[k], look = lookOf(S.config, S.life, S.world, k);
     E.out = DC.cleanLayout('out', E.out, look, E.own, null, allowOf(S, k, day));
-    E.in = DC.cleanLayout('in', E.in, look, E.own);
+    if (E.in != null) E.in = DC.cleanLayout('in', E.in, look, E.own); // null（まだ並べていない）はそのまま
   }
 }
 
