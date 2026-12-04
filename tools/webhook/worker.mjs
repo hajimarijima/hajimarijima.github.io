@@ -945,7 +945,12 @@ async function farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, r
   let done = gd.ops.filter((o) => o.who === v), plots = GD ? GD.plots : [];
   const seen = new Set((GD && Array.isArray(GD.seen)) ? GD.seen : []);
   const all = [...gd.ops.filter((o) => o && o.who === v), ...others].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
-  for (const o of all) { if (seen.has(o.id)) continue; const r = gardenRun(cfg, plots, today, [{ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }], o.who); if (r.ok) plots = r.plots; } // きょう送った分で、まだ毎日の更新に入っていない分（自分と係の分）
+  // きょう送った分で、まだ毎日の更新に入っていない分（自分と係の分）。キーが別なので時刻が同じ時の順はわからない：当たらなかった分は、ほかが当たったあとにもう一度ためす
+  let pend = all.filter((o) => !seen.has(o.id));
+  for (let moved = true; moved && pend.length;) {
+    moved = false;
+    pend = pend.filter((o) => { const r = gardenRun(cfg, plots, today, [{ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }], o.who); if (!r.ok) return true; plots = r.plots; moved = true; return false; });
+  }
   const view = () => ({ plots, today, date, done, left: Math.max(0, G.perDay - done.length), perDay: G.perDay, staff: isStaff(cfg, v) });
   if (request.method === 'GET') return res(view());
   if (!G.on || !GD) return res({ error: 'closed' }, 403);

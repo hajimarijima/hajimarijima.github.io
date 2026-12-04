@@ -46,14 +46,27 @@ function stepGarden(S, { day, date, play = null, hist = () => {}, diary = () => 
   const seen = new Set(GD.seen), nm = (it) => WS.wsName(config, it), who = (k) => ((S.villagers || []).find((v) => v.key === k) || { display: k }).display;
   const res = { applied: 0, failed: 0, auto: [], harvested: {} };
   // 1) 遊ぶページの操作
-  for (const { d, k, o } of farmOpsOf(play)) {
-    if (seen.has(o.id)) continue;
-    seen.add(o.id);
-    if (WS.gardenShapeBad(config, [o])) { res.failed++; continue; }
-    const r = WS.gardenRun(config, GD.plots, WS.dayNo(d), [{ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }], k);
-    if (!r.ok) { res.failed++; continue; }
-    GD.plots = r.plots; res.applied++;
-    const a = r.acts[0];
+  //   受け口は村人ごとのキー（gd:<日付>:<村人>）なので、時刻が同じ操作の順はわからない。当たらなかった分は、ほかが当たったあとにもう一度ためす
+  let pend = [];
+  for (const x of farmOpsOf(play)) {
+    if (seen.has(x.o.id)) continue;
+    seen.add(x.o.id);
+    if (WS.gardenShapeBad(config, [x.o])) { res.failed++; continue; }
+    pend.push(x);
+  }
+  const done = [];
+  for (let moved = true; moved && pend.length;) {
+    moved = false;
+    pend = pend.filter((x) => {
+      const { d, k, o } = x;
+      const r = WS.gardenRun(config, GD.plots, WS.dayNo(d), [{ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }], k);
+      if (!r.ok) return true;
+      GD.plots = r.plots; res.applied++; moved = true; done.push({ k, a: r.acts[0] });
+      return false;
+    });
+  }
+  res.failed += pend.length;
+  for (const { k, a } of done) {
     if (a.t === 'harvest') diary(k, `野菜畑で${nm(a.crop)}を${a.n}個収穫した。`);
     else if (a.t === 'sow') diary(k, `野菜畑に${nm(a.crop)}の種をまいた。`);
     else if (a.t === 'till') diary(k, '野菜畑の土を耕した。');
