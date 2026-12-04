@@ -3,8 +3,10 @@ import { makeSkin } from './skingen.js';
 import { decodeWorld } from './tilemap.js';
 import { diaryPath } from './datafiles.js';
 import { versusTitles } from './versus.js';
+import { fillAccount } from './account.js'; // 町のアカウントのユーザー名（config.account の 1 か所）
 import { icon } from './icons.js'; // 上のメニューのアイコン（Lucide の形）
 import { setupMenu } from './menu.js'; // スマホの右上のメニュー
+import { pageHidden, gatePage } from './pages.js'; // しまっておくページ（config.pages）
 export const JOB = { wood: '木を切る', stone: '岩を掘る', food: '食べ物を集める', smith: '鍛冶（道具や防具を作る）' };
 export const RES = { wood: '木材', stone: '石', food: '食べ物' };
 export const RES_COLOR = { wood: '#b07a45', stone: '#8d939b', food: '#6aa84f' };
@@ -102,16 +104,26 @@ export function nav(current) {
   el.className = 'site-head';
   // 町のページは「./」で開く（URL の末尾に index.html が付かないように）
   const link = (h) => (h === 'index.html' ? './' : h);
-  el.innerHTML = '<a class="brand" href="./">はじまり島</a><nav aria-label="ページ">' +
-    items.map(([h, t]) => `<a href="${link(h)}"${h === current ? ' class="on" aria-current="page"' : ''}>${icon(NAV_ICON[h], { size: 18 })}<span>${t}</span></a>`).join('') + '</nav>';
+  el.innerHTML = '<a class="brand" href="./">はじまり島</a><nav aria-label="ページ"></nav>';
   document.body.prepend(el);
-  setupMenu(el, items.map(([h, t]) => ({ href: link(h), text: t, icon: NAV_ICON[h], on: h === current })));
-  import('./mine.js').then((m) => m.setupMine()).catch((e) => console.warn('自分の村人の表示', e));
+  // しまっておくページ（config.json の pages・js/pages.js）はメニューに出さない。設定を読むまでページの中身は見せない（町の画面はそのまま）
+  const root = document.documentElement;
+  if (current !== 'index.html') root.classList.add('pg-wait');
+  fetchData('config').catch(() => ({})).then((cfg) => {
+    const shown = items.filter(([h]) => !pageHidden(cfg, h));
+    el.querySelector('nav').innerHTML = shown.map(([h, t]) => `<a href="${link(h)}"${h === current ? ' class="on" aria-current="page"' : ''}>${icon(NAV_ICON[h], { size: 18 })}<span>${t}</span></a>`).join('');
+    setupMenu(el, shown.map(([h, t]) => ({ href: link(h), text: t, icon: NAV_ICON[h], on: h === current })));
+    gatePage(cfg, current);
+    root.classList.remove('pg-wait');
+    import('./mine.js').then((m) => m.setupMine()).catch((e) => console.warn('自分の村人の表示', e));
+  });
 }
 
 // 村人が 0 人の時の案内（どの画面でも同じ言葉）
-export const emptyText = (config) => `まだだれもいません。フォローしてコメントに『${(config && config.joinWord) || '住みたい'}』で、すぐ村人に`;
-export function emptyNote(config) { return `<p class="empty">${esc(emptyText(config))}</p>`; }
+// 住むのは DM で（config.joinWord を DM で送る）。せまい画面では「まだだれもいません。」の後で 2 行に分かれ、とちゅうでは折り返さない
+const emptyParts = (config) => ['まだだれもいません。', `DM で『${(config && config.joinWord) || '住みたい'}』と送ると、すぐ村人に`];
+export const emptyText = (config) => emptyParts(config).join('');
+export function emptyNote(config) { return `<p class="empty">${emptyParts(config).map((s) => `<span class="nw">${esc(s)}</span>`).join('')}</p>`; }
 
 // 0 日目（町が始まる前）の案内。config.startAt（日本時間）が決まっていれば、その日時も出す。1 日目より後は ''
 export function startAtMs(s) {
@@ -138,7 +150,8 @@ export const joinText = (config) => `フォローして、インスタの投稿�
   (config && config.jobChange && config.jobChange.enabled === false ? '' : `作業も「作業 釣り」のようにコメントすると変えられます（1 日 ${(config && config.jobChange && config.jobChange.perDay) || 1} 回まで）。`) +
   dmJoinText(config);
 // DM で入居（config.dm.enabled の時だけ config.dm.howTo を出す。docs/DMで入居する手順.md）
-export const dmJoinText = (config) => (config && config.dm && config.dm.enabled === true && config.dm.howTo ? String(config.dm.howTo) : '');
+//   文の {account} は config.account（js/account.js）
+export const dmJoinText = (config) => (config && config.dm && config.dm.enabled === true && config.dm.howTo ? fillAccount(config.dm.howTo, config) : '');
 // MBTI を出すか（config.mbtiOn）。村人の MBTI の文（書いていない人は ''）。例「MBTI：INFP-T」
 export const mbtiOn = (config) => !config || config.mbtiOn !== false;
 export const mbtiText = (v, config) => (mbtiOn(config) && v && v.mbti ? `MBTI：${v.mbti}${v.mbtiAT ? '-' + v.mbtiAT : ''}` : '');

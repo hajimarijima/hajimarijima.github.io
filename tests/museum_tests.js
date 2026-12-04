@@ -6,7 +6,8 @@ const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
-module.exports = function museumTests({ t, at, ROOT }) {
+module.exports = function museumTests({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }) {
+  // 育った町（村人・建物がある島）は TOWN_DIR から読む（始め直した直後は data_archive の前の町。run_tests.js）
   const imp = (f) => import(require('url').pathToFileURL(path.join(ROOT, f)).href);
   const C = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
   const MU = require(path.join(ROOT, 'js', 'museum.js'));
@@ -226,14 +227,14 @@ module.exports = function museumTests({ t, at, ROOT }) {
     assert.ok(/export function makeBuildSite/.test(m3) && /export function makeMuseum/.test(m3));
     const wd = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8');
     assert.ok(wd.includes('data/museum.json'), '毎日の更新で museum.json もコミットする');
-    const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'museum.json'), 'utf8'));
+    const j = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'museum.json'), 'utf8'));
     assert.ok(j.items && typeof j.items === 'object' && !Array.isArray(j.items), '展示は { 品: {by,...} } の形（本番では寄贈が入るので空とは限らない）');
   });
 
   t('博物館：sim.js を写しのデータで流す（人数が届いた朝に建ち、次の朝に寄贈が並ぶ）', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'museum-'));
     try {
-      fs.cpSync(path.join(ROOT, 'data'), tmp, { recursive: true });
+      fs.cpSync(TOWN_DIR, tmp, { recursive: true }); fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(tmp, 'config.json')); // 設定は今の config.json
       const cfg = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
       cfg.museum.unlockVillagers = 1; cfg.museum.cost = { wood: 0, stone: 0 }; // 写しだけ：すぐ建つ
       fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg));
@@ -271,14 +272,14 @@ module.exports = function museumTests({ t, at, ROOT }) {
       assert.ok(hs.some((h) => h.type === 'museum' && h.item === item && h.text.includes('さんが')));
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     // 本物の data/：村人が 150 人をこえた 5 日目に建った（島に 1 つ・町割りの道や広場・集会所にかからない）
-    const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'state.json'), 'utf8'));
+    const real = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'));
     assert.ok(real.museum && real.museum.open > 0, '本番は建っている');
-    const rw = require(path.join(ROOT, 'tools', 'store.js')).readWorld(path.join(ROOT, 'data'));
+    const rw = require(path.join(ROOT, 'tools', 'store.js')).readWorld(TOWN_DIR);
     const rb = rw.buildings.filter((b) => b.type === 'hakubutsukan');
     assert.strictEqual(rb.length, 1, '博物館は島に 1 つ');
     assert.strictEqual(rb[0].id, real.museum.building);
     for (const b of rw.buildings) if (b !== rb[0]) assert.ok(Math.hypot(b.x - rb[0].x, b.z - rb[0].z) > 11, 'ほかの建物とはなれている：' + b.id);
-    const hs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'history.json'), 'utf8'));
+    const hs = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'history.json'), 'utf8'));
     assert.ok(hs.some((h) => h.type === 'build' && h.museum === 'open' && /博物館が建った/.test(h.text)), '年表に「博物館が建った」');
   });
 };

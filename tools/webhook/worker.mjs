@@ -229,8 +229,9 @@ async function dmConfig(env, nowMs = Date.now()) {
   try {
     const r = await fetch(url, { cf: { cacheTtl: 300 } });
     if (r.ok) {
-      const d = ((await r.json()) || {}).dm || {};
-      dmCfg = { at: nowMs, v: { enabled: d.enabled === true, words: Array.isArray(d.words) && d.words.length ? d.words.map(String) : DM_WORDS } };
+      const j = (await r.json()) || {}, d = j.dm || {};
+      // account：町のアカウントのユーザー名（config.json の account の 1 か所。@ は外す）
+      dmCfg = { at: nowMs, v: { enabled: d.enabled === true, words: Array.isArray(d.words) && d.words.length ? d.words.map(String) : DM_WORDS, account: String(j.account || '').trim().replace(/^@+/, '') } };
       return dmCfg.v;
     }
     console.log('DM：config を読めませんでした', r.status);
@@ -326,8 +327,8 @@ export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, reco
   }
   return { pick, pending: [...new Set(pending)], found };
 }
-// 町のインスタのユーザー名（vars.DM_OWN_USERNAME。入れていない時は前のアカウントの名前）
-export const ownUsername = (env) => nfkc((env && env.DM_OWN_USERNAME) || 'comment_de_sodatsu').replace(/^@/, '');
+// 町のインスタのユーザー名（vars.DM_OWN_USERNAME、なければ config.json の account。どちらも読めない時は minade_island）
+export const ownUsername = (env, cfg) => nfkc((env && env.DM_OWN_USERNAME) || (cfg && cfg.account) || 'minade_island').replace(/^@/, '');
 export async function sweepDm(env, nowMs = Date.now()) {
   if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN || env.DM_SWEEP !== 'on') return 0;
   const cfg = await dmConfig(env, nowMs);
@@ -361,7 +362,7 @@ export async function sweepDm(env, nowMs = Date.now()) {
     const missing = recover.length && !recover.every((u) => convs.some((c) => want(c) && ((c.messages.data || []).some((m) => m && m.from && nfkc(m.from.username).toLowerCase() === u))));
     url = typeof next === 'string' && next.startsWith(igApi(env)) && data.length && ((recent && page < 2) || missing) ? next : null;
   }
-  const own = [env.DM_SEND_ID, env.IG_USER_ID, ownUsername(env)].filter((s) => s && s !== 'me');
+  const own = [env.DM_SEND_ID, env.IG_USER_ID, ownUsername(env, cfg)].filter((s) => s && s !== 'me'); // 町のアカウントの名前は config.json の account
   const { pick, pending, found } = sweepPick(convs, { nowMs, own, since, recover, words: cfg.words });
   for (const u of recover) console.log('DM：DM_RECOVER', u, found[u] ? `会話あり・入居の言葉 ${found[u].join ? 'あり' : 'なし'}・${found[u].hours ?? '-'} 時間前・町の返事 ${found[u].replied ? 'あり' : 'なし'}` : `会話が見つかりません（${convs.length} 会話を見ました）`);
   if (env.DM_SWEEP_REPORT === 'on') console.log('DM：返事のない入居の DM', pending.length, pending.join(','));

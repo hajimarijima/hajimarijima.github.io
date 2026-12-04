@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { icon } from './icons.js';
 import { TREE_LEN, TREE_LEAF_Y } from './blocks.js';
+import { accountHandle } from './account.js';
 
 const TIMES = [['now', '今', null], ['morning', '朝', 7], ['day', '昼', 12.5], ['evening', '夕方', 18.2], ['night', '夜', 21.5]];
 const FRAMES = { story: { w: 1080, h: 1920, name: '9:16' }, square: { w: 1080, h: 1080, name: '1:1' } };
@@ -715,7 +716,7 @@ function drawTags(g, fr, k, mainOnly = false) {
 // 入れ文字：右下に小さく「島の名前 @アカウント」
 function drawMark(g, W, H) {
   const cfg = T().config || {};
-  const text = `${cfg.title || 'はじまり島'} ${cfg.account || '@comment_de_sodatsu'}`.trim();
+  const text = `${cfg.title || 'はじまり島'} ${accountHandle(cfg)}`.trim(); // ユーザー名は config.json の account だけ（js/account.js）
   const fs = Math.round(W * 0.026), pad = Math.round(W * 0.034);
   g.font = `700 ${fs}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif`;
   const tw = g.measureText(text).width, bh = fs * 1.75, bw = tw + fs * 1.3;

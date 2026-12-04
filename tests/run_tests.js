@@ -18,7 +18,17 @@ const ROOT = path.join(__dirname, '..');
 const LIVE_CFG = path.join(ROOT, 'data', 'config.json');
 const isLive = (p) => typeof p === 'string' && path.resolve(p) === path.resolve(LIVE_CFG);
 const read0 = fs.readFileSync, copy0 = fs.copyFileSync;
-const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false');
+// 育った町（拠点・小屋・村人がある島）を読む所は TOWN_DIR から。本番の data/ が 1 日目より後ならそれ、
+//   始め直した直後（0 日目・村人なし）なら、いちばん新しい data_archive/<日付>/（始め直す前の町）を読む。どちらも読むだけ
+const TOWN_DIR = (() => {
+  const d = path.join(ROOT, 'data');
+  try { if ((JSON.parse(read0(path.join(d, 'state.json'), 'utf8')).day || 0) > 0) return d; } catch (e) { /* 読めなければ保管の方 */ }
+  const A = path.join(ROOT, 'data_archive');
+  const last = fs.existsSync(A) ? fs.readdirSync(A).filter((x) => fs.existsSync(path.join(A, x, 'state.json'))).sort().pop() : null;
+  return last ? path.join(A, last) : d;
+})();
+// 新しいアカウントで始めた直後は votePostUrl が空。テストでは liveCfg() と同じく、投票の投稿の URL を貼った後として試す
+const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false').replace(/("votePostUrl"\s*:\s*)""/, '$1"https://www.instagram.com/p/TEST/"');
 fs.readFileSync = (p, ...a) => { const r = read0(p, ...a); return isLive(p) && typeof r === 'string' ? unpause(r) : r; };
 fs.copyFileSync = (src, dst, ...a) => (isLive(src) ? fs.writeFileSync(dst, unpause(read0(LIVE_CFG, 'utf8'))) : copy0(src, dst, ...a));
 // 本番の config.json を読む。拠点の投票（needPost）は、投票の投稿の URL を貼った後として試す
@@ -28,6 +38,8 @@ function liveCfg() {
   return c;
 }
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample_comments.json'), 'utf8'));
+// 町のアカウントのユーザー名（本番の config.json の account の 1 か所から。js/account.js）
+const OWNER = require('../js/account.js').ownerAccounts(JSON.parse(read0(LIVE_CFG, 'utf8')))[0] || 'town_account';
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('OK  ' + name); };
 
@@ -1883,7 +1895,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
 {
   const TPm = require('../js/townplan.js'), TNm = require('../js/tents.js');
   const cfgTP = liveCfg();
-  const live = () => STORE.readWorld(path.join(ROOT, 'data')); // 本番の島（読むだけ）
+  const live = () => STORE.readWorld(TOWN_DIR); // 本番の島（読むだけ）
   // 建物の四角（look の w・d、なければ半径の丸を四角に）。pad だけ広げる
   const rectOf = (b, pad = 0.3) => { const L = cfgTP.buildings[b.type].look; const w = (L.w || 4) / 2 + pad, d = (L.d || 4) / 2 + pad; const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => ({ x: b.x + u * c + v * s, z: b.z - u * s + v * c })); };
   const overlap = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q.z - p.z, nz = p.x - q.x; const pr = (Q) => Q.map((o) => o.x * nx + o.z * nz); const a = pr(A), b = pr(B); if (Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a)) return false; } return true; };
@@ -2041,7 +2053,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       // 右下の列（v=28）は 9〜13 号が順に並ぶ（21 号だった小屋は 13 号。住人はその小屋のまま）。裏の列は 9〜12 号の裏に 22〜25 号
       assert.deepStrictEqual(hutsW.filter((b) => Math.abs(ST0.sv(b).v - 28) < 0.1).sort((a, b) => ST0.sv(b).s - ST0.sv(a).s).map(noOf), [9, 10, 11, 12, 13], '右下の列は 9〜13 号');
       assert.deepStrictEqual(hutsW.filter((b) => Math.abs(ST0.sv(b).v - 38.5) < 0.1).sort((a, b) => ST0.sv(b).s - ST0.sv(a).s).map(noOf), [22, 23, 24, 25], '右下の列の裏は 22〜25 号');
-      { const lifeW = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'life.json'), 'utf8')), perW = {}; for (const k in lifeW) if (lifeW[k].home) perW[lifeW[k].home] = (perW[lifeW[k].home] || 0) + 1;
+      { const lifeW = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'life.json'), 'utf8')), perW = {}; for (const k in lifeW) if (lifeW[k].home) perW[lifeW[k].home] = (perW[lifeW[k].home] || 0) + 1;
         assert.strictEqual(perW.hut_21, 4, '13 号（もとの 21 号）の住人はそのまま'); for (const h of Object.keys(perW)) assert.ok(hutsW.some((b) => b.id === h), '住人の家がある ' + h); }
       // 家でない建物から道への道は、縦・横だけ（斜めなし）。小屋の下を通らない。道につながる
       const homeRoadIdsT = (x) => RD.some((s) => s.kind === 'home' && s.id === x.id);
@@ -2063,15 +2075,16 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     }
     // テント：やめた（家のない人は たき火のそば）。テントで寝ていた 8 人は小屋 4号・5号に住む
     assert.strictEqual(TNm.tentCfg(cfgTP).on, false, 'テントはやめた');
-    const life = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/life.json'), 'utf8'));
-    const vs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/villagers.json'), 'utf8'));
+    const life = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'life.json'), 'utf8'));
+    const vs = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'villagers.json'), 'utf8'));
     assert.strictEqual(TNm.tentPlan(vs, life, cfgTP).tents, 0, 'テントを張らない');
     const per = {}; for (const k in life) if (life[k].home) per[life[k].home] = (per[life[k].home] || 0) + 1;
     for (const [h, n] of Object.entries(per)) { const b = w0.buildings.find((x) => x.id === h); assert.ok(b && n <= cfgTP.buildings[b.type].cap, h + ' の定員'); }
   });
   t('町割り：毎日の sim で、自動の小屋は住む区に、広場には木も岩も建物も置かない', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-plan-'));
-    for (const f of fs.readdirSync(path.join(ROOT, 'data'))) { const p = path.join(ROOT, 'data', f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(dir, f)); else fs.cpSync(p, path.join(dir, f), { recursive: true }); }
+    for (const f of fs.readdirSync(TOWN_DIR)) { const p = path.join(TOWN_DIR, f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(dir, f)); else fs.cpSync(p, path.join(dir, f), { recursive: true }); }
+    fs.copyFileSync(LIVE_CFG, path.join(dir, 'config.json')); // 設定は今の config.json
     fs.rmSync(path.join(dir, 'inbox'), { recursive: true, force: true });
     const w0 = STORE.readWorld(dir);
     // 番号の場所がもう小屋でうまっている時は、新しい方の 3 軒をどけておく（自動の小屋がそこに建つかを見る）
@@ -2154,7 +2167,7 @@ t('りんごの木：前の形の world.json（fruit を持たない）も読め
   const again = TMa.encodeWorld(w);
   assert.deepStrictEqual(again.objs, TMa.encodeWorld({ size: 120, seaZ: 200, trees, rocks: [], bushes: [], buildings: [], fields: [] }).objs);
   // 本物の data/world.json も読める（読むだけ）
-  const live = STORE.readWorld(path.join(ROOT, 'data'));
+  const live = STORE.readWorld(TOWN_DIR);
   assert.ok(Array.isArray(live.trees) && live.trees.every((x) => x.fruit === undefined || x.fruit === 'apple'));
 });
 t('りんごの木：食べ物の村人がもぐ・りんごはチェストへ・日記「りんごの木を見つけた」・もいだ木は regrowDays 日でまた実る', () => {
@@ -3366,7 +3379,7 @@ t('対決投票：URL が空なら始まらない・start を過ぎたら始ま�
     c('1', 'ra', 'きのこ', '2026-12-01T00:00:00Z'), c('1', 'ra', 'たけのこ派に変えます', '2026-12-02T00:00:00Z'), // 最後の票（B）
     c('2', 'rb', 'B', '2026-12-02T00:00:00Z'), c('3', 'rc', 'A', '2026-12-02T00:00:00Z'), c('3', 'rc', 'がんばれー', '2026-12-03T00:00:00Z'), // 票のないコメントは消さない
     c('7', 'guest1', 'たけのこ', '2026-12-02T00:00:00Z'), c('8', 'guest2', 'b', '2026-12-02T00:00:00Z'), // 住人でない人
-    c('9', 'rz', 'B', '2026-12-02T00:00:00Z'), c('5', 'comment_de_sodatsu', 'A', '2026-12-02T00:00:00Z'), // 町のアカウントは数えない
+    c('9', 'rz', 'B', '2026-12-02T00:00:00Z'), c('5', OWNER, 'A', '2026-12-02T00:00:00Z'), // 町のアカウントは数えない
     c('6', 'late', 'A', '2026-12-09T00:00:00Z'), // 締め切りのあと
   ];
   const inbox = { versusComments: { id: 'kinoko_takenoko', comments: cs } };
@@ -3691,7 +3704,7 @@ at('DM で入居：受け口（worker.mjs）が messages の Webhook を積む�
 at('DM で入居：取りこぼした DM を会話から拾う（KV に書けなかった時など。sweepPick・sweepDm）', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
   const now = Date.parse('2026-11-30T01:00:00Z'), ago = (min) => new Date(now - min * 60e3).toISOString().replace('.000Z', '+0000');
-  const me = { id: '17841', username: 'comment_de_sodatsu' };
+  const me = { id: '17841', username: OWNER };
   const conv = (user, sid, msgs) => ({ updated_time: msgs[0][1], messages: { data: msgs.map(([who, t, text], i) => ({ id: `m_${sid}_${i}`, created_time: t, from: who === 'me' ? me : { id: sid, username: user }, message: text })) } });
   const convs = [
     conv('alice', '501', [['u', ago(100), '住みたいです！']]), // 返事なし・100 分前 → 拾う
@@ -3702,7 +3715,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
     conv('Frank', '506', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前。DM_RECOVER にいる時だけ拾う
     conv('gina', '507', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前・DM_RECOVER にいない → 拾わない
   ];
-  const opt = { nowMs: now, own: ['17841', 'comment_de_sodatsu'], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
+  const opt = { nowMs: now, own: ['17841', OWNER], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
   const r = W.sweepPick(convs, opt);
   assert.deepStrictEqual(r.pick.map((x) => x.username).sort(), ['Frank', 'alice']);
   assert.deepStrictEqual(r.pending.sort(), ['alice', 'carol', 'gina'], '返事のない入居の DM の送り主（DM_RECOVER の人は別に数える）');
@@ -4061,7 +4074,7 @@ t('海のサメ：背びれは沖だけ（陸・浜・橋・桟橋に近づく�
   const AM = require('../js/animalmove.js');
   const cfg = liveCfg(), S = cfg.sea;
   assert.ok(S && S.sharks >= 1 && S.margin >= 5, 'config.sea');
-  const w = STORE.readWorld(path.join(ROOT, 'data')); // 読むだけ
+  const w = STORE.readWorld(TOWN_DIR); // 読むだけ
   const world = { ...w, buildings: [...w.buildings, { id: 'dk', type: 'dock', x: 0, z: 49 }] }; // 桟橋があっても近づかない
   let shown = 0;
   for (let k = 0; k < S.sharks; k++) for (let tt = 0; tt < 3000; tt += 0.5) {
@@ -4124,7 +4137,7 @@ t('夜の魔物：3 つ目の大きな島の上だけ（海・段・木・岩に
   for (const k of ['zombie', 'skeleton', 'mud', 'wolf', 'shroom']) assert.ok(kinds.includes(k), '前からいる敵と新しい 3 種がいっしょに出る ' + k);
   assert.deepStrictEqual(FM.foeKinds({ counts: { zombie: 2, mud: 1, nope: 3 } }), ['zombie', 'zombie', 'mud'], '種類ごとの数');
   assert.ok(cfg.enemies && cfg.enemies.enabled === false && /村には来ない/.test(cfg.enemies.note), '村に攻めてくる敵（剣・見張り）はまだ出ない');
-  const world = STORE.readWorld(path.join(ROOT, 'data')); // 読むだけ
+  const world = STORE.readWorld(TOWN_DIR); // 読むだけ
   const isl = FM.foeIsland(world, NF.island), main = world.islands.find((i) => i.id === 'main');
   assert.ok(isl && isl.id !== 'main' && isl.id !== 'north' && isl.r > main.r, '3 つ目の大きな島');
   const area = FM.foeArea(world, isl, NF);
@@ -4707,8 +4720,9 @@ t('sim.js：誕生日パーティ（同じ日の人はまとめて 1 回・経�
 // ---------- 引っ越し（tools/moveout.js）：本物の data を一時フォルダに写して試す（本物の data/ では動かさない） ----------
 t('引っ越し：その人の id がどこにも残らない・空き家にもどる・前のコメントでは住み直さず、新しい「住みたい」で住める', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-moveout-'));
-  const src = path.join(ROOT, 'data');
+  const src = TOWN_DIR;
   fs.cpSync(src, dir, { recursive: true, filter: (p) => !['inbox', 'import'].includes(path.relative(src, p).split(/[\\/]/)[0]) });
+  fs.copyFileSync(LIVE_CFG, path.join(dir, 'config.json')); // 設定は今の config.json
   assert.ok(!fs.existsSync(path.join(dir, 'inbox')), 'inbox は写さない');
   assert.notStrictEqual(path.resolve(dir), path.resolve(src));
   const env = { ...process.env, TOWN_DATA: dir, TOWN_SALT_QUIET: '1', TOWN_VAULT: dir + '-vault' };
@@ -4787,8 +4801,9 @@ t('引っ越し：その人の id がどこにも残らない・空き家にも�
 t('引っ越しの保管と復元：30 日以内なら元の家・関係ごともどる・30 日を過ぎるともどせず消える', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-restore-'));
   const vault = dir + '-vault';
-  const src = path.join(ROOT, 'data');
+  const src = TOWN_DIR;
   fs.cpSync(src, dir, { recursive: true, filter: (p) => !['inbox', 'import'].includes(path.relative(src, p).split(/[\\/]/)[0]) });
+  fs.copyFileSync(LIVE_CFG, path.join(dir, 'config.json')); // 設定は今の config.json
   const env = { ...process.env, TOWN_DATA: dir, TOWN_SALT_QUIET: '1', TOWN_VAULT: vault };
   delete env.TOWN_SALT; delete env.GITHUB_ACTIONS; delete env.TOWN_HIDDEN;
   const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -4877,24 +4892,24 @@ t('引っ越しの保管と復元：30 日以内なら元の家・関係ごと�
 });
 
 // ---------- 手紙と家の飾り（tests/home_tests.js） ----------
-require('./home_tests.js')({ t, at, ROOT });
+require('./home_tests.js')({ t, at, ROOT, TOWN_DIR });
 // ---------- 誰かの家に遊びに行く（tests/visit_tests.js） ----------
-require('./visit_tests.js')({ t, at, ROOT });
-require('./treasure_tests.js')({ t, at, ROOT }); // 遊ぶの宝探し（金属探知機）
-require('./museum_tests.js')({ t, at, ROOT }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
-require('./workbench_tests.js')({ t, at, ROOT }); // 作業台（テスト中）：道具を作る・ランクを上げる
+require('./visit_tests.js')({ t, at, ROOT, TOWN_DIR });
+require('./treasure_tests.js')({ t, at, ROOT, TOWN_DIR }); // 遊ぶの宝探し（金属探知機）
+require('./museum_tests.js')({ t, at, ROOT, TOWN_DIR }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
+require('./workbench_tests.js')({ t, at, ROOT, TOWN_DIR }); // 作業台（テスト中）：道具を作る・ランクを上げる
 t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会所の場所に 1 つ建っている・年表に残る・道や広場にかからない', () => {
   const ST0 = require('../tools/store.js'), cfg = liveCfg();
-  const w = ST0.readWorld(path.join(ROOT, 'data'));
+  const w = ST0.readWorld(TOWN_DIR);
   const hs = w.buildings.filter((b) => b.type === 'hall');
   assert.strictEqual(hs.length, 1, '集会所は 1 つ');
   const H = cfg.townPlan.hall, b = hs[0];
   assert.ok(Math.hypot(b.x - (w.square.x + H.dx), b.z - (w.square.z + H.dz)) < 0.05, '集会所の場所');
   assert.strictEqual(cfg.buildings.hall.look.kind, 'hall');
   assert.strictEqual(cfg.buildings.hall.look.design, 'stage_gazebo');
-  const st = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'state.json'), 'utf8'));
+  const st = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'));
   assert.ok([...(st.decisions || []), ...(st.votes || [])].some((v) => v.kind === 'hall' && v.hall === 'stage_gazebo'), '投票の結果は A');
-  const hist = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'history.json'), 'utf8'));
+  const hist = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'history.json'), 'utf8'));
   assert.ok(hist.some((h) => h.type === 'build' && h.buildingType === 'hall' && /舞台/.test(h.text) && /東屋/.test(h.text)), '年表に「集会所（舞台＋東屋）が建った」');
   const src = fs.readFileSync(path.join(ROOT, 'js', 'hall3d.js'), 'utf8');
   assert.ok(/export function makeHall/.test(src) && src.includes('みんなの舞台') && src.includes('みんなの広場'));
@@ -4907,13 +4922,38 @@ t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会
   const ins = fs.readFileSync(path.join(ROOT, 'js', 'hallinside.js'), 'utf8');
   assert.ok(/export function openHallInside/.test(ins) && ins.includes('みんなの舞台') && ins.includes('bench(') && ins.includes('長机') && ins.includes('立ち見') && ins.includes('sitPose('), '中は舞台と客席のベンチ・立ち見・お茶の机・ときどき村人');
 });
-require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
-require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
-require('./market_tests.js')({ t, at, ROOT }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
-require('./cardinfo_tests.js')({ t, at, ROOT }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
-require('./stamina_tests.js')({ t, at, ROOT }); // スタミナ（村人の暮らし）と、あそぶ画面の回数
-require('./cooking_tests.js')({ t, at, ROOT }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
-require('./garden_tests.js')({ t, at, ROOT }); // 野菜畑（テスト。区画の段階・係・受け口の /play/farm・毎日の更新・直売所・町の 3D）
+require('./cave_tests.js')({ t, at, ROOT, TOWN_DIR }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
+require('./workshop_tests.js')({ t, at, ROOT, TOWN_DIR }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
+require('./market_tests.js')({ t, at, ROOT, TOWN_DIR }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
+require('./cardinfo_tests.js')({ t, at, ROOT, TOWN_DIR }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
+require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村人の暮らし）と、あそぶ画面の回数
+require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
+require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
+// ---------- 始め直し（新しいアカウント・島だけ） ----------
+t('しまっておくページ：投票・ランキング・バッジ・遊ぶはメニューに出さず「乞うご期待！」。遊ぶだけはログインした端末なら開ける', () => {
+  const P = require('../js/pages.js'), cfg = liveCfg();
+  for (const p of ['vote.html', 'rank.html', 'badges.html', 'play.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p);
+  for (const p of ['index.html', 'history.html', 'people.html', 'me.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
+  assert.ok(P.pageOpen(cfg, 'play.html', true) && !P.pageOpen(cfg, 'play.html', false), '遊ぶはログインした端末だけ');
+  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.pageOpen(cfg, p, true), 'ログインしていても開けない ' + p);
+  assert.ok(P.pageOpen({}, 'vote.html', false) && !P.pageHidden({}, 'rank.html'), '設定がなければ今までどおり全部出す');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8').includes('乞うご期待！'));
+  const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8');
+  assert.ok(/pageHidden\(cfg, h\)/.test(cm) && /gatePage\(cfg, current\)/.test(cm), 'メニューは設定で絞り、開けないページは nav() でふさぐ');
+});
+t('始め直し：町のアカウントのユーザー名は config.json の account の 1 か所だけ・大きな島（半径 180）が作れる', () => {
+  const OLD = String(liveCfg().account || '').replace(/^@/, '');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['node_modules', 'video'].includes(e.name) ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]));
+  const files = [...walk(path.join(ROOT, 'js')), ...walk(path.join(ROOT, 'tools')), ...fs.readdirSync(ROOT).filter((f) => f.endsWith('.html')).map((f) => path.join(ROOT, f))].filter((f) => /\.(js|mjs|html)$/.test(f));
+  if (OLD) for (const f of files) assert.ok(!read0(f, 'utf8').includes(OLD), 'ユーザー名を直接書かない：' + path.relative(ROOT, f));
+  const IL = require('../tools/island_layout.js'), cfg = liveCfg();
+  const w = IL.buildIslandWorld({ seed: 'big-test', ores: cfg.ores, gather: cfg.gather, debris: [], candidates: cfg.baseVote.candidates, mainR: 180 });
+  const m = w.islands[0];
+  assert.strictEqual(m.r, 180); assert.ok(m.land && m.land.flat && m.land.flat.r > 100, '村を建てられる平らな所');
+  for (const c of cfg.baseVote.candidates) assert.ok(Math.hypot(c.x - m.land.flat.x, c.z - m.land.flat.z) < m.land.flat.r - 20, '拠点の候補は平らな所 ' + c.name);
+  const st = JSON.parse(read0(path.join(ROOT, 'data', 'state.json'), 'utf8'));
+  if ((st.day || 0) === 0) { const lw = STORE.readWorld(path.join(ROOT, 'data')); assert.ok(lw.islands[0].r >= 180, '始め直した島は大きい'); }
+}); // 野菜畑（テスト。区画の段階・係・受け口の /play/farm・毎日の更新・直売所・町の 3D）
 
 t('招待リンク：DM の「紹介 key」で招待した人が付き、人数で称号とごほうび', () => {
   const REF = require('../tools/referral');

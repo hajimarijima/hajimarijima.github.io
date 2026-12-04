@@ -6,7 +6,8 @@ const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
-module.exports = function caveTests({ t, at, ROOT }) {
+module.exports = function caveTests({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }) {
+  // 育った町（村人・建物がある島）は TOWN_DIR から読む（始め直した直後は data_archive の前の町。run_tests.js）
   const imp = (f) => import(require('url').pathToFileURL(path.join(ROOT, f)).href);
   const C = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
   const WS = require(path.join(ROOT, 'js', 'workshop.js'));
@@ -29,7 +30,7 @@ module.exports = function caveTests({ t, at, ROOT }) {
     for (const k of got) { assert.ok(C.items[k], 'items にある：' + k); assert.ok(fs.existsSync(path.join(ROOT, 'icons', k + '.png')), '絵がある：' + k); }
     for (const k of CV.explore.fish.map((x) => x[0])) assert.ok(C.fishing.sizes[k], '大きさの決まり：' + k);
     // 3 つ目の島＝ world.json の far（夜の魔物の島と同じ）
-    const world = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'world.json'), 'utf8'));
+    const world = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'world.json'), 'utf8'));
     assert.ok(world.islands.some((i) => i.id === 'far'));
     assert.strictEqual(C.nightFoes.island, CV.isle);
   });
@@ -262,7 +263,7 @@ module.exports = function caveTests({ t, at, ROOT }) {
   t('洞窟：sim.js を写しのデータで流す（人数が届いた日に開き、次の日に掘る）', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cave-'));
     try {
-      fs.cpSync(path.join(ROOT, 'data'), tmp, { recursive: true });
+      fs.cpSync(TOWN_DIR, tmp, { recursive: true }); fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(tmp, 'config.json')); // 設定は今の config.json
       const cfg = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
       cfg.cave.unlockVillagers = 1; // 写しだけ：すぐ開く
       fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg));
@@ -278,7 +279,7 @@ module.exports = function caveTests({ t, at, ROOT }) {
       assert.ok(st.today.cave && st.today.cave.floor === 1);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     // 本物の data/ は閉じたまま（113 人ほど）
-    const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'state.json'), 'utf8'));
+    const real = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'));
     assert.ok(!real.cave || !real.cave.open);
   });
 };

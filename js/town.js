@@ -16,6 +16,7 @@ import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHo
 import { makeField, makePond, animatePond, makeBobber, makeAnimal, animateAnimal, animalPos, makeShark, animateShark } from './farm3d.js';
 import { bodyQuad, bodyOf, insidePen, clearOfPen, penSlot, outsidePen, penFencePoints, fleeHeading, fwd, faceOf, angDiff, toLocal, toWorld, quadsOverlap, quadDepth, sharkPos } from './animalmove.js'; // 動物が逃げる・柵の中・海のサメ
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
+import { pageHidden } from './pages.js'; // しまっておくページ（投票のページなど。config.pages）
 import { makeSky, jstHour, parseTime, phaseName } from './daynight.js';
 import { favColor, favEdge, favInk, genderText, hitokoto, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
 import { hourOf, hourText, isNight } from './hours.js';
@@ -48,6 +49,7 @@ import { decorOn } from './decor.js';
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
+import { profileUrlOf } from './account.js'; // インスタのプロフィール（config.account の 1 か所から）
 import { planOn, plazaOf, hallOf, soonSites, zoneOf, homeRoads, streetOf, streetLink } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { pickSlot as tpPickSlot } from './townplan.js'; // 博物館の建設中の場所（見本の ?museum=site だけ。ふだんは state.museum.site）
 import { makeBuildSite } from './museum3d.js'; // 建設中の姿（博物館の 150 人待ち・材料を集めている建物）
@@ -181,20 +183,28 @@ async function main() {
   controls.maxPolarAngle = 1.3; controls.minPolarAngle = 0.25;
   // 小さな島の町：開いた時のカメラは、はじまり島がちょうど 1 画面に入る所（向きは前と同じ。画面の縦横の比で距離を決める）
   let VIEW_K = 1; // 開いた時のカメラが前（約 69）より遠い分だけ、札や細かい姿を出す距離ものばす
+  // 大きなはじまり島（world.islands[0].land。tools/init.js --big）の半径（ふつうの島は 0）
+  const BIG_R = ISLANDS && world.islands[0].land ? world.islands[0].r * 1.12 : 0;
   if (ISLANDS) {
     const m = world.islands[0];
     camera.aspect = stage.clientWidth / Math.max(1, stage.clientHeight); camera.updateProjectionMatrix();
-    const tgt = new THREE.Vector3(m.x, 0, m.z + 2), dir = new THREE.Vector3(0, 46, 52).normalize();
-    const pts = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2, r = radiusAt(m, a) + 1.5; return new THREE.Vector3(m.x + Math.cos(a) * r, 0, m.z + Math.sin(a) * r); });
+    // 大きな島：建物がまだない間（島だけの時）は島ぜんぶ、建物ができたら村（拠点と建物のまわり）が 1 画面に入る所から
+    const B0 = BIG_R ? world.buildings.filter((b) => onLand(world, b.x, b.z) && (islandAt(world, b.x, b.z, -3) || {}).id === MAIN) : [];
+    const sq = world.square || { x: m.x, z: m.z };
+    const vr = B0.length ? Math.max(48, ...B0.map((b) => Math.hypot(b.x - sq.x, b.z - sq.z) + 14)) : 0;
+    const tgt = vr ? new THREE.Vector3(sq.x, 0, sq.z + 2) : new THREE.Vector3(m.x, 0, m.z + 2), dir = new THREE.Vector3(0, 46, 52).normalize();
+    const C0 = vr ? sq : m;
+    const pts = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2, r = vr || radiusAt(m, a) + 1.5; return new THREE.Vector3(C0.x + Math.cos(a) * r, 0, C0.z + Math.sin(a) * r); });
     const q = new THREE.Vector3();
     let d = 40;
-    for (; d < 320; d += 2) {
+    for (; d < 3000; d += 2) {
       camera.position.copy(tgt).addScaledVector(dir, d); camera.lookAt(tgt); camera.updateMatrixWorld();
       if (pts.every((p) => { q.copy(p).project(camera); return Math.abs(q.x) < 0.95 && q.y < 0.86 && q.y > -0.95; })) break;
     }
     controls.target.copy(tgt);
     controls.maxDistance = Math.max(controls.maxDistance, d * 1.4);
     VIEW_K = Math.max(1, d / 69.4);
+    if (BIG_R) VIEW_K = Math.min(VIEW_K, 2.4); // 大きな島を遠くから見る時も、札や細かい姿は前と同じくらいの距離まで（重くしない）
     camera.far = Math.max(camera.far, d * 4); camera.updateProjectionMatrix();
   }
   controls.screenSpacePanning = false;
@@ -287,31 +297,59 @@ async function main() {
     .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
     .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []); // 野菜畑（テスト。js/garden_town.js）と直売所
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
-  const VIEW_R = LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8);
-  const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE });
+  // 大きな島：近くはチャンク（木・岩つき。PC 12・スマホ 9 チャンク）、その外はすべての島まで粗い 1 枚の遠景（far・木なし）。
+  //   遠景の外は霧の輪でまるくぼかす。遠景は 1 回の描画なのでスマホでも軽い
+  const BIG_VIEW = BIG_R ? (LITE ? 9 : 12) : 0;
+  const FAR_R = BIG_R ? Math.min(1000, Math.max(...world.islands.map((i) => Math.hypot(i.x, i.z) + i.r)) + 40) : 0;
+  const VIEW_R = Math.max(LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8), BIG_VIEW);
+  const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE, far: FAR_R ? { R: FAR_R, step: 4 } : null });
   terrain.update(controls.target);
   for (let i = 0; i < (LITE ? 10 : 40) && terrain.pending; i++) terrain.update(controls.target); // 近くは開いた時に作っておく（スマホは少しだけ。残りは動き出してから少しずつ）
   const VIEW_UNITS = VIEW_R * 16 * BLOCK;
   window.TOWN.terrain = terrain;
+  let caveSync = null;
+  // 大きな島の洞窟の入口（js/terrain_gen.js の mainLandFeatures）：石の岩場（高さ 5 ブロック）に開いた口の天井（3〜5 ブロック）と、奥の暗がり。
+  //   天井の上の面・前の面は岩場と同じ高さ・同じ面にそろえる（すき間も段もない）。横は口の壁にぴったり
+  if (terrainGen.land && terrainGen.land.cave) {
+    const cv = terrainGen.land.cave, B = BLOCK;
+    const x0 = (cv.ci - 1) * B, x1 = (cv.ci + 2) * B, zb = (cv.cj - 5) * B, zf = (cv.cj + 1) * B, y0 = 3 * B, y1 = cv.h * B;
+    const pos = [], col = [], nor = [], C = new THREE.Color();
+    const quad = (a, b, c, d, n, hex, k) => { C.setHex(hex).multiplyScalar(k); for (const p of [a, b, c, a, c, d]) { pos.push(...p); nor.push(...n); col.push(C.r, C.g, C.b); } };
+    quad([x0, y1, zb], [x0, y1, zf], [x1, y1, zf], [x1, y1, zb], [0, 1, 0], 0x8d9095, 1); // 上（岩場の上と同じ色）
+    quad([x1, y1, zf], [x0, y1, zf], [x0, y0, zf], [x1, y0, zf], [0, 0, 1], 0x767a80, 0.7); // 前（岩場の前の面と同じ色）
+    quad([x0, y0, zf], [x0, y0, zb], [x1, y0, zb], [x1, y0, zf], [0, -1, 0], 0x5a5e63, 0.8); // 下（口の中から見上げる所）
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const roof = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    roof.castShadow = roof.receiveShadow = !LITE; scene.add(roof);
+    const dark = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y0, 2.5 * B), new THREE.MeshBasicMaterial({ color: 0x110e0c }));
+    dark.position.set((x0 + x1) / 2, y0 / 2, zb + 1.25 * B); scene.add(dark);
+    window.TOWN.caveMouth = { x: (x0 + x1) / 2, z: zf, y: y0 };
+    // 遠くでチャンクをまとめた形（2×2・4×4）で描いている間は、岩場の形が変わるので天井と暗がりは出さない（浮かない）
+    const corners = [[x0 - 2 * B, zb - 2 * B], [x1 + 2 * B, zb - 2 * B], [x0 - 2 * B, zf + 0.1], [x1 + 2 * B, zf + 0.1]]; // 岩場の四すみ
+    caveSync = () => { const on = corners.every(([x, z]) => terrain.stepAt(x, z) === 1); roof.visible = on; dark.visible = on; };
+    caveSync();
+  }
   // 草花（見た目だけ）。テントの床にかかる物は、テントを置いたあとで隠す（decoInst）
   const decoInst = [];
   {
     const R = rnd('flowers');
     const geo = new THREE.BoxGeometry(0.18, 0.25, 0.18);
     const cols = [0xf2f2f2, 0xf2d24a, 0xe2507a, 0x6a9cd8];
+    const NFL = BIG_R ? 180 : 60, NTU = BIG_R ? 760 : 260; // 大きな島は広い分だけ多く（1 つのメッシュなので軽い）
     cols.forEach((c, ci) => {
-      const inst = new THREE.InstancedMesh(geo, mat(c), 60); decoInst.push(inst);
+      const inst = new THREE.InstancedMesh(geo, mat(c), NFL); decoInst.push(inst);
       const m4 = new THREE.Matrix4();
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < NFL; i++) {
         let x = (R() - 0.5) * 140, z = (R() - 0.5) * 120 - 10, hide = 0;
         if (ISLANDS) { const p = randomLand(world, R, 5, 12) || { x: 0, z: 0, y: -60 }; x = p.x; z = p.z; hide = p.y || 0; } // 島の草の上だけ（だめなら見えない所）
         m4.makeTranslation(x, 0.12 + hide, ISLANDS ? z : Math.min(z, world.seaZ - 4)); inst.setMatrixAt(i, m4);
       }
       scene.add(inst);
     });
-    const tufts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.15, 0.5), mat(0x76a84c), 260);
+    const tufts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.15, 0.5), mat(0x76a84c), NTU);
     const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < NTU; i++) {
       let x = (R() - 0.5) * 150, z = Math.min((R() - 0.5) * 130 - 10, world.seaZ - 4), hide = 0;
       if (ISLANDS) { const p = randomLand(world, R, 5, 12) || { x: 0, z: 0, y: -60 }; x = p.x; z = p.z; hide = p.y || 0; }
       m4.makeTranslation(x, 0.07 + hide, z); tufts.setMatrixAt(i, m4);
@@ -2917,6 +2955,21 @@ async function main() {
         if (tg.p._hidden) tg.p.label.style.opacity = '0';
       }
     }
+    // 拠点の候補の札（A・B・C）：遠くから見て重なる時は、下の札から順に、重ならない所まで上へずらす
+    if ((frame & 3) === 0) {
+      const bts = btags.filter((bt) => bt.element.classList.contains('basetag'));
+      if (bts.length > 1) {
+        const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+        const items = bts.map((bt) => { v.copy(bt.position).project(camera); const w = bt.element.offsetWidth, h = bt.element.offsetHeight; return { el: bt.element, x: (v.x + 1) / 2 * r.width - w / 2, y: (1 - v.y) / 2 * r.height - h, w, h }; }).sort((a, b) => b.y - a.y);
+        const placed = [];
+        for (const it of items) {
+          let y = it.y;
+          for (let k = 0; k < 6; k++) { const hit = placed.find((p) => it.x < p.x + p.w + 4 && p.x < it.x + it.w + 4 && y < p.y + p.h + 3 && p.y < y + it.h + 3); if (!hit) break; y = hit.y - it.h - 3; }
+          it.el.style.marginTop = y < it.y ? Math.round(y - it.y) + 'px' : '0';
+          placed.push({ ...it, y });
+        }
+      }
+    }
     for (const bt of btags) {
       const dd = camera.position.distanceTo(bt.position);
       bt.element.style.opacity = dd > 75 * VIEW_K && !bt.element.classList.contains('new') && !bt.element.classList.contains('islandtag') && !bt.element.classList.contains('chesttag') && !bt.element.classList.contains('basetag') ? '0' : '1';
@@ -2925,12 +2978,20 @@ async function main() {
     controls.target.y = window.TOWN.camY || 0; // 花火の夜だけ、空を見上げるため高くする（js/party3d.js）
     camStep(dt);
     terrain.update(controls.target);
+    if (caveSync && (frame & 7) === 0) caveSync();
     sky.follow(camera);
-    if ((frame & 3) === 0) { cloudCol.copy(cloudDay).lerp(cloudNight, Math.min(1, Math.max(0, sky.n))); clouds.tint(cloudCol, 0.8 - Math.max(0, sky.n) * 0.15); }
+    // 雲より上から見下ろす時（大きな島の全体など）は、雲が白い箱（建物や島）に見えるので、カメラが高いほど薄くして消す
+    if ((frame & 3) === 0) {
+      const up = Math.min(1, Math.max(0, (camera.position.y - 70) / 50)), op = (0.8 - Math.max(0, sky.n) * 0.15) * (1 - up);
+      clouds.group.visible = op > 0.02;
+      cloudCol.copy(cloudDay).lerp(cloudNight, Math.min(1, Math.max(0, sky.n))); clouds.tint(cloudCol, op);
+    }
     clouds.update(time, { x: controls.target.x, z: controls.target.z });
     // 霧：描く距離の上限の手前からかすませる（カメラが離れるほど遠くへ）
     // やわらかく：かすみ始めを手前にして、遠くほど空の色（地平線の色）に溶ける
-    if (ISLANDS) { scene.fog.far = dist * 0.7 + VIEW_UNITS * 1.05; scene.fog.near = dist * 0.95; } // 島は霧の手前。北の島はうっすら、遠くの大陸はかすんで見える
+    // 大きな島を遠くから見る時は、カメラの手前の切り口を遠くして、水面と地面がちらつかないように（近くに寄れば元の 0.5）
+    if (BIG_R) { const nn = Math.max(0.5, Math.min(30, dist * 0.02)); if (Math.abs(nn - camera.near) > camera.near * 0.08) { camera.near = nn; camera.updateProjectionMatrix(); } }
+    if (ISLANDS) { scene.fog.far = Math.max(dist * 0.7 + VIEW_UNITS * 1.05, BIG_R ? dist + BIG_R * 1.25 : 0); scene.fog.near = dist * 0.95; } // 島は霧の手前。北の島はうっすら、遠くの大陸はかすんで見える（大きな島は奥のふちまで見える）
     else { scene.fog.far = dist * 0.7 + VIEW_UNITS * 0.95; scene.fog.near = Math.min(dist * 0.6, scene.fog.far * 0.22); }
     // 遠い人・画面の外の人は、ちゃんとした姿を描かない（描く間だけ隠して、すぐ戻す）
     placeProxies();
@@ -3147,7 +3208,7 @@ function baseBanner(v, cfg) {
   // 投票の投稿の URL があれば、帯を押すとインスタの投稿（コメント欄）へ。なければ投票のページへ
   // 投稿の URL が空なら、インスタのプロフィール（cfg.profileUrl）へ
   const IG = /^https:\/\/(www\.)?instagram\.com\//;
-  const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(cfg.profileUrl || '') ? cfg.profileUrl : '';
+  const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(profileUrlOf(cfg)) ? profileUrlOf(cfg) : '';
   // スマホでも 1 行に収まる長さ（拠点のほかは「「何を建てる？」投票中！ コメントに A・B・C」）
   const title = v.kind === 'base' ? '拠点の場所を投票中！ コメントに A・B・C のどれかを書いてね' : `<span class="bv-nw">「${esc(v.question || '')}」投票中！</span> <span class="bv-nw">コメントに A・B・C</span>`; // 問いが長くてせまい時は「コメントに A・B・C」ごと次の行へ（とちゅうで切らない）
   return `<a class="basevote" href="${post ? esc(post) + '" target="_blank" rel="noopener' : 'vote.html'}"><span class="bv-title">${title}</span><span class="bv-tally">${tally}</span></a>`;
@@ -3188,8 +3249,8 @@ function renderPanel(D) {
   document.getElementById('votebox').hidden = baseWait;
   document.getElementById('votebox').innerHTML = votes.length
     ? votes.map((v) => `<b>${esc(v.question)}</b>（${v.kind === 'base' ? (v.closesAt ? `${((d) => `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${d.getUTCHours()}時`)(new Date(Date.parse(v.closesAt) + 9 * 3600e3))}まで` : '町が始まる時まで') : `${hm(v.opensAt)}〜${hm(v.closesAt, true)}`}）<br>` + v.options.map((o) => `${esc(o.key + ' ' + o.name)} <span class="muted">${v.votes[o.key]}票</span>`).join(' / ')).join('<br>') + ' <a href="vote.html">票を見る</a>'
-    : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。<a href="vote.html">これまでの投票</a>'
-    : active.length ? '次の投票は、今の建物ができたあとに開きます。<a href="vote.html">くわしく</a>' : '村人が来たら「何を建てる？」の投票が始まります。';
+    : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' + (pageHidden(config, 'vote.html') ? '' : '<a href="vote.html">これまでの投票</a>')
+    : active.length ? '次の投票は、今の建物ができたあとに開きます。' + (pageHidden(config, 'vote.html') ? '' : '<a href="vote.html">くわしく</a>') : '村人が来たら「何を建てる？」の投票が始まります。';
   // 町のチェスト
   // 町のチェスト：木材・石・食べ物の量 → 今つくっている物（あつまった数／いる数）→ 中身（材料・部品・食べ物・道具・その他）
   const IT = config.items;
