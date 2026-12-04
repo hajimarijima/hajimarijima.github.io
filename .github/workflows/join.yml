@@ -43,7 +43,9 @@ jobs:
           path: data/inbox/ig_cache.json
           key: ig-cache-${{ github.run_id }}
           restore-keys: ig-cache-
+      # 新しいアカウントの鍵に替えるまで読めなくても、DM の受付は続ける（2026-12-04）
       - name: インスタを読む
+        continue-on-error: true
         run: node tools/instagram.js --cache
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
