@@ -4,7 +4,7 @@
 // 見本（?demo-me=1）と、つながっていない時は、その場だけ（何も保存しない・どこにも送らない）。
 import { playCfg, jstDate, emptyDay, demoChoreTotal } from './rules.js';
 import { api } from '../mine.js';
-import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg } from '../workshop.js';
+import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg, gardenCfg, gardenRun, dayNo } from '../workshop.js';
 
 export function makeStore(W, L = {}) {
   const config = (W && W.config) || {};
@@ -20,7 +20,7 @@ function memStore(config, P, mode, L) {
   const day = emptyDay(), fish = [];
   let mine = 0;
   const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)), slots: Math.max(L.slots || 3, 16) }; // 見本は枠を多めに（見本の持ち物 11 種のあとでも、作業台で道具を作れるように）
-  const gains = DEMO_GAINS.map((g) => g.slice()), ops = [], donated = [];
+  const gains = DEMO_GAINS.map((g) => g.slice()), ops = [], donated = [], farm = { plots: [], done: [], who: null };
   let n = 0, sid = 0;
   const nid = () => 'dm' + Date.now().toString(36).slice(-5) + ++sid;
   // 見本の防具とストーン：石を 3 つとかけら 30 個から（その場だけ）
@@ -85,6 +85,16 @@ function memStore(config, P, mode, L) {
       return st.donations();
     },
     // 工房（見本はこの端末の中だけで決める。本番は受け口が決める）
+    // 野菜畑（見本はこの端末の中だけ。本番は受け口の /play/farm に、ためた操作をまとめて 1 回で送る）
+    farmInit(G, who) { farm.plots = (G && G.plots) || []; farm.who = who; },
+    async farm() { const per = gardenCfg(config).perDay; return { plots: farm.plots, today: dayNo(date), date, done: farm.done.slice(), left: Math.max(0, per - farm.done.length), perDay: per, staff: gardenCfg(config).staff.some((s) => s && s.key === farm.who) }; },
+    async farmDo(list) {
+      const r = gardenRun(config, farm.plots, dayNo(date), list, farm.who, { done: farm.done.length });
+      if (!r.ok) throw Object.assign(new Error(r.why), { code: 'cannot' });
+      farm.plots = r.plots; farm.done.push(...list.map((o) => ({ id: nid(), ...o, at: new Date().toISOString() })));
+      for (const g of r.gains) gains.push(g.slice());
+      return { ...(await st.farm()), acts: r.acts, gains: r.gains };
+    },
     async shop() { return view(); },
     async shopDo(op) { return push(op); },
     // トレード（見本は、この端末の中だけ。本番は受け口の /play/trade）
@@ -125,6 +135,8 @@ function liveStore(config, P0, me) {
     async explore(floor, path) { const j = await api(config, '/play/explore', { floor, path }); day = { ...day, explore: j.explore }; return j.run; },
     async donations() { return api(config, '/play/donate'); },
     async donate(item) { try { return await api(config, '/play/donate', { item }); } catch (e) { const w = { closed: '博物館はまだ建っていません', 'bad item': '博物館に並べない物です', taken: 'もうほかの人が寄贈しました', again: 'きょうはもう寄贈しました', limit: 'きょうの寄贈はおしまいです', 'no item': '持っていません' }[e.body && e.body.error]; throw w ? new Error(w) : e; } },
+    async farm() { return api(config, '/play/farm'); },
+    async farmDo(list) { try { return await api(config, '/play/farm', { ops: list }); } catch (e) { const b = e.body || {}; if (b.why) throw Object.assign(new Error(b.why), { code: 'cannot' }); if (b.error === 'closed') throw new Error('野菜畑はまだ準備中です'); throw e; } },
     async shop() { return api(config, '/shop/state'); },
     async shopDo(op) { return shopCall('/shop/do', op); },
     async openBox() { return shopCall('/box/open', {}); },

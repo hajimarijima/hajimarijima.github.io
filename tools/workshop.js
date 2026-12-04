@@ -54,6 +54,7 @@ function stepWorkshop(S, { day, date, play = null, hist = () => {}, now = Date.n
     if (op.t === 'send') { hist('chest', `${who}さんが${r.text}を島のチェストに入れた。`, { who: [k], items: op.items }); diary(k, `${r.text}を島のチェストに入れた。`); }
     else if (op.t === 'craft') { hist('craft', `${who}さんが自分の持ち物で${r.text}を作った。`, { who: [k], item: op.recipe }); diary(k, `${r.text}を作った。`); for (const it of Object.keys(r.toStore || {})) diary(k, `前の${nm(it)}は島のチェストに入れた。`); }
     else if (op.t === 'trade') diary(k, `交換所で${r.text}と交換した。`);
+    else if (op.t === 'sell') { const coin = (/（島コイン (\d+)）$/.exec(r.text) || [])[1] || '0'; diary(k, `直売所で${r.text.replace(/（島コイン \d+）$/, '')}を売って、島コインを ${coin} 枚もらった。`); } // 野菜畑の直売所（テスト）
     else if (op.t === 'armor') diary(k, `${r.text}を作った（穴 ${op.holes} 個）。`); // 防具とストーン（競争にしないので年表には出さない）
     else if (op.t === 'crush') diary(k, `ストーンを砕いて${r.text}にした。`);
     else if (op.t === 'reroll') diary(k, 'かけらでストーンを磨き直した。');

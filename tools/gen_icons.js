@@ -513,6 +513,27 @@ const ICONS = {
     puffy(px, g, { p: { c: hex('#c49a5a'), shine: 0.2, grain: 0.1 } }, 'potato');
     for (const [x, y] of [[6, 7], [10, 9], [8, 11]]) put(px, x, y, hex('#7d5a2e'));
   },
+  turnip(px) { // かぶ（野菜畑）：白い丸い根、上は紫、細い根と 3 枚の葉
+    const g = shapeGrid();
+    ellipse(g, 8, 10, 4.6, 4, 'w');
+    line(g, 8, 13.5, 8, 15.2, 1, 'r');
+    for (const [x0, y0, x1, y1] of [[8, 6.5, 5, 1.5], [8, 6.5, 8.5, 1], [8, 6.5, 12, 2]]) line(g, x0, y0, x1, y1, 1.6, 'l');
+    puffy(px, g, { w: { c: hex('#f2efe6'), shine: 0.3 }, r: { c: hex('#d8d2c2') }, l: { c: hex('#4f9a3a') } }, 'turnip');
+    for (let x = 4; x <= 12; x++) for (let y = 6; y <= 8; y++) if (g[y * S + x] === 'w') put(px, x, y, hex(y === 6 || x < 6 ? '#c07ac0' : '#a45aa6'));
+  },
+  tomato(px) { // トマト：赤い丸に、上の緑のへた（星形）
+    const g = shapeGrid();
+    ellipse(g, 8, 9.2, 5.6, 5, 't');
+    puffy(px, g, { t: { c: hex('#d8382c'), shine: 0.45 } }, 'tomato');
+    for (const [x, y] of [[8, 4], [6, 4], [10, 4], [7, 5], [9, 5], [5, 5], [11, 5], [8, 3], [8, 2]]) put(px, x, y, hex(y <= 3 ? '#3a7a2a' : '#4f9a3a'));
+  },
+  pumpkin(px) { // かぼちゃ：横に広いだいだい色、たての筋、上に茶色のへた
+    const g = shapeGrid();
+    ellipse(g, 8, 9.5, 6.8, 5, 'p');
+    puffy(px, g, { p: { c: hex('#e8822a'), shine: 0.3 } }, 'pumpkin');
+    for (const x of [5, 8, 11]) for (let y = 6; y <= 13; y++) if (g[y * S + x] === 'p') put(px, x, y, hex(x === 8 ? '#c86a1e' : '#d4741f'));
+    for (const [x, y] of [[8, 4], [8, 3], [9, 2]]) put(px, x, y, hex('#6a5a2a'));
+  },
   egg(px) {
     const g = shapeGrid();
     ellipse(g, 8, 8.8, 4.2, 5.4, 'e');

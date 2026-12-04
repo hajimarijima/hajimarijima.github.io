@@ -727,6 +727,7 @@
     "carrot": {
       "stack": 16,
       "name": "にんじん",
+      "price": 6,
       "value": {
         "food": 0.5
       }
@@ -734,10 +735,14 @@
     "potato": {
       "stack": 16,
       "name": "じゃがいも",
+      "price": 5,
       "value": {
         "food": 0.6
       }
     },
+    "turnip": { "stack": 16, "name": "かぶ", "price": 5, "value": { "food": 0.45 } },
+    "tomato": { "stack": 16, "name": "トマト", "price": 8, "value": { "food": 0.5 } },
+    "pumpkin": { "stack": 8, "name": "かぼちゃ", "price": 30, "value": { "food": 1.5 } },
     "fish_funa": {
       "stack": 16,
       "name": "フナ",
@@ -2366,6 +2371,27 @@
           5
         ]
       }
+    },
+    "garden": {
+      "note": "野菜畑（テスト）：博物館の横の 6 区画。耕す → 種をまく → 水やり → 芽 → 育つ → 実る → 収穫。段階は「まいた日から何日たったか」で決める（js/workshop.js の vegStage。毎日は書かない）。水をやった日 2 日ごとに 1 日早い（2 日まで）。季節で日数が変わる（season の倍率）。耕す・まく・収穫は畑の係（staff）が自分の区画で、水やりはだれでも。遊ぶページの操作はまとめて 1 回で受け口へ送る（KV 1 回）。採れた野菜は持ち物に入り、直売所（博物館のとなり）で島コインに。係が来なかった区画は、毎日の更新で係が実ってから ripeKeep 日で収穫し、まき直す（tools/garden.js）",
+      "on": true,
+      "name": "野菜畑",
+      "role": "畑の係",
+      "perDay": 12,
+      "maxOps": 12,
+      "ripeKeep": 2,
+      "staff": [
+        { "key": "478e2b16e6", "name": "yuto_0104_saiko", "since": "2026-12-04", "from": "コメント「B！畑で野菜を作りたいです」" },
+        { "key": "24feda5354", "name": "otter.4957139", "since": "2026-12-04", "from": "コメント「農業したい！！」" }
+      ],
+      "crops": {
+        "carrot": { "name": "にんじん", "days": 5, "yield": [3, 5], "season": { "winter": 1.2 } },
+        "turnip": { "name": "かぶ", "days": 4, "yield": [3, 5], "season": { "summer": 1.25 } },
+        "potato": { "name": "じゃがいも", "days": 6, "yield": [4, 7], "season": {} },
+        "tomato": { "name": "トマト", "days": 7, "yield": [4, 8], "season": { "winter": 1.5, "autumn": 1.2 } },
+        "pumpkin": { "name": "かぼちゃ", "days": 9, "yield": [1, 2], "season": { "winter": 1.3, "spring": 1.15 } }
+      },
+      "rotation": { "winter": ["turnip", "potato", "carrot", "pumpkin"], "spring": ["carrot", "turnip", "potato", "tomato"], "summer": ["tomato", "pumpkin", "potato", "carrot"], "autumn": ["pumpkin", "turnip", "carrot", "potato"] }
     }
   },
   "animals": {

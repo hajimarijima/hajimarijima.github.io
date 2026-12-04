@@ -165,7 +165,8 @@ function stepDay(S) {
   const nearBuilding = (x, z, extra = 0) => world.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < clearR + extra)
     || !!(state.plan && state.plan.site && state.plan.site.plot !== 'ring' && Math.hypot(state.plan.site.x - x, state.plan.site.z - z) < clearR + extra)
     || !!(state.museum && state.museum.site && !state.museum.open && Math.hypot(state.museum.site.x - x, state.museum.site.z - z) < clearR + extra + 2) // 博物館の建設中の場所（tools/museum.js）
-    || TP.inReserved(world, config, x, z, 2); // 町割りの広場と集会所の場所（config.townPlan）
+    || TP.inReserved(world, config, x, z, 2) // 町割りの広場と集会所の場所（config.townPlan）
+    || require('./garden').inGarden(world.garden, x, z, 2 + extra); // 野菜畑と直売所（テスト。tools/garden.js）
   // 島の形の町（world.islands）：陸かどうか・まだ行けない島は js/island.js で決める。橋のたもとと橋の上には何も生やさない
   const ISL = !!world.islands;
   const nearBridge = (x, z) => (world.bridges || []).some((b) => IS.bridgeDist(b, x, z) < 6);
@@ -1974,6 +1975,8 @@ function stepDay(S) {
   require('./visit').stepVisit(S, { day, play: S.play, R: makeRng('visit:' + state.seed + ':' + day).next, hist }); // 誰かの家に遊びに行く（tools/visit.js）
   require('./workshop').stepWorkshop(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // 工房：遊ぶで手に入れた物・チェストへ送る・作る・交換・宝箱（tools/workshop.js）
   if (S.config.market && S.config.market.on) require('./market').stepMarket(S, { day, date, play: S.play, hist, now: S.now || Date.now() }); syncRes(); // トレード：掲示板に並べる・入れかえる・返す（tools/market.js）
+  // 野菜畑（テスト。config.farming.garden.on）：遊ぶページの操作を区画へ・畑の係の毎日の仕事・きょうの仕事の順番（tools/garden.js）
+  if (S.config.farming && S.config.farming.garden && S.config.farming.garden.on) { require('./garden').stepGarden(S, { day, date, play: S.play, hist, rain: state.weather === '雨', diary: (k, t) => { const L = life[k], d = L && L.diary && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += t; } }); syncRes(); }
   // 博物館（config.museum・tools/museum.js）：村人が unlockVillagers 人になった朝に島の在庫で建つ。建ったあとは遊ぶの「寄贈」を並べる（工房のあと＝きのう手に入れた物も寄贈できる）
   if (config.museum) {
     const muDiary = (k, t) => { const L = life[k], d = L && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += t; };

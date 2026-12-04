@@ -88,6 +88,10 @@ h2 { font-size: 17px; margin: 22px 0 10px; }
   transform: translateY(-2px); user-select: none;
 }
 .nametag.hiddenname { background: rgba(60,52,80,.62); }
+/* 役職（野菜畑の係など。js/garden_town.js）：名札の上に小さな札。1 行のまま */
+.nametag.hasrole { position: relative; overflow: visible; max-width: none; }
+.nametag .roletag { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); white-space: nowrap; font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 9px; background: linear-gradient(#7cc456, #4f9a3a); color: #fff; font-weight: 700; box-shadow: 0 1px 0 rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.35); pointer-events: none; }
+.btag.gardentag { background: linear-gradient(#fdf6dc, #f1e2b4); border-color: rgba(110,74,42,.35); font-weight: 700; }
 .btag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(255,250,235,.85); color: #4a3a20; white-space: nowrap; pointer-events: none; border: 1px solid rgba(0,0,0,.1); }
 .btag.new { background: #ffe08a; font-weight: 700; }
 .titlebadge { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; margin: 2px 4px 2px 0; border-radius: 999px; background: #f6d77a; color: #5a3d00; border: 1px solid #d9b247; font-weight: 700; white-space: nowrap; vertical-align: middle; }
@@ -1390,3 +1394,53 @@ span.vmore > details[open] { display: inline; }
 .rels li.morerow, .diary li.morerow { display: block; border-bottom: 0; padding: 8px 0 0; }
 .diary li.morerow .diary { margin: 0; padding: 0; list-style: none; }
 .skills .vmore { margin-top: 8px; }
+
+/* 遊ぶの「畑」（野菜畑と直売所。テスト。js/play/farm.js）。ボタン・名前は 1 行 */
+.pfarm[hidden] { display: none; }
+.pfarm { margin-top: 4px; }
+.pfarm h2 { display: flex; align-items: center; gap: 6px; }
+.pfarm .fm-lead { text-wrap: balance; }
+.fm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }
+@media (max-width: 560px) { .fm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fm-plot { border: 2px solid #c9a77a; border-radius: 12px; padding: 8px; background: linear-gradient(#fbf4e6, #f0e2c6); box-shadow: inset 0 -3px 0 rgba(110,74,42,.18), 0 2px 0 rgba(110,74,42,.25); display: grid; gap: 6px; align-content: start; min-width: 0; }
+.fm-plot.wet { background: linear-gradient(#f1ece2, #dccdb2); }
+.fm-plot.st-ripe { border-color: #e39a35; box-shadow: inset 0 -3px 0 rgba(200,120,30,.25), 0 0 0 2px rgba(255,214,110,.55); }
+.fm-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fm-top img { flex: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.18)); }
+.fm-soil { flex: none; width: 28px; height: 28px; border-radius: 5px; position: relative; overflow: hidden;
+  /* うね 3 本：上の明るい面・土の面・みぞの影（盛り上がって見える）。外のふちと下の影で箱の厚み */
+  background: repeating-linear-gradient(180deg, #c09163 0 2px, #946a43 2px 6px, #6d4b2c 6px 7px, #3f2715 7px 9px), #3f2715;
+  box-shadow: inset 2px 0 0 rgba(255,235,200,.18), inset -2px 0 0 rgba(0,0,0,.28), inset 0 -3px 0 rgba(0,0,0,.35), 0 2px 0 #3a2414, 0 3px 4px rgba(60,35,15,.35); }
+.fm-soil::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,240,210,.14), rgba(0,0,0,0) 45%, rgba(0,0,0,.18)); } /* 左から光（右がかげる） */
+.st-grass .fm-soil { background: repeating-linear-gradient(180deg, #7fb64e 0 2px, #5d9338 2px 6px, #4a7a2c 6px 7px, #2f5219 7px 9px), #2f5219; }
+.fm-t { display: grid; min-width: 0; }
+.fm-t b, .fm-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-t span { font-size: 12px; color: #7a6040; }
+.fm-prog { display: flex; align-items: center; gap: 6px; min-height: 12px; }
+.fm-bar { flex: 1; height: 8px; border-radius: 5px; background: #e2d4bb; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+.fm-bar i { display: block; height: 100%; background: linear-gradient(#9fdb73, #4fa23a); }
+.fm-days { font-size: 11px; color: #7a6040; white-space: nowrap; }
+.fm-own { margin: 0; font-size: 11px; color: #8a7252; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.fm-acts .btn { min-height: 34px; padding: 0 10px; font-size: 13px; white-space: nowrap; flex: 1 1 auto; }
+.fm-sow { display: grid; gap: 4px; width: 100%; }
+.fm-crop { width: 100%; min-height: 32px; border: 2px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 12px; }
+.fm-queue { border-top: 1px dashed #d8c7a8; padding-top: 8px; display: grid; gap: 6px; }
+.fm-qh { display: flex; justify-content: space-between; align-items: baseline; margin: 0; white-space: nowrap; }
+.fm-qlist { display: flex; flex-wrap: wrap; gap: 4px; }
+.fm-qlist .tag { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.fm-x { border: 0; background: none; font: inherit; font-size: 14px; color: #a05a3a; cursor: pointer; padding: 0 2px; }
+.fm-send { justify-self: start; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.fm-msg { color: #3f7a2a; font-weight: 700; }
+.fm-stand { margin-top: 12px; border: 2px solid #d8463a; border-radius: 12px; padding: 8px 10px 10px; background: repeating-linear-gradient(90deg, #fff6f2 0 18px, #fde7e1 18px 36px); }
+.fm-stand h3 { margin: 0 0 6px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.fm-stand h3 .muted { font-size: 12px; font-weight: 400; }
+.fm-srow { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid rgba(0,0,0,.06); }
+.fm-sn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-sn small { margin-left: 3px; color: #8a7252; }
+.fm-sp { font-size: 12px; color: #7a6040; white-space: nowrap; }
+.fm-step { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fm-step b { min-width: 2ch; text-align: center; }
+.fm-m { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+.fm-sell { white-space: nowrap; min-height: 32px; padding: 0 12px; }
+@media (max-width: 420px) { .fm-sp { display: none; } .fm-srow { grid-template-columns: 24px minmax(0, 1fr) auto auto; } }

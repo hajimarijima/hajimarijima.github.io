@@ -2267,6 +2267,66 @@
   "z": 2,
   "day": 2
  },
+ "garden": {
+  "x": -41,
+  "z": -9,
+  "rot": 2.273,
+  "plots": [
+   {
+    "id": "g0",
+    "owner": "478e2b16e6",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   },
+   {
+    "id": "g1",
+    "owner": "24feda5354",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   },
+   {
+    "id": "g2",
+    "owner": "478e2b16e6",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   },
+   {
+    "id": "g3",
+    "owner": "24feda5354",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   },
+   {
+    "id": "g4",
+    "owner": "478e2b16e6",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   },
+   {
+    "id": "g5",
+    "owner": "24feda5354",
+    "tilled": 20791,
+    "crop": null,
+    "sown": null,
+    "wet": []
+   }
+  ],
+  "seen": [],
+  "log": {
+   "date": null,
+   "acts": []
+  }
+ },
  "tiles": {
   "tile": 1.9,
   "size": 16,

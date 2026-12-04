@@ -114,6 +114,12 @@ async function main() {
   const ISLANDS = !!(world.islands && world.islands.length);
   if (ISLANDS) for (const o of [...world.trees, ...world.rocks]) delete o.far;
   const onMain = (o) => !ISLANDS || (islandAt(world, o.x, o.z, -3) || { id: MAIN }).id === MAIN;
+  // 野菜畑（テスト。js/garden_town.js）と右の直売所の上の木・岩は描かない（tools/garden.js の inGarden と同じ四角）
+  if (world.garden && Array.isArray(world.garden.plots)) {
+    const GD = world.garden, gc = Math.cos(GD.rot || 0), gs = Math.sin(GD.rot || 0);
+    const inG = (o) => { const dx = o.x - GD.x, dz = o.z - GD.z, lx = dx * gc - dz * gs, lz = dx * gs + dz * gc; return lx > -6.9 && lx < 10.4 && Math.abs(lz) < 5.5; };
+    world.trees = world.trees.filter((t) => !inG(t)); world.rocks = world.rocks.filter((r) => !inG(r));
+  }
   // 村のまん中（拠点）。拠点を投票で決めた町は、決まった場所（world.square）。道・柵・向きはここを中心にする
   const CTR = world.square ? { x: world.square.x, z: world.square.z } : { x: 0, z: -1 };
   setTownCenter(CTR, ISLANDS ? (x, z) => onLand(world, x, z, 1.2) : null);
@@ -275,7 +281,8 @@ async function main() {
   const keepOut = world.buildings.map((b) => ({ x: b.x, z: b.z, r: 2.5 }))
     .concat(state.plan && state.plan.site ? [{ x: state.plan.site.x, z: state.plan.site.z, r: 3 }] : [])
     .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
-    .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []); // 町割りの広場と集会所の場所
+    .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
+    .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []); // 野菜畑（テスト。js/garden_town.js）と直売所
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   const VIEW_R = LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8);
   const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE });
@@ -308,6 +315,7 @@ async function main() {
     }
     scene.add(tufts); decoInst.push(tufts);
   }
+  window.TOWN.decoInst = decoInst; // 野菜畑（js/garden_town.js）が柵の中の草花を隠す
   // 道（広場があれば石畳、なければ土）
   const hasPlaza = world.buildings.some((b) => b.type === 'plaza');
   // 町割り（config.townPlan）の広場：石畳の丸（地面より少し上。ふちは濃い石）。住む区の家からの道は広場へ
@@ -574,8 +582,9 @@ async function main() {
   const SOON = planOn(world, config) ? soonSites(world, config) : [];
   const soonSolids = [];
   if (SOON.length) {
-    const HL = hallOf(world, config), dark = 0x1c1d23;
-    const qTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = 'bold 104px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = '#1c1d23'; x.strokeText('？', 64, 70); x.fillStyle = '#ffe27a'; x.fillText('？', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    // 真っ黒の影（屋根・壁・窓・扉まで。光や影で色が変わらない黒）と、白い「？」だけ
+    const HL = hallOf(world, config), dark = 0x000000, black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    const qTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = 'bold 104px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.strokeStyle = '#000000'; x.strokeText('？', 64, 70); x.fillStyle = '#ffffff'; x.fillText('？', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const roofGeo = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.lineTo(-w / 2, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; };
     for (const q of SOON) {
       const g = new THREE.Group();
@@ -584,8 +593,8 @@ async function main() {
       box(2.2, 6.6, 2.2, dark, 0, 3.3, 2.4, g); // 正面の塔（扉は塔の下）
       const spire = new THREE.Mesh(new THREE.ConeGeometry(1.75, 3.2, 4), mat(dark)); spire.rotation.y = Math.PI / 4; spire.position.set(0, 6.6 + 1.6, 2.4); spire.castShadow = true; g.add(spire);
       box(0.22, 1.4, 0.22, dark, 0, 10.5, 2.4, g); box(0.85, 0.22, 0.22, dark, 0, 10.75, 2.4, g); // 十字
-      box(1.2, 2.1, 0.08, 0x0c0c10, 0, 1.05, 3.53, g); // 扉
-      g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      box(1.2, 2.1, 0.08, dark, 0, 1.05, 3.53, g); // 扉（黒）
+      g.traverse((m) => { if (m.isMesh) { m.material = black; m.castShadow = true; m.receiveShadow = false; } });
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: qTex, depthWrite: false })); sp.scale.set(3.4, 3.4, 1); sp.position.set(0, 12.9, 2.4); g.add(sp);
       g.position.set(q.x, 0, q.z); g.rotation.y = q.rot; scene.add(g);
       // 当たり：身廊と塔
@@ -2196,6 +2205,7 @@ async function main() {
   function updatePerson(p, dt, time) {
     p.t += dt;
     if (p.party && !p.photo && window.TOWN.partyStep && window.TOWN.partyStep(p, dt, time)) return; // 夕方の誕生日パーティ・島の行事（js/party3d.js）
+    if (!p.photo && window.TOWN.gardenStep && window.TOWN.gardenStep(p, dt, time)) return; // 野菜畑の係（js/garden_town.js）
     if (!p.photo && window.TOWN.waterStep && window.TOWN.waterStep(p, dt, time)) return; // 畑の水やり（js/watering3d.js）
     if (p.visit && window.TOWN.visitStep && window.TOWN.visitStep(p, dt, time)) return; // 誰かの家に遊びに行く（js/visit3d.js）
     if (p.emote && p.mode !== 'sleep') { // 村人カードのエモート（EMOTES）：その場で止まり、カメラの方を向いて 6 秒。大物は今まで釣ったいちばん大きい魚を持ち上げる

@@ -13,8 +13,9 @@ import { makeStore } from './store.js';
 import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
 import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
-import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen } from '../workshop.js';
+import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg } from '../workshop.js';
 import { makeCave } from './cave.js';
+import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
 
 nav('play.html');
@@ -495,9 +496,9 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', panel = isBag || isCave || isTrade; // 探索・トレードも 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade;
-    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else caveUi.render(); }
+    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', panel = isBag || isCave || isTrade || isFarm; // 探索・トレード・畑も 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm;
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else toChores();
     if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
@@ -565,12 +566,21 @@ async function main() {
   const tradeTab = tabs.find((b) => b.dataset.tab === 'trade');
   if (tradeTab) tradeTab.hidden = !tradeOn;
   // 寄贈は遊ぶページには出さない（町の画面で博物館を押した画面から寄贈する。js/chestpanel.js の openMuseumPanel）
-  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0);
+  // 野菜畑（テスト）：config.farming.garden.on の時だけ（見本では見られる）。見本は畑の係として遊べる
+  const farmOn = W.mode === 'demo' || gardenCfg(config).on;
+  const farmEl = $('farm'), vlist = await load('villagers').catch(() => []);
+  const farmKey = W.mode === 'demo' ? ((gardenCfg(config).staff[0] || {}).key || v.key) : v.key;
+  if (farmOn && store.farmInit) store.farmInit(((await load('world').catch(() => ({}))) || {}).garden, farmKey);
+  const farmUi = makeFarm({ root: farmEl, store, config, meKey: farmKey, guest, mode: W.mode, villagers: vlist });
+  window.PLAY.farm = farmUi; // 確かめ用
+  const farmTab = tabs.find((b) => b.dataset.tab === 'farm');
+  if (farmTab) farmTab.hidden = !farmOn;
+  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0);
   document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 

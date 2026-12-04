@@ -728,6 +728,13 @@ async function playCore(request, env, nowMs = Date.now()) {
     for (const d of dates) {
       out.days[d] = {};
       await each(`pd:${d}:`, async (k) => { out.days[d][k.slice(4 + d.length)] = await readJ(kv, k, {}); });
+      // 野菜畑（村人ごとのキー gd:<日付>:<村人>）を、その村人の farm と gains に入れる（キーの村人の分だけ）
+      await each(`gd:${d}:`, async (k) => {
+        const w = k.slice(4 + d.length); if (!validKey(w)) return;
+        const gd = await gdRead(kv, k), at = () => (out.days[d][w] = out.days[d][w] || {});
+        for (const o of gd.ops) if (o && o.who === w) { const { who, ...rest } = o; (at().farm = at().farm || []).push(rest); }
+        for (const g of gd.gains) if (g && g.who === w && g.op) (at().gains = at().gains || []).push(g.op);
+      });
       const c = await readJ(kv, 'chore:' + d, null); if (c) out.chores[d] = c;
       const t = await readJ(kv, 'trs:' + d, null); if (t) out.treasure[d] = t;
     }
@@ -791,6 +798,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     return res({ rows, date });
   }
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
+  if (path === '/play/farm' && request.method === 'GET') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
@@ -875,6 +883,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone });
   }
   if (path === '/play/explore') return exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res });
+  if (path === '/play/farm') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
   if (path === '/play/trade' && !(cfg.market && cfg.market.on)) return res({ error: 'トレードはまだ準備中です' }, 403); // まだテスト中（config.market.on）
   if (path === '/play/trade') return tradeApi(body, { kv, env, v, date, cfg, nowMs, res }); // トレード（8.5)）
   if (path === '/play/donate') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res });
@@ -914,6 +923,50 @@ async function pullDonate(kv, dates, out, each) {
     out.donate[d] = {};
     await each(`dn:${d}:`, async (k) => { const r = await readJ(kv, k, { items: [] }); if (Array.isArray(r.items) && r.items.length) out.donate[d][k.slice(4 + d.length)] = r.items; });
   }
+}
+// ---------- 5.7) 野菜畑（play.html の「畑」。決まりは「工房の決まり」の中の「野菜畑」＝ js/workshop.js の写し。毎日の更新の側は tools/garden.js） ----------
+//   GET  /play/farm … { plots（きょう自分が送った分も当てた形）, today, date, done: [きょう送った操作], left, perDay, staff: 畑の係か }
+//   POST /play/farm … { ops: [{ t: 'till' | 'sow' | 'water' | 'harvest', plot, crop? }] } 1〜maxOps 個をまとめて送る。区画は data/world.json の garden
+//   KV の書き込みは 1 回の送信で 1 回：自分のキー gd:<日付>:<村人> に操作を足し、収穫した野菜は同じキーの gains（持ち物に入れるのは毎日の更新 tools/workshop.js）。
+//   区画を本当に変えるのは毎日の更新（tools/garden.js が pull の days の farm を時刻の順に当てる）。
+// きょうの畑の頼みは村人ごとのキー gd:<日付>:<村人> に積む（{ ops: [{ id, who, t, plot, crop?, at }], gains: [{ who, op }] }）。
+//   みんなで 1 つのキーにすると、同じころに送った 2 人が読んで足して書くと、あとの人が前の人の分を消してしまう（KV は上書き）ので、キーを分ける。
+//   書き込みは 1 回の送信で 1 回のまま。自分のキーは書く直前に読み直して、まだ入っていない id を足してから書く（同じ人の 2 つの画面から同時に送った時も消さない）。
+const gdKey = (date, v) => `gd:${date}:${v}`;
+const gdRead = async (kv, k) => { const g = await readJ(kv, k, null) || {}; return { ops: Array.isArray(g.ops) ? g.ops : [], gains: Array.isArray(g.gains) ? g.gains : [] }; };
+async function farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }) {
+  //   ほかの人がきょう耕した・まいた区画は、畑の係（config の staff。耕す・まく・収穫は係だけ）のキーを読んで見せる（list は使わない。読むのは自分＋係の数）。
+  //   係でない人どうしの水やりは、その日のうちはおたがいに見えない（同じ区画に 2 人が水をやったら、毎日の更新 tools/garden.js があとの分を当てないだけ）。
+  const G = gardenCfg(cfg), today = dayNo(date), gk = gdKey(date, v);
+  const W = (await siteFile(env, 'world', nowMs)) || {}, GD = W.garden && Array.isArray(W.garden.plots) ? W.garden : null;
+  const gd = await gdRead(kv, gk);
+  const others = [];
+  for (const s of G.staff) if (s && validKey(s.key) && s.key !== v) others.push(...(await gdRead(kv, gdKey(date, s.key))).ops.filter((o) => o && o.who === s.key));
+  let done = gd.ops.filter((o) => o.who === v), plots = GD ? GD.plots : [];
+  const seen = new Set((GD && Array.isArray(GD.seen)) ? GD.seen : []);
+  const all = [...gd.ops.filter((o) => o && o.who === v), ...others].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  for (const o of all) { if (seen.has(o.id)) continue; const r = gardenRun(cfg, plots, today, [{ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }], o.who); if (r.ok) plots = r.plots; } // きょう送った分で、まだ毎日の更新に入っていない分（自分と係の分）
+  const view = () => ({ plots, today, date, done, left: Math.max(0, G.perDay - done.length), perDay: G.perDay, staff: isStaff(cfg, v) });
+  if (request.method === 'GET') return res(view());
+  if (!G.on || !GD) return res({ error: 'closed' }, 403);
+  const bad = gardenShapeBad(cfg, body.ops);
+  if (bad) return res({ error: bad }, 400);
+  const ops = body.ops.map((o) => ({ t: o.t, plot: o.plot, ...(o.t === 'sow' ? { crop: o.crop } : {}) }));
+  const r = gardenRun(cfg, plots, today, ops, v, { done: done.length });
+  if (!r.ok) return res({ error: done.length + ops.length > G.perDay ? 'limit' : 'cannot', why: r.why, ...view() }, done.length + ops.length > G.perDay ? 429 : 409);
+  const at = new Date(nowMs).toISOString();
+  const add = ops.map((o) => ({ id: rid(), who: v, ...o, at }));
+  done = [...done, ...add];
+  const fresh = await gdRead(kv, gk); // 書く直前に読み直して足す（読んでから今までに、同じ人が別の画面で送った分を消さない）
+  const ids = new Set(fresh.ops.map((o) => o && o.id));
+  for (const o of gd.ops) if (o && !ids.has(o.id)) fresh.ops.push(o);
+  const gids = new Set(fresh.gains.map((g) => g && g.op && g.op.id));
+  for (const g of gd.gains) if (g && g.op && !gids.has(g.op.id)) fresh.gains.push(g);
+  fresh.ops.push(...add);
+  if (r.gains.length) fresh.gains.push({ who: v, op: dayGain({}, r.gains, 'farm', nowMs) });
+  await kv.put(gk, JSON.stringify(fresh), { expirationTtl: DAY_TTL });
+  plots = r.plots;
+  return res({ ...view(), acts: r.acts, gains: r.gains });
 }
 // ---------- 5.5) 洞窟の探索（play.html の「探索」。決まりは「工房の決まり」の中の「洞窟と探索」＝ js/workshop.js の写し） ----------
 //   POST /play/explore … { floor: 階, path: ['left' | 'straight' | 'down' を steps 個] }。洞窟が開いているか・開いている階は data/state.json の cave（毎日の更新が書く）
@@ -1354,6 +1407,19 @@ export function applyOp(config, L, op, store = null) {
       if (h.coin) L.coin = mkHave(L, null, MK_COIN) - h.coin;
       text = mkText(config, list);
     }
+  } else if (op.t === 'sell') { // 直売所（野菜畑の横・博物館のとなり）：野菜を島コインに。値段は items の price
+    const list = Array.isArray(op.items) ? op.items : [];
+    if (!gardenCfg(config).on) return fail('直売所はまだ準備中');
+    if (!list.length || list.length > 6) return fail('形がちがう');
+    let coin = 0;
+    for (const [it, n] of list) {
+      const price = sellPrice(config, it);
+      if (!price || !Number.isInteger(n) || n < 1 || n > 999) return fail('売れない物');
+      if (!takeFrom(inv, it, n)) return fail(`${nm(it)}が足りない`);
+      coin += price * n;
+    }
+    L.coin = mkHave(L, null, MK_COIN) + coin;
+    text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).join('・') + `（島コイン ${coin}）`;
   } else return fail('形がちがう');
   L.inv = inv;
   if (gear) L.kit = gear;
@@ -1644,6 +1710,97 @@ export function caveAskOk(config, cave, floor, path) {
   if (!Array.isArray(path) || path.length !== CV.steps || !path.every((p) => CAVE_PATHS.includes(p))) return 'bad path';
   return null;
 }
+
+// ---------- 野菜畑（config.farming.garden。テスト中）：耕す → 種をまく → 水やり → 芽 → 育つ → 実る → 収穫 ----------
+// 区画（world.json の garden.plots）は { id, owner, tilled: 耕した日の番号 | null, crop: 野菜 | null, sown: まいた日の番号, wet: [水をやった日の番号] } だけを持つ。
+// 見た目の段階は「まいた日から何日たったか」で、その場で決める（毎日書きかえない）。日の番号は日付（日本時間）の通し番号（1970-01-01 が 0）。
+// 水をやった日が 2 日あるごとに 1 日早く実る（2 日まで）。季節で育つ日数が変わる（crops の season：その季節の日数の倍率）。
+// 耕す・まく・収穫は畑の係（staff）が自分の区画で。水やりはだれでも（1 日 1 区画 1 回）。遊ぶページはまとめて 1 回で受け口へ送る（KV の書き込み 1 回）
+export const GARDEN_DEF = {
+  on: false, name: '野菜畑', role: '畑の係', perDay: 12, maxOps: 12, ripeKeep: 2, staff: [],
+  crops: {
+    carrot: { name: 'にんじん', days: 5, yield: [3, 5], season: { winter: 1.2 } },
+    turnip: { name: 'かぶ', days: 4, yield: [3, 5], season: { summer: 1.25 } },
+    potato: { name: 'じゃがいも', days: 6, yield: [4, 7], season: {} },
+    tomato: { name: 'トマト', days: 7, yield: [4, 8], season: { winter: 1.5, autumn: 1.2 } },
+    pumpkin: { name: 'かぼちゃ', days: 9, yield: [1, 2], season: { winter: 1.3, spring: 1.15 } },
+  },
+};
+export const gardenCfg = (config) => { const G = ((config && config.farming) || {}).garden || {}; return { ...GARDEN_DEF, ...G, crops: { ...GARDEN_DEF.crops, ...(G.crops || {}) }, staff: Array.isArray(G.staff) ? G.staff : [] }; };
+export const GARDEN_OPS = ['till', 'sow', 'water', 'harvest'];
+export const GARDEN_OP_NAME = { till: '耕す', sow: '種をまく', water: '水やり', harvest: '収穫' };
+export const VEG_STAGE_NAME = { grass: '草', tilled: '耕した', seed: '種', sprout: '芽', grow: '育つ', ripe: '実った' };
+export const SEASON_NAME = { spring: '春', summer: '夏', autumn: '秋', winter: '冬' };
+export const dayNo = (date) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || '')); return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400e3) : 0; };
+export const dateOfNo = (n) => new Date(n * 86400e3).toISOString().slice(0, 10);
+export const seasonOf = (date) => { const m = +String(date).slice(5, 7); return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; };
+export const isStaff = (config, v) => gardenCfg(config).staff.some((s) => s && s.key === v);
+export const sellPrice = (config, item) => { const it = wsItem(config, item); return it && Number.isInteger(it.price) && it.price > 0 && Object.prototype.hasOwnProperty.call(gardenCfg(config).crops, item) ? it.price : 0; };
+// その季節に育つ日数（まいた日の季節で決める）
+export function vegDays(config, crop, season) {
+  const C = gardenCfg(config).crops[crop]; if (!C) return 0;
+  return Math.max(2, Math.round(C.days * (((C.season || {})[season]) || 1)));
+}
+// 区画の今の段階：{ st, k（育つの中の 0..1）, age（まいてから何日）, need（実るまでの日数）, wn（水をやった日の数） }
+export function vegStage(config, plot, today) {
+  if (!plot || !plot.crop) return { st: plot && plot.tilled != null ? 'tilled' : 'grass', k: 0, age: 0, need: 0, wn: 0 };
+  const age = Math.max(0, today - (plot.sown | 0));
+  const wn = (Array.isArray(plot.wet) ? plot.wet : []).filter((d) => d >= plot.sown && d < today).length; // きょうの水は、あしたから効く
+  const need = Math.max(2, vegDays(config, plot.crop, seasonOf(dateOfNo(plot.sown | 0))) - Math.min(2, Math.floor(wn / 2)));
+  const sp = Math.max(1, Math.floor(need * 0.34));
+  if (age === 0) return { st: 'seed', k: 0, age, need, wn };
+  if (age <= sp) return { st: 'sprout', k: age / sp, age, need, wn };
+  if (age < need) return { st: 'grow', k: (age - sp) / Math.max(1, need - sp), age, need, wn };
+  return { st: 'ripe', k: 1, age, need, wn };
+}
+// 収穫の数：同じ区画・同じまいた日なら同じ数。よく水をやった区画（実るまでの半分の日数より多く）は 1 つ多い
+export function vegYield(config, plot, today) {
+  const C = gardenCfg(config).crops[plot.crop] || { yield: [1, 1] }, s = vegStage(config, plot, today), [a, b] = C.yield;
+  let h = 2166136261 >>> 0; const str = `${plot.id}|${plot.crop}|${plot.sown}`; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return a + ((h >>> 0) % (b - a + 1)) + (s.wn * 2 > s.need ? 1 : 0);
+}
+// 頼みの形（形がおかしい時は 'bad op'。画面からは来ない形なのでチート疑いに数える）
+export function gardenShapeBad(config, ops) {
+  const G = gardenCfg(config);
+  if (!Array.isArray(ops) || !ops.length || ops.length > G.maxOps) return 'bad op';
+  for (const o of ops) {
+    if (!o || typeof o !== 'object' || !GARDEN_OPS.includes(o.t) || typeof o.plot !== 'string' || !/^[a-z0-9_]{1,12}$/.test(o.plot)) return 'bad op';
+    if (o.t === 'sow' ? !(typeof o.crop === 'string' && Object.prototype.hasOwnProperty.call(G.crops, o.crop)) : o.crop != null) return 'bad op';
+  }
+  return null;
+}
+// 頼みを順に当てる（受け口・遊ぶページの見本・毎日の更新で共通）。plots は写しを作って書きかえる。
+//   { ok, why?, plots, gains: [[野菜, 数]], acts: [{ t, plot, crop?, n? }] }。できない頼みが 1 つでもあれば ok: false（何も当てない）
+export function gardenRun(config, plots0, today, ops, who, { done = 0 } = {}) {
+  const G = gardenCfg(config), plots = (plots0 || []).map((p) => ({ ...p, wet: Array.isArray(p.wet) ? p.wet.slice() : [] })), gains = {}, acts = [];
+  const fail = (why) => ({ ok: false, why, plots: plots0, gains: [], acts: [] });
+  if (!G.on) return fail('野菜畑はまだ準備中');
+  if (done + ops.length > G.perDay) return fail(`きょうはあと ${Math.max(0, G.perDay - done)} 回まで`);
+  const staff = isStaff(config, who);
+  for (const o of ops) {
+    const p = plots.find((q) => q.id === o.plot);
+    if (!p) return fail('ない区画');
+    const s = vegStage(config, p, today), mine = !p.owner || p.owner === who;
+    if (o.t !== 'water' && !staff) return fail(`${GARDEN_OP_NAME[o.t]}は${G.role}だけ`);
+    if (o.t !== 'water' && !mine) return fail('ほかの係の区画');
+    if (o.t === 'till') { if (s.st !== 'grass') return fail('もう耕してある'); p.tilled = today; }
+    else if (o.t === 'sow') { if (s.st !== 'tilled') return fail('耕してから種をまく'); p.crop = o.crop; p.sown = today; p.wet = []; }
+    else if (o.t === 'water') {
+      if (!['seed', 'sprout', 'grow'].includes(s.st)) return fail(s.st === 'ripe' ? 'もう実っている' : '種をまいてから水やり');
+      if (p.wet.includes(today)) return fail('きょうはもう水をやった');
+      p.wet = [...p.wet, today].slice(-12);
+    } else { // harvest
+      if (s.st !== 'ripe') return fail('まだ実っていない');
+      const n = vegYield(config, p, today);
+      gains[p.crop] = (gains[p.crop] || 0) + n;
+      acts.push({ t: 'harvest', plot: p.id, crop: p.crop, n });
+      p.crop = null; p.sown = null; p.wet = []; p.tilled = today;
+      continue;
+    }
+    acts.push({ t: o.t, plot: p.id, ...(o.t === 'sow' ? { crop: o.crop } : {}) });
+  }
+  return { ok: true, plots, gains: Object.entries(gains), acts };
+}
 // ==== 工房の決まり：ここまで ====
 
 // ---------- 8) 工房（play.html の「持ち物」。決まりは上の「工房の決まり」＝ js/workshop.js の写し。毎日の更新の側は tools/workshop.js） ----------
@@ -1672,7 +1829,8 @@ async function wsPending(kv, env, v, nowMs) {
   const seen = new Set(Array.isArray(ws.seen) ? ws.seen : []), ops = [];
   for (let i = 2; i >= 0; i--) {
     const d = jstDate(nowMs - i * 86400e3);
-    const list = [...((await readJ(kv, `wk:${d}:${v}`, { ops: [] })).ops || []), ...((await readJ(kv, `pd:${d}:${v}`, {})).gains || [])].sort(opOrder); // もらった物は pd の gains
+    const fg = (await gdRead(kv, gdKey(d, v))).gains.filter((g) => g && g.who === v && g.op).map((g) => g.op); // 野菜畑の収穫（自分のキー gd:<日付>:<村人>）
+    const list = [...((await readJ(kv, `wk:${d}:${v}`, { ops: [] })).ops || []), ...((await readJ(kv, `pd:${d}:${v}`, {})).gains || []), ...fg].sort(opOrder); // もらった物は pd の gains
     for (const op of list) if (op && !seen.has(op.id)) ops.push(op);
   }
   return { L0, gains: [], ops };
@@ -1714,7 +1872,7 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
   let op;
   if (path === '/shop/do') {
     const t = body.t;
-    if (t === 'send') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) };
+    if (t === 'send' || t === 'sell') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) }; // sell：直売所（野菜畑）で野菜を島コインに
     else if (t === 'craft') op = { t, recipe: String(body.recipe || '').slice(0, 40) };
     else if (t === 'trade') {
       op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };

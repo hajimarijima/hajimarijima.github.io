@@ -42,7 +42,9 @@ function clean(j) {
         // 工房（8)）：その日にもらった宝箱の数と激レア（抽選は受け口。持ち物に入れるのは tools/workshop.js）
         box: Math.max(0, Math.min(20, r.box | 0)), legend: (Array.isArray(r.legend) ? r.legend : []).filter((x) => typeof x === 'string' && /^[a-z_]{2,30}$/.test(x)).slice(0, 20),
         // 洞窟の探索（受け口の /play/explore）：探索した日だけ { f: 階 }。tools/cave.js が探索した人の数を数える
-        ...(r.explore && Number.isInteger(r.explore.f) && r.explore.f >= 1 && r.explore.f <= 9 ? { explore: { f: r.explore.f } } : {}) };
+        ...(r.explore && Number.isInteger(r.explore.f) && r.explore.f >= 1 && r.explore.f <= 9 ? { explore: { f: r.explore.f } } : {}),
+        // 野菜畑（受け口の /play/farm）：その日の操作 [{ id, t, plot, crop?, at }]。区画に当てるのは tools/garden.js（もう一度確かめる）
+        ...(Array.isArray(r.farm) && r.farm.length ? { farm: r.farm.filter((o) => o && /^[A-Za-z0-9]{4,24}$/.test(String(o.id)) && ['till', 'sow', 'water', 'harvest'].includes(o.t) && /^[a-z0-9_]{1,12}$/.test(String(o.plot))).slice(0, 24).map((o) => ({ id: o.id, t: o.t, plot: o.plot, ...(o.t === 'sow' && /^[a-z]{2,20}$/.test(String(o.crop)) ? { crop: o.crop } : {}), at: typeof o.at === 'string' ? o.at : null })) } : {}) };
     }
   }
   for (const [d, c] of Object.entries((j && j.chores) || {})) if (DATE.test(d) && c) out.chores[d] = { wood: +c.wood || 0, stone: +c.stone || 0, berry: +c.berry || 0, water: +c.water || 0, total: +c.total || 0 };
@@ -84,7 +86,7 @@ function cleanShop(X) {
     out[d] = {};
     for (const [k, list] of Object.entries(m || {})) {
       if (!KEY.test(k) || !Array.isArray(list)) continue;
-      out[d][k] = list.filter((x) => x && ID.test(String(x.id)) && ['send', 'craft', 'trade', 'open', 'gain', ...GEAR_T, ...MK_T].includes(x.t)).slice(0, 160).map((x) => {
+      out[d][k] = list.filter((x) => x && ID.test(String(x.id)) && ['send', 'craft', 'trade', 'open', 'gain', 'sell', ...GEAR_T, ...MK_T].includes(x.t)).slice(0, 160).map((x) => {
         const o = { id: x.id, t: x.t, at: typeof x.at === 'string' ? x.at : null };
         // 防具とストーン（形だけそろえる。正しいかは tools/workshop.js が js/workshop.js の決まりでもう一度確かめる）
         const s = (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), n = (v) => (Number.isInteger(v) ? v : -1);
@@ -95,8 +97,8 @@ function cleanShop(X) {
         if (x.t === 'reroll') { o.stone = s(x.stone); if (x.lock) o.lock = s(x.lock); o.mods = cleanMods(x.mods); }
         if (x.t === 'gain' && Array.isArray(x.stones)) o.stones = x.stones.slice(0, 4).map(cleanStoneOp).filter(Boolean);
         if (x.t === 'open' && x.stone) o.stone = cleanStoneOp(x.stone);
-        if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore', 'cave'].includes(x.src) ? x.src : null;
-        if (x.t === 'send' || x.t === 'gain') o.items = (Array.isArray(x.items) ? x.items : []).filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 12).map((e) => [e[0], e[1]]);
+        if (x.t === 'gain') o.src = ['fish', 'treasure', 'chore', 'cave', 'farm'].includes(x.src) ? x.src : null;
+        if (x.t === 'send' || x.t === 'gain' || x.t === 'sell') o.items = (Array.isArray(x.items) ? x.items : []).filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 12).map((e) => [e[0], e[1]]);
         if (MK_T.includes(x.t)) { // トレード（形だけそろえる。正しいかは js/workshop.js と tools/market.js がもう一度確かめる）
           const L = (l) => (Array.isArray(l) ? l.filter((e) => Array.isArray(e) && IT.test(String(e[0])) && Number.isInteger(e[1])).slice(0, 6).map((e) => [e[0], e[1]]) : []);
           o.pid = ID.test(String(x.pid)) ? x.pid : '';
