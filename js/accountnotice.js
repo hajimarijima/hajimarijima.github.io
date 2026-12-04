@@ -1,30 +1,11 @@
-// お知らせ：島の Instagram アカウントが変わった（主なページを開いた時に、真ん中に 1 回だけ出す）。
-// 新しい名前は data/config.json の instagram.username（js/igaccount.js）。空の間は出さない。
-// 「とじる」で閉じると、この端末では二度と出さない（localStorage の town.igNotice に「版:名前」を覚える）。
-// 文面を変えて、もう一度みんなに見せたい時は instagram.noticeVersion を 1 上げる。?ignotice=1 でいつでも出せる（確かめ用）。
+// 引っ越しの案内：島の Instagram アカウントが変わったので、前からの専用のリンク（?me=）でログインしている端末にだけ、
+// 「遊ぶ」のページ（play.html）を開いた時に真ん中に出す。新しい名前は data/config.json の instagram.username（js/igaccount.js）。空の間は出さない。
+// 文はかたまりごとに .an-nw（とちゅうで折り返さない）にして、行の終わりに 1〜3 字だけ落ちないようにする。
 import { igUser, igProfileUrl } from './igaccount.js';
 import { icon } from './icons.js';
 
-const SEEN = 'town.igNotice';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const noticeKey = (config) => `${Number((config && config.instagram && config.instagram.noticeVersion) || 1)}:${igUser(config)}`;
 
-// 中身（DOM を使わないのでテストでも使える）。名前が空なら ''
-// 文はかたまりごとに .an-nw（とちゅうで折り返さない）にして、行の終わりに 1〜3 字だけ落ちないようにする
-export function noticeHtml(config) {
-  const u = igUser(config);
-  if (!u) return '';
-  const url = igProfileUrl(config);
-  return `<div class="an-badge" aria-hidden="true">${icon('info', { size: 30 })}</div>` +
-    `<h2 class="an-title" id="an-title">お知らせ</h2>` +
-    `<p class="an-text"><span class="an-nw">不具合のため、</span><span class="an-nw">島の Instagram</span><span class="an-nw">アカウントが</span><span class="an-nw">変わりました。</span></p>` +
-    `<p class="an-text"><span class="an-nw">新しいアカウントは</span></p>` +
-    `<a class="an-acct" href="${esc(url)}" target="_blank" rel="noopener">${icon('instagram', { size: 22 })}<span>@${esc(u)}</span></a>` +
-    `<p class="an-text"><span class="an-nw">です。</span><span class="an-nw">これからも</span><span class="an-nw">よろしくお願いします！</span></p>` +
-    `<button type="button" class="an-close" id="an-close">とじる</button>`;
-}
-
-// ---------- 引っ越しの案内（前からの専用のリンク ?me= でログインしている端末にだけ） ----------
 // 新しいアカウントに DM を送り、届いた ID でログインする（js/mine.js の loginWithId が town.loginById を覚える）までは、
 // 閉じても次の日にまた出す（1 日 1 回。localStorage の town.moveSeen に日本時間の日付）。?igmove=1 でいつでも出せる（確かめ用）。
 // 期限は data/config.json の instagram.moveDeadline（"2026-12-18"）。空なら出さない。期限のあとに遊べなくする本体はまだない（表示だけ）。
@@ -87,14 +68,14 @@ const CSS = `
 const getLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくてもよい */ } };
 
-// カードを 1 枚出す。閉じたら onClose → next
-function showCard(html, onClose, next) {
+// カードを出す。閉じたら onClose
+function showCard(html, onClose) {
   if (!document.getElementById('an-css')) { const st = document.createElement('style'); st.id = 'an-css'; st.textContent = CSS; document.head.append(st); }
   const wrap = document.createElement('div');
   wrap.className = 'acctnotice';
   wrap.innerHTML = `<div class="an-back"></div><div class="an-card" role="dialog" aria-modal="true" aria-labelledby="an-title">${html}</div>`;
   document.body.append(wrap);
-  const close = () => { onClose(); wrap.remove(); document.removeEventListener('keydown', onKey); if (next) next(); };
+  const close = () => { onClose(); wrap.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   wrap.querySelector('#an-close').addEventListener('click', close);
   document.addEventListener('keydown', onKey);
@@ -105,13 +86,8 @@ async function setup() {
   let config = null;
   try { const r = await fetch('data/config.json', { cache: 'no-cache' }); if (r.ok) config = await r.json(); } catch (e) { return; }
   const qs = new URLSearchParams(location.search);
-  // 引っ越しの案内（ログインしている端末だけ。全員向けのお知らせを閉じたあとに出す）
   const st = { token: qs.get('me') || getLS(TOKEN_KEY), byId: getLS(BYID_KEY) === '1', seen: getLS(MOVE_SEEN), now: Date.now(), force: qs.get('igmove') === '1' };
-  const move = moveDue(config, st) ? () => showCard(moveHtml(config), () => setLS(MOVE_SEEN, jstDay(Date.now()))) : null;
-  const html = noticeHtml(config);
-  const key = noticeKey(config);
-  if (html && (qs.get('ignotice') === '1' || getLS(SEEN) !== key)) showCard(html, () => setLS(SEEN, key), move);
-  else if (move) move();
+  if (moveDue(config, st)) showCard(moveHtml(config), () => setLS(MOVE_SEEN, jstDay(Date.now())));
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();

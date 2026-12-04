@@ -2847,27 +2847,22 @@ t('鍛冶：前のデータ（gear も smith もない life）も読める。装
 // ---------- 投稿の URL → 投稿の ID（Graph API はにせ物で） ----------
 const asyncTests = [];
 const at = (name, fn) => asyncTests.push([name, fn]);
-at('インスタのアカウント：config.instagram.username の 1 か所から読む・空の間はお知らせを出さない', async () => {
+at('インスタのアカウント：config.instagram.username の 1 か所から読む・引っ越しの案内は遊ぶのページでログイン中の人だけ', async () => {
   const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
   const IGA = await import(href('js/igaccount.js'));
   const AN = await import(href('js/accountnotice.js'));
   const W = require('../tools/welcome');
   const cfg = liveCfg();
   assert.ok(cfg.instagram && typeof cfg.instagram.username === 'string', 'config.instagram.username');
-  const withName = (u, ver) => ({ ...cfg, instagram: { ...cfg.instagram, username: u, noticeVersion: ver || 1 } });
+  const withName = (u) => ({ ...cfg, instagram: { ...cfg.instagram, username: u } });
   // 空・名前に使えない字：リンクもお知らせも出さない
   for (const u of ['', '  ', 'a b', 'x/y']) {
     assert.strictEqual(IGA.igUser(withName(u)), '', u); assert.strictEqual(IGA.igProfileUrl(withName(u)), '', u);
-    assert.strictEqual(AN.noticeHtml(withName(u)), '', u); assert.strictEqual(IGA.fillAccount('{account} をフォロー', withName(u)), '', u);
+    assert.strictEqual(AN.moveHtml(withName(u)), '', u); assert.strictEqual(IGA.fillAccount('{account} をフォロー', withName(u)), '', u);
   }
   const c1 = withName('@new_acct.1');
   assert.strictEqual(IGA.igUser(c1), 'new_acct.1');
   assert.strictEqual(IGA.igProfileUrl(c1), 'https://www.instagram.com/new_acct.1/');
-  const h = AN.noticeHtml(c1);
-  assert.ok(h.includes('@new_acct.1') && h.includes('href="https://www.instagram.com/new_acct.1/"') && h.includes('とじる') && /不具合/.test(h));
-  // 版を上げる・名前が変わると、閉じた人にももう一度出す
-  assert.notStrictEqual(AN.noticeKey(c1), AN.noticeKey(withName('new_acct.1', 2)));
-  assert.notStrictEqual(AN.noticeKey(c1), AN.noticeKey(withName('other_acct')));
   // DM の案内の {account}
   const how = IGA.fillAccount(cfg.dm.howTo, c1);
   assert.ok(how.includes('@new_acct.1') && !how.includes('{account}'));
@@ -2890,14 +2885,15 @@ at('インスタのアカウント：config.instagram.username の 1 か所か�
   const own = W.ownerNames(null, c1);
   assert.ok(own.includes('new_acct.1'));
   for (const o of cfg.instagram.oldUsernames || []) assert.ok(own.includes(o.toLowerCase()), o);
-  // 前の名前を js に直接書かない。主なページでお知らせを読みこむ（JS の名前に fullscreen を入れない）
+  // 前の名前を js に直接書かない
   for (const f of ['js/joinsheet.js', 'js/photomode.js', 'js/common.js', 'js/town.js', 'vote.html']) {
     const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
     for (const o of cfg.instagram.oldUsernames || []) assert.ok(!s.includes(o), `${f} に ${o}`);
     assert.ok(!/profileUrl|\.account\b/.test(s), `${f} は config.instagram から読む`);
   }
-  for (const p of ['index.html', 'play.html', 'villager.html', 'people.html', 'vote.html', 'history.html']) {
-    assert.ok(fs.readFileSync(path.join(ROOT, p), 'utf8').includes('src="js/accountnotice.js"'), p);
+  // 引っ越しの案内は「遊ぶ」のページだけで読みこむ（全員向けのお知らせは出さない）
+  for (const p of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))) {
+    assert.strictEqual(fs.readFileSync(path.join(ROOT, p), 'utf8').includes('js/accountnotice.js'), p === 'play.html', p);
   }
 });
 const IG = require('../tools/instagram');
