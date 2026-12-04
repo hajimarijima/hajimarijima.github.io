@@ -29,8 +29,8 @@ export function joinSheetHtml(config, mode, refBy) {
   const dm = mode === 'dm';
   const steps = dm
     ? [['user-plus', `インスタで <b>@${esc(acct)}</b> をフォローします。`],
-      ['send', `DM で「<b>${esc(word)}</b>」と送ります。`],
-      ['house', 'すぐに家が建ち、返事の DM に<b>ログイン用の ID</b>が届きます。「ID でログイン」に入れると、その端末で自分の村人として遊べます。']]
+      ['send', `DM で「<b>${esc(word)}</b>」<span class="nowrap">と送ります。</span>`],
+      ['house', 'すぐに家が建ち、返事の DM に<b>ログイン用の ID</b>が届きます。その ID でログインして遊べます。']]
     : [['user-plus', `インスタで <b>@${esc(acct)}</b> をフォローします。`],
       ['message-circle', `最新のリールに「<b>${esc(word)}</b>」とコメントします。`],
       ['clock', '15 分ほどで家が建ちます。上の欄で @ユーザー名 をさがすと、あなたの家へ行けます。']];
@@ -43,7 +43,7 @@ export function joinSheetHtml(config, mode, refBy) {
     : `<a class="js-main" href="${esc(prof)}" target="_blank" rel="noopener">${icon('instagram', { size: 20 })}<span>インスタのアカウントを開く</span></a>` +
       `<button type="button" class="js-sub" id="js-copy">${icon('copy', { size: 20 })}<span>『${esc(word)}』をコピー</span></button>`;
   const already = dm
-    ? `同じように DM で「${esc(word0)}」と送ると、新しい家は建たず、<b>新しいログイン用の ID</b>が届きます（前の ID は使えなくなります）。家はインスタのアカウントにひもづいているので、別のスマホからでも戻れます。`
+    ? `同じように DM で「${esc(word0)}」と送ると、家はそのままで<b>新しい ID</b>が届きます（前の ID は使えなくなります）。その ID でログインすれば、<span class="nowrap">別のスマホからでも戻れます。</span>`
     : `もう一度コメントしても、新しい家は建たず<b>元の家</b>のままです。家はインスタのアカウントにひもづいているので、別のスマホからでも上の欄で @ユーザー名 をさがせば戻れます。`;
   return `<div class="js-grab" aria-hidden="true"></div>` +
     `<button type="button" class="js-x" aria-label="閉じる" title="閉じる">${icon('x', { size: 22 })}</button>` +
