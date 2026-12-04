@@ -2867,19 +2867,17 @@ at('インスタのアカウント：config.instagram.username の 1 か所か�
   const how = IGA.fillAccount(cfg.dm.howTo, c1);
   assert.ok(how.includes('@new_acct.1') && !how.includes('{account}'));
   // 引っ越しの案内：前からの印でログインしている端末だけ・新しい ID でログインするまで 1 日 1 回
-  const md = { ...c1, instagram: { ...c1.instagram, moveDeadline: '2026-12-18' } };
-  assert.strictEqual(AN.deadlineText(md), '12月18日（金）');
-  assert.strictEqual(AN.deadlineText({ instagram: { moveDeadline: '2026-02-30' } }), '');
+  const md = c1;
   const tok = 'A'.repeat(32), now = Date.parse('2026-12-05T03:00:00Z');
   assert.strictEqual(AN.moveDue(md, { token: tok, now }), true, 'ログイン中・まだ出していない');
   assert.strictEqual(AN.moveDue(md, { token: null, now }), false, 'ログインしていない人には出さない');
   assert.strictEqual(AN.moveDue(md, { token: tok, byId: true, now }), false, '新しい ID でログインしたら出さない');
   assert.strictEqual(AN.moveDue(md, { token: tok, seen: '2026-12-05', now }), false, '今日はもう出した');
   assert.strictEqual(AN.moveDue(md, { token: tok, seen: '2026-12-05', now: now + 86400e3 }), true, '次の日にまた出す');
-  assert.strictEqual(AN.moveDue({ ...md, instagram: { ...md.instagram, moveDeadline: '' } }, { token: tok, now }), false, '期限が空なら出さない');
-  assert.strictEqual(AN.moveDue(withName(''), { token: tok, now }), false);
+  assert.strictEqual(AN.moveDue(withName(''), { token: tok, now }), false, '名前が空なら出さない');
   const mh = AN.moveHtml(md);
-  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('12月18日（金）までに') && mh.includes('遊べなくなります') && mh.includes('とじる'));
+  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('新しい島が') && mh.includes('とじる') && mh.includes('login.html'));
+  assert.ok(!/までに|遊べなく|持ち物/.test(mh), '期限や「遊べなくなる」は書かない（家や持ち物は引き継がない）');
   assert.ok(/loginById/.test(fs.readFileSync(path.join(ROOT, 'js/mine.js'), 'utf8')), 'ID でログインした印は mine.js が覚える');
   // 町のアカウント（今のと前の）は村人にしない・票に数えない
   const own = W.ownerNames(null, c1);
