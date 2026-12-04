@@ -4138,5 +4138,23 @@
   "display": "ueno_jy005",
   "via": "dm",
   "joinedAt": "09:04"
+ },
+ {
+  "key": "1af9fea715",
+  "igId": "4480ed2c6fe375e8",
+  "name": "yutobaseball710",
+  "userHash": "7a73ef504999a5cd",
+  "skin": 42,
+  "joined": "2026-12-04",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "07-10",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "yutobaseball710",
+  "via": "dm",
+  "joinedAt": "13:32"
  }
 ]
