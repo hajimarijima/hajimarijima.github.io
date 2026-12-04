@@ -17,6 +17,7 @@ import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, J
 import { makeSky, jstHour, parseTime, phaseName } from './daynight.js';
 import { favColor, favEdge, favInk, genderText, hitokoto, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
 import { hourOf, hourText, isNight } from './hours.js';
+import { staminaCfg, staminaAt, isTired, staminaWord } from './stamina.js';
 import { tagName, igUrl, searchVillagers, findExact } from './search.js';
 import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtml, latestLinesHtml, setupTabs } from './islandpanel.js'; // 上のカードと下のパネル
 import { goalHtml, chestHtml, projectList, projectCardHtml } from './chestview.js';
@@ -1176,8 +1177,49 @@ async function main() {
     // 遠くの木・岩まで歩く 1 時間：その仕事場へ向かって歩く（着いたらそのまま仕事の形）。寝る前に村へ帰る 1 時間：家・テントへ
     if (a.action === 'walkout') { const o = objById[a.target]; a.action = o && o.hp !== undefined ? 'dig' : 'chop'; a.walking = true; }
     if (a.action === 'walkhome') a.action = 'rest';
+    if (a.action === 'home' || a.action === 'pray') a.action = 'rest'; // 疲れて家でくつろぐ（お祈りは教会ができるまで家の前）
     return a;
   }
+  // スタミナ（js/stamina.js）：その時間に疲れている人は、少しゆっくり歩き、頭の上に汗が出る
+  const SCF = staminaCfg(config);
+  const tiredNow = (L, h) => !!(L && L.stH) && isTired(staminaAt(L, h, SCF), SCF); // L.stH のない古いデータ（最大 20 の形）は出さない
+  // 汗のマーク：水色のしずく（ふちは濃い青、左上に光、下は少し濃くして丸みを出す）。頭の横で、すっと落ちて消えるのをくり返す
+  let sweatTex = null;
+  function sweatTexture() {
+    if (sweatTex) return sweatTex;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    const drop = () => { g.beginPath(); g.moveTo(32, 5); g.bezierCurveTo(38, 18, 52, 30, 52, 42); g.arc(32, 42, 20, 0, Math.PI); g.bezierCurveTo(12, 30, 26, 18, 32, 5); g.closePath(); };
+    const gr = g.createRadialGradient(25, 34, 2, 32, 42, 26);
+    gr.addColorStop(0, '#f2fdff'); gr.addColorStop(0.35, '#8fd8f6'); gr.addColorStop(0.8, '#3a9ad8'); gr.addColorStop(1, '#1f6fb0');
+    drop(); g.fillStyle = gr; g.fill();
+    g.lineWidth = 3.5; g.strokeStyle = '#0f4a80'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(25, 36, 4.5, 7, -0.35, 0, Math.PI * 2); g.fill(); // 光
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(28, 25, 2.2, 0, Math.PI * 2); g.fill();
+    sweatTex = new THREE.CanvasTexture(cv); sweatTex.colorSpace = THREE.SRGBColorSpace;
+    return sweatTex;
+  }
+  const SWEAT_Y = 1.62, SWEAT_X = 0.5; // 頭の右上（ch の中の大きさ。名札とは重ならない高さ）
+  function setTired(p, on) {
+    p.tired = !!on;
+    if (on && !p.sweat) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sweatTexture(), transparent: true, depthWrite: false }));
+      s.scale.set(0.34, 0.34, 1); s.position.set(SWEAT_X, SWEAT_Y, 0); s.renderOrder = 3;
+      p.ch.add(s); p.sweat = s;
+    }
+    if (p.sweat) p.sweat.visible = p.tired;
+  }
+  function tickSweat(p, time) {
+    const s = p.sweat;
+    if (!s) return;
+    const show = p.tired && p.lod === 'full' && p.mode !== 'sleep';
+    s.visible = show;
+    if (!show) return;
+    const k = ((time + (hash(p.v.key) % 100) / 37) % 1.8) / 1.8; // 0→1 で 1 回落ちる
+    s.position.y = SWEAT_Y - k * 0.32;
+    s.material.opacity = k < 0.15 ? k / 0.15 : k > 0.7 ? Math.max(0, (1 - k) / 0.3) : 1;
+  }
+  const tt = (p, time) => (p.tired ? time * SCF.walkSlow : time); // 疲れた人は手足もゆっくり（歩く速さと合わせる）
   const sameAct = (a, b) => a && b && a.action === b.action && a.target === b.target && a.place === b.place && !!a.stump === !!b.stump;
   // 寝る木：今の木（記号の中）か、家・テントにいちばん近い木
   let treeIx = null;
@@ -1489,6 +1531,7 @@ async function main() {
     const p = { v, ch, home, homeB, drop: myDrop, job: L.job, label: tagEl, labelObj: label, idx: i, lod: 'far', acc: 0, phase: 0, ri: 0, t: (hash(v.key) % 1000) / 100, pos: { ...home } };
     p.bedAt = bedFor[v.key] || null;
     setAct(p, actNow(L, curHour), true);
+    setTired(p, tiredNow(L, curHour));
     // 働いている人は、最初はばらばらの所から
     if (p.mode === 'day' && !p.stay) {
       const start = hash(v.key + 's') % 4;
@@ -1976,6 +2019,7 @@ async function main() {
       p.ch.visible = true;
       setAct(p, a, false);
     }
+    for (const p of people) setTired(p, tiredNow(life[p.v.key], h));
   }
 
   // ---------- 今日の立ち話（sim.js で決まった組と言葉） ----------
@@ -2076,13 +2120,14 @@ async function main() {
   }
   // 歩く：まず進む向きへ体を回してから前へ歩く（後ろ向き・横向きには歩かない）
   function walkTo(p, route, dt) {
-    let left = SPEED * dt;
+    const step = SPEED * (p.tired ? SCF.walkSlow : 1) * dt; // 疲れた人（スタミナ）は少しゆっくり
+    let left = step;
     while (left > 0 && p.ri < route.length) {
       const target = route[p.ri];
       const dx = target.x - p.pos.x, dz = target.z - p.pos.z;
       const d = Math.hypot(dx, dz);
       if (d < 0.05) { p.ri++; continue; }
-      if (turnTo(p.ch, Math.atan2(dx, dz), left === SPEED * dt ? dt : 0) > 0.35) break; // 向きが大きくちがう間は、その場で向きを変える
+      if (turnTo(p.ch, Math.atan2(dx, dz), left === step ? dt : 0) > 0.35) break; // 向きが大きくちがう間は、その場で向きを変える
       const s = Math.min(d, left);
       p.pos.x += (dx / d) * s; p.pos.z += (dz / d) * s; left -= s;
       if (s >= d) p.ri++;
@@ -2147,7 +2192,7 @@ async function main() {
     p.ch.position.set(p.pos.x, 0, p.pos.z);
     p.ch.userData.nod = pose === 'walk' && p.lod === 'full' ? passNod(p, time) : 0;
     p.lastPose = pose;
-    if (p.lod === 'full') animate(p.ch, pose, time + (hash(p.v.key) % 100) / 10);
+    if (p.lod === 'full') animate(p.ch, pose, tt(p, time) + (hash(p.v.key) % 100) / 10);
   }
   function idleWatch(p, pose, dt) {
     if (p.stroll || p.photo || p.party || p.visit) return;
@@ -2204,6 +2249,7 @@ async function main() {
   };
   function updatePerson(p, dt, time) {
     p.t += dt;
+    if (p.sweat) tickSweat(p, time);
     if (p.party && !p.photo && window.TOWN.partyStep && window.TOWN.partyStep(p, dt, time)) return; // 夕方の誕生日パーティ・島の行事（js/party3d.js）
     if (!p.photo && window.TOWN.gardenStep && window.TOWN.gardenStep(p, dt, time)) return; // 野菜畑の係（js/garden_town.js）
     if (!p.photo && window.TOWN.waterStep && window.TOWN.waterStep(p, dt, time)) return; // 畑の水やり（js/watering3d.js）
@@ -2250,7 +2296,7 @@ async function main() {
       p.ch.userData.lieY = sp.bed ? BED.h / 1.9 : sp.mat ? (MAT.h + 0.04) / 1.9 : 0;
       p.ch.visible = !(p.mode === 'sleep' && sp.inside); // 家の中の床で寝ている人は外から見えない
       p.ch.position.set(p.pos.x, 0, p.pos.z);
-      if (p.lod === 'full') animate(p.ch,pose, time + (hash(p.v.key) % 100) / 10);
+      if (p.lod === 'full') animate(p.ch,pose, tt(p, time) + (hash(p.v.key) % 100) / 10);
       return;
     }
     if (p.mode === 'guard' && isDown(p)) { // 体力がつきてたおれた見張り：その場で横になる（朝に家で目を覚まし、次の日は休む）
@@ -2337,7 +2383,7 @@ async function main() {
     p.ch.position.set(p.pos.x, 0, p.pos.z);
     p.ch.userData.nod = pose === 'walk' && p.lod === 'full' ? passNod(p, time) : 0;
     p.lastPose = pose;
-    if (p.lod === 'full') animate(p.ch,pose, time + (hash(p.v.key) % 100) / 10, GREET_POSE.has(pose) ? p.greetU : pose === 'strike' && p.hunt ? p.hunt.u : null);
+    if (p.lod === 'full') animate(p.ch,pose, tt(p, time) + (hash(p.v.key) % 100) / 10, GREET_POSE.has(pose) ? p.greetU : pose === 'strike' && p.hunt ? p.hunt.u : null);
   }
   // 動物を追う 1 時間：近づく（go）→ 打つ（strike。当たる所で動物が逃げ出す）→ 逃げた方を見る（watch）→ また近づく
   //   柵の中の動物は、柵の外のいちばん近い所から柵ごしに打つ（人は柵に入らない）。動物は柵から出られない

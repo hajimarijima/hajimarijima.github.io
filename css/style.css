@@ -482,6 +482,14 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .vcard .gauges{max-width:100%;flex-direction:row;align-items:center;gap:8px} /* 体力とおなかを横 1 行に（せまい時はアイコンを縮める） */
 .vcard .gauges .gauge{flex:1 1 0;min-width:0}
 .pgauges{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* スタミナ（村人のページ）：小さな立体の棒。疲れぎみは橙、へとへとは赤 */
+.stam{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+.stam-bar{position:relative;display:inline-block;width:92px;height:10px;border-radius:6px;background:linear-gradient(#cfd6dc,#e9edf0);box-shadow:inset 0 1px 2px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.7);overflow:hidden}
+.stam-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(#9be27a,#4eb33a 55%,#3a8f2b);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.2)}
+.stam.tired .stam-bar i{background:linear-gradient(#ffd37a,#f2a13a 55%,#c97a1e)}
+.stam.low .stam-bar i{background:linear-gradient(#ff9a8a,#e2553f 55%,#b23a28)}
+.stam b{font-variant-numeric:tabular-nums}
+.stam small{color:var(--muted,#777)}
 .vcard .gauge{display:flex;max-width:100%}
 .vcard .gauge svg{flex:0 1 14px;min-width:6px;height:auto;aspect-ratio:9/8}
 
@@ -1278,6 +1286,7 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .pcave[hidden] { display: none; }
 .pcave { margin-top: 4px; }
 .pcave h2 { display: flex; align-items: center; gap: 6px; }
+.pcave .cv-left { margin: 4px 0 8px; } .pcave .cv-left .chip { white-space: nowrap; }
 .pcave .cv-lead, .pcave .cv-q, .pcave .cv-step { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-prog { display: grid; gap: 4px; margin: 6px 0 10px; }
 .cv-prog .cb-t { white-space: nowrap; font-size: 13px; }

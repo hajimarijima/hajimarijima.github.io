@@ -11,8 +11,19 @@ import { heldOf } from './invslots.js';
 import { badgeCount } from './combat.js';
 import { renderReferral } from './referral.js';
 import { whoami } from './mine.js';
+import { staminaCfg, staminaAt, staminaWord, isTired } from './stamina.js';
 
 nav('people.html');
+
+// スタミナの小さな棒（今の時間（日本時間。?hour=N でその時）の値。L.stH から）。疲れている時は橙、へとへとは赤
+function staminaHtml(L, config) {
+  const qh = new URLSearchParams(location.search).get('hour');
+  const h = qh != null && qh !== '' ? Number(qh) % 24 : new Date(Date.now() + 9 * 3600e3).getUTCHours();
+  const SC = staminaCfg(config), v = staminaAt(L, h, SC);
+  if (v == null) return '';
+  const cls = v <= SC.restBelow ? ' low' : isTired(v, SC) ? ' tired' : '';
+  return `<span class="stam${cls}" role="img" aria-label="スタミナ ${v}/${SC.max}"><span class="stam-bar"><i style="width:${Math.round((v / SC.max) * 100)}%"></i></span><b>${v}</b><small>${esc(staminaWord(v, SC))}</small></span>`;
+}
 
 async function main() {
   const D = await loadAll();
@@ -78,6 +89,8 @@ async function main() {
     ['住んでいる家', homeName(L, D.world, D.config, D.state)],
     // 体力とおなかは 1 行に並べる
     ['体力・おなか', `<span class="pgauges">${gaugeHtml('heart', L.hp, (D.config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (D.config.needs || {}).max || 20)}</span>` + (L.restWhy === 'weak' ? ' <small class="muted">休んで戻している</small>' : ''), true],
+    // スタミナ（js/stamina.js）：今の時間の値を小さな棒で。疲れている時は汗の色
+    ...(L.stH ? [['スタミナ', staminaHtml(L, D.config), true]] : []),
     ...(bestFishText(L, D.config) ? [['釣り', bestFishText(L, D.config)]] : []),
   ].map(([k, val, html]) => `<dt>${k}</dt><dd>${html ? val : esc(val)}</dd>`).join('') + (v.hidden ? '<dt>表示</dt><dd>名前をかくしてあだ名で出しています</dd>' : '');
   lastLogin(v.key, D.config); // 最後にログインした日時（管理者だけに見える）

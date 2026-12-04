@@ -4810,6 +4810,7 @@ require('./cave_tests.js')({ t, at, ROOT }); // 洞窟と探索（3 つ目の島
 require('./workshop_tests.js')({ t, at, ROOT }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
 require('./market_tests.js')({ t, at, ROOT }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
 require('./cardinfo_tests.js')({ t, at, ROOT }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
+require('./stamina_tests.js')({ t, at, ROOT }); // スタミナ（村人の暮らし）と、あそぶ画面の回数
 require('./cooking_tests.js')({ t, at, ROOT }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 require('./garden_tests.js')({ t, at, ROOT }); // 野菜畑（テスト。区画の段階・係・受け口の /play/farm・毎日の更新・直売所・町の 3D）
 

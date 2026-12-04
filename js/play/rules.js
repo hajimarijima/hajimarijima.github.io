@@ -114,7 +114,20 @@ export const detectWord = (d, D = DETECT) => (d <= D.dig ? 'この下だ！' : d
 
 // きょうの記録の空の形（Firestore の players/{村人}/days/{日付} と同じ項目）
 export const emptyDay = () => ({ fish: 0, chores: 0, treasure: false });
-export const leftOf = (day, P, kind) => Math.max(0, (kind === 'fish' ? P.fishPerDay : P.chorePerDay) - ((day && day[kind === 'fish' ? 'fish' : 'chores']) || 0));
+// 遊びごとの 1 日の回数（あそぶ画面は回数制。毎朝 0:00（日本時間）に戻る。受け口も日付ごとに数える）。
+//   釣り・おてつだい・宝探し・洞窟の探索。洞窟の採掘は鉱石の数で止まるので、ここには入れない（上限なし）
+export const PLAY_LIMITS = {
+  fish: { per: (P) => P.fishPerDay, used: (d) => d.fish || 0 },
+  chore: { per: (P) => P.chorePerDay, used: (d) => d.chores || 0 },
+  treasure: { per: (P) => P.treasurePerDay ?? 1, used: (d) => (d.treasure ? 1 : 0) },
+  explore: { per: (P) => P.explorePerDay ?? 1, used: (d) => (d.explore && d.explore.n) || 0 },
+};
+export const limitOf = (P, kind) => (PLAY_LIMITS[kind] ? PLAY_LIMITS[kind].per(P) : null);
+export const leftOf = (day, P, kind) => { const K = PLAY_LIMITS[kind]; return K ? Math.max(0, K.per(P) - K.used(day || {})) : Infinity; };
+// 回数の言葉（どの遊びも同じ形）
+export const leftWord = (n) => `きょう あと ${n} 回`;
+// 次の 0:00（日本時間）までのミリ秒（回数が戻る時）
+export const msToReset = (ms = Date.now()) => { const j = ms + 9 * 3600e3; return 86400e3 - (((j % 86400e3) + 86400e3) % 86400e3); };
 
 // 鉱石の持ち方（プロフィールの oreMode）。sim の対応はあとで（今は保存と表示だけ）
 export const ORE_MODES = { self: '自分で持つ', storage: '倉庫に入れる' };

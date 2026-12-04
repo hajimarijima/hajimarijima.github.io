@@ -10,7 +10,7 @@ import { whoami, atName, faceEl, withDemo } from '../mine.js';
 import { buildScene, tickScene, fadeLeaves, WATER_Y, setWet } from './scene.js';
 import { makeHero, reachOf, place, walkTo, tickHero, faceTo, rodTip } from './hero.js';
 import { makeStore } from './store.js';
-import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
+import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, leftWord, msToReset, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
 import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
 import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg } from '../workshop.js';
@@ -91,7 +91,10 @@ async function main() {
   let onCardClose = null;
   function closeCard() { card.hidden = true; const f = onCardClose; onCardClose = null; if (f) f(); }
   const zoomK = () => (stage.clientWidth < stage.clientHeight ? 1.4 : 1); // たての画面は横が狭いので、少し遠くから
-  const leftText = (k) => `きょう あと ${leftOf(day, P, k)} 回`;
+  const leftText = (k) => leftWord(leftOf(day, P, k));
+  // 毎朝 0:00（日本時間）に回数が戻る：開いたままの画面も、遊んでいない時に読みなおして新しい日の回数にする
+  const resetAt = Date.now() + msToReset();
+  setInterval(() => { if (Date.now() >= resetAt && !C.busy && !T.busy && !(tab === 'fish' && F.state !== 'ready')) location.reload(); }, 20000);
   let tab = 'fish';
 
   // ---------- 釣り ----------
@@ -229,20 +232,20 @@ async function main() {
   sndBtn.addEventListener('click', () => {
     if (beeper.on) beeper.stop(); else beeper.start();
     try { localStorage.setItem('play.detSound', beeper.on ? 'on' : 'off'); } catch (e) { /* なくてもよい */ }
-    sndUi(); if (tab === 'treasure' && !T.found && !T.busy) say(beeper.on ? '地面をタップして歩こう。宝に近いほど「ピッ」が速くなります' : '音を消しました（ランプの点めつでもさがせます）');
+    sndUi(); if (tab === 'treasure' && !T.found && !T.busy) say(beeper.on ? 'タップで歩こう。宝に近いほど音が速い' : '音を消しました（ランプでさがせます）');
   });
   function treasureMsg() {
-    if (T.found) return 'きょうの宝はもう掘り出しました。また明日、別の所にうまります';
-    if (!beeper.on && !beeper.ready && soundPref === 'on') return '地面をタップして歩こう（タップすると探知機の音が鳴ります）';
-    if (!beeper.on && !beeper.ready && soundPref !== 'off') return '右上の「音が出ます」を押してから、地面をタップして歩こう';
-    return '地面をタップして歩こう。宝に近いほど「ピッ」が速くなります';
+    if (T.found) return 'きょうの宝は掘り出しました。また明日！';
+    if (!beeper.on && !beeper.ready && soundPref === 'on') return '地面をタップして歩こう（音が鳴ります）';
+    if (!beeper.on && !beeper.ready && soundPref !== 'off') return '右上で音を出して、地面をタップ';
+    return 'タップで歩こう。宝に近いほど音が速い';
   }
   function toTreasure() {
     H.mode = 'idle'; H.ch.userData.showFish = null; setTool(H.ch, null);
     place(H, S.camp.x, S.camp.z, Math.PI);
     bob.visible = false; line.visible = false; ring.material.opacity = 0; alert.hidden = true;
     camera.position.set(S.camp.x + 1.2, 1 + 6.2 * zoomK(), S.camp.z - 1 + 7.4 * zoomK()); controls.target.set(S.camp.x, 1, S.camp.z - 1); controls.minDistance = 4; controls.maxDistance = 28; // 探知機が見えるくらい近くから（回す・遠ざけるのは自由）
-    left.hidden = true; bar.hidden = true; act.hidden = true; act.classList.remove('hot');
+    left.hidden = guest; left.textContent = leftText('treasure'); bar.hidden = true; act.hidden = true; act.classList.remove('hot');
     det.visible = !T.found; dpan.hidden = false; T.nextBeep = 0; T.near = false;
     sndUi(); say(treasureMsg());
   }
@@ -297,6 +300,7 @@ async function main() {
     say('宝箱だ！');
     let r = { first: true };
     try { r = await store.claimTreasure(v.key); day = await store.today(); } catch (e) { say(e.message); }
+    left.textContent = leftText('treasure');
     // 掘り出した宝箱は、画面の真ん中の下に出てきて止まる。タップするとパカッと開き、中身（受け口が決めた物）がポンと飛び出す。
     // 持ち物には中身が入る（宝箱のままでは入れない）
     const got = store.last && store.last.got, look = TIER_LOOK[(store.last && store.last.tier) || 'common'] || TIER_LOOK.common;

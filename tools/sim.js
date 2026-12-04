@@ -19,6 +19,7 @@ const N = require('./night');
 const O = require('./ores');
 const CR = require('./craft');
 const HR = require('../js/hours.js');
+const STA = require('../js/stamina.js'); // スタミナ（仕事の種類 → 減る量・戻る量の表。config.stamina）
 const CON = require('../js/construction.js'); // 材料 → 部品 → 建てる（土台・壁・屋根）
 const CB = require('../js/combat.js'); // 夜の戦い・バッジの段 // 1 日 24 時間の行動の記号と数の決まり
 const W = require('./welcome'); // 新しく来た人を迎える決まり・町を始める日の決まり（join.js と共通）
@@ -543,6 +544,7 @@ function stepDay(S) {
   }
   // ---- 5. 24 時間：1 時間に 1 つ行動する（数は config.json の hours） ----
   const H = config.hours;
+  const SC = STA.staminaCfg(config); // スタミナの表（js/stamina.js・config.stamina）
   const R4 = makeRng(state.seed + ':hours:' + day); // 1 時間ごとの行動は別の乱数（投票・天気・生えかわりの流れを変えない）
   const CHRONO = ['朝型', '夜型'];
   const wetting = new Set(); // 今日水をやった畑（2 人が同じ畑に行かない）
@@ -590,10 +592,10 @@ function stepDay(S) {
       const since = (24 - bedH) % 24, drop = HR.sleepGain(L.bed ? 'bed' : 'ground', H).sleepy, len = Math.ceil(H.sleepAt / drop);
       if (since < len) { L.zz = L.bed ? 'bed' : 'ground'; L.sleepy = H.sleepAt - since * drop; L.awakeH = 0; }
       else { delete L.zz; L.awakeH = since - len; L.sleepy = Math.min(H.sleepAt - 1, L.awakeH * H.awake); }
-      L.stamina = H.staminaMax;
+      L.stamina = SC.max;
     }
-    L.stamina = L.stamina ?? H.staminaMax;
-    const c = { v, L, bedH, codes: new Array(24), ev: [], notes: [], got: {}, pending: null, trips: 0, tripH: 0, work: 0, meals: 0, up: new Set(), broke: new Set(), extra: 0, want: false, debt: L.debt > 0 };
+    STA.migrate(L, SC); // 前の形（最大 20）の人は、最大 SC.max の形へ
+    const c = { v, L, bedH, codes: new Array(24), stArr: new Array(24),ev: [], notes: [], got: {}, pending: null, trips: 0, tripH: 0, work: 0, meals: 0, up: new Set(), broke: new Set(), extra: 0, want: false, debt: L.debt > 0 };
     L.debt = 0;
     if (L.hurt && L.hurt >= day) c.off = 'hurt';           // 夜にケガをした人は、この日は休む
     else if (L.hp <= NE.restBelow) { c.off = 'weak'; L.restWhy = 'weak'; } // 体力が少ない人も休む
@@ -920,6 +922,21 @@ function stepDay(S) {
       if (grow.length) return { action: 'tend', f: R2.pick(grow) };
       void FA;
     }
+    return pickGather(c, night);
+  };
+  // 疲れた時の軽い仕事（js/stamina.js の表で「小」の物だけ）：
+  //   いつもの食べ物の仕事が軽ければそれ（水やり・畑の世話・釣り・動物の世話）。重ければ、釣りざおがあれば釣り、なければ実を集める
+  const pickLight = (c, night) => {
+    const a = pickFood(c, night);
+    if (a && STA.isLight(a.action, SC)) return a;
+    if (!night && I.getTool(c.L.inv, 'fishing_rod') && STA.isLight('fish', SC)) {
+      if (!c.spot) { const hs = [...(c.v.key + ':' + day)].reduce((h0, ch) => (h0 * 31 + ch.charCodeAt(0)) >>> 0, 7); c.spot = world.islands && (!world.pond || hs % 100 < (config.fishing.seaShare ?? 0.5) * 100) ? 'sea' : 'pond'; }
+      return { action: 'fish', target: c.spot };
+    }
+    return pickGather(c, night);
+  };
+  // 実を集める（りんご・草むら・野原）。夜は見張り
+  const pickGather = (c, night) => {
     if (night) return { action: 'guard' }; // 暗くて実が見えない夜は、見張りをする
     // りんごの木：チェストから near 以内の、実っている木（1 日に村ぜんたいで perDay 本まで）
     if (AP && takenApple.size < (AP.perDay ?? 3)) {
@@ -989,7 +1006,11 @@ function stepDay(S) {
     const L = c.L;
     // 1. 眠気：眠い → 寝る。眠気が 0 になったら起きる
     // 朝型は、目がさめても wakeEarliest 時までは暗いのでまどろむ
-    if (L.zz && L.sleepy <= 0 && !(L.chrono === '朝型' && h < (H.wakeEarliest ?? 5))) { delete L.zz; L.awakeH = 0; L.sleepy = 0; }
+    if (L.zz && L.sleepy <= 0 && !(L.chrono === '朝型' && h < (H.wakeEarliest ?? 5))) {
+      delete L.zz; L.awakeH = 0; L.sleepy = 0;
+      // 起きた時にスタミナが戻りきっていなければ、その日は「疲れた日」（軽い仕事にして早く帰る）
+      if (!c.woke) { c.woke = true; if (L.stamina < SC.tiredDayBelow) c.tiredDay = true; }
+    }
     if (!L.zz) {
       if (L.awakeH >= H.lateAfter && sinceBed(c, h) < 6) L.sleepy += H.lateBoost; // 寝る時刻を過ぎた
       // 寝る時刻に遠くにいたら、まず 1 時間歩いて村へ帰る（夜型で遠くの岩を掘っていた人も）
@@ -1008,7 +1029,7 @@ function stepDay(S) {
     }
     if (L.zz) {
       const g = GAIN[L.zz] || GAIN.ground;
-      L.sleepy = Math.max(-1, L.sleepy - g.sleepy); L.stamina = Math.min(H.staminaMax, L.stamina + g.stamina);
+      L.sleepy = Math.max(-1, L.sleepy - g.sleepy); L.stamina = STA.stepStamina(L.stamina, 'sleep', SC, L.zz); c.stArr[h] = L.stamina;
       L.hunger = Math.max(0, L.hunger - H.hungerSleep);
       if (L.hunger > 0) L.hp = Math.min(NE.max, L.hp + g.hp); else L.hp = Math.max(1, L.hp - H.starveHp);
       if (night && outdoorSleep(L)) c.outNight = true;
@@ -1020,9 +1041,9 @@ function stepDay(S) {
     const finish = (code, kind) => {
       const heavy = kind === 'heavy';
       L.hunger = Math.max(0, L.hunger - H.hungerAwake - (heavy ? H.hungerWork : 0));
-      if (kind === 'rest') { L.stamina = Math.min(H.staminaMax, L.stamina + H.restStamina); L.hp = Math.min(NE.max, L.hp + H.restHp); }
-      else if (kind === 'free') L.stamina = Math.min(H.staminaMax, L.stamina + (H.freeStamina ?? 1)); // 仕事のあとの軽いこと：少し戻る
-      else L.stamina = Math.max(0, L.stamina - (heavy ? H.staminaWork : H.staminaLight));
+      // スタミナ：行動の名前から、表（js/stamina.js）で減る・戻る（ご飯・休む・家でくつろぐ・散歩などは戻る）
+      L.stamina = STA.stepStamina(L.stamina, HR.parseCode(code).action, SC); c.stArr[h] = L.stamina;
+      if (kind === 'rest') L.hp = Math.min(NE.max, L.hp + H.restHp);
       if (L.hunger <= 0) { L.hp = Math.max(1, L.hp - H.starveHp); c.starved = true; }
       else if (L.hunger >= NE.regenAt) L.hp = Math.min(NE.max, L.hp + H.hpRegen);
       L.sleepy += H.awake + (heavy ? H.awakeHeavy : 0);
@@ -1041,8 +1062,12 @@ function stepDay(S) {
     }
     // ケガ・体力が少ない日は休む
     if (c.off) return finish('r', 'rest');
-    // 3. 行動力が少ない → 休む
-    if (L.stamina <= H.restBelow) return finish('r', 'rest');
+    // 3. スタミナが少ない → 休む
+    if (L.stamina <= SC.restBelow) return finish('r', 'rest');
+    // 疲れている（その日ずっと・今だけ）：軽い仕事を選び、仕事の時間を短くして早く家に帰る
+    const tired = c.tiredDay || STA.isTired(L.stamina, SC);
+    if (tired) c.wasTired = true;
+    const workCap = tired ? Math.max(1, H.workHours - SC.shortHours) : H.workHours;
     // 4. 持ち物がいっぱい → チェストへ運ぶ（建てる材料を運んだ次の日も、最初に 1 回）
     //    チェストが近い（carryNear 以内）時は、ついでに置いて仕事を続ける（1 時間はつかわない）。
     //    遠い時は 1 時間かけて運ぶ。それが maxTrips 回をこえたら、持ちきれないので今日の仕事はおしまい
@@ -1053,20 +1078,24 @@ function stepDay(S) {
       else if (!c.fullStop) { c.fullStop = true; c.fullStopAt = h; }
     }
     // 今日の仕事は workHours 時間まで（あとは休む。夜なら見張り）
-    if (c.fullStop || c.work >= H.workHours) {
+    if (c.fullStop || c.work >= workCap) {
       // 遠くで仕事を終えたら、まず 1 時間歩いて村へ帰る
       if (c.pos && dist(c.pos, world.chest) > FAR.homeR) { c.pos = null; c.fresh = true; c.homeWalk = (c.homeWalk || 0) + 1; c.homeAt = c.homeAt ?? h; return finish('wh', 'light'); }
+      // 疲れて早めに切り上げた人は、家（テント）でくつろいで戻す
+      if (tired && !c.fullStop) { c.homeH = (c.homeH || 0) + 1; c.homeAt2 = c.homeAt2 ?? h; return finish('hm', 'free'); }
       if (night) { const gc = guardCraft(c, h); if (gc) return finish(gc, 'light'); c.guardH = (c.guardH || 0) + 1; return finish('w', 'light'); }
       return finish(freeHour(c, h), 'free');
     }
-    // 鍛冶職人：昼に、作る物があれば まず鍛冶屋で作る（1 日 perDay 個まで。なければふつうの仕事）
-    if (c.smith && !c.smithDone && !night) {
+    // 疲れている夜は、仕事（見張り）をせず家でくつろぐ
+    if (tired && night && !(c.pos && dist(c.pos, world.chest) > FAR.homeR)) { c.homeH = (c.homeH || 0) + 1; c.homeAt2 = c.homeAt2 ?? h; return finish('hm', 'free'); }
+    // 鍛冶職人：昼に、作る物があれば まず鍛冶屋で作る（1 日 perDay 個まで。なければふつうの仕事）。疲れている時はしない
+    if (c.smith && !c.smithDone && !night && !tired) {
       const code = smithHour(c, h);
       if (code) return finish(code, 'heavy');
       c.smithDone = true;
     }
-    // 整地
-    if (c.level && !c.level.done) {
+    // 整地（大きい仕事なので、疲れている時はしない）
+    if (c.level && !c.level.done && !tired) {
       const lv = c.level;
       lv.prog.levelH = (lv.prog.levelH || 0) + (night ? H.nightSlow : 1);
       if (lv.prog.levelH >= H.levelHours - 1e-9) lv.done = h;
@@ -1074,8 +1103,10 @@ function stepDay(S) {
       return finish('l:' + lv.target, 'heavy');
     }
     // 5. その人の仕事（できなければ別の仕事）
+    //    疲れている時は、軽い仕事（表で「小」）だけ：釣り・水やり・畑の世話・実を集める・動物の世話
     let a = null;
-    for (const j of { wood: ['wood', 'stone', 'food'], stone: ['stone', 'wood', 'food'], food: ['food'] }[c.job]) {
+    if (tired) a = pickLight(c, night);
+    else for (const j of { wood: ['wood', 'stone', 'food'], stone: ['stone', 'wood', 'food'], food: ['food'] }[c.job]) {
       a = j === 'wood' ? pickWood(c) : j === 'stone' ? pickStone(c) : pickFood(c, night);
       if (a) break;
     }
@@ -1413,6 +1444,9 @@ function stepDay(S) {
     if (RES.includes(job)) today.jobs[job]++;
     for (const r of RES) today.gained[r] = Math.round((today.gained[r] + gotVal[r]) * 10) / 10;
     L.sleepy = Math.round(L.sleepy * 10) / 10; L.stamina = Math.round(L.stamina * 10) / 10;
+    // その日の 1 時間ごとのスタミナ（町の画面の汗・ゆっくり歩く・村人のページ）。24 文字
+    L.stH = STA.encodeDay(c.stArr.map((x, i) => x ?? c.stArr[i - 1] ?? L.stamina), SC);
+    if (c.wasTired) L.tiredDay = day; else delete L.tiredDay;
     L.hp = Math.round(L.hp * 10) / 10; L.hunger = Math.round(L.hunger * 10) / 10;
 
     // 日記（時刻つき。短く）
@@ -1446,6 +1480,7 @@ function stepDay(S) {
     if (diaryExtra[v.key]) put(-0.5, diaryExtra[v.key]);
     if (c.levelH) put(c.levelAt, `${tm(c.levelAt)}から、${c.level.what}の草をぬいて、石をどけて、地面をならした。`);
     if (c.homeWalk) put(c.homeAt, `${tm(c.homeAt)}、遠くから村まで歩いて帰った。`);
+    if (c.homeH) put(c.homeAt2, `${tm(c.homeAt2)}、${c.tiredDay ? '疲れが残っていたので、軽い仕事にして' : 'くたくたになったので、'}早めに家に帰ってくつろいだ。`);
     // おもな仕事の文は、いちばん長く起きていたあいだ（寝る時間で区切る）の、最初の仕事の時刻に置く。
     // それより前の起きていたあいだの仕事（夜型の 0〜1 時など）は「もう少し働いた」と別に書く
     const wh = c.workHs || [];

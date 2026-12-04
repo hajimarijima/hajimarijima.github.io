@@ -4,6 +4,7 @@
 //   地底湖の魚は、水面を泳ぐ黒い魚影をタップしてねらう（どの魚が釣れるかは受け口が決めた物）。
 import { esc } from '../common.js';
 import { icon } from '../icons.js';
+import { leftOf, leftWord } from './rules.js';
 import { caveCfg, caveFloorDef, caveFloorName, caveDeepest, CAVE_PATHS, CAVE_PATH_NAME } from '../workshop.js';
 
 const KIND = {
@@ -28,7 +29,9 @@ export function makeCave({ root, store, config, cave, guest, mode }) {
       `<p class="muted cv-lead">山の斜面の洞窟。地下 ${deepest} 階まで開いています</p>` +
       (need ? `<div class="cv-prog"><span class="cb-t">みんなの探索度 <b>${prog}</b> / ${need}</span><span class="cb-bar"><i style="width:${Math.min(100, (prog / need) * 100)}%"></i></span></div>` : '');
     h += `<p class="cv-in"><a class="btn sub" href="cave.html${mode === 'demo' ? '?demo=1' : ''}">洞窟の中を見る</a></p>`;
-    if (guest) { root.innerHTML = h + '<p class="muted">つながると、自分の村人で探索できます（1 日 1 回）。</p>'; return; }
+    if (guest) { root.innerHTML = h + `<p class="muted">つながると、自分の村人で探索できます（1 日 ${CV.perDay} 回）。</p>`; return; }
+    // 回数（釣り・おてつだい・宝探しと同じ形。毎朝 0:00 に戻る）
+    h += `<p class="cv-left"><span class="chip">${leftWord(leftOf(day, { explorePerDay: CV.perDay }, 'explore'))}</span></p>`;
     if (S.run) { root.innerHTML = h + runView(); bindRun(); return; }
     if (ex && ex.n >= CV.perDay) {
       root.innerHTML = h + `<div class="cv-done"><p><b>きょうの探索はおしまい</b>（${esc(caveFloorName(config, ex.f))}）</p>` +
