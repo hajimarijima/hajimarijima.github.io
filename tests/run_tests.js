@@ -2951,6 +2951,23 @@ at('インスタのアカウント：config.json の account の 1 か所から�
     for (const o of cfg.joinExclude || []) assert.ok(!s.includes(o), `${f} に ${o}`);
     assert.ok(!/\b(config|cfg|C)\.instagram\b/.test(s), `${f} は config.account から読む`);
   }
+  // 町の画面の最初の呼びかけ（js/joinnotice.js）：ログインしていない人に 1 日 1 回。ログインしている人・前の島の人（引っ越しの案内が先）・はじめての人（住み方のシート）には出さない
+  const JN = await import(href('js/joinnotice.js'));
+  const base = { sheetSeen: true, now };
+  assert.strictEqual(JN.joinDue(cfg, { ...stNone, ...base }), true, 'ログインしていない人に出す');
+  assert.strictEqual(JN.joinDue(cfg, { ...stNone, ...base, seen: AN.jstDay(now) }), false, 'とじたらその日は出さない');
+  assert.strictEqual(JN.joinDue(cfg, { ...stNone, ...base, seen: AN.jstDay(now), now: now + 86400e3 }), true, '次の日にまた出す');
+  assert.strictEqual(JN.joinDue(cfg, { ...stId, ...base }), false, 'ID でログインしている人には出さない');
+  assert.strictEqual(JN.joinDue(cfg, { ...stOld, ...base }), false, '前の島の印の人には出さない（遊ぶの引っ越しの案内が先）');
+  assert.strictEqual(JN.joinDue(cfg, { ...stOld, ...base, now: after }), false, '期限の後も二重に出さない');
+  assert.strictEqual(JN.joinDue(cfg, { ...stNone, ...base, demo: true }), false, '見本には出さない');
+  assert.strictEqual(JN.joinDue(cfg, { ...stNone, now, sheetSeen: false }), false, 'はじめての人は住み方の案内のシートだけ');
+  assert.strictEqual(JN.joinDue(withName(''), { ...stNone, ...base }), false, 'アカウント名が空なら出さない');
+  const jh = JN.joinHtml(cfg);
+  assert.ok(jh.includes('島に住もう！') && jh.includes('href="https://www.instagram.com/minade_island/"') && jh.includes('@minade_island') && jh.includes('『住みたい』') && jh.includes('href="login.html"') && jh.includes('ID でログイン') && jh.includes('とじる'), '見出し・フォローと DM・ID でログイン・とじる');
+  for (const p of jh.match(/<p class="an-(text|due)">.*?<\/p>/g)) for (const part of p.replace(/^<p[^>]*>|<\/p>$/g, '').replace(/<br>.*$/, '').split(/(?=<span class="an-nw">)/)) assert.ok(/^<span class="an-nw">/.test(part), 'かたまりごとに折り返さない：' + part);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('src="js/joinnotice.js"'), '町の画面で読みこむ');
+  assert.ok(/document\.querySelector\('script\[src\$="js\/accountnotice\.js"\]'\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'accountnotice.js'), 'utf8')), '引っ越しの案内は遊ぶだけ（呼びかけから借りても出さない）');
   // 引っ越しの案内は「遊ぶ」のページだけで読みこむ（全員向けのお知らせは出さない）
   for (const p of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))) {
     assert.strictEqual(fs.readFileSync(path.join(ROOT, p), 'utf8').includes('js/accountnotice.js'), p === 'play.html', p);
@@ -5062,6 +5079,24 @@ t('しまっておくページ：投票・ランキング・バッジ・遊ぶ�
   assert.ok(/if \(viewOnly\) \{ root\.innerHTML = viewHtml\(/.test(bg) && /if \(busy \|\| guest \|\| viewOnly\) return;[\s\S]*if \(busy \|\| guest \|\| viewOnly\) return;/.test(bg), '見るだけの時は送る・作る・宝箱などのタブもボタンも出さず、押しても動かない');
   const vh = bg.slice(bg.indexOf('function viewHtml'), bg.indexOf('// ---------- チェストへ送る'));
   assert.ok(!/<button|bg-tab|bg-go|data-act/.test(vh), '見るだけの一覧にボタンはない');
+  // 町のチェスト：config.chest.show が true の時だけ出す（既定は出さない・押しても開かない）。データは残す
+  const CS = require('../js/chestshow.js');
+  assert.strictEqual(cfg.chest && cfg.chest.show, false, '本番の config ではチェストを出さない');
+  assert.ok(!CS.chestOn(cfg) && !CS.chestOn({}) && CS.chestOn({ chest: { show: true } }), 'chest.show が true の時だけ出す（書いていなければ出さない）');
+  const wj = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'world.json'), 'utf8'));
+  if (wj.chest) assert.ok(typeof wj.chest.x === 'number', 'world.json の chest は消さずに残す');
+  const tj = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
+  assert.ok(/const CHEST_ON = chestOn\(config\) && /.test(tj) && /if \(CHEST_ON\) \{\s*chestObj = makeChest\(\)/.test(tj), '模型・名札・押せる所は CHEST_ON の時だけ置く');
+  assert.strictEqual((tj.match(/world\.chest && world\.chest\.day\)? \{/g) || []).length, 0, 'チェストの模型をほかの条件で置かない');
+  assert.ok(/async function openChestPop\(\) \{\s*if \(!chestObj\) return;/.test(tj) && /if \(!chestHit\) return false;/.test(tj), '置いていない時は押しても開かない（名札が重なっても）');
+  assert.ok(/const drop = CHEST_ON \?/.test(tj) && /if \(CHEST_ON\) solids\.push/.test(tj), '村人はない所へ物を置きに行かない・見えない壁を作らない');
+  assert.ok(/chOn \? chestHtml\(/.test(tj) && /chOn \? '町のチェスト' : 'あつまり具合'/.test(tj), '島のいま：チェストの中身と見出しを出さない');
+  assert.strictEqual(CS.chestText('拠点は「南の野原」。ここにチェストとたき火を置き、まわりに家や建物を建てていく。', false), '拠点は「南の野原」。ここにたき火を置き、まわりに家や建物を建てていく。', '年表の文からチェストを外す');
+  assert.ok(CS.chestText('チェストとたき火', true).includes('チェスト'), '出す時は文もそのまま');
+  const IP = require('../js/islandpanel.js');
+  const vhist = IP.visibleHistory([{ day: 0, text: 'ここにチェストとたき火を置き' }], cfg);
+  assert.ok(!/チェスト/.test(vhist[0].text), '年表の行にチェストが出ない');
+  assert.ok(!/チェスト/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<h2 id="chestcard">[^<]*<\/h2>/)[0]), '島のいまの見出しにチェストを書かない');
   // ログインの呼びかけ：ID でログイン（login.html）と、DM の案内（インスタが開く）。かたまりごとに折り返さない
   const lp = P.loginPromptHtml(cfg);
   assert.ok(lp.includes('href="login.html"') && lp.includes('ID でログイン') && lp.includes('持ち物を見られます'), 'ログインへの呼びかけ');

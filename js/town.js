@@ -15,6 +15,7 @@ const setShield = (ch, on) => { if (ch.userData.parts) setShield0(ch, on); };
 import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, islandRoads, setTownCenter, footprint } from './world3d.js';
 import { makeField, makePond, animatePond, makeBobber, makeAnimal, animateAnimal, animalPos, makeShark, animateShark } from './farm3d.js';
 import { bodyQuad, bodyOf, insidePen, clearOfPen, penSlot, outsidePen, penFencePoints, fleeHeading, fwd, faceOf, angDiff, toLocal, toWorld, quadsOverlap, quadDepth, sharkPos } from './animalmove.js'; // 動物が逃げる・柵の中・海のサメ
+import { chestOn, chestText } from './chestshow.js';
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
 import { pageHidden } from './pages.js'; // しまっておくページ（投票のページなど。config.pages）
 import { makeSky, jstHour, parseTime, phaseName } from './daynight.js';
@@ -131,6 +132,7 @@ async function main() {
   setTownCenter(CTR, ISLANDS ? (x, z) => onLand(world, x, z, 1.2) : null);
   // 拠点の場所の投票中（0 日目）：チェスト・たき火・広場はまだ無く、地図に A/B/C の候補が出る
   const baseVote = (state.votes || []).find((v) => v.kind === 'base') || null;
+  const CHEST_ON = chestOn(config) && !!(world.chest && world.chest.day); // 町のチェストを出すか（js/chestshow.js）
   // 地図の上の帯（上から：対決投票の割合バー → 拠点の投票 → 村人がいない時の案内）。重ならないように 1 つの箱に縦に並べる
   const bands = document.createElement('div');
   bands.className = 'mapbands';
@@ -761,9 +763,9 @@ async function main() {
   // 整地する前の村のまん中（草と小石）
   const debrisObj = !world.square || !world.square.leveled ? makeDebris(world.debris || []) : null;
   if (debrisObj) scene.add(debrisObj);
-  // チェスト（集めた物が入る）
+  // チェスト（集めた物が入る）。config.chest.show が true の時だけ出す（js/chestshow.js。既定は出さない：模型・名札・押せる所を置かず、押しても開かない）
   let chestObj = null, chestHit = null;
-  if (world.chest && world.chest.day) {
+  if (CHEST_ON) {
     chestObj = makeChest(); chestObj.position.set(world.chest.x, 0, world.chest.z); chestObj.rotation.y = Math.atan2(-(world.chest.x - CTR.x), -(world.chest.z - CTR.z)); chestObj.scale.setScalar(1.3); scene.add(chestObj);
     const tag = document.createElement('a'); tag.className = 'btag chesttag'; tag.href = '#chestcard'; tag.textContent = '町のチェスト'; tag.style.pointerEvents = 'auto';
     const lo = new CSS2DObject(tag); lo.position.set(world.chest.x, 2.6, world.chest.z); scene.add(lo); btags.push(lo);
@@ -998,7 +1000,7 @@ async function main() {
 
   TM0.scene = performance.now();
   // ---------- 村人 ----------
-  const drop = world.chest && world.chest.day ? { x: world.chest.x, z: world.chest.z } : { x: camp.x + 1.5, z: camp.z + 1.5 };
+  const drop = CHEST_ON ? { x: world.chest.x, z: world.chest.z } : { x: camp.x + 1.5, z: camp.z + 1.5 };
   const people = [];
   const clickables = [];
   const obstacles = obstaclesFor(world, config).concat(Object.values(tentPos).map((p) => ({ x: p.x, z: p.z, r: 0 })), muSiteSolid ? [muSiteSolid] : []);
@@ -1034,7 +1036,7 @@ async function main() {
     for (const s of [-1, 1]) for (let u = -t.depth / 2; u <= t.depth / 2 + 1e-6; u += 0.8) { const q = tentPoint(t, u, s * (t.len / 2 - 0.05)); solids.push({ x: q.x, z: q.z, r: 0.4 }); }
   }
   if (!baseVote) solids.push({ x: camp.x, z: camp.z, r: 1.3 });
-  if (world.chest && world.chest.day) solids.push({ x: world.chest.x, z: world.chest.z, r: 0.95 });
+  if (CHEST_ON) solids.push({ x: world.chest.x, z: world.chest.z, r: 0.95 });
   for (const f of world.fields || []) solids.push({ x: f.x, z: f.z, r: 1.9 });
   // 鍛冶屋の金床（world3d.js の anvil）：だれも通りぬけない。鍛冶職人は anvilOf の stand に立って打つ
   for (const b of world.buildings) { const an = anvilOf(b); if (an) solids.push({ x: an.x, z: an.z, r: 0.8, anvil: b.id }); }
@@ -3249,7 +3251,7 @@ function renderPanel(D) {
   const nextEl = document.getElementById('next');
   if (plan) {
     nextEl.innerHTML = `<b>${esc(config.buildings[plan.build].name)}</b>` + (plan.site ? `（${esc(plan.site.label)}）` : '（場所は投票中）') + ' <a href="#chestcard">あつまり具合を見る</a>';
-  } else nextEl.textContent = (state.votes || []).some((v) => v.kind === 'base') ? 'まず拠点（チェストとたき火を置く所）の場所を投票で決めます。建物は、そのまわりに建てます。' : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' : active.length ? '投票で決めます。' : '村人が来たら、投票で決めます。';
+  } else nextEl.textContent = (state.votes || []).some((v) => v.kind === 'base') ? chestText('まず拠点（チェストとたき火を置く所）の場所を', chestOn(config)) + '投票で決めます。建物は、そのまわりに建てます。' : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' : active.length ? '投票で決めます。' : '村人が来たら、投票で決めます。';
   const hm = (iso, end) => { const d = new Date(iso), h = (d.getUTCHours() + 9) % 24; return end && h === 0 && !d.getUTCMinutes() ? '23時59分' : `${h}時`; };
   // 拠点の投票は、needPost の間は投票の投稿の URL を貼るまで始まっていない（地図の帯と同じ決まり）ので出さない
   const baseOn = !(config.baseVote || {}).needPost || /instagram\.com\//.test(String(config.votePostUrl || ''));
@@ -3265,9 +3267,12 @@ function renderPanel(D) {
   // 町のチェスト：木材・石・食べ物の量 → 今つくっている物（あつまった数／いる数）→ 中身（材料・部品・食べ物・道具・その他）
   const IT = config.items;
   const totals = '<p class="restot">' + ['wood', 'stone', 'food'].map((r) => `<span class="chip"><i class="dot" style="background:${RES_COLOR[r]}"></i>${RES[r]} <b>${state.resources[r]}</b></span>`).join('') + '</p>';
+  // チェストを出さない間（js/chestshow.js）：見出しは「あつまり具合」にして、チェストの中身は出さない（木材・石・食べ物と今つくっている物だけ）
+  const chOn = chestOn(config), chH = document.getElementById('chestcard');
+  if (chH) chH.textContent = chOn ? '町のチェスト' : 'あつまり具合';
   document.getElementById('chest').innerHTML = totals +
     '<h3 class="chg">今つくっている物</h3>' + goalHtml(state, config, hourNow()) +
-    chestHtml(state.store || {}, config);
+    (chOn ? chestHtml(state.store || {}, config) : '');
   const nt = state.nextTool;
   document.getElementById('nexttool').textContent = nt ? `次に作る道具：${(IT[nt.item] || {}).name || nt.item}（${nt.text}）` : '';
   document.getElementById('join').textContent = joinText(config);

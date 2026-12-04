@@ -63,14 +63,16 @@ const CSS = `
 .an-due { margin: 10px 0 6px; padding: 10px 12px; border-radius: 14px; background: #fff4e0; border: 2px solid #f3c27a; font-size: 16px; line-height: 1.7; }
 .an-due b { color: #b4520c; }
 .an-when { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: var(--sub, #6f6656); }
+.an-login { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; padding: 9px 18px; border-radius: 999px; border: 2px solid var(--accent, #f08a24); color: #b4520c; background: #fff; font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.an-login:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
 .an-sub { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; color: var(--sub, #6f6656); white-space: nowrap; text-underline-offset: 3px; }
 `;
 
 const getLS = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくてもよい */ } };
 
-// カードを出す。閉じたら onClose
-function showCard(html, onClose) {
+// カードを出す。閉じたら onClose（町の画面の呼びかけ js/joinnotice.js も同じ作りで使う）
+export function showCard(html, onClose) {
   if (!document.getElementById('an-css')) { const st = document.createElement('style'); st.id = 'an-css'; st.textContent = CSS; document.head.append(st); }
   const wrap = document.createElement('div');
   wrap.className = 'acctnotice';
@@ -90,6 +92,7 @@ async function setup() {
   const st = { ...readStore(), seen: getLS(MOVE_SEEN), now: Date.now(), force: qs.get('igmove') === '1' };
   if (moveDue(config, st)) showCard(moveHtml(config, st.now), () => setLS(MOVE_SEEN, jstDay(Date.now())));
 }
-if (typeof document !== 'undefined') {
+// 引っ越しの案内は、このファイルをページの <script> で読みこんだページ（遊ぶ）だけで出す（js/joinnotice.js から showCard を借りる時は出さない）
+if (typeof document !== 'undefined' && document.querySelector('script[src$="js/accountnotice.js"]')) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
 }

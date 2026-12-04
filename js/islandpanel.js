@@ -3,6 +3,7 @@
 import { esc, mdText, buildingLabel } from './common.js';
 import { tagName } from './search.js';
 import { icon, ICONS } from './icons.js';
+import { chestOn, chestText } from './chestshow.js';
 
 // 島の一言（上のカードの橙の小さな文字）。config.tagline が無ければ ''
 export const taglineOf = (config) => String((config && config.tagline) || '').trim();
@@ -152,7 +153,8 @@ export function histKind(h) {
 export function visibleHistory(history, config) {
   const cfg = config || {};
   const hide = (cfg.baseVote || {}).needPost && !/instagram\.com\//.test(String(cfg.votePostUrl || ''));
-  return (history || []).filter((h) => !(hide && h.kind === 'base' && h.type === 'vote_open'));
+  const on = chestOn(cfg); // 町のチェストを出さない間は、文の「チェスト」も外す（js/chestshow.js）
+  return (history || []).filter((h) => !(hide && h.kind === 'base' && h.type === 'vote_open')).map((h) => (on || !/チェスト/.test(h.text || '') ? h : { ...h, text: chestText(h.text, false) }));
 }
 
 // 年表（物語・歴史をまとめたもの）。新しい話を上に。閉じた時は話の題・住民数・おもな出来事（3 行まで）、
