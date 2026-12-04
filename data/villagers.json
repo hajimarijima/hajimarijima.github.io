@@ -164,5 +164,24 @@
   "display": "____ayu.s2zt",
   "via": "dm",
   "joinedAt": "08:16"
+ },
+ {
+  "key": "8bc1e5dc96",
+  "igId": "18dd9041ee19378d",
+  "name": "kikikinoko1231",
+  "userHash": "79505610ea0251f6",
+  "skin": 28,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "12-31",
+  "profile": {
+   "food": "きのこ"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "kikikinoko1231",
+  "via": "dm",
+  "joinedAt": "08:36"
  }
 ]
