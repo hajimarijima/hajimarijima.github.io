@@ -128,5 +128,23 @@
   "display": "akarui0916",
   "via": "dm",
   "joinedAt": "08:00"
+ },
+ {
+  "key": "6bfef1cc42",
+  "igId": "75213252b38caf4e",
+  "name": "mofujam1120",
+  "userHash": "808db91ab469e39f",
+  "skin": 174,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "11-20",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "mofujam1120",
+  "via": "dm",
+  "joinedAt": "08:02"
  }
 ]
