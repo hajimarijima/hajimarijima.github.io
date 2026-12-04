@@ -197,7 +197,7 @@ async function main() {
     const pts = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2, r = vr || radiusAt(m, a) + 1.5; return new THREE.Vector3(C0.x + Math.cos(a) * r, 0, C0.z + Math.sin(a) * r); });
     const q = new THREE.Vector3();
     let d = 40;
-    for (; d < 1000; d += 2) {
+    for (; d < 3000; d += 2) {
       camera.position.copy(tgt).addScaledVector(dir, d); camera.lookAt(tgt); camera.updateMatrixWorld();
       if (pts.every((p) => { q.copy(p).project(camera); return Math.abs(q.x) < 0.95 && q.y < 0.86 && q.y > -0.95; })) break;
     }
@@ -297,11 +297,12 @@ async function main() {
     .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
     .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []); // 野菜畑（テスト。js/garden_town.js）と直売所
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
-  // 大きな島は、まわりの小島（橋でつながる島）まで描き、その外は霧の輪でまるくぼかす（edge）。遠くは 4×4 のまとめた形なので軽い
-  //   PC：島 + まわりの小島がはっきり（半径 12 チャンク）。スマホ：軽さのため 9 チャンク（外側の小島は霧の中）
-  const BIG_VIEW = BIG_R ? Math.max(Math.ceil(BIG_R / (CHUNK * BLOCK)), LITE ? 9 : 12) : 0;
+  // 大きな島：近くはチャンク（木・岩つき。PC 12・スマホ 9 チャンク）、その外はすべての島まで粗い 1 枚の遠景（far・木なし）。
+  //   遠景の外は霧の輪でまるくぼかす。遠景は 1 回の描画なのでスマホでも軽い
+  const BIG_VIEW = BIG_R ? (LITE ? 9 : 12) : 0;
+  const FAR_R = BIG_R ? Math.min(1000, Math.max(...world.islands.map((i) => Math.hypot(i.x, i.z) + i.r)) + 40) : 0;
   const VIEW_R = Math.max(LITE ? (TC.viewChunksMobile || 5) : (TC.viewChunks || 8), BIG_VIEW);
-  const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE, edge: !!BIG_R });
+  const terrain = makeTerrainView(scene, terrainGen, { radius: VIEW_R, lod: LITE ? [1, 2] : [2, 5], perFrame: LITE ? 2 : 3, treeNear: LITE ? 2 : 3, rockNear: LITE ? 2 : 4, shadow: !LITE, far: FAR_R ? { R: FAR_R, step: 4 } : null });
   terrain.update(controls.target);
   for (let i = 0; i < (LITE ? 10 : 40) && terrain.pending; i++) terrain.update(controls.target); // 近くは開いた時に作っておく（スマホは少しだけ。残りは動き出してから少しずつ）
   const VIEW_UNITS = VIEW_R * 16 * BLOCK;
@@ -2988,6 +2989,8 @@ async function main() {
     clouds.update(time, { x: controls.target.x, z: controls.target.z });
     // 霧：描く距離の上限の手前からかすませる（カメラが離れるほど遠くへ）
     // やわらかく：かすみ始めを手前にして、遠くほど空の色（地平線の色）に溶ける
+    // 大きな島を遠くから見る時は、カメラの手前の切り口を遠くして、水面と地面がちらつかないように（近くに寄れば元の 0.5）
+    if (BIG_R) { const nn = Math.max(0.5, Math.min(30, dist * 0.02)); if (Math.abs(nn - camera.near) > camera.near * 0.08) { camera.near = nn; camera.updateProjectionMatrix(); } }
     if (ISLANDS) { scene.fog.far = Math.max(dist * 0.7 + VIEW_UNITS * 1.05, BIG_R ? dist + BIG_R * 1.25 : 0); scene.fog.near = dist * 0.95; } // 島は霧の手前。北の島はうっすら、遠くの大陸はかすんで見える（大きな島は奥のふちまで見える）
     else { scene.fog.far = dist * 0.7 + VIEW_UNITS * 0.95; scene.fog.near = Math.min(dist * 0.6, scene.fog.far * 0.22); }
     // 遠い人・画面の外の人は、ちゃんとした姿を描かない（描く間だけ隠して、すぐ戻す）

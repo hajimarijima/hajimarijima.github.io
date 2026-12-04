@@ -19,51 +19,7 @@
  "followerLog": [],
  "reached": [],
  "vote": null,
- "votes": [
-  {
-   "kind": "base",
-   "question": "拠点はどこにする？",
-   "openedDay": 0,
-   "closesDay": 1,
-   "opensAt": "2026-12-04T00:00:00+09:00",
-   "closesAt": null,
-   "options": [
-    {
-     "key": "A",
-     "name": "南の野原",
-     "x": 8,
-     "z": 31,
-     "desc": "島のまん中の南より。広い野原の先に、長い砂浜と海が広がる"
-    },
-    {
-     "key": "B",
-     "name": "池のそば",
-     "x": -27,
-     "z": 2,
-     "desc": "島のまん中の西より。池のすぐそばで釣りができる。となりは広い野原"
-    },
-    {
-     "key": "C",
-     "name": "森の入口",
-     "x": 14,
-     "z": -28,
-     "desc": "島のまん中の北より。森のすぐ手前で、木がたくさん取れる。奥には雪の山と洞窟の入口"
-    }
-   ],
-   "votes": {
-    "A": 0,
-    "B": 0,
-    "C": 0
-   },
-   "manual": {
-    "A": 0,
-    "B": 0,
-    "C": 0
-   },
-   "voters": 0,
-   "timeline": []
-  }
- ],
+ "votes": [],
  "decisions": [],
  "plan": null,
  "pool": null,
@@ -77,5 +33,14 @@
   "food": 0
  },
  "weather": "晴れ",
- "updated": null
+ "updated": null,
+ "base": {
+  "kind": "base",
+  "key": "A",
+  "name": "南の野原",
+  "x": 8,
+  "z": 31,
+  "day": 0,
+  "fixed": true
+ }
 }

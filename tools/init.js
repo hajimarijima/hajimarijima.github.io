@@ -134,12 +134,16 @@ const oldWorld = {
 //   見本（--demo）・前の形（--legacy）・--fixed-base の時は、今までどおり島のまん中に拠点を置く
 let CFG0 = null; try { CFG0 = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8')); } catch (e) { /* なし */ }
 const BV = CFG0 && CFG0.baseVote;
-const baseVote = !!(BV && BV.enabled && Array.isArray(BV.candidates) && BV.candidates.length === 3) && !demo && !legacy && !args.includes('--fixed-base');
+// --base A：投票なしで、候補 A（B・C）の場所を拠点にして始める（投票のページをしまっている時。札は出さない）
+const fixedCand = args.includes('--base') && BV && Array.isArray(BV.candidates) ? ((k) => (BV.candidates[k] ? { ...BV.candidates[k], key: 'ABC'[k] } : null))('ABC'.indexOf(String(opt('--base', 'A')).toUpperCase())) : null; // 候補の並び順が A・B・C
+if (args.includes('--base') && !fixedCand) { console.error('--base の候補が config.json の baseVote.candidates にありません'); process.exit(1); }
+const baseVote = !!(BV && BV.enabled && Array.isArray(BV.candidates) && BV.candidates.length === 3) && !demo && !legacy && !args.includes('--fixed-base') && !fixedCand;
 // ふだんは小さな島（前の形は --legacy の時だけ）。島の乱数は別なので、下の村人の並びは前と同じ
-// --big [半径]：とても大きなはじまり島（既定の半径 180。前の島 55 の約 3.3 倍・広さ約 11 倍）。まん中の平らな所に村、ふちに山・洞窟の入口・川・湖・浜
-const bigR = args.includes('--big') ? (Number(opt('--big', '')) || 180) : null;
-const world = legacy ? oldWorld : require('./island_layout').buildIslandWorld({ seed, ores: ORES, gather: GATHER, debris: oldWorld.debris, candidates: baseVote ? BV.candidates : null, mainR: bigR });
+// --big [半径]：とても大きなはじまり島（既定の半径 300。前の島 55 の約 5.5 倍・広さ約 30 倍）。まん中の平らな所に村、ふちに山・洞窟の入口・川・湖・浜
+const bigR = args.includes('--big') ? (Number(opt('--big', '')) || 300) : null;
+const world = legacy ? oldWorld : require('./island_layout').buildIslandWorld({ seed, ores: ORES, gather: GATHER, debris: oldWorld.debris, candidates: baseVote ? BV.candidates : fixedCand ? [fixedCand] : null, mainR: bigR });
 if (baseVote) world.debris = []; // 整地する草と小石は、拠点が決まってからその場所に出る
+if (fixedCand) require('./base').applyBase(world, fixedCand, { seed, key: fixedCand.key, name: fixedCand.name, day: 0, config: CFG0 }); // チェスト・たき火・広場・区画をその場所に
 
 // ---------- 村人 ----------
 // 見本の名前は「村人1」の形（Instagram の ID には日本語が使えないので、実在の人と重ならない）
@@ -166,6 +170,7 @@ const state = {
   weather: '晴れ', updated: null,
 };
 if (baseVote) require('./base').openBaseVote(state, CFG0, new Date());
+if (fixedCand) state.base = { kind: 'base', key: fixedCand.key, name: fixedCand.name, x: fixedCand.x, z: fixedCand.z, day: 0, fixed: true }; // 投票なしで決めた拠点
 
 // --keep-villagers：もう住むと決まった村人（data/villagers.json）は残す。印（key・igId・userHash）・スキン・最初の道具は今のまま。
 //   町のアカウントの持ち主（config.json の joinExclude）は外す。残した人は 0 日目の新しい島ですぐ暮らし始める（welcome.js）
@@ -187,6 +192,7 @@ write('life.json', {});
 fs.rmSync(path.join(DATA, 'diary'), { recursive: true, force: true }); // 日記（人ごとのファイル）も空に
 write('social.json', { pairs: {}, talks: [] });
 const history0 = [{ day: 0, date: state.date, type: 'start', text: legacy ? '何もない平地に、木と岩だけがある。ここから町づくりが始まる。' : bigR ? '海にかこまれた大きな島に、森と野原が広がっている。北には雪をかぶった山と洞窟の入口、西には川、東には湖、南には長い砂浜。ここから町づくりが始まる。' : '海にかこまれた小さな島に、木と岩だけがある。北の海の向こうにも、もう 1 つ島が見える。ここから町づくりが始まる。' }];
+if (fixedCand) history0.push({ day: 0, date: state.date, type: 'base', kind: 'base', key: fixedCand.key, text: `拠点は「${fixedCand.name}」。ここにチェストとたき火を置き、まわりに家や建物を建てていく。` });
 if (baseVote) {
   const bv = state.votes.find((v) => v.kind === 'base');
   history0.push({ day: 0, date: state.date, type: 'vote_open', kind: 'base', text: `拠点の場所の投票が始まった。「${bv.question}」（${bv.options.map((o) => o.key + ' ' + o.name).join(' / ')}）。決まった場所にチェストとたき火を置いて、まわりに家や建物を建てていく。` });
@@ -201,7 +207,7 @@ if (keepVillagers && villagers.length && CFG) {
   write('history.json', S.history);
   write('social.json', S.social);
 }
-console.log('0 日目にしました（' + (legacy ? '前の広い平地・' : bigR ? `大きな島（半径 ${bigR}）・` : '小さな島・') + (baseVote ? '拠点の場所は投票中・' : '') + (demo ? '見本の村人 ' + villagers.length + ' 人' : keepVillagers ? '前からの村人 ' + villagers.length + ' 人を残した' : '村人なし') + '）');
+console.log('0 日目にしました（' + (legacy ? '前の広い平地・' : bigR ? `大きな島（半径 ${bigR}）・` : '小さな島・') + (baseVote ? '拠点の場所は投票中・' : fixedCand ? `拠点は ${fixedCand.key} ${fixedCand.name}・` : '') + (demo ? '見本の村人 ' + villagers.length + ' 人' : keepVillagers ? '前からの村人 ' + villagers.length + ' 人を残した' : '村人なし') + '）');
 // 町を始める日時（config.json の startAt）が、もう過ぎた時刻のままだと、次の朝すぐ 1 日目になる
 try {
   const cfg = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8'));

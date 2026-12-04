@@ -14,14 +14,18 @@ const TOP = { grass: 0x7fb456, sand: 0xe3d29a, stone: 0x8d9095, snow: 0xf1f4f8, 
 const SIDE = { grass: 0x8a6a46, sand: 0xd0bc84, stone: 0x767a80, snow: 0x9a9ea6, water: 0xa89a74, dgrass: 0x725c42, dstone: 0x5c5f66, ore_c: 0x4f5155, ore_i: 0x917a66, ore_g: 0x9e8b4a, cave: 0x3a342e };
 const WATER_Y = -0.3;
 export const topY = (c) => (c.h >= 0 ? c.h * BLOCK : c.h * 1.1);
+const topY0 = topY;
 
-function chunkGeometry(gen, ci, cj, step) {
+// span：チャンクの代わりに、(i0, j0) から n ブロック四方をまとめて作る（遠景の 1 枚の形）。dy は高さを少し下げる分
+function chunkGeometry(gen, ci, cj, step, span = null) {
   const pos = [], nor = [], col = [];
+  const N = span ? span.n : CHUNK, dy = span ? span.dy : 0;
   const C = new THREE.Color(), D = new THREE.Color();
   const rep = (i, j) => gen.cell(i + (step >> 1), j + (step >> 1)); // まとめた箱の代表のブロック
   const quad = (a, b, c, d, n, color) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(color.r, color.g, color.b); } };
-  const i0 = ci * CHUNK, j0 = cj * CHUNK, S = step * BLOCK;
-  for (let a = 0; a < CHUNK; a += step) for (let b = 0; b < CHUNK; b += step) {
+  const i0 = span ? span.i0 : ci * CHUNK, j0 = span ? span.j0 : cj * CHUNK, S = step * BLOCK;
+  const topY = (c) => topY0(c) + dy;
+  for (let a = 0; a < N; a += step) for (let b = 0; b < N; b += step) {
     const i = i0 + a, j = j0 + b, c = rep(i, j), y = topY(c);
     const x0 = i * BLOCK, z0 = j * BLOCK, x1 = x0 + S, z1 = z0 + S;
     // 上の面：1 ブロックずつ少しだけ色をゆらして、ブロックらしく
@@ -57,21 +61,35 @@ function chunkGeometry(gen, ci, cj, step) {
 }
 
 // radius：描くチャンクの半径。lod：[1 ブロックずつの半径, 2×2 の半径]（それより遠くは 4×4）
-// edge：描くチャンクの外側を、霧の色の輪でまるくぼかす（大きな島で、上から広く見た時に四角い海の端・切れた島が見えないように）
-export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame = 3, treeNear = 3, rockNear = 4, shadow = true, edge = false } = {}) {
+// far：大きな島の遠景 { R, step }。原点から R までの地形を、粗い 1 枚の形（木なし・森は暗い草の色）で一度だけ作る。
+//   チャンクを描いている四角の中は捨てる（近くはチャンクの細かい形）。水面も R までの 1 枚。
+//   R の外は霧の色の輪でまるくぼかす（四角い海の端・切れた島を見せない）。1 回の描画なのでスマホでも軽い
+export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame = 3, treeNear = 3, rockNear = 4, shadow = true, far = null } = {}) {
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const chunks = new Map(); // key → { mesh, step, ci, cj }
   const objCache = new Map();
   const group = new THREE.Group(); scene.add(group);
-  // 水：カメラについて動く 1 枚の水面。陸は水面より上なので、低い所（海・川・湖）だけに見える
-  //   edge の時は、描くチャンクとちょうど同じ広さ（チャンクのない所に水だけがあると、そこだけ明るい枠に見える）
+  // 水：カメラについて動く 1 枚の水面。陸は水面より上なので、低い所（海・川・湖）だけに見える。遠景がある時は R までの動かない 1 枚
   const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x3f8fc8, transparent: true, opacity: 0.86 }));
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; water.receiveShadow = true;
-  const span = (radius * 2 + (edge ? 1 : 3)) * CHUNK * BLOCK; water.scale.set(span, span, 1); scene.add(water);
+  const span = far ? far.R * 2 : (radius * 2 + 3) * CHUNK * BLOCK; water.scale.set(span, span, 1); scene.add(water);
+  let farMesh = null, farU = null;
+  if (far) {
+    const st = far.step || 8, n = Math.ceil((far.R * 2) / (BLOCK * st)) * st, i0 = -n / 2, j0 = -n / 2;
+    const geo = chunkGeometry(gen, 0, 0, st, { i0, j0, n, dy: -0.15 });
+    farU = { uC: { value: new THREE.Vector2() }, uH: { value: (radius + 0.5) * CHUNK * BLOCK } };
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, farU);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFarW;').replace('#include <project_vertex>', '#include <project_vertex>\nvFarW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uC; uniform float uH; varying vec2 vFarW;').replace('void main() {', 'void main() {\nif (abs(vFarW.x - uC.x) < uH && abs(vFarW.y - uC.y) < uH) discard;');
+    };
+    farMesh = new THREE.Mesh(geo, mat); farMesh.matrixAutoUpdate = false; scene.add(farMesh);
+  }
   let edgeMesh = null;
-  if (edge) {
+  if (far) {
     // 陸や木より高い所に置いた大きな板。中心から r0 までは透明、r1 から外は霧の色（空とつながる）
-    const r1 = (radius + 0.5) * CHUNK * BLOCK - 6, r0 = r1 * 0.78;
+    const r1 = far.R - 10, r0 = r1 * 0.8;
     const mat = new THREE.ShaderMaterial({
       uniforms: { color: { value: new THREE.Color(0xbcd9ea) }, center: { value: new THREE.Vector2() }, r0: { value: r0 }, r1: { value: r1 } },
       vertexShader: 'varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -115,12 +133,9 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
         // 遠くなったチャンクは捨てる
         for (const [k, c] of chunks) if (Math.max(Math.abs(c.ci - ci), Math.abs(c.cj - cj)) > radius + 1) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); }
       }
-      water.position.x = (ci + 0.5) * CHUNK * BLOCK; water.position.z = (cj + 0.5) * CHUNK * BLOCK;
-      if (edgeMesh) {
-        edgeMesh.position.x = water.position.x; edgeMesh.position.z = water.position.z;
-        edgeMesh.material.uniforms.center.value.set(water.position.x, water.position.z);
-        if (scene.fog) edgeMesh.material.uniforms.color.value.copy(scene.fog.color);
-      }
+      if (!far) { water.position.x = (ci + 0.5) * CHUNK * BLOCK; water.position.z = (cj + 0.5) * CHUNK * BLOCK; }
+      if (farU) farU.uC.value.set((ci + 0.5) * CHUNK * BLOCK, (cj + 0.5) * CHUNK * BLOCK);
+      if (edgeMesh && scene.fog) edgeMesh.material.uniforms.color.value.copy(scene.fog.color);
       // 作る・作り直す（近い順に、1 フレームに perFrame 個まで）
       const todo = [];
       for (let di = -radius; di <= radius; di++) for (let dj = -radius; dj <= radius; dj++) {
