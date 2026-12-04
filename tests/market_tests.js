@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-module.exports = function marketTests({ at, t, ROOT }) {
+module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }) {
+  // 育った町（村人・建物がある島）は TOWN_DIR から読む（始め直した直後は data_archive の前の町。run_tests.js）
   const imp = (f) => import(require('url').pathToFileURL(path.join(ROOT, f)).href);
   const cfg = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
   const cnt = (L, it) => (L.inv || []).reduce((a, s) => a + (s && s.item === it ? s.n : 0), 0);
@@ -204,7 +205,7 @@ module.exports = function marketTests({ at, t, ROOT }) {
     assert.ok(/data-tab="trade"[^>]*>トレード</.test(html) && /id="trade"/.test(html));
     const js = fs.readFileSync(path.join(ROOT, 'js', 'play', 'trade.js'), 'utf8');
     for (const w of ['交換する', '取り下げ', '相手を指名する', 'さんからトレードの申し込み', '掲示板に出す']) assert.ok(js.includes(w), w);
-    const M = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'market.json'), 'utf8'));
+    const M = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'market.json'), 'utf8'));
     assert.ok(Array.isArray(M.posts) && Array.isArray(M.done));
     const sim = fs.readFileSync(path.join(ROOT, 'tools', 'sim.js'), 'utf8');
     assert.ok(sim.includes("require('./market').stepMarket") && sim.includes("write('market.json'"));

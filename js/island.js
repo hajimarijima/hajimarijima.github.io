@@ -33,9 +33,19 @@ export function onLand(world, x, z, margin = 0, { open = true } = {}) {
 }
 // 村人が行ける所か（陸の上で、その島に行ける）
 export const reachable = (world, x, z) => onLand(world, x, z, 0, { open: true });
-// 島ごとの広さ（陸の面積のめやす）
-export const areaOf = (isl) => Math.PI * isl.r * isl.r;
+// 大きなはじまり島（tools/init.js --big）：isl.land.flat = { x, z, r } の丸の中だけが平らな草地（村・木・岩・区画・畑を置く所）。
+//   その外は丘・山・川・湖・洞窟の入口・浜（js/terrain_gen.js の地形。見た目だけの木と岩）。land のない島は今までどおり島ぜんぶ
+export const flatOf = (isl) => (isl && isl.land && isl.land.flat) || null;
+// (x, z) が平らな所の中（ふちから pad 以上内側）か。大きな島でなければいつも true
+export function inFlat(world, x, z, pad = 0) {
+  const main = ((world && world.islands) || []).find((i) => i.id === MAIN);
+  const F = flatOf(main);
+  return !F || Math.hypot(x - F.x, z - F.z) <= F.r - pad;
+}
+// 島ごとの広さ（陸の面積のめやす。大きな島は平らな所の広さ）
+export const areaOf = (isl) => { const F = flatOf(isl); return Math.PI * (F ? F.r * F.r : isl.r * isl.r); };
 // 行ける島の中の、ふちから margin 以上内側の点を 1 つ（rand は 0〜1 を返す関数）。tries 回だめなら null
+//   大きな島は、平らな所（land.flat）の中だけ（丘や川の上に木・岩・草花を置かない）
 export function randomLand(world, rand, margin = 4, tries = 30) {
   const list = ((world && world.islands) || []).filter(isOpen);
   if (!list.length) return null;
@@ -43,6 +53,13 @@ export function randomLand(world, rand, margin = 4, tries = 30) {
   for (let k = 0; k < tries; k++) {
     let u = rand() * tot, isl = list[0];
     for (const i of list) { if (u < areaOf(i)) { isl = i; break; } u -= areaOf(i); }
+    const F = flatOf(isl);
+    if (F) {
+      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * F.r;
+      const x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r;
+      if (r <= F.r - margin && shoreDist(isl, x, z) > margin) return { x, z, island: isl.id };
+      continue;
+    }
     const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * isl.r * 1.1;
     const x = isl.x + Math.cos(a) * r, z = isl.z + Math.sin(a) * r;
     if (shoreDist(isl, x, z) > margin) return { x, z, island: isl.id };

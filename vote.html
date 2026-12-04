@@ -32,6 +32,7 @@
 import { loadAll, votePaused, nav, esc, fmtDate, showError, buildingDesc } from './js/common.js';
 let CONFIG = null; // 建物の候補の下に「できること」を出すため
 import { bandHtml as versusBand, pastHtml as versusPast } from './js/versus.js';
+import { profileUrlOf } from './js/account.js';
 nav('vote.html');
 const JST = (iso) => { const d = new Date(Date.parse(iso) + 9 * 3600e3); return { m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours() }; };
 const COL = { A: 'var(--A)', B: 'var(--B)', C: 'var(--C)' };
@@ -103,7 +104,7 @@ loadAll().then(({ state, config }) => {
     const pk = (u) => (/\/(?:reel|p)\/([A-Za-z0-9_-]+)/.exec(String(u || '')) || [])[1] || '';
     const usedElse = [...votes, ...(state.decisions || [])].some((x) => x !== v && x.postUrl && pk(x.postUrl) === pk(config.votePostUrl));
     const post = IG.test(v.postUrl || '') ? v.postUrl : IG.test(config.votePostUrl || '') && !usedElse ? config.votePostUrl : '';
-    const prof = !post && IG.test(config.profileUrl || '') ? config.profileUrl : '';
+    const prof = !post && IG.test(profileUrlOf(config)) ? profileUrlOf(config) : ''; // config.account から（js/account.js）
     const go = post ? `<a class="btn igpost" href="${esc(post)}" target="_blank" rel="noopener">インスタの投稿にコメントして投票する</a>`
       : prof ? `<a class="btn igpost" href="${esc(prof)}" target="_blank" rel="noopener">インスタで投票の投稿にコメントする</a>` : '';
     return `<h2>投票中：${esc(v.question || what[v.kind] || '')}</h2>

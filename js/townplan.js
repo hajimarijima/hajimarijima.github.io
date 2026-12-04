@@ -5,7 +5,7 @@
 //   ・区（districts）：住む区（広場を輪で囲む）、仕事の区（住む区と分けた所）。区ごとに輪の半径・間・向き
 //   ・buildings：どの建物がどの区か（書いていない建物は、区・広場・集会所をよけて前の区画に建てる）
 //   区や建物の種類は config に足すだけで増やせる（区は around か dx・dz、rings、spacing、fit、face）
-import { shoreDist, bridgeDist, islandAt, MAIN } from './island.js';
+import { shoreDist, bridgeDist, islandAt, inFlat, MAIN } from './island.js';
 import { tentCandidates, tentCfg, inTent } from './tents.js';
 
 const ang = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
@@ -105,6 +105,7 @@ export function planSlots(world, config) {
         const q = ST.at(s, v), x = r2(q.x), z = r2(q.z), p = { x, z };
         const isl = islandAt(world, x, z, 0);
         if (!isl || isl.id !== MAIN || !main || shoreDist(main, x, z) < fit + ((o && o.shore) ?? D.shore ?? 2.5)) return;
+        if (!inFlat(world, x, z, fit + 1)) return; // 大きな島：平らな所の中だけ（丘・川の上に建てない）
         if (world.pond && dist(p, world.pond) < world.pond.r + fit + 1.5) return;
         if ((world.bridges || []).some((b) => bridgeDist(b, x, z) < fit + 3.5)) return;
         if (coast.some((q2) => dist(p, q2) < fit + 5)) return;
@@ -139,6 +140,7 @@ export function planSlots(world, config) {
         if (R && gateA != null && Math.abs(Math.atan2(Math.sin(a - gateA), Math.cos(a - gateA))) < D.gate) continue;
         const isl = islandAt(world, x, z, 0);
         if (!isl || isl.id !== MAIN || !main || shoreDist(main, x, z) < fit + 4) continue;
+        if (!inFlat(world, x, z, fit + 1)) continue; // 大きな島：平らな所の中だけ
         if (world.pond && dist(p, world.pond) < world.pond.r + fit + 1.5) continue;
         if ((world.bridges || []).some((b) => bridgeDist(b, x, z) < fit + 3.5)) continue;
         if (coast.some((q) => dist(p, q) < fit + 5)) continue;

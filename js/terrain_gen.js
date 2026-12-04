@@ -32,7 +32,7 @@ const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a
 // islands：島の形の町（world.islands）。渡すと、島の上だけが平らな陸（ふちは砂浜）で、まわりはぜんぶ海になる。
 //   木と岩はぜんぶ world.json の物（島の外の見た目だけの木と岩は作らない）。渡さなければ前のとおり。
 export function makeTerrain({ seed = 'town', zone = { x0: -112, x1: 112, z0: -112, z1: 36 }, seaZ = 34, keepOut = [], keepR = 4, islands = null } = {}) {
-  if (islands && islands.length) return makeIslandTerrain({ islands, seaZ, zone });
+  if (islands && islands.length) return makeIslandTerrain({ islands, seaZ, zone, keepOut, keepR });
   const S = hash32(String(seed));
   const nC = makeNoise(S ^ 0x1111), nM = makeNoise(S ^ 0x2222), nH = makeNoise(S ^ 0x3333), nR = makeNoise(S ^ 0x4444),
     nL = makeNoise(S ^ 0x5555), nF = makeNoise(S ^ 0x6666), nK = makeNoise(S ^ 0x7777), nW = makeNoise(S ^ 0x8888);
@@ -188,13 +188,78 @@ function isleCell(f, x, z, sd, i, j) {
   if (T.includes('foe')) { if (kind === 'grass') kind = 'dgrass'; else if (kind === 'stone') kind = 'dstone'; }
   return { h, kind, w: 0 };
 }
+// ---------- 大きなはじまり島（isl.land のある本島。tools/init.js --big）の地形 ----------
+//   land.flat（丸）の中は平らな草地（村・本物の木と岩・区画）。その外のふち（島の半径の約 1/3 のはば）に：
+//   北の山（段になった石・てっぺんは雪）と、山のふもとの洞窟の入口（南向き。石の岩場に口が開く）、北半分の丘、
+//   山から西の海へ流れる川（まわりは砂の河原・谷は平ら）、東の湖と海への小川、南の広い砂浜、北の岩の多い磯。
+//   形は島の半径と中心から決まる（world.json には land.flat だけ入れる）。岸のすぐそば（12 ブロック内）は丘を低くして、岸はどこも浜
+const ML_CAVE_H = 5; // 洞窟の入口の岩場の高さ（ブロック）。口の高さは 3 ブロック（js/town.js の caveMouth が天井を置く）
+function polar(isl, a, f) { return { x: isl.x + Math.cos(a) * isl.r * f, z: isl.z + Math.sin(a) * isl.r * f }; }
+const segD = (a, b, x, z) => { const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / L2)); return { d: Math.hypot(a.x + vx * u - x, a.z + vz * u - z), u }; };
+function lineDist(pts, x, z) { let best = Infinity, t = 0; for (let k = 0; k + 1 < pts.length; k++) { const s = segD(pts[k], pts[k + 1], x, z); if (s.d < best) { best = s.d; t = (k + s.u) / (pts.length - 1); } } return { d: best, t }; }
+export function mainLandFeatures(isl) {
+  if (!isl || !isl.land || !isl.land.flat) return null;
+  const F = isl.land.flat;
+  const mA = -Math.PI / 2 - 0.12;
+  const mtn = { ...polar(isl, mA, 0.84), r: isl.r * 0.18, h: 11 };
+  // 洞窟の口：山の中心から島のまん中の向き（ほぼ南）へ半径の 0.86 の所。口は南（+z）を向く。ブロックの番号で持つ
+  const toward = Math.atan2(isl.z - mtn.z, isl.x - mtn.x);
+  const mouth = { x: mtn.x + Math.cos(toward) * mtn.r * 0.86, z: mtn.z + Math.sin(toward) * mtn.r * 0.86 };
+  const ci = Math.floor(mouth.x / BLOCK), cj = Math.floor(mouth.z / BLOCK);
+  const cave = { ci, cj, h: ML_CAVE_H, // 岩場：i ci-3〜ci+3・j cj-7〜cj（高さ h）。口：i ci-1〜ci+1・j cj-5〜cj（高さ 0）。前の広場：j cj+1〜cj+5
+    x: (ci + 0.5) * BLOCK, z: (cj + 1) * BLOCK };
+  const river = [[-1.95, 0.8], [-2.25, 0.765], [-2.6, 0.745], [-2.95, 0.78], [3.05, 0.9], [3.0, 1.1]].map(([a, f]) => polar(isl, a, f));
+  const lake = { ...polar(isl, -0.25, 0.8), r: Math.max(6, isl.r * 0.058) };
+  const creek = [polar(isl, -0.25, 0.8), polar(isl, -0.19, 0.95), polar(isl, -0.14, 1.1)];
+  return { isl, F, mtn, cave, river, lake, creek };
+}
+function mainLandCell(f, x, z, sd, i, j) {
+  const { isl, F, mtn, cave } = f;
+  const dF = Math.hypot(x - F.x, z - F.z);
+  if (dF <= F.r) return { h: 0, kind: 'grass', w: 0 }; // 村の平らな所
+  // 洞窟の入口（岩場・口・前の広場）
+  const di = i - cave.ci, dj = j - cave.cj;
+  if (Math.abs(di) <= 3 && dj >= -7 && dj <= 5) {
+    if (dj > 0) return { h: 0, kind: 'grass', w: 0, ml: 1, cavefront: 1 };
+    if (Math.abs(di) <= 1 && dj >= -5) return { h: 0, kind: 'cave', w: 0, ml: 1 };
+    return { h: cave.h, kind: 'stone', w: 0, ml: 1 };
+  }
+  const ang = Math.atan2(z - isl.z, x - isl.x), south = Math.sin(ang);
+  const ch = (k) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k + 1, 2147483647) + 0x5a1; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // 川・小川・湖
+  const rv = lineDist(f.river, x, z), rw = 1.7 + rv.t * 2.6 + NI(x / 14, z / 14) * 0.5; // 川はばの半分（河口ほど広い）
+  const ck = lineDist(f.creek, x, z), cw = 1.3 + ck.t * 1.2;
+  const dl = Math.hypot(x - f.lake.x, z - f.lake.z) - NI(x / 7, z / 7) * 1.6;
+  if (rv.d < rw || ck.d < cw || dl < f.lake.r) return { h: (rv.d < rw * 0.45 && rv.t > 0.5) || dl < f.lake.r * 0.55 ? -2 : -1, kind: 'water', w: 0, ml: 1 };
+  const bank = rv.d < rw + 1.9 || ck.d < cw + 1.5 || dl < f.lake.r + 2.1;
+  // 浜：南ほど広い。北の磯は岩まじり
+  const beachW = 4.5 + 9 * Math.max(0, south);
+  if (sd < beachW || bank) {
+    if (!bank && south < -0.3 && sd < 3.6 && NK(x / 5, z / 5) > 0.15) return { h: 0, kind: 'stone', w: 0, ml: 1 };
+    return { h: 0, kind: 'sand', w: 0, ml: 1 };
+  }
+  // 丘（北半分）と山
+  const band = smooth(F.r + 3, F.r + 22, dF), north = 1 - smooth(-0.15, 0.4, south), coast = smooth(beachW, beachW + 9, sd);
+  const valley = Math.min(smooth(rw + 1.9, rw + 9, rv.d), smooth(cw + 1.5, cw + 7, ck.d), smooth(f.lake.r + 2.1, f.lake.r + 8, dl));
+  const hv = NJ(x / 30, z / 30) * 1.5 + NJ(x / 12 + 9.1, z / 12 - 3.3) * 0.3 + 0.35;
+  let h = Math.max(0, Math.floor(hv * 4.2 * band * north * coast * valley));
+  const dm = Math.hypot(x - mtn.x, z - mtn.z), u = 1 - dm / mtn.r + NK(x / 9, z / 9) * 0.1;
+  if (u > 0) { const hm = Math.round(Math.min(1, u * 1.6) * mtn.h * coast * Math.max(0.35, valley)); if (hm > h) h = hm; }
+  let kind = h >= 10 ? 'snow' : h >= 6 ? 'stone' : 'grass';
+  if (kind === 'stone' && ch(9) < 0.1) { const r = ch(10); kind = r < 0.55 ? 'ore_c' : r < 0.9 ? 'ore_i' : 'ore_g'; }
+  return { h, kind, w: 0, ml: 1 };
+}
+
 // 周りの島の見た目だけの木と岩の多さ [木, 岩]（3 ブロックに 1 つの格子の目ごと）
 const TRAIT_OBJ = { wood: [0.85, 0.02], foe: [0.55, 0.03], ore: [0.12, 0.08], fish: [0.2, 0.02], treasure: [0.12, 0.02], farm: [0.07, 0.015] };
 // まだ行けない海の島（look）の見た目だけの木と岩の多さ [木, 岩]（3 ブロックに 1 つの格子の目ごと）
 const ISLE_OBJ = { forest: [0.55, 0.02], long: [0.3, 0.04], small: [0.35, 0.04], rocky: [0.12, 0.22], beach: [0.18, 0.03] };
 //   wild の島（遠くの大陸）だけは、内側へ行くほど丘と山（高い所は石と雪）になり、見た目だけの森がある
-function makeIslandTerrain({ islands, seaZ, zone }) {
+function makeIslandTerrain({ islands, seaZ, zone, keepOut = [], keepR = 4 }) {
   const cache = new Map();
+  // 建物（岸の港・灯台など）のまわりには、大きな島のふちの見た目だけの木と岩を置かない
+  const keep = keepOut.map((o) => ({ x: o.x, z: o.z, r: (o.r || 0) + keepR * BLOCK }));
+  const nearBuilding = (x, z) => keep.some((o) => (x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r);
   const nH = makeNoise(0x51a7), nM = makeNoise(0x77e1), nF = makeNoise(0x3c3c);
   const fbm = (n, x, y, o = 3) => { let s = 0, a = 1, f = 1, t = 0; for (let i = 0; i < o; i++) { s += n(x * f, y * f) * a; t += a; a *= 0.5; f *= 2.03; } return s / t; };
   const cellHash = (i, j, k) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k + 1, 2147483647) + 0x2545; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -205,6 +270,7 @@ function makeIslandTerrain({ islands, seaZ, zone }) {
   const main0 = islands.find((i) => i.id === 'main') || { x: 0, z: 0 };
   // 周りの島（特徴 traits のある島）の地形の元：岩山・入り江・池・崖の場所。橋の来る向き（toward）にはかけない
   const feat = islands.map((isl, k) => isl.traits ? isleFeatures(isl, toward[k], main0) : null);
+  const mlf = mainLandFeatures(islands.find((i) => i.id === 'main')); // 大きなはじまり島の地形（なければ null）
   function cell(i, j) {
     const key = i * 100003 + j;
     const hit = cache.get(key); if (hit) return hit;
@@ -218,6 +284,12 @@ function makeIslandTerrain({ islands, seaZ, zone }) {
     if (!best) sd = -99;
     let c;
     const look = best && best.look, closed = look && !best.open;
+    if (mlf && best === mlf.isl && sd >= 0) {
+      c = mainLandCell(mlf, x, z, sd, i, j);
+      if (cache.size > 400000) cache.clear();
+      cache.set(key, c);
+      return c;
+    }
     if (best && feat[bi] && sd >= 0) {
       c = isleCell(feat[bi], x, z, sd, i, j);
       c.k = bi; if (closed) c.isle = 1;
@@ -259,6 +331,25 @@ function makeIslandTerrain({ islands, seaZ, zone }) {
       if (i >= i0 + CHUNK || j >= j0 + CHUNK) continue;
       const c = cell(i, j);
       const x = (i + 0.5) * BLOCK, z = (j + 0.5) * BLOCK, r = cellHash(i, j, 3);
+      // 大きなはじまり島のふち（丘・山・浜）：見た目だけの森と岩。東と丘は森が濃く、南の浜の手前はまばらな林。
+      //   木はまわり 2 マスに 3 段以上高い所がなく、となりに水・砂がない所。岩はまわり 8 マスが同じ高さの所（浮かない・埋まらない）
+      if (c.ml) {
+        if (c.cavefront || c.kind === 'water' || c.kind === 'sand' || c.kind === 'snow' || c.kind === 'cave' || nearBuilding(x, z)) continue;
+        const ang = Math.atan2(z - mlf.isl.z, x - mlf.isl.x);
+        const fo = Math.max(0, Math.min(1, (fbm(nF, x / 70, z / 70, 2) + 0.05) * 1.7 + Math.max(0, Math.cos(ang)) * 0.45 + Math.min(c.h, 4) * 0.06 - Math.max(0, Math.sin(ang)) * 0.35));
+        const y = c.h * BLOCK, rr = mix32(i, j);
+        const stony = c.kind !== 'grass';
+        if (!stony && rr < 0.05 + fo * 0.75) {
+          let ok = true;
+          for (let a = -2; ok && a <= 2; a++) for (let b = -2; ok && b <= 2; b++) { const n = cell(i + a, j + b); if (n.h > c.h + 2 || n.kind === 'cave' || (Math.abs(a) + Math.abs(b) <= 1 && (n.kind === 'water' || (n.kind === 'sand' && n.h >= c.h)))) ok = false; }
+          if (ok) trees.push({ id: 'w' + i + '_' + j, x, z, y, state: 'tree', kind: Math.floor(cellHash(i, j, 4) * 3), size: 0.8 + cellHash(i, j, 5) * 0.4 });
+        } else if (r > (stony ? 0.84 : 0.975)) {
+          let flat = true;
+          for (let a = -1; flat && a <= 1; a++) for (let b = -1; flat && b <= 1; b++) { const n = cell(i + a, j + b); if (n.h !== c.h || n.kind === 'water' || n.kind === 'cave') flat = false; }
+          if (flat) rocks.push({ id: 'wr' + i + '_' + j, x, z, y, hp: 10, max: 10, kind: Math.floor(cellHash(i, j, 6) * 3), blocks: c.kind.startsWith('ore_') ? 'ssssss' + c.kind[4] + c.kind[4] + 'ss' : 'ssssssssss' });
+        }
+        continue;
+      }
       // 周りの島（traits）：まだ行けない間は見た目だけの木と岩。段の上の物はその高さに置く。
       //   木は段の上にも立つ（幹はそのマスの中）。葉が崖に入らないように、まわり 2 マスに 3 段以上高い所がない所だけ。
       //   岩はまわり 8 マスが同じ高さの所だけ（ふちから浮かない）
@@ -304,6 +395,7 @@ function makeIslandTerrain({ islands, seaZ, zone }) {
   const heightAt = (x, z) => { const c = cell(Math.floor(x / BLOCK), Math.floor(z / BLOCK)); return c.h > 0 ? c.h * BLOCK : 0; };
   return {
     cell, chunkObjects, heightAt, forest: () => 0,
-    outside: () => 0, nearBuilding: () => false, zone, seaZ, islands,
+    outside: () => 0, nearBuilding, zone, seaZ, islands,
+    land: mlf, // 大きなはじまり島の地形の元（洞窟の口 land.cave など。なければ null）
   };
 }

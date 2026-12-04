@@ -9,8 +9,9 @@ import { BLOCK, CHUNK } from './terrain_gen.js';
 import { makeChunkObjects } from './blocks.js';
 
 // dgrass・dstone：敵の多い島の暗い草と石。ore_c・ore_i・ore_g：鉱石のまじった石（石炭・鉄・金）
-const TOP = { grass: 0x7fb456, sand: 0xe3d29a, stone: 0x8d9095, snow: 0xf1f4f8, water: 0xc2b48a, dgrass: 0x4f7440, dstone: 0x62656c, ore_c: 0x5f6166, ore_i: 0xa98e78, ore_g: 0xb9a356 };
-const SIDE = { grass: 0x8a6a46, sand: 0xd0bc84, stone: 0x767a80, snow: 0x9a9ea6, water: 0xa89a74, dgrass: 0x725c42, dstone: 0x5c5f66, ore_c: 0x4f5155, ore_i: 0x917a66, ore_g: 0x9e8b4a };
+// cave：大きなはじまり島の洞窟の入口の床（暗い土）
+const TOP = { grass: 0x7fb456, sand: 0xe3d29a, stone: 0x8d9095, snow: 0xf1f4f8, water: 0xc2b48a, dgrass: 0x4f7440, dstone: 0x62656c, ore_c: 0x5f6166, ore_i: 0xa98e78, ore_g: 0xb9a356, cave: 0x4a423a };
+const SIDE = { grass: 0x8a6a46, sand: 0xd0bc84, stone: 0x767a80, snow: 0x9a9ea6, water: 0xa89a74, dgrass: 0x725c42, dstone: 0x5c5f66, ore_c: 0x4f5155, ore_i: 0x917a66, ore_g: 0x9e8b4a, cave: 0x3a342e };
 const WATER_Y = -0.3;
 export const topY = (c) => (c.h >= 0 ? c.h * BLOCK : c.h * 1.1);
 
@@ -56,15 +57,31 @@ function chunkGeometry(gen, ci, cj, step) {
 }
 
 // radius：描くチャンクの半径。lod：[1 ブロックずつの半径, 2×2 の半径]（それより遠くは 4×4）
-export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame = 3, treeNear = 3, rockNear = 4, shadow = true } = {}) {
+// edge：描くチャンクの外側を、霧の色の輪でまるくぼかす（大きな島で、上から広く見た時に四角い海の端・切れた島が見えないように）
+export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame = 3, treeNear = 3, rockNear = 4, shadow = true, edge = false } = {}) {
   const groundMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const chunks = new Map(); // key → { mesh, step, ci, cj }
   const objCache = new Map();
   const group = new THREE.Group(); scene.add(group);
   // 水：カメラについて動く 1 枚の水面。陸は水面より上なので、低い所（海・川・湖）だけに見える
+  //   edge の時は、描くチャンクとちょうど同じ広さ（チャンクのない所に水だけがあると、そこだけ明るい枠に見える）
   const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x3f8fc8, transparent: true, opacity: 0.86 }));
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; water.receiveShadow = true;
-  const span = (radius * 2 + 3) * CHUNK * BLOCK; water.scale.set(span, span, 1); scene.add(water);
+  const span = (radius * 2 + (edge ? 1 : 3)) * CHUNK * BLOCK; water.scale.set(span, span, 1); scene.add(water);
+  let edgeMesh = null;
+  if (edge) {
+    // 陸や木より高い所に置いた大きな板。中心から r0 までは透明、r1 から外は霧の色（空とつながる）
+    const r1 = (radius + 0.5) * CHUNK * BLOCK - 6, r0 = r1 * 0.78;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(0xbcd9ea) }, center: { value: new THREE.Vector2() }, r0: { value: r0 }, r1: { value: r1 } },
+      vertexShader: 'varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 color; uniform vec2 center; uniform float r0; uniform float r1; varying vec2 vW; void main(){ float a = smoothstep(r0, r1, distance(vW, center)); if (a <= 0.0) discard; gl_FragColor = vec4(color, a); }',
+      transparent: true, depthWrite: false, fog: false,
+    });
+    edgeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    edgeMesh.rotation.x = -Math.PI / 2; edgeMesh.position.y = 45; edgeMesh.scale.set(r1 * 12, r1 * 12, 1); edgeMesh.renderOrder = 5; edgeMesh.frustumCulled = false;
+    scene.add(edgeMesh);
+  }
   let center = null;
   const objMeshes = new Map(); // チャンク → 木と岩をまとめた 1 つのメッシュ（近い・遠いで形がちがう）
   const keyOf = (ci, cj) => ci + ',' + cj;
@@ -99,6 +116,11 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
         for (const [k, c] of chunks) if (Math.max(Math.abs(c.ci - ci), Math.abs(c.cj - cj)) > radius + 1) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); }
       }
       water.position.x = (ci + 0.5) * CHUNK * BLOCK; water.position.z = (cj + 0.5) * CHUNK * BLOCK;
+      if (edgeMesh) {
+        edgeMesh.position.x = water.position.x; edgeMesh.position.z = water.position.z;
+        edgeMesh.material.uniforms.center.value.set(water.position.x, water.position.z);
+        if (scene.fog) edgeMesh.material.uniforms.color.value.copy(scene.fog.color);
+      }
       // 作る・作り直す（近い順に、1 フレームに perFrame 個まで）
       const todo = [];
       for (let di = -radius; di <= radius; di++) for (let dj = -radius; dj <= radius; dj++) {
@@ -122,6 +144,8 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
       return api;
     },
     heightAt: (x, z) => gen.heightAt(x, z),
+    // (x, z) のチャンクを今どの細かさで描いているか（1 = 1 ブロックずつ。まだ無ければ 0）
+    stepAt: (x, z) => { const c = chunks.get(keyOf(Math.floor(x / (CHUNK * BLOCK)), Math.floor(z / (CHUNK * BLOCK)))); return c ? c.step : 0; },
   };
   return api;
 }

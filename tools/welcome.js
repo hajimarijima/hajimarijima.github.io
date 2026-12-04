@@ -91,7 +91,8 @@ function chronoOf(v, H) {
 
 // 町のアカウントの持ち主（instagram.js の inbox.owner と config.joinExclude）。小文字の名前の一覧
 function ownerNames(inbox, config) {
-  return [inbox && inbox.owner, ...((config && config.joinExclude) || [])].filter(Boolean).map((s) => String(s).toLowerCase());
+  // config.account（町のアカウントのユーザー名。js/account.js）も持ち主に数える
+  return [...new Set([inbox && inbox.owner, ...require('../js/account.js').ownerAccounts(config)].filter(Boolean).map((s) => String(s).replace(/^@+/, '').toLowerCase()))];
 }
 // 持ち主を村人から外す（life も消す）。外した人数を返す
 function removeOwners(S, owners) {

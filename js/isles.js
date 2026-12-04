@@ -60,10 +60,37 @@ export function traitsOf(spec, seed = TRAIT_SEED) {
 const LOOK_OF = { ore: 'rocky', wood: 'forest', treasure: 'beach', fish: 'cove', farm: 'meadow', foe: 'dark' };
 const lookOf = (traits) => LOOK_OF[traits.includes('foe') ? 'foe' : traits[0]] || 'forest';
 
-// world.islands に入れる形（open は 0）
-export function seaIslandsNew() {
-  return SEA_ISLES.map(({ from, ...s }) => { const traits = traitsOf(s); return { ...s, wob: s.wob.map((w) => w.slice()), look: lookOf(traits), traits, safe: s.ring < 2, open: 0 }; })
-    .concat(DECOR_ISLES.map((d) => ({ ...d, wob: d.wob.map((w) => w.slice()), open: 0 })));
+// 大きなはじまり島（main.land がある島。tools/init.js --big）：本島が MAIN_R より広い分だけ、周りの島を外へずらす。
+//   となりの島（ring 1）は本島の中心から外向きに、遠い島（ring 2）は橋の元の島と同じだけ。飾りの小島も外向きに。
+//   本島との海のはばと、島どうしの橋の長さは前とほとんど同じ。本島が MAIN_R のまま（ふつうの島）なら動かさない
+// 本島との海のはば（岸と岸のいちばん近い所）
+export function seaGap(main, isl) {
+  let g = Infinity;
+  for (let k = 0; k < 120; k++) { const a = (k / 120) * Math.PI * 2, R0 = isl.r * (1 + (isl.wob || []).reduce((s, w) => s + w[0] * Math.sin(w[1] * a + w[2]), 0)); g = Math.min(g, -shoreDist(main, isl.x + Math.cos(a) * R0, isl.z + Math.sin(a) * R0)); }
+  return g;
+}
+// 本島の中心から外向きに grow ずらし、海のはばが minGap に足りなければ、足りるまでさらに外へ（大きな島は岸のゆれも大きいので）
+export function pushOut(main, isl, grow, minGap = 19) {
+  const mx = main.x || 0, mz = main.z || 0, L = Math.hypot(isl.x - mx, isl.z - mz) || 1, ux = (isl.x - mx) / L, uz = (isl.z - mz) / L;
+  let d = grow;
+  for (let k = 0; k < 200 && seaGap(main, { ...isl, x: isl.x + ux * d, z: isl.z + uz * d }) < minGap; k++) d += 1;
+  return { x: ux * d, z: uz * d };
+}
+export function isleShift(main) {
+  const out = {};
+  const grow = main && main.land ? Math.max(0, (main.r || MAIN_R) - MAIN_R) : 0;
+  if (!grow) return out;
+  for (const s of SEA_ISLES) if (s.from === 'main') out[s.id] = pushOut(main, s, grow, 19);
+  for (const s of SEA_ISLES) if (s.from !== 'main') out[s.id] = out[s.from] || pushOut(main, s, grow, 19);
+  for (const d of DECOR_ISLES) out[d.id] = pushOut(main, d, grow, 18);
+  return out;
+}
+const r2i = (v) => Math.round(v * 100) / 100;
+// world.islands に入れる形（open は 0）。main を渡すと、大きな本島に合わせて外へずらす（isleShift）
+export function seaIslandsNew(main = null) {
+  const sh = isleShift(main), mv = (s) => (sh[s.id] ? { x: r2i(s.x + sh[s.id].x), z: r2i(s.z + sh[s.id].z) } : {});
+  return SEA_ISLES.map(({ from, ...s }) => { const traits = traitsOf(s); return { ...s, ...mv(s), wob: s.wob.map((w) => w.slice()), look: lookOf(traits), traits, safe: s.ring < 2, open: 0 }; })
+    .concat(DECOR_ISLES.map((d) => ({ ...d, ...mv(d), wob: d.wob.map((w) => w.slice()), open: 0 })));
 }
 
 // 読んだ world を今の決まりに合わせる（何度呼んでも同じ）。
@@ -74,7 +101,7 @@ export function applyIsles(world) {
   if (!world || !Array.isArray(world.islands) || !world.islands.length) return world;
   const main = world.islands.find((i) => i.id === 'main');
   if (main && main.r < MAIN_R) main.r = MAIN_R;
-  const fresh = Object.fromEntries(seaIslandsNew().map((i) => [i.id, i]));
+  const fresh = Object.fromEntries(seaIslandsNew(main).map((i) => [i.id, i]));
   const has = new Set(world.islands.map((i) => i.id));
   world.islands = world.islands.map((isl) => {
     const f = fresh[isl.id];

@@ -3,6 +3,7 @@
 // 一度閉じたら、このブラウザでは自分からは出さない（localStorage の town.joinSeen）。
 import { load, esc } from './common.js';
 import { icon, applyIcons } from './icons.js';
+import { accountName, profileUrlOf } from './account.js';
 
 const SEEN = 'town.joinSeen';
 const getSeen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch (e) { return false; } };
@@ -20,11 +21,11 @@ export const REF_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const dmWord = (word, ref) => (ref && REF_KEY.test(ref) ? `${word} 紹介 ${ref}` : word);
 export function joinSheetHtml(config, mode, refBy) {
   const C = config || {};
-  const acct = String(C.account || '').replace(/^@+/, '') || 'comment_de_sodatsu';
+  const acct = accountName(C); // ユーザー名は config.json の account の 1 か所だけ（js/account.js）
   const word0 = C.joinWord || '住みたい';
   const ref = refBy && REF_KEY.test(refBy.key || '') ? refBy : null;
   const word = mode === 'dm' && ref ? dmWord(word0, ref.key) : word0;
-  const prof = /^https:\/\//.test(String(C.profileUrl || '')) ? C.profileUrl : `https://www.instagram.com/${acct}/`;
+  const prof = profileUrlOf(C);
   const dmUrl = `https://ig.me/m/${encodeURIComponent(acct)}`;
   const dm = mode === 'dm';
   const steps = dm

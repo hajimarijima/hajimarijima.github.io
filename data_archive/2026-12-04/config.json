@@ -1,0 +1,3066 @@
+{
+  "market": { "on": false, "note": "トレード（掲示板・指名）。まだテスト中なので on は false（遊ぶのタブ・受け口の /play/trade・毎日の更新の入れかえを止める。見本では見られる）。始める時に true" },
+  "title": "はじまり島",
+  "tagline": "コメント1つで、だれでも島の住人に",
+  "taglineNote": "町の画面の上のカードで、島の名前の下に出る橙色の短い一言。空にすると出さない",
+  "episodes": [],
+  "episodesNote": "町の画面の「年表」に出す、動画の話ごとのまとまり（古い順）。1 話は { \"no\": 1, \"date\": \"11/26\", \"title\": \"題\", \"icon\": \"🌱\", \"pop\": 20, \"url\": \"動画の URL（なくてよい）\", \"lines\": [\"🏠 20人が島に住んだ\", \"🗳 投票で拠点が決まった\", \"👑 はじまりの村人 @ユーザー名\"] }。lines は先頭の絵文字が印になり、@ユーザー名 は水色の丸いチップ（押すとその人の所へ）になる。pop は「● 住民 〇人」。空 [] のあいだは、歴史（history.json）を日ごとにまとめて自動で作る",
+  "account": "@comment_de_sodatsu",
+  "photo": { "tags": ["はじまり島", "はじまり島フォト"], "featureTag": "はじまり島フォト", "url": "https://hajimarijima.github.io/" },
+  "photoNote": "写真モード（js/photomode.js）で共有する時の文に入れるハッシュタグ（# は付けない）と島の URL。featureTag は保存したあとの「#〇〇 で投稿すると、島で紹介されるかも」に出すタグ。url が空なら今のページの URL",
+  "profileUrl": "https://www.instagram.com/comment_de_sodatsu/",
+  "profileUrlNote": "投票の投稿の URL（votePostUrl）が空の時、投票のボタンはここ（インスタのプロフィール）へ飛ぶ",
+  "liveStatsUrl": "https://town-webhook.winterekordbox.workers.dev/stats",
+  "liveStatsUrlNote": "フォロワー数を 2〜3 分ごとに新しく出すための、Cloudflare の受け口の URL の後ろに /stats を付けたもの。例 \"https://town-webhook.〇〇.workers.dev/stats\"（docs/すぐ反映する手順.md）。空のあいだは、15 分ごとの受付で書いた数（state.followers）を出す",
+  "joinWord": "住みたい",
+  "mbtiOn": true,
+  "mbtiOnNote": "コメントで MBTI（INFP・ENTJ・INFP-T など）を受け付けて、村人のページとカードに「MBTI：INFP」と出すか。書いた人だけに出る（書いていない人には入れない）。false にすると読まないし出さない。サイトの案内の例（住みたい ピッケル 12/11 りんご INFP）からも INFP が消える",
+  "votePause": { "on": true, "from": "2026-12-01 00:00" },
+  "votePauseNote": "投票のお休み。on が true の間は「何を建てる？」「どこに建てる？」「どの道具を作る？」の投票を新しく開かない。from（日本時間）より後に始まった投票は数えずに消し、町の画面の「投票中」の帯・投票のページ・投票の案内にも出さない（from より前の投票の結果はそのまま残る）。再開する時は on を false にする（次の朝の daily から投票が始まる）。拠点の投票と一週間の対決投票（versus）はここでは止めない",
+  "votePostUrl": "https://www.instagram.com/reel/DgW2QArhVKl/",
+  "votePostUrlNote": "投票の投稿（インスタ）の URL をここに貼る。例 \"https://www.instagram.com/p/XXXXXXXX/\"。貼ると、投票のページと町のページの投票の帯に「インスタの投稿にコメントして投票する」ボタンが出る。投票はこの投稿のコメントだけで数える。スマホからは GitHub の Actions →「投稿の URL を変える」→ Run workflow に URL を貼るだけで変えられる（ここを手で書きかえてもよい）。空のあいだは Secrets の IG_VOTE_MEDIA を使う",
+  "joinPostUrl": ["https://www.instagram.com/reel/DgMZ0TDhrKI/", "https://www.instagram.com/reel/DgUJZBDBe4B/"],
+  "joinPostUrlNote": "「住みたい」を集める投稿（インスタ）の URL。いくつもある時は [\"URL1\", \"URL2\"] のように並べる（古い投稿も並べておけば、そこへの「住みたい」も受け付けつづける）。Actions の「投稿の URL を変える」で貼ると、ここに足される。空のあいだは Secrets の IG_JOIN_MEDIA を使う",
+  "joinScanPosts": 0,
+  "joinScanPostsNote": "「住みたい」と、誕生日・好きな食べ物・MBTI のコメントを読む、最近の投稿の数（新しい順）。どの投稿に書いてもらっても受け付ける。joinPostUrl の投稿はこの数に入らなくても読む。投票（A・B・C）は投票の投稿（votePostUrl）のコメントだけで数える。0 にすると最近の投稿は読まない（joinPostUrl だけ）。多くするほどインスタの API を多く使う（上限 100）",
+  "joinScanDays": 60,
+  "joinScanDaysNote": "最近の投稿のうち、何日前までの投稿を読むか。これより古い投稿は joinScanPosts の数に入っていても読まない。0 なら日にちで切らない",
+  "joinExclude": ["comment_de_sodatsu"],
+  "dm": {
+    "note": "DM で入居する。インスタの DM に words の言葉（「住みたい」など）を送ると、コメントの「住みたい」と同じように町に住み、返事の DM で家のリンク（siteUrl の ?v=<村人>）が届く。もう住んでいる人には、新しい家は作らず元の家のリンクを返す。権限（instagram_business_manage_messages）が取れるまでは enabled を false のままにする。取れたら、docs/DMで入居する手順.md の設定をして true にするだけで動く（tools/dm.js・tools/webhook/worker.mjs）",
+    "enabled": true,
+    "words": ["住みたい", "すみたい", "入居", "入村"],
+    "wordsNote": "DM で入居の言葉として読む言葉。どれかが入っていれば受け付ける（「住みたくない」「入居しない」は読まない）。受け口（Cloudflare）もこの config を読んで、ほかの話の DM は積まない",
+    "readOptions": true,
+    "readOptionsNote": "true なら、コメントと同じ書き方（「住みたい ピッケル 12月11日 りんご INFP」）で、最初の道具・誕生日・好きな食べ物・MBTI もいっしょに読む。false なら言葉だけ見る",
+    "requireFollow": true,
+    "requireFollowNote": "true なら、町のアカウントをフォローしている人だけ住める（User Profile API の is_user_follow_business）。フォローしていない人には messages.notFollowing を返す。フォローしているか分からなかった時（API が読めない）は通す。もう住んでいる人は見ない",
+    "siteUrl": "https://hajimarijima.github.io/",
+    "houseUrl": "{site}?v={id}",
+    "houseUrlNote": "返事に入れる家のリンク。{site} は siteUrl、{id} は村人の番号（villagers.json の key）。サイトの ?v= で開くと、その村人の家にカメラが寄ってカードが開く",
+    "messages": {
+      "welcome": "{name}さん、はじまり島へようこそ！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {url}",
+      "already": "{name}さんは、もうはじまり島に住んでいます！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {url}",
+      "notFollowing": "フォローしてからもう一度「{word}」と送ってね",
+      "retry": "うまく受け付けられませんでした。少したってから、もう一度「{word}」と送ってね"
+    },
+    "messagesNote": "返事の DM の文。{name} は島での名前（名前をかくす人はあだ名）、{url} は家のリンク、{word} は送ってくれた言葉。リンクは 1 つだけ：受け口がその人専用のリンク（?v=村人&me=印。開くと家に寄ってカードが開き、自分の村人として遊べる）を入れる。作れない時は houseUrl の家のリンク（?v=）。{url} を書かなければ最後に足す",
+    "howTo": "インスタの @comment_de_sodatsu をフォローして、DM で「住みたい」と送ると、すぐ島に住めます。返事の DM で、あなたの家のリンクが届きます。道具・性別・誕生日・好きな食べ物もいっしょに書けます（例「住みたい ピッケル 女の子 12/11 りんご」）。「ひとこと よろしくね」「趣味 釣り」「色 水色」も書けます。住んだあとも「性別 女の子」「ひとこと よろしく」「誕生日 12/11」のように DM すると変えられます。",
+    "howToSteps": [
+      "インスタで @comment_de_sodatsu をフォローする",
+      "@comment_de_sodatsu に DM で「住みたい」と送る（「住みたい ピッケル 12/11 りんご」のように、道具・誕生日・好きな食べ物も書ける）",
+      "少しすると返事の DM が届く。リンクを開くと、あなたの家が見られる"
+    ],
+    "howToNote": "サイトの「住み方」の説明に使う文。enabled が true の時だけ、町のページの「村人になるには」の後ろに howTo を出す（js/common.js の joinText）"
+  },
+  "islandEventsOff": true,
+  "islandEventsOffNote": "true のあいだは暦の行事（冬祭り・花火大会・収穫祭・釣り大会）を開かない。町が育ってから false にする",
+  "startAt": null,
+  "startAtNote": "町を始める日時（日本時間）。例 \"2026-11-28 06:00\"。null のあいだは 0 日目のまま（「住みたい」の人はすぐ住み始めるが、日は進まない）。この時刻を過ぎた最初の朝の daily で 1 日目になる。Actions の daily を start を選んで動かしても始まる",
+  "baseVote": {
+    "note": "拠点（町のチェスト・たき火・広場を置く、村のまん中）の場所は、フォロワーの投票で決める。0 日目のあいだ、地図に A・B・C の候補が出る。投票の投稿（IG_VOTE_MEDIA）に「A」「B」「C」か場所の名前（words の言葉）をコメントしてもらう。1 人 1 票、何度か書いたら最後のコメント。町のアカウントの持ち主（joinExclude）は数えない。決まるのは 1 日目にする朝（startAt か Actions の start）。until に日時（例 \"2026-11-28 05:00\"、日本時間）を書くと、その時刻で締め切り、そのあと最初の受付（15 分ごと）で決まる。同点や票がない時は fallback の候補（同点のうちにあれば）にする。name と words は自由に書きかえてよい（地図の札と、コメントで読む言葉）。x・z は地図の位置なので、変える時は島の陸の上で、岸から 15 以上・候補どうし 20 以上はなす（池からも 14 以上）。enabled を false にすると、前と同じく島のまん中に拠点を置く",
+    "enabled": true,
+    "needPost": true,
+    "needPostNote": "true の間は、投票の投稿の URL（votePostUrl）を貼るまで拠点の投票を始めない（町の画面の「投票中」の帯も出さず、コメントも数えない）。投票の動画を上げたら「投稿の URL を変える」で URL を貼ると始まる",
+    "question": "拠点はどこにする？",
+    "until": null,
+    "fallback": "B",
+    "candidates": [
+      { "name": "浜辺の近く", "x": 8, "z": 31, "words": ["浜辺", "はまべ", "浜", "砂浜", "ビーチ"], "desc": "島の南のはし。海が目の前で、砂浜まで歩いてすぐ。海べで釣りもできる" },
+      { "name": "池のそば", "x": -27, "z": 2, "words": ["池", "いけ"], "desc": "島の西。池のすぐそばで釣りができる。となりは広い野原" },
+      { "name": "森の入口", "x": 14, "z": -28, "words": ["森", "もり"], "desc": "島の北。森のすぐ手前で、木がたくさん取れる。隣の島にも近い" }
+    ],
+    "placeNote": "今の場所：A は南の砂浜の手前（岸から約 17）、B は西の池のとなり（池から約 15）、C は北の森の手前（岸から約 18、橋のたもとから約 25）。3 つは 45 以上はなれている。x・z を変えたら、0 日目の島を作り直す（init）と、そのまわりの木がどく。作り直さない時も、地図の旗は次の受付（join）で新しい場所に動き、決まった時にまわりの木と岩をどける"
+  },
+  "jobChange": {
+    "note": "もう住んでいる人が、あとからのコメントで役職（仕事）を変えられる。「仕事 釣り」「役職：きこり」「転職 採掘」「釣りに転職」「漁業になりたい」のように、words の言葉と道具・仕事の言葉を書く。道具・仕事の言葉と表記ゆれは「住みたい ピッケル」と同じ（startTools の words。剣は敵が出る間だけ）。仕事は最初の道具で決まるので、木の道具も持ちかえる（石や鉄の道具は持ったまま）。変えたら町の歴史に「〇〇さんが採掘から漁業になった。」と書く。perDay は 1 人 1 日（日本時間）に変えられる回数。それより多い分のコメントは使わない。どの投稿のコメントでもよい（「住みたい」を読む投稿と投票の投稿）。enabled を false にすると読まない（tools/jobs.js）",
+    "enabled": true,
+    "perDay": 1,
+    "words": ["仕事", "作業", "役職", "職業", "転職", "ジョブ"]
+  },
+  "versus": {
+    "note": "一週間の対決投票（A と B の 2 択）。topics に並べたお題を上から順に 1 つずつ行う。お題は postUrl（インスタの投稿の URL）を貼るまで始まらない（帯も出さず、コメントも数えない）。前のお題が締め切られていて、start（日本時間。例 \"2026-12-01 06:00\"。空なら URL を貼って最初の受付の時）を過ぎたら始まり、days 日（書かなければ下の days）で締め切る。その投稿のコメントに A・B か名前・words の言葉を書いた人を 1 人 1 票で数える（何度か書いたら最後の票。両方書いたコメントは数えない。住人でない人の票も数える。町のアカウントの持ち主は数えない）。締め切ったら票の多い側の勝ちで、勝った側に投票した住人に経験値 xp と称号（A・B の title。書かなければ「〇〇の勝者」。バッジのページにも出る）。同じ票（引き分け）の時は、どちらかに投票した住人みんなに tieXp の経験値（称号はなし）。票がなければごほうびなし。結果は町の歴史に書く。画面には町の地図の上と投票のページの上に、赤（A）と青（B）の割合のバーを出す。お題の言葉（商品名など）は画面の決まった文言には入れず、ここの question・name から出す。id は英数字と _ で、始めたあとは変えない（称号の id になる）。締め切りの時にコメントが読めなければ graceHours 時間まで待つ（tools/versus.js・js/versus.js）",
+    "enabled": true,
+    "days": 7,
+    "colors": { "A": "#d64541", "B": "#3f78b8" },
+    "xp": 30,
+    "tieXp": 10,
+    "graceHours": 24,
+    "titleIcon": "勝",
+    "topics": [
+      {
+        "id": "kinoko_takenoko",
+        "question": "きのこの山派？たけのこの里派？",
+        "A": { "name": "きのこ派", "words": ["きのこ", "キノコ", "きのこの山"], "title": "きのこ派の勝者" },
+        "B": { "name": "たけのこ派", "words": ["たけのこ", "タケノコ", "たけのこの里"], "title": "たけのこ派の勝者" },
+        "start": "",
+        "postUrl": ""
+      },
+      {
+        "id": "dog_cat",
+        "question": "犬派？猫派？",
+        "A": { "name": "犬派", "words": ["犬", "いぬ", "イヌ", "わんこ"], "title": "犬派の勝者" },
+        "B": { "name": "猫派", "words": ["猫", "ねこ", "ネコ", "にゃんこ"], "title": "猫派の勝者" },
+        "start": "",
+        "postUrl": ""
+      }
+    ]
+  },
+  "tent": {
+    "note": "テントはやめて小屋に建てかえた（on: false。テントで寝ていた人は小屋 4号・5号へ）。家のない人は、たき火のそばで横になる（家は autoHut の小屋が足していく）。on を true にもどすと、前のテント（家がまだない人の寝床）。村人がいれば、たき火のうしろに大きいテントを 1 つ張る。中に 1 人 1 つの敷物を並べて寝る。ベッドを作った人は、敷物のかわりにテントの中にベッドを置く（ベッドは外に置かない。家ができたら家の中へ移る）。家のない人が perTent 人をこえたら 2 つ目、3 つ目のテントを張る（maxTents まで）。それでも入れない人は、たき火のそばで横になる。テントの場所は js/tents.js（広場のまわりの、ふさがっていない所））",
+    "on": false,
+    "perTent": 4,
+    "maxTents": 3
+  },
+  "startTools": {
+    "note": "参加する時に、最初に持つ道具を 1 つ選べる。コメントの「住みたい ピッケル」「住みたい 釣り」などの言葉で決まり、道具の言葉がなければ、いちばん人が少ない仕事の道具になる。木の道具で、持ち物 3 つのうち 1 つを使う。選んだ道具の仕事を優先する。ログイン後のプロフィールで、参加した日（1 日目）の間に 1 回だけ変えられる",
+    "options": [
+      {
+        "id": "pickaxe",
+        "label": "つるはし",
+        "item": "wood_pickaxe",
+        "job": "採掘",
+        "words": [
+          "ピッケル",
+          "つるはし",
+          "ツルハシ",
+          "採掘",
+          "さいくつ"
+        ]
+      },
+      {
+        "id": "axe",
+        "label": "斧",
+        "item": "wood_axe",
+        "job": "伐採",
+        "words": [
+          "斧",
+          "おの",
+          "オノ",
+          "木こり",
+          "きこり",
+          "キコリ",
+          "伐採"
+        ]
+      },
+      {
+        "id": "fishing_rod",
+        "label": "釣りざお",
+        "item": "wood_fishing_rod",
+        "job": "漁業",
+        "words": [
+          "釣りざお",
+          "釣り竿",
+          "釣竿",
+          "つりざお",
+          "釣り",
+          "つり",
+          "ツリ",
+          "漁業"
+        ]
+      },
+      {
+        "id": "hoe",
+        "label": "くわ",
+        "item": "wood_hoe",
+        "job": "農業",
+        "words": [
+          "くわ",
+          "クワ",
+          "鍬",
+          "畑",
+          "はたけ",
+          "農業"
+        ]
+      },
+      {
+        "id": "sword",
+        "label": "剣",
+        "item": "wood_sword",
+        "job": "見張り",
+        "words": [
+          "剣",
+          "つるぎ",
+          "ソード"
+        ],
+        "needsEnemies": true
+      }
+    ],
+    "autoNote": "道具の言葉がない人は、その日までに選ばれた数がいちばん少ない仕事の道具（つるはし・斧・釣りざお・くわ）になる"
+  },
+  "titles": {
+    "note": "村人の称号バッジ（リボンつきのメダルの絵）。村人の titles（id の配列）に入り、村人ページ・町のカード・住人一覧・バッジのページ（badges.html）に絵で出る。町の名札には小さな★。1 人 1 回だけもらえて、なくならない（おくった時は町の歴史と本人の日記に 1 回だけ書く。tools/titles.js）。持ち主が足す時は list に { id（英数字・変えない）, name（名前）, desc（説明）, how（もらい方。まだの人に見せる）, img（絵。icons/title_<id>.png。絵は tools/gen_title_badges.js で作る。なければ icon の文字）, auto, n } を足す。auto の種類：\"first\"＝いちばん最初に島に住んだ 1 人だけ／\"nth\"＝n 人目に住んだ 1 人だけ（町を出た人も数に入れる）／\"count\"＝村人の記録 stat の数が n に届いた（stat は items.apple のように書く。items.fish_* のように * で終わると、その名前で始まる物を全部足す）／\"days\"＝住んで n 日たった／\"friends\"＝友だち・親友・家族が n 人／\"fishRecord\"＝釣りランキングで島の 1 位（どれかの魚）になった／\"bridge\"＝橋づくりを手伝った／\"home\"＝自分の家ができた／\"firstItem\"＝島ではじめて item（iron・gold・diamond など）を手に入れた 1 人だけ（町の歴史の「見つけた」の順）／\"referrals\"＝招待リンク（サイトの ?ref=村人の key。DM が「住みたい 紹介 key」になる）から住んだ人が n 人（町を出た人は数えない）。gift: { 物: 数 } を書くと、称号といっしょにごほうびを持ち物に入れる。auto のない称号は、villagers.json の titles に手で id を足すとおくれる。live: true の称号は、条件からはずれると外れる（大物ハンター＝いまの 1 位。毎日の sim で入れかえる。取りもどした時は歴史に書かない）。町の名札の★は、はじまりの村人だけ",
+    "list": [
+      {
+        "id": "first_villager",
+        "name": "はじまりの村人",
+        "desc": "はじまり島に最初に住んだ人",
+        "how": "島にいちばん最初に住んだ 1 人だけ",
+        "icon": "★",
+        "img": "icons/title_first_villager.png",
+        "auto": "first"
+      },
+      {
+        "id": "angler",
+        "name": "釣り名人",
+        "desc": "全部の種類の魚を、それぞれ 500 匹以上釣った人",
+        "how": "島の魚を 1 種類ずつ、どれも 500 匹以上釣る",
+        "img": "icons/title_angler.png",
+        "auto": "allFish",
+        "n": 500
+      },
+      {
+        "id": "big_catch",
+        "name": "大物ハンター",
+        "desc": "いま釣りランキングで島の 1 位の人（ぬかれると外れる）",
+        "how": "どれかの魚で、島でいちばん大きいのを釣って、1 位のままでいる",
+        "img": "icons/title_big_catch.png",
+        "auto": "fishRecord",
+        "live": true
+      },
+      {
+        "id": "apple_lover",
+        "name": "りんご好き",
+        "desc": "りんごを 50 こ集めた人",
+        "how": "りんごを 50 こ集める",
+        "img": "icons/title_apple_lover.png",
+        "auto": "count",
+        "stat": "items.apple",
+        "n": 50
+      },
+      {
+        "id": "bridge_builder",
+        "name": "橋の大工",
+        "desc": "となりの島への橋づくりを手伝った人",
+        "how": "橋をかける日に、橋づくりの係になる",
+        "img": "icons/title_bridge_builder.png",
+        "auto": "bridge"
+      },
+      {
+        "id": "homeowner",
+        "name": "マイホーム",
+        "desc": "自分の家ができた人",
+        "how": "町に自分の家ができる",
+        "img": "icons/title_homeowner.png",
+        "auto": "home"
+      },
+      {
+        "id": "old_timer",
+        "name": "古株",
+        "desc": "島に住んで 30 日たった人",
+        "how": "島に 30 日住む",
+        "img": "icons/title_old_timer.png",
+        "auto": "days",
+        "n": 30
+      },
+      {
+        "id": "popular",
+        "name": "人気者",
+        "desc": "友だちが 5 人できた人",
+        "how": "友だち・親友・家族を合わせて 5 人つくる",
+        "img": "icons/title_popular.png",
+        "auto": "friends",
+        "n": 5
+      },
+      {
+        "id": "first_iron",
+        "name": "はじめての鉄",
+        "desc": "島ではじめて鉄を手に入れた人",
+        "how": "島でいちばん最初に鉄を見つけた 1 人だけ",
+        "img": "icons/title_first_iron.png",
+        "auto": "firstItem",
+        "item": "iron"
+      },
+      {
+        "id": "first_gold",
+        "name": "はじめての金",
+        "desc": "島ではじめて金を手に入れた人",
+        "how": "島でいちばん最初に金を見つけた 1 人だけ",
+        "img": "icons/title_first_gold.png",
+        "auto": "firstItem",
+        "item": "gold"
+      },
+      {
+        "id": "first_diamond",
+        "name": "はじめてのダイヤ",
+        "desc": "島ではじめてダイヤを手に入れた人",
+        "how": "島でいちばん最初にダイヤを見つけた 1 人だけ",
+        "img": "icons/title_first_diamond.png",
+        "auto": "firstItem",
+        "item": "diamond"
+      },
+      {
+        "id": "ref_1",
+        "name": "はじめての招待",
+        "desc": "招待リンクで 1 人が島に来た人（ごほうび：りんご 10 こ）",
+        "how": "自分の招待リンクから 1 人に島に住んでもらう",
+        "img": "icons/title_ref_1.png",
+        "auto": "referrals",
+        "n": 1,
+        "gift": { "apple": 10 }
+      },
+      {
+        "id": "ref_3",
+        "name": "呼び込み上手",
+        "desc": "招待リンクで 3 人が島に来た人（ごほうび：鉄鉱石 5 こ）",
+        "how": "自分の招待リンクから 3 人に島に住んでもらう",
+        "img": "icons/title_ref_3.png",
+        "auto": "referrals",
+        "n": 3,
+        "gift": { "iron": 5 }
+      },
+      {
+        "id": "ref_5",
+        "name": "島の案内人",
+        "desc": "招待リンクで 5 人が島に来た人（ごほうび：金鉱石 5 こ）",
+        "how": "自分の招待リンクから 5 人に島に住んでもらう",
+        "img": "icons/title_ref_5.png",
+        "auto": "referrals",
+        "n": 5,
+        "gift": { "gold": 5 }
+      },
+      {
+        "id": "ref_10",
+        "name": "島の広報係",
+        "desc": "招待リンクで 10 人が島に来た人（ごほうび：金鉱石 10 こ）",
+        "how": "自分の招待リンクから 10 人に島に住んでもらう",
+        "img": "icons/title_ref_10.png",
+        "auto": "referrals",
+        "n": 10,
+        "gift": { "gold": 10 }
+      },
+      {
+        "id": "ref_20",
+        "name": "島の大使",
+        "desc": "招待リンクで 20 人が島に来た人（ごほうび：金鉱石 20 こ）",
+        "how": "自分の招待リンクから 20 人に島に住んでもらう",
+        "img": "icons/title_ref_20.png",
+        "auto": "referrals",
+        "n": 20,
+        "gift": { "gold": 20 }
+      },
+      {
+        "id": "ref_30",
+        "name": "島の英雄",
+        "desc": "招待リンクで 30 人が島に来た人（ごほうび：ダイヤ 1 こ）",
+        "how": "自分の招待リンクから 30 人に島に住んでもらう",
+        "img": "icons/title_ref_30.png",
+        "auto": "referrals",
+        "n": 30,
+        "gift": { "diamond": 1 }
+      },
+      {
+        "id": "ref_50",
+        "name": "伝説の大使",
+        "desc": "招待リンクで 50 人が島に来た人（ごほうび：ダイヤ 3 こ）",
+        "how": "自分の招待リンクから 50 人に島に住んでもらう",
+        "img": "icons/title_ref_50.png",
+        "auto": "referrals",
+        "n": 50,
+        "gift": { "diamond": 3 }
+      },
+      {
+        "id": "villager_100",
+        "name": "100 人目の村人",
+        "desc": "はじまり島に 100 人目に住んだ人",
+        "how": "島に 100 人目に住んだ 1 人だけ",
+        "img": "icons/title_villager_100.png",
+        "auto": "nth",
+        "n": 100
+      },
+      {
+        "id": "villager_1000",
+        "name": "1000 人目の村人",
+        "desc": "はじまり島に 1000 人目に住んだ人",
+        "how": "島に 1000 人目に住んだ 1 人だけ",
+        "img": "icons/title_villager_1000.png",
+        "auto": "nth",
+        "n": 1000
+      },
+      {
+        "id": "villager_10000",
+        "name": "1 万人目の村人",
+        "desc": "はじまり島に 1 万人目に住んだ人",
+        "how": "島に 1 万人目に住んだ 1 人だけ",
+        "img": "icons/title_villager_10000.png",
+        "auto": "nth",
+        "n": 10000
+      },
+      { "id": "donor_5", "name": "博物館の友", "desc": "博物館に 5 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 5 点寄贈する", "img": "icons/title_donor_5.png", "auto": "count", "stat": "donated", "n": 5 },
+      { "id": "donor_10", "name": "博物館の常連", "desc": "博物館に 10 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 10 点寄贈する", "img": "icons/title_donor_10.png", "auto": "count", "stat": "donated", "n": 10 },
+      { "id": "donor_25", "name": "名誉館長", "desc": "博物館に 25 点寄贈した人", "how": "遊ぶの「寄贈」で、博物館に 25 点寄贈する", "img": "icons/title_donor_25.png", "auto": "count", "stat": "donated", "n": 25 }
+    ]
+  },
+  "buildVote": {
+    "note": "建てる物と場所は毎回 A/B/C の投票で決める。1 日の中で時間を分けるので、同じ A/B/C のコメントでも区別できる（日本時間）",
+    "whatHours": [
+      0,
+      24
+    ],
+    "whereHours": [
+      0,
+      24
+    ],
+    "whereNextDay": true,
+    "whereNextDayNote": "true の時、「どこに建てる？」は「何を建てる？」の次の日に開く（同じ時間に開くと、同じ A/B/C のコメントを両方で数えてしまうので）。何を建てるかは次の朝に決まり、どこに建てるかはその次の朝に決まる",
+    "toolHours": [
+      9,
+      24
+    ]
+  },
+  "siteUrl": "",
+  "siteUrlNote": "公開したサイトの URL（例 https://ユーザー名.github.io/town/）。DM の招待リンクに使う",
+  "inventory": {
+    "base": 6,
+    "max": 27,
+    "stack": 64,
+    "levelSlots": [
+      3,
+      6,
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      55,
+      60,
+      65,
+      70,
+      75,
+      80,
+      85,
+      90
+    ],
+    "daySlots": [
+      7,
+      14,
+      30,
+      60,
+      100
+    ],
+    "actionsPerDay": 8,
+    "tripCost": 3,
+    "xpBase": 20,
+    "xpExp": 1.5,
+    "maxLevel": 99,
+    "xp": {
+      "chop": 2,
+      "dig": 2,
+      "gather": 2,
+      "carry": 5,
+      "build": 15,
+      "vote": 5,
+      "comment": 3,
+      "guard": 10,
+      "repel": 4,
+      "kill_zombie": 12,
+      "kill_skeleton": 15,
+      "kill_spider": 12
+    }
+  },
+  "items": {
+    "log": {
+      "stack": 64,
+      "name": "原木",
+      "value": {
+        "wood": 1
+      }
+    },
+    "cobble": {
+      "stack": 64,
+      "name": "丸石",
+      "value": {
+        "stone": 1
+      }
+    },
+    "coal": {
+      "stack": 16,
+      "name": "石炭",
+      "value": {}
+    },
+    "iron": {
+      "stack": 16,
+      "name": "鉄鉱石",
+      "value": {}
+    },
+    "wheat": {
+      "stack": 16,
+      "name": "小麦",
+      "value": {
+        "food": 0.34
+      }
+    },
+    "seeds": {
+      "stack": 64,
+      "name": "種",
+      "value": {}
+    },
+    "berry": {
+      "stack": 16,
+      "name": "木の実",
+      "value": {
+        "food": 0.34
+      }
+    },
+    "apple": {
+      "stack": 16,
+      "name": "りんご",
+      "value": {
+        "food": 0.5
+      }
+    },
+    "flower_r": {
+      "stack": 16,
+      "name": "赤い花",
+      "value": {}
+    },
+    "flower_y": {
+      "stack": 16,
+      "name": "黄色い花",
+      "value": {}
+    },
+    "sapling": {
+      "stack": 64,
+      "name": "苗木",
+      "value": {}
+    },
+    "gold": {
+      "stack": 16,
+      "name": "金鉱石",
+      "value": {}
+    },
+    "diamond": {
+      "stack": 16,
+      "name": "ダイヤ",
+      "value": {}
+    },
+    "planks": {
+      "stack": 64,
+      "name": "板",
+      "value": {
+        "wood": 0.25
+      }
+    },
+    "stick": {
+      "stack": 64,
+      "name": "棒",
+      "value": {}
+    },
+    "beam": {
+      "stack": 64,
+      "name": "柱",
+      "value": {},
+      "part": true
+    },
+    "stone_block": {
+      "stack": 64,
+      "name": "石材",
+      "value": {},
+      "part": true
+    },
+    "roof_tile": {
+      "stack": 64,
+      "name": "屋根板",
+      "value": {},
+      "part": true
+    },
+    "door": {
+      "stack": 8,
+      "name": "扉",
+      "value": {},
+      "part": true
+    },
+    "wood_pickaxe": {
+      "stack": 1,
+      "name": "木のつるはし",
+      "tool": true
+    },
+    "stone_pickaxe": {
+      "stack": 1,
+      "name": "石のつるはし",
+      "tool": true
+    },
+    "iron_pickaxe": {
+      "stack": 1,
+      "name": "鉄のつるはし",
+      "tool": true
+    },
+    "wood_axe": {
+      "stack": 1,
+      "name": "木の斧",
+      "tool": true
+    },
+    "stone_axe": {
+      "stack": 1,
+      "name": "石の斧",
+      "tool": true
+    },
+    "iron_axe": {
+      "stack": 1,
+      "name": "鉄の斧",
+      "tool": true
+    },
+    "wood_hoe": {
+      "stack": 1,
+      "name": "木のくわ",
+      "tool": true
+    },
+    "wood_shovel": {
+      "stack": 1,
+      "name": "木のシャベル",
+      "tool": true
+    },
+    "wood_sword": {
+      "stack": 1,
+      "name": "木の剣",
+      "tool": true
+    },
+    "wood_fishing_rod": {
+      "stack": 1,
+      "name": "木の釣りざお",
+      "tool": true
+    },
+    "stone_shovel": {
+      "stack": 1,
+      "name": "石のシャベル",
+      "tool": true
+    },
+    "stone_hoe": {
+      "stack": 1,
+      "name": "石のくわ",
+      "tool": true
+    },
+    "stone_sword": {
+      "stack": 1,
+      "name": "石の剣",
+      "tool": true
+    },
+    "stone_fishing_rod": {
+      "stack": 1,
+      "name": "石の釣りざお",
+      "tool": true
+    },
+    "iron_shovel": {
+      "stack": 1,
+      "name": "鉄のシャベル",
+      "tool": true
+    },
+    "iron_hoe": {
+      "stack": 1,
+      "name": "鉄のくわ",
+      "tool": true
+    },
+    "iron_sword": {
+      "stack": 1,
+      "name": "鉄の剣",
+      "tool": true
+    },
+    "iron_fishing_rod": {
+      "stack": 1,
+      "name": "鉄の釣りざお",
+      "tool": true
+    },
+    "gold_pickaxe": {
+      "stack": 1,
+      "name": "金のつるはし",
+      "tool": true
+    },
+    "gold_axe": {
+      "stack": 1,
+      "name": "金の斧",
+      "tool": true
+    },
+    "gold_shovel": {
+      "stack": 1,
+      "name": "金のシャベル",
+      "tool": true
+    },
+    "gold_hoe": {
+      "stack": 1,
+      "name": "金のくわ",
+      "tool": true
+    },
+    "gold_sword": {
+      "stack": 1,
+      "name": "金の剣",
+      "tool": true
+    },
+    "gold_fishing_rod": {
+      "stack": 1,
+      "name": "金の釣りざお",
+      "tool": true
+    },
+    "diamond_pickaxe": {
+      "stack": 1,
+      "name": "ダイヤのつるはし",
+      "tool": true
+    },
+    "diamond_axe": {
+      "stack": 1,
+      "name": "ダイヤの斧",
+      "tool": true
+    },
+    "diamond_shovel": {
+      "stack": 1,
+      "name": "ダイヤのシャベル",
+      "tool": true
+    },
+    "diamond_hoe": {
+      "stack": 1,
+      "name": "ダイヤのくわ",
+      "tool": true
+    },
+    "diamond_sword": {
+      "stack": 1,
+      "name": "ダイヤの剣",
+      "tool": true
+    },
+    "diamond_fishing_rod": {
+      "stack": 1,
+      "name": "ダイヤの釣りざお",
+      "tool": true
+    },
+    "carrot": {
+      "stack": 16,
+      "name": "にんじん",
+      "price": 6,
+      "value": {
+        "food": 0.5
+      }
+    },
+    "potato": {
+      "stack": 16,
+      "name": "じゃがいも",
+      "price": 5,
+      "value": {
+        "food": 0.6
+      }
+    },
+    "turnip": { "stack": 16, "name": "かぶ", "price": 5, "value": { "food": 0.45 } },
+    "tomato": { "stack": 16, "name": "トマト", "price": 8, "value": { "food": 0.5 } },
+    "pumpkin": { "stack": 8, "name": "かぼちゃ", "price": 30, "value": { "food": 1.5 } },
+    "fish_funa": {
+      "stack": 16,
+      "name": "フナ",
+      "value": {
+        "food": 0.6
+      }
+    },
+    "fish_koi": {
+      "stack": 16,
+      "name": "コイ",
+      "value": {
+        "food": 0.9
+      }
+    },
+    "fish_masu": {
+      "stack": 16,
+      "name": "ニジマス",
+      "value": {
+        "food": 0.8
+      }
+    },
+    "fish_namazu": {
+      "stack": 16,
+      "name": "ナマズ",
+      "value": {
+        "food": 1
+      }
+    },
+    "old_coin": {
+      "stack": 8,
+      "name": "古い金貨",
+      "value": {}
+    },
+    "pearl": {
+      "stack": 8,
+      "name": "真珠",
+      "value": {}
+    },
+    "old_boot": {
+      "stack": 16,
+      "name": "古い長ぐつ",
+      "value": {}
+    },
+    "driftwood": {
+      "stack": 64,
+      "name": "流木",
+      "value": {
+        "wood": 0.5
+      }
+    },
+    "egg": {
+      "stack": 16,
+      "name": "たまご",
+      "value": {
+        "food": 0.4
+      }
+    },
+    "milk": {
+      "stack": 16,
+      "name": "ミルク",
+      "value": {
+        "food": 0.6
+      }
+    },
+    "meat": {
+      "stack": 16,
+      "name": "生肉",
+      "value": {
+        "food": 1
+      },
+      "note": "柵の中の動物をしとめると手に入る（config.hunting）。柵がないと動物は逃げてしまう"
+    },
+    "wool": {
+      "stack": 16,
+      "name": "羊毛",
+      "value": {}
+    },
+    "mushroom": {
+      "stack": 16,
+      "name": "きのこ",
+      "value": {
+        "food": 0.4
+      }
+    },
+    "stump": {
+      "stack": 8,
+      "name": "切り株",
+      "value": {}
+    },
+    "bed": {
+      "stack": 8,
+      "name": "ベッド",
+      "value": {},
+      "furniture": true
+    },
+    "fish_hotaru": {
+      "stack": 16,
+      "name": "ホタルメダカ",
+      "value": {
+        "food": 0.5
+      }
+    },
+    "fish_tsuki": {
+      "stack": 16,
+      "name": "ツキウナギ",
+      "value": {
+        "food": 1.2
+      }
+    },
+    "fish_dojou": { "stack": 16, "name": "ドジョウ", "value": { "food": 0.4 } },
+    "fish_bluegill": { "stack": 16, "name": "ブルーギル", "value": { "food": 0.5 } },
+    "fish_ugui": { "stack": 16, "name": "ウグイ", "value": { "food": 0.6 } },
+    "fish_aji": { "stack": 16, "name": "アジ", "value": { "food": 0.6 } },
+    "fish_saba": { "stack": 16, "name": "サバ", "value": { "food": 0.8 } },
+    "fish_mebaru": { "stack": 16, "name": "メバル", "value": { "food": 0.7 } },
+    "fish_kasago": { "stack": 16, "name": "カサゴ", "value": { "food": 0.8 } },
+    "fish_tai": { "stack": 16, "name": "タイ", "value": { "food": 1.1 } },
+    "fish_maguro": { "stack": 16, "name": "マグロ", "value": { "food": 2 } },
+    "fish_same": { "stack": 16, "name": "サメ", "rarity": "legend", "value": { "food": 2 }, "note": "海べでごくまれに釣れる激レアの大物（海の魚の 1,100 匹に 1 匹ほど）" },
+    "fish_hoshi": { "stack": 16, "name": "ホシアカリ", "value": { "food": 0.9 } },
+    "torch": {
+      "stack": 64,
+      "name": "たいまつ",
+      "value": {}
+    },
+    "shield": {
+      "stack": 8,
+      "name": "盾",
+      "value": {}
+    },
+    "rotten_flesh": {
+      "stack": 16,
+      "name": "腐った肉",
+      "value": {}
+    },
+    "bone": {
+      "stack": 64,
+      "name": "骨",
+      "value": {}
+    },
+    "arrow": {
+      "stack": 64,
+      "name": "矢",
+      "value": {}
+    },
+    "string": {
+      "stack": 64,
+      "name": "糸",
+      "value": {}
+    },
+    "bone_meal": {
+      "stack": 64,
+      "name": "骨粉",
+      "value": {}
+    },
+    "bow": {
+      "stack": 8,
+      "name": "弓",
+      "value": {}
+    },
+    "leather": {
+      "stack": 16,
+      "name": "革",
+      "value": {},
+      "note": "柵の中のウシ（ときどきブタ）をしとめると手に入る（config.hunting の leather）。革の防具の材料"
+    },
+    "wool_cap": { "stack": 8, "name": "羊毛の帽子", "armor": "head" },
+    "wool_shirt": { "stack": 8, "name": "羊毛の服", "armor": "body" },
+    "wool_boots": { "stack": 8, "name": "羊毛のくつ", "armor": "feet" },
+    "leather_cap": { "stack": 8, "name": "革の帽子", "armor": "head" },
+    "leather_tunic": { "stack": 8, "name": "革の服", "armor": "body" },
+    "leather_boots": { "stack": 8, "name": "革のくつ", "armor": "feet" },
+    "iron_cap": { "stack": 8, "name": "鉄の帽子", "armor": "head" },
+    "iron_mail": { "stack": 8, "name": "鉄の服", "armor": "body" },
+    "iron_boots": { "stack": 8, "name": "鉄のくつ", "armor": "feet" },
+    "treasure_box": { "name": "宝箱", "stack": 8, "rarity": "rare", "note": "開けると、何かが 1 つ出てくる（遊ぶ → 持ち物 → 宝箱）" },
+    "treasure_map": { "name": "宝の地図", "stack": 8, "rarity": "rare", "note": "洞窟の宝箱からまれに出る。遠い島の宝探しに使う（まだ使えない）" },
+    "golden_fish": { "name": "黄金の魚", "stack": 8, "rarity": "legend" },
+    "old_crown": { "name": "古い王冠", "stack": 8, "rarity": "legend" },
+    "star_shard": { "name": "星のかけら", "stack": 8, "rarity": "legend" },
+    "rainbow_shell": { "name": "虹色の貝", "stack": 8, "rarity": "legend" },
+    "moon_drop": { "name": "月のしずく", "stack": 8, "rarity": "legend" },
+    "dragon_scale": { "name": "竜のうろこ", "stack": 8, "rarity": "legend" },
+    "phoenix_feather": { "name": "火の鳥の羽", "stack": 8, "rarity": "legend" },
+    "mermaid_comb": { "name": "人魚のくし", "stack": 8, "rarity": "legend" },
+    "sun_stone": { "name": "太陽の石", "stack": 8, "rarity": "legend" },
+    "ancient_compass": { "name": "いにしえの羅針盤", "stack": 8, "rarity": "legend" },
+    "island_trophy": { "name": "島のトロフィー", "stack": 8, "rarity": "legend", "note": "交換所で激レア 3 つと交換する、特別な物" }
+  },
+  "buildings": {
+    "hut": {
+      "name": "小屋",
+      "cost": {
+        "wood": 20
+      },
+      "cap": 4,
+      "look": {
+        "kind": "house",
+        "w": 6.6,
+        "d": 5.6,
+        "h": 4.8,
+        "wall": "#9b6b3d",
+        "roof": "#5e4026",
+        "roofType": "gable",
+        "log": true,
+        "style": "cabin"
+      }
+    },
+    "house": {
+      "name": "家",
+      "cost": {
+        "wood": 80,
+        "stone": 30
+      },
+      "cap": 4,
+      "look": {
+        "kind": "house",
+        "w": 7.2,
+        "d": 6.1,
+        "h": 4.4,
+        "wall": "#eadfc4",
+        "roof": "#b5523b",
+        "roofType": "gable",
+        "base": "#8d8d8d",
+        "varyRoof": true
+      }
+    },
+    "workshop": {
+      "name": "作業場",
+      "cost": {
+        "wood": 50,
+        "stone": 30
+      },
+      "unique": true,
+      "bonus": {
+        "wood": 0.2,
+        "stone": 0.2
+      },
+      "look": {
+        "kind": "house",
+        "w": 9,
+        "d": 7.2,
+        "h": 4.6,
+        "wall": "#a87a4f",
+        "roof": "#4f5b66",
+        "roofType": "gable",
+        "chimney": true,
+        "props": "workbench"
+      }
+    },
+    "shop": {
+      "name": "店",
+      "cost": {
+        "wood": 60,
+        "stone": 40,
+        "food": 20
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.1
+      },
+      "look": {
+        "kind": "house",
+        "w": 8.1,
+        "d": 7.2,
+        "h": 4.9,
+        "wall": "#f0e6d0",
+        "roof": "#3f7d5a",
+        "roofType": "gable",
+        "awning": "#d24a3a"
+      }
+    },
+    "storehouse": {
+      "desc": ["鍛冶屋を建てるのに必要"],
+      "name": "倉庫",
+      "cost": {
+        "wood": 150,
+        "stone": 60
+      },
+      "look": {
+        "kind": "storehouse",
+        "w": 5.2,
+        "d": 4,
+        "h": 2.6
+      }
+    },
+    "plaza": {
+      "desc": ["町のまん中の広場"],
+      "name": "広場",
+      "cost": {
+        "stone": 80
+      },
+      "unique": true,
+      "plot": "center",
+      "look": {
+        "kind": "plaza"
+      }
+    },
+    "well": {
+      "name": "井戸",
+      "cost": {
+        "stone": 30,
+        "wood": 10
+      },
+      "bonus": {
+        "food": 0.05
+      },
+      "look": {
+        "kind": "well"
+      }
+    },
+    "garden": {
+      "name": "花畑",
+      "cost": {
+        "food": 30,
+        "wood": 10
+      },
+      "look": {
+        "kind": "garden"
+      }
+    },
+    "onsen": {
+      "name": "温泉",
+      "cost": {
+        "stone": 90,
+        "wood": 30
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.1
+      },
+      "look": {
+        "kind": "onsen"
+      }
+    },
+    "inn": {
+      "name": "宿屋",
+      "cost": {
+        "wood": 80,
+        "stone": 40,
+        "food": 20
+      },
+      "unique": true,
+      "cap": 4,
+      "look": {
+        "kind": "house",
+        "w": 9,
+        "d": 8.1,
+        "h": 8.8,
+        "wall": "#efe2c6",
+        "roof": "#7a3b2e",
+        "roofType": "gable",
+        "floors": 2
+      }
+    },
+    "bathhouse": {
+      "name": "湯治場",
+      "cost": {
+        "wood": 60,
+        "stone": 60
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.1
+      },
+      "look": {
+        "kind": "house",
+        "w": 7.2,
+        "d": 7.2,
+        "h": 4.6,
+        "wall": "#d9cdb3",
+        "roof": "#2f4f6f",
+        "roofType": "pyramid",
+        "chimney": true,
+        "steam": true
+      }
+    },
+    "clocktower": {
+      "name": "時計台",
+      "cost": {
+        "stone": 100,
+        "wood": 40
+      },
+      "unique": true,
+      "bonus": {
+        "wood": 0.1,
+        "stone": 0.1,
+        "food": 0.1
+      },
+      "look": {
+        "kind": "tower",
+        "w": 2.6,
+        "h": 9,
+        "wall": "#d8cdb5",
+        "roof": "#3c5a8a",
+        "clock": true
+      }
+    },
+    "school": {
+      "name": "学校",
+      "cost": {
+        "wood": 80,
+        "stone": 50
+      },
+      "unique": true,
+      "bonus": {
+        "wood": 0.1
+      },
+      "look": {
+        "kind": "house",
+        "w": 10.8,
+        "d": 7.2,
+        "h": 8.8,
+        "wall": "#f3efe6",
+        "roof": "#9c3d3d",
+        "roofType": "gable",
+        "floors": 2,
+        "bell": true
+      }
+    },
+    "library": {
+      "name": "図書館",
+      "cost": {
+        "wood": 70,
+        "stone": 60
+      },
+      "unique": true,
+      "bonus": {
+        "stone": 0.1
+      },
+      "look": {
+        "kind": "house",
+        "w": 9,
+        "d": 7.2,
+        "h": 8.8,
+        "wall": "#c9b48f",
+        "roof": "#4a3b6b",
+        "roofType": "pyramid",
+        "floors": 2
+      }
+    },
+    "port": {
+      "name": "港",
+      "cost": {
+        "wood": 90,
+        "stone": 30
+      },
+      "unique": true,
+      "plot": "coast",
+      "bonus": {
+        "food": 0.3
+      },
+      "look": {
+        "kind": "dock"
+      }
+    },
+    "fishery": {
+      "name": "漁師小屋",
+      "cost": {
+        "wood": 50,
+        "stone": 10
+      },
+      "unique": true,
+      "plot": "coast2",
+      "bonus": {
+        "food": 0.2
+      },
+      "look": {
+        "kind": "house",
+        "w": 6.1,
+        "d": 5.4,
+        "h": 4.4,
+        "wall": "#7f9aa8",
+        "roof": "#3d4d57",
+        "roofType": "gable",
+        "props": "nets"
+      }
+    },
+    "lighthouse": {
+      "name": "灯台",
+      "cost": {
+        "stone": 120,
+        "wood": 20
+      },
+      "unique": true,
+      "plot": "coast3",
+      "look": {
+        "kind": "tower",
+        "w": 2,
+        "h": 10,
+        "wall": "#f4f4f0",
+        "roof": "#c0392b",
+        "stripes": "#c0392b",
+        "light": true
+      }
+    },
+    "windmill": {
+      "name": "風車",
+      "cost": {
+        "wood": 90,
+        "stone": 40
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.25
+      },
+      "look": {
+        "kind": "windmill"
+      }
+    },
+    "bakery": {
+      "name": "パン屋",
+      "cost": {
+        "wood": 50,
+        "stone": 30,
+        "food": 20
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.15
+      },
+      "look": {
+        "kind": "house",
+        "w": 7.2,
+        "d": 6.5,
+        "h": 4.6,
+        "wall": "#f2d7a6",
+        "roof": "#a0522d",
+        "roofType": "gable",
+        "chimney": true,
+        "awning": "#e0a030"
+      }
+    },
+    "smithy": {
+      "desc": ["みんなの道具を、良い物に作り直す","帽子・服・くつの防具も作る"],
+      "name": "鍛冶屋",
+      "cost": {
+        "wood": 40,
+        "stone": 80
+      },
+      "unique": true,
+      "bonus": {
+        "wood": 0.25,
+        "stone": 0.25
+      },
+      "look": {
+        "kind": "house",
+        "w": 7.2,
+        "d": 7.2,
+        "h": 4.6,
+        "wall": "#77716b",
+        "roof": "#3a3a3a",
+        "roofType": "gable",
+        "chimney": true,
+        "smoke": true,
+        "props": "anvil"
+      }
+    },
+    "armory": {
+      "name": "道具倉",
+      "cost": {
+        "wood": 60,
+        "stone": 60
+      },
+      "unique": true,
+      "bonus": {
+        "stone": 0.15
+      },
+      "look": {
+        "kind": "house",
+        "w": 7.2,
+        "d": 7.2,
+        "h": 4.9,
+        "wall": "#8c8078",
+        "roof": "#46403c",
+        "roofType": "pyramid"
+      }
+    },
+    "ranch": {
+      "name": "牧場",
+      "cost": {
+        "wood": 90,
+        "food": 30
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.25
+      },
+      "look": {
+        "kind": "ranch"
+      }
+    },
+    "barn": {
+      "name": "納屋",
+      "cost": {
+        "wood": 70,
+        "stone": 20
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.1
+      },
+      "look": {
+        "kind": "house",
+        "w": 9,
+        "d": 7.2,
+        "h": 5.3,
+        "wall": "#9c2f2f",
+        "roof": "#5a2a2a",
+        "roofType": "gable"
+      }
+    },
+    "market": {
+      "name": "市場",
+      "cost": {
+        "wood": 100,
+        "stone": 60,
+        "food": 40
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.15,
+        "wood": 0.1
+      },
+      "look": {
+        "kind": "market"
+      }
+    },
+    "theater": {
+      "name": "劇場",
+      "cost": {
+        "wood": 120,
+        "stone": 100
+      },
+      "unique": true,
+      "look": {
+        "kind": "house",
+        "w": 10.8,
+        "d": 9,
+        "h": 8.8,
+        "wall": "#a33b4f",
+        "roof": "#d4af37",
+        "roofType": "pyramid",
+        "floors": 2
+      }
+    },
+    "watchtower": {
+      "desc": ["夜の見張りが 1 人ふえる"],
+      "name": "見張り塔",
+      "cost": {
+        "wood": 100,
+        "stone": 50
+      },
+      "unique": true,
+      "bonus": {
+        "stone": 0.15
+      },
+      "look": {
+        "kind": "tower",
+        "w": 2.4,
+        "h": 8,
+        "wall": "#8a6a48",
+        "roof": "#5e4026"
+      },
+      "defense": 3
+    },
+    "castle": {
+      "name": "城",
+      "cost": {
+        "stone": 300,
+        "wood": 120
+      },
+      "unique": true,
+      "look": {
+        "kind": "castle"
+      }
+    },
+    "cathedral": {
+      "name": "大聖堂",
+      "cost": {
+        "stone": 260,
+        "wood": 100
+      },
+      "unique": true,
+      "look": {
+        "kind": "house",
+        "w": 9,
+        "d": 12.6,
+        "h": 13.2,
+        "wall": "#e6e0d2",
+        "roof": "#41606e",
+        "roofType": "gable",
+        "floors": 3,
+        "spire": true
+      }
+    },
+    "observatory": {
+      "name": "天文台",
+      "cost": {
+        "stone": 220,
+        "wood": 80
+      },
+      "unique": true,
+      "look": {
+        "kind": "tower",
+        "w": 3.2,
+        "h": 5,
+        "wall": "#ddd6c8",
+        "roof": "#8fa3b5",
+        "dome": true
+      }
+    },
+    "fountain": {
+      "name": "大噴水",
+      "cost": {
+        "stone": 400
+      },
+      "unique": true,
+      "look": {
+        "kind": "fountain"
+      }
+    },
+    "museum": {
+      "name": "美術館",
+      "cost": {
+        "stone": 350,
+        "wood": 150
+      },
+      "unique": true,
+      "look": {
+        "kind": "house",
+        "w": 12.6,
+        "d": 9,
+        "h": 6.5,
+        "wall": "#f2efe8",
+        "roof": "#7d7365",
+        "roofType": "flat",
+        "columns": true
+      }
+    },
+    "station": {
+      "name": "駅",
+      "cost": {
+        "stone": 300,
+        "wood": 200
+      },
+      "unique": true,
+      "look": {
+        "kind": "house",
+        "w": 12.6,
+        "d": 7.2,
+        "h": 5.7,
+        "wall": "#b8664a",
+        "roof": "#3f4a52",
+        "roofType": "gable",
+        "clockFront": true
+      }
+    },
+    "fence": {
+      "desc": ["町のまわりを囲む柵"],
+      "name": "木の柵",
+      "cost": {
+        "wood": 40
+      },
+      "unique": true,
+      "plot": "ring",
+      "defense": 2,
+      "look": {
+        "kind": "fence"
+      }
+    },
+    "wall": {
+      "desc": ["町のまわりを囲む壁"],
+      "name": "石の壁",
+      "cost": {
+        "stone": 120,
+        "wood": 20
+      },
+      "unique": true,
+      "plot": "ring",
+      "defense": 4,
+      "look": {
+        "kind": "wall"
+      }
+    },
+    "lamps": {
+      "desc": ["夜の町を照らす"],
+      "name": "街灯",
+      "cost": {
+        "wood": 20,
+        "stone": 20
+      },
+      "unique": true,
+      "plot": "ring",
+      "defense": 1,
+      "look": {
+        "kind": "lamps"
+      }
+    },
+    "watch": {
+      "desc": ["夜の見張りが 1 人ふえる"],
+      "name": "見張り台",
+      "cost": {
+        "wood": 40,
+        "stone": 10
+      },
+      "defense": 2,
+      "look": {
+        "kind": "watch"
+      }
+    },
+    "workbench": {
+      "desc": ["石・鉄・金・ダイヤの道具が作れる","見張りが、たいまつ・剣・盾・弓を作る"],
+      "name": "作業台",
+      "cost": {
+        "wood": 20
+      },
+      "unique": true,
+      "look": {
+        "kind": "workbench",
+        "h": 2.2
+      }
+    },
+    "farm": {
+      "desc": ["畑が 9 区画でき、作物を育てられる"],
+      "name": "畑",
+      "cost": {
+        "wood": 30
+      },
+      "unique": true,
+      "bonus": {
+        "food": 0.05
+      },
+      "look": {
+        "kind": "farm"
+      }
+    },
+    "canal": {
+      "desc": ["近くの畑の作物が、早く育つ"],
+      "name": "水路",
+      "cost": {
+        "stone": 20,
+        "wood": 4
+      },
+      "unique": true,
+      "needs": "farm",
+      "plot": "farm",
+      "look": {
+        "kind": "canal"
+      }
+    },
+    "pen": {
+      "desc": ["動物を飼って、ミルクや卵がとれる","増えた動物から、肉と革がとれる"],
+      "name": "動物の柵",
+      "cost": {
+        "wood": 60
+      },
+      "note": "木材 30 で、柱 36 本と横木・閉じた戸の囲いを作る。できると、種や作物を持った人が近くの動物を誘い込んで飼い、増えた分をしとめて肉にできる（config.hunting）",
+      "unique": true,
+      "look": {
+        "kind": "pen"
+      }
+    },
+    "hakubutsukan": {
+      "desc": ["魚・鉱石・宝物を寄贈して並べる", "寄贈した人の名前が展示に残る"],
+      "name": "博物館",
+      "cost": { "wood": 60, "stone": 40 },
+      "note": "投票では建てない。村人が museum.unlockVillagers 人になった朝に、島の在庫で自動で建つ（tools/museum.js）。美術館（museum）とは別の建物",
+      "unique": true,
+      "auto": true,
+      "look": { "kind": "hakubutsukan", "w": 10, "d": 8, "h": 5.2, "scale": 1.4 }
+    },
+    "hall": {
+      "desc": ["舞台のある集会所「みんなの舞台」と、たき火の東屋「みんなの広場」", "11/30 の投票で A（舞台＋東屋）に決まった"],
+      "name": "集会所",
+      "cost": {},
+      "note": "投票では建てない。町割りの集会所の場所（townPlan.hall）に 1 つ。形は state.votes の kind: 'hall' の結果（stage_gazebo）。3D は js/hall3d.js",
+      "unique": true,
+      "auto": true,
+      "look": { "kind": "hall", "design": "stage_gazebo", "w": 17.8, "d": 8.9, "h": 8 }
+    }
+  },
+  "museum": {
+    "note": "博物館（js/museum.js・tools/museum.js・museum.html・遊ぶの「寄贈」・受け口の /play/donate）。村人が unlockVillagers 人になった日の朝の更新で、島の在庫（チェスト）の cost を使って build の建物が町割りの「みんなの区」（集会所の近く）に自動で建つ（足りなければ足りた朝）。それまでは場所に「建設中」の足場が出る。島に 1 つ。寄贈：遊ぶの「寄贈」で持ち物の中のまだない物を押すと、次の朝の更新で並ぶ。同じ物は最初の 1 人（同じ朝なら押した時刻が早い人）。寄贈したら持ち物から 1 つ減る。1 人 1 日 perDay 点まで。rooms：部屋ごとの物（まだの物は「？」のシルエット）。center：水そうのまん中に大きく置く物。全部うまると「博物館コンプリート」の行事。寄贈した数のバッジは badges.list.donor、称号は titles の donor_*",
+    "enabled": true,
+    "unlockVillagers": 150,
+    "build": "hakubutsukan",
+    "cost": { "wood": 60, "stone": 40 },
+    "perDay": 3,
+    "center": "fish_same",
+    "rooms": {
+      "fish": { "name": "魚の部屋", "items": ["fish_same", "fish_funa", "fish_koi", "fish_masu", "fish_namazu", "fish_dojou", "fish_bluegill", "fish_ugui", "fish_aji", "fish_saba", "fish_mebaru", "fish_kasago", "fish_tai", "fish_maguro", "fish_hoshi", "fish_hotaru", "fish_tsuki"] },
+      "ore": { "name": "鉱石の部屋", "items": ["cobble", "iron", "gold", "diamond"] },
+      "treasure": { "name": "宝物の部屋", "items": ["old_coin", "pearl", "golden_fish", "rainbow_shell", "mermaid_comb", "moon_drop", "old_crown", "star_shard", "ancient_compass", "sun_stone", "dragon_scale", "phoenix_feather"] }
+    }
+  },
+  "profileWord": "プロフ",
+  "profileForm": {
+    "url": "",
+    "note": "空なら「インスタの登録投稿にコメント」を案内する。Google フォームなどに差し替える時は url に入れる（{text} は作った文に置きかわる）"
+  },
+  "profileFields": [
+    {
+      "id": "look",
+      "label": "見た目",
+      "type": "skin",
+      "public": true,
+      "note": "体の種類を変えた時に 1 回だけ「別のを引く」で引き直せます"
+    },
+    {
+      "id": "body",
+      "label": "体型",
+      "type": "shape",
+      "options": [
+        "normal",
+        "chibi"
+      ],
+      "labels": {
+        "normal": "通常",
+        "chibi": "2 頭身"
+      },
+      "public": true,
+      "note": "何度でも変えられます（見た目の引き直しの回数とは別）"
+    },
+    {
+      "id": "mbti",
+      "label": "MBTI",
+      "type": "select",
+      "options": [
+        "ISTJ",
+        "ISFJ",
+        "INFJ",
+        "INTJ",
+        "ISTP",
+        "ISFP",
+        "INFP",
+        "INTP",
+        "ESTP",
+        "ESFP",
+        "ENFP",
+        "ENTP",
+        "ESTJ",
+        "ESFJ",
+        "ENFJ",
+        "ENTJ"
+      ],
+      "public": true,
+      "effect": "personality"
+    },
+    {
+      "id": "birthday",
+      "label": "誕生日（月日）",
+      "type": "monthday",
+      "public": true,
+      "effect": "birthday",
+      "note": "年は聞きません"
+    },
+    {
+      "id": "food",
+      "label": "好きな食べ物",
+      "type": "text",
+      "max": 20,
+      "public": true
+    },
+    {
+      "id": "color",
+      "label": "好きな色",
+      "type": "color",
+      "public": true,
+      "effect": "accent",
+      "note": "服の差し色になります"
+    },
+    {
+      "id": "hobby",
+      "label": "趣味",
+      "type": "text",
+      "max": 20,
+      "public": true
+    },
+    {
+      "id": "message",
+      "label": "ひとこと",
+      "type": "text",
+      "max": 40,
+      "public": true
+    },
+    {
+      "id": "wantJob",
+      "label": "やりたい作業",
+      "type": "select",
+      "options": [
+        "伐採",
+        "採掘",
+        "農業",
+        "漁業",
+        "牧場",
+        "建築",
+        "商い"
+      ],
+      "public": true,
+      "effect": "job",
+      "note": "作業を決める時に少し優先されます（農業 = 畑、漁業 = 釣り、牧場 = 動物の世話）"
+    },
+    {
+      "id": "chrono",
+      "label": "朝型・夜型",
+      "type": "select",
+      "options": [
+        "朝型",
+        "夜型"
+      ],
+      "public": true,
+      "effect": "sleep",
+      "note": "寝る時刻が変わります（えらばないと自動で決まります）"
+    },
+    {
+      "id": "startTool",
+      "label": "最初の道具",
+      "type": "select",
+      "options": [
+        "つるはし",
+        "斧",
+        "釣りざお",
+        "くわ"
+      ],
+      "public": true,
+      "effect": "startTool",
+      "once": "joinDay",
+      "note": "参加した日（1 日目）の間に 1 回だけ変えられます。選んだ道具の作業を優先します。剣は敵が出るようになったら選べます"
+    }
+  ],
+  "decor": {
+    "note": "家を飾る（home.html・js/decor.js・tools/decor.js）。enabled が false の間は「近日公開」：飾りの置き場・持ち物・保存は出さず案内カードだけ、飾りを手に入れる処理（毎日の更新・お礼の手紙の飾り）も止める。家の中は、もとからある家具（js/decor.js の BASIC_ROOM）で見せる。郵便受け・手紙・遊びに行く・来た人ノートはそのまま。島が大きくなったら true にするだけで今の形にもどる",
+    "enabled": false,
+    "openNote": "島がもっと大きくなったら、家を飾れるようになります。それまで、ほかの人の家に遊びに行ったり、手紙を書いたりして待っていてね。"
+  },
+  "play": {
+    "note": "自分の村人（DM で届く専用のリンク ?me=印）と遊びのページ（play.html）。apiUrl は受け口（Cloudflare の Worker）の URL（例 https://town-webhook.〇〇.workers.dev）。空の間は「準備中」（?demo-me=1 で見本が見られる）。回数は 1 日あたり（Worker が数える）。手順は docs/遊びとログインの手順.md",
+    "apiUrl": "https://town-webhook.winterekordbox.workers.dev",
+    "fishPerDay": 5,
+    "chorePerDay": 5,
+    "choreGoal": 300
+  },
+  "firebase": {
+    "note": "今は使わない（自分の村人は play の専用のリンク）。設定は js/firebase-config.js",
+    "linkWord": "つなぐ"
+  },
+  "nightNote": "夜は森の外から敵が来る（enemies.enabled が true の時だけ）。守り（defense）の合計が大きいほど来る数が減る。村人は死なない（ケガで 1 日休む）",
+  "ores": {
+    "coal": 0.1,
+    "iron": 0.02,
+    "gold": 0.006,
+    "diamond": 0.002,
+    "note": "岩をたたいて 1 つ落ちる物が鉱石になる確率（深い所ほど少し出やすい）。tools/ores.js が種と岩の id で決めるので毎回同じ"
+  },
+  "spendOrder": {
+    "note": "建てる時・食べる時にチェストから使う順",
+    "wood": [
+      "log",
+      "planks",
+      "driftwood"
+    ],
+    "stone": [
+      "cobble"
+    ],
+    "food": [
+      "berry",
+      "wheat",
+      "apple",
+      "carrot",
+      "potato",
+      "egg",
+      "mushroom",
+      "fish_funa",
+      "fish_masu",
+      "milk",
+      "meat",
+      "fish_koi",
+      "fish_namazu",
+      "fish_hotaru",
+      "fish_tsuki",
+      "fish_dojou",
+      "fish_bluegill",
+      "fish_ugui",
+      "fish_aji",
+      "fish_mebaru",
+      "fish_saba",
+      "fish_kasago",
+      "fish_tai",
+      "fish_hoshi",
+      "fish_maguro",
+      "fish_same"
+    ]
+  },
+  "gather": {
+    "note": "木と岩：決まった回数たたくと 1 つ落ちる。形はたたいても変わらない。木は落ち終わると倒れて切り株が残り、岩は砕けて消える",
+    "treeLogs": [
+      3,
+      5
+    ],
+    "rockItems": [
+      6,
+      10
+    ],
+    "treeHits": 6
+  },
+  "respawn": {
+    "note": "切り株は、その場所にはもう生えない。stumpDays たつと別の空いた場所に苗木が出て、saplingDays で木になる。切り株はたたくと（stumpDig の確率で、stumpHits 回）原木 1 本か「切り株」が落ちて消える。stumpRotDays で朽ちて消える。岩は同じ場所か別の場所に出る",
+    "stumpDays": 1,
+    "saplingDays": 2,
+    "rockDays": [
+      4,
+      7
+    ],
+    "sameSpot": 0.5,
+    "stumpHits": 2,
+    "stumpDig": 0.7,
+    "stumpRotDays": 6
+  },
+  "apples": {
+    "note": "りんごの木：島の木のおよそ 10 本に 1 本（割合は js/tilemap.js の APPLE_SHARE。木の場所で決まる）。食べ物の仕事の人が、昼に、チェストから near 以内の実った木から 1 回に pick 個もぐ。もいだ木は regrowDays 日でまた実る。1 日にもげるのは村ぜんたいで perDay 本まで。切ると原木のほかに、なっていた実が chop 個落ちる。木を切る人は、spareR 以内にほかの木があるうちは りんごの木を切らない",
+    "pick": [
+      2,
+      3
+    ],
+    "regrowDays": 3,
+    "near": 40,
+    "spareR": 12,
+    "perDay": 3,
+    "chop": [
+      1,
+      2
+    ]
+  },
+  "crafting": {
+    "note": "道具のレシピ。チェストの中の材料で作る（原木 1 → 板 4、板 2 → 棒 4 は自動）。足りなければ作れない。良い道具ほど、たたく回数が少なく（早く）・たくさん落ち・長くもつ。金は早いがすぐこわれる",
+    "intermediates": {
+      "planks": {
+        "from": {
+          "log": 1
+        },
+        "makes": 4
+      },
+      "stick": {
+        "from": {
+          "planks": 2
+        },
+        "makes": 4
+      }
+    },
+    "tiers": {
+      "hand": {
+        "name": "素手",
+        "hits": 8,
+        "drop": 1,
+        "durability": 0
+      },
+      "wood": {
+        "name": "木",
+        "hits": 6,
+        "drop": 1,
+        "durability": 30
+      },
+      "stone": {
+        "name": "石",
+        "hits": 4,
+        "drop": 1.25,
+        "durability": 60,
+        "needs": "workbench"
+      },
+      "iron": {
+        "name": "鉄",
+        "hits": 3,
+        "drop": 1.5,
+        "durability": 120,
+        "needs": "workbench"
+      },
+      "gold": {
+        "name": "金",
+        "hits": 2,
+        "drop": 1.25,
+        "durability": 40,
+        "needs": "workbench"
+      },
+      "diamond": {
+        "name": "ダイヤ",
+        "hits": 2,
+        "drop": 1.75,
+        "durability": 400,
+        "needs": "workbench"
+      }
+    },
+    "recipes": {
+      "wood_pickaxe": {
+        "tool": "pickaxe",
+        "tier": "wood",
+        "from": {
+          "planks": 3,
+          "stick": 2
+        }
+      },
+      "wood_axe": {
+        "tool": "axe",
+        "tier": "wood",
+        "from": {
+          "planks": 3,
+          "stick": 2
+        }
+      },
+      "wood_hoe": {
+        "tool": "hoe",
+        "tier": "wood",
+        "from": {
+          "planks": 2,
+          "stick": 2
+        }
+      },
+      "stone_pickaxe": {
+        "tool": "pickaxe",
+        "tier": "stone",
+        "from": {
+          "cobble": 3,
+          "stick": 2
+        }
+      },
+      "stone_axe": {
+        "tool": "axe",
+        "tier": "stone",
+        "from": {
+          "cobble": 3,
+          "stick": 2
+        }
+      },
+      "iron_pickaxe": {
+        "tool": "pickaxe",
+        "tier": "iron",
+        "from": {
+          "iron": 3,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "iron_axe": {
+        "tool": "axe",
+        "tier": "iron",
+        "from": {
+          "iron": 3,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "wood_shovel": {
+        "tool": "shovel",
+        "tier": "wood",
+        "from": {
+          "planks": 1,
+          "stick": 2
+        }
+      },
+      "wood_sword": {
+        "tool": "sword",
+        "tier": "wood",
+        "from": {
+          "planks": 2,
+          "stick": 1
+        }
+      },
+      "wood_fishing_rod": {
+        "tool": "fishing_rod",
+        "tier": "wood",
+        "from": {
+          "planks": 1,
+          "stick": 3
+        }
+      },
+      "stone_shovel": {
+        "tool": "shovel",
+        "tier": "stone",
+        "from": {
+          "cobble": 1,
+          "stick": 2
+        }
+      },
+      "stone_hoe": {
+        "tool": "hoe",
+        "tier": "stone",
+        "from": {
+          "cobble": 2,
+          "stick": 2
+        }
+      },
+      "stone_sword": {
+        "tool": "sword",
+        "tier": "stone",
+        "from": {
+          "cobble": 2,
+          "stick": 1
+        }
+      },
+      "stone_fishing_rod": {
+        "tool": "fishing_rod",
+        "tier": "stone",
+        "from": {
+          "cobble": 1,
+          "stick": 3
+        }
+      },
+      "iron_shovel": {
+        "tool": "shovel",
+        "tier": "iron",
+        "from": {
+          "iron": 1,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "iron_hoe": {
+        "tool": "hoe",
+        "tier": "iron",
+        "from": {
+          "iron": 2,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "iron_sword": {
+        "tool": "sword",
+        "tier": "iron",
+        "from": {
+          "iron": 2,
+          "coal": 1,
+          "stick": 1
+        }
+      },
+      "iron_fishing_rod": {
+        "tool": "fishing_rod",
+        "tier": "iron",
+        "from": {
+          "iron": 1,
+          "coal": 1,
+          "stick": 3
+        }
+      },
+      "gold_pickaxe": {
+        "tool": "pickaxe",
+        "tier": "gold",
+        "from": {
+          "gold": 3,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "gold_axe": {
+        "tool": "axe",
+        "tier": "gold",
+        "from": {
+          "gold": 3,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "gold_shovel": {
+        "tool": "shovel",
+        "tier": "gold",
+        "from": {
+          "gold": 1,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "gold_hoe": {
+        "tool": "hoe",
+        "tier": "gold",
+        "from": {
+          "gold": 2,
+          "coal": 1,
+          "stick": 2
+        }
+      },
+      "gold_sword": {
+        "tool": "sword",
+        "tier": "gold",
+        "from": {
+          "gold": 2,
+          "coal": 1,
+          "stick": 1
+        }
+      },
+      "gold_fishing_rod": {
+        "tool": "fishing_rod",
+        "tier": "gold",
+        "from": {
+          "gold": 1,
+          "coal": 1,
+          "stick": 3
+        }
+      },
+      "diamond_pickaxe": {
+        "tool": "pickaxe",
+        "tier": "diamond",
+        "from": {
+          "diamond": 3,
+          "stick": 2
+        }
+      },
+      "diamond_axe": {
+        "tool": "axe",
+        "tier": "diamond",
+        "from": {
+          "diamond": 3,
+          "stick": 2
+        }
+      },
+      "diamond_shovel": {
+        "tool": "shovel",
+        "tier": "diamond",
+        "from": {
+          "diamond": 1,
+          "stick": 2
+        }
+      },
+      "diamond_hoe": {
+        "tool": "hoe",
+        "tier": "diamond",
+        "from": {
+          "diamond": 2,
+          "stick": 2
+        }
+      },
+      "diamond_sword": {
+        "tool": "sword",
+        "tier": "diamond",
+        "from": {
+          "diamond": 2,
+          "stick": 1
+        }
+      },
+      "diamond_fishing_rod": {
+        "tool": "fishing_rod",
+        "tier": "diamond",
+        "from": {
+          "diamond": 1,
+          "stick": 3
+        }
+      }
+    },
+    "toolVoteEvery": 5,
+    "furniture": {
+      "note": "家具。ベッドは板 3 と羊毛 3（羊毛は柵のヒツジからもらう）。作るまでは、テントの中の敷物で寝る。作った人は家の中（家がなければテントの中）にベッドを置いて寝る。ベッドを外に置くことはない。家ができたら、ベッドは家の中へ移る",
+      "bed": {
+        "from": {
+          "planks": 3,
+          "wool": 3
+        }
+      }
+    }
+  },
+  "enemies": {
+    "enabled": false,
+    "note": "村に攻めてくる夜の敵（tools/night.js）。まだ出さない。true にすると 2 日目の夜から村へ来て、見張りが戦い、剣が選べるようになる。今の夜の魔物は 3 つ目の大きな島（海の向こうの大陸）にだけいて、海とサメで渡れないので村には来ない（nightFoes。見るだけ）。だから false のあいだは見張り・剣はいらない"
+  },
+  "nightFoes": {"note":"夜の魔物（見るだけ）。町の画面で、夜（空が暗い間）だけ、3 つ目の大きな島（island。ふつうは far＝海の向こうの大陸）に出る。島をチャンク（16 ブロック四方）に分けて、チャンクごとに perChunk の割合で 1 体（毎晩かわる）。カメラの近く near チャンク（スマホは nearMobile）に読み込まれた所の魔物だけ作って動かし、遠くなったらしまう（重くならないように）。種類は counts の中から選ぶ（数が多い種類ほど出やすい）：前からいる敵の zombie（ゾンビ）・skeleton（スケルトン）・spider（クモ）と、新しい mud（どろんこ）・wolf（かげオオカミ）・shroom（おばけキノコ）。どれも同じ決まりで、進む向きを向いて歩き、自分のチャンクの中だけをうろつく。岸から shore より海側・段の上下・木や岩・ほかの魔物には入らない。level を数にすると、その高さの地面にだけ出る（null＝どの高さでも）。朝になると土にもぐって煙になる。海とサメがいるので村には来ない（村に攻めてくる敵は enemies）","enabled":true,"island":"far","counts":{"zombie":2,"skeleton":2,"spider":1,"mud":1,"wolf":1,"shroom":1},"perChunk":0.3,"near":3,"nearMobile":2,"level":null,"shore":4,"inset":21,"roam":20},
+  "smithing": {
+    "note": "鍛冶屋と鍛冶職人。unlock の建物（作業台と倉庫）がぜんぶ建って minDay 日目をすぎると、「鍛冶屋」（buildings.smithy）が「何を建てる？」の候補に入る（次の 3 つの中）。鍛冶屋が建つと、次の日から村人の smiths 人（石をいちばん多く集めた人から）が鍛冶職人（鍛冶）になる。それまではだれも鍛冶をしない。鍛冶職人は昼に、町のチェストの材料で、ほかの村人の道具をより良い物（木→石→鉄…、crafting.recipes）に作り直したり、防具（armor：帽子・服・くつ）を作ったりする。1 日に perDay 個まで、1 つ 1 時間（鍛冶屋の金床で金づちをふるう）。作る物がない日はふつうの仕事をする。先に作るのは、見張り（剣を持っている人）→ 今の道具・防具の段階がいちばん低い人。防具は持ち物の枠を使わず、村人ごとの gear に入る（村人ページとカードに「装備」で出る）。防具の守り（armorTiers の def）は、夜の敵の攻撃を少しへらす（combat.armorPerDef）。keep：チェストに残す数（羊毛はベッドにも使う）。革はまだ手に入らないので、革の防具は作れない（レシピだけ置いてある）。鉄は岩からまれに出る鉄鉱石と石炭で作る。lookAt：人が多い時に、1 回に見る人数",
+    "building": "smithy",
+    "unlock": { "built": ["workbench", "storehouse"], "minDay": 6 },
+    "smiths": 1,
+    "perDay": 2,
+    "lookAt": 60,
+    "keep": { "wool": 3 },
+    "toolKinds": ["pickaxe", "axe", "hoe", "shovel", "sword", "fishing_rod"],
+    "armorTiers": {
+      "wool": { "name": "羊毛", "def": 1, "color": "#f3efe6" },
+      "leather": { "name": "革", "def": 1.5, "color": "#8a5a32" },
+      "iron": { "name": "鉄", "def": 2, "color": "#c3c9d0" }
+    },
+    "armor": {
+      "wool_cap": { "slot": "head", "tier": "wool", "from": { "wool": 2 } },
+      "wool_shirt": { "slot": "body", "tier": "wool", "from": { "wool": 4 } },
+      "wool_boots": { "slot": "feet", "tier": "wool", "from": { "wool": 2, "planks": 1 } },
+      "leather_cap": { "slot": "head", "tier": "leather", "from": { "leather": 3 } },
+      "leather_tunic": { "slot": "body", "tier": "leather", "from": { "leather": 5 } },
+      "leather_boots": { "slot": "feet", "tier": "leather", "from": { "leather": 3 } },
+      "iron_cap": { "slot": "head", "tier": "iron", "from": { "iron": 3, "coal": 1 } },
+      "iron_mail": { "slot": "body", "tier": "iron", "from": { "iron": 5, "coal": 2 } },
+      "iron_boots": { "slot": "feet", "tier": "iron", "from": { "iron": 3, "coal": 1 } }
+    }
+  },
+  "firstChoices": [
+    "hut",
+    "storehouse",
+    "workbench"
+  ],
+  "choicePool": [
+    "farm",
+    "house",
+    "pen",
+    "well",
+    "canal",
+    "fence",
+    "workshop",
+    "watch",
+    "garden",
+    "shop",
+    "plaza",
+    "lamps",
+    "house",
+    "wall",
+    "inn"
+  ],
+  "fishing": {
+    "note": "池や海べで釣る。1 回の作業でうきが沈む見こみは biteChance（良い釣りざおほど多い）。釣れた物は、まず treasure と junk の確率を見て、どちらでもなければ fish の重みで魚を選ぶ",
+    "biteChance": 0.45,
+    "fish": [
+      [
+        "fish_funa",
+        45
+      ],
+      [
+        "fish_masu",
+        25
+      ],
+      [
+        "fish_koi",
+        18
+      ],
+      [
+        "fish_namazu",
+        12
+      ],
+      ["fish_dojou", 20],
+      ["fish_bluegill", 22],
+      ["fish_ugui", 18]
+    ],
+    "seaNote": "海べで釣る時の魚（池の fish の代わり）。島の町だけ。seaShare は、釣りの日に海べへ行く見こみ（池がない島はいつも海べ）。maguro の重み 0.4 は「海で 250 匹に 1 匹ほど」のごくまれ。fish_same（サメ）の 0.1 は「海で 1,100 匹に 1 匹ほど」の激レア（マグロの 4 分の 1）。seaNightFish は夜の海べで、hours.nightFishP の見こみでこちらから選ぶ",
+    "seaShare": 0.5,
+    "seaFish": [
+      ["fish_aji", 40],
+      ["fish_saba", 26],
+      ["fish_mebaru", 20],
+      ["fish_kasago", 18],
+      ["fish_tai", 9],
+      ["fish_maguro", 0.4],
+      ["fish_same", 0.1]
+    ],
+    "seaNightFish": [
+      ["fish_mebaru", 24],
+      ["fish_hoshi", 12]
+    ],
+    "treasure": {
+      "p": 0.03,
+      "items": [
+        [
+          "old_coin",
+          2
+        ],
+        [
+          "pearl",
+          1
+        ]
+      ]
+    },
+    "junk": {
+      "p": 0.08,
+      "items": [
+        [
+          "old_boot",
+          1
+        ],
+        [
+          "driftwood",
+          2
+        ]
+      ]
+    },
+    "sizesNote": "釣った魚の大きさ（cm）。魚ごとに min〜max の間で決まり、大きいほど出にくい（skew が大きいほど小さめが多くなる。2 で「max に近いのは 10 匹に 1 匹ほど」）。bigP の確率（0.01 なら 100 匹に 1 匹）で「大物」になり、max〜bigMax の大きさになる。数を変えるだけで次の日から効く。上位の記録は魚ごとに rankKeep 匹まで残す（釣りランキングのページ fish.html）",
+    "rankKeep": 10,
+    "sizes": {
+      "fish_funa": { "min": 8, "max": 30, "skew": 2, "bigP": 0.01, "bigMax": 45 },
+      "fish_masu": { "min": 15, "max": 45, "skew": 2, "bigP": 0.01, "bigMax": 70 },
+      "fish_koi": { "min": 20, "max": 60, "skew": 2, "bigP": 0.01, "bigMax": 100 },
+      "fish_namazu": { "min": 25, "max": 70, "skew": 2, "bigP": 0.01, "bigMax": 120 },
+      "fish_hotaru": { "min": 2, "max": 5, "skew": 2, "bigP": 0.02, "bigMax": 8 },
+      "fish_tsuki": { "min": 30, "max": 80, "skew": 2, "bigP": 0.02, "bigMax": 130 },
+      "fish_dojou": { "min": 8, "max": 18, "skew": 2, "bigP": 0.01, "bigMax": 25 },
+      "fish_bluegill": { "min": 10, "max": 22, "skew": 2, "bigP": 0.01, "bigMax": 30 },
+      "fish_ugui": { "min": 12, "max": 30, "skew": 2, "bigP": 0.01, "bigMax": 45 },
+      "fish_aji": { "min": 12, "max": 35, "skew": 2, "bigP": 0.01, "bigMax": 50 },
+      "fish_saba": { "min": 20, "max": 45, "skew": 2, "bigP": 0.01, "bigMax": 60 },
+      "fish_mebaru": { "min": 12, "max": 30, "skew": 2, "bigP": 0.01, "bigMax": 40 },
+      "fish_kasago": { "min": 10, "max": 30, "skew": 2, "bigP": 0.01, "bigMax": 45 },
+      "fish_tai": { "min": 25, "max": 60, "skew": 2, "bigP": 0.01, "bigMax": 100 },
+      "fish_maguro": { "min": 80, "max": 200, "skew": 2, "bigP": 0.02, "bigMax": 300 },
+      "fish_same": { "min": 120, "max": 280, "skew": 2, "bigP": 0.02, "bigMax": 400 },
+      "fish_hoshi": { "min": 20, "max": 50, "skew": 2, "bigP": 0.02, "bigMax": 80 }
+    }
+  },
+  "farming": {
+    "note": "くわで耕す → 種をまく → 何日かで育つ（育つ日数は crops の days）→ 収穫。水路のそばの畑は、毎日 canalBoost の確率でもう 1 段育つ。雨の日も 1 段育つ。畑は投票で「畑」を建てると、その場所に区画ができる",
+    "plotsPerFarm": 9,
+    "canalBoost": 0.6,
+    "canalRange": 8,
+    "crops": {
+      "wheat": {
+        "name": "小麦",
+        "days": 4,
+        "yield": [
+          2,
+          4
+        ],
+        "seed": "seeds"
+      },
+      "carrot": {
+        "name": "にんじん",
+        "days": 5,
+        "yield": [
+          2,
+          4
+        ]
+      },
+      "potato": {
+        "name": "じゃがいも",
+        "days": 6,
+        "yield": [
+          2,
+          5
+        ]
+      }
+    },
+    "garden": {
+      "note": "野菜畑（テスト）：博物館の横の 6 区画。耕す → 種をまく → 水やり → 芽 → 育つ → 実る → 収穫。段階は「まいた日から何日たったか」で決める（js/workshop.js の vegStage。毎日は書かない）。水をやった日 2 日ごとに 1 日早い（2 日まで）。季節で日数が変わる（season の倍率）。耕す・まく・収穫は畑の係（staff）が自分の区画で、水やりはだれでも。遊ぶページの操作はまとめて 1 回で受け口へ送る（KV 1 回）。採れた野菜は持ち物に入り、直売所（博物館のとなり）で島コインに。係が来なかった区画は、毎日の更新で係が実ってから ripeKeep 日で収穫し、まき直す（tools/garden.js）",
+      "on": true,
+      "name": "野菜畑",
+      "role": "畑の係",
+      "perDay": 12,
+      "maxOps": 12,
+      "ripeKeep": 2,
+      "staff": [
+        { "key": "478e2b16e6", "name": "yuto_0104_saiko", "since": "2026-12-04", "from": "コメント「B！畑で野菜を作りたいです」" },
+        { "key": "24feda5354", "name": "otter.4957139", "since": "2026-12-04", "from": "コメント「農業したい！！」" }
+      ],
+      "crops": {
+        "carrot": { "name": "にんじん", "days": 5, "yield": [3, 5], "season": { "winter": 1.2 } },
+        "turnip": { "name": "かぶ", "days": 4, "yield": [3, 5], "season": { "summer": 1.25 } },
+        "potato": { "name": "じゃがいも", "days": 6, "yield": [4, 7], "season": {} },
+        "tomato": { "name": "トマト", "days": 7, "yield": [4, 8], "season": { "winter": 1.5, "autumn": 1.2 } },
+        "pumpkin": { "name": "かぼちゃ", "days": 9, "yield": [1, 2], "season": { "winter": 1.3, "spring": 1.15 } }
+      },
+      "rotation": { "winter": ["turnip", "potato", "carrot", "pumpkin"], "spring": ["carrot", "turnip", "potato", "tomato"], "summer": ["tomato", "pumpkin", "potato", "carrot"], "autumn": ["pumpkin", "turnip", "carrot", "potato"] }
+    }
+  },
+  "animals": {
+    "note": "森や野原を歩く動物。柵（pen）を建てると、近くの動物を毎日 tamePerDay 頭まで中へ入れて飼う。動物は攻撃すると逃げるので、野の動物はしとめられない（肉は柵の中の動物だけ。config.hunting）。世話をする人（牧場の仕事）がいる日に、たまご・ミルク・羊毛・きのこをもらう。種や作物を持っている村人には近くの動物がついてきて、柵があればその人が中へ連れて入れる（1 人 1 頭まで）",
+    "kinds": {
+      "cow": {
+        "name": "ウシ",
+        "gives": "milk",
+        "every": 1,
+        "p": 0.9
+      },
+      "sheep": {
+        "name": "ヒツジ",
+        "gives": "wool",
+        "every": 2,
+        "p": 1
+      },
+      "chicken": {
+        "name": "ニワトリ",
+        "gives": "egg",
+        "every": 1,
+        "p": 0.85
+      },
+      "pig": {
+        "name": "ブタ",
+        "gives": "mushroom",
+        "every": 1,
+        "p": 0.5,
+        "note": "鼻で土を掘って、きのこを見つける"
+      }
+    },
+    "penCap": 8,
+    "tamePerDay": 2,
+    "tameRange": 60,
+    "followRange": 12
+  },
+  "hunting": {
+    "note": "島の決まり「動物は攻撃すると逃げる。肉を取るには柵で囲ってから」。食べ物の仕事の人が、ときどき動物を追いかける（1 日に村ぜんたいで perDay 回まで）。柵がない・柵に動物がいない日は tryP の割合で野の動物を追うが、必ず逃げられて日記と歴史に残る。penAfterFails 回逃げられたら「動物の柵」を「何を建てる？」の候補の前に出す。柵の中に同じ種類が keepPerKind 頭より多くいる日は、penTryP の割合で 1 頭しとめて meat（生肉）と leather（革）をもらう（数は種類ごとの [少ない, 多い]）。breed：柵の中に同じ種類が 2 頭以上いて柵に空きがあれば、every 日ごとに p の割合で子が 1 頭生まれる（村ぜんたいで 1 日 perDay 頭まで）",
+    "enabled": true,
+    "perDay": 1,
+    "tryP": 0.06,
+    "penTryP": 0.25,
+    "keepPerKind": 2,
+    "penAfterFails": 2,
+    "meat": { "pig": [2, 3], "cow": [3, 4], "sheep": [1, 2], "chicken": [1, 1] },
+    "leather": { "cow": [1, 2], "pig": [0, 1] },
+    "breed": { "every": 3, "p": 0.4, "perDay": 1 }
+  },
+  "sea": {
+    "note": "島の決まり「海にはサメがいて、村人は海に入れない（泳いで沖や向こうの島へは行けない）」。町の画面では、sharks 匹のサメの背びれが島のふちから near〜far 沖を speed（1 秒に進む長さ）で進み、every 秒ごとに show の割合だけ水面に出る。陸・橋・桟橋から margin より近い所では沈む。海釣りは浜からなら今までどおり",
+    "sharks": 3,
+    "near": 12,
+    "far": 24,
+    "speed": 1.8,
+    "every": 46,
+    "show": 0.5,
+    "margin": 7
+  },
+  "expansion": {
+    "note": "島を広げる決まり（小さな島の町だけ。前の広い平地の町では動かない）。北の海の向こうに「北の島」があり、はじめは行けない。村人（管理者はのぞく）が villagers 人をこえた日から、チェストの木材と石を毎日 perDay まで使って橋を作る（keep の分はチェストに残す）。cost の分がそろうと橋ができあがり、次の日から村人が北の島で木を切り・岩を掘り・家を建てられる。workShare：橋ができたあと、木こりと石掘りのうち北の島へ働きに行く人の割合。crew：毎日橋を作る人数。数を変えれば早くも遅くもできる。north のほかの橋は海の島々（tools/island_layout.js の SEA_ISLES）へ：world.json の橋の from の島が開いていて、ほかの橋を作っていない時だけ、villagers・minDay がそろえば 1 つずつ作り始める。できた日に、その島に木・岩・家の区画が置かれる",
+    "bridges": {
+      "north": { "villagers": 50, "minDay": 2, "cost": { "wood": 60, "stone": 24 }, "perDay": {"wood": 60, "stone": 24}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.35, "crew": 3 },
+      "iwa": { "villagers": 200, "minDay": 4, "cost": {"wood": 150, "stone": 100}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "minami": { "villagers": 250, "minDay": 6, "cost": {"wood": 170, "stone": 110}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "kame": { "villagers": 300, "minDay": 8, "cost": {"wood": 190, "stone": 120}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "kujira": { "villagers": 350, "minDay": 10, "cost": {"wood": 210, "stone": 140}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "mori": { "villagers": 400, "minDay": 12, "cost": {"wood": 230, "stone": 150}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "umineko": { "villagers": 450, "minDay": 14, "cost": {"wood": 250, "stone": 160}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "takara": { "villagers": 500, "minDay": 16, "cost": {"wood": 270, "stone": 180}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "yuuhi": { "villagers": 570, "minDay": 18, "cost": {"wood": 290, "stone": 190}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
+      "hoshi": { "villagers": 680, "minDay": 20, "cost": {"wood": 320, "stone": 210}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 }
+    }
+  },
+  "cave": {
+    "note": "洞窟と探索（決まりは js/workshop.js の「洞窟と探索」、毎日の更新は tools/cave.js、遊ぶは受け口の /play/explore）。3 つ目の島（isle：海の向こうの大きな島 far）の山の斜面に自然にできた洞窟。村人が unlockVillagers 人になった日の朝の更新で開き、それまでは遊ぶの「探索」も出さない。floors：地下 1 階からの階。ores は階ごとの鉱石の出やすさ（鉄は細い鉱脈で 1〜2 個・金とダイヤはまれに 1 個。かたまりでは出ない）。need：その階からみんなの探索度がいくつで次の階が開くか。mine：石掘りの村人のうち workShare（max 人まで）が毎日洞窟でも perMiner 回掘る（鉱石の持ち方の設定どおり、自分で持つ人は自分の鉱石袋へ、ほかはチェストへ）。progress：探索度は 1 日に 洞窟で掘った人 × perMiner ＋ 遊ぶで探索した人 × perExplorer 進む（受け口では足さず、毎日の更新がその日の記録の数から数える）。explore：遊ぶの探索。1 日 perDay 回・道を steps 回選ぶ。paths は道ごとの出来事の重み（ore 鉱石・fish 洞窟の魚（fish のある階＝地底湖だけ）・chest 宝箱・foe 魔物・none 何もない。down は 1 つ下の階の鉱石）。chest は [物, 数, 重み]。mapP：宝箱から宝の地図が出る見こみ。foes：[種類, 名前, 重み]。winP：階ごとの魔物に勝つ見こみ（役職ができるまでは運だけ）。負けるとそこで帰り、取った物は半分",
+    "enabled": true,
+    "unlockVillagers": 200,
+    "isle": "far",
+    "perDay": 1,
+    "steps": 3,
+    "floors": [
+      { "name": "広間", "need": 100, "ores": [["coal", 60], ["iron", 26], ["gold", 2]] },
+      { "name": "地底湖", "need": 160, "fish": true, "ores": [["coal", 50], ["iron", 30], ["gold", 3]] },
+      { "name": "鉱脈", "need": 230, "ores": [["coal", 36], ["iron", 36], ["gold", 4], ["diamond", 1]] },
+      { "name": "溶岩だまり", "need": 320, "ores": [["coal", 26], ["iron", 34], ["gold", 5], ["diamond", 2]] },
+      { "name": "奥の宝の部屋", "ores": [["coal", 20], ["iron", 30], ["gold", 6], ["diamond", 3]] }
+    ],
+    "mine": { "workShare": 0.25, "max": 12, "perMiner": 2 },
+    "progress": { "perMiner": 2, "perExplorer": 3 },
+    "explore": {
+      "paths": {
+        "left": { "w": { "ore": 5, "fish": 3, "chest": 1, "foe": 2, "none": 2 } },
+        "straight": { "w": { "ore": 3, "fish": 3, "chest": 3, "foe": 2, "none": 2 } },
+        "down": { "w": { "ore": 5, "fish": 2, "chest": 2, "foe": 4, "none": 1 }, "deep": 1 }
+      },
+      "fish": [["fish_hoshi", 40], ["fish_hotaru", 35], ["fish_tsuki", 25]],
+      "chest": [["coal", 3, 30], ["iron", 2, 26], ["string", 3, 18], ["bone", 3, 18], ["gold", 1, 6], ["treasure_box", 1, 10]],
+      "mapP": 0.05,
+      "foes": [["bat", "コウモリ", 3], ["slime", "スライム", 2]],
+      "winP": [0.82, 0.76, 0.7, 0.62, 0.55],
+      "drops": { "bat": [["string", 1]], "slime": [["string", 2]] }
+    }
+  },
+  "terrain": {
+    "note": "町のまわりの地形（チャンクごとに種から作る）。clearBlocks：建物（建てる場所も）のまわり何ブロックに木と岩を置かないか（sim.js の生えかわりも同じ）。viewChunks：見える距離（チャンク）",
+    "seed": "town",
+    "clearBlocks": 4,
+    "viewChunks": 8,
+    "viewChunksMobile": 4
+  },
+  "grass": {
+    "note": "草の畑：くわを持った村人は、チェストに種があれば草を耕して畑にする（村のまん中から near の距離、maxFields まで）。草を摘むと、ときどき種が取れる",
+    "maxFields": 8,
+    "near": [
+      12,
+      30
+    ]
+  },
+  "needs": {
+    "note": "体力とおなか（0〜max、アイコン 1 つで 2）。おなかは毎日 hungerBase と、働いた分 hungerWork へり、食べると eat 戻る。おなか 0 だと体力が starve 減る（死なない）。おなかが regenAt 以上なら体力が regen 戻る。体力が restBelow 以下なら次の日は休んで restHeal 戻る。1 時間ごとの増え方・減り方と行動力は hours にある",
+    "max": 20,
+    "hungerBase": 4,
+    "hungerWork": 5,
+    "eat": 10,
+    "starve": 2,
+    "regenAt": 14,
+    "regen": 2,
+    "restBelow": 8,
+    "restHeal": 8,
+    "restHunger": 2
+  },
+  "hours": {
+    "sleepAt": 100,
+    "awake": 4,
+    "awakeHeavy": 1.5,
+    "lateAfter": 12,
+    "lateBoost": 40,
+    "bedtime": {
+      "朝型": [
+        20,
+        23
+      ],
+      "夜型": [
+        1,
+        5
+      ]
+    },
+    "sleepDrop": {
+      "bed": 18,
+      "tree": 14,
+      "ground": 14
+    },
+    "sleepStamina": {
+      "bed": 5,
+      "tree": 3,
+      "ground": 3
+    },
+    "sleepHp": {
+      "bed": 1,
+      "tree": 0.4,
+      "ground": 0.4
+    },
+    "restHp": 0.6,
+    "hungerAwake": 0.3,
+    "hungerWork": 0.2,
+    "hungerSleep": 0.1,
+    "eatBelow": 12,
+    "mealFood": 1,
+    "maxMeals": 3,
+    "hpRegen": 0.1,
+    "starveHp": 0.2,
+    "power": {
+      "hand": 6,
+      "wood": 12,
+      "stone": 18,
+      "iron": 24,
+      "gold": 30,
+      "diamond": 36
+    },
+    "treeWork": 12,
+    "bigTree": 1.1,
+    "stumpWork": 12,
+    "blockWork": 8,
+    "levelHours": 12,
+    "joinChance": 0.35,
+    "fishCasts": 2,
+    "toolWearPerHour": 1,
+    "night": [
+      20,
+      5
+    ],
+    "nightSlow": 0.6,
+    "torchItem": "torch",
+    "nightFishP": 0.5,
+    "nightFish": [
+      [
+        "fish_hotaru",
+        30
+      ],
+      [
+        "fish_tsuki",
+        12
+      ]
+    ],
+    "outsideHurtP": 0.35,
+    "nightShare": 0.3,
+    "wakeEarliest": 5,
+    "carryNear": 12,
+    "maxTrips": 2,
+    "workHours": 7,
+    "logScale": 0.6,
+    "bushShare": 0.3,
+    "bedKeep": {
+      "wool": 1
+    },
+    "free": {
+      "walk": 3,
+      "chat": 3,
+      "view": 2,
+      "water": 1.5,
+      "pet": 1.5,
+      "help": 1
+    },
+    "freeDiaryP": 0.6,
+    "note": "1 日は 24 時間。村人は 1 時間に 1 つ行動する。決める順：眠気が sleepAt → 寝る／おなかが eatBelow 以下 → チェストの食べ物を食べる（1 回 mealFood、1 日 maxMeals 回まで）／行動力（stamina）が restBelow 以下 → 休む／持ち物がいっぱい → チェストへ運ぶ（チェストが carryNear 以内なら、ついでに置いて仕事を続ける。遠くて 1 時間かけて運ぶのは maxTrips 回まで。それをこえたら今日の仕事はおしまい）／その日 workHours 時間働いたら、あとは軽いこと（free の重みで、散歩・仲のいい人とおしゃべり・池のそばで海をながめる・畑に水・柵の動物をなでる・荷物運びの手伝いから 1〜2 時間ずつ選ぶ。とれる物はなく、行動力が freeStamina 戻る。日記には freeDiaryP の日だけ 1 つ書く）。夜なら見張り。ただ休むのは行動力が少ない時だけ／道具がない・こわれた・良い物が作れる → 作る／ベッドの材料がある → ベッドを作る／それ以外は道具の仕事（できなければ別の仕事）。眠気は起きている 1 時間に awake（重い仕事は awakeHeavy 足す）増え、起きて lateAfter 時間たって寝る時刻（bedtime、朝型・夜型ごとの幅から人ごとに決まる。プロフィールで決めていない人の nightShare が夜型。朝型は wakeEarliest 時まではまどろんで起きない）を過ぎると lateBoost 増える。寝ると寝る場所ごとに sleepDrop 減って 0 で起きる。ベッドは眠気・行動力（sleepStamina）・体力（sleepHp）の戻りが早い。木・切り株・岩のかたまり（1 つ blockWork）は仕事の量（treeWork × 木の大きさ・stumpWork）を、道具の 1 時間の力（power）でけずる。何人かで同じ木・岩をたたくと力を足す（joinChance でだれかの木を手伝う）。整地は levelHours 人・時間。夜（night の時刻）は悪くない：採掘はそのまま、釣りは nightFishP で夜だけの魚（nightFish）、外の木切り・畑はたいまつ（torchItem、まだ無いアイテム）がなければ nightSlow 倍。夜に起きている人は見張りになって敵を減らし、家のない人が外で寝ると outsideHurtP で敵にケガをさせられることがある（死なない）。道具は働いた 1 時間に toolWearPerHour へる。原木は木の logs × logScale。草むらの実は 1 日に村ぜんたいで草むらの bushShare の割合までとれる。workHours・logScale・blockWork・bushShare は、前の 1 日 1 回のしくみと集まる量がだいたい同じになるように合わせた。ベッドは村で 1 日 1 つまで、チェストに bedKeep（羊毛など）を残せる時だけ作る",
+    "far": {
+      "note": "遠出：選べる木・岩がチェストから near より遠い時は、行きに 1 時間歩く（その 1 時間も workHours に数えるので、働ける時間が減る）。遠くで働いている仲間がいれば、そのそばを先に選ぶ。その日の仕事を終えた時と寝る時刻に、チェストから homeR より遠くにいたら、1 時間歩いて村へ帰る。木にもたれて寝る時は、村のまん中から treeR 以内の木だけ（なければ地面。家・ベッドがあればそこ）",
+      "near": 28,
+      "homeR": 28,
+      "treeR": 15
+    }
+  },
+  "nameTags": {
+    "note": "村人の頭の上の名前札。かくしていない人は @ユーザー名、かくしている人はあだ名。近い人だけに出し、重なる札は上へずらすか隠す。video は動画の書き出し（?video=1）でも @ユーザー名 を出すか（false にすると動画ではだれでもあだ名）",
+    "video": true
+  },
+  "ui": {
+    "note": "画面の出し入れ。profileSection は村人のページの「プロフィール」の欄（ログイン・コメントで送る）。今は出さない（コメントのプロフィールの読み取りは毎日の更新で続ける）",
+    "profileSection": false
+  },
+  "guardGear": {
+    "note": "見張りの装備。夜の見張りの時間に、作業台（workbench）があれば作る。はじめは道具か素手。たいまつは棒＋石炭で makes 本できて、チェストに keep 本より少なければ作る。作ったたいまつは村のまわりに posts 本まで立てる（立てるまで夜は暗いまま）。剣は crafting.recipes の剣（木→石→…）を、持っていない見張りが作る。盾は板＋丸石で、keep 枚まで作る。1 晩に作るのは perNight 個まで。剣を持つのは見張り役の swordMax 人まで（持っている人は良い剣に作り直す）。立てたたいまつは 1 晩に burnPerNight 本ずつ燃えつきる。弓は棒 3＋糸 3 で keep 張りまで作る。骨は骨粉（bone 1 → makes 個）にして、毎朝 perDay 個まで畑にまく（まいた畑はもう 1 段育つ）",
+    "torch": {
+      "from": {
+        "stick": 1,
+        "coal": 1
+      },
+      "makes": 4,
+      "keep": 8
+    },
+    "sword": true,
+    "shield": {
+      "from": {
+        "planks": 6,
+        "cobble": 1
+      },
+      "keep": 3
+    },
+    "posts": 8,
+    "perNight": 1,
+    "swordMax": 3,
+    "burnPerNight": 1,
+    "bow": {
+      "from": {
+        "stick": 3,
+        "string": 3
+      },
+      "keep": 2
+    },
+    "boneMeal": {
+      "from": {
+        "bone": 1
+      },
+      "makes": 3,
+      "perDay": 2
+    }
+  },
+  "combat": {
+    "note": "夜の戦い。見張りの攻撃力 atk は装備で決まる（hand 素手・tool 道具やたいまつ・wood/stone/iron/gold/diamond は剣の素材）。1 回の攻撃は atk ±1、critBase + (atk − 素手) × critPerAtk の確率でクリティカル（critMult 倍）。敵は逃げず、どちらかが全員倒れるまで戦う（maxRounds は念のための上限）。敵は hp がなくなると倒れて消える。見張りの体力は guardHp で、0 になると「たおれた」となり、ほかの見張りが代わる（村人は死なない：朝に家で目を覚まし、次の日は休む）。見張りが全員たおれたら、残った敵は柵や建物を少し壊して朝に消える（ゾンビ・スケルトンは朝日で燃え、クモは森へ戻る）。敵の攻撃は盾があれば shieldGuardP の確率でガード。倒した敵は drops を落とし、チェストに入る",
+    "atk": {
+      "hand": 2,
+      "tool": 3,
+      "wood": 4,
+      "stone": 5,
+      "iron": 7,
+      "gold": 5,
+      "diamond": 8
+    },
+    "critBase": 0.06,
+    "critPerAtk": 0.015,
+    "critMax": 0.4,
+    "critMult": 1.8,
+    "shieldGuardP": 0.55,
+    "armorPerDef": 0.08,
+    "armorMax": 0.6,
+    "armorNote": "防具（smithing.armor）：敵の 1 回の攻撃を、守りの合計 × armorPerDef の確率（上限 armorMax）で 1 へらす（1 より下にはならない）。羊毛 3 つで 24%、鉄 3 つで 48%",
+    "mobs": {
+      "zombie": {
+        "hp": 20,
+        "atk": 2,
+        "drops": {
+          "rotten_flesh": [
+            0,
+            2
+          ]
+        }
+      },
+      "skeleton": {
+        "hp": 16,
+        "atk": 2,
+        "drops": {
+          "bone": [
+            0,
+            2
+          ],
+          "arrow": [
+            0,
+            2
+          ]
+        }
+      },
+      "spider": {
+        "hp": 16,
+        "atk": 2,
+        "drops": {
+          "string": [
+            0,
+            2
+          ]
+        }
+      }
+    },
+    "guardHp": 20,
+    "maxRounds": 80
+  },
+  "badges": {
+    "note": "バッジ。stat（村人の記録。kills.total・gathered.wood・built など）の数が tiers（銅・銀・金・ダイヤ）に届くともらえる。founder は段なしで、村ができて founder 日目までに住んだ人がもらう。絵は icons/badge_<id>_<段>.png（tools/gen_badges.js で作る）",
+    "tierNames": [
+      "銅",
+      "銀",
+      "金",
+      "ダイヤ"
+    ],
+    "list": {
+      "founder": {
+        "name": "はじまりの住人",
+        "founder": 7,
+        "note": "村ができて 7 日目までに住んだ"
+      },
+      "guard": {
+        "name": "見張り番",
+        "stat": "kills.total",
+        "unit": " 体",
+        "tiers": [
+          10,
+          100,
+          500,
+          1000
+        ],
+        "note": "夜に敵を倒した数"
+      },
+      "lumber": {
+        "name": "木こり",
+        "stat": "gathered.wood",
+        "tiers": [100, 1000, 5000, 10000],
+        "note": "集めた木"
+      },
+      "miner": {
+        "name": "石掘り",
+        "stat": "gathered.stone",
+        "tiers": [100, 1000, 5000, 10000],
+        "note": "集めた石"
+      },
+      "farmer": {
+        "name": "食べもの係",
+        "stat": "gathered.food",
+        "tiers": [100, 1000, 5000, 10000],
+        "note": "集めた食べもの"
+      },
+      "builder": {
+        "name": "大工",
+        "stat": "built",
+        "unit": " 軒",
+        "tiers": [10, 20, 50, 100],
+        "note": "建てるのを手伝った建物（はじめの称号は 10 軒から）"
+      },
+      "fisher": {
+        "name": "釣り人",
+        "stat": "fished",
+        "unit": " 匹",
+        "tiers": [10, 50, 200, 500],
+        "note": "釣った魚（遊ぶの釣りもふくむ）"
+      },
+      "fish_funa": {"name":"フナ釣り","stat":"fishedBy.fish_funa","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったフナの数","fish":true},
+      "fish_koi": {"name":"コイ釣り","stat":"fishedBy.fish_koi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったコイの数","fish":true},
+      "fish_masu": {"name":"ニジマス釣り","stat":"fishedBy.fish_masu","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったニジマスの数","fish":true},
+      "fish_namazu": {"name":"ナマズ釣り","stat":"fishedBy.fish_namazu","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったナマズの数","fish":true},
+      "fish_hotaru": {"name":"ホタルメダカ釣り","stat":"fishedBy.fish_hotaru","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホタルメダカの数","fish":true},
+      "fish_tsuki": {"name":"ツキウナギ釣り","stat":"fishedBy.fish_tsuki","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったツキウナギの数","fish":true},
+      "fish_dojou": {"name":"ドジョウ釣り","stat":"fishedBy.fish_dojou","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったドジョウの数","fish":true},
+      "fish_bluegill": {"name":"ブルーギル釣り","stat":"fishedBy.fish_bluegill","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったブルーギルの数","fish":true},
+      "fish_ugui": {"name":"ウグイ釣り","stat":"fishedBy.fish_ugui","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったウグイの数","fish":true},
+      "fish_aji": {"name":"アジ釣り","stat":"fishedBy.fish_aji","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったアジの数","fish":true},
+      "fish_saba": {"name":"サバ釣り","stat":"fishedBy.fish_saba","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったサバの数","fish":true},
+      "fish_mebaru": {"name":"メバル釣り","stat":"fishedBy.fish_mebaru","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったメバルの数","fish":true},
+      "fish_kasago": {"name":"カサゴ釣り","stat":"fishedBy.fish_kasago","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったカサゴの数","fish":true},
+      "fish_tai": {"name":"タイ釣り","stat":"fishedBy.fish_tai","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったタイの数","fish":true},
+      "fish_maguro": {"name":"マグロ釣り","stat":"fishedBy.fish_maguro","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったマグロの数","fish":true},
+      "fish_same": {"name":"サメ釣り","stat":"fishedBy.fish_same","unit":" 匹","tiers":[1,5,20,50],"note":"釣ったサメの数","fish":true},
+      "fish_hoshi": {"name":"ホシアカリ釣り","stat":"fishedBy.fish_hoshi","unit":" 匹","tiers":[10,50,200,500],"note":"釣ったホシアカリの数","fish":true},
+      "donor": {"name":"寄贈","stat":"donated","unit":" 点","tiers":[5,10,25],"note":"博物館に寄贈した物の数"}
+    }
+  },
+  "autoHut": { "on": true, "perDay": 10, "keep": { "wood": 60 }, "maxR": 30, "note": "村人が家（cap の合計）より多い時、チェストの材料で小屋を投票なしで足す。1 日 perDay 軒まで。keep の分は投票の建物用に残す。500 人ぐらいになったら小屋の拡張を考える" },
+  "townPlan": {
+    "note": "町割り（建物を置く場所の決まり。js/townplan.js）。場所はどれも拠点（world.square）からのずれ dx・dz。hall：集会所の場所（形が決まるまで空けておく）。plaza：集会所の前の広場（拠点のたき火から来る側。木・岩・建物を置かない）。districts：区ごとに、中心（around：'plaza' なら広場のまわり、なければ dx・dz）、rings：輪の半径（0 はまん中 1 つ）、spacing：同じ輪の目の間、gap：建物どうしの間、fit：建てる物の大きさ（半径）、face：向く所（plaza なら広場、なければ区のまん中）、gate：拠点の側の入口を空ける角度（ラジアン）、keepOut：重ねない区。buildings：どの建物がどの区か（書いていない建物は、広場・集会所・区をよけて前の区画に建てる）。区も建物の種類も、ここに足すだけで増やせる",
+    "on": true,
+    "hall": { "name": "集会所", "dx": 29.39, "dz": -24.87, "r": 6 }, "soon": [{ "id": "church_a", "kind": "church", "name": "名前募集中の教会", "s": 38.5, "v": -16, "r": 4 }, { "id": "church_b", "kind": "church", "name": "名前募集中の教会", "s": 38.5, "v": 16, "r": 4 }],
+    "plaza": { "name": "広場", "dx": 18.32, "dz": -15.5, "r": 6.5 },
+    "districts": {
+      "home": { "name": "住む区", "layout": "street", "axis": [19.5, -16.5], "street": 22, "cross": [18, 31.5, 45.5], "gap": 8, "fit": 4.7, "slots": [[7,-28],[17.5,-28],[28,-28],[38.5,-28],[51.5,-17],[51.5,-5.7],[51.5,5.7],[51.5,17],[38.5,28],[28,28],[17.5,28],[7,28],[-3.5,28],[62,-11.35],[62,0],[62,11.35],[62,22.7],[-13.5,11.36],[-13.5,22.72],[-24,22.72],[-24,11.36],[38.5,38.5],[28,38.5],[17.5,38.5],[7,38.5],[49,49.5],[38.5,49.5],[28,49.5],[17.5,49.5],[7,49.5]], "lanes": [[-8.6,1,-8.6,22],[-24,5.68,-8.6,5.68],[-24,17.04,-8.6,17.04],[-8.6,22,3,22,2.2],[56.75,-22,56.75,22.7],[45.5,-22,56.75,-22,2.2],[45.5,22,56.75,22,2.2],[1.75,33.25,43.75,33.25],[1.75,22,1.75,44.25],[43.75,22,43.75,44.25],[33.25,33.25,33.25,44.25],[1.75,44.25,49,44.25]] },
+      "work": { "name": "仕事の区", "dx": 60, "dz": -5, "rings": [0, 11, 21, 31], "spacing": 11.5, "gap": 10.5, "fit": 6.2 },
+      "common": { "name": "みんなの区", "around": "hall", "rings": [14, 20], "spacing": 8, "gap": 11, "fit": 6.2, "face": "hall" }
+    },
+    "buildings": {
+      "hut": "home", "house": "home", "inn": "home",
+      "workbench": "work", "storehouse": "work", "workshop": "work", "smithy": "work", "armory": "work", "pen": "work", "barn": "work", "ranch": "work", "windmill": "work", "bakery": "work", "market": "work", "shop": "work", "farm": "work", "guild": "work",
+      "hall": "hall", "plaza": "plaza",
+      "hakubutsukan": "common"
+    }
+  },
+  "construction": {
+    "note": "建てる段取り。材料（チェストの原木・丸石・板）を部品（柱・石材・屋根板・扉）にしてから建てる。部品の数は建物の cost から決まる（per：その量ごとに 1 つ、fixed：決まった数、roof：屋根のある建物だけ、house：家の形の建物だけ）。部品にした分の材料は cost から引き、残りはそのまま使う。材料と部品がそろったら建て始め、土台 → 壁 → 屋根 の順にできていく（stages：壁・屋根に進む所）。かかる手間は cost の合計 × hoursPerCost（人×時間、minHours〜maxHours）。毎日 builders 人まで、1 人 builderHours 時間ずつ進める",
+    "stages": [
+      0.34,
+      0.67
+    ],
+    "minCost": 20,
+    "parts": {
+      "beam": {
+        "from": {
+          "log": 2
+        },
+        "per": {
+          "wood": 15
+        }
+      },
+      "stone_block": {
+        "from": {
+          "cobble": 2
+        },
+        "per": {
+          "stone": 15
+        }
+      },
+      "roof_tile": {
+        "from": {
+          "planks": 4
+        },
+        "per": {
+          "wood": 30,
+          "stone": 60
+        },
+        "roof": true
+      },
+      "door": {
+        "from": {
+          "planks": 6
+        },
+        "fixed": 1,
+        "house": true
+      }
+    },
+    "partsPerDay": 6,
+    "hoursPerCost": 0.6,
+    "minHours": 6,
+    "maxHours": 60,
+    "builders": 5,
+    "builderHours": 2.5
+  },
+  "workshop": {
+    "note": "工房（遊ぶ → 持ち物）。自分の持ち物を島のチェストへ送る・持ち物の材料で道具を作る・交換所（物と物。お金はない）・宝箱。頼みは受け口（Worker）が確かめて積み、毎日の更新（tools/workshop.js）が本当に持ち物を動かす。決まりは js/workshop.js。perDay は 1 日に頼める数",
+    "perDay": 20,
+    "unlock": {
+      "note": "レシピの解放（熟練度＝バッジ）。start は最初から作れる物。木の道具は Lv woodLevel か、その道具のバッジ（kinds）の銅。石より上は tiers の段（0 銅・1 銀・2 金・3 ダイヤ）のバッジが要る",
+      "start": ["wood_fishing_rod"],
+      "woodLevel": 2,
+      "kinds": {
+        "fishing_rod": "fisher",
+        "axe": "lumber",
+        "pickaxe": "miner",
+        "shovel": "miner",
+        "hoe": "farmer",
+        "sword": "guard"
+      },
+      "tiers": {
+        "stone": 0,
+        "iron": 1,
+        "gold": 1,
+        "diamond": 2
+      }
+    },
+    "tradesNote": "交換所の表。give の @fish は魚ならどれでも、@legend は激レアならどれでも。need があればそのバッジの段から",
+    "trades": [
+      {
+        "id": "fish_coal",
+        "give": {
+          "@fish": 3
+        },
+        "get": {
+          "coal": 2
+        }
+      },
+      {
+        "id": "fish_iron",
+        "give": {
+          "@fish": 6
+        },
+        "get": {
+          "iron": 1
+        }
+      },
+      {
+        "id": "berry_seeds",
+        "give": {
+          "berry": 8
+        },
+        "get": {
+          "seeds": 4
+        }
+      },
+      {
+        "id": "log_planks",
+        "give": {
+          "log": 4
+        },
+        "get": {
+          "stick": 4,
+          "planks": 8
+        }
+      },
+      {
+        "id": "cobble_coal",
+        "give": {
+          "cobble": 16
+        },
+        "get": {
+          "coal": 1
+        }
+      },
+      {
+        "id": "coin_gold",
+        "give": {
+          "old_coin": 2
+        },
+        "get": {
+          "gold": 1
+        }
+      },
+      {
+        "id": "pearl_diamond",
+        "give": {
+          "pearl": 2
+        },
+        "get": {
+          "diamond": 1
+        },
+        "need": {
+          "badge": "fisher",
+          "tier": 1
+        }
+      },
+      {
+        "id": "legend_diamond",
+        "give": {
+          "@legend": 1
+        },
+        "get": {
+          "diamond": 3
+        }
+      },
+      {
+        "id": "legend_rod",
+        "give": {
+          "@legend": 2
+        },
+        "get": {
+          "diamond_fishing_rod": 1
+        }
+      },
+      {
+        "id": "legend_trophy",
+        "give": {
+          "@legend": 3
+        },
+        "get": {
+          "island_trophy": 1
+        }
+      }
+    ],
+    "legend": {
+      "note": "激レア。抽選は受け口（Worker）。釣れた時に fishP、宝探しで掘った時に treasureP の見こみで、それぞれの表から 1 つ",
+      "fishP": 0.015,
+      "treasureP": 0.03,
+      "fish": [[ "golden_fish", 3 ], [ "rainbow_shell", 3 ], [ "mermaid_comb", 2 ], [ "moon_drop", 2 ]],
+      "treasure": [[ "old_crown", 3 ], [ "star_shard", 3 ], [ "ancient_compass", 3 ], [ "sun_stone", 2 ], [ "dragon_scale", 2 ], [ "phoenix_feather", 1 ]]
+    },
+    "box": {
+      "note": "宝箱。宝探しで掘ると 1 つ・おてつだいを 1 日の回数ぜんぶすると 1 つ（魚との交換はやめた）。段は 5 つ（ふつう＝白・すこしレア＝緑・レア＝青・とてもレア＝紫・激レア＝黄）。開けると tiers の p の見こみでその段になり、items（[物, 数, 重み]）から 1 つ。抽選は受け口（Worker）。本物のお金で宝箱や鍵を買う仕組みは作らない",
+      "tiers": [
+        {
+          "id": "common",
+          "p": 0.62,
+          "items": [[ "log", 6, 3 ], [ "cobble", 6, 3 ], [ "berry", 4, 2 ], [ "seeds", 4, 2 ], [ "apple", 2, 1 ]]
+        },
+        {
+          "id": "uncommon",
+          "p": 0.22,
+          "items": [[ "coal", 4, 3 ], [ "iron", 1, 2 ], [ "string", 3, 1 ], [ "bone_meal", 4, 1 ]]
+        },
+        {
+          "id": "rare",
+          "p": 0.1,
+          "items": [[ "iron", 3, 3 ], [ "old_coin", 1, 2 ], [ "gold", 1, 2 ]]
+        },
+        {
+          "id": "epic",
+          "p": 0.04,
+          "items": [[ "gold", 2, 3 ], [ "pearl", 1, 2 ], [ "diamond", 1, 2 ]]
+        },
+        {
+          "id": "legend",
+          "p": 0.02,
+          "items": [[ "golden_fish", 1, 1 ], [ "old_crown", 1, 1 ], [ "star_shard", 1, 1 ], [ "rainbow_shell", 1, 1 ], [ "moon_drop", 1, 1 ], [ "dragon_scale", 1, 1 ], [ "phoenix_feather", 1, 1 ], [ "mermaid_comb", 1, 1 ], [ "sun_stone", 1, 1 ], [ "ancient_compass", 1, 1 ]]
+        }
+      ]
+    }
+  },
+  "cooking": {
+    "note": "料理：おなかがすいた村人は、拠点のたき火（world.campfire）で、チェスト（なければ自分の持ち物）の材料から料理を作って食べる。from の \"fish\" は魚ならどれでも（rareFish はのぞく）。full はおなかがふくれる量（1 = 今までの 1 食ぶん = hours.mealFood）。材料の食べ物の値 × bonus ぐらいにして、食べ物の数とのつり合いを変えない。full のない料理（魚の種類で値が変わる物）は、使った材料の値 × bonus でふくれる。1 品の full が minFull より少ない時はもう 1 品作り、それでも足りない分は生の食べ物で食べる。rare（ごちそう）は rareP% の食事でえらぶ。ふつうの食事は、ふくれる量が mealMax までの料理からえらぶ（大きすぎるとおなかに入りきらずにむだになる）。favOnly の料理は、それが好物の人だけが作る（ミルクなど、ほかにも使う物をへらしすぎない）。likes はプロフィールの「好きな食べ物」と合わせる言葉（合えば好物の一言を日記に書く）",
+    "enabled": true,
+    "place": "たき火",
+    "bonus": 1,
+    "minFull": 0.85,
+    "mealMax": 1.1,
+    "maxFull": 2,
+    "rareP": 40,
+    "rareFish": ["fish_same", "fish_maguro"],
+    "favWord": "大好きな{dish}が食べられて、うれしい！",
+    "recipes": [
+      {"id": "grilled_fish", "name": "焼き魚", "from": {"fish": 1}, "likes": ["魚", "さかな", "焼き魚", "焼魚"]},
+      {"id": "fish_set", "name": "魚と麦の定食", "from": {"fish": 1, "wheat": 1}, "likes": ["定食", "魚"]},
+      {"id": "bread", "name": "パン", "from": {"wheat": 2}, "full": 0.7, "likes": ["パン", "ぱん", "麦", "小麦"]},
+      {"id": "baked_apple", "name": "焼きりんご", "from": {"apple": 1}, "full": 0.5, "likes": ["りんご", "リンゴ", "林檎", "アップル"]},
+      {"id": "berry_skewer", "name": "木の実の串焼き", "from": {"berry": 3}, "full": 1, "likes": ["木の実", "ベリー", "実"]},
+      {"id": "berry_pie", "name": "木の実のパイ", "from": {"berry": 2, "wheat": 1}, "full": 1, "likes": ["パイ", "ベリー", "木の実"]},
+      {"id": "grilled_meat", "name": "焼き肉", "from": {"meat": 1}, "full": 1, "likes": ["肉", "にく", "焼き肉", "焼肉", "ステーキ"]},
+      {"id": "baked_potato", "name": "焼きいも", "from": {"potato": 1}, "full": 0.6, "likes": ["いも", "イモ", "芋", "じゃがいも", "ポテト"]},
+      {"id": "carrot_soup", "name": "にんじんスープ", "from": {"carrot": 1}, "full": 0.5, "likes": ["にんじん", "ニンジン", "人参", "スープ"]},
+      {"id": "fried_egg", "name": "目玉焼き", "from": {"egg": 1}, "full": 0.4, "likes": ["たまご", "タマゴ", "卵", "玉子", "目玉焼き"]},
+      {"id": "mushroom_soup", "name": "きのこ汁", "from": {"mushroom": 1}, "full": 0.4, "likes": ["きのこ", "キノコ", "茸"]},
+      {"id": "hot_milk", "name": "ホットミルク", "from": {"milk": 1}, "full": 0.6, "favOnly": true, "likes": ["ミルク", "牛乳", "みるく"]},
+      {"id": "tuna_teriyaki", "name": "マグロの照り焼き", "from": {"fish_maguro": 1}, "full": 2, "rare": true, "likes": ["マグロ", "まぐろ", "鮪", "ツナ", "魚"]},
+      {"id": "shark_steak", "name": "サメのステーキ", "from": {"fish_same": 1}, "full": 2, "rare": true, "likes": ["サメ", "さめ", "ステーキ"]}
+    ],
+    "firstText": {
+      "bread": "{who}が、たき火で小麦のパンを焼いた。島ではじめてパンが焼けた。",
+      "shark_steak": "{who}が、激レアのサメでステーキを焼いた。島ではじめてのサメのステーキ！",
+      "tuna_teriyaki": "{who}が、マグロを照り焼きにした。島ではじめてのマグロの照り焼き！"
+    }
+  }
+}

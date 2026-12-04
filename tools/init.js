@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // 町を「何もない島に木と岩だけ」の 0 日目に戻す。
-// 使い方: node tools/init.js [--demo] [--seed 文字列] [--start 2026-11-01] [--legacy]
+// 使い方: node tools/init.js [--demo] [--seed 文字列] [--start 2026-11-01] [--legacy] [--big [半径]]
 //   --demo を付けると見本の村人 20 人を入れる（参加日はばらばら）。
 //   ふだんは「小さな島（はじまり島）＋ 橋がかかるまで行けない北の島」を作る（tools/island_layout.js）。
 //   --legacy（または環境変数 TOWN_LAYOUT=legacy）で、前の「南だけが海の広い平地」を作る（前の動画をそのまま作り直す時など）。
@@ -136,7 +136,9 @@ let CFG0 = null; try { CFG0 = JSON.parse(fs.readFileSync(path.join(DATA, 'config
 const BV = CFG0 && CFG0.baseVote;
 const baseVote = !!(BV && BV.enabled && Array.isArray(BV.candidates) && BV.candidates.length === 3) && !demo && !legacy && !args.includes('--fixed-base');
 // ふだんは小さな島（前の形は --legacy の時だけ）。島の乱数は別なので、下の村人の並びは前と同じ
-const world = legacy ? oldWorld : require('./island_layout').buildIslandWorld({ seed, ores: ORES, gather: GATHER, debris: oldWorld.debris, candidates: baseVote ? BV.candidates : null });
+// --big [半径]：とても大きなはじまり島（既定の半径 180。前の島 55 の約 3.3 倍・広さ約 11 倍）。まん中の平らな所に村、ふちに山・洞窟の入口・川・湖・浜
+const bigR = args.includes('--big') ? (Number(opt('--big', '')) || 180) : null;
+const world = legacy ? oldWorld : require('./island_layout').buildIslandWorld({ seed, ores: ORES, gather: GATHER, debris: oldWorld.debris, candidates: baseVote ? BV.candidates : null, mainR: bigR });
 if (baseVote) world.debris = []; // 整地する草と小石は、拠点が決まってからその場所に出る
 
 // ---------- 村人 ----------
@@ -184,7 +186,7 @@ write('state.json', state);
 write('life.json', {});
 fs.rmSync(path.join(DATA, 'diary'), { recursive: true, force: true }); // 日記（人ごとのファイル）も空に
 write('social.json', { pairs: {}, talks: [] });
-const history0 = [{ day: 0, date: state.date, type: 'start', text: legacy ? '何もない平地に、木と岩だけがある。ここから町づくりが始まる。' : '海にかこまれた小さな島に、木と岩だけがある。北の海の向こうにも、もう 1 つ島が見える。ここから町づくりが始まる。' }];
+const history0 = [{ day: 0, date: state.date, type: 'start', text: legacy ? '何もない平地に、木と岩だけがある。ここから町づくりが始まる。' : bigR ? '海にかこまれた大きな島に、森と野原が広がっている。北には雪をかぶった山と洞窟の入口、西には川、東には湖、南には長い砂浜。ここから町づくりが始まる。' : '海にかこまれた小さな島に、木と岩だけがある。北の海の向こうにも、もう 1 つ島が見える。ここから町づくりが始まる。' }];
 if (baseVote) {
   const bv = state.votes.find((v) => v.kind === 'base');
   history0.push({ day: 0, date: state.date, type: 'vote_open', kind: 'base', text: `拠点の場所の投票が始まった。「${bv.question}」（${bv.options.map((o) => o.key + ' ' + o.name).join(' / ')}）。決まった場所にチェストとたき火を置いて、まわりに家や建物を建てていく。` });
@@ -199,7 +201,7 @@ if (keepVillagers && villagers.length && CFG) {
   write('history.json', S.history);
   write('social.json', S.social);
 }
-console.log('0 日目にしました（' + (legacy ? '前の広い平地・' : '小さな島・') + (baseVote ? '拠点の場所は投票中・' : '') + (demo ? '見本の村人 ' + villagers.length + ' 人' : keepVillagers ? '前からの村人 ' + villagers.length + ' 人を残した' : '村人なし') + '）');
+console.log('0 日目にしました（' + (legacy ? '前の広い平地・' : bigR ? `大きな島（半径 ${bigR}）・` : '小さな島・') + (baseVote ? '拠点の場所は投票中・' : '') + (demo ? '見本の村人 ' + villagers.length + ' 人' : keepVillagers ? '前からの村人 ' + villagers.length + ' 人を残した' : '村人なし') + '）');
 // 町を始める日時（config.json の startAt）が、もう過ぎた時刻のままだと、次の朝すぐ 1 日目になる
 try {
   const cfg = JSON.parse(fs.readFileSync(path.join(DATA, 'config.json'), 'utf8'));

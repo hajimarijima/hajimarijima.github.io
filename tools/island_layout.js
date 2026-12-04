@@ -33,13 +33,23 @@ function seaBridges(islands) {
 
 // candidates（拠点の投票の候補 [{ key, x, z }]）を渡すと、候補の場所のまわり（半径 6）を少し空けておく（旗と札が見えるように）。
 //   その時は、まん中のそばの「最初の日に掘る岩」は置かない（拠点が決まってから、そのまわりをならす）
-function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
+// mainR（tools/init.js --big）：はじまり島の半径。MAIN_R より大きいと「大きな島」：まん中の丸（land.flat、半径の 0.65）は平らな草地で、
+//   村・本物の木と岩・区画はその中だけ。外のふちは丘・山・洞窟の入口・川・湖・浜（js/terrain_gen.js）。北の島・遠くの大陸・周りの島は、広がった分だけ外へ
+function buildIslandWorld({ seed, ores, gather, debris, candidates = null, mainR = null }) {
   const nearCand = (x, z, d) => !!candidates && candidates.some((c) => Math.hypot(c.x - x, c.z - z) < d);
   const R = makeRng('island:' + seed);
   const GA = gather || { rockItems: [6, 10] };
+  const big = !!(mainR && mainR > ISL.MAIN_R);
   // はじまり島は一回り広い（js/isles.js の MAIN_R）。木と岩・区画の場所は前の大きさ（MAIN）で決め、広がった岸の内側は平らな草地のまま空けておく
-  const main = { ...MAIN, r: ISL.MAIN_R }, north = { ...NORTH }, main0 = { ...MAIN };
-  const islands = [main, north, { ...FARLAND }, ...seaIslands()];
+  const grow = big ? mainR - ISL.MAIN_R : 0;
+  const main = big ? { ...MAIN, r: mainR, land: { flat: { x: 0, z: 0, r: Math.round(mainR * 0.65) } } } : { ...MAIN, r: ISL.MAIN_R };
+  const north = { ...NORTH }, main0 = big ? main : { ...MAIN };
+  if (big) { const s = ISL.pushOut(main, NORTH, grow, 18); north.x = +(NORTH.x + s.x).toFixed(2); north.z = +(NORTH.z + s.z).toFixed(2); } // 北の島も広がった分だけ北へ（海のはば 18 以上）
+  const fl = Math.hypot(FARLAND.x, FARLAND.z), far = big ? { ...FARLAND, x: +(FARLAND.x + FARLAND.x / fl * grow).toFixed(2), z: +(FARLAND.z + FARLAND.z / fl * grow).toFixed(2) } : { ...FARLAND };
+  const islands = [main, north, far, ...(big ? ISL.seaIslandsNew(main) : seaIslands())];
+  const flatOK = (x, z, pad) => !big || IS.inFlat({ islands }, x, z, pad); // 大きな島は平らな所の中だけ
+  // 大きな島の平らな所の中の「野原」（木のない所）：ゆるい波の形で、林と野原がまじる
+  const clearing = (x, z) => big && Math.sin(x / 23 + 1.3) + Math.cos(z / 19 - 0.4) + Math.sin((x + z) / 31) > 1.25;
   const ends = IS.bridgeEnds(main, north, 2.5);
   const bridge = { id: 'north', to: 'north', name: '北の島への橋', a: r2p(ends.a), b: r2p(ends.b), w: 3.4, built: 0 };
   const SQUARE = { x: 0, z: -1, r: 8 };
@@ -79,11 +89,12 @@ function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
       if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 3) continue;
       if (near(bushes, x, z, 2.6) || nearCand(x, z, 6)) continue;
       if (TENTS.some((t) => TN.inTent(t, x, z, 1.6))) continue; // テントを置く所（js/tents.js）
+      if (isl === main0 && !flatOK(x, z, 3)) continue; // 大きな島：丘・川の上には置かない（ふちは見た目だけの木と岩）
       if (roll < pRock) { if (!near(rocks, x, z, 4)) addRock(x, z); }
-      else if (roll < pTree) trees.push(TM.treeAt(x, z));
+      else if (roll < pTree && !(isl === main0 && clearing(x, z))) trees.push(TM.treeAt(x, z));
     }
   };
-  scatter(main0, 5, 0.12, 0.64);
+  scatter(main0, 5, big ? 0.1 : 0.12, big ? 0.58 : 0.64);
   scatter(north, 4.6, 0.2, 0.78); // 北の島は森が深く、岩も多い
   // 最初の日に掘る岩が近くにあるように、まん中のそばに 2 つ
   for (const [x0, z0] of candidates ? [] : [[11.5, -9.5], [-10.5, 7.5]]) {
@@ -105,6 +116,7 @@ function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
   ring(0, 0, 26, 16, 0.3);
   ring(0, 0, 33, 20, 0.12);
   ring(0, 0, 40, 24, 0.22);
+  if (big) for (const [r, n, off] of bigRings(main)) ring(0, 0, r, n, off); // 大きな島：平らな所の外の輪まで（小屋の置き場所がなくならない）
   ring(north.x, north.z, 10, 6, 0.4, 'north');
   ring(north.x, north.z, 18, 10, 0.15, 'north');
   // 海べの特別な場所（港・漁師小屋・灯台）：南の岸から少し内側
@@ -114,6 +126,7 @@ function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
   const okPlot = (p) => {
     const isl = p.island === 'north' ? north : main;
     if (IS.shoreDist(isl, p.x, p.z) < 12) return false;
+    if (!p.island && !flatOK(p.x, p.z, 7)) return false; // 大きな島：家は平らな所の中だけ
     if (Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r + 3.5) return false;
     if (near(coastPts, p.x, p.z, 9) || nearBridge(p.x, p.z, 7)) return false;
     if (!p.island && (near(rocksU, p.x, p.z, 2.6) || near(bushes, p.x, p.z, 3.5))) return false; // 外の輪は前の森の中にもかかるので、岩と草むらの上はよける
@@ -139,6 +152,8 @@ function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
   };
   for (let i = 0; i < 16; i++) place(i, MEADOWS[i % MEADOWS.length]);
   for (let i = 16; i < 21; i++) place(i, NORTH_M[0]);
+  // 大きな島：平らな所の外がわの野原にも（番号は後ろに足す）
+  if (big) { const F = main.land.flat, M2 = [[-0.55, 0.1], [0.6, 0.5], [0.3, -0.62], [-0.45, -0.55]].map(([fx, fz]) => [F.x + fx * F.r, F.z + fz * F.r, 8, main]); for (let i = 21; i < 33; i++) place(i, M2[(i - 21) % M2.length]); }
 
   const south = IS.shorePoint(main0, Math.PI / 2, 0);
   return {
@@ -156,6 +171,14 @@ function buildIslandWorld({ seed, ores, gather, debris, candidates = null }) {
   };
 }
 function r2p(p) { return { x: +p.x.toFixed(2), z: +p.z.toFixed(2) }; }
+// 大きな島（land.flat のある本島）の、40 より外の区画の輪：7 ずつ外へ、平らな所の端の手前まで。輪の目は 10.5 おき
+function bigRings(main) {
+  const F = IS.flatOf(main);
+  if (!F) return [];
+  const out = [];
+  for (let r = 47, k = 0; r <= F.r * 1.6; r += 7, k++) out.push([r, Math.max(8, Math.round((2 * Math.PI * r) / 10.5)), 0.17 + k * 0.29]);
+  return out;
+}
 
 // 橋がかかった海の島（look のある島）に、本物の木・岩・区画を置く（tools/sim.js が橋のできた日に 1 回だけ呼ぶ）。
 //   look ごとに森の濃さと岩の多さを変える。岸・橋のたもと・ほかの木と岩のそばには置かない。決まった種なので何度呼んでも同じ所
@@ -242,10 +265,12 @@ function basePlots(world, c) {
   const out = [];
   const ring = (r, n, off) => { for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; out.push({ x: +(c.x + Math.cos(a) * r).toFixed(2), z: +(c.z + Math.sin(a) * r * 0.92).toFixed(2) }); } };
   ring(12, 8, 0.2); ring(19, 12, 0.05); ring(26, 16, 0.3); ring(33, 20, 0.12); ring(40, 24, 0.22);
+  for (const [r, n, off] of bigRings(main)) ring(r, n, off); // 大きな島：もっと外の輪（平らな所の中だけ使う）
   const sp = world.special || {};
   const coastPts = [sp.coast, sp.coast2, sp.coast3].filter(Boolean);
   const pond = world.pond;
   const ok = (p) => IS.shoreDist(main, p.x, p.z) >= 12
+    && IS.inFlat(world, p.x, p.z, 7) // 大きな島：丘・川・浜には建てない
     && !(pond && Math.hypot(p.x - pond.x, p.z - pond.z) < pond.r + 3.5)
     && !coastPts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 9)
     && !(world.bridges || []).some((b) => IS.bridgeDist(b, p.x, p.z) < 7)

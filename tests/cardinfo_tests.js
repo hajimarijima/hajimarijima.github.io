@@ -4,7 +4,8 @@ const assert = require('assert');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-module.exports = ({ t, at, ROOT }) => {
+module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }) => {
+  // 育った町（村人・建物がある島）は TOWN_DIR から読む（始め直した直後は data_archive の前の町。run_tests.js）
   const P = require(path.join(ROOT, 'tools', 'people.js'));
   const X = require(path.join(ROOT, 'tools', 'profile_extra.js'));
   const PF = require(path.join(ROOT, 'js', 'profile-fields.js'));
@@ -88,7 +89,7 @@ module.exports = ({ t, at, ROOT }) => {
     assert.deepStrictEqual(K.treasureOf(L, { items }), { id: 'wood_pickaxe', name: '木のつるはし', legend: false });
     assert.deepStrictEqual(K.treasureOf({ inv: [...L.inv, { item: 'gem' }] }, { items }), { id: 'gem', name: '虹の石', legend: true });
     assert.strictEqual(K.treasureOf({ inv: [] }, { items }), null);
-    assert.ok(K.treasureOf(require(path.join(ROOT, 'data', 'life.json'))[Object.keys(require(path.join(ROOT, 'data', 'life.json')))[0]] || {}, cfg) !== undefined);
+    assert.ok(K.treasureOf(require(path.join(TOWN_DIR, 'life.json'))[Object.keys(require(path.join(TOWN_DIR, 'life.json')))[0]] || {}, cfg) !== undefined);
     // 仲のよい人：pairScore と同じ点（s＋家族 50＋好きな人 60）の高い順。今いない人・点 0 の人は出さない
     const vs = ['a', 'b', 'c', 'd'].map((k) => ({ key: k, display: k.toUpperCase() }));
     const social = { pairs: { 'a|b': { s: 30 }, 'a|c': { s: 5, crush: 1 }, 'a|d': { s: 0 }, 'a|z': { s: 99 }, 'b|c': { s: 80 } } };

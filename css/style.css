@@ -385,6 +385,7 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 /* スマホ幅のメニューは画面の下のバー（このファイルのいちばん下） */
 /* 村人が 0 人の時の案内 */
 .empty { margin: 8px 0; padding: 14px 16px; border-radius: var(--radius); background: #fff7df; border: 1px solid #ecd9a4; color: #5a4520; font-weight: 700; line-height: 1.7; }
+.empty .nw { display: inline-block; white-space: nowrap; } /* 村人 0 人の札：区切りの良い所でだけ 2 行に */
 .map .empty { position: absolute; left: 12px; right: 12px; top: 92px; z-index: 5; max-width: 420px; margin: 0 auto; box-shadow: 0 4px 14px rgba(0,0,0,.15); text-align: center; }
 
 /* 相関図の凡例（押して線を出し入れ） */
@@ -1453,3 +1454,12 @@ span.vmore > details[open] { display: inline; }
 .fm-m { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
 .fm-sell { white-space: nowrap; min-height: 32px; padding: 0 12px; }
 @media (max-width: 420px) { .fm-sp { display: none; } .fm-srow { grid-template-columns: 24px minmax(0, 1fr) auto auto; } }
+
+/* しまっておくページ（config.json の pages・js/pages.js）。設定を読むまで中身を見せない・開けないページは「乞うご期待！」 */
+html.pg-wait body > main { visibility: hidden; }
+.pg-soon { text-align: center; }
+.pg-soon .card { margin-top: 24px; padding: 28px 16px; }
+.pg-soon h1 { margin: 0 0 16px; font-size: 1.6rem; white-space: nowrap; }
+/* 開けないページへのリンクはかくす。投票は町の札・帯に入っているので、押せないだけにする */
+html.pg-off-rank a[href^="rank.html"], html.pg-off-badges a[href^="badges.html"], html.pg-off-play a[href^="play.html"] { display: none !important; }
+html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor: default; }
