@@ -48,6 +48,22 @@ t('A/B/C の読み取り', () => {
   const cases = { 'A': 'A', 'c': 'C', 'Ｂがいい': 'B', 'b案': 'B', 'I like A': 'A', 'Aで！': 'A', 'ａ': 'A', 'BとCで迷う': null, 'ABC': null, 'かわいい': null, 'CAFE': null, '断然C': 'C' };
   for (const [k, v] of Object.entries(cases)) assert.strictEqual(P.parseChoice(k), v, k);
 });
+t('大きな島の遠景：チャンクができた所だけ消す（読み込み中に本島のまわりが四角く抜けない）', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/terrain.js'), 'utf8');
+  // 前は描くはずの四角（uH）を最初からぜんぶ消していた → 4G のスマホで読み込み中、明るい四角い海と四角い板が見えた
+  assert.ok(!/abs\(vFarW\.x - uC\.x\) < uH/.test(src), '遠景を四角ぜんぶ消さない');
+  assert.ok(/if \(farMasked\(vFarW\)\) discard;/.test(src), '遠景はマスク（できたチャンク）の所だけ消す');
+  assert.ok(/mask\.fill\(chunks\.values\(\), ci, cj\)/.test(src), 'マスクは今あるチャンクから作る');
+  // マスクの決まりを JS で同じように試す（GLSL の farMasked と同じ計算）
+  const CS = 16 * 1.9, R = 10, M = R * 2 + 1, data = new Uint8Array(M * M);
+  const ci0 = 0, cj0 = 0, have = [[0, 0], [1, 0], [-1, -1]];
+  for (const [a, b] of have) data[(b - cj0 + R) * M + (a - ci0 + R)] = 1;
+  const uO = [(ci0 - R) * CS, (cj0 - R) * CS];
+  const masked = (x, z) => { const gx = Math.floor((x - uO[0]) / CS), gy = Math.floor((z - uO[1]) / CS); return gx >= 0 && gy >= 0 && gx < M && gy < M && data[gy * M + gx] > 0; };
+  assert.ok(masked(5, 5) && masked(CS + 3, 2) && masked(-3, -3), 'できたチャンクの上は遠景を消す');
+  assert.ok(!masked(5, CS + 5) && !masked(3 * CS, 0) && !masked(-CS * 0.5, CS * 0.5), 'まだのチャンクの上は遠景の島を残す');
+  assert.ok(!masked(1e5, 0), 'マスクの外は遠景のまま');
+});
 t('投票：1 人 1 票・最後のコメント・締め切り後は数えない', () => {
   const r = P.tallyVote(sample.voteComments, sample.vote);
   assert.deepStrictEqual(r.votes, sample.expect.votes);

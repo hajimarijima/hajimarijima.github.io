@@ -60,6 +60,30 @@ function chunkGeometry(gen, ci, cj, step, span = null) {
   return geo;
 }
 
+// 遠景のマスク：カメラのまわり (2R+1)×(2R+1) チャンク。できたチャンクの所だけ 255（遠景を消す）。
+//   uO はマスクの左下の角（世界の x・z）、uCS はチャンクの大きさ、uM はマスクのはば（チャンクの数）
+export const FAR_MASK_GLSL = 'uniform sampler2D uMask; uniform vec2 uO; uniform float uCS; uniform float uM; varying vec2 vFarW;\n'
+  + 'bool farMasked(vec2 w) { vec2 g = floor((w - uO) / uCS); if (g.x < 0.0 || g.y < 0.0 || g.x >= uM || g.y >= uM) return false; return texture2D(uMask, (g + 0.5) / uM).r > 0.5; }';
+export function makeFarMask(R) {
+  const M = R * 2 + 1, data = new Uint8Array(M * M * 4);
+  const tex = new THREE.DataTexture(data, M, M, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  // chunks：{ ci, cj } の並び。(ci0, cj0) が真ん中。できているチャンクだけ印をつける
+  const fill = (chunks, ci0, cj0) => {
+    data.fill(0);
+    let n = 0;
+    for (const c of chunks) {
+      const x = c.ci - ci0 + R, y = c.cj - cj0 + R;
+      if (x < 0 || y < 0 || x >= M || y >= M) continue;
+      data[(y * M + x) * 4] = 255; n++;
+    }
+    tex.needsUpdate = true;
+    return n;
+  };
+  const has = (ci, cj, ci0, cj0) => { const x = ci - ci0 + R, y = cj - cj0 + R; return x >= 0 && y >= 0 && x < M && y < M && data[(y * M + x) * 4] > 0; };
+  return { M, R, tex, data, fill, has };
+}
+
 // radius：描くチャンクの半径。lod：[1 ブロックずつの半径, 2×2 の半径]（それより遠くは 4×4）
 // far：大きな島の遠景 { R, step }。原点から R までの地形を、粗い 1 枚の形（木なし・森は暗い草の色）で一度だけ作る。
 //   チャンクを描いている四角の中は捨てる（近くはチャンクの細かい形）。水面も R までの 1 枚。
@@ -73,16 +97,20 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
   const water = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x3f8fc8, transparent: true, opacity: 0.86 }));
   water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; water.receiveShadow = true;
   const span = far ? far.R * 2 : (radius * 2 + 3) * CHUNK * BLOCK; water.scale.set(span, span, 1); scene.add(water);
-  let farMesh = null, farU = null;
+  let farMesh = null, farU = null, mask = null;
   if (far) {
     const st = far.step || 8, n = Math.ceil((far.R * 2) / (BLOCK * st)) * st, i0 = -n / 2, j0 = -n / 2;
     const geo = chunkGeometry(gen, 0, 0, st, { i0, j0, n, dy: -0.15 });
-    farU = { uC: { value: new THREE.Vector2() }, uH: { value: (radius + 0.5) * CHUNK * BLOCK } };
+    // 遠景を消すのは「もうチャンクができた所」だけ（マスク：チャンク 1 つ = 1 画素）。
+    //   前は描くはずの四角ぜんぶを最初から消していたので、回線や端末が遅くてチャンクがまだの間、
+    //   本島のまわりに四角い穴（明るい四角い海・四角い平らな板・縁で切れた木）が見えた。今はできるまで遠景の粗い島がそのまま見える
+    mask = makeFarMask(radius + 1);
+    farU = { uMask: { value: mask.tex }, uO: { value: new THREE.Vector2(1e9, 1e9) }, uCS: { value: CHUNK * BLOCK }, uM: { value: mask.M } };
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, farU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFarW;').replace('#include <project_vertex>', '#include <project_vertex>\nvFarW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uC; uniform float uH; varying vec2 vFarW;').replace('void main() {', 'void main() {\nif (abs(vFarW.x - uC.x) < uH && abs(vFarW.y - uC.y) < uH) discard;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FAR_MASK_GLSL).replace('void main() {', 'void main() {\nif (farMasked(vFarW)) discard;');
     };
     farMesh = new THREE.Mesh(geo, mat); farMesh.matrixAutoUpdate = false; scene.add(farMesh);
   }
@@ -100,7 +128,7 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
     edgeMesh.rotation.x = -Math.PI / 2; edgeMesh.position.y = 45; edgeMesh.scale.set(r1 * 12, r1 * 12, 1); edgeMesh.renderOrder = 5; edgeMesh.frustumCulled = false;
     scene.add(edgeMesh);
   }
-  let center = null;
+  let center = null, maskSig = '';
   const objMeshes = new Map(); // チャンク → 木と岩をまとめた 1 つのメッシュ（近い・遠いで形がちがう）
   const keyOf = (ci, cj) => ci + ',' + cj;
   const stepFor = (d) => (d <= lod[0] ? 1 : d <= lod[1] ? 2 : 4);
@@ -134,7 +162,6 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
         for (const [k, c] of chunks) if (Math.max(Math.abs(c.ci - ci), Math.abs(c.cj - cj)) > radius + 1) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); }
       }
       if (!far) { water.position.x = (ci + 0.5) * CHUNK * BLOCK; water.position.z = (cj + 0.5) * CHUNK * BLOCK; }
-      if (farU) farU.uC.value.set((ci + 0.5) * CHUNK * BLOCK, (cj + 0.5) * CHUNK * BLOCK);
       if (edgeMesh && scene.fog) edgeMesh.material.uniforms.color.value.copy(scene.fog.color);
       // 作る・作り直す（近い順に、1 フレームに perFrame 個まで）
       const todo = [];
@@ -153,6 +180,15 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
         mesh.receiveShadow = shadow; mesh.castShadow = shadow && t.step === 1; mesh.matrixAutoUpdate = false;
         group.add(mesh); chunks.set(t.k, { mesh, step: t.step, ci: ci + t.di, cj: cj + t.dj });
         t.c = chunks.get(t.k);
+      }
+      // 遠景のマスク：チャンクが増えた・減った・真ん中が動いた時だけ作り直す
+      if (mask) {
+        const sig = ci + ',' + cj + ',' + chunks.size; // チャンクを捨てるのは真ん中が動いた時だけ、作り直しは数が変わらない
+        if (sig !== maskSig) {
+          maskSig = sig;
+          api.masked = mask.fill(chunks.values(), ci, cj);
+          farU.uO.value.set((ci - mask.R) * CHUNK * BLOCK, (cj - mask.R) * CHUNK * BLOCK);
+        }
       }
       updateObjects();
       api.pending = Math.max(0, todo.length - work.length);
