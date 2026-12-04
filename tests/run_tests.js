@@ -4298,11 +4298,11 @@ at('DM の返事（インスタに機械的と見られないように）：10�
   const done = async (items, t) => (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ items }) }), env, t)).json();
   const item = (n, extra = {}) => ({ ids: [id(n)], text: 'はなさん、はじまり島へようこそ！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {me}', kind: 'welcome', name: 'はな', villager: 'k1', ...extra });
   try {
-    // 上限の数（vars で下げられる。上げても 10 通・60 通まで）
-    assert.deepStrictEqual(W.DM_LIMITS, { perHour: 4, perDay: 30, hardHour: 10, hardDay: 60, sendMax: 2, waitMax: 50, waitTotal: 100, delayMin: 10, delayMax: 40, staleH: 3, personGapH: 24, recent: 30 });
-    assert.deepStrictEqual(W.dmLimits({}), { perHour: 4, perDay: 30 });
-    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '2', DM_PER_DAY: '500' }), { perHour: 2, perDay: 60 });
-    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '0', DM_PER_DAY: 'x' }), { perHour: 0, perDay: 30 });
+    // 上限の数（vars で上げ下げできる。上げても 30 通・500 通まで）
+    assert.deepStrictEqual(W.DM_LIMITS, { perHour: 25, perDay: 300, hardHour: 30, hardDay: 500, sendMax: 6, waitMax: 40, waitTotal: 240, delayMin: 10, delayMax: 40, staleH: 3, personGapH: 24, recent: 30 });
+    assert.deepStrictEqual(W.dmLimits({}), { perHour: 25, perDay: 300 });
+    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '2', DM_PER_DAY: '900' }), { perHour: 2, perDay: 500 });
+    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '0', DM_PER_DAY: 'x' }), { perHour: 0, perDay: 300 });
     assert.ok(W.dmDelayMs(() => 0) === 10 * 60e3 && W.dmDelayMs(() => 0.999999) <= 40 * 60e3 && W.dmDelayMs(() => 0.999999) > 39.9 * 60e3, '10〜40 分');
     // 見回りの間隔：既定 60 分・30 分より短くしない。町のユーザー名は vars で変えられる
     assert.strictEqual(W.pollEveryMin({}), 60); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '5' }), 30); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '120' }), 120);
@@ -4370,8 +4370,8 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8').replace(/\/\/.*$/gm, '');
     assert.strictEqual((src.match(/\bsendDm\(/g) || []).length, 2, 'Send API を呼ぶのは cron の dmSendDue だけ（/dm/done・Webhook からは送らない）');
 
-    // 1 時間 4 通・1 回の cron で 2 通・時刻から 3 時間たったら送らずに消す
-    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv(); sends.length = 0;
+    // 1 時間 4 通（vars で 4 通・30 通にした時）・時刻から 3 時間たったら送らずに消す
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '4', DM_PER_DAY: '30' }); sends.length = 0;
     const t0 = Date.parse('2026-12-02T00:00:00Z');
     for (let i = 0; i < 40; i++) { put(100 + i, String(8000 + i), t0); rv = i / 40; await done([item(100 + i, { villager: 'v' + i })], t0); }
     assert.strictEqual(X.out.size, 40);
@@ -4382,7 +4382,7 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.ok(sends.length <= 30 && sends.length >= 12, '送った数 ' + sends.length);
     assert.strictEqual(X.out.size, 0, '送れなかった分は送らずに消す（あとからまとめて送らない）');
     assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, sends.length, 'だれにも 2 回送らない');
-    // 24 時間に DM_PER_DAY 通まで（ここでは 12 通。1 時間の上限は 10 通にしても、1 回の cron は 2 通まで）
+    // 24 時間に DM_PER_DAY 通まで（ここでは 12 通。1 時間の上限は 10 通、1 回の cron は 6 通まで）
     X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '10', DM_PER_DAY: '12' }); sends.length = 0;
     for (let i = 0; i < 40; i++) { put(200 + i, String(9000 + i), t0); rv = i / 40; await done([item(200 + i, { villager: 'w' + i })], t0); }
     rv = 0;

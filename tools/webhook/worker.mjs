@@ -438,13 +438,13 @@ async function dmDone(request, env, nowMs = Date.now()) {
 // ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように。2026-12-04 にきびしくした） ----------
 // 前のアカウントが「真正性」の規定違反で止められたので、返事はできるだけ人の手に近い量・間にする：
 //   ・/dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分（10〜40 分）のランダムな時刻を付ける。cron が時刻の来た分だけ送る
-//   ・1 人に 24 時間に 1 回まで（表 dm_sent）。全体で 1 時間に DM_PER_HOUR 通・24 時間に DM_PER_DAY 通まで（表 dm_rate。vars で下げられる。上げても 10 通・60 通まで）
+//   ・1 人に 24 時間に 1 回まで（表 dm_sent）。全体で 1 時間に DM_PER_HOUR 通・24 時間に DM_PER_DAY 通まで（表 dm_rate。vars で上げ下げできる。上げても 30 通・500 通まで。2026-12-04 に 1 日 300 通へ）
 //   ・1 回の cron で DM_SEND_MAX 通まで。1 通ごとに送る前に 0〜DM_WAIT_MAX 秒のランダムな待ち（合わせて DM_WAIT_TOTAL 秒まで）
 //   ・超えた分は送らない：24 時間の上限に届いた時・時刻から 3 時間たっても送れなかった時・相手の DM から 24 時間を過ぎた時は、送らずに消す
 //   ・文は あいさつ×本文×しめ（×ID の案内）から選ぶ（どの種類も 100 通り以上）。同じ人に送った組み合わせと、全体の直近 DM_RECENT_N 通の組み合わせは使わない（表 dm_hist）
 // 1 人 1 行（igsid）。送る前に同じ人の返事が来たら、文を新しい方に替える。時刻は早い方のまま
-const DM_DELAY_MIN = 10, DM_DELAY_MAX = 40, DM_PER_HOUR = 4, DM_PER_DAY = 30, DM_HARD_HOUR = 10, DM_HARD_DAY = 60;
-const DM_SEND_MAX = 2, DM_WAIT_MAX = 50, DM_WAIT_TOTAL = 100, DM_STALE = 3 * 3600e3, DM_PERSON_GAP = 24 * 3600e3, DM_RECENT_N = 30;
+const DM_DELAY_MIN = 10, DM_DELAY_MAX = 40, DM_PER_HOUR = 25, DM_PER_DAY = 300, DM_HARD_HOUR = 30, DM_HARD_DAY = 500;
+const DM_SEND_MAX = 6, DM_WAIT_MAX = 40, DM_WAIT_TOTAL = 240, DM_STALE = 3 * 3600e3, DM_PERSON_GAP = 24 * 3600e3, DM_RECENT_N = 30;
 export const DM_LIMITS = { perHour: DM_PER_HOUR, perDay: DM_PER_DAY, hardHour: DM_HARD_HOUR, hardDay: DM_HARD_DAY, sendMax: DM_SEND_MAX, waitMax: DM_WAIT_MAX, waitTotal: DM_WAIT_TOTAL, delayMin: DM_DELAY_MIN, delayMax: DM_DELAY_MAX, staleH: DM_STALE / 3600e3, personGapH: DM_PERSON_GAP / 3600e3, recent: DM_RECENT_N };
 const limNum = (v, d, max) => { if (v === undefined || v === null || v === '') return d; const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : d; };
 export const dmLimits = (env) => ({ perHour: limNum(env && env.DM_PER_HOUR, DM_PER_HOUR, DM_HARD_HOUR), perDay: limNum(env && env.DM_PER_DAY, DM_PER_DAY, DM_HARD_DAY) });
