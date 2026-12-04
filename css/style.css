@@ -1480,6 +1480,18 @@ html.pg-wait body > main { visibility: hidden; }
 .pg-soon { text-align: center; }
 .pg-soon .card { margin-top: 24px; padding: 28px 16px; }
 .pg-soon h1 { margin: 0 0 16px; font-size: 1.6rem; white-space: nowrap; }
+/* 遊ぶの「乞うご期待！」の下：ログインの呼びかけ（js/pages.js の loginPromptHtml）。かたまりごとに折り返さない */
+.pg-nw { display: inline-block; white-space: nowrap; }
+.pg-login { margin: 0 auto 18px; max-width: 420px; }
+.pg-lt { margin: 0 0 12px; font-size: 16px; line-height: 1.7; }
+.pg-lbtn { white-space: nowrap; gap: 6px; }
+.pg-dm { margin: 14px 0 0; font-size: 14px; line-height: 1.9; color: var(--sub); }
+.pg-acct { display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px; border-radius: 999px; background: linear-gradient(45deg, #f09433, #dc2743 50%, #bc1888); color: #fff; font-weight: 800; text-decoration: none; vertical-align: 1px; }
+.pg-acct:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
+/* 遊ぶの「持ち物だけ」（js/play/invonly.js）：見るだけの一覧 */
+.bg-view .bg-row { grid-template-columns: 36px minmax(0, 1fr); }
+@media (min-width: 700px) { .bg-view { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pinv-soon { margin: 12px 0 0; text-align: center; font-size: 14px; }
 /* 開けないページへのリンクはかくす。投票は町の札・帯に入っているので、押せないだけにする */
 html.pg-off-rank a[href^="rank.html"], html.pg-off-badges a[href^="badges.html"], html.pg-off-play a[href^="play.html"] { display: none !important; }
 html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor: default; }

@@ -5038,7 +5038,31 @@ t('しまっておくページ：投票・ランキング・バッジ・遊ぶ�
   // 遊ぶのページ：開けない間は遊びの JS（js/play/main.js）を読みこまない
   const ph = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8'), pg = fs.readFileSync(path.join(ROOT, 'js', 'playgate.js'), 'utf8');
   assert.ok(!ph.includes('src="js/play/main.js"') && ph.includes('src="js/playgate.js"'), 'play.html は入り口（playgate.js）だけ読みこむ');
-  assert.ok(/if \(pageOpen\(config, 'play\.html'\)\) \{[^}]*import\('\.\/play\/main\.js'\)/.test(pg) && /nav\('play\.html'\)/.test(pg), '開いている時だけ main.js、ふさぐ時は nav で「乞うご期待！」');
+  assert.ok(/if \(mode === 'full'\) \{[^}]*import\('\.\/play\/main\.js'\)/.test(pg) && /nav\('play\.html'\)/.test(pg), '開いている時だけ main.js、ふさぐ時は nav で「乞うご期待！」');
+  // 遊ぶ：ログインしている端末は持ち物だけ・ログインしていない端末は「乞うご期待！」とログインの呼びかけ
+  assert.strictEqual(P.playMode(cfg, true), 'inv', 'ログインありは持ち物だけ');
+  assert.strictEqual(P.playMode(cfg, false), 'soon', 'ログインなしは乞うご期待');
+  assert.strictEqual(P.playMode({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, true), 'full', 'loginOk に入れればログインした端末は今までどおり遊べる');
+  assert.strictEqual(P.playMode({}, false), 'full', '設定がなければ今までどおり');
+  assert.ok(P.pageHidden(cfg, 'play.html'), '持ち物だけでもメニューには出さない（今のまま）');
+  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.invOnly(cfg, p, true), '持ち物だけは遊ぶだけ ' + p);
+  assert.ok(/mode === 'inv'\) import\('\.\/play\/invonly\.js'\)/.test(pg) && !/three/.test(pg.replace(/^\/\/.*$/gm, '')),'持ち物だけの時は invonly.js（遊びの main.js・three.js は読みこまない）');
+  const inv = fs.readFileSync(path.join(ROOT, 'js', 'play', 'invonly.js'), 'utf8');
+  assert.ok(!/from 'three'|main\.js|scene\.js|hero\.js|cave\.js|farm\.js|trade\.js/.test(inv.replace(/^\/\/.*$/gm, '')), '持ち物だけは遊び・3D の JS を読みこまない');
+  assert.ok(/viewOnly: true/.test(inv), '持ち物は見るだけ');
+  assert.ok(/if \(!v && !W\.expired && getToken\(config\) && apiBase\(config\)/.test(inv), '村人の一覧にまだいない（始め直した島）時も、受け口から持ち物を見られる');
+  for (const s of ['.ptabs', '#stage', '#pinfo', '#cave', '#farm', '#trade']) assert.ok(inv.includes(`'${s}'`), '遊びの部品を消す ' + s);
+  const bg = fs.readFileSync(path.join(ROOT, 'js', 'play', 'bag.js'), 'utf8');
+  assert.ok(/if \(viewOnly\) \{ root\.innerHTML = viewHtml\(/.test(bg) && /if \(busy \|\| guest \|\| viewOnly\) return;[\s\S]*if \(busy \|\| guest \|\| viewOnly\) return;/.test(bg), '見るだけの時は送る・作る・宝箱などのタブもボタンも出さず、押しても動かない');
+  const vh = bg.slice(bg.indexOf('function viewHtml'), bg.indexOf('// ---------- チェストへ送る'));
+  assert.ok(!/<button|bg-tab|bg-go|data-act/.test(vh), '見るだけの一覧にボタンはない');
+  // ログインの呼びかけ：ID でログイン（login.html）と、DM の案内（インスタが開く）。かたまりごとに折り返さない
+  const lp = P.loginPromptHtml(cfg);
+  assert.ok(lp.includes('href="login.html"') && lp.includes('ID でログイン') && lp.includes('持ち物を見られます'), 'ログインへの呼びかけ');
+  assert.ok(lp.includes('href="https://www.instagram.com/minade_island/"') && lp.includes('@minade_island') && lp.includes('『住みたい』'), 'DM の案内（押すとインスタ）');
+  for (const p of lp.match(/<p class="pg-(lt|dm)">.*?<\/p>/g)) for (const part of p.replace(/^<p[^>]*>|<\/p>$/g, '').split(/(?=<span class="pg-nw">)/)) assert.ok(/^<span class="pg-nw">/.test(part), 'かたまりごとに折り返さない：' + part);
+  assert.ok(!P.loginPromptHtml({ ...cfg, account: '' }).includes('instagram.com'), 'アカウントが空なら DM の案内は出さない');
+  assert.ok(/INV_ONLY\.includes\(page\) \? loginPromptHtml\(config\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8')), '遊ぶの「乞うご期待！」の下に呼びかけを出す');
   assert.ok(/\.acctnotice/.test(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8')), 'ふさいでも引っ越しの案内はかくさない');
   for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.pageOpen(cfg, p, true), 'ログインしていても開けない ' + p);
   assert.ok(P.pageOpen({}, 'vote.html', false) && !P.pageHidden({}, 'rank.html'), '設定がなければ今までどおり全部出す');

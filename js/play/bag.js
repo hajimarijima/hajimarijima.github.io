@@ -9,7 +9,7 @@ import { wsCfg, wsTool, wsName, isLegend, invCounts, craftUse, recipeLock, badge
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
 const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるはし', shovel: 'シャベル', hoe: 'くわ', sword: '剣' };
 
-export function makeBag({ root, store, config, L, guest, mode, onChange }) {
+export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false }) {
   const W = wsCfg(config), BG = config.badges || {}, TN = BG.tierNames || ['銅', '銀', '金', 'ダイヤ'];
   const nm = (k) => (WS_GROUPS[k] || wsName(config, k));
   const img = (k, s = 32) => `<img class="pixel" src="icons/${esc(k)}.png" alt="" width="${s}" height="${s}" loading="lazy" onerror="this.style.visibility='hidden'">`;
@@ -30,6 +30,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
     if (!S) { root.innerHTML = `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span></h2><p class="muted">${esc(msg || '読みこんでいます…')}</p>`; return; }
     const slots = Array.from({ length: S.slots }, (_, i) => S.inv[i] || null);
     const pend = (S.ops || []).filter((o) => o.ok);
+    if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
     root.innerHTML = `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
       `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。</span></p>` : '') +
@@ -38,6 +39,15 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
       `<div class="bg-body">${body()}</div>`;
     root.querySelectorAll('.bg-tab').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.sub; msg = ''; render(); }));
     wire();
+  }
+  // 見るだけ（遊ぶが開く前の「持ち物だけ」。js/play/invonly.js）：枠と、持っている物の名前・数の一覧。送る・作るなどのボタンは出さない
+  function viewHtml(slots, pend) {
+    const have = slots.filter(Boolean);
+    const sub = (s) => (wsTool(s.item) ? (s.max ? `のこり ${Math.max(0, Math.round((s.dur / s.max) * 100))}%` : '道具') : `${s.n} 個`);
+    return `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本</span>' : `${have.length} / ${S.slots} 枠`}</small></h2>` +
+      `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` +
+      ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています。</span></p>` : '') +
+      (have.length ? `<ul class="bg-list bg-view">${have.map((s) => `<li class="bg-row${rcls(s.item)}"><span class="bg-ic">${img(s.item, 28)}</span><span class="bg-nm">${esc(nm(s.item))}<small>${sub(s)}</small></span></li>`).join('')}</ul>` : '<p class="muted">まだ何も持っていません。</p>');
   }
 
   // ---------- チェストへ送る ----------
@@ -213,7 +223,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
   }
   const itemsHtml = (list) => `<ul class="bm-items">${list.map(([k, n]) => `<li class="${rcls(k).trim()}">${img(k, 28)}<span>${esc(nm(k))}</span><b>×${n}</b></li>`).join('')}</ul>`;
   async function act(kind, id) {
-    if (busy || guest) return;
+    if (busy || guest || viewOnly) return;
     let op, ok;
     if (kind === 'send') {
       const items = Object.entries(pick).filter(([, n]) => n > 0).map(([k, n]) => [k, n]);
@@ -292,7 +302,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const easeOut = (u) => 1 - Math.pow(1 - u, 3), easeBack = (u) => { const c = 1.6; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
   async function openBox() {
-    if (busy || guest) return;
+    if (busy || guest || viewOnly) return;
     busy = true; ac(); render();
     let j;
     try { j = await store.openBox(); } catch (e) { busy = false; msg = e.message; render(); return; }
