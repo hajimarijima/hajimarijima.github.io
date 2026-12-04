@@ -63,6 +63,53 @@ export function whoami() {
 }
 export function forget() { clearToken(); cur = null; resetMe(); }
 
+// ---------- ログイン用の ID（DM の返事の最後の行。受け口 worker.mjs の 4.7)） ----------
+// 英小文字と数字の 10 字（0・o・1・l・i は使わない）。入れると受け口が専用のリンクと同じ印を返すので、この端末に覚える（?me= の時と同じ。毎回入れなくてよい）
+// 受け口の normLoginId・validLoginId と同じ決まり（テストで同じか確かめる）。ID はどこにも残さない（印だけ覚える）
+export const LOGIN_ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const LOGIN_ID_LEN = 10;
+export const normLoginId = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\-_ー・.]/g, '');
+export const validLoginId = (s) => typeof s === 'string' && s.length === LOGIN_ID_LEN && [...s].every((c) => LOGIN_ID_CHARS.includes(c));
+const loginErr = (msg, code) => Object.assign(new Error(msg), { code });
+export async function loginWithId(config, raw, fetchFn = (...a) => fetch(...a)) {
+  const id = normLoginId(raw);
+  if (!validLoginId(id)) throw loginErr('ID は英数字 10 字です', 'form');
+  const base = apiBase(config);
+  if (!base) throw loginErr('受け口の準備中です', 'off');
+  const r = await fetchFn(base + '/login/id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }), cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429) throw loginErr(`まちがいが続きました。${Math.max(1, Math.ceil((Number(j.wait) || 60) / 60))} 分待ってね`, 'wait');
+  if (r.status === 401) throw loginErr('ID が合いません。DM の最後の行を見てね', 'nomatch');
+  if (!r.ok || !validToken(j.token)) throw loginErr('受け口でつまずきました（' + r.status + '）', r.status);
+  if (!setToken(j.token)) throw loginErr('この端末では覚えられませんでした', 'store');
+  cur = null; resetMe();
+  return j.villager || null;
+}
+// ID を入れる欄（login.html・me.html で共通）。文字は 1 行（ボタンは折り返さない）
+export function loginFormHtml() {
+  return '<form class="loginform" autocomplete="off" novalidate>' +
+    '<label class="lf-label" for="lf-id">ログイン用の ID</label>' +
+    '<div class="lf-row"><input id="lf-id" class="lf-in" name="id" type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="abcd2345ef" aria-describedby="lf-msg">' +
+    `<button type="submit" class="btn lf-go">${icon('log-in', { size: 18 })}<span>ログイン</span></button></div>` +
+    '<p class="lf-msg muted" id="lf-msg" aria-live="polite">DM の返事の最後の行の 10 字です</p></form>';
+}
+export function bindLoginForm(root, config, onOk) {
+  const f = root.querySelector('form.loginform');
+  if (!f) return;
+  const inp = f.querySelector('.lf-in'), msg = f.querySelector('.lf-msg'), go = f.querySelector('.lf-go');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    go.disabled = true; msg.classList.remove('err'); msg.textContent = '確かめています…';
+    try {
+      const v = await loginWithId(config, inp.value);
+      inp.value = '';
+      msg.textContent = 'つながりました！';
+      if (onOk) onOk(v);
+    } catch (err) { msg.classList.add('err'); msg.textContent = err.message; }
+    finally { go.disabled = false; }
+  });
+}
+
 // 顔の小さな絵（canvas）
 export function faceEl(v, size = 22) {
   const c = document.createElement('canvas'); c.width = c.height = size; c.className = 'pixel mineface';
@@ -101,9 +148,9 @@ function decorateMenu(W) {
       if (span) { span.textContent = W.villager.display; span.title = '自分の村人：' + W.villager.display; span.classList.add('minename'); }
       a.setAttribute('aria-label', '自分の村人：' + W.villager.display);
     } else if (!W.off || !getToken()) {
-      // つながっていない：DM 版の住み方の案内へ（町の画面で ?join=dm）
-      a.setAttribute('href', './?join=dm');
-      a.title = 'DM で「住みたい」と送ると、あなた専用のリンクが届きます';
+      // つながっていない：ID でログインするページへ（まだ住んでいない人への DM の案内もそこにある）
+      a.setAttribute('href', 'login.html');
+      a.title = 'DM で届いた ID でログイン';
     }
   }
 }
@@ -117,7 +164,7 @@ function showWelcome(W, err) {
     (v ? `<div class="mw-face"></div><h2 id="mw-t">あなたは<br><b class="mw-name">${esc(atName(v))}</b><br>として島にいます</h2>` +
       '<p class="muted">この端末で、自分の村人として遊べます。リンクは人に教えないでね。別のスマホでは、もう一度 DM で「住みたい」と送ると新しいリンクが届きます（前のリンクは使えなくなります）。</p>' +
       `<div class="mw-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人</span></a></div>`
-      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です。もうしばらく待ってね。' : '村人とつながりませんでした。'))}</p><div class="mw-btns"><a class="btn" href="./?join=dm">DM の案内を見る</a></div>`) +
+      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です' : '村人とつながりませんでした。'))}</p><div class="mw-btns"><a class="btn" href="./?join=dm">DM の案内を見る</a></div>`) +
     '</section>';
   document.body.append(box);
   if (v) box.querySelector('.mw-face').append(faceEl(v, 64));

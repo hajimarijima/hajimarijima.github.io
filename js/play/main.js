@@ -40,8 +40,8 @@ async function main() {
   // ---------- 上の欄：だれが遊んでいるか ----------
   const who = $('whobox');
   if (guest) {
-    who.innerHTML = `<div class="pguest card"><p><b>DM で「${esc(config.joinWord || '住みたい')}」と送ると、あなた専用のリンクが届きます。</b>開くと、自分の村人で遊べます。今は見本の村人が釣りをしているのを見られます。</p>` +
-      `<div class="pg-btns"><a class="btn" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内を見る</span></a><a class="btn sub" href="play.html?demo-me=1">見本で遊んでみる</a></div>` +
+    who.innerHTML = `<div class="pguest card"><p><b>DM で「${esc(config.joinWord || '住みたい')}」と送ると、ログイン用の ID が届きます。</b>ID でログインすると、自分の村人で遊べます。今は見本の村人が釣りをしているのを見られます。</p>` +
+      `<div class="pg-btns"><a class="btn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="play.html?demo-me=1">見本で遊ぶ</a></div>` +
       (W.error ? `<p class="err">${esc(W.error)}</p>` : '') + '</div>';
   } else {
     who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本（保存しません）</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
@@ -265,7 +265,7 @@ async function main() {
   }
   async function dig() {
     if (T.found || T.busy || !T.near) return;
-    if (guest) { say('つながると、宝を掘り出せます（DM で「住みたい」と送ると専用のリンクが届きます）'); return; }
+    if (guest) { say('つながると、宝を掘り出せます（DM で届いた ID でログインしてね）'); return; }
     T.busy = true; act.hidden = true; act.classList.remove('hot'); H.path = []; say('');
     // 宝の所に向かって、シャベルが届く所に立つ（出てくる宝箱にも重ならない）
     const st = S.standNear(chest, Math.max(DIG_R.front, chest.r + 0.55), H.ch.position);

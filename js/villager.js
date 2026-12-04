@@ -321,7 +321,7 @@ function renderProfile(v, config, ctx) {
   renderProfileView(v, config);
   // Google ログイン（js/auth.js）は今は使わない（自分の村人は DM の招待リンク。js/mine.js・me.html）。config.firebase.enabled が true の時だけ
   if (config.firebase && config.firebase.enabled === true) renderAuth(v, config, ctx);
-  else { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた専用のリンクから開く「<a href="me.html">自分の村人</a>」のページでできます。</p>'; }
+  else { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた ID で「<a href="login.html">ID でログイン</a>」すると、「自分の村人」のページでできます。</p>'; }
   const word = config.profileWord || 'プロフ';
   const sm = document.getElementById('pmbti'), mo = document.getElementById('pmonth'), da = document.getElementById('pday');
   sm.innerHTML = '<option value="">えらぶ</option>' + MBTI.map((m) => `<option>${m}</option>`).join('');

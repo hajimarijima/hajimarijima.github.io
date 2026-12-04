@@ -160,7 +160,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange }) {
         `<small class="bg-nx">${b.next == null ? 'いちばん上の段です' : `次の${TN[b.nextTier]}まで あと <b>${b.left}</b>${esc(b.unit.trim() || '回')}`}${opens && nextOpen ? `（${esc(nextOpen)}の${esc(opens)}が作れる）` : ''}</small></div></li>`;
     }).join('') + '</ul>';
   }
-  const body = () => (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で「住みたい」と送ると専用のリンクが届きます）。</p>' : '') +
+  const body = () => (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') +
     (sub === 'send' ? sendBody() : sub === 'craft' ? craftBody() : sub === 'gear' ? gearBody() : sub === 'trade' ? tradeBody() : sub === 'box' ? boxBody() : skillBody());
 
   function wire() {

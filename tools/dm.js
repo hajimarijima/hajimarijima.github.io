@@ -144,10 +144,10 @@ function replyTexts(res, config) {
     const name = r.v.display || r.v.name || '';
     const key = typeof r.v.key === 'string' && VKEY.test(r.v.key) ? r.v.key : null;
     const house = key ? houseUrl(dc, key) : (dc.site.endsWith('/') ? dc.site : dc.site + '/');
-    if (!key) return { ids: r.ids, text: noLeft(fill(tpl, { name, url: house }), false), kind: r.kind };
+    if (!key) return { ids: r.ids, text: noLeft(fill(tpl, { name, url: house }), false), kind: r.kind, name };
     // 管理者用の村人（tools/staff.js）は公開の villagers.json に出ないので、島への反映を待たない（kind を welcome にしない）
-    if (r.v.staff) return { ids: r.ids, text: noLeft(fill(tpl, { name, url: '{me}' }), true), kind: 'staff', villager: key, house: dc.site.endsWith('/') ? dc.site : dc.site + '/' };
-    return { ids: r.ids, text: noLeft(fill(tpl, { name, url: '{me}' }), true), kind: r.kind, villager: key, house };
+    if (r.v.staff) return { ids: r.ids, text: noLeft(fill(tpl, { name, url: '{me}' }), true), kind: 'staff', name, villager: key, house: dc.site.endsWith('/') ? dc.site : dc.site + '/' };
+    return { ids: r.ids, text: noLeft(fill(tpl, { name, url: '{me}' }), true), kind: r.kind, name, villager: key, house };
   });
 }
 
@@ -170,7 +170,8 @@ async function pull({ env = process.env, fetchFn = globalThis.fetch } = {}) {
 async function done(items, { env = process.env, fetchFn = globalThis.fetch } = {}) {
   const q = queueEnv(env);
   if (!q || !items.length) return null;
-  const body = { items: items.map((x) => ({ ids: x.ids, text: x.text || null, ...(x.villager && x.text ? { villager: x.villager, ...(x.house ? { house: x.house } : {}) } : {}) })) };
+  // kind・name：受け口が返事の文を言い回しを変えて作り直すため（URL は入れず、最後の行にログイン用の ID。worker.mjs の 4.6)・4.7)）
+  const body = { items: items.map((x) => ({ ids: x.ids, text: x.text || null, ...(x.text && x.kind ? { kind: String(x.kind) } : {}), ...(x.text && typeof x.name === 'string' && x.name ? { name: x.name } : {}), ...(x.villager && x.text ? { villager: x.villager, ...(x.house ? { house: x.house } : {}) } : {}) })) };
   const r = await fetchFn(q.url + '/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + q.token, 'Content-Type': 'application/json', 'User-Agent': 'town-join' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error('受け口に返事を渡せませんでした（' + r.status + '）');
   return r.json().catch(() => ({}));

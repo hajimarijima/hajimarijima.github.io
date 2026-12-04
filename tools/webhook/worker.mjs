@@ -3,9 +3,9 @@
 //
 // すること（コメントの中身や名前はどこにも書かない・残さない）
 //   1) Meta の Webhook（comments / live_comments）を受けて、本物か確かめ（X-Hub-Signature-256）、GitHub に「join を動かして」と頼む
-//   2) 2 分ごと（Cron）：フォロワー数を読んで KV に置く。GH_DISPATCH_TOKEN があれば、投稿のコメントの数も見て、増えていたら 1) と同じく頼む
+//   2) POLL_EVERY_MIN 分ごと（既定 60 分。Cron の中で数える）：フォロワー数を読んで KV に置く。GH_DISPATCH_TOKEN があれば、投稿のコメントの数も見て、増えていたら 1) と同じく頼む
 //   3) GET /stats：KV のフォロワー数を {"followers": 123, "at": "…"} で返す（サイト https://hajimarijima.github.io だけ読める・60 秒キャッシュ）
-//   インスタの API は 2) で 2 分に 1 回（コメントの数も見る時は 1 回で両方読む）
+//   インスタの API は 2) で 1 時間に 1 回（コメントの数も見る時は 1 回で両方読む）。インスタに機械的な動きと見られないよう、見回りは少なくしてある（2026-12-04）
 //
 // Worker に入れる Secrets（値は持ち主が Cloudflare の画面で入れる。このファイルには書かない）
 //   META_VERIFY_TOKEN   Meta の Webhook の「認証トークン（Verify Token）」に入れたのと同じ、自分で決めた合言葉
@@ -21,6 +21,8 @@
 //   DEBOUNCE_SECONDS    既定 30
 //   POLL_POSTS          2) で見る最近の投稿の数。既定 10
 //   POLL_COMMENTS       "off" にすると 2) でコメントの数は見ない（フォロワー数だけ）
+//   POLL_EVERY_MIN      2) の間隔（分）。既定 60・30 より短くはしない
+//   DM_OWN_USERNAME     町のインスタのユーザー名（取りこぼし拾いで自分の返事を見分ける）。既定は前のアカウントの名前なので、新しいアカウントでは入れる
 //
 // 4) DM で入居（サイトの data/config.json の dm.enabled が true の時だけ。docs/DMで入居する手順.md）
 //   ・Meta の messages の Webhook：入居の言葉（dm.words）が書いてある DM だけ、User Profile API で username と
@@ -137,6 +139,8 @@ async function readInsta(env, withMedia) {
   return out;
 }
 
+// 2) の間隔（分）。cron の時刻（分）がこれで割り切れる時だけ読む
+export const pollEveryMin = (env) => Math.min(1440, Math.max(30, Math.floor(Number(env && env.POLL_EVERY_MIN) || 60)));
 async function poll(env, nowMs = Date.now()) {
   if (!env.IG_TOKEN || !env.IG_USER_ID || !(env.TOWN_KV || env.PLAY_DB)) return;
   const kv = await kvOf(env, nowMs);
@@ -287,8 +291,9 @@ async function handleDm(env, msgs) {
 //   拾う DM：作られて 15 分たった（Webhook で積んだ物の返事が先に済むように）・23 時間以内・DM_SWEEP_SINCE（ISO の時刻。任意）よりあと
 //   DM_RECOVER（任意。"name1,name2"）：その人の DM は DM_SWEEP_SINCE より前でも拾う（取りこぼした人を 1 人ずつ戻す時）
 //   DM_SWEEP_REPORT が "on" の時だけ：返事のない入居の DM の送り主をログに出す（取りこぼした人を調べる時だけ。ふだんは名前を出さない）
-//   DM_SWEEP が "off" なら何もしない。インスタの API は 1 回（多い時は 3 回まで）
-const SWEEP_EVERY_MIN = 10, SWEEP_LAG = 15 * 60e3, SWEEP_MAX = 10; // 15 分＝入居の返事が出るまで（島への反映を最大 5 分待つ）より長く
+//   DM_SWEEP が "on" の時だけ動く（既定は動かない。2026-12-04 から：前のアカウントが「真正性」の規定で止められたので、過去の DM に
+//   あとから返事するのをやめた）。"on" でも 6 時間に 1 回・1 回 3 件まで。インスタの API は 1 回（多い時は 3 回まで）
+const SWEEP_EVERY_MIN = 360, SWEEP_LAG = 90 * 60e3, SWEEP_MAX = 3; // 90 分＝返事の順番待ち（10〜40 分＋cron）が済むより長く
 const igTime = (s) => Date.parse(String(s || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) || 0;
 // 会話の一覧（Conversations API の答え）から、拾う DM を取り出す
 export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, recover = [], words } = {}) {
@@ -321,8 +326,10 @@ export function sweepPick(convs, { nowMs = Date.now(), own = [], since = 0, reco
   }
   return { pick, pending: [...new Set(pending)], found };
 }
+// 町のインスタのユーザー名（vars.DM_OWN_USERNAME。入れていない時は前のアカウントの名前）
+export const ownUsername = (env) => nfkc((env && env.DM_OWN_USERNAME) || 'comment_de_sodatsu').replace(/^@/, '');
 export async function sweepDm(env, nowMs = Date.now()) {
-  if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN || env.DM_SWEEP === 'off') return 0;
+  if (!(env.TOWN_KV || env.PLAY_DB) || !env.IG_TOKEN || env.DM_SWEEP !== 'on') return 0;
   const cfg = await dmConfig(env, nowMs);
   if (!cfg.enabled) return 0;
   const kv = await kvOf(env, nowMs);
@@ -354,7 +361,7 @@ export async function sweepDm(env, nowMs = Date.now()) {
     const missing = recover.length && !recover.every((u) => convs.some((c) => want(c) && ((c.messages.data || []).some((m) => m && m.from && nfkc(m.from.username).toLowerCase() === u))));
     url = typeof next === 'string' && next.startsWith(igApi(env)) && data.length && ((recent && page < 2) || missing) ? next : null;
   }
-  const own = [env.DM_SEND_ID, env.IG_USER_ID, env.DM_OWN_USERNAME || 'comment_de_sodatsu'].filter((s) => s && s !== 'me');
+  const own = [env.DM_SEND_ID, env.IG_USER_ID, ownUsername(env)].filter((s) => s && s !== 'me');
   const { pick, pending, found } = sweepPick(convs, { nowMs, own, since, recover, words: cfg.words });
   for (const u of recover) console.log('DM：DM_RECOVER', u, found[u] ? `会話あり・入居の言葉 ${found[u].join ? 'あり' : 'なし'}・${found[u].hours ?? '-'} 時間前・町の返事 ${found[u].replied ? 'あり' : 'なし'}` : `会話が見つかりません（${convs.length} 会話を見ました）`);
   if (env.DM_SWEEP_REPORT === 'on') console.log('DM：返事のない入居の DM', pending.length, pending.join(','));
@@ -387,15 +394,18 @@ async function dmQueue(request, env) {
   return jsonRes({ items });
 }
 
-// POST /dm/done：{ items: [{ ids: [...], text, villager? }] }。ids の DM の送り主に text を送り（text が null なら送らない）、KV から消す。
-//   villager（村人の key）があれば、その人専用のリンクの印（?me=）を作って文に入れる（5) を参照。前の印は使えなくなる）
+// POST /dm/done：{ items: [{ ids: [...], text, kind?, name?, villager? }] }。ids の DM を KV から消し、返事を順番待ち（4.6)）に入れる（text が null なら返事しない）。
+//   返事の文は受け口が作る（4.6) の dmCompose。あいさつ×本文×しめ を毎回えらび直す。URL は入れない）。kind・name は tools/dm.js が送る（無い時は text から読む）
+//   villager（村人の key）があれば、最後の行にログイン用の ID（4.7)）を入れる。ID は送る時に作る（送らなかった返事で前の ID を消さないため）
+//   返事は相手から DM が来た時だけ（dmq: に相手の DM の時刻がある物だけ。こちらから先には送らない）。
+//   PLAY_DB が無い時は返事しない（1 人 24 時間・1 時間・1 日の上限を数えられないため）。入居の受付（join）は tools/dm.js の側で済んでいる
 async function dmDone(request, env, nowMs = Date.now()) {
   if (!dmAuth(request, env)) return jsonRes({ error: 'forbidden' }, 403);
   const kv = await kvOf(env, nowMs);
   if (!kv) return jsonRes({ sent: 0, removed: 0 });
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonRes({ error: 'bad json' }, 400); }
-  let sent = 0, removed = 0, queued = 0;
+  let removed = 0, queued = 0, held = 0;
   for (const it of ((body && body.items) || []).slice(0, 100)) {
     const ids = (Array.isArray(it.ids) ? it.ids : []).map(String).filter((s) => /^[0-9a-f]{32}$/.test(s)).slice(0, 20);
     let to = null;
@@ -406,41 +416,148 @@ async function dmDone(request, env, nowMs = Date.now()) {
       if (v) { await kv.delete('dmq:' + id); removed++; }
     }
     if (!to || typeof it.text !== 'string' || !it.text.trim()) continue;
-    if (to.at && nowMs - Date.parse(to.at) > 24 * 3600e3) { console.log('DM：24 時間を過ぎたので返事しません'); continue; }
-    const text = await replyText(env, it, nowMs);
-    if (env.PLAY_DB) { // すぐ送らず順番待ちに（4.6)）
-      try { await dmOutPut(env, to, dmVary(text, dmRnd(env)), nowMs); queued++; continue; } catch (e) { console.log('DM：順番待ちに入れられませんでした（すぐ送ります）', String(e && e.message || e).slice(0, 200)); }
-    }
-    if (await sendDm(env, to.igsid, text)) sent++;
+    const atMs = Date.parse(to.at || '');
+    if (!atMs) { console.log('DM：相手の DM の時刻がわからないので返事しません'); continue; } // こちらから先に送らない
+    if (nowMs - atMs > 24 * 3600e3) { console.log('DM：24 時間を過ぎたので返事しません'); continue; }
+    if (!env.PLAY_DB) { held++; continue; }
+    try {
+      const igsid = String(to.igsid), st = await dmState(env, igsid, nowMs);
+      if (st.last && nowMs - st.last < DM_PERSON_GAP) { held++; continue; } // 1 人 24 時間に 1 回
+      if (st.day >= dmLimits(env).perDay) { held++; continue; } // 1 日の上限（受付は済んでいる。返事だけしない）
+      const c = dmCompose(it, { id: validKey(it.villager) && env.ME_LINKS !== 'off', avoid: new Set([...st.hist, ...st.recent]), rnd: dmRnd(env) });
+      await dmOutPut(env, to, c.text, nowMs);
+      await env.PLAY_DB.prepare('INSERT INTO dm_hist (igsid, k, at) VALUES (?1, ?2, ?3)').bind(igsid, c.key, nowMs).run();
+      queued++;
+    } catch (e) { console.log('DM：順番待ちに入れられませんでした（返事しません）', String(e && e.message || e).slice(0, 200)); }
   }
-  return jsonRes(env.PLAY_DB ? { sent, removed, queued } : { sent, removed });
+  if (held) console.log('DM：上限のため返事しない分', held);
+  return jsonRes(env.PLAY_DB ? { sent: 0, removed, queued } : { sent: 0, removed });
 }
 
-// ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように） ----------
-// /dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分のランダムな時刻を付ける。
-// cron（2 分ごと）が時刻の来た分だけ送る。1 時間（UTC の時）に DM_PER_HOUR 通まで。超えた分は次の時間に回す。
-// 秒もそろわないよう、1 通ごとに送る前に 0〜DM_WAIT_MAX 秒のランダムな待ちを入れる。1 回の cron の待ちは合わせて DM_WAIT_TOTAL 秒まで（残りは次の cron へ）。
-// 1 人 1 行（igsid）。送る前に同じ人の返事が来たら、文を新しい方に替える（前の専用のリンクは使えなくなっているので）。時刻は早い方のまま
-// 文は頭のあいさつを何通りかから選んで少し変える（意味・リンクは同じ）。24 時間を過ぎた分は送らずに消す
-const DM_DELAY_MIN = 1, DM_DELAY_MAX = 9, DM_PER_HOUR = 150, DM_SEND_MAX = 10, DM_WAIT_MAX = 50, DM_WAIT_TOTAL = 100;
-export const DM_LIMITS = { perHour: DM_PER_HOUR, sendMax: DM_SEND_MAX, waitMax: DM_WAIT_MAX, waitTotal: DM_WAIT_TOTAL };
+// ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように。2026-12-04 にきびしくした） ----------
+// 前のアカウントが「真正性」の規定違反で止められたので、返事はできるだけ人の手に近い量・間にする：
+//   ・/dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分（10〜40 分）のランダムな時刻を付ける。cron が時刻の来た分だけ送る
+//   ・1 人に 24 時間に 1 回まで（表 dm_sent）。全体で 1 時間に DM_PER_HOUR 通・24 時間に DM_PER_DAY 通まで（表 dm_rate。vars で下げられる。上げても 10 通・60 通まで）
+//   ・1 回の cron で DM_SEND_MAX 通まで。1 通ごとに送る前に 0〜DM_WAIT_MAX 秒のランダムな待ち（合わせて DM_WAIT_TOTAL 秒まで）
+//   ・超えた分は送らない：24 時間の上限に届いた時・時刻から 3 時間たっても送れなかった時・相手の DM から 24 時間を過ぎた時は、送らずに消す
+//   ・文は あいさつ×本文×しめ（×ID の案内）から選ぶ（どの種類も 100 通り以上）。同じ人に送った組み合わせと、全体の直近 DM_RECENT_N 通の組み合わせは使わない（表 dm_hist）
+// 1 人 1 行（igsid）。送る前に同じ人の返事が来たら、文を新しい方に替える。時刻は早い方のまま
+const DM_DELAY_MIN = 10, DM_DELAY_MAX = 40, DM_PER_HOUR = 4, DM_PER_DAY = 30, DM_HARD_HOUR = 10, DM_HARD_DAY = 60;
+const DM_SEND_MAX = 2, DM_WAIT_MAX = 50, DM_WAIT_TOTAL = 100, DM_STALE = 3 * 3600e3, DM_PERSON_GAP = 24 * 3600e3, DM_RECENT_N = 30;
+export const DM_LIMITS = { perHour: DM_PER_HOUR, perDay: DM_PER_DAY, hardHour: DM_HARD_HOUR, hardDay: DM_HARD_DAY, sendMax: DM_SEND_MAX, waitMax: DM_WAIT_MAX, waitTotal: DM_WAIT_TOTAL, delayMin: DM_DELAY_MIN, delayMax: DM_DELAY_MAX, staleH: DM_STALE / 3600e3, personGapH: DM_PERSON_GAP / 3600e3, recent: DM_RECENT_N };
+const limNum = (v, d, max) => { if (v === undefined || v === null || v === '') return d; const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : d; };
+export const dmLimits = (env) => ({ perHour: limNum(env && env.DM_PER_HOUR, DM_PER_HOUR, DM_HARD_HOUR), perDay: limNum(env && env.DM_PER_DAY, DM_PER_DAY, DM_HARD_DAY) });
 const dmSleep = (env) => (typeof env._sleep === 'function' ? env._sleep : (ms) => new Promise((ok) => setTimeout(ok, ms)));
 const DM_OUT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_out (igsid TEXT PRIMARY KEY, text TEXT NOT NULL, due INTEGER NOT NULL, exp INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID';
 const DM_RATE_TABLE = 'CREATE TABLE IF NOT EXISTS dm_rate (h INTEGER PRIMARY KEY, n INTEGER NOT NULL)';
+const DM_SENT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_sent (igsid TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID';
+const DM_HIST_TABLE = 'CREATE TABLE IF NOT EXISTS dm_hist (igsid TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)';
 let dmTableOk = false;
 export function _resetDmTable() { dmTableOk = false; }
 async function dmTables(db) {
   if (dmTableOk) return;
-  await db.prepare(DM_OUT_TABLE).run();
-  await db.prepare(DM_RATE_TABLE).run();
+  for (const s of [DM_OUT_TABLE, DM_RATE_TABLE, DM_SENT_TABLE, DM_HIST_TABLE]) await db.prepare(s).run();
   dmTableOk = true;
 }
 const dmRnd = (env) => (typeof env._rnd === 'function' ? env._rnd : () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
-// 頭のあいさつ（1 行目に足すだけ。「…→ リンク」の後ろには何も足さない）
-export const DM_HEADS = ['', 'DMありがとう！', 'メッセージありがとうございます！', 'お待たせしました！', 'こんにちは！'];
-export function dmVary(text, rnd = Math.random) {
-  const s = String(text || ''), h = DM_HEADS[Math.min(DM_HEADS.length - 1, Math.floor(rnd() * DM_HEADS.length))];
-  return h && !s.startsWith(h) ? h + s : s;
+// 1 人の様子：最後に送った時刻・その人に使った文の組み合わせ・全体の直近の組み合わせ・24 時間に送った数
+async function dmState(env, igsid, nowMs) {
+  const db = env.PLAY_DB;
+  await dmTables(db);
+  const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind(igsid).first();
+  const hist = ((await db.prepare('SELECT k FROM dm_hist WHERE igsid = ?1').bind(igsid).all()).results || []).map((r) => String(r.k));
+  const recent = ((await db.prepare('SELECT k FROM dm_hist ORDER BY at DESC LIMIT ?1').bind(DM_RECENT_N).all()).results || []).map((r) => String(r.k));
+  const d = await db.prepare('SELECT SUM(n) AS n FROM dm_rate WHERE h > ?1').bind(Math.floor(nowMs / 3600e3) - 24).first();
+  return { last: s ? Number(s.at) || 0 : 0, hist, recent, day: (d && Number(d.n)) || 0 };
+}
+
+// 返事の文：あいさつ × 本文 × （ID の案内）× しめ。意味は同じで言い回しだけちがう。URL は入れない（島へはプロフィールのリンクから）
+//   {n} は「名前さん、」（名前がわからない時は空）、{w} は入居の言葉
+export const DM_HEADS = ['', 'DMありがとう！', 'メッセージありがとうございます！', 'こんにちは！', 'お待たせしました！', 'ご連絡ありがとうございます！'];
+const DM_TAILS_JOIN = ['', 'これからよろしくね！', 'ゆっくり楽しんでね。', 'のんびり遊んでいってね！', '島で会えるのを楽しみにしています！'];
+const DM_TAILS_ASK = ['', 'よろしくね！', 'お待ちしています！', '待ってるね。', 'よろしくお願いします！'];
+export const DM_BODIES = {
+  welcome: [
+    '{n}はじまり島へようこそ！島に家ができました。プロフィールのリンクから島に行けます。',
+    '{n}はじまり島にようこそ！あなたの家を建てました。島へはプロフィールのリンクからどうぞ。',
+    '{n}入居ありがとう！はじまり島に家ができています。プロフィールのリンクから見に行けます。',
+    '{n}はじまり島の住人になりました！島にはプロフィールのリンクから行けます。',
+    '{n}ようこそ、はじまり島へ！家の準備ができました。プロフィールのリンクから島をのぞいてみてね。',
+  ],
+  already: [
+    '{n}もうはじまり島に住んでいます！島へはプロフィールのリンクから行けます。',
+    '{n}すでに島の住人です！家はそのまま残っているので、プロフィールのリンクから見に行ってね。',
+    '{n}もう島に家がありますよ！プロフィールのリンクから島に行けます。',
+    '{n}はじまり島の住人として登録ずみです。プロフィールのリンクから家を見に行けます。',
+    '{n}もう入居ずみです！島にはプロフィールのリンクからどうぞ。',
+  ],
+  notFollowing: [
+    'フォローしてから、もう一度「{w}」と送ってね。',
+    '入居はフォローしている人だけ受け付けています。フォローしてから「{w}」ともう一度送ってください。',
+    'まだフォローされていないみたいです。フォローのあと、もう一度「{w}」と送ってね。',
+    'フォローしてもらえたら入居できます！そのあと「{w}」ともう一度送ってください。',
+    '先にフォローをお願いします。それから「{w}」と送ってもらえれば受け付けます。',
+  ],
+  retry: [
+    'うまく受け付けられませんでした。少したってから、もう一度「{w}」と送ってね。',
+    'ごめんなさい、受付がうまくいきませんでした。時間をおいて「{w}」ともう一度送ってください。',
+    '受付に失敗してしまいました。少しあとで、もう一度「{w}」と送ってもらえますか？',
+    'うまく読み取れませんでした。しばらくしてから「{w}」と送り直してね。',
+    '受付が混み合っていたみたいです。少し時間をあけて、もう一度「{w}」と送ってください。',
+  ],
+};
+// ID の案内（最後の行の ID の前に入る。ID がある時だけ）
+export const DM_ID_GUIDES = [
+  '下の ID を島のページの「ID でログイン」に入れると、自分の村人で遊べます。ID は人に教えないでね。',
+  '島のページで「ID でログイン」を開いて、下の ID を入れてね。自分の村人で遊べます（ID はひみつです）。',
+  '自分の村人で遊ぶ時は、島のページの「ID でログイン」に下の ID を入れてください。人には教えないでね。',
+];
+const URL_RE = /\s*(?:→|->)?\s*https?:\/\/\S+/g;
+const dmKind = (it) => {
+  const k = String((it && it.kind) || ''), s = String((it && it.text) || '');
+  if (k === 'staff') return 'already';
+  if (DM_BODIES[k]) return k;
+  if (validKey(it && it.villager)) return /もう|すでに/.test(s) ? 'already' : 'welcome';
+  if (/フォロー/.test(s)) return 'notFollowing';
+  if (/もう一度|送り直/.test(s)) return 'retry';
+  return '';
+};
+const dmName = (it) => {
+  const n = typeof (it && it.name) === 'string' ? it.name : ((/^(.{1,40}?)さん[、は]/.exec(String((it && it.text) || '')) || [])[1] || '');
+  return n.replace(/[\r\n{}]/g, '').trim().slice(0, 40);
+};
+// 組み合わせの数（kind ごと）
+export function dmVariants(kind, withId = false) {
+  const b = DM_BODIES[kind];
+  if (!b) return DM_HEADS.length * DM_TAILS_ASK.length;
+  const tails = kind === 'welcome' || kind === 'already' ? DM_TAILS_JOIN : DM_TAILS_ASK;
+  return DM_HEADS.length * b.length * tails.length * (withId ? DM_ID_GUIDES.length : 1);
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+// 返事の文を作る。{ text, key }。key は組み合わせの印（dm_hist に残す。同じ人・直近と同じ組み合わせは avoid で外す）
+//   id が true なら、文のあと空行をはさんで最後の行に {id:村人} を置く（送る時に dmSendDue がログイン用の ID に置きかえる）
+export function dmCompose(it, { id = false, avoid = new Set(), rnd = Math.random } = {}) {
+  const kind = dmKind(it);
+  const villager = validKey(it && it.villager) ? it.villager : '';
+  const withId = !!(id && villager && (kind === 'welcome' || kind === 'already'));
+  const n = dmName(it), w = ((/「([^」]{1,20})」/.exec(String((it && it.text) || '')) || [])[1]) || '住みたい';
+  const bodies = DM_BODIES[kind] || [String((it && it.text) || '').replace(URL_RE, '').replace(/（[^）]*リンク[^）]*）/g, '').replace(/\{\w+\}/g, '').trim()];
+  const tails = kind === 'welcome' || kind === 'already' ? DM_TAILS_JOIN : DM_TAILS_ASK;
+  const guides = withId ? DM_ID_GUIDES : [''];
+  const total = DM_HEADS.length * bodies.length * tails.length * guides.length;
+  let step = 7; while (gcd(step, total) !== 1) step++;
+  const start = Math.min(total - 1, Math.floor(rnd() * total));
+  let pick = start;
+  for (let i = 0; i < total; i++) { const j = (start + i * step) % total; if (!avoid.has((kind || 'x') + ':' + j)) { pick = j; break; } }
+  let r = pick;
+  const hi = r % DM_HEADS.length; r = Math.floor(r / DM_HEADS.length);
+  const bi = r % bodies.length; r = Math.floor(r / bodies.length);
+  const ti = r % tails.length; r = Math.floor(r / tails.length);
+  const gi = r % guides.length;
+  const body = bodies[bi].split('{n}').join(n ? n + 'さん、' : '').split('{w}').join(w);
+  let text = DM_HEADS[hi] + body + guides[gi] + tails[ti];
+  if (withId) text += '\n\n{id:' + villager + '}';
+  return { text, key: (kind || 'x') + ':' + pick };
 }
 export const dmDelayMs = (rnd = Math.random) => Math.round((DM_DELAY_MIN + rnd() * (DM_DELAY_MAX - DM_DELAY_MIN)) * 60e3);
 async function dmOutPut(env, to, text, nowMs) {
@@ -450,40 +567,109 @@ async function dmOutPut(env, to, text, nowMs) {
   await db.prepare('INSERT INTO dm_out (igsid, text, due, exp, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(igsid) DO UPDATE SET text = excluded.text, exp = excluded.exp, at = excluded.at')
     .bind(String(to.igsid), String(text), nowMs + dmDelayMs(dmRnd(env)), exp, nowMs).run();
 }
+// 送る直前に {id:村人} をログイン用の ID に置きかえる（作れない時は ID の行を消す）
+async function dmFillId(env, text, nowMs) {
+  const m = /\{id:([A-Za-z0-9_-]{1,40})\}/.exec(text);
+  if (!m) return text;
+  let id = '';
+  try { id = await issueLoginId(env, m[1], nowMs); } catch (e) { console.log('DM：ログイン用の ID を作れませんでした'); }
+  return id ? text.replace(m[0], id) : text.replace(m[0], '').trimEnd();
+}
 // cron から：時刻の来た返事を送る。送った数を返す
 export async function dmSendDue(env, nowMs = Date.now()) {
   const db = env.PLAY_DB;
   if (!db || !env.IG_TOKEN) return 0;
   await dmTables(db);
-  const h = Math.floor(nowMs / 3600e3);
+  const L = dmLimits(env), h = Math.floor(nowMs / 3600e3);
   const r0 = await db.prepare('SELECT n FROM dm_rate WHERE h = ?1').bind(h).first();
-  const room = Math.min(DM_SEND_MAX, DM_PER_HOUR - ((r0 && Number(r0.n)) || 0));
-  const rows = (await db.prepare('SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= ?1 ORDER BY due LIMIT ?2').bind(nowMs, Math.max(room, 0) + DM_SEND_MAX).all()).results || [];
-  let sent = 0, tried = 0, late = 0, waited = 0;
+  const d0 = await db.prepare('SELECT SUM(n) AS n FROM dm_rate WHERE h > ?1').bind(h - 24).first();
+  const dayLeft = L.perDay - ((d0 && Number(d0.n)) || 0);
+  const room = Math.max(0, Math.min(DM_SEND_MAX, L.perHour - ((r0 && Number(r0.n)) || 0), dayLeft));
+  const rows = (await db.prepare('SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= ?1 ORDER BY due LIMIT ?2').bind(nowMs, room + DM_SEND_MAX).all()).results || [];
+  let sent = 0, tried = 0, dropped = 0, waited = 0;
   const rnd = dmRnd(env), sleep = dmSleep(env);
   for (const r of rows) {
-    let expired = Number(r.exp) < nowMs + waited;
-    if (!expired && tried >= room) break; // この時間の分は使い切った（次の時間に回す）
-    if (!expired) {
+    // 送らずに消す：相手の DM から 24 時間を過ぎた・時刻から 3 時間たっても送れなかった・24 時間の上限に届いた・この人に 24 時間の中で送った
+    let drop = Number(r.exp) < nowMs + waited || Number(r.due) < nowMs - DM_STALE || dayLeft <= 0;
+    if (!drop) { const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind(r.igsid).first(); if (s && nowMs - Number(s.at) < DM_PERSON_GAP) drop = true; }
+    if (!drop && tried >= room) break; // この時間の分は使い切った（次の時間に回す）
+    if (!drop) {
       // 送る前のランダムな待ち（秒をばらす）。合わせて DM_WAIT_TOTAL 秒を超えるなら、この行から先は次の cron へ
       const w = Math.round(rnd() * DM_WAIT_MAX * 1000);
       if (waited + w > DM_WAIT_TOTAL * 1000) break;
       if (w > 0) await sleep(w);
       waited += w;
-      expired = Number(r.exp) < nowMs + waited;
+      if (Number(r.exp) < nowMs + waited) drop = true;
     }
     // 先に消して自分の分にする（同じ行を 2 回送らない。送る前に文が替わっていたら消えないので、次の cron で新しい文を送る）
     const d = await db.prepare('DELETE FROM dm_out WHERE igsid = ?1 AND at = ?2').bind(r.igsid, r.at).run();
     if (!d || !d.meta || d.meta.changes !== 1) continue;
-    if (expired) { late++; continue; }
+    if (drop) { dropped++; continue; }
     await db.prepare('INSERT INTO dm_rate (h, n) VALUES (?1, 1) ON CONFLICT(h) DO UPDATE SET n = n + 1').bind(h).run();
-    tried++; // 失敗も 1 通と数える（送ろうとした回数で 1 時間の上限を守る）
-    if (await sendDm(env, r.igsid, r.text)) sent++;
+    tried++; // 失敗も 1 通と数える（送ろうとした回数で上限を守る）
+    const text = await dmFillId(env, String(r.text), nowMs + waited);
+    if (await sendDm(env, r.igsid, text)) {
+      sent++;
+      await db.prepare('INSERT INTO dm_sent (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind(r.igsid, nowMs + waited).run();
+    }
   }
-  if (late) console.log('DM：24 時間を過ぎたので返事しません', late);
-  if (Math.floor(nowMs / 60e3) % 60 < 2) await db.prepare('DELETE FROM dm_rate WHERE h < ?1').bind(h - 48).run(); // 1 時間に 1 回、古い数を消す
+  if (dropped) console.log('DM：上限・24 時間・古くなったので送らずに消しました', dropped);
+  if (Math.floor(nowMs / 60e3) % 60 < 2) { // 1 時間に 1 回、古い数・記録を消す
+    await db.prepare('DELETE FROM dm_rate WHERE h < ?1').bind(h - 48).run();
+    await db.prepare('DELETE FROM dm_sent WHERE at < ?1').bind(nowMs - 2 * DM_PERSON_GAP).run();
+    await db.prepare('DELETE FROM dm_hist WHERE at < ?1').bind(nowMs - 90 * 86400e3).run();
+  }
   if (sent) console.log('DM：順番待ちの返事を送りました', sent);
   return sent;
+}
+
+// ---------- 4.7) ログイン用の ID（DM の返事の最後の行。URL を DM に入れない代わり） ----------
+// 英小文字と数字の 10 字（0・o・1・l・i は使わない 31 種類。31^10 ≒ 8×10^14 通り）。KV（D1）には ID のハッシュだけを置く（lid:<ハッシュ> → { v: 村人, at }）。
+// 村人ごとに今の ID は 1 つ（lidv:<村人> → ハッシュ）。新しい ID を送ると前の ID は使えなくなる（その ID でログインした端末はそのまま）。
+// POST /login/id { id } → { token, villager }：ID が合えば、専用のリンクと同じ印（me:）を新しく作って返す（サイトは ?me= の時と同じく端末に覚える）。
+//   前からある専用のリンクの印（mev:）は消さない。まちがいは IP ごとに 15 分で LOGIN_TRIES 回まで（超えたら 429 wait）。全体でも 1 時間に LOGIN_ALL 回まで。ID はログに出さない
+const LID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789', LID_LEN = 10;
+const LOGIN_TRIES = 5, LOGIN_WINDOW = 15 * 60e3, LOGIN_ALL = 300;
+export const LOGIN_LIMITS = { tries: LOGIN_TRIES, windowMin: LOGIN_WINDOW / 60e3, all: LOGIN_ALL, len: LID_LEN, chars: LID_CHARS };
+export const normLoginId = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\-_ー・.]/g, '');
+export const validLoginId = (s) => typeof s === 'string' && s.length === LID_LEN && [...s].every((c) => LID_CHARS.includes(c));
+export function newLoginId() {
+  let s = '';
+  while (s.length < LID_LEN) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && s.length < LID_LEN) s += LID_CHARS[b % 31]; // 248 = 31×8（かたよらないように）
+  return s;
+}
+const lidHash = (id) => sha256Hex('lid:' + id);
+export async function issueLoginId(env, villager, nowMs = Date.now()) {
+  if (!validKey(villager)) throw new Error('bad villager');
+  const kv = await kvOf(env, nowMs), id = newLoginId(), h = await lidHash(id);
+  const old = await kv.get('lidv:' + villager);
+  if (old) await kv.delete('lid:' + old);
+  await kv.put('lid:' + h, JSON.stringify({ v: villager, at: new Date(nowMs).toISOString() }));
+  await kv.put('lidv:' + villager, h);
+  return id;
+}
+export async function loginId(request, env, nowMs = Date.now()) {
+  const res = (o, status = 200) => cors(env, jsonRes(o, status));
+  if (!(env.TOWN_KV || env.PLAY_DB)) return res({ error: 'off' }, 503);
+  const kv = await kvOf(env, nowMs);
+  const ip = String(request.headers.get('CF-Connecting-IP') || 'x');
+  const fk = 'lgf:' + (await sha256Hex('ip:' + ip)).slice(0, 24), ak = 'lgf:all:' + Math.floor(nowMs / 3600e3);
+  const f = await readJ(kv, fk, null), all = Number(await kv.get(ak)) || 0;
+  const fails = f && nowMs - Number(f.at) < LOGIN_WINDOW ? Number(f.n) || 0 : 0;
+  if (fails >= LOGIN_TRIES) return res({ error: 'wait', wait: Math.max(1, Math.ceil((Number(f.at) + LOGIN_WINDOW - nowMs) / 1000)) }, 429);
+  if (all >= LOGIN_ALL) return res({ error: 'wait', wait: Math.max(1, Math.ceil((Math.floor(nowMs / 3600e3) + 1) * 3600 - nowMs / 1000)) }, 429);
+  let body = null;
+  try { body = await request.json(); } catch (e) { return res({ error: 'bad' }, 400); }
+  const id = normLoginId(body && body.id);
+  const d = validLoginId(id) ? await readJ(kv, 'lid:' + (await lidHash(id)), null) : null;
+  if (!d || !validKey(d.v)) {
+    await kv.put(fk, JSON.stringify({ n: fails + 1, at: fails ? Number(f.at) : nowMs }), { expirationTtl: LOGIN_WINDOW / 1000 });
+    await kv.put(ak, String(all + 1), { expirationTtl: 7200 });
+    return res({ error: 'nomatch', left: Math.max(0, LOGIN_TRIES - fails - 1) }, 401);
+  }
+  const tok = newMeToken();
+  await kv.put('me:' + (await sha256Hex(tok)), JSON.stringify({ v: d.v, at: new Date(nowMs).toISOString(), by: 'id' }));
+  return res({ token: tok, villager: d.v });
 }
 
 // ---------- 5) 自分の村人（DM で届く専用のリンク ?me=印）と遊びの記録 ----------
@@ -1966,6 +2152,12 @@ export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // ログイン用の ID でつなぐ（4.7)。サイトから）
+    if (url.pathname === '/login/id') {
+      if (request.method === 'OPTIONS') return cors(env, new Response(null, { status: 204 }));
+      if (request.method === 'POST') return loginId(request, env);
+      return cors(env, new Response('method not allowed', { status: 405 }));
+    }
     // 自分の村人と遊び（サイトから。印で確かめる）
     const playPath = url.pathname === '/me' || url.pathname === '/staff/put' || url.pathname === '/me/settings' || url.pathname.startsWith('/play/') || url.pathname.startsWith('/mail/') || url.pathname === '/me/decor' || url.pathname.startsWith('/visit/') || url.pathname.startsWith('/shop/') || url.pathname.startsWith('/box/');
     if (playPath && request.method === 'OPTIONS') return cors(env, new Response(null, { status: 204 }));
@@ -1997,11 +2189,12 @@ export default {
     return new Response('ok', { status: 200 });
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(poll(env).catch((e) => console.log('poll', String(e && e.message || e).slice(0, 200))));
-    // 10 分に 1 回、取りこぼした DM を拾う（4.5)）
     const min = Math.floor(Number((event && event.scheduledTime) || Date.now()) / 60e3);
-    if (min % SWEEP_EVERY_MIN === 0) ctx.waitUntil(sweepDm(env).catch((e) => console.log('DM sweep', String(e && e.message || e).slice(0, 200))));
-    // 毎回、順番待ちの返事のうち時刻の来た分を送る（4.6)）
+    // POLL_EVERY_MIN 分（既定 60 分）に 1 回だけ、フォロワー数とコメントの数を読む（2)）
+    if (min % pollEveryMin(env) === 0) ctx.waitUntil(poll(env).catch((e) => console.log('poll', String(e && e.message || e).slice(0, 200))));
+    // DM_SWEEP が "on" の時だけ、6 時間に 1 回、取りこぼした DM を拾う（4.5)。既定は拾わない）
+    if (env.DM_SWEEP === 'on' && min % SWEEP_EVERY_MIN === 0) ctx.waitUntil(sweepDm(env).catch((e) => console.log('DM sweep', String(e && e.message || e).slice(0, 200))));
+    // 毎回、順番待ちの返事のうち時刻の来た分を送る（4.6)。上限・間はそちらで守る。インスタの API を使うのは送る時だけ）
     ctx.waitUntil(dmSendDue(env).catch((e) => console.log('DM send', String(e && e.message || e).slice(0, 200))));
     // 1 日 1 回（UTC の 0 時）、D1 の古くなった遊びの記録を消す
     if (min % 1440 === 0) ctx.waitUntil(playCleanup(env).catch((e) => console.log('play cleanup', String(e && e.message || e).slice(0, 200))));

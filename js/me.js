@@ -8,7 +8,7 @@ import { makeCharacter, animate, setAccent, setArmor, chibiOf } from './characte
 import { armorLook } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { skinSrc, skinSlim } from './common.js';
-import { whoami, atName, api, forget, withDemo } from './mine.js';
+import { whoami, atName, api, forget, withDemo, loginFormHtml, bindLoginForm } from './mine.js';
 import { renderReferral } from './referral.js';
 import { ORE_MODES, validOreMode } from './play/rules.js';
 
@@ -20,12 +20,14 @@ async function run() {
   const config = W.config || (await load('config'));
   const word = config.joinWord || '住みたい';
   if (!W.villager) {
-    main.innerHTML = `<h1>自分の村人</h1><section class="card mecard"><div class="me-lead">${icon('link', { size: 28 })}<p><b>DM で「${esc(word)}」と送ると、あなた専用のリンクが届きます。</b></p></div>` +
-      `<ol class="me-steps"><li>インスタで町のアカウントに DM で「${esc(word)}」と送る</li><li>返事の DM に、あなた専用のリンクが届く</li><li>そのリンクを開くと、その端末で自分の村人として遊べる・設定できる</li></ol>` +
-      (W.error ? `<p class="err">${esc(W.error)}</p>` : '') +
-      (W.off ? '<p class="muted"><span class="demo">準備中</span> 専用のリンクの受け口を準備しています。もうしばらく待ってね。</p>' : '') +
-      `<div class="me-btns"><a class="btn" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内を開く</span></a><a class="btn sub" href="me.html?demo-me=1">見本を見る</a></div>` +
-      '<p class="muted">別のスマホで遊ぶ時は、そのスマホでもう一度 DM すると新しいリンクが届きます（前のリンクは使えなくなります）。リンクは人に教えないでね。</p></section>';
+    main.innerHTML = `<h1>自分の村人</h1><section class="card mecard"><div class="me-lead">${icon('log-in', { size: 28 })}<p><b>DM の ID でログイン</b></p></div>` +
+      loginFormHtml() +
+      `<ol class="me-steps"><li>DM で「${esc(word)}」と送る</li><li>返事の最後の行に ID が届く</li><li>ID を上に入れて遊ぶ</li></ol>` +
+      (W.error && !W.expired ? `<p class="err">${esc(W.error)}</p>` : '') +
+      (W.off ? '<p class="muted"><span class="demo">準備中</span> 受け口を準備しています。もうしばらく待ってね。</p>' : '') +
+      `<div class="me-btns"><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="me.html?demo-me=1">見本を見る</a></div>` +
+      '<p class="muted">一度入れると端末が覚えます。<br>別のスマホでも同じ ID で入れます。<br>ID は人に教えないでね。</p></section>';
+    bindLoginForm(main, config, () => location.replace('me.html'));
     return;
   }
   const v = W.villager;

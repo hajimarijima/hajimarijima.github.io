@@ -17,9 +17,10 @@ binding = "PLAY_DB"
 database_name = "town-play"
 database_id = "ここに D1 の ID"
 
-# Webhook が届かない時の代わり：2 分ごとにコメントの数を見る（IG_TOKEN・IG_USER_ID を入れた時だけ動く）
+# 15 分ごと：DM の返事の順番待ちを送る。コメントの数・フォロワー数を読むのは、その中で POLL_EVERY_MIN 分（既定 60 分）に 1 回だけ
+# （インスタに機械的な動きと見られないよう、見回りは少なく。IG_TOKEN・IG_USER_ID を入れた時だけ読む）
 [triggers]
-crons = ["*/2 * * * *"]
+crons = ["*/15 * * * *"]
 
 [vars]
 GITHUB_REPO = "hajimarijima/hajimarijima.github.io"

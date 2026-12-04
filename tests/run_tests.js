@@ -3666,11 +3666,8 @@ at('DM で入居：受け口（worker.mjs）が messages の Webhook を積む�
     assert.strictEqual(pulled[0].id, q.items[0].id);
     calls.length = 0;
     const r = await DM.done([{ ids: [pulled[0].id], text: 'ようこそ → https://hajimarijima.github.io/?v=k1' }], { env: { DM_QUEUE_URL: 'https://w.example', DM_QUEUE_TOKEN: TOKEN }, fetchFn });
-    assert.deepStrictEqual(r, { sent: 1, removed: 1 });
-    const send = calls.find((c) => /\/me\/messages$/.test(c.u));
-    assert.ok(send && /graph\.instagram\.com/.test(send.u));
-    assert.deepStrictEqual(JSON.parse(send.init.body), { recipient: { id: '5001' }, message: { text: 'ようこそ → https://hajimarijima.github.io/?v=k1' } });
-    assert.strictEqual(send.init.headers.Authorization, 'Bearer IGtest');
+    assert.deepStrictEqual(r, { sent: 0, removed: 1 }, 'PLAY_DB が無い時は返事しない（1 人 24 時間・1 日の上限を数えられないため）');
+    assert.ok(!calls.some((c) => /\/me\/messages$/.test(c.u)), 'すぐには送らない');
     assert.strictEqual([...store.keys()].filter((k) => k.startsWith('dmq:')).length, 0, '返したら消す');
     // 24 時間を過ぎた DM には返事しない（消すだけ）
     store.set('dmq:' + 'c'.repeat(32), JSON.stringify({ igsid: '5009', text: '住みたい', at: new Date(Date.now() - 25 * 3600e3).toISOString() }));
@@ -3697,9 +3694,9 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
   const me = { id: '17841', username: 'comment_de_sodatsu' };
   const conv = (user, sid, msgs) => ({ updated_time: msgs[0][1], messages: { data: msgs.map(([who, t, text], i) => ({ id: `m_${sid}_${i}`, created_time: t, from: who === 'me' ? me : { id: sid, username: user }, message: text })) } });
   const convs = [
-    conv('alice', '501', [['u', ago(20), '住みたいです！']]), // 返事なし・20 分前 → 拾う
+    conv('alice', '501', [['u', ago(100), '住みたいです！']]), // 返事なし・100 分前 → 拾う
     conv('bob', '502', [['me', ago(30), 'ようこそ'], ['u', ago(40), '住みたい']]), // 返事済み → 拾わない
-    conv('carol', '503', [['u', ago(5), '住みたい']]), // 5 分前（Webhook の返事を待つ）→ まだ拾わない
+    conv('carol', '503', [['u', ago(60), '住みたい']]), // 60 分前（Webhook の返事を待つ）→ まだ拾わない
     conv('dave', '504', [['u', ago(60 * 25), '住みたい']]), // 23 時間より前 → 拾わない
     conv('erin', '505', [['u', ago(20), 'こんにちは']]), // 入居の言葉なし → 拾わない
     conv('Frank', '506', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前。DM_RECOVER にいる時だけ拾う
@@ -3716,7 +3713,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
   assert.deepStrictEqual(r2.pick.map((x) => x.username), ['hank']); assert.strictEqual(r2.found.hank.replied, true);
   assert.strictEqual(W.sweepPick([hank], { ...opt, recover: [], words: ['住みたい', 'すみたい'] }).pick.length, 0, 'ふつうの人は返事のあとは拾わない');
   const a = r.pick.find((x) => x.username === 'alice');
-  assert.deepStrictEqual({ igsid: a.igsid, mid: a.mid, text: a.text, at: a.at }, { igsid: '501', mid: 'm_501_0', text: '住みたいです！', at: new Date(now - 20 * 60e3).toISOString() });
+  assert.deepStrictEqual({ igsid: a.igsid, mid: a.mid, text: a.text, at: a.at }, { igsid: '501', mid: 'm_501_0', text: '住みたいです！', at: new Date(now - 100 * 60e3).toISOString() });
   // sweepDm：会話を読んで handleDm と同じく積み、join を動かす。積んである DM は積み直さない
   W._resetDmConfig();
   const store = new Map();
@@ -3733,7 +3730,8 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
     return new Response('{}', { status: 404 });
   };
   try {
-    const env = { TOWN_KV: kv, IG_TOKEN: 'IGtest', GH_DISPATCH_TOKEN: 'gh', DM_SEND_ID: '17841', DM_SWEEP_SINCE: new Date(now - 120 * 60e3).toISOString(), DM_RECOVER: '@Frank' };
+    assert.strictEqual(await W.sweepDm({ TOWN_KV: kv, IG_TOKEN: 'IGtest', DM_SEND_ID: '17841' }, now), 0, '既定（DM_SWEEP なし）では拾わない');
+    const env = { TOWN_KV: kv, IG_TOKEN: 'IGtest', GH_DISPATCH_TOKEN: 'gh', DM_SEND_ID: '17841', DM_SWEEP: 'on', DM_SWEEP_SINCE: new Date(now - 120 * 60e3).toISOString(), DM_RECOVER: '@Frank' };
     assert.strictEqual(await W.sweepDm(env, now), 2);
     const items = [...store.entries()].filter(([k]) => k.startsWith('dmq:')).map(([, v]) => JSON.parse(v));
     assert.deepStrictEqual(items.map((x) => [x.igsid, x.username, x.follows]).sort(), [['501', 'alice', true], ['506', 'Frank', null]]);
@@ -3751,7 +3749,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
     assert.strictEqual(await W.sweepDm(env, now), 2, '書けるようになったら拾う');
   } finally { globalThis.fetch = realFetch; W._resetDmConfig(); }
   const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
-  assert.ok(/min % SWEEP_EVERY_MIN === 0\) ctx\.waitUntil\(sweepDm\(env\)/.test(src), 'cron で 10 分に 1 回拾う');
+  assert.ok(/env\.DM_SWEEP === 'on' && min % SWEEP_EVERY_MIN === 0\) ctx\.waitUntil\(sweepDm\(env\)/.test(src), 'DM_SWEEP が on の時だけ拾う');
 });
 at('受け口の書き込みを減らす：もらった物はその日の記録（pd）に入れる・遊びの書き込みは 1 日 800 回で止める', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
@@ -3888,7 +3886,7 @@ at('DM で入居：「住みてえ」「すみてぇ」なども入居の言葉�
   assert.strictEqual(DM.dmJoinWord('住みてえ', ['入居']), '住みたい', 'config の言葉に「住みたい」が無くても');
   // 取りこぼしを拾う（sweepPick）でも
   const now = Date.parse('2026-11-30T01:00:00Z');
-  const conv = { updated_time: new Date(now - 30 * 60e3).toISOString(), messages: { data: [{ id: 'm1', created_time: new Date(now - 30 * 60e3).toISOString(), from: { id: '601', username: 'perupe' }, message: '住みてえ' }] } };
+  const conv = { updated_time: new Date(now - 120 * 60e3).toISOString(), messages: { data: [{ id: 'm1', created_time: new Date(now - 120 * 60e3).toISOString(), from: { id: '601', username: 'perupe' }, message: '住みてえ' }] } };
   assert.deepStrictEqual(W.sweepPick([conv], { nowMs: now, own: ['17841'], words }).pick.map((x) => x.username), ['perupe']);
 });
 at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専用のリンク・フォロワー数も D1 に。KV は読むだけ）', async () => {
@@ -3898,16 +3896,19 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
   const store = new Map(); let kvLists = 0;
   const full = async () => { throw new Error('KV put() limit exceeded for the day.'); };
   const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: full, delete: full, list: async ({ prefix }) => { kvLists++; return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
-  const rows = new Map(), out = new Map(), rate = new Map();
+  const rows = new Map(), out = new Map(), rate = new Map(), XD = dmD1();
+  const viaX = (sql, a) => (/dm_sent|dm_hist|SUM\(n\)/.test(sql) ? XD.ex(sql, a) : undefined);
   const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
-    first: async () => { if (/^SELECT v, exp FROM play/.test(sql)) { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; } if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
+    first: async () => { if (viaX(sql, a) !== undefined) return viaX(sql, a); if (/^SELECT v, exp FROM play/.test(sql)) { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; } if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
     all: async () => {
+      if (viaX(sql, a) !== undefined) return viaX(sql, a);
       if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...rows.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, v: r.v, exp: r.exp })) };
       if (/FROM dm_out WHERE due/.test(sql)) return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) };
       throw new Error('知らない文 ' + sql);
     },
     run: async () => {
       if (/^CREATE TABLE/.test(sql)) return { meta: {} };
+      if (viaX(sql, a) !== undefined) return viaX(sql, a);
       if (/^INSERT INTO play/.test(sql)) { rows.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; }
       if (/^INSERT INTO dm_out/.test(sql)) { const o = out.get(a[0]); out.set(a[0], { text: a[1], due: o ? o.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
       if (/^DELETE FROM dm_out/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
@@ -3935,7 +3936,7 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
     assert.strictEqual(gh.length, 1, 'join を動かす');
     assert.ok([...rows.keys()].some((k) => k.startsWith('dmq:')));
     // 取りこぼし（DM_SWEEP_SINCE より前・DM_RECOVER の人）も拾い、rcv: も D1 に
-    const env2 = { ...env, DM_SWEEP_SINCE: new Date(now - 3600e3).toISOString(), DM_RECOVER: 'dgmryf,Perupe' };
+    const env2 = { ...env, DM_SWEEP: 'on', DM_SWEEP_SINCE: new Date(now - 3600e3).toISOString(), DM_RECOVER: 'dgmryf,Perupe' };
     assert.strictEqual(await W.sweepDm(env2, now), 1);
     assert.ok(rows.has('rcv:perupe'));
     assert.strictEqual(await W.sweepDm(env2, now), 0, '同じ人は 2 回拾わない');
@@ -3943,15 +3944,17 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
     const q = await (await W.dmQueue(new Request('https://w.example/dm/queue', { headers: { Authorization: 'Bearer ' + QT } }), env)).json();
     assert.deepStrictEqual(q.items.map((x) => x.igsid).sort(), ['7001', '7002']);
     assert.strictEqual(kvLists, 0);
-    // /dm/done：専用のリンクを D1 に作り、返事は順番待ちへ。送るのは 1 人 1 通
-    const items = q.items.map((x) => ({ ids: [x.id], text: 'ようこそ！', villager: x.igsid === '7001' ? 'reyre' : 'perupe' }));
+    // /dm/done：返事は順番待ちへ。送る時にログイン用の ID を D1 に作る。送るのは 1 人 1 通
+    const items = q.items.map((x) => ({ ids: [x.id], text: 'ようこそ！', kind: 'welcome', villager: x.igsid === '7001' ? 'reyre' : 'perupe' }));
     const d = await (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items }) }), env, now)).json();
     assert.deepStrictEqual(d, { sent: 0, removed: 2, queued: 2 });
-    assert.ok(rows.has('mev:reyre') && rows.has('mev:perupe'));
-    assert.strictEqual(await W.dmSendDue(env, now + 10 * 60e3), 2);
-    assert.strictEqual(await W.dmSendDue(env, now + 12 * 60e3), 0);
+    assert.strictEqual(await W.dmSendDue(env, now + 45 * 60e3), 2);
+    assert.strictEqual(await W.dmSendDue(env, now + 47 * 60e3), 0);
     assert.deepStrictEqual(sends.map((s) => s.recipient.id).sort(), ['7001', '7002'], '二重に送らない');
-    const tok = /me=([A-Za-z0-9]{32})/.exec(sends.find((s) => s.recipient.id === '7001').message.text)[1];
+    assert.ok(rows.has('lidv:reyre') && rows.has('lidv:perupe'));
+    const lid = sends.find((s) => s.recipient.id === '7001').message.text.split('\n').pop();
+    const lr = await W.loginId(new Request('https://w.example/login/id', { method: 'POST', body: JSON.stringify({ id: lid }) }), env, now + 50 * 60e3);
+    const tok = (await lr.json()).token;
     // 遊ぶページのログイン確認（whoIs）：D1 の印で通る
     const me = (t) => W.playApi(new Request('https://w.example/me', { headers: { Authorization: 'Bearer ' + t } }), env, now);
     assert.strictEqual((await me(tok)).status, 200);
@@ -4158,106 +4161,217 @@ t('せつめいに島の決まり（動物は柵で囲ってから・海には�
   assert.ok(!/マイクラ|マインクラフト/.test(src + fs.readFileSync(path.join(ROOT, 'js', 'animalmove.js'), 'utf8')));
 });
 
-at('DM の返事は順番待ち（D1 の dm_out）：1〜9 分あと・秒もばらす・1 時間 150 通まで・同じ人に 2 回送らない・文を少し変える', async () => {
+// D1 のまね：DM の返事（dm_out・dm_rate・dm_sent・dm_hist）と play（kvOf の dmq:・lid: など）の文だけ
+function dmD1() {
+  const out = new Map(), rate = new Map(), sent = new Map(), hist = [], play = new Map();
+  const ex = (sql, a) => {
+    if (/^CREATE TABLE IF NOT EXISTS (dm_\w+|play) /.test(sql)) return { meta: {} };
+    if (/^SELECT n FROM dm_rate WHERE h = \?1$/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null;
+    if (/^SELECT SUM\(n\) AS n FROM dm_rate WHERE h > \?1$/.test(sql)) { let n = 0, any = false; for (const [h, v] of rate) if (h > a[0]) { n += v; any = true; } return { n: any ? n : null }; }
+    if (/^SELECT at FROM dm_sent WHERE igsid = \?1$/.test(sql)) return sent.has(a[0]) ? { at: sent.get(a[0]) } : null;
+    if (/^SELECT k FROM dm_hist WHERE igsid = \?1$/.test(sql)) return { results: hist.filter((x) => x.igsid === a[0]).map((x) => ({ k: x.k })) };
+    if (/^SELECT k FROM dm_hist ORDER BY at DESC LIMIT \?1$/.test(sql)) return { results: hist.map((x, i) => ({ ...x, i })).sort((x, y) => y.at - x.at || y.i - x.i).slice(0, a[0]).map((x) => ({ k: x.k })) };
+    if (/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql)) return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) };
+    if (/^INSERT INTO dm_out/.test(sql)) { const o = out.get(a[0]); out.set(a[0], { text: a[1], due: o ? o.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
+    if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
+    if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
+    if (/^INSERT INTO dm_sent/.test(sql)) { sent.set(a[0], a[1]); return { meta: { changes: 1 } }; }
+    if (/^INSERT INTO dm_hist/.test(sql)) { hist.push({ igsid: a[0], k: a[1], at: a[2] }); return { meta: { changes: 1 } }; }
+    if (/^DELETE FROM dm_(rate|sent|hist) WHERE/.test(sql)) return { meta: { changes: 0 } };
+    if (/^SELECT v, exp FROM play WHERE k = \?1$/.test(sql)) return play.get(a[0]) || null;
+    if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...play.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, ...r })) };
+    if (/^INSERT INTO play/.test(sql)) { play.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; }
+    return undefined;
+  };
+  const chk = (sql, x) => { if (x === undefined) throw new Error('知らない文 ' + sql); return x; };
+  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; }, first: async () => chk(sql, ex(sql, a)), all: async () => chk(sql, ex(sql, a)), run: async () => chk(sql, ex(sql, a)) }; return st; } };
+  return { db, out, rate, sent, hist, play, ex };
+}
+at('DM の返事（インスタに機械的と見られないように）：10〜40 分あと・1 人 24 時間に 1 回・1 時間 4 通・1 日 30 通・超えた分は送らない・先に送らない', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
-  W._resetDmTable();
-  const store = new Map();
-  const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) }) };
-  // D1 のかんたんなまね（dm_out・dm_rate の文だけ）
-  const out = new Map(), rate = new Map(), play = new Map(); let made = 0;
-  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
-    first: async () => { if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; if (/^SELECT v, exp FROM play/.test(sql)) return play.get(a[0]) || null; throw new Error('知らない文 ' + sql); },
-    all: async () => { if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...play.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, ...r })) }; assert.ok(/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql), sql); return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) }; },
-    run: async () => {
-      if (/^CREATE TABLE IF NOT EXISTS dm_(out|rate)/.test(sql)) { made++; return { meta: {} }; }
-      if (/^CREATE TABLE IF NOT EXISTS play/.test(sql)) return { meta: {} };
-      if (/^INSERT INTO play/.test(sql)) { play.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; } // dmq: を消した印（KV には書かない）
-      assert.ok(made >= 2, '表を作ってから使う');
-      if (/^INSERT INTO dm_out/.test(sql)) { const old = out.get(a[0]); out.set(a[0], { text: a[1], due: old ? old.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
-      if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
-      if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
-      if (/^DELETE FROM dm_rate WHERE h < \?1$/.test(sql)) { for (const k of [...rate.keys()]) if (k < a[0]) rate.delete(k); return { meta: { changes: 0 } }; }
-      throw new Error('知らない文 ' + sql);
-    } }; return st; } };
-  const TOKEN = 'q'.repeat(24);
+  W._resetDmTable(); W._resetPlayTable();
+  let X = dmD1();
   let rv = 0.5;
-  const env = { IG_TOKEN: 'IGtest', TOWN_KV: kv, PLAY_DB: db, DM_QUEUE_TOKEN: TOKEN, SITE_ORIGIN: 'https://isle.example', _rnd: () => rv, _sleep: async (ms) => { sleeps.push(ms); } };
-  const sleeps = [];
-  const sends = [];
+  const sleeps = [], sends = [];
+  const TOKEN = 'q'.repeat(24);
+  const mkEnv = (extra = {}) => ({ IG_TOKEN: 'IGtest', PLAY_DB: X.db, DM_QUEUE_TOKEN: TOKEN, SITE_ORIGIN: 'https://isle.example', _rnd: () => rv, _sleep: async (ms) => { sleeps.push(ms); }, ...extra });
+  let env = mkEnv();
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => { if (/\/me\/messages$/.test(String(url))) { sends.push(JSON.parse(init.body)); return new Response('{"message_id":"m"}', { status: 200 }); } return new Response('{}', { status: 404 }); };
-  const now = Date.parse('2026-11-30T03:10:00Z');
-  const id = (n) => String(n).padStart(32, '0').replace(/[^0-9a-f]/g, 'a');
-  const put = (n, igsid, atMs = now) => store.set('dmq:' + id(n), JSON.stringify({ igsid, text: '住みたい', at: new Date(atMs).toISOString() }));
+  const id = (n) => String(n).padStart(32, '0');
+  const put = (n, igsid, atMs) => X.play.set('dmq:' + id(n), { v: JSON.stringify({ igsid, text: '住みたい', ...(atMs === undefined ? {} : { at: new Date(atMs).toISOString() }) }), exp: null });
   const done = async (items, t) => (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ items }) }), env, t)).json();
+  const item = (n, extra = {}) => ({ ids: [id(n)], text: 'はなさん、はじまり島へようこそ！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {me}', kind: 'welcome', name: 'はな', villager: 'k1', ...extra });
   try {
-    // 文の変え方：頭のあいさつだけ。リンクと本文はそのまま・1 行のまま
-    const base = 'ようこそ！あなたの家はこちら → https://isle.example/?v=k1';
-    const vs = new Set(W.DM_HEADS.map((_, i) => W.dmVary(base, () => (i + 0.5) / W.DM_HEADS.length)));
-    assert.ok(vs.size >= 4, '何通りかある');
-    for (const v of vs) { assert.ok(v.endsWith(base), 'リンクと本文は同じ'); assert.ok(!v.includes('\n'), '1 行のまま'); }
-    for (const h of W.DM_HEADS) assert.ok(h.length <= 20, '頭は短く');
-    assert.ok(W.dmDelayMs(() => 0) === 60e3 && W.dmDelayMs(() => 0.999999) <= 9 * 60e3 && W.dmDelayMs(() => 0.999999) > 8.9 * 60e3, '1〜9 分');
-    // /dm/done はすぐ送らない（順番待ちに入れる）
-    put(1, '7001');
-    let r = await done([{ ids: [id(1)], text: base }], now);
+    // 上限の数（vars で下げられる。上げても 10 通・60 通まで）
+    assert.deepStrictEqual(W.DM_LIMITS, { perHour: 4, perDay: 30, hardHour: 10, hardDay: 60, sendMax: 2, waitMax: 50, waitTotal: 100, delayMin: 10, delayMax: 40, staleH: 3, personGapH: 24, recent: 30 });
+    assert.deepStrictEqual(W.dmLimits({}), { perHour: 4, perDay: 30 });
+    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '2', DM_PER_DAY: '500' }), { perHour: 2, perDay: 60 });
+    assert.deepStrictEqual(W.dmLimits({ DM_PER_HOUR: '0', DM_PER_DAY: 'x' }), { perHour: 0, perDay: 30 });
+    assert.ok(W.dmDelayMs(() => 0) === 10 * 60e3 && W.dmDelayMs(() => 0.999999) <= 40 * 60e3 && W.dmDelayMs(() => 0.999999) > 39.9 * 60e3, '10〜40 分');
+    // 見回りの間隔：既定 60 分・30 分より短くしない。町のユーザー名は vars で変えられる
+    assert.strictEqual(W.pollEveryMin({}), 60); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '5' }), 30); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '120' }), 120);
+    assert.strictEqual(W.ownUsername({}), 'comment_de_sodatsu'); assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }), 'new_isle');
+
+    // /dm/done はすぐ送らない。文は受け口が作り直す（URL なし）。最後の行は ID（送る時に作る）
+    const now = Date.parse('2026-12-01T03:10:00Z');
+    put(1, '7001', now - 60e3);
+    let r = await done([item(1)], now);
     assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 1 });
     assert.strictEqual(sends.length, 0, 'すぐは送らない');
-    const due = out.get('7001').due;
-    assert.ok(due >= now + 60e3 && due <= now + 9 * 60e3);
-    // 送る前に同じ人の返事が来た：1 行のまま文だけ新しく（時刻は早い方）
-    put(2, '7001'); rv = 0.99;
-    r = await done([{ ids: [id(2)], text: base.replace('k1', 'k2') }], now + 30e3);
-    assert.strictEqual(r.queued, 1);
-    assert.strictEqual(out.size, 1); assert.strictEqual(out.get('7001').due, due);
-    assert.ok(out.get('7001').text.endsWith('?v=k2'));
+    const q = X.out.get('7001');
+    assert.ok(q.due >= now + 10 * 60e3 && q.due <= now + 40 * 60e3, '10〜40 分あと');
+    assert.ok(!/https?:|me=|\{me\}/.test(q.text), 'URL を入れない'); assert.ok(/\n\n\{id:k1\}$/.test(q.text), '空行のあと最後の行に ID');
+    assert.strictEqual(X.hist.length, 1);
     // 時刻の前は送らない・来たら送る・2 回目の cron では送らない
-    assert.strictEqual(await W.dmSendDue(env, due - 1000), 0);
-    assert.strictEqual(await W.dmSendDue(env, due + 1000), 1);
-    assert.strictEqual(sends.length, 1); assert.strictEqual(sends[0].recipient.id, '7001'); assert.ok(sends[0].message.text.endsWith('?v=k2'));
-    assert.strictEqual(await W.dmSendDue(env, due + 130e3), 0, '同じ人に 2 回送らない');
-    assert.strictEqual(sends.length, 1);
-    assert.strictEqual(sleeps.length, 1); assert.ok(sleeps[0] > 0 && sleeps[0] <= 50e3, '送る前に 0〜50 秒待つ');
-    // 秒もばらす：1 通ごとに 0〜50 秒待つ。1 回の cron の待ちは合わせて 100 秒まで、残りは次の cron へ
-    assert.deepStrictEqual(W.DM_LIMITS, { perHour: 150, sendMax: 10, waitMax: 50, waitTotal: 100 });
-    sends.length = 0; sleeps.length = 0; rate.clear();
-    const t1 = Date.parse('2026-11-30T02:00:00Z');
-    for (let i = 0; i < 8; i++) { put(300 + i, String(6000 + i), t1); await done([{ ids: [id(300 + i)], text: base }], t1); }
-    rv = 0.5; // 25 秒ずつ → 4 通で 100 秒
-    assert.strictEqual(await W.dmSendDue(env, t1 + 10 * 60e3), 4); assert.deepStrictEqual(sleeps, [25e3, 25e3, 25e3, 25e3]); assert.strictEqual(out.size, 4);
-    sleeps.length = 0; rv = 0.9; // 45 秒ずつ → 2 通で 90 秒（3 通目は 135 秒になるので次へ）
-    assert.strictEqual(await W.dmSendDue(env, t1 + 12 * 60e3), 2); assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 100e3 && sleeps.every((w) => w <= 50e3));
-    assert.strictEqual(out.size, 2);
-    // 次の cron と重なっても二重に送らない（行を消せた方だけ送る）
-    sleeps.length = 0; rv = 0.3;
-    const env2 = { ...env, _sleep: (ms) => new Promise((ok) => setTimeout(ok, ms / 1000)) };
-    const [a1, a2] = await Promise.all([W.dmSendDue(env2, t1 + 14 * 60e3), W.dmSendDue(env2, t1 + 14 * 60e3)]);
-    assert.strictEqual(a1 + a2, 2); assert.strictEqual(out.size, 0);
-    assert.strictEqual(sends.length, 8); assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 8, '重なっても 2 回送らない');
-    // 1 時間に 150 通まで。超えた分は次の時間に
-    sends.length = 0; rate.clear();
-    const t0 = Date.parse('2026-11-30T04:00:00Z');
-    for (let i = 0; i < 160; i++) { put(1000 + i, String(80000 + i), t0); rv = i / 160; await done([{ ids: [id(1000 + i)], text: base }], t0); }
-    assert.strictEqual(out.size, 160);
-    rv = 0; // 待ちなし（数の上限だけを見る）
-    let n = 0;
-    for (let m = 2; m < 60; m += 2) n += await W.dmSendDue(env, t0 + m * 60e3);
-    assert.strictEqual(n, 150, '1 時間に 150 通まで'); assert.strictEqual(sends.length, 150); assert.strictEqual(out.size, 10);
-    assert.ok((await W.dmSendDue(env, t0 + 59 * 60e3)) === 0);
-    n = await W.dmSendDue(env, t0 + 61 * 60e3);
-    assert.strictEqual(n, 10, '次の時間に回した分を送る'); assert.strictEqual(out.size, 0);
-    assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 160, 'だれにも 2 回送らない');
-    // 24 時間を過ぎた分は送らずに消す
-    sends.length = 0;
-    put(200, '9001', now - 23.99 * 3600e3);
-    await done([{ ids: [id(200)], text: base }], now);
-    assert.strictEqual(await W.dmSendDue(env, now + 20 * 60e3), 0); assert.strictEqual(sends.length, 0); assert.strictEqual(out.size, 0);
+    assert.strictEqual(await W.dmSendDue(env, q.due - 1000), 0);
+    assert.strictEqual(await W.dmSendDue(env, q.due + 1000), 1);
+    const lines = sends[0].message.text.split('\n');
+    assert.strictEqual(lines.length, 3); assert.strictEqual(lines[1], ''); assert.ok(lines[0].includes('はなさん、'));
+    const LID = lines[2];
+    assert.ok(/^[a-hjkmnp-z2-9]{10}$/.test(LID) && W.validLoginId(LID), 'ID は 0・o・1・l・i を使わない 10 字');
+    assert.ok(!/https?:/.test(sends[0].message.text));
+    assert.ok(X.sent.has('7001') && X.play.has('lidv:k1'));
+    assert.ok(sleeps.length === 1 && sleeps[0] <= 50e3, '送る前に 0〜50 秒待つ');
+    assert.strictEqual(await W.dmSendDue(env, q.due + 20 * 60e3), 0, '同じ人に 2 回送らない');
+
+    // ID でログイン：合えば専用のリンクと同じ印（me:）を返す。大文字・すき間はゆるす
+    const login = (idv, ip = '1.2.3.4', t = q.due + 60e3) => W.loginId(new Request('https://w.example/login/id', { method: 'POST', headers: { 'CF-Connecting-IP': ip, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: idv }) }), env, t);
+    let lr = await login(' ' + LID.slice(0, 5).toUpperCase() + ' ' + LID.slice(5) + ' ');
+    assert.strictEqual(lr.status, 200);
+    const lj = await lr.json();
+    assert.ok(/^[A-Za-z0-9]{32}$/.test(lj.token) && lj.villager === 'k1');
+    const sha = (s) => require('crypto').createHash('sha256').update(s).digest('hex');
+    assert.strictEqual(JSON.parse(X.play.get('me:' + sha(lj.token)).v).v, 'k1', 'サイトの /me と同じ印で通る');
+    assert.ok(lr.headers.get('Access-Control-Allow-Origin') === 'https://isle.example');
+    assert.ok(![...X.play.keys()].some((k) => k.includes(LID)) && ![...X.play.values()].some((x) => String(x.v).includes(LID)), 'ID そのものは残さない（ハッシュだけ）');
+    // まちがいは 15 分で 5 回まで。超えたら合っていても待たせる（ほかの IP は通る）。15 分たてばまた入れられる
+    for (let i = 0; i < 5; i++) { lr = await login('abcdefghjk'); assert.strictEqual(lr.status, 401); assert.strictEqual((await lr.json()).left, 4 - i); }
+    lr = await login(LID); assert.strictEqual(lr.status, 429); assert.ok((await lr.json()).wait > 0);
+    assert.strictEqual((await login(LID, '5.6.7.8')).status, 200);
+    assert.strictEqual((await login(LID, '1.2.3.4', q.due + 17 * 60e3)).status, 200);
+    assert.strictEqual((await login('short', '1.2.3.4', q.due + 17 * 60e3)).status, 401, '形のちがう ID も 1 回と数える');
+    assert.deepStrictEqual(W.LOGIN_LIMITS.tries, 5);
+    // 1 人 24 時間に 1 回：2 時間後にまた「住みたい」が来ても返事しない（受付は済む）。25 時間後なら返事する（前と同じ文は使わない）
+    put(2, '7001', q.due + 2 * 3600e3);
+    r = await done([item(2)], q.due + 2 * 3600e3 + 60e3);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 }); assert.ok(!X.out.has('7001'));
+    put(3, '7001', q.due + 25 * 3600e3);
+    r = await done([item(3)], q.due + 25 * 3600e3 + 60e3);
+    assert.strictEqual(r.queued, 1);
+    const ks = X.hist.filter((x) => x.igsid === '7001').map((x) => x.k);
+    assert.strictEqual(new Set(ks).size, ks.length, '同じ人に同じ文は送らない');
+    // 先に送らない：相手の DM の時刻がない物・積んでいない DM には返事しない。送り先はみな DM をくれた人
+    put(4, '7100'); r = await done([item(4, { villager: 'k9' })], now);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 });
+    r = await done([item(999)], now); assert.deepStrictEqual(r, { sent: 0, removed: 0, queued: 0 });
     // text が null（プロフィールの書き直しなど）は順番待ちにも入れない
-    put(201, '9002'); r = await done([{ ids: [id(201)], text: null }], now);
-    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 }); assert.strictEqual(out.size, 0);
-    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
-    assert.ok(/ctx\.waitUntil\(dmSendDue\(env\)/.test(src), 'cron（2 分ごと）で送る');
-  } finally { globalThis.fetch = realFetch; W._resetDmTable(); }
+    put(5, '7200', now); r = await done([{ ids: [id(5)], text: null }], now);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 });
+    // 24 時間を過ぎた DM には返事しない
+    put(6, '7300', now - 24.5 * 3600e3); r = await done([item(6)], now);
+    assert.strictEqual(r.queued, 0);
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8').replace(/\/\/.*$/gm, '');
+    assert.strictEqual((src.match(/\bsendDm\(/g) || []).length, 2, 'Send API を呼ぶのは cron の dmSendDue だけ（/dm/done・Webhook からは送らない）');
+
+    // 1 時間 4 通・1 回の cron で 2 通・時刻から 3 時間たったら送らずに消す
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv(); sends.length = 0;
+    const t0 = Date.parse('2026-12-02T00:00:00Z');
+    for (let i = 0; i < 40; i++) { put(100 + i, String(8000 + i), t0); rv = i / 40; await done([item(100 + i, { villager: 'v' + i })], t0); }
+    assert.strictEqual(X.out.size, 40);
+    rv = 0;
+    const perHour = new Map();
+    for (let m = 15; m <= 24 * 60; m += 15) { const n = await W.dmSendDue(env, t0 + m * 60e3); perHour.set(Math.floor((t0 + m * 60e3) / 3600e3), (perHour.get(Math.floor((t0 + m * 60e3) / 3600e3)) || 0) + n); }
+    assert.ok([...perHour.values()].every((n) => n <= 4), '1 時間に 4 通まで');
+    assert.ok(sends.length <= 30 && sends.length >= 12, '送った数 ' + sends.length);
+    assert.strictEqual(X.out.size, 0, '送れなかった分は送らずに消す（あとからまとめて送らない）');
+    assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, sends.length, 'だれにも 2 回送らない');
+    // 24 時間に DM_PER_DAY 通まで（ここでは 12 通。1 時間の上限は 10 通にしても、1 回の cron は 2 通まで）
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '10', DM_PER_DAY: '12' }); sends.length = 0;
+    for (let i = 0; i < 40; i++) { put(200 + i, String(9000 + i), t0); rv = i / 40; await done([item(200 + i, { villager: 'w' + i })], t0); }
+    rv = 0;
+    for (let m = 15; m <= 6 * 60; m += 15) await W.dmSendDue(env, t0 + m * 60e3);
+    assert.strictEqual(sends.length, 12, '1 日の上限で止まる'); assert.strictEqual(X.out.size, 0);
+    // 1 日の上限に届いたら /dm/done も順番待ちに入れない
+    put(300, '9900', t0 + 6 * 3600e3); r = await done([item(300, { villager: 'z1' })], t0 + 6 * 3600e3);
+    assert.strictEqual(r.queued, 0);
+    // 次の cron と重なっても二重に送らない（行を消せた方だけ送る）
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); sends.length = 0;
+    env = mkEnv({ _sleep: (ms) => new Promise((ok) => setTimeout(ok, ms / 1000)) });
+    for (let i = 0; i < 2; i++) { put(400 + i, String(9500 + i), t0); rv = 0; await done([item(400 + i, { villager: 'y' + i })], t0); }
+    rv = 0.3;
+    const [a1, a2] = await Promise.all([W.dmSendDue(env, t0 + 15 * 60e3), W.dmSendDue(env, t0 + 15 * 60e3)]);
+    assert.strictEqual(a1 + a2, 2); assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 2);
+    // PLAY_DB が無い時は返事しない（上限を数えられないので）
+  } finally { globalThis.fetch = realFetch; W._resetDmTable(); W._resetPlayTable(); }
+});
+at('DM の返事の文：どの種類も 100 通り以上・同じ人と直近の文を避ける・URL を入れない・ID は最後の行だけ', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  for (const kind of ['welcome', 'already', 'notFollowing', 'retry']) {
+    const total = W.dmVariants(kind);
+    assert.ok(total >= 100, kind + ' ' + total);
+    const avoid = new Set(), texts = new Set();
+    for (let i = 0; i < total; i++) {
+      const c = W.dmCompose({ kind, name: 'はな', text: 'フォローしてから「住みたい」と送ってね', villager: 'k1' }, { id: false, avoid, rnd: () => 0.37 });
+      assert.ok(!avoid.has(c.key), '使った組み合わせは使わない'); avoid.add(c.key); texts.add(c.text);
+      assert.ok(!/https?:|www\.|\{|\}|undefined|null/.test(c.text), c.text);
+      assert.ok(!c.text.includes('\n'), '1 通は 1 段落');
+      assert.ok(!/！！|。。|、、|！。|。！/.test(c.text), '句読点が重ならない ' + c.text);
+      if (kind === 'welcome' || kind === 'already') assert.ok(c.text.includes('はなさん、') && c.text.includes('プロフィールのリンク'), c.text);
+      else assert.ok(c.text.includes('「住みたい」'), c.text);
+    }
+    assert.strictEqual(texts.size, total, kind + '：言い回しがみなちがう');
+  }
+  // ID 付き：文、空行、ID の 3 行。ID の案内が入る
+  const c = W.dmCompose({ kind: 'already', name: 'たろう', villager: 'k2' }, { id: true, rnd: () => 0.5 });
+  const [l1, l2, l3] = c.text.split('\n');
+  assert.ok(/ID/.test(l1) && l2 === '' && l3 === '{id:k2}');
+  assert.ok(W.dmVariants('welcome', true) >= 300);
+  // 直近と同じ組み合わせは避ける
+  const a = W.dmCompose({ kind: 'welcome', villager: 'k3' }, { rnd: () => 0.2 }), b = W.dmCompose({ kind: 'welcome', villager: 'k3' }, { rnd: () => 0.2, avoid: new Set([a.key]) });
+  assert.notStrictEqual(a.key, b.key);
+  // 古い tools/dm.js（kind・name を送らない）でも、文から種類と名前を読み、URL は消す
+  const old = W.dmCompose({ text: 'じろうさんは、もうはじまり島に住んでいます！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {me}', villager: 'k4' }, { rnd: () => 0.1 });
+  assert.ok(old.key.startsWith('already:') && old.text.includes('じろうさん、') && !/\{|http/.test(old.text));
+  const odd = W.dmCompose({ text: 'ようこそ → https://isle.example/?v=k1' }, { rnd: () => 0.1 });
+  assert.ok(!/http/.test(odd.text) && odd.text.includes('ようこそ'));
+  // サイト（js/mine.js）と受け口で ID の決まりが同じ
+  const ms = fs.readFileSync(path.join(ROOT, 'js', 'mine.js'), 'utf8'), ws = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+  assert.strictEqual(/LOGIN_ID_CHARS = '([^']+)'/.exec(ms)[1], W.LOGIN_LIMITS.chars);
+  assert.strictEqual(/const normLoginId = (.+);/.exec(ms)[1], /const normLoginId = (.+);/.exec(ws)[1]);
+  assert.ok(!/[01ilo]/.test(W.LOGIN_LIMITS.chars) && W.LOGIN_LIMITS.chars.length === 31 && W.LOGIN_LIMITS.len === 10);
+  const ids = new Set(); for (let i = 0; i < 300; i++) { const x = W.newLoginId(); assert.ok(W.validLoginId(x)); ids.add(x); }
+  assert.strictEqual(ids.size, 300);
+  assert.strictEqual(W.normLoginId(' ABCD-2345 ef '), 'abcd2345ef');
+  // サイト：ID でログインの欄（login.html）。メニューの「自分の村人」・遊ぶ・村人のページから行ける。前の専用のリンク（?me=）も残す
+  const lh = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), lj = fs.readFileSync(path.join(ROOT, 'js', 'login.js'), 'utf8');
+  assert.ok(/js\/login\.js/.test(lh) && /loginFormHtml\(\)/.test(lj) && /bindLoginForm\(/.test(lj));
+  assert.ok(/a\.setAttribute\('href', 'login\.html'\)/.test(ms), 'つながっていない時の「自分の村人」は login.html へ');
+  assert.ok(/q\.get\('me'\)/.test(ms) && /setToken\(tok\)/.test(ms), '?me= のログインもそのまま');
+  assert.ok(/href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')) && /loginFormHtml\(\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
+  assert.ok(/'\/login\/id'/.test(ws));
+  // サイトの loginWithId：形がちがうと送らない・429 は待ってね・合えば印を返す（ここでは送るところだけ見る）
+  const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
+  assert.ok(/\.loginform \.lf-go \{[^}]*white-space: nowrap/.test(css) && /\.loginform \.lf-in \{[^}]*min-width: 0/.test(css), '入力欄とボタンは 1 行で重ならない');
+});
+at('cron：フォロワー数・コメント数の見回りは 1 時間に 1 回・取りこぼし拾いは DM_SWEEP が on の時だけ', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetDmTable(); W._resetPlayTable(); W._resetDmConfig();
+  const X = dmD1(), urls = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { const u = String(url); urls.push(u); if (/fields=followers_count/.test(u)) return new Response(JSON.stringify({ followers_count: 5, media: { data: [] } }), { status: 200 }); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify({ dm: { enabled: true } }), { status: 200 }); if (/conversations/.test(u)) return new Response('{"data":[]}', { status: 200 }); return new Response('{}', { status: 404 }); };
+  const env = { IG_TOKEN: 'IGtest', IG_USER_ID: '17841', PLAY_DB: X.db, GH_DISPATCH_TOKEN: 'gh' };
+  const run = async (iso, e = env) => { urls.length = 0; const w = []; await W.default.scheduled({ scheduledTime: Date.parse(iso) }, e, { waitUntil: (p) => w.push(p) }); await Promise.all(w); return urls.slice(); };
+  try {
+    let u = await run('2026-12-01T00:30:00Z');
+    assert.ok(!u.some((x) => /graph\./.test(x)), '30 分の時はインスタを読まない');
+    u = await run('2026-12-01T01:00:00Z');
+    assert.strictEqual(u.filter((x) => /followers_count/.test(x)).length, 1, '毎時 0 分に 1 回');
+    assert.ok(!u.some((x) => /conversations/.test(x)), '既定では取りこぼしを拾わない');
+    u = await run('2026-12-01T06:00:00Z', { ...env, DM_SWEEP: 'on' });
+    assert.ok(u.some((x) => /conversations/.test(x)), 'DM_SWEEP が on なら 6 時間に 1 回');
+    u = await run('2026-12-01T07:00:00Z', { ...env, DM_SWEEP: 'on' });
+    assert.ok(!u.some((x) => /conversations/.test(x)));
+  } finally { globalThis.fetch = realFetch; W._resetDmConfig(); W._resetDmTable(); W._resetPlayTable(); }
 });
 // ---------- 遊ぶ・自分の村人（play.html・me.html・js/play/・js/mine.js・worker.mjs の 5)・tools/play.js。docs/遊びとログインの手順.md） ----------
 at('遊ぶ：釣りの決まりが sim と同じ（大きさ・釣れる物の範囲）・合わせの判定・宝箱とおてつだいの見本', async () => {
@@ -4373,29 +4487,16 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     assert.deepStrictEqual(pj.days[today].alice.catches, [[fk, sz.min]]);
     assert.strictEqual(await PL.pull({ env: {} }), null, '受け口がなければ読まない');
     assert.deepStrictEqual(PL.clean({ days: { 'x': {} }, treasure: { '2026-01-01': { villager: '../x' } } }), { settings: {}, days: {}, chores: {}, treasure: {} });
-    // DM の返事：villager があれば専用のリンクを入れ、前の印は使えなくなる
+    // DM の返事：PLAY_DB が無い時は返事しない（1 人 24 時間・1 日の上限を数えられないため）。URL は入れず、ID は送る時に作る（返事の順番待ちのテスト）
     store.set('dmq:' + 'a'.repeat(32), JSON.stringify({ igsid: '5001', at: new Date().toISOString() }));
-    store.set('dmq:' + 'b'.repeat(32), JSON.stringify({ igsid: '5002', at: new Date().toISOString() }));
-    const done = await W.default.fetch(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items: [{ ids: ['a'.repeat(32)], text: 'ようこそ', villager: 'alice' }, { ids: ['b'.repeat(32)], text: 'ようこそ {me} だよ' }] }) }), env, {});
-    assert.strictEqual((await done.json()).sent, 2);
-    const m1 = sent[0].message.text, m2 = sent[1].message.text;
-    const mm = /https:\/\/isle\.example\/\?v=alice&me=([A-Za-z0-9]{32})/.exec(m1);
-    assert.ok(mm && m1.startsWith('ようこそ\n'), '最後の行に専用のリンク（?v= も付けて家に寄る）');
-    assert.strictEqual((await call('/me', mm[1])).j.villager, 'alice');
-    assert.strictEqual((await call('/me', t2)).status, 401, 'DM し直すと前の印は使えない');
-    assert.strictEqual(m2, 'ようこそ  だよ', '村人がない時は {me} を消すだけ（リンクは作らない）');
+    const done = await W.default.fetch(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items: [{ ids: ['a'.repeat(32)], text: 'ようこそ', villager: 'alice' }] }) }), env, {});
+    assert.deepStrictEqual(await done.json(), { sent: 0, removed: 1 });
+    assert.strictEqual(sent.length, 0, 'すぐには送らない');
+    assert.strictEqual((await call('/me', t2)).status, 200, '返事しない時は前の印もそのまま');
+    // 前からの専用のリンクの決まり（?me= のログインは残す）
     assert.strictEqual(W.meText('a {me} b', 'U'), 'a U b');
-    env.ME_LINKS = 'off';
-    store.set('dmq:' + 'c'.repeat(32), JSON.stringify({ igsid: '5003', at: new Date().toISOString() }));
-    await W.default.fetch(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items: [{ ids: ['c'.repeat(32)], text: 'ようこそ', villager: 'carol' }] }) }), env, {});
-    assert.strictEqual(sent[2].message.text, 'ようこそ', 'ME_LINKS=off ならリンクを作らない');
-    assert.ok(!store.has('mev:carol'));
-    // dm.js の文（{me} が 1 つ）：専用のリンクが作れない時は家のリンク（?v=）を 1 つ。{me} は残さない
     const H = 'https://hajimarijima.github.io/?v=carol';
     const n = (s, sub) => s.split(sub).length - 1;
-    store.set('dmq:' + 'd'.repeat(32), JSON.stringify({ igsid: '5004', at: new Date().toISOString() }));
-    await W.default.fetch(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items: [{ ids: ['d'.repeat(32)], text: 'carolさん → {me}', villager: 'carol', house: H }] }) }), env, {});
-    assert.strictEqual(sent[3].message.text, 'carolさん → ' + H, 'ME_LINKS=off なら家のリンク 1 つ');
     assert.strictEqual(W.houseLink(env, { villager: 'carol', house: 'javascript:alert(1)' }), 'https://isle.example/?v=carol', '変な house は使わない');
     delete env.ME_LINKS;
     // 専用のリンクが作れた時：リンクは 1 つ（専用のリンクだけ）
@@ -4486,7 +4587,7 @@ t('遊ぶ・自分の村人：メニュー・ページ・文字の決まり', ()
   assert.ok(/'play\.html'/.test(common) && /'me\.html'/.test(common) && /'自分の村人'/.test(common));
   assert.ok(/noindex/.test(fs.readFileSync(path.join(ROOT, 'me.html'), 'utf8')));
   const js = fs.readFileSync(path.join(ROOT, 'js', 'joinsheet.js'), 'utf8');
-  assert.ok(/あなた専用のリンク/.test(js));
+  assert.ok(/ログイン用の ID/.test(js), '住み方の案内は「DM で ID が届く」（URL は DM に入れない）');
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
   assert.ok(cfg.play && typeof cfg.play.apiUrl === 'string' && cfg.play.fishPerDay > 0);
 });

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ID でログイン | はじまり島</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));</script>
+</head>
+<body>
+<!-- DM の返事の最後の行にあるログイン用の ID を入れて、自分の村人とつなぐ（js/login.js・js/mine.js の loginWithId・worker.mjs の 4.7)） -->
+<main class="wrap loginpage" id="main"><h1>ID でログイン</h1><p class="muted">読みこんでいます…</p></main>
+<script type="module" src="js/login.js"></script>
+</body>
+</html>
