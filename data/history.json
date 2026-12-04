@@ -32,5 +32,16 @@
    "633726f856"
   ],
   "title": "first_villager"
+ },
+ {
+  "day": 0,
+  "date": "2026-12-05",
+  "time": "07:13",
+  "type": "join",
+  "text": "q00fnw、ranran_12_02 が村に住むことになった。",
+  "who": [
+   "34f67c108f",
+   "cdb613e405"
+  ]
  }
 ]
