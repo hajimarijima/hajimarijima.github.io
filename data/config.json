@@ -5,11 +5,10 @@
   "taglineNote": "町の画面の上のカードで、島の名前の下に出る橙色の短い一言。空にすると出さない",
   "episodes": [],
   "episodesNote": "町の画面の「年表」に出す、動画の話ごとのまとまり（古い順）。1 話は { \"no\": 1, \"date\": \"11/26\", \"title\": \"題\", \"icon\": \"🌱\", \"pop\": 20, \"url\": \"動画の URL（なくてよい）\", \"lines\": [\"🏠 20人が島に住んだ\", \"🗳 投票で拠点が決まった\", \"👑 はじまりの村人 @ユーザー名\"] }。lines は先頭の絵文字が印になり、@ユーザー名 は水色の丸いチップ（押すとその人の所へ）になる。pop は「● 住民 〇人」。空 [] のあいだは、歴史（history.json）を日ごとにまとめて自動で作る",
-  "account": "@comment_de_sodatsu",
+  "instagram": { "username": "minade_island", "oldUsernames": ["comment_de_sodatsu"], "noticeVersion": 1 },
+  "instagramNote": "島の Instagram アカウント。username（@ なし）はここ 1 か所だけに書く。住み方の案内・DM の案内（dm.howTo の {account}）・写真の入れ文字・投票のボタン・村人にしない町のアカウントは、みなここから読む。username が空の間は、アカウントのリンクと「アカウントが変わりました」のお知らせ（js/accountnotice.js）を出さない。oldUsernames は前のアカウント（村人にしない・票に数えない）。お知らせを文面を変えてもう一度出したい時は noticeVersion を 1 上げる",
   "photo": { "tags": ["はじまり島", "はじまり島フォト"], "featureTag": "はじまり島フォト", "url": "https://hajimarijima.github.io/" },
   "photoNote": "写真モード（js/photomode.js）で共有する時の文に入れるハッシュタグ（# は付けない）と島の URL。featureTag は保存したあとの「#〇〇 で投稿すると、島で紹介されるかも」に出すタグ。url が空なら今のページの URL",
-  "profileUrl": "https://www.instagram.com/comment_de_sodatsu/",
-  "profileUrlNote": "投票の投稿の URL（votePostUrl）が空の時、投票のボタンはここ（インスタのプロフィール）へ飛ぶ",
   "liveStatsUrl": "https://town-webhook.winterekordbox.workers.dev/stats",
   "liveStatsUrlNote": "フォロワー数を 2〜3 分ごとに新しく出すための、Cloudflare の受け口の URL の後ろに /stats を付けたもの。例 \"https://town-webhook.〇〇.workers.dev/stats\"（docs/すぐ反映する手順.md）。空のあいだは、15 分ごとの受付で書いた数（state.followers）を出す",
   "joinWord": "住みたい",
@@ -25,7 +24,7 @@
   "joinScanPostsNote": "「住みたい」と、誕生日・好きな食べ物・MBTI のコメントを読む、最近の投稿の数（新しい順）。どの投稿に書いてもらっても受け付ける。joinPostUrl の投稿はこの数に入らなくても読む。投票（A・B・C）は投票の投稿（votePostUrl）のコメントだけで数える。0 にすると最近の投稿は読まない（joinPostUrl だけ）。多くするほどインスタの API を多く使う（上限 100）",
   "joinScanDays": 60,
   "joinScanDaysNote": "最近の投稿のうち、何日前までの投稿を読むか。これより古い投稿は joinScanPosts の数に入っていても読まない。0 なら日にちで切らない",
-  "joinExclude": ["comment_de_sodatsu"],
+  "joinExclude": [],
   "dm": {
     "note": "DM で入居する。インスタの DM に words の言葉（「住みたい」など）を送ると、コメントの「住みたい」と同じように町に住み、返事の DM で家のリンク（siteUrl の ?v=<村人>）が届く。もう住んでいる人には、新しい家は作らず元の家のリンクを返す。権限（instagram_business_manage_messages）が取れるまでは enabled を false のままにする。取れたら、docs/DMで入居する手順.md の設定をして true にするだけで動く（tools/dm.js・tools/webhook/worker.mjs）",
     "enabled": true,
@@ -45,10 +44,10 @@
       "retry": "うまく受け付けられませんでした。少したってから、もう一度「{word}」と送ってね"
     },
     "messagesNote": "返事の DM の文。{name} は島での名前（名前をかくす人はあだ名）、{url} は家のリンク、{word} は送ってくれた言葉。リンクは 1 つだけ：受け口がその人専用のリンク（?v=村人&me=印。開くと家に寄ってカードが開き、自分の村人として遊べる）を入れる。作れない時は houseUrl の家のリンク（?v=）。{url} を書かなければ最後に足す",
-    "howTo": "インスタの @comment_de_sodatsu をフォローして、DM で「住みたい」と送ると、すぐ島に住めます。返事の DM で、あなたの家のリンクが届きます。道具・性別・誕生日・好きな食べ物もいっしょに書けます（例「住みたい ピッケル 女の子 12/11 りんご」）。「ひとこと よろしくね」「趣味 釣り」「色 水色」も書けます。住んだあとも「性別 女の子」「ひとこと よろしく」「誕生日 12/11」のように DM すると変えられます。",
+    "howTo": "インスタの {account} をフォローして、DM で「住みたい」と送ると、すぐ島に住めます。返事の DM で、あなたの家のリンクが届きます。道具・性別・誕生日・好きな食べ物もいっしょに書けます（例「住みたい ピッケル 女の子 12/11 りんご」）。「ひとこと よろしくね」「趣味 釣り」「色 水色」も書けます。住んだあとも「性別 女の子」「ひとこと よろしく」「誕生日 12/11」のように DM すると変えられます。",
     "howToSteps": [
-      "インスタで @comment_de_sodatsu をフォローする",
-      "@comment_de_sodatsu に DM で「住みたい」と送る（「住みたい ピッケル 12/11 りんご」のように、道具・誕生日・好きな食べ物も書ける）",
+      "インスタで {account} をフォローする",
+      "{account} に DM で「住みたい」と送る（「住みたい ピッケル 12/11 りんご」のように、道具・誕生日・好きな食べ物も書ける）",
       "少しすると返事の DM が届く。リンクを開くと、あなたの家が見られる"
     ],
     "howToNote": "サイトの「住み方」の説明に使う文。enabled が true の時だけ、町のページの「村人になるには」の後ろに howTo を出す（js/common.js の joinText）"

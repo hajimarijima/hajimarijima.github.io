@@ -25,6 +25,7 @@ import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtm
 import { goalHtml, chestHtml, projectList, projectCardHtml } from './chestview.js';
 import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコン（Lucide の形）
 import { bandHtml as versusBand } from './versus.js'; // 一週間の対決投票の赤と青の割合バー
+import { igProfileUrl } from './igaccount.js'; // 島のインスタのアカウント（config.instagram.username）
 // 動画の書き出し（?video=1）で開いた時
 let IS_VIDEO = false;
 // 小屋の番号札（小屋 1 号・2 号…）：ふだんは出さない（css の body:not(.showhuttag) .btag.huttag）。
@@ -3145,9 +3146,9 @@ function baseBanner(v, cfg) {
   const n = v.votes || {};
   const tally = v.options.map((o) => `<span class="bv-opt"><i class="bv-k bv-${o.key}">${esc(o.key)}</i>${esc(o.name)} <b>${n[o.key] || 0}</b>票</span>`).join('');
   // 投票の投稿の URL があれば、帯を押すとインスタの投稿（コメント欄）へ。なければ投票のページへ
-  // 投稿の URL が空なら、インスタのプロフィール（cfg.profileUrl）へ
+  // 投稿の URL が空なら、インスタのプロフィール（config.instagram.username。js/igaccount.js）へ
   const IG = /^https:\/\/(www\.)?instagram\.com\//;
-  const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(cfg.profileUrl || '') ? cfg.profileUrl : '';
+  const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : igProfileUrl(cfg);
   // スマホでも 1 行に収まる長さ（拠点のほかは「「何を建てる？」投票中！ コメントに A・B・C」）
   const title = v.kind === 'base' ? '拠点の場所を投票中！ コメントに A・B・C のどれかを書いてね' : `<span class="bv-nw">「${esc(v.question || '')}」投票中！</span> <span class="bv-nw">コメントに A・B・C</span>`; // 問いが長くてせまい時は「コメントに A・B・C」ごと次の行へ（とちゅうで切らない）
   return `<a class="basevote" href="${post ? esc(post) + '" target="_blank" rel="noopener' : 'vote.html'}"><span class="bv-title">${title}</span><span class="bv-tally">${tally}</span></a>`;

@@ -5,6 +5,7 @@ import { diaryPath } from './datafiles.js';
 import { versusTitles } from './versus.js';
 import { icon } from './icons.js'; // 上のメニューのアイコン（Lucide の形）
 import { setupMenu } from './menu.js'; // スマホの右上のメニュー
+import { fillAccount } from './igaccount.js'; // 島のインスタのアカウント名（config.instagram.username）
 export const JOB = { wood: '木を切る', stone: '岩を掘る', food: '食べ物を集める', smith: '鍛冶（道具や防具を作る）' };
 export const RES = { wood: '木材', stone: '石', food: '食べ物' };
 export const RES_COLOR = { wood: '#b07a45', stone: '#8d939b', food: '#6aa84f' };
@@ -138,7 +139,8 @@ export const joinText = (config) => `フォローして、インスタの投稿�
   (config && config.jobChange && config.jobChange.enabled === false ? '' : `作業も「作業 釣り」のようにコメントすると変えられます（1 日 ${(config && config.jobChange && config.jobChange.perDay) || 1} 回まで）。`) +
   dmJoinText(config);
 // DM で入居（config.dm.enabled の時だけ config.dm.howTo を出す。docs/DMで入居する手順.md）
-export const dmJoinText = (config) => (config && config.dm && config.dm.enabled === true && config.dm.howTo ? String(config.dm.howTo) : '');
+// 文の {account} は config.instagram.username（js/igaccount.js）。名前が空の間は出さない
+export const dmJoinText = (config) => (config && config.dm && config.dm.enabled === true && config.dm.howTo ? fillAccount(config.dm.howTo, config) : '');
 // MBTI を出すか（config.mbtiOn）。村人の MBTI の文（書いていない人は ''）。例「MBTI：INFP-T」
 export const mbtiOn = (config) => !config || config.mbtiOn !== false;
 export const mbtiText = (v, config) => (mbtiOn(config) && v && v.mbti ? `MBTI：${v.mbti}${v.mbtiAT ? '-' + v.mbtiAT : ''}` : '');

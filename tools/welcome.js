@@ -89,9 +89,11 @@ function chronoOf(v, H) {
   return ['朝型', '夜型'].includes(pc) ? pc : (hashStr('chrono:' + v.key) % 100) < (H.nightShare ?? 0.3) * 100 ? '夜型' : '朝型';
 }
 
-// 町のアカウントの持ち主（instagram.js の inbox.owner と config.joinExclude）。小文字の名前の一覧
+// 町のアカウントの持ち主（instagram.js の inbox.owner・config.joinExclude・config.instagram の username と oldUsernames）。小文字の名前の一覧
 function ownerNames(inbox, config) {
-  return [inbox && inbox.owner, ...((config && config.joinExclude) || [])].filter(Boolean).map((s) => String(s).toLowerCase());
+  const ig = (config && config.instagram) || {};
+  return [inbox && inbox.owner, ...((config && config.joinExclude) || []), ig.username, ...(ig.oldUsernames || [])]
+    .map((s) => String(s || '').trim().replace(/^@+/, '')).filter(Boolean).map((s) => s.toLowerCase());
 }
 // 持ち主を村人から外す（life も消す）。外した人数を返す
 function removeOwners(S, owners) {

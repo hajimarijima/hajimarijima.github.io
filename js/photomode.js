@@ -6,6 +6,7 @@
 //   町の本体（js/town.js）からは window.TOWN の renderer・camera・scene・labels・people・markers・setHour・lookAt だけを使う
 import * as THREE from 'three';
 import { icon } from './icons.js';
+import { igAccount } from './igaccount.js';
 import { TREE_LEN, TREE_LEAF_Y } from './blocks.js';
 
 const TIMES = [['now', '今', null], ['morning', '朝', 7], ['day', '昼', 12.5], ['evening', '夕方', 18.2], ['night', '夜', 21.5]];
@@ -715,7 +716,7 @@ function drawTags(g, fr, k, mainOnly = false) {
 // 入れ文字：右下に小さく「島の名前 @アカウント」
 function drawMark(g, W, H) {
   const cfg = T().config || {};
-  const text = `${cfg.title || 'はじまり島'} ${cfg.account || '@comment_de_sodatsu'}`.trim();
+  const text = `${cfg.title || 'はじまり島'} ${igAccount(cfg)}`.trim(); // アカウント名は config.instagram.username。空なら島の名前だけ
   const fs = Math.round(W * 0.026), pad = Math.round(W * 0.034);
   g.font = `700 ${fs}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif`;
   const tw = g.measureText(text).width, bh = fs * 1.75, bw = tw + fs * 1.3;

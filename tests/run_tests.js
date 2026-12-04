@@ -27,7 +27,9 @@ function liveCfg() {
   if (!c.votePostUrl) c.votePostUrl = 'https://www.instagram.com/p/TEST/';
   return c;
 }
-const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample_comments.json'), 'utf8'));
+// 町のインスタのアカウント名（config.instagram の 1 か所から読む。名前が空の間は前のアカウント）
+const townAcct = () => { const ig = liveCfg().instagram || {}; return ig.username || (ig.oldUsernames || [])[0] || 'town_acct'; };
+const sample =JSON.parse(fs.readFileSync(path.join(__dirname, 'sample_comments.json'), 'utf8'));
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('OK  ' + name); };
 
@@ -2845,6 +2847,44 @@ t('鍛冶：前のデータ（gear も smith もない life）も読める。装
 // ---------- 投稿の URL → 投稿の ID（Graph API はにせ物で） ----------
 const asyncTests = [];
 const at = (name, fn) => asyncTests.push([name, fn]);
+at('インスタのアカウント：config.instagram.username の 1 か所から読む・空の間はお知らせを出さない', async () => {
+  const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
+  const IGA = await import(href('js/igaccount.js'));
+  const AN = await import(href('js/accountnotice.js'));
+  const W = require('../tools/welcome');
+  const cfg = liveCfg();
+  assert.ok(cfg.instagram && typeof cfg.instagram.username === 'string', 'config.instagram.username');
+  const withName = (u, ver) => ({ ...cfg, instagram: { ...cfg.instagram, username: u, noticeVersion: ver || 1 } });
+  // 空・名前に使えない字：リンクもお知らせも出さない
+  for (const u of ['', '  ', 'a b', 'x/y']) {
+    assert.strictEqual(IGA.igUser(withName(u)), '', u); assert.strictEqual(IGA.igProfileUrl(withName(u)), '', u);
+    assert.strictEqual(AN.noticeHtml(withName(u)), '', u); assert.strictEqual(IGA.fillAccount('{account} をフォロー', withName(u)), '', u);
+  }
+  const c1 = withName('@new_acct.1');
+  assert.strictEqual(IGA.igUser(c1), 'new_acct.1');
+  assert.strictEqual(IGA.igProfileUrl(c1), 'https://www.instagram.com/new_acct.1/');
+  const h = AN.noticeHtml(c1);
+  assert.ok(h.includes('@new_acct.1') && h.includes('href="https://www.instagram.com/new_acct.1/"') && h.includes('とじる') && /不具合/.test(h));
+  // 版を上げる・名前が変わると、閉じた人にももう一度出す
+  assert.notStrictEqual(AN.noticeKey(c1), AN.noticeKey(withName('new_acct.1', 2)));
+  assert.notStrictEqual(AN.noticeKey(c1), AN.noticeKey(withName('other_acct')));
+  // DM の案内の {account}
+  const how = IGA.fillAccount(cfg.dm.howTo, c1);
+  assert.ok(how.includes('@new_acct.1') && !how.includes('{account}'));
+  // 町のアカウント（今のと前の）は村人にしない・票に数えない
+  const own = W.ownerNames(null, c1);
+  assert.ok(own.includes('new_acct.1'));
+  for (const o of cfg.instagram.oldUsernames || []) assert.ok(own.includes(o.toLowerCase()), o);
+  // 前の名前を js に直接書かない。主なページでお知らせを読みこむ（JS の名前に fullscreen を入れない）
+  for (const f of ['js/joinsheet.js', 'js/photomode.js', 'js/common.js', 'js/town.js', 'vote.html']) {
+    const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    for (const o of cfg.instagram.oldUsernames || []) assert.ok(!s.includes(o), `${f} に ${o}`);
+    assert.ok(!/profileUrl|\.account\b/.test(s), `${f} は config.instagram から読む`);
+  }
+  for (const p of ['index.html', 'play.html', 'villager.html', 'people.html', 'vote.html', 'history.html']) {
+    assert.ok(fs.readFileSync(path.join(ROOT, p), 'utf8').includes('src="js/accountnotice.js"'), p);
+  }
+});
 const IG = require('../tools/instagram');
 t('投稿の URL：形がちがっても同じ投稿とわかる・インスタ以外は弾く', () => {
   const same = ['https://www.instagram.com/p/DAbc_12-x/', 'https://instagram.com/p/DAbc_12-x', 'instagram.com/reel/DAbc_12-x/?igsh=abc123', 'https://www.instagram.com/someone/p/DAbc_12-x/?img_index=1', 'https://m.instagram.com/reels/DAbc_12-x/'];
@@ -3366,7 +3406,7 @@ t('対決投票：URL が空なら始まらない・start を過ぎたら始ま�
     c('1', 'ra', 'きのこ', '2026-12-01T00:00:00Z'), c('1', 'ra', 'たけのこ派に変えます', '2026-12-02T00:00:00Z'), // 最後の票（B）
     c('2', 'rb', 'B', '2026-12-02T00:00:00Z'), c('3', 'rc', 'A', '2026-12-02T00:00:00Z'), c('3', 'rc', 'がんばれー', '2026-12-03T00:00:00Z'), // 票のないコメントは消さない
     c('7', 'guest1', 'たけのこ', '2026-12-02T00:00:00Z'), c('8', 'guest2', 'b', '2026-12-02T00:00:00Z'), // 住人でない人
-    c('9', 'rz', 'B', '2026-12-02T00:00:00Z'), c('5', 'comment_de_sodatsu', 'A', '2026-12-02T00:00:00Z'), // 町のアカウントは数えない
+    c('9', 'rz', 'B', '2026-12-02T00:00:00Z'), c('5', townAcct(), 'A', '2026-12-02T00:00:00Z'), // 町のアカウントは数えない
     c('6', 'late', 'A', '2026-12-09T00:00:00Z'), // 締め切りのあと
   ];
   const inbox = { versusComments: { id: 'kinoko_takenoko', comments: cs } };
@@ -3691,7 +3731,7 @@ at('DM で入居：受け口（worker.mjs）が messages の Webhook を積む�
 at('DM で入居：取りこぼした DM を会話から拾う（KV に書けなかった時など。sweepPick・sweepDm）', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
   const now = Date.parse('2026-11-30T01:00:00Z'), ago = (min) => new Date(now - min * 60e3).toISOString().replace('.000Z', '+0000');
-  const me = { id: '17841', username: 'comment_de_sodatsu' };
+  const me = { id: '17841', username: townAcct() };
   const conv = (user, sid, msgs) => ({ updated_time: msgs[0][1], messages: { data: msgs.map(([who, t, text], i) => ({ id: `m_${sid}_${i}`, created_time: t, from: who === 'me' ? me : { id: sid, username: user }, message: text })) } });
   const convs = [
     conv('alice', '501', [['u', ago(100), '住みたいです！']]), // 返事なし・100 分前 → 拾う
@@ -3702,7 +3742,7 @@ at('DM で入居：取りこぼした DM を会話から拾う（KV に書けな
     conv('Frank', '506', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前。DM_RECOVER にいる時だけ拾う
     conv('gina', '507', [['u', ago(300), '住みたい']]), // DM_SWEEP_SINCE より前・DM_RECOVER にいない → 拾わない
   ];
-  const opt = { nowMs: now, own: ['17841', 'comment_de_sodatsu'], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
+  const opt = { nowMs: now, own: ['17841', townAcct()], since: now - 120 * 60e3, recover: ['frank'], words: ['住みたい'] };
   const r = W.sweepPick(convs, opt);
   assert.deepStrictEqual(r.pick.map((x) => x.username).sort(), ['Frank', 'alice']);
   assert.deepStrictEqual(r.pending.sort(), ['alice', 'carol', 'gina'], '返事のない入居の DM の送り主（DM_RECOVER の人は別に数える）');
