@@ -43,7 +43,7 @@ export function loginPromptHtml(config) {
 export function gatePage(config, page, login = loggedIn(config)) {
   if (typeof document === 'undefined') return false;
   const root = document.documentElement;
-  for (const p of pagesCfg(config).hide || []) root.classList.toggle('pg-off-' + pageName(p), !pageOpen(config, p, login));
+  for (const p of pagesCfg(config).hide || []) root.classList.toggle('pg-off-' + pageName(p), !pageOpen(config, p, login) && !invOnly(config, p, login)); // 持ち物だけ開くページ（遊ぶ）は、ログインしている端末ではリンクを出す
   if (pageOpen(config, page, login) || invOnly(config, page, login)) return false; // 持ち物だけのページは、そのページの JS が中身を出す
   for (const el of document.body.children) if (!el.matches('header.site-head, .sitemenu, script, .acctnotice')) el.hidden = true; // 引っ越しの案内（js/accountnotice.js）は上に出したまま
   const m = document.createElement('main');

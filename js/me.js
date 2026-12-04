@@ -45,7 +45,7 @@ async function run() {
     (tb ? `<div class="me-row"><span class="me-k">称号・バッジ</span>${tb}</div>` : '<div class="me-row"><span class="me-k">称号・バッジ</span><span class="muted">まだありません</span></div>') +
     `<div class="me-row"><span class="me-k">持ち物</span>${slotsHtml(L, config)}</div>` +
     (fish ? `<div class="me-row"><span class="me-k">釣り</span><span>${esc(fish.replace('いちばんの大物：', ''))}</span></div>` : '') +
-    `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a><a class="btn sub" href="./?v=${encodeURIComponent(v.key)}">${icon('house', { size: 18 })}<span>家を見る</span></a><a class="btn sub" href="villager.html?k=${encodeURIComponent(v.key)}">くわしく</a></div>` +
+    `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
     '</div></section>' +
     `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
     `<section class="card mecard"><form id="setf"><fieldset class="me-set"><legend>鉱石（石炭・鉄・金など）を掘った時</legend>` +
