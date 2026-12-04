@@ -110,5 +110,23 @@
   "display": "runmin0407",
   "via": "dm",
   "joinedAt": "07:55"
+ },
+ {
+  "key": "c7a34776d8",
+  "igId": "cb12ef88664cfea3",
+  "name": "akarui0916",
+  "userHash": "fbb2f7ab8653155d",
+  "skin": 40,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "09-16",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "akarui0916",
+  "via": "dm",
+  "joinedAt": "08:00"
  }
 ]
