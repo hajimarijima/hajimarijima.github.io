@@ -6,14 +6,16 @@
 // メニューの「自分の村人」は、つながっていれば顔と名前、つながっていなければ DM 版の住み方の案内（./?join=dm）へ。
 import { load, loadAllVillagers, meOnce, resetMe, esc, skinSrc, loadImage, drawFace } from './common.js';
 import { icon } from './icons.js';
+// 印の置き場所と「ログイン中か」の決まりは js/session.js：ID でログインした印（town.idme）はいつでも、
+// 前の専用のリンクの印（town.me）は config.login.oldLinkUntil まで。すぎたら前の印は「ログインしていない」扱い（印は残す）
+import { validToken, sessionToken, saveIdToken, saveOldToken, dropToken, forgetAll, oldLinkOk, oldUntilText } from './session.js';
+export { validToken };
 
-const ME_KEY = 'town.me';
 const qs = () => new URLSearchParams(location.search);
 export const isDemo = () => qs().get('demo-me') === '1';
-export const validToken = (t) => typeof t === 'string' && /^[A-Za-z0-9]{32}$/.test(t);
-export function getToken() { try { const t = localStorage.getItem(ME_KEY); return validToken(t) ? t : null; } catch (e) { return null; } }
-export function setToken(t) { try { localStorage.setItem(ME_KEY, t); return true; } catch (e) { return false; } }
-export function clearToken() { try { localStorage.removeItem(ME_KEY); } catch (e) { /* なくてもよい */ } }
+export const getToken = (config) => sessionToken(config);
+export const setToken = (t) => saveIdToken(t); // ID でログインした印
+export const clearToken = (t) => dropToken(t);
 export const apiBase = (config) => String((config && config.play && config.play.apiUrl) || '').trim().replace(/\/+$/, '');
 
 // 見本の村人：?k= か、レベル・称号が多い人（いなければ最初の人）
@@ -24,11 +26,11 @@ export function demoVillager(villagers, life, key) {
 
 // 受け口に送る（印は Authorization にだけ入れる。URL には入れない）
 export async function api(config, path, body) {
-  const base = apiBase(config), tok = getToken();
+  const base = apiBase(config), tok = getToken(config);
   if (!base || !tok) throw new Error('つながっていません');
   const r = await fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: 'Bearer ' + tok, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { clearToken(); throw Object.assign(new Error('このリンクはもう使えません（新しいリンクが届いた時は、そちらを開いてください）'), { code: 'expired' }); }
+  if (r.status === 401) { clearToken(tok); throw Object.assign(new Error('このリンクはもう使えません（新しいリンクが届いた時は、そちらを開いてください）'), { code: 'expired' }); }
   if (!r.ok) throw Object.assign(new Error(j.error === 'limit' ? 'きょうの回数はおしまいです' : j.error === 'busy' ? 'きょうの遊びはここまで。朝 9 時にまた遊べます' : '受け口でつまずきました（' + r.status + '）'), { code: j.error || r.status, body: j });
   return j;
 }
@@ -47,13 +49,13 @@ export function whoami() {
       const v = demoVillager(villagers.filter((x) => !x.gone), life, qs().get('demo-k') || qs().get('k')); // demo-k：?k= を別の意味で使うページ（村人のページ・町の画面）での見本の村人
       return { mode: v ? 'demo' : 'none', villager: v, config, me: null };
     }
-    const tok = getToken();
+    const tok = getToken(config);
     if (!apiBase(config)) return { mode: tok ? 'off' : 'none', off: true, villager: null, config };
     if (!tok) return { mode: 'none', villager: null, config };
     try {
       // /me は js/common.js の meOnce と共通（1 回だけ聞く）
       const m = await meOnce();
-      if (m && m.status === 401) { clearToken(); throw Object.assign(new Error('このリンクはもう使えません（新しいリンクが届いた時は、そちらを開いてください）'), { code: 'expired' }); }
+      if (m && m.status === 401) { clearToken(tok); throw Object.assign(new Error('このリンクはもう使えません（新しいリンクが届いた時は、そちらを開いてください）'), { code: 'expired' }); }
       const me = m && m.status === 200 ? m.body : await api(config, '/me');
       const v = everyone.find((x) => x.key === me.villager) || null;
       return v ? { mode: 'live', villager: v, config, me } : { mode: 'none', villager: null, config, error: '村人が見つかりません（毎日の更新のあとで開き直してください）' };
@@ -61,7 +63,7 @@ export function whoami() {
   })();
   return cur;
 }
-export function forget() { clearToken(); cur = null; resetMe(); }
+export function forget() { forgetAll(); cur = null; resetMe(); }
 
 // ---------- ログイン用の ID（DM の返事の最後の行。受け口 worker.mjs の 4.7)） ----------
 // 英小文字と数字の 10 字（0・o・1・l・i は使わない）。入れると受け口が専用のリンクと同じ印を返すので、この端末に覚える（?me= の時と同じ。毎回入れなくてよい）
@@ -81,6 +83,7 @@ export async function loginWithId(config, raw, fetchFn = (...a) => fetch(...a)) 
   if (r.status === 429) throw loginErr(`まちがいが続きました。${Math.max(1, Math.ceil((Number(j.wait) || 60) / 60))} 分待ってね`, 'wait');
   if (r.status === 401) throw loginErr('ID が合いません。DM の最後の行を見てね', 'nomatch');
   if (!r.ok || !validToken(j.token)) throw loginErr('受け口でつまずきました（' + r.status + '）', r.status);
+  // ID でログインした印は town.idme に（前のリンクの印 town.me は消さない。引っ越しの案内はもう出さない。js/session.js）
   if (!setToken(j.token)) throw loginErr('この端末では覚えられませんでした', 'store');
   cur = null; resetMe();
   return j.villager || null;
@@ -124,14 +127,23 @@ export const withDemo = (href) => (isDemo() ? href + (href.includes('?') ? '&' :
 export async function setupMine() {
   if (typeof document === 'undefined') return;
   const q = qs(), tok = q.get('me');
-  let fresh = false;
+  let fresh = false, oldEnded = false;
+  // ?idme=：ID でログインした端末の、ホーム画面のアプリの開き口（js/common.js）。覚えて URL から消す（あいさつは出さない）
+  if (q.get('idme') !== null) {
+    if (validToken(q.get('idme')) && !isDemo()) { setToken(q.get('idme')); cur = null; }
+    q.delete('idme');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
   if (tok !== null) {
     const demo = isDemo(); // 見本（?demo-me=1&me=x）は覚えずに「あなたは…」だけ出す
+    // 前の専用のリンク（?me=）の印は town.me に覚える（消さずに残す。js/session.js）。期限をすぎていたらログインにはならない
+    const config = demo ? null : await load('config').catch(() => ({}));
     if (demo) fresh = true;
-    else if (validToken(tok)) { fresh = setToken(tok); cur = null; }
+    else if (validToken(tok)) { fresh = saveOldToken(tok); cur = null; oldEnded = !oldLinkOk(config); }
     q.delete('me'); // 印は URL に残さない（履歴・共有・スクリーンショットに出さない）
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     if (demo) { /* 下で出す */ } else if (!validToken(tok)) showWelcome(null, 'このリンクは形がちがいます。DM で届いたリンクをそのまま開いてください。');
+    else if (oldEnded) { fresh = false; showWelcome(null, `このリンクでのログインは${oldUntilText(config) || '前の島'}でおしまいです。DM で届いた ID でログインしてね。`, true); }
     else if (!fresh) showWelcome(null, 'この端末では印を覚えられませんでした（プライベートブラウズでは覚えられないことがあります）。');
   }
   for (const a of document.querySelectorAll('a[href="play.html"], a[href="me.html"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
@@ -147,7 +159,7 @@ function decorateMenu(W) {
       const old = a.querySelector('svg.ic:not(.sm-go)'); if (old) old.replaceWith(faceEl(W.villager, a.closest('.sm-list') ? 24 : 18));
       if (span) { span.textContent = W.villager.display; span.title = '自分の村人：' + W.villager.display; span.classList.add('minename'); }
       a.setAttribute('aria-label', '自分の村人：' + W.villager.display);
-    } else if (!W.off || !getToken()) {
+    } else if (!W.off || !getToken(W.config)) {
       // つながっていない：ID でログインするページへ（まだ住んでいない人への DM の案内もそこにある）
       a.setAttribute('href', 'login.html');
       a.title = 'DM で届いた ID でログイン';
@@ -155,7 +167,7 @@ function decorateMenu(W) {
   }
 }
 // 「あなたは @○○ として島にいます」（リンクを開いた時だけ）
-function showWelcome(W, err) {
+function showWelcome(W, err, toLogin = false) {
   const box = document.createElement('div');
   box.className = 'minewelcome'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'mw-t');
   const v = W && W.villager;
@@ -164,7 +176,7 @@ function showWelcome(W, err) {
     (v ? `<div class="mw-face"></div><h2 id="mw-t">あなたは<br><b class="mw-name">${esc(atName(v))}</b><br>として島にいます</h2>` +
       '<p class="muted">この端末で、自分の村人として遊べます。リンクは人に教えないでね。別のスマホでは、もう一度 DM で「住みたい」と送ると新しいリンクが届きます（前のリンクは使えなくなります）。</p>' +
       `<div class="mw-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人</span></a></div>`
-      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です' : '村人とつながりませんでした。'))}</p><div class="mw-btns"><a class="btn" href="./?join=dm">DM の案内を見る</a></div>`) +
+      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です' : '村人とつながりませんでした。'))}</p><div class="mw-btns">${toLogin ? `<a class="btn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a>` : '<a class="btn" href="./?join=dm">DM の案内を見る</a>'}</div>`) +
     '</section>';
   document.body.append(box);
   if (v) box.querySelector('.mw-face').append(faceEl(v, 64));
@@ -208,7 +220,7 @@ function startPlayClock(config) {
   const send = (hide) => {
     const n = ptPlan(getSec(), getLast(), Date.now(), hide); if (!n) return;
     setSec(getSec() - n * 60); mem.last = Date.now(); put(PT_LAST, mem.last);
-    const base = apiBase(config), tok = getToken(); if (!base || !tok) { setSec(getSec() + n * 60); return; }
+    const base = apiBase(config), tok = getToken(config); if (!base || !tok) { setSec(getSec() + n * 60); return; }
     fetch(base + '/play/ping', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ min: n }), cache: 'no-store' })
       .then((r) => { if (!r.ok && r.status !== 401) throw new Error(String(r.status)); })
       .catch(() => setSec(getSec() + n * 60)); // 送れなかった分はもどす

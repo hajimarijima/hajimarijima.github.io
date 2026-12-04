@@ -2858,6 +2858,88 @@ t('鍛冶：前のデータ（gear も smith もない life）も読める。装
 // ---------- 投稿の URL → 投稿の ID（Graph API はにせ物で） ----------
 const asyncTests = [];
 const at = (name, fn) => asyncTests.push([name, fn]);
+at('インスタのアカウント：config.json の account の 1 か所から読む・引っ越しの案内は前の島でログインしていた人だけ', async () => {
+  const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
+  const IGA = await import(href('js/igaccount.js'));
+  const AN = await import(href('js/accountnotice.js'));
+  const SS = await import(href('js/session.js'));
+  const W = require('../tools/welcome');
+  const cfg = liveCfg();
+  assert.strictEqual(cfg.account, '@minade_island', 'config.account');
+  assert.ok(!('instagram' in cfg), 'アカウント名のキーは account の 1 か所だけ');
+  const withName = (u) => ({ ...cfg, account: u });
+  // 空・名前に使えない字：リンクもお知らせも出さない
+  for (const u of ['', '  ', 'a b', 'x/y']) {
+    assert.strictEqual(IGA.igUser(withName(u)), '', u); assert.strictEqual(IGA.igProfileUrl(withName(u)), '', u);
+    assert.strictEqual(AN.moveHtml(withName(u)), '', u); assert.strictEqual(IGA.fillAccount('{account} をフォロー', withName(u)), '', u);
+  }
+  const c1 = withName('@new_acct.1');
+  assert.strictEqual(IGA.igUser(c1), 'new_acct.1');
+  assert.strictEqual(IGA.igProfileUrl(c1), 'https://www.instagram.com/new_acct.1/');
+  // DM の案内の {account}
+  const how = IGA.fillAccount(cfg.dm.howTo, c1);
+  assert.ok(how.includes('@new_acct.1') && !how.includes('{account}'));
+  // ログインの印（js/session.js）：ID でログインした印（town.idme）と前のリンクの印（town.me）を見分ける
+  const A = 'A'.repeat(32), B = 'B'.repeat(32);
+  const store = (o) => (k) => (k in o ? o[k] : null);
+  const until = SS.oldUntilMs(cfg);
+  assert.strictEqual(until, Date.parse('2026-12-12T00:00:00+09:00'), '前のリンクは 12/11 23:59（日本時間）まで');
+  assert.strictEqual(SS.oldUntilText(cfg), '12月11日（金）');
+  const before = Date.parse('2026-12-11T23:59:30+09:00'), after = Date.parse('2026-12-12T00:00:00+09:00');
+  const stOld = SS.readStore(store({ 'town.me': A }), ''), stId = SS.readStore(store({ 'town.me': A, 'town.idme': B }), ''), stNone = SS.readStore(store({}), '');
+  assert.deepStrictEqual([stOld.old, stOld.id], [A, null]);
+  // 期限の前：前のリンクの印もログイン中。後：ログインしていない（印は残す）
+  assert.strictEqual(SS.sessionToken(cfg, stOld, before), A); assert.strictEqual(SS.sessionKind(cfg, stOld, before), 'old');
+  assert.strictEqual(SS.sessionToken(cfg, stOld, after), null, '12/12 0:00 から前のリンクの印ではログインしていない');
+  assert.strictEqual(SS.readStore(store({ 'town.me': A }), '').old, A, '前の印は消さない');
+  assert.strictEqual(SS.sessionToken({}, stOld, before), null, '期限が書いていなければ前の印は使わない');
+  // ID でログインした印は、前の印があってもいつでもログイン中・案内は出さない
+  assert.strictEqual(SS.sessionToken(cfg, stId, before), B); assert.strictEqual(SS.sessionToken(cfg, stId, after), B); assert.strictEqual(SS.sessionKind(cfg, stId, after), 'id');
+  assert.strictEqual(SS.sessionToken(cfg, stNone, before), null);
+  // URL の ?me= は前のリンク、?idme= は ID の印（ホーム画面のアプリ）
+  assert.strictEqual(SS.sessionToken(cfg, SS.readStore(store({}), '?me=' + A), after), null);
+  assert.strictEqual(SS.sessionToken(cfg, SS.readStore(store({}), '?me=' + A), before), A);
+  assert.strictEqual(SS.sessionKind(cfg, SS.readStore(store({}), '?idme=' + B), after), 'id');
+  // 前の版で ID ログインした端末（town.loginById）：town.me の印を town.idme に写す
+  const wrote = {}; const stMig = SS.readStore(store({ 'town.me': A, 'town.loginById': '1' }), '', (k, v) => { wrote[k] = v; });
+  assert.strictEqual(SS.sessionKind(cfg, stMig, after), 'id'); assert.deepStrictEqual(wrote, { 'town.idme': A });
+  // 引っ越しの案内：前の島の印がある・まだ新しい ID でログインしていない端末だけ・1 日 1 回（期限の後も出す）
+  const md = c1;
+  const now = Date.parse('2026-12-05T03:00:00Z');
+  assert.strictEqual(AN.moveDue(md, { ...stOld, now }), true, '前の印でログイン中・まだ出していない');
+  assert.strictEqual(AN.moveDue(md, { ...stOld, now: after }), true, '期限の後（ログインは外れた）も案内は出す');
+  assert.strictEqual(AN.moveDue(md, { ...stNone, now }), false, 'ログインしていない人には出さない');
+  assert.strictEqual(AN.moveDue(md, { ...stId, now }), false, '新しい ID でログインしたら出さない');
+  assert.strictEqual(AN.moveDue(md, { ...stMig, now }), false, '前の版で ID ログインした端末にも出さない');
+  assert.strictEqual(AN.moveDue(md, { ...stOld, seen: '2026-12-05', now }), false, '今日はもう出した');
+  assert.strictEqual(AN.moveDue(md, { ...stOld, seen: '2026-12-05', now: now + 86400e3 }), true, '次の日にまた出す');
+  assert.strictEqual(AN.moveDue(withName(''), { ...stOld, now }), false, '名前が空なら出さない');
+  const mh = AN.moveHtml(md, before);
+  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('新しい島が') && mh.includes('とじる') && mh.includes('login.html'));
+  assert.ok(mh.includes('12月11日（金）をすぎると、') && mh.includes('今のログインでは入れなくなります。'), '期限の前：いつまで使えるか');
+  const ma = AN.moveHtml(md, after);
+  assert.ok(ma.includes('12月11日（金）でおしまいです。') && !ma.includes('をすぎると'), '期限の後の文');
+  for (const h of [mh, ma]) for (const p of h.match(/<p class="an-when">.*?<\/p>/)[0].replace(/<\/?p[^>]*>/g, '').split('</span>').filter(Boolean)) assert.ok(/^<span class="an-nw">/.test(p), '期限の文はかたまりごとに折り返さない：' + p);
+  assert.ok(!/遊べなく|持ち物/.test(mh), '「遊べなくなる」は書かない（家や持ち物は引き継がない）');
+  // サイトの JS は town.me を直接読まない（js/session.js だけ）
+  for (const f of ['js/common.js', 'js/mine.js', 'js/pages.js', 'js/villager.js', 'js/accountnotice.js']) {
+    assert.ok(!/localStorage\.getItem\('town\.me'\)|get\('me'\) \|\| localStorage/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' は js/session.js から読む');
+  }
+  // 町のアカウント（今のと前の）は村人にしない・票に数えない
+  const own = W.ownerNames(null, c1);
+  assert.ok(own.includes('new_acct.1'));
+  for (const o of cfg.joinExclude || []) assert.ok(own.includes(o.toLowerCase()), o);
+  // 前の名前を js に直接書かない・アカウント名は account だけから読む
+  for (const f of ['js/joinsheet.js', 'js/photomode.js', 'js/common.js', 'js/town.js', 'vote.html', 'js/accountnotice.js']) {
+    const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    for (const o of cfg.joinExclude || []) assert.ok(!s.includes(o), `${f} に ${o}`);
+    assert.ok(!/\b(config|cfg|C)\.instagram\b/.test(s), `${f} は config.account から読む`);
+  }
+  // 引っ越しの案内は「遊ぶ」のページだけで読みこむ（全員向けのお知らせは出さない）
+  for (const p of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))) {
+    assert.strictEqual(fs.readFileSync(path.join(ROOT, p), 'utf8').includes('js/accountnotice.js'), p === 'play.html', p);
+  }
+});
 const IG = require('../tools/instagram');
 t('投稿の URL：形がちがっても同じ投稿とわかる・インスタ以外は弾く', () => {
   const same = ['https://www.instagram.com/p/DAbc_12-x/', 'https://instagram.com/p/DAbc_12-x', 'instagram.com/reel/DAbc_12-x/?igsh=abc123', 'https://www.instagram.com/someone/p/DAbc_12-x/?img_index=1', 'https://m.instagram.com/reels/DAbc_12-x/'];
@@ -4224,7 +4306,8 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.ok(W.dmDelayMs(() => 0) === 10 * 60e3 && W.dmDelayMs(() => 0.999999) <= 40 * 60e3 && W.dmDelayMs(() => 0.999999) > 39.9 * 60e3, '10〜40 分');
     // 見回りの間隔：既定 60 分・30 分より短くしない。町のユーザー名は vars で変えられる
     assert.strictEqual(W.pollEveryMin({}), 60); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '5' }), 30); assert.strictEqual(W.pollEveryMin({ POLL_EVERY_MIN: '120' }), 120);
-    assert.strictEqual(W.ownUsername({}), 'comment_de_sodatsu'); assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }), 'new_isle');
+    assert.strictEqual(W.ownUsername({}, { account: String(liveCfg().account) }), String(liveCfg().account).replace(/^@/, ''), '受け口の名前は config.json の account と同じ');
+    assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }, { account: 'x' }), 'new_isle'); assert.strictEqual(W.ownUsername({}), '');
 
     // /dm/done はすぐ送らない。文は受け口が作り直す（URL なし）。最後の行は ID（送る時に作る）
     const now = Date.parse('2026-12-01T03:10:00Z');
@@ -4360,7 +4443,7 @@ at('DM の返事の文：どの種類も 100 通り以上・同じ人と直近�
   const lh = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), lj = fs.readFileSync(path.join(ROOT, 'js', 'login.js'), 'utf8');
   assert.ok(/js\/login\.js/.test(lh) && /loginFormHtml\(\)/.test(lj) && /bindLoginForm\(/.test(lj));
   assert.ok(/a\.setAttribute\('href', 'login\.html'\)/.test(ms), 'つながっていない時の「自分の村人」は login.html へ');
-  assert.ok(/q\.get\('me'\)/.test(ms) && /setToken\(tok\)/.test(ms), '?me= のログインもそのまま');
+  assert.ok(/q\.get\('me'\)/.test(ms) && /saveOldToken\(tok\)/.test(ms) && /oldLinkOk\(config\)/.test(ms), '?me= の印は前のリンクとして覚える（期限まではログイン）');
   assert.ok(/href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')) && /loginFormHtml\(\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
   assert.ok(/'\/login\/id'/.test(ws));
   // サイトの loginWithId：形がちがうと送らない・429 は待ってね・合えば印を返す（ここでは送るところだけ見る）
@@ -4930,16 +5013,52 @@ require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村�
 require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
-t('しまっておくページ：投票・ランキング・バッジ・遊ぶはメニューに出さず「乞うご期待！」。遊ぶだけはログインした端末なら開ける', () => {
+t('しまっておくページ：投票・ランキング・バッジ・遊ぶはメニューに出さず「乞うご期待！」。遊ぶもだれも開けない（遊びの JS は読みこまない）', () => {
   const P = require('../js/pages.js'), cfg = liveCfg();
   for (const p of ['vote.html', 'rank.html', 'badges.html', 'play.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p);
   for (const p of ['index.html', 'history.html', 'people.html', 'me.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
-  assert.ok(P.pageOpen(cfg, 'play.html', true) && !P.pageOpen(cfg, 'play.html', false), '遊ぶはログインした端末だけ');
+  assert.ok(!P.pageOpen(cfg, 'play.html', true) && !P.pageOpen(cfg, 'play.html', false), '本番では遊ぶはだれも開けない（ログインしていても）');
+  assert.ok(P.pageOpen({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, 'play.html', true), 'loginOk に入れればログインした端末だけ開ける（もどす時）');
+  // 遊ぶのページ：開けない間は遊びの JS（js/play/main.js）を読みこまない
+  const ph = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8'), pg = fs.readFileSync(path.join(ROOT, 'js', 'playgate.js'), 'utf8');
+  assert.ok(!ph.includes('src="js/play/main.js"') && ph.includes('src="js/playgate.js"'), 'play.html は入り口（playgate.js）だけ読みこむ');
+  assert.ok(/if \(pageOpen\(config, 'play\.html'\)\) \{[^}]*import\('\.\/play\/main\.js'\)/.test(pg) && /nav\('play\.html'\)/.test(pg), '開いている時だけ main.js、ふさぐ時は nav で「乞うご期待！」');
+  assert.ok(/\.acctnotice/.test(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8')), 'ふさいでも引っ越しの案内はかくさない');
   for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.pageOpen(cfg, p, true), 'ログインしていても開けない ' + p);
   assert.ok(P.pageOpen({}, 'vote.html', false) && !P.pageHidden({}, 'rank.html'), '設定がなければ今までどおり全部出す');
   assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8').includes('乞うご期待！'));
   const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8');
   assert.ok(/pageHidden\(cfg, h\)/.test(cm) && /gatePage\(cfg, current\)/.test(cm), 'メニューは設定で絞り、開けないページは nav() でふさぐ');
+});
+t('村人を動かす範囲：既定は「近く」・4 段・人が少ない間は全員動く・数千人でも近くだけ動く（js/moverange.js）', () => {
+  const MR = require('../js/moverange.js');
+  assert.deepStrictEqual(MR.MOVE_RANGES.map((m) => m.label), ['近く', 'ふつう', '広く', 'ぜんぶ']);
+  assert.ok(MR.MOVE_RANGES.every((m) => m.label.length <= 3), 'ボタンの字は短く（1 行）');
+  // 端末に覚える（既定は近く・知らない値は近く）
+  const box = {}, get = (k) => (k in box ? box[k] : null), set = (k, v) => { box[k] = v; };
+  assert.strictEqual(MR.getMoveRange(get), 'near');
+  assert.strictEqual(MR.setMoveRange('wide', set), 'wide'); assert.strictEqual(box['town.moveRange'], 'wide'); assert.strictEqual(MR.getMoveRange(get), 'wide');
+  box['town.moveRange'] = 'xxx'; assert.strictEqual(MR.getMoveRange(get), 'near');
+  // 人が少ない今：どの範囲でも全員動く（見た目は変わらない）
+  for (const m of MR.MOVE_RANGES) assert.strictEqual(MR.moveRadius(m.id, 60), Infinity, m.id);
+  assert.strictEqual(MR.moveRadius('near', MR.MOVE_MIN_PEOPLE - 1), Infinity);
+  // テスト用に村人を置く（本物の data/ は使わない）：半径 300 の島に 3000 人。カメラは島の真ん中を見ている
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const crowd = Array.from({ length: 3000 }, () => { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 300; return { x: Math.cos(a) * r, z: Math.sin(a) * r }; });
+  const moving = (id, cx = 0, cz = 0) => { const R = MR.moveRadius(id, crowd.length); return crowd.filter((p) => MR.movesAt(p.x, p.z, cx, cz, R)); };
+  const n = Object.fromEntries(MR.MOVE_RANGES.map((m) => [m.id, moving(m.id).length]));
+  assert.strictEqual(n.all, 3000, 'ぜんぶ：全員');
+  assert.ok(n.near < n.normal && n.normal < n.wide && n.wide < n.all, JSON.stringify(n));
+  assert.ok(n.near > 0 && n.near < 3000 * 0.1, '近く：1 割より少ない人だけ動く ' + n.near);
+  assert.ok(moving('near').every((p) => Math.hypot(p.x, p.z) <= 60), '動くのはカメラの近くの人だけ');
+  // カメラを動かすと、動く人も入れかわる
+  const east = moving('near', 200, 0);
+  assert.ok(east.length > 0 && east.every((p) => Math.hypot(p.x - 200, p.z) <= 60));
+  // 町の画面：範囲の外の人は進めない（updatePerson も updateWork もしない）・設定のボタンは上のカード
+  const tj = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
+  assert.ok(/if \(p\.still\) \{ p\.acc = 0; continue; \}/.test(tj) && /if \(!p\.still\) updateWork\(p, time\)/.test(tj) && /moveRadius\(moveRange, people\.length, VIEW_K\)/.test(tj));
+  assert.ok(/id="setbtn"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+  assert.ok(/\.setpanel \.sp-seg button \{[^}]*white-space: nowrap/.test(fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8')), 'ボタンの字は折り返さない');
 });
 t('始め直し：町のアカウントのユーザー名は config.json の account の 1 か所だけ・大きな島（半径 180）が作れる', () => {
   const OLD = String(liveCfg().account || '').replace(/^@/, '');

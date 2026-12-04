@@ -7,6 +7,7 @@ import { fillAccount } from './account.js'; // 町のアカウントのユーザ
 import { icon } from './icons.js'; // 上のメニューのアイコン（Lucide の形）
 import { setupMenu } from './menu.js'; // スマホの右上のメニュー
 import { pageHidden, gatePage } from './pages.js'; // しまっておくページ（config.pages）
+import { readStore, sessionToken } from './session.js'; // ログインの印（ID でログインした印・期限内の前のリンクの印）
 export const JOB = { wood: '木を切る', stone: '岩を掘る', food: '食べ物を集める', smith: '鍛冶（道具や防具を作る）' };
 export const RES = { wood: '木材', stone: '石', food: '食べ物' };
 export const RES_COLOR = { wood: '#b07a45', stone: '#8d939b', food: '#6aa84f' };
@@ -26,10 +27,9 @@ let meP = null;
 export function meOnce() {
   if (meP) return meP;
   meP = (async () => {
-    let tok = null;
-    try { tok = new URLSearchParams(location.search).get('me') || localStorage.getItem('town.me'); } catch (e) { tok = null; }
-    if (!tok || !/^[A-Za-z0-9]{32}$/.test(tok)) return null;
     const cfg = await fetchData('config').catch(() => ({}));
+    const tok = sessionToken(cfg); // ID でログインした印か、期限内の前のリンクの印（js/session.js）
+    if (!tok) return null;
     const base = String((cfg && cfg.play && cfg.play.apiUrl) || '').trim().replace(/\/+$/, '');
     if (!base) return null;
     // cache: 'no-store'：Safari が前の印の答え（前の村人）を使い回さないように
@@ -39,18 +39,22 @@ export function meOnce() {
 }
 export function resetMe() { meP = null; }
 // iPhone は「ホーム画面に追加」したアプリと Safari で保存場所（localStorage）が別なので、アプリで開くと印がなくログインが外れる。
-//   印のある端末では、ホーム画面のアプリが開く URL（manifest の start_url）を「./?me=印」にする。開くと js/mine.js が印を覚えて URL から消す
+//   ログイン中の端末では、ホーム画面のアプリが開く URL（manifest の start_url）を「./?idme=印」（ID でログインした印）か
+//   「./?me=印」（期限内の前のリンクの印）にする。開くと js/mine.js が印を覚えて URL から消す
 (function homeAppKeepsLogin() {
   try {
     const link = document.querySelector('link[rel="manifest"]');
-    const tok = new URLSearchParams(location.search).get('me') || localStorage.getItem('town.me');
-    if (!link || !tok || !/^[A-Za-z0-9]{32}$/.test(tok)) return;
-    const src = new URL(link.getAttribute('href'), location.href).href;
-    fetch(src).then((r) => r.json()).then((m) => {
-      const base = new URL('./', src).href;
-      m.start_url = base + '?me=' + tok; m.scope = base; m.id = base; // id は印なしのまま（追加し直しても同じアプリ）
-      m.icons = (m.icons || []).map((i) => ({ ...i, src: new URL(i.src, src).href }));
-      link.setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m)));
+    if (!link) return;
+    fetchData('config').catch(() => ({})).then((cfg) => {
+      const st = readStore(), tok = sessionToken(cfg, st);
+      if (!tok) return;
+      const src = new URL(link.getAttribute('href'), location.href).href;
+      return fetch(src).then((r) => r.json()).then((m) => {
+        const base = new URL('./', src).href;
+        m.start_url = base + (st.id === tok ? '?idme=' : '?me=') + tok; m.scope = base; m.id = base; // id は印なしのまま（追加し直しても同じアプリ）
+        m.icons = (m.icons || []).map((i) => ({ ...i, src: new URL(i.src, src).href }));
+        link.setAttribute('href', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m)));
+      });
     }).catch(() => { /* 変えられなくても、ふだんの manifest のまま */ });
   } catch (e) { /* なくてもよい */ }
 })();

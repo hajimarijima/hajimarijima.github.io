@@ -11,6 +11,7 @@ import { heldOf } from './invslots.js';
 import { badgeCount } from './combat.js';
 import { renderReferral } from './referral.js';
 import { whoami } from './mine.js';
+import { sessionToken } from './session.js';
 import { staminaCfg, staminaAt, staminaWord, isTired } from './stamina.js';
 
 nav('people.html');
@@ -184,7 +185,7 @@ const startOpt = (config, id) => ((config.startTools && config.startTools.option
 async function lastLogin(key, config) {
   const m = await meOnce().catch(() => null);
   if (!(m && m.status === 200 && m.body && m.body.staff)) return;
-  let tok = null; try { tok = new URLSearchParams(location.search).get('me') || localStorage.getItem('town.me'); } catch (e) { tok = null; }
+  const tok = sessionToken(config); // ID でログインした印か、期限内の前のリンクの印（js/session.js）
   const base = String((config.play && config.play.apiUrl) || '').trim().replace(/\/+$/, '');
   if (!tok || !base) return;
   try {

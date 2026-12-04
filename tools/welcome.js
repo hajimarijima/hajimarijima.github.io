@@ -89,7 +89,7 @@ function chronoOf(v, H) {
   return ['朝型', '夜型'].includes(pc) ? pc : (hashStr('chrono:' + v.key) % 100) < (H.nightShare ?? 0.3) * 100 ? '夜型' : '朝型';
 }
 
-// 町のアカウントの持ち主（instagram.js の inbox.owner と config.joinExclude）。小文字の名前の一覧
+// 町のアカウントの持ち主（instagram.js の inbox.owner・config.account・config.joinExclude（前のアカウントもここ））。小文字の名前の一覧
 function ownerNames(inbox, config) {
   // config.account（町のアカウントのユーザー名。js/account.js）も持ち主に数える
   return [...new Set([inbox && inbox.owner, ...require('../js/account.js').ownerAccounts(config)].filter(Boolean).map((s) => String(s).replace(/^@+/, '').toLowerCase()))];

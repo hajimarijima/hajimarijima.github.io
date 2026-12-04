@@ -3,7 +3,7 @@
 // 一度閉じたら、このブラウザでは自分からは出さない（localStorage の town.joinSeen）。
 import { load, esc } from './common.js';
 import { icon, applyIcons } from './icons.js';
-import { accountName, profileUrlOf } from './account.js';
+import { igUser, igProfileUrl, igDmUrl } from './igaccount.js';
 
 const SEEN = 'town.joinSeen';
 const getSeen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch (e) { return false; } };
@@ -21,24 +21,28 @@ export const REF_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const dmWord = (word, ref) => (ref && REF_KEY.test(ref) ? `${word} 紹介 ${ref}` : word);
 export function joinSheetHtml(config, mode, refBy) {
   const C = config || {};
-  const acct = accountName(C); // ユーザー名は config.json の account の 1 か所だけ（js/account.js）
+  // アカウント名は config.json の account の 1 か所だけ（js/account.js・js/igaccount.js）。空の間はリンクを出さない
+  const acct = igUser(C);
   const word0 = C.joinWord || '住みたい';
   const ref = refBy && REF_KEY.test(refBy.key || '') ? refBy : null;
   const word = mode === 'dm' && ref ? dmWord(word0, ref.key) : word0;
-  const prof = profileUrlOf(C);
-  const dmUrl = `https://ig.me/m/${encodeURIComponent(acct)}`;
+  const prof = igProfileUrl(C);
+  const dmUrl = igDmUrl(C);
   const dm = mode === 'dm';
+  const follow = acct ? `インスタで <b>@${esc(acct)}</b> をフォローします。` : 'インスタで島のアカウントをフォローします（新しいアカウント名は、もうすぐお知らせします）。';
   const steps = dm
-    ? [['user-plus', `インスタで <b>@${esc(acct)}</b> をフォローします。`],
+    ? [['user-plus', follow],
       ['send', `DM で「<b>${esc(word)}</b>」<span class="nowrap">と送ります。</span>`],
       ['house', 'すぐに家が建ち、返事の DM に<b>ログイン用の ID</b>が届きます。その ID でログインして遊べます。']]
-    : [['user-plus', `インスタで <b>@${esc(acct)}</b> をフォローします。`],
+    : [['user-plus', follow],
       ['message-circle', `最新のリールに「<b>${esc(word)}</b>」とコメントします。`],
       ['clock', '15 分ほどで家が建ちます。上の欄で @ユーザー名 をさがすと、あなたの家へ行けます。']];
   const opt = ref && mode === 'dm'
     ? `「紹介 ${esc(ref.key)}」は消さずに送ってね（${esc(ref.name || ref.key)}さんの招待になります）。`
     : `道具・誕生日・好きな食べ物もいっしょに書けます（例「${esc(word0)} ピッケル 12/11 りんご」）。`;
-  const main = dm
+  const main = !acct
+    ? (dm ? '' : `<button type="button" class="js-sub" id="js-copy">${icon('copy', { size: 20 })}<span>『${esc(word)}』をコピー</span></button>`)
+    : dm
     ? `<a class="js-main" id="js-dm" href="${esc(dmUrl)}" target="_blank" rel="noopener">${icon('copy', { size: 20 })}<span>コピーして DM を開く</span></a>` +
       `<a class="js-sub" href="${esc(prof)}" target="_blank" rel="noopener">${icon('instagram', { size: 20 })}<span>インスタのアカウントを開く</span></a>`
     : `<a class="js-main" href="${esc(prof)}" target="_blank" rel="noopener">${icon('instagram', { size: 20 })}<span>インスタのアカウントを開く</span></a>` +

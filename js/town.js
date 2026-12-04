@@ -50,6 +50,7 @@ import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
 import { profileUrlOf } from './account.js'; // インスタのプロフィール（config.account の 1 か所から）
+import { getMoveRange, moveRadius, movesAt, setupMoveSettings } from './moverange.js'; // 村人を動かす範囲（設定。人が多い時だけ効く）
 import { planOn, plazaOf, hallOf, soonSites, zoneOf, homeRoads, streetOf, streetLink } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { pickSlot as tpPickSlot } from './townplan.js'; // 博物館の建設中の場所（見本の ?museum=site だけ。ふだんは state.museum.site）
 import { makeBuildSite } from './museum3d.js'; // 建設中の姿（博物館の 150 人待ち・材料を集めている建物）
@@ -2860,6 +2861,10 @@ async function main() {
   let puffT = 0;
   const tmp = new THREE.Vector3();
   let frame = 0;
+  // 村人を動かす範囲（js/moverange.js）：範囲の外の人はその場で止める（ためた時間も捨てて、近づいたら続きから）
+  let moveRange = getMoveRange(), moveR = Infinity;
+  setupMoveSettings((id) => { moveRange = id; });
+  window.TOWN.moveState = () => ({ range: moveRange, radius: moveR, moving: people.filter((p) => !p.still).length, still: people.filter((p) => p.still).length });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, clock.getDelta());
     const time = clock.elapsedTime;
@@ -2890,15 +2895,20 @@ async function main() {
     if (!wasNight) updateTalks(time);
     fx.begin();
     if ((frame & 7) === 0) pickLod();
-    // 画面の外の人は 4 コマに 1 回だけ進める（その分まとめて）
+    // 画面の外の人は 4 コマに 1 回だけ進める（その分まとめて）。動かす範囲の外の人は止める
+    if ((frame & 7) === 0) {
+      moveR = moveRadius(moveRange, people.length, VIEW_K);
+      for (const p of people) p.still = !movesAt(p.pos.x, p.pos.z, controls.target.x, controls.target.z, moveR);
+    }
     for (const p of people) {
+      if (p.still) { p.acc = 0; continue; }
       p.acc += dt;
       if (p.lod === 'off' && ((frame + p.idx) & 3) !== 0) continue;
       if (p.lod === 'far' && ((frame + p.idx) & 1) !== 0) continue; // 遠い人は 2 コマに 1 回
       updatePerson(p, p.acc, time); p.acc = 0;
       p.x = p.pos.x; p.z = p.pos.z; pgrid.set(p, p.x, p.z);
     }
-    for (const p of people) updateWork(p, time);
+    for (const p of people) if (!p.still) updateWork(p, time);
     smoothPeople(dt);
     updateChest(time);
     for (const m of markers) m.userData.flag.rotation.y = Math.sin(time * 0.8) * 0.4;
@@ -3206,7 +3216,7 @@ function baseBanner(v, cfg) {
   const n = v.votes || {};
   const tally = v.options.map((o) => `<span class="bv-opt"><i class="bv-k bv-${o.key}">${esc(o.key)}</i>${esc(o.name)} <b>${n[o.key] || 0}</b>票</span>`).join('');
   // 投票の投稿の URL があれば、帯を押すとインスタの投稿（コメント欄）へ。なければ投票のページへ
-  // 投稿の URL が空なら、インスタのプロフィール（cfg.profileUrl）へ
+  // 投稿の URL が空なら、インスタのプロフィール（config.account。js/account.js）へ
   const IG = /^https:\/\/(www\.)?instagram\.com\//;
   const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(profileUrlOf(cfg)) ? profileUrlOf(cfg) : '';
   // スマホでも 1 行に収まる長さ（拠点のほかは「「何を建てる？」投票中！ コメントに A・B・C」）

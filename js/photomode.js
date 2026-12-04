@@ -716,7 +716,7 @@ function drawTags(g, fr, k, mainOnly = false) {
 // 入れ文字：右下に小さく「島の名前 @アカウント」
 function drawMark(g, W, H) {
   const cfg = T().config || {};
-  const text = `${cfg.title || 'はじまり島'} ${accountHandle(cfg)}`.trim(); // ユーザー名は config.json の account だけ（js/account.js）
+  const text = `${cfg.title || 'はじまり島'} ${accountHandle(cfg)}`.trim(); // ユーザー名は config.json の account だけ（js/account.js）。空なら島の名前だけ
   const fs = Math.round(W * 0.026), pad = Math.round(W * 0.034);
   g.font = `700 ${fs}px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif`;
   const tw = g.measureText(text).width, bh = fs * 1.75, bw = tw + fs * 1.3;
