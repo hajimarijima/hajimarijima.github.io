@@ -74,5 +74,23 @@
   "display": "zukkini46",
   "via": "dm",
   "joinedAt": "07:38"
+ },
+ {
+  "key": "5c9f978c6b",
+  "igId": "e8914e83aa247afc",
+  "name": "kyouryu_gaogao0",
+  "userHash": "30255e569a81b843",
+  "skin": 44,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "12-18",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "kyouryu_gaogao0",
+  "via": "dm",
+  "joinedAt": "07:50"
  }
 ]
