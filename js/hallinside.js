@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeCharacter, animate, chibiOf } from './character.js';
+import { applyAct, updateFace } from './villager_acts.js';
 import { esc, skinSrc, skinSlim } from './common.js';
 import { icon } from './icons.js';
 
@@ -189,7 +190,7 @@ export function openHallInside({ name = '集会所', people = [], skinUrl = skin
     } else {
       const s = seats[k - 1]; if (!s) return;
       root.position.set(s.x, SEAT_TOP + 0.03, s.z); root.rotation.y = Math.PI; // 舞台の方
-      chars.push({ m, pose: 'sit', ph: k * 0.7 });
+      chars.push({ m, pose: 'sit', ph: k * 0.7, k });
     }
   });
 
@@ -210,12 +211,21 @@ export function openHallInside({ name = '集会所', people = [], skinUrl = skin
   };
   const ro = new ResizeObserver(size); ro.observe(view); size();
 
-  const v3 = new THREE.Vector3();
+  const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   let raf = 0, open = true, t0 = performance.now();
   const tick = () => {
     if (!open) return;
     const t = (performance.now() - t0) / 1000;
-    for (const c of chars) { if (c.pose === 'sit') { animate(c.m, 'idle', t + c.ph); sitPose(c.m); } else animate(c.m, 'talk', t); }
+    // 表情と身ぶり（js/villager_acts.js）：話す人は身ぶりと口、客席はうなずいて聞き、3 つ目の話で笑う。4 人に 1 人はお茶をすする
+    const line = Math.floor(t / 4), funny = line % LINES.length === 2 ? 1 : 0;
+    for (const c of chars) {
+      if (c.pose === 'sit') {
+        animate(c.m, 'idle', t + c.ph); sitPose(c.m);
+        if (c.k % 4 === 1) applyAct(c.m, 'tea', t + c.ph, { start: -99 });
+        else { c.m.parent.worldToLocal(v4.set(SPEAKER.x, F + SH, SPEAKER.z)); applyAct(c.m, 'chat_listen', t + c.ph, { partner: { x: v4.x, z: v4.z }, mood: funny, seed: 1, start: -99 }); }
+      } else { animate(c.m, 'talk', t); applyAct(c.m, 'chat_speak', t, { mood: line % 3 === 1 ? 2 : 0, noIcon: true, start: -99 }); }
+      updateFace(c.m, t + c.ph);
+    }
     orbit.update(); renderer.render(scene, cam);
     if (bubble) {
       bubble.textContent = LINES[Math.floor(t / 4) % LINES.length];

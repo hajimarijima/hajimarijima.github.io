@@ -5,6 +5,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { makeCharacter, animate, setTool as setTool0, setCarry as setCarry0, setAccent, setShield as setShield0, setArmor, fishCycle, chibiOf } from './character.js';
 import { armorLook, gearNames } from './smithing.js'; // 鍛冶職人が作った防具と、カードの「装備」
 import { kitLook } from './workshop.js'; // 持ち物で作った防具（かんむり・よろい・すねあて・くつ）
+import { applyAct, clearAct, updateFace, sitOn, standUp } from './villager_acts.js'; // 表情と身ぶり（立ち話・食事・鍛冶の直し・手渡し）
+import { makeStool, SEAT_TOP, STOOL_BACK } from './emote_stage.js'; // 食事の時の丸太の腰かけ
 // 姿をまだ作っていない人（遠くの人）には、道具や荷物を持たせない（作った時に、その時の物を持たせる）
 // ?chibi=1：2 頭身の見本の体型で試す（採用前。ふだんは今の体型）
 const setTool = (ch, k) => { if (ch.userData.parts) setTool0(ch, k); };
@@ -2035,7 +2037,19 @@ async function main() {
     const dx = tk.B.pos.x - tk.A.pos.x, dz = tk.B.pos.z - tk.A.pos.z, d = Math.hypot(dx, dz) || 1;
     const spotA = pushOut({ x: m.x - (dx / d) * 1.05, z: m.z - (dz / d) * 1.05 }), spotB = pushOut({ x: m.x + (dx / d) * 1.05, z: m.z + (dz / d) * 1.05 }); // 2.1 はなれる（お辞儀で頭が当たらない）
     for (const [p, s, other] of [[tk.A, spotA, tk.B], [tk.B, spotB, tk.A]]) { p.w0 = null; p.phase = 5; p.ri = 0; p.routes.talk = routeAround(p.pos, s, walls); p.talk = tk; p.other = other; }
-    tk.on = true; tk.t0 = null;
+    tk.on = true; tk.t0 = null; tk.gift = null; tk.C = null;
+    // 3 人目：近くで手の空いている人が、ときどき輪に入って聞く（2 人の間の横 1.25。3 人が向かい合う三角になる）
+    if (hash(tk.a + tk.b + ':c' + Math.floor(time / 60)) % 3 === 0) {
+      const nx = -dz / d, nz = dx / d; let best = null, bd = 9;
+      for (const q of people) {
+        if (q === tk.A || q === tk.B || q.talk || q.stay || q.wander || q.third || !free(q)) continue;
+        const dd = Math.hypot(q.pos.x - m.x, q.pos.z - m.z); if (dd < bd) { bd = dd; best = q; }
+      }
+      if (best) {
+        const sC = pushOut({ x: m.x + nx * 1.25, z: m.z + nz * 1.25 });
+        best.w0 = null; best.phase = 5; best.ri = 0; best.routes.talk = routeAround(best.pos, sC, walls); best.talk = tk; best.other = { pos: { x: m.x, z: m.z } }; best.third = true; tk.C = best;
+      }
+    }
   }
   const free = (p) => p.mode === 'day' && !p.chat && !p.hunt && (p.phase === 1 || p.phase === 3 || p.phase === 4);
   // 会話の中身：あいさつ（はじめて会った時）＋ sim.js の言葉＋ js/chat.js の続き（A と B が交互に）。同じ組・同じ時間なら同じ
@@ -2060,14 +2074,25 @@ async function main() {
     if (k >= 0 && k < c.all.length) say(c.all[k][0], c.all[k][1]);
     return k >= c.all.length;
   }
+  // 手みやげ：仕事の物（釣り → 魚、木の実・畑 → りんご、ほか → 包み）。渡す間の言葉。まだ続く間は true
+  function giftItem(p) { const j = String((life[p.v.key] || {}).job || ''); return /fish/.test(j) ? 'fish' : /berry|apple|harvest|farm|forage|tend|till|water/.test(j) ? 'apple' : 'parcel'; }
+  function giftStep(tk, time) {
+    const e = time - tk.gift.t0;
+    tk.A.bubble.hidden = tk.B.bubble.hidden = true;
+    if (e > 0.25 && e < 1.4) say(tk.A, 'これ、どうぞ');
+    else if (e > 1.9 && e < 3.2) say(tk.B, 'ありがとう！');
+    return e < 3.3;
+  }
   function updateTalks(time) {
     for (const tk of talks) {
       if (!tk.on) { if (time > tk.next && free(tk.A) && free(tk.B)) startTalk(tk, time); continue; }
       if (tk.t0 === null) { if (tk.A.phase === 6 && tk.B.phase === 6) { tk.t0 = time; tk.round = (tk.round || 0) + 1; fillConvo(tk, tk, true); } else continue; }
-      if (runConvo(tk, time)) {
-        for (const p of [tk.A, tk.B]) { p.phase = 7; p.ri = 0; p.routes.back = routeAround(p.pos, p.work, walls); p.talk = null; p.greetU = -1; }
-        tk.on = false; tk.next = time + 30 + (hash(tk.a + tk.b) % 20);
-      }
+      // 話し終わったら、2 回に 1 回ほど A が B へ手みやげを渡す（js/villager_acts.js の give / take。3.3 秒）
+      if (tk.gift) { if (giftStep(tk, time)) continue; }
+      else if (!runConvo(tk, time)) continue;
+      else if (hash(tk.a + tk.b + ':g' + tk.round) % 2 === 0) { tk.gift = { t0: time, item: giftItem(tk.A) }; for (const p of [tk.A, tk.B]) p.bubble.hidden = true; continue; }
+      for (const p of [tk.A, tk.B, tk.C]) { if (!p || p.talk !== tk) continue; p.phase = 7; p.ri = 0; p.routes.back = routeAround(p.pos, p.work, walls); p.talk = null; p.greetU = -1; p.third = false; p.bubble.hidden = true; }
+      tk.on = false; tk.gift = null; tk.C = null; tk.next = time + 30 + (hash(tk.a + tk.b) % 20);
     }
     updateChats(time);
   }
@@ -2247,7 +2272,71 @@ async function main() {
     jump: { label: 'ジャンプ', pose: 'pm_jump', phase: 'sec' },
     bow: { label: 'おじぎ', pose: 'bow', phase: 'once' },
   };
+  // ---------- 表情と身ぶり（js/villager_acts.js）：動きを決めたあとに、毎コマ重ねる ----------
+  //   立ち話：話す番は身ぶり・口が動く、聞く番はうなずく・笑い話で笑う（3 人目も聞く）。話の終わりに手みやげを渡す・受け取る
+  //   食事（「食べる」の時間）：置き場のまわりに丸太の腰かけを出して座り、お椀とさじ・パン・お茶・ジョッキ（夕方から）。隣の人と話す・乾杯
+  //   鍛冶：ときどき品（おけ）を打ち直して「なおった！」。あいさつ・写真はにっこり、寝ている人は目を閉じる。だれでもまばたき
+  const EAT_ACTS = ['eat_bowl', 'eat_bread', 'tea', 'drink'];
   function updatePerson(p, dt, time) {
+    updatePerson0(p, dt, time);
+    actStep(p, dt, time);
+  }
+  function actStep(p, dt, time) {
+    const ch = p.ch;
+    const eating = p.mode === 'day' && p.phase === 1 && p.act && p.act.action === 'eat' && !p.stroll && !p.emote && !p.photo && !p.party && !p.visit && !p.chat && !p.talk;
+    if (!eating) { p.eatSeat = null; if (p.stool) { scene.remove(p.stool); p.stool = null; } if (ch.userData.seated != null) standUp(ch); }
+    if (p.stool) p.stool.visible = p.lod === 'full' && ch.visible;
+    if (p.lod !== 'full' || !ch.userData.parts) return;
+    if (p.mode === 'sleep') { clearAct(ch); updateFace(ch, time, 'blink'); return; }
+    const tk = p.talk;
+    if (!tk) p.third = false;
+    // 手みやげ
+    if (tk && tk.gift && p.phase === 6 && (p === tk.A || p === tk.B)) {
+      const e = time - tk.gift.t0;
+      if (p === tk.A) applyAct(ch, 'give', e, { item: tk.gift.item, farewell: 1 });
+      else if (e >= 0.95) applyAct(ch, 'take', e - 0.95, { item: tk.gift.item });
+      else applyAct(ch, 'chat_listen', time, { partner: tk.A.pos, seed: 1, start: tk.gift.t0 - 1 });
+      updateFace(ch, time); return;
+    }
+    // 立ち話・おしゃべり
+    const conv = tk && p.phase === 6 && tk.t0 != null ? tk : p.chat && time >= p.chat.t0 ? p.chat : null;
+    if (conv) {
+      if (p.greetU > 0 && p.greetU < 1) { clearAct(ch); updateFace(ch, time, 'smile'); return; } // あいさつはにっこり（お辞儀・会釈・手ふりは character.js）
+      const sp = !conv.A.bubble.hidden ? conv.A : !conv.B.bubble.hidden ? conv.B : null, other = p === conv.A ? conv.B : conv.A;
+      const line = Math.floor((time - conv.t0) / 2.6), h = hash(conv.A.v.key + conv.B.v.key + ':' + line) % 7, mood = h === 0 ? 1 : h === 1 ? 2 : 0;
+      if (sp === p) applyAct(ch, 'chat_speak', time, { partner: (p.third ? p.other : other).pos, mood, noIcon: true, start: conv.t0 });
+      else applyAct(ch, 'chat_listen', time, { partner: (sp || (p.third ? p.other : other)).pos, mood: sp ? mood : 0, seed: hash(p.v.key) % 2, start: conv.t0 });
+      updateFace(ch, time); return;
+    }
+    // 腰かけて食べる
+    if (eating) {
+      if (!p.eatSeat) {
+        const list = curHour >= 16 ? EAT_ACTS : EAT_ACTS.slice(0, 3);
+        p.eatSeat = { act: list[hash(p.v.key + ':eat:' + curHour) % list.length], start: time };
+      }
+      if (!p.stool) { p.stool = makeStool(); scene.add(p.stool); }
+      turnTo(ch, Math.atan2(p.pos.x - drop.x, p.pos.z - drop.z), dt); // 置き場を背にして外向きに（脚が置き場や隣の人へ向かない）
+      let mate = null, md = 2.9;
+      for (const q of pgrid.near(p.pos.x, p.pos.z, 3)) { if (q === p || !q.eatSeat) continue; const dd = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z); if (dd < md) { md = dd; mate = q; } }
+      const lo = mate && mate.v.key < p.v.key ? mate : p;
+      const speak = !!mate && ((Math.floor((time + (hash(lo.v.key) % 13)) / 4.5) % 2 === 0) === (p === lo));
+      sitOn(ch, SEAT_TOP);
+      applyAct(ch, p.eatSeat.act, time, { partner: mate ? mate.pos : null, speak, syncSec: time + (hash(lo.v.key) % 97) / 10, start: p.eatSeat.start });
+      const y = ch.rotation.y; p.stool.position.set(p.pos.x + Math.sin(y) * STOOL_BACK, 0, p.pos.z + Math.cos(y) * STOOL_BACK); p.stool.rotation.y = y;
+      updateFace(ch, time); return;
+    }
+    // 鍛冶：26 秒に 1 回、品を打ち直してにっこり
+    if (p.mode === 'day' && p.phase === 1 && p.lastPose === 'smith') {
+      const u = (time + (hash(p.v.key) % 26)) % 26;
+      if (u > 23.6) { applyAct(ch, 'repair', u - 23.6); if (u > 24.9) say(p, 'なおった！'); p.repairSay = true; updateFace(ch, time); return; }
+    }
+    if (p.repairSay) { p.repairSay = false; if (!p.talk && !p.chat) p.bubble.hidden = true; }
+    clearAct(ch);
+    const lp = p.lastPose;
+    const face = p.photo ? '+smile' : p.emote ? 'joy' : lp === 'strike' ? 'anger' : lp === 'showfish' ? 'joy' : undefined;
+    updateFace(ch, time, face);
+  }
+  function updatePerson0(p, dt, time) {
     p.t += dt;
     if (p.sweat) tickSweat(p, time);
     if (p.party && !p.photo && window.TOWN.partyStep && window.TOWN.partyStep(p, dt, time)) return; // 夕方の誕生日パーティ・島の行事（js/party3d.js）
@@ -2353,7 +2442,7 @@ async function main() {
       setTool(p.ch, p.toolKey); setCarry(p.ch, null);
       pose = p.chat ? talkPose(p) : p.pose;
       if (pose === 'fish') { const sf = fishShowOf(p, time); p.ch.userData.showFish = sf; if (sf) pose = 'showfish'; } // 釣った魚を持ち上げて見せる
-      if (p.work.fx !== null) turnTo(p.ch, Math.atan2(p.work.fx - p.pos.x, p.work.fz - p.pos.z), dt); // 作業中だけ、木や岩の方を向く
+      if (p.work.fx !== null && !p.eatSeat) turnTo(p.ch, Math.atan2(p.work.fx - p.pos.x, p.work.fz - p.pos.z), dt); // 作業中だけ、木や岩の方を向く
       if (p.night === 'torch' && p.t > 2.4) { // しゃがんで 2.4 秒：足もとの少し前にたいまつを立てて、見回りへ
         const yaw = p.ch.rotation.y;
         addNightTorch(p.pos.x + Math.sin(yaw) * 0.9, p.pos.z + Math.cos(yaw) * 0.9);
@@ -2378,7 +2467,7 @@ async function main() {
       setTool(p.ch, p.toolKey); pose = 'walk';
       if (walkTo(p, p.routes.back, dt)) { p.phase = 1; p.t = 0; }
     }
-    if (!(p.phase >= 5 && p.phase <= 7) && !p.chat && !p.hunt) idleWatch(p, pose, dt); // 話している間・狩りの間はそのまま
+    if (!(p.phase >= 5 && p.phase <= 7) && !p.chat && !p.hunt && !p.eatSeat) idleWatch(p, pose, dt); // 話している間・狩りの間・腰かけて食べている間はそのまま
     keepApart(p);
     p.ch.position.set(p.pos.x, 0, p.pos.z);
     p.ch.userData.nod = pose === 'walk' && p.lod === 'full' ? passNod(p, time) : 0;
