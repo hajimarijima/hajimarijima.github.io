@@ -1,1 +1,23 @@
-[]
+[
+ {
+  "key": "633726f856",
+  "igId": "409a301778da1172",
+  "name": "syuu0_628",
+  "userHash": "b88c6b9aa47e9d22",
+  "skin": 46,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "06-28",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "syuu0_628",
+  "via": "dm",
+  "joinedAt": "07:04",
+  "titles": [
+   "first_villager"
+  ]
+ }
+]
