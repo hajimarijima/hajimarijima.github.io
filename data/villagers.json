@@ -346,5 +346,23 @@
   "display": "vuevuere",
   "via": "dm",
   "joinedAt": "20:40"
+ },
+ {
+  "key": "4ff6713749",
+  "igId": "4814e1c6e1c7a5bf",
+  "name": "ruru260812",
+  "userHash": "44eacc0f4d4c177b",
+  "skin": 57,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "08-12",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ruru260812",
+  "via": "dm",
+  "joinedAt": "21:41"
  }
 ]
