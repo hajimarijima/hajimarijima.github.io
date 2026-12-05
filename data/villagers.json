@@ -201,5 +201,23 @@
   "display": "banamaru1102",
   "via": "dm",
   "joinedAt": "08:46"
+ },
+ {
+  "key": "c7f835466f",
+  "igId": "e39cd41d03eb1258",
+  "name": "kuma_1525",
+  "userHash": "26939622ea7a8b53",
+  "skin": 188,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "05-25",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "kuma_1525",
+  "via": "dm",
+  "joinedAt": "09:27"
  }
 ]
