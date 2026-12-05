@@ -328,5 +328,23 @@
   "display": "platinum0q",
   "via": "dm",
   "joinedAt": "19:45"
+ },
+ {
+  "key": "dd16776782",
+  "igId": "af471442e9562805",
+  "name": "vuevuere",
+  "userHash": "561270d0f68e059e",
+  "skin": 122,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "02-26",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "vuevuere",
+  "via": "dm",
+  "joinedAt": "20:40"
  }
 ]
