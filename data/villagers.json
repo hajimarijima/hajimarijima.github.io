@@ -219,5 +219,23 @@
   "display": "kuma_1525",
   "via": "dm",
   "joinedAt": "09:27"
+ },
+ {
+  "key": "e5f63963d6",
+  "igId": "21e251a5333f8d38",
+  "name": "mothimal830",
+  "userHash": "90b1530aedc59f43",
+  "skin": 33,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "08-30",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "mothimal830",
+  "via": "dm",
+  "joinedAt": "09:49"
  }
 ]
