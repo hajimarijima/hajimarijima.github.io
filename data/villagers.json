@@ -273,5 +273,24 @@
   "display": "guest6sn",
   "via": "dm",
   "joinedAt": "14:00"
+ },
+ {
+  "key": "222f48f2e1",
+  "igId": "2e698a28f8fb59a0",
+  "name": "ymgc_kaz",
+  "userHash": "acc2663d5bfe1142",
+  "skin": 104,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "profile": {
+   "food": "ー"
+  },
+  "birthday": "08-07",
+  "hidden": false,
+  "display": "ymgc_kaz",
+  "via": "dm",
+  "profileAt": "2026-12-05T07:02:14.530Z",
+  "joinedAt": "16:02"
  }
 ]
