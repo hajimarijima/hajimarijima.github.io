@@ -255,5 +255,23 @@
   "display": "meekumamilk",
   "via": "dm",
   "joinedAt": "09:55"
+ },
+ {
+  "key": "7687dd729a",
+  "igId": "510c9df29032a183",
+  "name": "guest6sn",
+  "userHash": "f680fd3b7e6dbae3",
+  "skin": 61,
+  "joined": "2026-12-05",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "03-30",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "guest6sn",
+  "via": "dm",
+  "joinedAt": "14:00"
  }
 ]
