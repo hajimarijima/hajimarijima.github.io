@@ -401,5 +401,23 @@
   "display": "jinsei005",
   "via": "dm",
   "joinedAt": "15:14"
+ },
+ {
+  "key": "6dfaa037be",
+  "igId": "3c28793dd1717a07",
+  "name": "aisu_sui",
+  "userHash": "83081f9cc6257db6",
+  "skin": 11,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "01-23",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "aisu_sui",
+  "via": "dm",
+  "joinedAt": "15:29"
  }
 ]
