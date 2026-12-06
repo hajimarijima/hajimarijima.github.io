@@ -172,35 +172,46 @@
    ],
    "recordings": []
   },
-  "chest-rattle.ogg": {
+  "chest-swell.ogg": {
    "from": [
-    "wooden-chest-latch-release"
+    "clean-title-reveal-with-soft-hit",
+    "crystal-pickup-tick",
+    "healing-spell-bloom"
    ],
    "recordings": [
     {
-     "title": "Wooden Chest Lid Latches Open.wav",
-     "author": "The_Frisbee_of_Peace",
-     "url": "https://freesound.org/people/The_Frisbee_of_Peace/sounds/573653/",
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Keyboard typing",
+     "author": "Breviceps",
+     "url": "https://freesound.org/people/Breviceps/sounds/447909/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
    ]
   },
-  "chest-swell.ogg": {
-   "from": [
-    "healing-spell-bloom"
-   ],
-   "recordings": []
-  },
   "chest-open.ogg": {
    "from": [
-    "wooden-chest-open"
+    "cupboard-door-creak",
+    "barn-timber-creak"
    ],
    "recordings": [
     {
-     "title": "Wooden Chest Open.wav",
-     "author": "The_Frisbee_of_Peace",
-     "url": "https://freesound.org/people/The_Frisbee_of_Peace/sounds/573654/",
+     "title": "Kitchen cupboard door creak open",
+     "author": "ApeinCave",
+     "url": "https://freesound.org/people/ApeinCave/sounds/855584/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Big door creak.wav",
+     "author": "jemburyturner",
+     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
@@ -290,6 +301,220 @@
      "title": "SWITCH BUTTON PRESSING.wav",
      "author": "EricsSoundschmiede",
      "url": "https://freesound.org/people/EricsSoundschmiede/sounds/457411/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-jp-hit.ogg": {
+   "from": [
+    "quest-completed-chime",
+    "crystal-pickup-tick",
+    "coin-pile-drop",
+    "sheep-bell-jingle"
+   ],
+   "recordings": [
+    {
+     "title": "OBJCoin_coins_drop_on_table_Olympus_LS-P4.wav",
+     "author": "DBS_Sounds",
+     "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Sheep bells.wav",
+     "author": "banasz",
+     "url": "https://freesound.org/people/banasz/sounds/583809/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-knock1.ogg": {
+   "from": [
+    "polished-hardwood-drop-landing-and-recovery",
+    "door-chain-latch-slide"
+   ],
+   "recordings": [
+    {
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Footsteps on wood floor",
+     "author": "IENBA",
+     "url": "https://freesound.org/people/IENBA/sounds/485421/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Jump_Landing_Wood_01.wav",
+     "author": "IPaddeh",
+     "url": "https://freesound.org/people/IPaddeh/sounds/422857/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "door lock slide chain rattle.flac",
+     "author": "kyles",
+     "url": "https://freesound.org/people/kyles/sounds/453961/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-knock2.ogg": {
+   "from": [
+    "wood-planks-drop-landing-and-recovery",
+    "boat-deck-locker-latch-drops",
+    "heavy-fall-onto-empty-crates"
+   ],
+   "recordings": [
+    {
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Hiking Boot Footsteps on Wooden Planks",
+     "author": "Fission9",
+     "url": "https://freesound.org/people/Fission9/sounds/521589/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Feet Landing On Ground",
+     "author": "elynch0901",
+     "url": "https://freesound.org/people/elynch0901/sounds/464489/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "piece_of_wood_thrown_or_dropped.wav",
+     "author": "vibe_crc",
+     "url": "https://freesound.org/people/vibe_crc/sounds/59319/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Big door creak.wav",
+     "author": "jemburyturner",
+     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-knock3.ogg": {
+   "from": [
+    "heavy-fall-onto-empty-crates",
+    "armored-hatch-latch-dogs-engage",
+    "wood-planks-drop-landing-and-recovery",
+    "dust-fallout"
+   ],
+   "recordings": [
+    {
+     "title": "Feet Landing On Ground",
+     "author": "elynch0901",
+     "url": "https://freesound.org/people/elynch0901/sounds/464489/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "piece_of_wood_thrown_or_dropped.wav",
+     "author": "vibe_crc",
+     "url": "https://freesound.org/people/vibe_crc/sounds/59319/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Big door creak.wav",
+     "author": "jemburyturner",
+     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Metal_Hatch_Small_Fumble_Close_01",
+     "author": "Rudmer_Rotteveel",
+     "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/718442/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Hiking Boot Footsteps on Wooden Planks",
+     "author": "Fission9",
+     "url": "https://freesound.org/people/Fission9/sounds/521589/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-unlatch.ogg": {
+   "from": [
+    "reset-fence-latch",
+    "door-chain-latch-slide",
+    "heavy-cabinet-closes-on-a-latch"
+   ],
+   "recordings": [
+    {
+     "title": "door lock slide chain rattle.flac",
+     "author": "kyles",
+     "url": "https://freesound.org/people/kyles/sounds/453961/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Steel Drawer Open & Close",
+     "author": "The_Isot_is_Back",
+     "url": "https://freesound.org/people/The_Isot_is_Back/sounds/643502/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Ratchet Wrench Fast Multiple",
+     "author": "Rudmer_Rotteveel",
+     "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Light Metal Chain Shake",
+     "author": "loganzsound",
+     "url": "https://freesound.org/people/loganzsound/sounds/874471/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }

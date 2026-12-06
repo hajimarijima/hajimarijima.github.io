@@ -219,9 +219,9 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const outBack = (x, c = 1.4) => 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2;
 const outCubic = (x) => 1 - (1 - x) ** 3;
 function outBounce(x) { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; }
-const TB = 2.1; // 光がはじける時刻（秒）
+const TB = 2.75; // 光がはじける時刻（秒）
 const OPEN = 1.66; // ふたの開く角度（95°）
-const SHAKES = [[0.8, 1.1, 0.45], [1.25, 1.55, 0.7], [1.65, 2.0, 1.0]];
+const SHAKES = [[0.75, 1.0, 0.35], [1.3, 1.62, 0.7], [1.95, 2.45, 1.0]]; // ガタッ 3 回（だんだん強く。3 回目は浮き上がる）
 
 export function chestReveal(opt = {}) {
   addCss();
@@ -293,6 +293,21 @@ export function chestReveal(opt = {}) {
     bits.push({ s, vx: Math.sin(a + Math.PI / 2) * sp * 0.55, vy: 2.6 + ((i * 17) % 13) / 13 * 2.6, vz: 0.4 + ((i * 7) % 5) * 0.15, sz: 0.04 + (i % 3) * 0.02, sp: (i % 2 ? 1 : -1) * (6 + i % 5) });
   }
 
+  // ほこり（ガタッのたびに箱の下から。回ごとに多く）と小さな木くず（2 回目から）
+  const hash = (n) => { const x = Math.sin(n * 127.1 + 1.7) * 43758.5453; return x - Math.floor(x); };
+  const dust = [], chips = [];
+  SHAKES.forEach(([a, , k], si) => {
+    for (let j = 0, n = [5, 9, 15][si]; j < n; j++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xe6d6b4, transparent: true, depthWrite: false, opacity: 0 })); s.renderOrder = 1; chestY.add(s);
+      dust.push({ s, t0: a + hash(j * 7 + si) * 0.08, x: (hash(j * 3.1 + si) - 0.5) * W * 1.05, z: D / 2 + 0.03 + hash(j * 5.3 + si) * 0.12, vx: (hash(j * 9.7 + si) - 0.5) * 0.5, sz: 0.16 + 0.12 * k, k }); }
+    for (let j = 0, n = [0, 4, 10][si]; j < n; j++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bitT, color: j % 2 ? 0x9a6a3a : 0xc08a50, transparent: true, depthWrite: false })); s.renderOrder = 5; chestY.add(s);
+      const ang = (hash(j * 2.3 + si * 11) - 0.5) * 2.2; chips.push({ s, t0: a + 0.02, x0: (hash(j * 4.1 + si) - 0.5) * W * 0.8, vx: Math.sin(ang) * 1.1, vy: 1.0 + hash(j * 6.6 + si) * 1.3 * k, vz: 0.3 + hash(j + si) * 0.5, sp: (j % 2 ? 1 : -1) * 9, sz: 0.035 + (j % 3) * 0.012 }); }
+  });
+  function dustStep(t) {
+    for (const d of dust) { const u = (t - d.t0) / 0.9, on = u > 0 && u < 1; d.s.visible = on; if (!on) continue; d.s.position.set(d.x + d.vx * u * 0.4, 0.1 + 0.22 * u, d.z); const z = d.sz * (0.6 + 1.4 * u); d.s.scale.set(z * 1.4, z, 1); d.s.material.opacity = 0.55 * d.k * (1 - u) * Math.min(1, u * 6); }
+    for (const c of chips) { const u = t - c.t0, y = H + 0.02 + c.vy * u - 4.9 * u * u, on = u > 0 && y > 0.04 && u < 1.5; c.s.visible = on; if (!on) continue; c.s.position.set(c.x0 + c.vx * u, y, D / 2 + c.vz * u); c.s.material.rotation = c.sp * u; c.s.scale.set(c.sz, c.sz * 0.6, 1); }
+  }
+  const camBase = new THREE.Vector3(), camJ = new THREE.Vector3();
+
   // カメラ：上の字と下のボタンのあいだに、台〜アイテムが入るように
   const ITEM_Y = H + 1.62, ITEM_S = 0.95;
   function layout() {
@@ -304,7 +319,7 @@ export function chestReveal(opt = {}) {
     const half = Math.max((y1 - y0) / 2 / f, cw / 2 / cam.aspect / 0.94);
     const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), dist = half / tan;
     const cy = (y0 + y1) / 2 + ((top + bot) / 2 - h / 2) / (h / 2) * half;
-    const el = 0.2; cam.position.set(0, cy + Math.sin(el) * dist, Math.cos(el) * dist); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix();
+    const el = 0.2; cam.position.set(0, cy + Math.sin(el) * dist, Math.cos(el) * dist); cam.lookAt(0, cy, 0); cam.updateProjectionMatrix(); camBase.copy(cam.position);
   }
   layout();
   const onResize = () => layout(); window.addEventListener('resize', onResize);
@@ -312,8 +327,11 @@ export function chestReveal(opt = {}) {
   const self = { t: 0, manual: false, rarity: R, closed: false, el: back };
   // 音：置かれる・カタカタ（3 回、だんだん強く）・光が広がる・ふたが開く・キラキラ・レア度ごとの当たり音
   const RK = R === RARITY.legend ? 'legend' : R === RARITY.rare ? 'rare' : 'common';
-  sfxUnlock(); sfxPreload(['chest-rattle', 'chest-swell', 'chest-open', 'chest-sparkle', 'chest-common', 'chest-rare', 'chest-legend-hit']);
-  const CUES = [[0.42, 'chest-rattle', 0.35, 0.7], ...SHAKES.map(([a, , k]) => [a + 0.02, 'chest-rattle', 0.35 + 0.45 * k * R.shake, 0.95 + 0.1 * k]), [TB - 0.32, 'chest-swell', 0.55 + 0.3 * R.shake, 1], [TB, 'chest-open', 0.9, 1],
+  sfxUnlock(); sfxPreload(['chest-knock1', 'chest-knock2', 'chest-knock3', 'chest-unlatch', 'chest-swell', 'chest-open', 'chest-sparkle', 'chest-common', 'chest-rare', 'chest-legend-hit']);
+  // 置かれる → ガタッ（回ごとに重い木の音）→ 3 回目は浮いて落ちる → 留め具が外れる → ふたのきしみ → 光
+  const [S3a, S3z] = SHAKES[2];
+  const CUES = [[0.42, 'chest-knock1', 0.4, 0.85], [SHAKES[0][0] + 0.01, 'chest-knock1', 0.55, 1], [SHAKES[1][0] + 0.01, 'chest-knock2', 0.75, 1], [S3a + 0.01, 'chest-knock3', 0.95, 1], [S3a + (S3z - S3a) * 0.667, 'chest-knock2', 0.7, 0.85],
+    [TB - 0.25, 'chest-unlatch', 0.8, 1], [TB - 0.05, 'chest-open', 0.85, 1], [TB + 0.15, 'chest-swell', 0.55 + 0.3 * R.shake, 1],
     [TB + 0.75, 'chest-sparkle', 0.5, 1.1], [TB + 1.0, RK === 'legend' ? 'chest-legend-hit' : RK === 'rare' ? 'chest-rare' : 'chest-common', RK === 'common' ? 0.8 : 0.95, 1], [TB + 1.35, 'chest-sparkle', RK === 'common' ? 0 : 0.4, 1.3]];
   let lastT = -1;
   function update(t) {
@@ -327,12 +345,18 @@ export function chestReveal(opt = {}) {
     const land = t > 0.45 && t < 0.75 ? Math.sin((t - 0.45) / 0.3 * Math.PI) * 0.05 : 0;
     C.root.scale.set(1 + land, 1 - land, 1 + land);
     // カタカタ
-    let sk = 0; for (const [a, z, k] of SHAKES) if (t > a && t < z) sk = Math.sin((t - a) / (z - a) * Math.PI) * k;
-    sk *= R.shake;
-    C.root.rotation.z = sk * 0.07 * Math.sin(t * 62); C.root.position.x = sk * 0.035 * Math.sin(t * 47 + 1);
-    let lidA = sk * 0.09 * (0.5 + 0.5 * Math.sin(t * 40));
-    seam.material.opacity = t > 0.8 && b < 0 ? Math.min(1, 0.15 + sk * 1.1) * (0.7 + 0.3 * Math.sin(t * 50)) : 0;
-    seam.scale.set(1.9, 0.12 + sk * 0.25, 1);
+    // ガタッ：いきなり強く揺れて収まる。3 回目は浮き上がって落ちる。すき間の光・ほこり・木くず・カメラの揺れは回ごとに強く
+    let sk = 0, hop = 0, done = 0;
+    SHAKES.forEach(([a, z, k], i) => { if (t >= a) done = i + 1; if (t > a && t < z) { const u = (t - a) / (z - a); sk = k * Math.pow(1 - u, 1.4) * Math.min(1, u * 12); if (i === 2) hop = Math.sin(Math.min(1, u * 1.5) * Math.PI) * 0.16; } });
+    sk *= R.shake; hop *= 0.6 + 0.4 * R.shake;
+    C.root.rotation.z = sk * 0.1 * Math.sin(t * 58); C.root.rotation.x = sk * 0.03 * Math.sin(t * 41 + 2); C.root.position.x = sk * 0.04 * Math.sin(t * 47 + 1);
+    if (t > 0.75) C.root.position.y = hop;
+    let lidA = sk * 0.12 * (0.5 + 0.5 * Math.sin(t * 40)) + hop * 0.6;
+    const lvl = [0, 0.25, 0.5, 0.8][done];
+    seam.material.opacity = done && b < 0 ? Math.min(1, lvl + sk * 0.9) * (0.75 + 0.25 * Math.sin(t * 50)) : 0;
+    seam.scale.set(1.9, 0.1 + lvl * 0.12 + sk * 0.25, 1);
+    camJ.set(sk * [0, 0.006, 0.014, 0.03][done] * Math.sin(t * 71), sk * [0, 0.004, 0.01, 0.022][done] * Math.sin(t * 63 + 1), 0); cam.position.copy(camBase).add(camJ);
+    dustStep(t);
     // はじける・開く
     if (b >= 0) {
       lidA = b < 0.1 ? 0.35 * (b / 0.1) : 0.35 + (OPEN - 0.35) * outBack(clamp01((b - 0.1) / 0.45), 0.9);

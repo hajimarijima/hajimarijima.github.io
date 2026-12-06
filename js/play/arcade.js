@@ -532,7 +532,7 @@ function medalGame(A) {
   // 抽選の画面（スロット）：壁の穴の奥にはめこみ（厚みのある金のふち・ガラスの光り・まわりに流れるライト）。ルーレットの時は壁の上の細い字幕
   const SLOT = true, OP = { x: 0.62, y0: 1.22, y1: 1.69 }; // 上の投入口の箱にかからない高さ
   const LCV = document.createElement('canvas'); LCV.width = 1024; LCV.height = SLOT ? 384 : 112;
-  const LTX = new THREE.CanvasTexture(LCV); LTX.colorSpace = THREE.SRGBColorSpace; LTX.anisotropy = 4;
+  const LTX = new THREE.CanvasTexture(LCV); LTX.colorSpace = THREE.SRGBColorSpace; LTX.anisotropy = 4; LTX.generateMipmaps = false; LTX.minFilter = THREE.LinearFilter; // 字がにじまない
   if (SLOT) {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: LTX, toneMapped: false })); scr.position.set(0, 1.455, WB - 0.04); G.add(scr);
     const BZ = mat(0xffc83a, { r: 0.25, m: 0.7 });
@@ -882,7 +882,7 @@ function medalGame(A) {
   const TAU = Math.PI * 2;
   const L = { mode: JPM, st: null, t: 0, hold: 0, res: 'miss', reel: [0.4, 1.6, 3.2], fin: [0, 0, 0], stop: [1, 1.5, 2], done: [true, true, true], reach: false, hot: false, dirty: true, party: 0, ck: 0, rs: false, hp: 0, h0: 0, hD: 0, hT: 4, rr: false, dT: 0, tk: 0 };
   S.lotQ = []; S.rain = 0; S.rainT = 0; S.shT = 0; S.payT = -1;
-  const ARC_SFX = ['arc-insert', 'arc-payout', 'arc-chucker', 'arc-tick', 'arc-reach', 'arc-miss', 'arc-small', 'arc-shower', 'arc-jackpot', 'arc-spin', 'arc-stop', 'arc-lid'];
+  const ARC_SFX = ['arc-insert', 'arc-payout', 'arc-chucker', 'arc-tick', 'arc-reach', 'arc-miss', 'arc-small', 'arc-shower', 'arc-jackpot', 'arc-spin', 'arc-stop', 'arc-lid', 'arc-jp-hit'];
   function lotIn() { L.ck = 0.8; sfx('arc-chucker', { vol: 0.8 }); if (L.st) { if (L.hold < 4) { L.hold++; L.dirty = true; } return; } lotStart(); }
   function lotStart() {
     const q = S.lotQ.length ? S.lotQ.shift() : null, r = Math.random();
@@ -903,7 +903,7 @@ function medalGame(A) {
   }
   function lotEnd() {
     L.st = 'show'; L.t = 0; L.dirty = true;
-    if (L.res === 'jp') { A.say('ジャックポット！ メダル 60 枚'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); sfx('arc-jackpot', { vol: 1 }); }
+    if (L.res === 'jp') { A.say('ジャックポット！ メダル 60 枚'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); sfx('arc-jp-hit', { vol: 1 }); L.fanT = 0.45; } // きらっと当たって、そのままファンファーレへ
     else if (L.res === 'small') { A.say('小当たり！ メダル 10 枚'); S.rain += 10; A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); sfx('arc-small', { vol: 0.85 }); }
     else { A.say('はずれ… また入れてね'); sfx('arc-miss', { vol: 0.55 }); }
   }
@@ -931,6 +931,7 @@ function medalGame(A) {
   }
   function lotUpdate(dt) {
     if (L.ck > 0) L.ck -= dt;
+    if (L.fanT > 0 && (L.fanT -= dt) <= 0) sfx('arc-jackpot', { vol: 1 });
     for (const l of pusher.userData.ckLamp) l.visible = L.ck > 0 || L.st ? Math.sin(P.t * 24) > 0 : true;
     if (L.st === 'spin') {
       L.t += dt; L.dirty = true;
@@ -942,14 +943,16 @@ function medalGame(A) {
         }
         if (L.done[2]) lotEnd();
       } else {
-        const u = Math.min(1, L.t / L.hT), o = L.hp; L.hp = L.h0 + L.hD * (1 - Math.pow(1 - u, 3.2));
+        // なめらかに減って、止まる時に少し行き過ぎて戻る（毎フレームの時刻から位置を出す）
+        const u = Math.min(1, L.t / L.hT), w = Math.max(0, Math.min(1, (L.t - L.hT * 0.9) / (L.hT * 0.1 + 0.3))), o = L.hp;
+        L.hp = L.h0 + L.hD * (1 - Math.pow(1 - u, 3.2)) + 0.22 * Math.sin(w * Math.PI) * (1 - 0.3 * w);
         if (Math.floor(o + 0.5) !== Math.floor(L.hp + 0.5) && P.t - L.tk > 0.045) { L.tk = P.t; sfx('arc-tick', { vol: 0.25 + 0.35 * u, rate: 1.2 - 0.3 * u }); }
         if (L.hot && !L.rr && L.h0 + L.hD - L.hp < 3.2) { L.rr = true; sfx('arc-reach', { vol: 0.7 }); A.say('リーチ！'); }
-        if (u >= 1) { L.hp = L.h0 + L.hD; sfx('arc-stop', { vol: 0.85 }); lotEnd(); }
+        if (w >= 1) { L.hp = L.h0 + L.hD; if (L.res !== 'jp') sfx('arc-stop', { vol: 0.85 }); lotEnd(); }
       }
     } else if (L.st === 'show') { L.t += dt; L.dirty = true; if (L.t > (L.res === 'jp' ? 4.5 : 1.4)) { L.st = null; if (L.hold > 0) { L.hold--; lotStart(); } } }
     chaseLights();
-    L.dT += dt; if (L.dT > 1 / 30) { L.dT = 0; L.dirty = false; lotDraw(); }
+    L.dT += dt; if (L.st === 'spin' || L.dT > 1 / 30) { // 回っている間は毎フレーム描く L.dT = 0; L.dirty = false; lotDraw(); }
     // まん中の穴のふた：タワーが出てくる時だけ開き、出きったら閉じる（穴はタワー専用）
     { const want = T.st === 'wait' || T.st === 'grow';
       const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
@@ -997,7 +1000,6 @@ function medalGame(A) {
       c.fillStyle = '#ffffff'; rr(x0, y, w, h, 16); c.fill();
       c.save(); rr(x0, y, w, h, 16); c.clip();
       const u = L.st === 'spin' ? Math.min(1, L.t / L.hT) : 1, v = L.st === 'spin' ? (L.hD * 3.2 * Math.pow(1 - u, 2.2)) / L.hT : 0;
-      if (v > 5) c.filter = `blur(${Math.min(5, (v - 5) * 0.25).toFixed(1)}px)`;
       for (let i = Math.floor(L.hp) - 4; i <= Math.floor(L.hp) + 5; i++) {
         const a = ((i - L.hp) * CW) / RR; if (Math.abs(a) > 1.45) continue; const kd = WK(((i % 12) + 12) % 12), sc = Math.cos(a);
         c.save(); c.translate(cx0 + Math.sin(a) * RR, cy); c.scale(sc, 1);
