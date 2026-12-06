@@ -14,13 +14,15 @@ import { walkTo } from './hero.js';
 // ---------- 決まり（数字はここにまとめる） ----------
 export const COINS = [50, 20, 10];                    // 区画 1 つで持ち主が 1 日にもらえるコイン（[まんなか, 内, 外]。テストでは表示だけ）
 export const TRIES_PER_DAY = 1;                       // 挑戦は 1 日 1 回（0:00〜23:59）
-const RINGS = [                                       // 輪ごと：島の数・島の大きさ・区画の数・まんなかからの遠さ
-  { n: 1, R: 5.2, plots: 2, D: 0, names: ['まんなか島'] },
-  { n: 2, R: 7.0, plots: 6, D: 17, names: ['さくら島', 'みかん島'] },
-  { n: 2, R: 9.6, plots: 10, D: 29, names: ['もり島', 'うみ島'] },
+const RINGS = [                                       // 輪ごと：島の数・頭の半径・区画の数・まんなかからの遠さ・島の形（動物の頭）
+  { n: 1, R: 5.4, plots: 2, ang: [0], names: ['かえる島'], shape: ['frog'] },
+  { n: 2, R: 7.6, plots: 6, ang: [-128, -42], names: ['ねこ島', 'ぶた島'], shape: ['cat', 'pig'] },
+  { n: 2, R: 9.8, plots: 10, ang: [152, 52], names: ['くま島', 'うさぎ島'], shape: ['bear', 'rabbit'] },
 ];
-const SPIRAL = 0.12, TWIST = 1.4;                     // 渦：同じ輪でも 1 つ進むごとに 12% 外へ・輪ごとに回す角度
-const PLOT = 2.5;                                     // 区画の 1 辺
+const ISLE_GAP = 1.6;                                 // 島どうしのすき間（崖のふちから）。まんなかの島のまわりに、この近さまで寄せて囲む
+const PLOT = 2.2;                                     // 区画の広さ（1 辺。床の格子は出さない。小屋・テントで持ち主が分かる）
+// 島の形（Codex の地図の絵からはかった、頭のまん中から見たふちまでの長さ。頭の半径＝1。96 方向・x→右 z→下）と、絵の置き場所
+const SHAPES = {"frog":{"p":[1.315,1.311,1.289,1.279,1.264,1.266,1.253,1.243,1.226,1.199,1.167,1.122,1.131,1.112,1.114,1.093,1.057,1.048,1.032,1.019,1.025,1.019,1.013,1.01,1.013,1.01,1.013,1.002,1.027,1.027,1.029,1.053,1.055,1.07,1.086,1.114,1.118,1.122,1.144,1.167,1.188,1.213,1.213,1.226,1.222,1.234,1.237,1.264,1.27,1.264,1.27,1.283,1.268,1.281,1.273,1.249,1.239,1.224,1.359,1.425,1.473,1.511,1.518,1.539,1.509,1.488,1.452,1.401,1.327,1.203,1.034,1.002,1.013,1.0,1.008,1.139,1.283,1.38,1.463,1.501,1.532,1.541,1.543,1.545,1.513,1.484,1.404,1.294,1.26,1.273,1.279,1.285,1.311,1.319,1.319,1.3],"l":-1.281,"t":-1.3655,"w":2.6063,"h":2.397},"cat":{"p":[1.206,1.187,1.185,1.179,1.171,1.166,1.158,1.113,1.123,1.1,1.107,1.088,1.08,1.076,1.057,1.026,1.036,1.03,1.028,1.007,1.01,1.014,1.014,1.012,1.012,1.016,1.003,1.012,1.026,1.026,1.036,1.049,1.043,1.036,1.041,1.071,1.084,1.074,1.105,1.105,1.113,1.115,1.144,1.148,1.156,1.168,1.175,1.185,1.183,1.191,1.195,1.191,1.189,1.183,1.177,1.169,1.218,1.28,1.323,1.383,1.441,1.513,1.565,1.61,1.538,1.346,1.201,1.01,1.01,1.001,1.014,1.022,1.012,1.024,1.024,1.022,1.01,1.014,1.175,1.336,1.509,1.612,1.585,1.538,1.445,1.389,1.34,1.29,1.22,1.185,1.187,1.199,1.202,1.216,1.199,1.201],"l":-1.2005,"t":-1.3576,"w":2.4185,"h":2.3875},"pig":{"p":[1.118,1.132,1.116,1.098,1.116,1.106,1.087,1.092,1.094,1.077,1.077,1.085,1.071,1.055,1.042,1.03,1.04,1.038,1.02,1.014,1.022,1.014,1.003,1.012,1.02,1.02,1.016,1.018,1.001,1.02,1.014,1.008,1.04,1.055,1.057,1.048,1.067,1.061,1.075,1.085,1.077,1.089,1.092,1.108,1.12,1.102,1.091,1.12,1.126,1.112,1.1,1.087,1.087,1.071,1.055,1.053,1.108,1.413,1.448,1.433,1.409,1.403,1.388,1.393,1.386,1.368,1.307,1.165,1.006,1.008,1.012,1.024,1.024,1.001,1.016,1.024,1.02,1.055,1.264,1.366,1.399,1.417,1.429,1.433,1.452,1.474,1.481,1.468,1.161,1.059,1.063,1.075,1.085,1.096,1.104,1.112],"l":-1.1843,"t":-1.2391,"w":2.4195,"h":2.2709},"bear":{"p":[1.164,1.158,1.168,1.16,1.144,1.148,1.139,1.133,1.111,1.115,1.097,1.079,1.083,1.073,1.054,1.054,1.05,1.026,1.022,1.032,1.026,1.002,1.02,1.012,1.016,1.028,1.028,1.002,1.024,1.026,1.03,1.028,1.046,1.054,1.044,1.067,1.087,1.089,1.111,1.119,1.117,1.141,1.144,1.158,1.152,1.168,1.176,1.168,1.172,1.162,1.146,1.141,1.115,1.115,1.121,1.301,1.372,1.449,1.481,1.52,1.53,1.522,1.52,1.481,1.451,1.378,1.245,1.067,1.006,1.02,1.032,1.026,1.018,1.014,1.02,1.018,1.002,1.063,1.263,1.376,1.451,1.481,1.5,1.522,1.522,1.52,1.479,1.445,1.376,1.297,1.095,1.107,1.107,1.137,1.137,1.156],"l":-1.2117,"t":-1.2651,"w":2.4234,"h":2.3008},"rabbit":{"p":[1.182,1.166,1.168,1.147,1.135,1.115,1.115,1.108,1.094,1.077,1.077,1.075,1.046,1.043,1.043,1.029,1.022,1.024,1.003,1.003,1.012,1.007,1.012,1.017,1.0,1.015,1.019,1.019,1.01,1.039,1.019,1.053,1.06,1.075,1.065,1.091,1.115,1.113,1.144,1.142,1.156,1.18,1.182,1.192,1.204,1.216,1.23,1.235,1.238,1.228,1.223,1.221,1.211,1.19,1.194,1.178,1.178,1.168,1.156,1.151,1.156,1.406,1.643,1.823,1.943,2.029,2.092,2.089,1.986,0.998,1.017,1.012,1.01,1.022,1.005,1.832,2.003,2.072,2.053,1.996,1.885,1.753,1.561,1.266,1.103,1.108,1.125,1.115,1.13,1.147,1.147,1.137,1.168,1.178,1.168,1.187],"l":-1.2496,"t":-1.9908,"w":2.4561,"h":3.0198}};
 const WAVE = {
   count: (n) => 3 + 2 * n,                            // 敵の数（大きい敵は別）
   hp: (n) => Math.floor((n - 1) / 4),                 // 敵の固さに足す
@@ -90,77 +92,158 @@ function makeHammer() {
 // C = { scene, K, RI, pads }。返す：{ isles, plots, AC, start(env) }
 export function buildArch(C) {
   const { scene, K } = C;
-  const RL = RINGS[RINGS.length - 1], ext = RL.D * (1 + SPIRAL * (RL.n - 1)) + RL.R * 1.25; // 島々の広がり
-  const dist = C.RI + ext + 14, AC = { x: -dist / Math.SQRT2, z: -dist / Math.SQRT2 }; // 村の北西の海
-  const TOP = 0.32, SLAB = 0.14;
+  const ext = 42;                                       // 島々の広がり（だいたい）
+  const dist = C.RI + ext + 12, AC = { x: -dist / Math.SQRT2, z: -dist / Math.SQRT2 }; // 村の北西の海
+  const TOP = 0.32, SLAB = 0.03;
   const nv = { x: -AC.x / dist, z: -AC.z / dist }, tv = { x: nv.z, z: -nv.x }; // 村の向き・その横
-  // 区画の床（持ち主の色のふちの段＋2×2 の石だたみ）。形は 1 つを使い回す
-  const baseGeo = new THREE.BoxGeometry(PLOT, 0.08, PLOT); baseGeo.translate(0, 0.04, 0);
-  const tiles = []; for (const a of [-1, 1]) for (const b of [-1, 1]) { const t = new THREE.BoxGeometry(1.08, 0.06, 1.08); t.translate(a * 0.585, 0.11, b * 0.585); tiles.push(t); }
-  const topGeo = mergeGeometries(tiles);
   const isles = [], plots = [];
+  // ふちまでの長さ（方向 a：x=cos a, z=sin a）。絵からはかった 96 方向をなめらかにつなぐ
+  const rIof = (I, a) => { const p = I.S.p, n = p.length, f = (((a / (PI * 2)) % 1 + 1) % 1) * n, k = Math.floor(f), w = f - k; return I.R * (p[k % n] * (1 - w) + p[(k + 1) % n] * w); };
+  const gapOf = (A, B) => { let g = Infinity; for (const [P, Q] of [[A, B], [B, A]]) for (let k = 0; k < 96; k++) { const t = k / 96 * PI * 2, r = rIof(P, t) * 1.05, x = P.x + Math.cos(t) * r, z = P.z + Math.sin(t) * r; g = Math.min(g, Math.hypot(x - Q.x, z - Q.z) - rIof(Q, Math.atan2(z - Q.z, x - Q.x)) * 1.05); } return g; };
   RINGS.forEach((RG, ring) => {
     for (let j = 0; j < RG.n; j++) {
-      const a = ring * TWIST + (j / RG.n) * PI * 2 + 2.2, d = RG.D * (1 + SPIRAL * j);
-      isles.push({ id: `${ring}${'abcde'[j]}`, i: isles.length, ring, j, name: RG.names[j], x: AC.x + Math.cos(a) * d, z: AC.z + Math.sin(a) * d, R: RG.R, seed: isles.length * 1.7 + 0.4, coins: COINS[ring], nPlots: RG.plots });
+      const I = { id: `${ring}${'abcde'[j]}`, i: isles.length, ring, j, name: RG.names[j], shape: RG.shape[j], S: SHAPES[RG.shape[j]], x: AC.x, z: AC.z, R: RG.R, seed: isles.length * 1.7 + 0.4, coins: COINS[ring], nPlots: RG.plots };
+      if (isles.length) { const a = RG.ang[j] * PI / 180; for (let d = 3; d < 80; d += 0.1) { I.x = AC.x + Math.cos(a) * d; I.z = AC.z + Math.sin(a) * d; if (isles.every((O) => gapOf(I, O) >= ISLE_GAP)) break; } } // まんなかへ寄せられるだけ寄せる
+      isles.push(I);
     }
   });
-  const rIof = (I, a) => I.R * (1 + 0.05 * Math.sin(3 * a + I.seed) + 0.03 * Math.sin(5 * a + 2 * I.seed));
   const ratio = (I, x, z) => { const dx = x - I.x, dz = z - I.z; return Math.hypot(dx, dz) / rIof(I, Math.atan2(dz, dx)); };
+  const rnd = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  // 木（ブロックの森。色を頂点に入れて島ごとに 1 つにまとめる）
+  const piece = (list, w, h, d, col, x, y, z, rot) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); if (rot) g.rotateY(rot.r).translate(rot.x, rot.y, rot.z); const c = new THREE.Color(col), n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); list.push(g); };
+  const LEAF = [[0x5fae4e, 0x74c45c, 0x8fd672], [0x4e9a46, 0x63b252, 0x7cc966], [0x6cbf5a, 0x86d16c, 0xa3e08a], [0x3f8a44, 0x55a04f, 0x6db660]];
+  function tree(list, x, z, s, v, r) {
+    const rot = { r, x, y: TOP, z }, L = LEAF[v % LEAF.length];
+    piece(list, 0.2 * s, 0.55 * s, 0.2 * s, 0x86583a, 0, 0.27 * s, 0, rot);
+    if (v % 5 === 4) { // とがった木
+      piece(list, 0.95 * s, 0.42 * s, 0.95 * s, L[0], 0, 0.62 * s, 0, rot); piece(list, 0.72 * s, 0.4 * s, 0.72 * s, L[1], 0, 0.98 * s, 0, rot); piece(list, 0.46 * s, 0.36 * s, 0.46 * s, L[2], 0, 1.33 * s, 0, rot); piece(list, 0.2 * s, 0.22 * s, 0.2 * s, L[2], 0, 1.6 * s, 0, rot);
+    } else { // まるい木（段々のかたまり＋横のこぶ）
+      piece(list, 1.0 * s, 0.62 * s, 1.0 * s, L[0], 0, 0.78 * s, 0, rot); piece(list, 0.74 * s, 0.46 * s, 0.74 * s, L[1], 0.05 * s, 1.3 * s, -0.04 * s, rot); piece(list, 0.4 * s, 0.26 * s, 0.4 * s, L[2], -0.04 * s, 1.63 * s, 0.05 * s, rot);
+      piece(list, 0.38 * s, 0.36 * s, 0.38 * s, L[1], 0.56 * s, 0.72 * s, 0.1 * s, rot); piece(list, 0.32 * s, 0.3 * s, 0.32 * s, L[2], -0.2 * s, 0.86 * s, 0.56 * s, rot);
+      if (v % 3 === 0) for (const [fx, fz] of [[0.3, 0.51], [-0.38, 0.2], [0.12, -0.51]]) piece(list, 0.1 * s, 0.1 * s, 0.04 * s, v % 2 ? 0xff9fb4 : 0xfff2a8, fx * s, 0.86 * s, fz * s, rot); // 花・実
+    }
+  }
+  const vmat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   for (const I of isles) {
-    I.walkR = 0.9 - 0.45 / I.R; I.ratio = (x, z) => ratio(I, x, z); I.obs = []; I.plots = [];
+    I.walkR = 0.9 - 0.45 / I.R; I.ratio = (x, z) => ratio(I, x, z); I.rAt = (a) => rIof(I, a); I.obs = []; I.plots = [];
     const G = new THREE.Group(); scene.add(G); I.G = G;
-    const shape = (s) => { const sh = new THREE.Shape(); for (let k = 0; k <= 72; k++) { const a = (k / 72) * PI * 2, r = rIof(I, a) * s, x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r; if (k) sh.lineTo(x, -z); else sh.moveTo(x, -z); } return sh; };
+    const shape = (s) => { const sh = new THREE.Shape(); for (let k = 0; k <= 192; k++) { const a = (k / 192) * PI * 2, r = rIof(I, a) * s, x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r; if (k) sh.lineTo(x, -z); else sh.moveTo(x, -z); } return sh; };
     const layer = (s, y0, y1, col) => { const geo = new THREE.ExtrudeGeometry(shape(s), { depth: y1 - y0, bevelEnabled: false, curveSegments: 4 }); geo.rotateX(-PI / 2); const m = new THREE.Mesh(geo, lam(col)); m.position.y = y0; m.castShadow = m.receiveShadow = true; G.add(m); };
-    // 段々の岸：海の中の砂の棚 → 砂浜 → 土の段 → 草（パステル）
-    layer(1.2, -1.4, -0.42, 0xd9c48e); layer(1.08, -1.4, 0.1, 0xf1dfaa); layer(1.06, 0.1, 0.15, 0xf8eac0);
-    layer(1.0, 0.1, 0.26, 0xa47c55); layer(0.985, 0.26, TOP, 0x9bd77a);
-    // 草のふちの凹凸（小さな草のかたまりを、すき間を空けて並べる）
+    // 崖の島：海の中の岩の根 → 崖（岩）→ 上のふちの土 → 草（地図の絵と同じ動物の頭の形）
+    layer(1.05, -1.6, -0.5, 0x7a6754); layer(1.0, -1.6, 0.16, 0x9c8670); layer(0.985, 0.16, 0.24, 0x8a6a4a); layer(0.965, 0.24, TOP, 0x8fd06a);
+    const deco = [];
+    // 崖の岩の凹凸（ふちに出っぱりの岩。すき間を空ける）
+    const nRock = Math.round(I.R * 7);
+    for (let k = 0; k < nRock; k++) { if (k % 4 === 2) continue; const a = (k / nRock) * PI * 2 + I.seed, r = rIof(I, a), w = 0.45 + rnd(k + I.i * 31) * 0.4, h = 0.35 + rnd(k * 3 + I.i) * 0.5, y = -0.55 + rnd(k * 7 + I.i) * 0.5;
+      piece(deco, w, h, 0.34, [0x8e7a64, 0xa8927a, 0x7d6b58][k % 3], 0, 0, 0, { r: -a + PI / 2, x: I.x + Math.cos(a) * (r + 0.08), y: y + h / 2, z: I.z + Math.sin(a) * (r + 0.08) }); }
+    // 草のふちの凹凸
     const nT = Math.round(I.R * 5);
-    for (let k = 0; k < nT; k++) { if (k % 5 === 3) continue; const a = (k / nT) * PI * 2 + I.seed, r = rIof(I, a) * 0.955, h = 0.16 + ((k * 7) % 4) * 0.05, w = 0.4 + (k % 3) * 0.1;
-      const m = box(G, w, h, 0.36, [0x8fcf6c, 0xa6dd84, 0x84c463][k % 3], I.x + Math.cos(a) * r, TOP + h / 2 - 0.02, I.z + Math.sin(a) * r); m.rotation.y = -a; }
+    for (let k = 0; k < nT; k++) { if (k % 5 === 3) continue; const a = (k / nT) * PI * 2 + I.seed, r = rIof(I, a) * 0.945, h = 0.14 + ((k * 7) % 4) * 0.04, w = 0.36 + (k % 3) * 0.1;
+      piece(deco, w, h, 0.32, [0x7fc35e, 0x96d476, 0x74b856][k % 3], 0, 0, 0, { r: -a, x: I.x + Math.cos(a) * r, y: TOP + h / 2 - 0.02, z: I.z + Math.sin(a) * r }); }
     // 島の名前の札（村のほうを向く。1 行）。まんなか島は区画のうしろ、ほかは島のまん中
-    const sb = I.ring === 0 ? -2.7 : 0, sx = I.x + nv.x * sb, sz = I.z + nv.z * sb;
+    const rp = I.R * (I.ring === 1 ? 0.5 : 0.52), rq = rp - 1.45; // 区画の輪・その内がわの道の輪
+    const sb = I.ring === 0 ? -2.3 : rq - 1.9, sx = I.x + nv.x * sb, sz = I.z + nv.z * sb;
     const S = new THREE.Group(); S.position.set(sx, TOP, sz); S.rotation.y = Math.atan2(nv.x, nv.z); G.add(S);
     for (const s of [-1, 1]) { box(S, 0.12, 1.25, 0.12, 0x7a5232, s * 1.15, 0.62, 0); box(S, 0.18, 0.06, 0.18, 0x5e3e24, s * 1.15, 1.27, 0); }
     box(S, 2.6, 0.62, 0.12, 0x8d5f36, 0, 1.0, 0); box(S, 2.66, 0.07, 0.16, 0x6a4626, 0, 1.33, 0); box(S, 2.66, 0.07, 0.16, 0x6a4626, 0, 0.67, 0);
     for (const s of [1, -1]) { const pl = plate(2.44, 0.5); pl.position.set(0, 1.0, s * 0.065); if (s < 0) pl.rotation.y = PI; S.add(pl); pl.userData.draw(I.name, '#fff6e2', '#4a3220'); }
     I.obs.push({ x: sx + tv.x * 0.7, z: sz + tv.z * 0.7, r: 0.75, k: 'sign' }, { x: sx - tv.x * 0.7, z: sz - tv.z * 0.7, r: 0.75, k: 'sign' }, { x: sx, z: sz, r: 0.7, k: 'sign' });
-    // 木（外の 2 つの輪だけ。札の両はし）
-    if (I.ring === RINGS.length - 1) for (const s of [-1, 1]) { const x = sx + tv.x * s * 2.3, z = sz + tv.z * s * 2.3;
-      box(G, 0.32, 1.1, 0.32, 0x8a5e3a, x, TOP + 0.55, z);
-      box(G, 1.4, 0.9, 1.4, 0x7fcf6a, x, TOP + 1.45, z); box(G, 1.0, 0.7, 1.0, 0x95dc7e, x + 0.08, TOP + 2.2, z - 0.05); box(G, 0.55, 0.4, 0.55, 0xaee69a, x - 0.05, TOP + 2.7, z + 0.05);
-      box(G, 0.45, 0.45, 0.45, 0x6cbf5a, x + tv.x * s * 0.62, TOP + 1.3, z + tv.z * s * 0.62);
-      I.obs.push({ x, z, r: 0.85, k: 'tree' }); }
-    // 区画：まんなか島は横に 2 つ。ほかは島のまわりに輪にならべる（1 辺が島のまん中を向く）
+    // 区画：まんなか島は横に 2 つ。ほかは頭のまわりに輪にならべる（1 辺が島のまん中を向く。耳は森のまま）
     const list = [];
     if (I.ring === 0) for (const s of [-1, 1]) list.push({ x: I.x + tv.x * s * 1.9, z: I.z + tv.z * s * 1.9, u: { x: tv.x * s, z: tv.z * s } });
-    else { const rp = I.R * (I.ring === 1 ? 0.56 : 0.6), a0 = Math.atan2(nv.z, nv.x) + PI / I.nPlots;
+    else { const a0 = Math.atan2(nv.z, nv.x) + PI / I.nPlots;
       for (let k = 0; k < I.nPlots; k++) { const a = a0 + (k / I.nPlots) * PI * 2; list.push({ x: I.x + Math.cos(a) * rp, z: I.z + Math.sin(a) * rp, u: { x: Math.cos(a), z: Math.sin(a) } }); } }
+    const clearGeo = new THREE.CylinderGeometry(1.05, 1.09, SLAB, 20); clearGeo.translate(0, SLAB / 2, 0);
     list.forEach((q, k) => {
       const P = { id: `${I.id}${k}`, I, k, no: k + 1, ring: I.ring, coins: I.coins, x: q.x, z: q.z, u: q.u, v: { x: -q.u.z, z: q.u.x }, rot: -Math.atan2(q.u.z, q.u.x) };
       P.inside = (x, z, m = 0) => { const dx = x - P.x, dz = z - P.z; return Math.abs(dx * P.u.x + dz * P.u.z) <= PLOT / 2 + m && Math.abs(dx * P.v.x + dz * P.v.z) <= PLOT / 2 + m; };
-      const g = new THREE.Group(); g.position.set(P.x, TOP, P.z); g.rotation.y = P.rot; G.add(g);
-      P.baseMat = lam(0xc7a77a); const b = new THREE.Mesh(baseGeo, P.baseMat); b.castShadow = b.receiveShadow = true; g.add(b);
-      P.topMat = lam(0xffffff); const tp = new THREE.Mesh(topGeo, P.topMat); tp.receiveShadow = true; g.add(tp);
-      P.g = g; // 旗は立てない（持ち主は床とふちの色で分かる）
-      // 床の高さ
-      const hb = PLOT * 0.72;
-      C.pads.push({ h: (TOP + SLAB) / K, x0: (P.x - hb) / K, x1: (P.x + hb) / K, z0: (P.z - hb) / K, z1: (P.z + hb) / K, in: (x, z) => P.inside(x * K, z * K) });
+      const g = new THREE.Group(); g.position.set(P.x, TOP, P.z); g.rotation.y = Math.atan2(P.u.x, P.u.z); G.add(g); // g の +z＝島の外がわ
+      const cl = new THREE.Mesh(clearGeo, lam(0xb5e08e)); cl.receiveShadow = true; g.add(cl); // 区画の原っぱ（丸い。格子は出さない）
+      P.g = g; P.bx = P.x + P.u.x * 0.9; P.bz = P.z + P.u.z * 0.9; // 小屋・テントは区画の外がわ寄り（まん中は戦いの旗）
+      P.models = plotModels(g); I.obs.push({ x: P.bx, z: P.bz, r: 0.75, k: 'house', P });
+      C.pads.push({ h: (TOP + SLAB) / K, x0: (P.x - 1.3) / K, x1: (P.x + 1.3) / K, z0: (P.z - 1.3) / K, z1: (P.z + 1.3) / K, in: (x, z) => Math.hypot(x * K - P.x, z * K - P.z) <= 1.05 });
       I.plots.push(P); plots.push(P);
     });
-    // 来た時に立つ所（札の前）
-    I.arrive = { x: I.x + nv.x * (I.ring === 0 ? 0 : 1.7), z: I.z + nv.z * (I.ring === 0 ? 0 : 1.7) };
-    const bb = { x0: (I.x - I.R * 1.2) / K, x1: (I.x + I.R * 1.2) / K, z0: (I.z - I.R * 1.2) / K, z1: (I.z + I.R * 1.2) / K };
-    C.pads.push({ h: TOP / K, ...bb, in: (x, z) => ratio(I, x * K, z * K) <= 0.985 });
+    // 池の目（頭の上がわに 2 つ。区画・札にかからない大きさ）
+    if (I.ring > 0) for (const s of [-1, 1]) { const x = I.x + s * 0.17 * I.R, z = I.z - 0.12 * I.R;
+      let r = 0.11 * I.R; for (const P of I.plots) r = Math.min(r, Math.hypot(x - P.x, z - P.z) - 1.05 - 0.6); for (const o of I.obs) r = Math.min(r, Math.hypot(x - o.x, z - o.z) - o.r - 0.25);
+      if (r < 0.45) continue;
+      const pg = new THREE.Group(); pg.position.set(x, TOP, z); G.add(pg);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.16, r + 0.2, 0.1, 18), lam(0xb8a890)); rim.position.y = 0.03; rim.receiveShadow = true; pg.add(rim);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.1, 18), lam(0x4f9fd8)); w.position.y = 0.045; pg.add(w);
+      const hl = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.32, r * 0.32, 0.1, 12), lam(0xbfe6ff)); hl.position.set(-s * r * 0.3, 0.05, -r * 0.3); pg.add(hl); // 目の光
+      for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2 + 0.4; box(pg, 0.24, 0.12 + (k % 2) * 0.06, 0.2, 0x9a8a74, Math.cos(a) * (r + 0.18), 0.1, Math.sin(a) * (r + 0.18)).rotation.y = -a; } // ふちの石
+      I.obs.push({ x, z, r: r + 0.25, k: 'pond' }); }
+    // 小道（土。平らで薄い）：区画の内がわを回る輪の道と、来た所から札への道。池にかかる所は出さない
+    const seg = (ax, az, bx, bz) => { const L = Math.hypot(bx - ax, bz - az); if (L < 0.2) return; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (I.obs.some((o) => o.k === 'pond' && Math.hypot(mx - o.x, mz - o.z) < o.r + 0.5)) return; piece(deco, 0.62, 0.012, L + 0.1, 0xd9c08a, 0, 0, 0, { r: Math.atan2(bx - ax, bz - az), x: mx, y: TOP + 0.006, z: mz }); };
+    if (I.ring > 0) { const nS = Math.round(rq * 2.2); for (let k = 0; k < nS; k++) { const a = k / nS * PI * 2, b = (k + 1) / nS * PI * 2; seg(I.x + Math.cos(a) * rq, I.z + Math.sin(a) * rq, I.x + Math.cos(b) * rq, I.z + Math.sin(b) * rq); }
+      seg(sx + nv.x * 0.3, sz + nv.z * 0.3, I.x + nv.x * rq, I.z + nv.z * rq); }
+    // 森：耳と、頭のふちのまわりにぎっしり（区画・札・池・来た所はあける。まん中の原っぱは敵の通り道）
+    I.arrive = { x: I.x + nv.x * (I.ring === 0 ? 0 : sb + 1.3), z: I.z + nv.z * (I.ring === 0 ? 0 : sb + 1.3) };
+    const trees = []; let tn = 0;
+    const span = I.R * 2.2, step = 1.0;
+    for (let gx = -span; gx <= span; gx += step) for (let gz = -span * 1.1; gz <= span * 0.8; gz += step) {
+      const sd = I.i * 1000 + tn++, x = I.x + gx + (rnd(sd) - 0.5) * 0.5, z = I.z + gz + (rnd(sd + 0.5) - 0.5) * 0.5, s = 0.8 + rnd(sd + 0.2) * 0.45, tr = 0.45 * s;
+      const rt = ratio(I, x, z), d = Math.hypot(x - I.x, z - I.z);
+      if (rt > 0.93 - tr / I.R) continue;
+      const eye = I.obs.some((o) => o.k === 'pond' && Math.hypot(x - o.x, z - o.z) < o.r + 1.5); // 池の目のまわりも森で囲む（地図の絵と同じ）
+      if (!((rt > 0.42 && (I.ring === 0 || d > rq + 0.6)) || d > I.R * 1.02 || eye)) continue;
+      if (I.ring > 0 && Math.abs(d - rq) < 0.6 + tr) continue; // 輪の道の上には生やさない
+      if (I.plots.some((P) => P.inside(x, z, tr * 0.5) || Math.hypot(x - P.x, z - P.z) < 1.15 + tr * 1.3)) continue;
+      if (Math.hypot(x - sx, z - sz) < 2.3) continue;
+      if (I.obs.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + tr + 0.1)) continue;
+      if (trees.some((o) => Math.hypot(x - o.x, z - o.z) < (o.r + tr) * 0.95)) continue;
+      if (Math.hypot(x - I.arrive.x, z - I.arrive.z) < 1.3) continue;
+      trees.push({ x, z, r: tr, s, v: Math.floor(rnd(sd + 0.7) * 20) });
+    }
+    for (const t of trees) { tree(deco, t.x, t.z, t.s, t.v, rnd(t.x * 3 + t.z) * PI); I.obs.push({ x: t.x, z: t.z, r: t.r * 1.3, k: 'tree' }); } // 当たりは葉のこぶまで
+    // 原っぱの花（低い。踏んでもよい）
+    for (let k = 0; k < Math.round(I.R * 4); k++) { const a = rnd(I.i * 77 + k) * PI * 2, rr = Math.sqrt(rnd(I.i * 91 + k)) * 0.62, x = I.x + Math.cos(a) * rIof(I, a) * rr, z = I.z + Math.sin(a) * rIof(I, a) * rr;
+      if (I.plots.some((P) => Math.hypot(x - P.x, z - P.z) < 1.3) || I.obs.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.1)) continue;
+      piece(deco, 0.12, 0.05, 0.12, [0xfff2a8, 0xffb8c8, 0xffffff, 0xc9b8ff][k % 4], 0, 0, 0, { r: a, x, y: TOP + 0.025, z }); }
+    const dm = new THREE.Mesh(mergeGeometries(deco), vmat); dm.castShadow = dm.receiveShadow = true; G.add(dm);
+    const bb = { x0: (I.x - I.R * 2.2) / K, x1: (I.x + I.R * 2.2) / K, z0: (I.z - I.R * 2.4) / K, z1: (I.z + I.R * 2.2) / K };
+    C.pads.push({ h: TOP / K, ...bb, in: (x, z) => ratio(I, x * K, z * K) <= 0.965 });
   }
-  // 確かめ：島どうしが重ならない（砂浜まで）・区画が島からはみ出さない
+  // 確かめ：島どうしが重ならない（崖のふちまで）・区画が島からはみ出さない・区画に物がかからない
   const check = () => { const bad = [];
-    for (let a = 0; a < isles.length; a++) for (let b = a + 1; b < isles.length; b++) { const A = isles[a], B = isles[b], g = Math.hypot(A.x - B.x, A.z - B.z) - 1.12 * (A.R + B.R); if (g < 2) bad.push(`${A.name}-${B.name} ${g.toFixed(1)}`); }
+    for (let a = 0; a < isles.length; a++) for (let b = a + 1; b < isles.length; b++) { const A = isles[a], B = isles[b]; let g = Infinity;
+      g = gapOf(A, B);
+      if (g < 1.2) bad.push(`${A.name}-${B.name} ${g.toFixed(1)}`); }
     for (const P of plots) for (const s of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = P.x + (P.u.x * s[0] + P.v.x * s[1]) * PLOT / 2, z = P.z + (P.u.z * s[0] + P.v.z * s[1]) * PLOT / 2; if (P.I.ratio(x, z) > P.I.walkR) bad.push(`${P.id} はみ出し`); }
-    for (const P of plots) for (const o of P.I.obs) if (o.P !== P && o.k !== 'pole' && P.inside(o.x, o.z, o.r)) bad.push(`${P.id} ${o.k}`);
+    for (const P of plots) for (const o of P.I.obs) if (o.P !== P && Math.hypot(o.x - P.x, o.z - P.z) < 1.05 + o.r) bad.push(`${P.id} ${o.k}`); // 区画の原っぱ（丸）に物がかからない
     return bad; };
   return { isles, plots, AC, nv, check, start: (env) => startConquest(env, { isles, plots, AC, nv, TOP, SLAB, ext, check }) };
+}
+
+// 区画の上の建物：空き＝木のくい・ほかの人＝テント（持ち主の色）・自分＝小さな家（金の屋根）。どれも小旗つき。g の +z が島の外がわ
+function plotModels(g) {
+  const at = new THREE.Group(); at.position.z = 0.9; at.rotation.y = PI; at.scale.setScalar(1.2); g.add(at); // 入口は島のまん中のほう
+  // 空き地：くい＋白い小旗＋石
+  const empty = new THREE.Group(); at.add(empty);
+  box(empty, 0.1, 0.72, 0.1, 0x9a6a3e, 0, 0.36, 0); box(empty, 0.16, 0.05, 0.16, 0x6e4a2c, 0, 0.73, 0);
+  const ep = box(empty, 0.02, 0.2, 0.3, 0xf6f1e6, 0, 0.6, -0.16);
+  for (const [x, z] of [[0.28, 0.1], [-0.24, 0.18], [0.1, -0.3]]) box(empty, 0.16, 0.1, 0.14, 0xb8ad9a, x, 0.05, z);
+  // テント
+  const tent = new THREE.Group(); at.add(tent);
+  const cloth = lam(0xffffff), cloth2 = lam(0xffffff);
+  const tb = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.95, 4), cloth); tb.rotation.y = PI / 4; tb.position.y = 0.475; tb.castShadow = tb.receiveShadow = true; tent.add(tb);
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.62 * (1 - 0.72 / 0.95) * 1.06, 0.62 * (1 - 0.5 / 0.95) * 1.06, 0.22, 4), cloth2); st.rotation.y = PI / 4; st.position.y = 0.61; st.castShadow = true; tent.add(st); // 帯（凹凸）
+  const door = box(tent, 0.26, 0.42, 0.03, 0x4a3426, 0, 0.2, 0.36); door.rotation.x = -0.434;
+  box(tent, 0.05, 0.3, 0.05, 0x8a6a4a, 0, 1.05, 0);
+  for (const [x, z] of [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) box(tent, 0.06, 0.12, 0.06, 0x8a6a4a, x, 0.06, z);
+  const tp = box(tent, 0.02, 0.16, 0.26, 0xffffff, 0, 1.12, -0.14);
+  // 家（自分）
+  const house = new THREE.Group(); at.add(house);
+  box(house, 0.84, 0.52, 0.7, 0xfff1da, 0, 0.26, 0); box(house, 0.9, 0.06, 0.76, 0xd8c4a0, 0, 0.03, 0);
+  const roof = lam(0xf2c14e);
+  for (const s of [-1, 1]) { const r = box(house, 0.56, 0.08, 0.82, roof, s * 0.24, 0.66, 0); r.rotation.z = s * -0.62; }
+  box(house, 0.08, 0.1, 0.84, 0xd9a032, 0, 0.84, 0); box(house, 0.5, 0.16, 0.66, 0xfff1da, 0, 0.6, 0); box(house, 0.22, 0.12, 0.66, 0xfff1da, 0, 0.72, 0);
+  box(house, 0.2, 0.3, 0.03, 0x8a5a36, 0, 0.17, 0.36); box(house, 0.04, 0.04, 0.02, 0xf2c14e, 0.06, 0.17, 0.38);
+  for (const s of [-1, 1]) { box(house, 0.16, 0.14, 0.03, 0x9fd4ff, s * 0.27, 0.32, 0.36); box(house, 0.2, 0.03, 0.04, 0xffffff, s * 0.27, 0.235, 0.37); }
+  box(house, 0.12, 0.26, 0.12, 0xb07a56, 0.24, 0.86, -0.16);
+  box(house, 0.04, 0.5, 0.04, 0x8a6a4a, -0.36, 1.0, -0.26); const hp = box(house, 0.02, 0.16, 0.26, 0xf2c14e, -0.36, 1.16, -0.4);
+  return { empty, tent, house, cloth, cloth2, tp, hp, ep };
 }
 
 // ---------- 敵（模型。前 +z に顔。ブロック調で凹凸をつける） ----------
@@ -261,7 +344,10 @@ function startConquest(env, A) {
   const triedToday = () => (save.tries && save.tries.day === today() ? save.tries.n : 0);
   const left = () => Math.max(0, TRIES_PER_DAY - triedToday());
   const mine = (I) => (I ? I.plots : plots).filter((P) => ownOf(P).name === me).length;
-  function paint(P) { const o = ownOf(P), c = colOf(o.name, me); P.topMat.color.setHex(o.name == null ? 0xe9dfc8 : o.name === me ? 0xf6d77a : light(c, 0.3)); P.baseMat.color.setHex(o.name == null ? 0xc7a77a : o.name === me ? 0xc9962a : new THREE.Color(c).multiplyScalar(0.72).getHex()); }
+  // 持ち主は区画の上の建物で分かる：空き＝くい・ほかの人＝その人の色のテント・自分＝金の屋根の家
+  function paint(P) { const o = ownOf(P), M = P.models, my = o.name === me, c = colOf(o.name, me);
+    M.empty.visible = o.name == null; M.tent.visible = o.name != null && !my; M.house.visible = my;
+    if (o.name != null && !my) { M.cloth.color.setHex(light(c, 0.1)); M.cloth2.color.setHex(new THREE.Color(c).multiplyScalar(0.74).getHex()); M.tp.material.color.setHex(new THREE.Color(c).multiplyScalar(0.85).getHex()); } }
   function paintAll() { plots.forEach(paint); }
   paintAll();
 
@@ -315,50 +401,60 @@ function startConquest(env, A) {
 <div class="ft"><button type="button" data-r="day">1日1回をリセット（テスト）</button><button type="button" data-r="own">区画をサンプルにもどす</button></div>`;
   const cv = panel.querySelector('canvas'), cx = cv.getContext('2d');
   const info = panel.querySelector('.info'), btns = panel.querySelector('.btns'), leftEl = panel.querySelector('.left');
-  const full = { x: A.AC.x, z: A.AC.z, h: A.ext * 1.1 };
+  // 島の絵の四すみ（頭のまん中・頭の半径からの置き場所）。地図の広さも絵に合わせる
+  const artBox = (I) => ({ x0: I.x + I.S.l * I.R, z0: I.z + I.S.t * I.R, x1: I.x + (I.S.l + I.S.w) * I.R, z1: I.z + (I.S.t + I.S.h) * I.R });
+  const fitBox = (bs, pad) => { const x0 = Math.min(...bs.map((b) => b.x0)), x1 = Math.max(...bs.map((b) => b.x1)), z0 = Math.min(...bs.map((b) => b.z0)), z1 = Math.max(...bs.map((b) => b.z1)); return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, h: Math.max(x1 - x0, z1 - z0) / 2 * pad }; };
+  const full = fitBox(isles.map(artBox), 1.04);
   const sel = { I: null, P: null };
-  let view = { ...full }, viewTo = null;
-  const viewOf = (I) => (I ? { x: I.x, z: I.z, h: I.R * 1.32 } : { ...full });
+  let view = { ...full }, viewTo = null, goBtn = null;
+  const viewOf = (I) => (I ? fitBox([artBox(I)], 1.06) : { ...full });
   const ldImg = (src) => { const im = new Image(); im.onload = () => drawMap(); im.src = src; return im; };
-  const MAPIMG = { sea: ldImg('img/conquest/map_sea.jpg'), isle: [0, 1, 2].map((k) => ldImg(`img/conquest/map_isle${k}.webp`)) }; // 地図の絵（Codex。文字なし。名前の札と番号はここで重ねる）
+  const MAPIMG = { sea: ldImg('img/conquest/map_sea.jpg?v=4'), isle: Object.fromEntries(Object.keys(SHAPES).map((k) => [k, ldImg(`img/conquest/isle_${k}.webp`)])) }; // 地図の絵（Codex。文字なし。名前の札・建物・番号はここで重ねる）
   function zoomTo(I) { viewTo = { from: { ...view }, to: viewOf(I), t0: Date.now() }; requestAnimationFrame(stepView); }
   function stepView() { if (!viewTo) return; const k = Math.min(1, (Date.now() - viewTo.t0) / 280), e = ease(k); for (const key of ['x', 'z', 'h']) view[key] = viewTo.from[key] + (viewTo.to[key] - viewTo.from[key]) * e; drawMap(); if (k < 1) requestAnimationFrame(stepView); else viewTo = null; }
   function drawMap() {
     if (panel.hidden) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.max(10, Math.round(cv.clientWidth * dpr));
     if (cv.width !== W) { cv.width = W; cv.height = W; }
-    const sc = W / (2 * view.h), X = (x) => (x - view.x) * sc + W / 2, Y = (z) => (z - view.z) * sc + W / 2, zoomed = view.h < full.h * 0.5;
-    // 海（Codex の絵。画面いっぱいにひろげる。全体の時は少し大きくして渦をゆったり見せる）
-    if (MAPIMG.sea.complete && MAPIMG.sea.naturalWidth) { const k = zoomed ? 1 : 1.12; cx.drawImage(MAPIMG.sea, (W - W * k) / 2, (W - W * k) / 2, W * k, W * k); } else { cx.fillStyle = '#8fd6f2'; cx.fillRect(0, 0, W, W); }
-    // 渦（島を内から外へ点線でつなぐ）
-    cx.setLineDash([4 * dpr, 5 * dpr]); cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 2 * dpr; cx.beginPath(); isles.forEach((I, i) => { if (i) cx.lineTo(X(I.x), Y(I.z)); else cx.moveTo(X(I.x), Y(I.z)); }); cx.stroke(); cx.setLineDash([]);
+    const sc = W / (2 * view.h), X = (x) => (x - view.x) * sc + W / 2, Y = (z) => (z - view.z) * sc + W / 2, zoomed = view.h < full.h * 0.6;
+    // 海（Codex の絵。少し寄った時も同じ海に見えるよう、全体の大きさのまま動かす）
+    if (MAPIMG.sea.complete && MAPIMG.sea.naturalWidth) { const S = 2 * full.h * 1.25 * sc; cx.drawImage(MAPIMG.sea, X(full.x) - S / 2, Y(full.z) - S / 2, S, S); } else { cx.fillStyle = '#1d4f8f'; cx.fillRect(0, 0, W, W); }
+    const edge = (I, s = 1) => { cx.beginPath(); for (let k = 0; k <= 96; k++) { const a = k / 96 * PI * 2, r = I.rAt(a) * s, x = X(I.x + Math.cos(a) * r), y = Y(I.z + Math.sin(a) * r); if (k) cx.lineTo(x, y); else cx.moveTo(x, y); } cx.closePath(); };
     for (const I of isles) {
-      // 島（Codex の絵。草のふちが 0.4 幅＝R にそろうよう 2.46R の大きさ。島ごとに回して同じに見えないように）
-      const img = MAPIMG.isle[Math.min(I.ring, 2)], S = 2.46 * I.R * sc;
-      if (img.complete && img.naturalWidth) { cx.save(); cx.translate(X(I.x), Y(I.z)); cx.rotate(I.seed * 2.1); cx.drawImage(img, -S / 2, -S / 2, S, S); cx.restore(); }
-      else { cx.beginPath(); cx.arc(X(I.x), Y(I.z), I.R * sc, 0, PI * 2); cx.fillStyle = '#9fd97f'; cx.fill(); }
-      if (sel.I === I) { cx.beginPath(); cx.arc(X(I.x), Y(I.z), I.R * 1.1 * sc, 0, PI * 2); cx.strokeStyle = '#e8607e'; cx.lineWidth = 3 * dpr; cx.setLineDash([7 * dpr, 4 * dpr]); cx.stroke(); cx.setLineDash([]); }
+      // 島（Codex の絵。頭のまん中と半径を当たり判定の形にそろえて置く）
+      const img = MAPIMG.isle[I.shape], b = artBox(I);
+      if (img && img.complete && img.naturalWidth) cx.drawImage(img, X(b.x0), Y(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc);
+      else { edge(I); cx.fillStyle = '#6fae55'; cx.fill(); }
+      if (sel.I === I) { edge(I, 1.06); cx.strokeStyle = '#ffd75e'; cx.lineWidth = 3 * dpr; cx.setLineDash([8 * dpr, 5 * dpr]); cx.stroke(); cx.setLineDash([]); }
+      // 区画の建物（3D と同じ：空き＝くいと白旗・ほかの人＝その人の色のテント・自分＝金の屋根の家）
+      const u = Math.max(6 * dpr, 0.95 * sc);
       for (const P of I.plots) {
-        const o = ownOf(P), c = o.name == null ? 0xece3cf : o.name === me ? 0xf6d77a : light(colOf(o.name, me), 0.15);
-        const hw = PLOT / 2 * 0.94, pts = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [X(P.x + (P.u.x * a + P.v.x * b) * hw), Y(P.z + (P.u.z * a + P.v.z * b) * hw)]);
-        cx.beginPath(); pts.forEach(([x, y], k) => (k ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.closePath(); cx.fillStyle = hex(c); cx.globalAlpha = 0.92; cx.fill(); cx.globalAlpha = 1;
-        const hit = sel.P === P; cx.lineWidth = (hit ? 3 : o.name === me ? 2 : 1) * dpr; cx.strokeStyle = hit ? '#e8607e' : o.name === me ? '#b8860b' : 'rgba(110,80,40,.75)'; cx.stroke();
-        if (zoomed) { const px = X(P.x), py = Y(P.z), fs = Math.max(9, Math.min(16, PLOT * sc * 0.3)); cx.font = `900 ${fs}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#4a3220'; cx.fillText(String(P.no), px, py); }
+        const o = ownOf(P), my = o.name === me, bx = X(P.bx), by = Y(P.bz), px = X(P.x), py = Y(P.z);
+        cx.beginPath(); cx.arc(px, py, 1.15 * sc, 0, PI * 2); cx.fillStyle = 'rgba(214,240,170,.5)'; cx.fill();
+        if (sel.P === P) { cx.lineWidth = 3 * dpr; cx.strokeStyle = '#ff5a7a'; cx.stroke(); }
+        cx.lineJoin = 'round'; cx.lineWidth = Math.max(1, u * 0.14); cx.strokeStyle = '#3a2a1a';
+        if (o.name == null) { cx.fillStyle = '#9a6a3e'; cx.fillRect(bx - u * 0.07, by - u * 0.9, u * 0.14, u * 0.95); cx.beginPath(); cx.moveTo(bx + u * 0.07, by - u * 0.88); cx.lineTo(bx + u * 0.55, by - u * 0.72); cx.lineTo(bx + u * 0.07, by - u * 0.56); cx.closePath(); cx.fillStyle = '#fffaf0'; cx.fill(); cx.stroke(); }
+        else if (!my) { const c = colOf(o.name, me);
+          cx.beginPath(); cx.moveTo(bx, by - u * 0.85); cx.lineTo(bx + u * 0.62, by + u * 0.3); cx.lineTo(bx - u * 0.62, by + u * 0.3); cx.closePath(); cx.fillStyle = hex(light(c, 0.1)); cx.fill(); cx.stroke();
+          cx.beginPath(); cx.moveTo(bx, by - u * 0.85); cx.lineTo(bx + u * 0.62, by + u * 0.3); cx.lineTo(bx, by + u * 0.3); cx.closePath(); cx.fillStyle = hex(new THREE.Color(c).multiplyScalar(0.78).getHex()); cx.fill();
+          cx.beginPath(); cx.moveTo(bx, by - u * 0.12); cx.lineTo(bx + u * 0.2, by + u * 0.3); cx.lineTo(bx - u * 0.2, by + u * 0.3); cx.closePath(); cx.fillStyle = '#4a3426'; cx.fill(); }
+        else { cx.fillStyle = '#fff1da'; cx.fillRect(bx - u * 0.48, by - u * 0.2, u * 0.96, u * 0.55); cx.strokeRect(bx - u * 0.48, by - u * 0.2, u * 0.96, u * 0.55);
+          cx.beginPath(); cx.moveTo(bx - u * 0.66, by - u * 0.16); cx.lineTo(bx, by - u * 0.8); cx.lineTo(bx + u * 0.66, by - u * 0.16); cx.closePath(); cx.fillStyle = '#f2c14e'; cx.fill(); cx.stroke(); cx.fillStyle = '#8a5a36'; cx.fillRect(bx - u * 0.1, by + u * 0.02, u * 0.2, u * 0.33); }
+        if (zoomed) { const fs = Math.max(10 * dpr, Math.min(16 * dpr, 0.5 * sc)), t = String(P.no), qx = X(P.x - P.u.x * 0.45), qy = Y(P.z - P.u.z * 0.45); cx.font = `900 ${fs}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+          cx.beginPath(); cx.arc(qx, qy, fs * 0.72, 0, PI * 2); cx.fillStyle = sel.P === P ? '#ff5a7a' : 'rgba(255,250,240,.95)'; cx.fill(); cx.fillStyle = sel.P === P ? '#fff' : '#4a3220'; cx.fillText(t, qx, qy + dpr); }
       }
     }
     // 自分のいる所
     const H = hero(); if (H && isleOf(H.ch.position.x, H.ch.position.z)) { const x = X(H.ch.position.x), y = Y(H.ch.position.z); cx.beginPath(); cx.arc(x, y, 5 * dpr, 0, PI * 2); cx.fillStyle = '#ff5a7a'; cx.fill(); cx.lineWidth = 2 * dpr; cx.strokeStyle = '#fff'; cx.stroke(); }
-    // 島の名前の札（1 行）。島の下 → 上 → 右 → 左の順に、ほかの札・島に重ならない所へ
-    cx.font = `900 ${Math.round(12 * dpr)}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    const boxes = [], discs = isles.map((I) => ({ x: X(I.x), y: Y(I.z), r: I.R * 1.08 * sc }));
-    const hitB = (b) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) || discs.some((d, k) => k !== b.k && (Math.max(b.x0, Math.min(d.x, b.x1)) - d.x) ** 2 + (Math.max(b.y0, Math.min(d.y, b.y1)) - d.y) ** 2 < d.r * d.r);
-    const order = [...isles].sort((a, b) => (sel.I === b) - (sel.I === a));
-    for (const I of order) { const t = I.name, w = cx.measureText(t).width + 12 * dpr, h = 18 * dpr, cxI = X(I.x), cyI = Y(I.z), rI = I.R * 1.1 * sc + 2 * dpr;
-      const cands = [[cxI, cyI + rI + h / 2], [cxI, cyI - rI - h / 2], [cxI + rI + w / 2, cyI], [cxI - rI - w / 2, cyI]];
-      let at = null; for (const [x, y] of cands) { const b = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, k: I.i }; if (!hitB(b)) { at = b; break; } }
-      if (!at) { const [x, y] = cands[0]; at = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 }; }
-      boxes.push(at); if (at.x1 < 0 || at.x0 > W || at.y1 < 0 || at.y0 > W) continue;
-      cx.fillStyle = sel.I === I ? '#e8607e' : 'rgba(255,255,255,.93)'; rr(at.x0, at.y0, w, h, h / 2); cx.fill(); cx.fillStyle = sel.I === I ? '#fff' : '#4a3220'; cx.fillText(t, (at.x0 + at.x1) / 2, (at.y0 + at.y1) / 2 + dpr); }
+    // 島の名前の札（1 行。島の上、頭の下のほう）。えらんだ島には「移動」のボタンを札の下に
+    goBtn = null;
+    const fs = Math.round((zoomed ? 15 : 12) * dpr); cx.font = `900 ${fs}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for (const I of isles) { const t = I.name, w = cx.measureText(t).width + fs * 1.1, h = fs * 1.6, x = X(I.x), y = Y(I.z + I.rAt(PI / 2) * (zoomed ? 0.86 : 0.5)), on = sel.I === I;
+      cx.fillStyle = on ? '#e8607e' : 'rgba(40,52,40,.82)'; rr(x - w / 2, y - h / 2, w, h, h / 2); cx.fill(); cx.lineWidth = 2 * dpr; cx.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.75)'; cx.stroke();
+      cx.fillStyle = '#fff'; cx.fillText(t, x, y + dpr);
+      if (on && !G) { const t2 = '移動', w2 = cx.measureText(t2).width + fs * 1.6, h2 = fs * 1.75, y2 = zoomed ? y - h / 2 - h2 / 2 - 4 * dpr : y + h / 2 + h2 / 2 + 4 * dpr;
+        cx.fillStyle = '#2f8f8a'; rr(x - w2 / 2, y2 - h2 / 2, w2, h2, 7 * dpr); cx.fill(); cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = '#fff'; cx.fillText(t2, x, y2 + dpr);
+        goBtn = { x0: (x - w2 / 2) / dpr, x1: (x + w2 / 2) / dpr, y0: (y2 - h2 / 2) / dpr, y1: (y2 + h2 / 2) / dpr, I }; } }
   }
   function rr(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   function renderInfo() {
@@ -383,10 +479,11 @@ function startConquest(env, A) {
   function openMap(I, P) { panel.hidden = false; sel.I = I || null; sel.P = P || null; view = viewOf(sel.I); renderInfo(); drawMap(); }
   cv.addEventListener('click', (e) => {
     const r = cv.getBoundingClientRect(), W = r.width, sc = W / (2 * view.h), x = view.x + (e.clientX - r.left - W / 2) / sc, z = view.z + (e.clientY - r.top - W / 2) / sc;
-    const zoomed = view.h < full.h * 0.5;
-    if (zoomed) { const P = plots.find((q) => q.inside(x, z, 0.15)); if (P) { sel.P = P; sel.I = P.I; renderInfo(); drawMap(); return; } }
+    const zoomed = view.h < full.h * 0.6, mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (goBtn && mx >= goBtn.x0 && mx <= goBtn.x1 && my >= goBtn.y0 && my <= goBtn.y1) { panel.hidden = true; goVisit(goBtn.I, sel.P && sel.P.I === goBtn.I ? sel.P : null); return; }
+    if (zoomed) { const P = plots.find((q) => q.I === sel.I && Math.hypot(x - q.x, z - q.z) < 1.3) || plots.find((q) => q.I === sel.I && Math.hypot(x - q.bx, z - q.bz) < 0.8); if (P) { sel.P = P; sel.I = P.I; renderInfo(); drawMap(); return; } }
     let best = null, bd = Infinity; for (const I of isles) { const d = I.ratio(x, z); if (d < bd) { bd = d; best = I; } }
-    if (best && bd < (zoomed ? 1.1 : 1.35)) { if (sel.I !== best || sel.P) { sel.I = best; sel.P = null; zoomTo(best); renderInfo(); } return; }
+    if (best && bd < (zoomed ? 1.05 : 1.15)) { if (sel.I !== best || sel.P) { sel.I = best; sel.P = null; zoomTo(best); renderInfo(); } return; }
     sel.I = null; sel.P = null; zoomTo(null); renderInfo();
   });
   panel.querySelector('.x').onclick = () => { panel.hidden = true; };
@@ -458,8 +555,10 @@ function startConquest(env, A) {
   const puff = (x, y, z, col, n = 7, sp = 2.4) => { for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), col ? lam(col, { transparent: true }) : puffM.clone()); m.position.set(x, y, z); FX.add(m); const a = (k / n) * PI * 2; puffs.push({ m, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 2 + Math.random(), t: 0 }); } };
   const arrows = new THREE.Group(); scene.add(arrows);
   const edgeR = (I, a) => { const dx = Math.sin(a), dz = Math.cos(a); let r = I.R * 0.5; while (r < I.R * 1.3 && I.ratio(I.x + dx * r, I.z + dz * r) < 1) r += 0.1; return r; };
-  // 敵が出る所：島のふちの、区画のない所（ほかの物にも重ならない）
-  function spawnAt(I, a, s = 0.5) { for (const k of [0.84, 0.8, 0.88, 0.76]) { const r = edgeR(I, a) * k, x = I.x + Math.sin(a) * r, z = I.z + Math.cos(a) * r; if (I.obs.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + s) && I.ratio(x, z) < I.walkR) return { x, z }; } const r = edgeR(I, a) * 0.84; return { x: I.x + Math.sin(a) * r, z: I.z + Math.cos(a) * r }; }
+  // 敵が出る所：森から原っぱに出てくる所（区画・木・池にかからない。耳の森の中には出ない）
+  function spawnAt(I, a, s = 0.5) { for (const k of [0.4, 0.36, 0.44, 0.32, 0.28, 0.48]) for (const o of [0, 0.14, -0.14, 0.28, -0.28]) { const b = a + o, r = Math.min(edgeR(I, b), I.R) * k, x = I.x + Math.sin(b) * r, z = I.z + Math.cos(b) * r;
+      if (I.obs.every((q) => Math.hypot(x - q.x, z - q.z) > q.r + s) && I.ratio(x, z) < I.walkR && !I.plots.some((P) => P.inside(x, z, s * 0.6))) return { x, z }; }
+    const r = Math.min(edgeR(I, a), I.R) * 0.4; return { x: I.x + Math.sin(a) * r, z: I.z + Math.cos(a) * r }; }
   function showArrows(I, dirs) {
     arrows.clear();
     for (const a of dirs) { const p = spawnAt(I, a, 0.7);
@@ -483,7 +582,6 @@ function startConquest(env, A) {
     G.dirs = dirsFor(WAVE.dirs(1));
     openBtn.hidden = true;
     G.flag = makeFlag(P, colOf(o.name, me));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.12, 40), new THREE.MeshBasicMaterial({ color: 0xf08a8a, transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -PI / 2; ring.position.set(P.x, TOP + A.SLAB + 0.006, P.z); scene.add(ring); G.ring = ring;
     warp(() => {
       const at = freeSpot(I, [[-0.95, 0], [0, 0.95], [0, -0.95], [0.95, 0]].map(([a, b]) => ({ x: P.x + P.u.x * a + P.v.x * b, z: P.z + P.u.z * a + P.v.z * b })), 0.3) || { x: P.x - P.u.x * 0.95, z: P.z - P.u.z * 0.95 };
       const ux = P.u.x, uz = P.u.z; // 区画の外がわからカメラで見る（島のまん中と、敵の来るほうが入る）
@@ -593,7 +691,7 @@ function startConquest(env, A) {
     over.querySelector('.stay').onclick = () => { over.hidden = true; endBattle(); visit = { I, back: G0back }; backBtn.hidden = false; openBtn.hidden = false; };
     const G0back = G.back;
   }
-  function endBattle() { const g = G; if (!g) return; for (const s of g.slimes) scene.remove(s.g); for (const f of g.fenceG || []) scene.remove(f); for (const t of g.traps) scene.remove(t.g); arrows.clear(); scene.remove(g.ring); if (g.flag) scene.remove(g.flag);
+  function endBattle() { const g = G; if (!g) return; for (const s of g.slimes) scene.remove(s.g); for (const f of g.fenceG || []) scene.remove(f); for (const t of g.traps) scene.remove(t.g); arrows.clear(); if (g.flag) scene.remove(g.flag);
     holdHammer(false); const H = hero(); if (H) H.speedMul = 1; G = null; }
   function leave() {
     const back = G ? G.back : visit ? visit.back : null; if (!back) return;
