@@ -1793,6 +1793,10 @@
     "chorePerDay": 5,
     "choreGoal": 300
   },
+  "village": {
+    "note": "遊ぶの「村」タブ（js/play/village.js）。on が true の時だけ出る",
+    "on": true
+  },
   "firebase": {
     "note": "今は使わない（自分の村人は play の専用のリンク）。設定は js/firebase-config.js",
     "linkWord": "つなぐ"
