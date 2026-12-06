@@ -419,5 +419,23 @@
   "display": "aisu_sui",
   "via": "dm",
   "joinedAt": "15:29"
+ },
+ {
+  "key": "a83b8602fd",
+  "igId": "06e9dc70acd31526",
+  "name": "tsakana98",
+  "userHash": "3e6d6c88d631d29a",
+  "skin": 180,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "08-22",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "tsakana98",
+  "via": "dm",
+  "joinedAt": "16:03"
  }
 ]
