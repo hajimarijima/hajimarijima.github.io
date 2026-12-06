@@ -5,6 +5,7 @@
 //   コインの絵はガチャのページのドット絵のコイン（video/chira/island_coin.svg と同じ）。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { rouletteGame } from './roulette.js';
 
 // 両替の割合（メダルゲーム）：島コイン coins 枚 → メダル medals 枚。ここを変えるだけで画面の表示も変わる
 export const EXCHANGE = { coins: 100, medals: 10 };
@@ -828,6 +829,7 @@ const CSS = `
 .arc-ctl .big{display:flex;align-items:center;gap:6px;height:50px;padding:0 18px;margin-left:6px;background:linear-gradient(#ff6fbc,#e0287f);font-weight:900;font-size:17px;box-shadow:0 4px 0 #8f1450}
 .arc-ctl .big.sub{background:linear-gradient(#ffd84a,#e8a10c);color:#5a3200;box-shadow:0 4px 0 #9a6400;padding:0 12px;font-size:15px}
 @media (max-width:420px){.arc-ctl{gap:4px;padding:8px 4px}.arc-ctl .pad{width:40px}.arc-ctl .big{padding:0 12px;margin-left:2px}.arc-ctl .big.sub{padding:0 8px;font-size:13px;gap:3px}}
+@media (max-width:420px){.arc-tabs{gap:4px;padding:0 8px 8px}.arc-tabs button{font-size:12px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
 .arc-sub{display:flex;gap:6px;padding:0 10px 10px}
 .arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#2c2552;font-size:13px;font-weight:700;box-shadow:0 3px 0 #1b1638}
@@ -859,7 +861,7 @@ function thumb(P) {
   } catch (e) { return COIN_URL; }
 }
 
-const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame]];
+const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame], ['roulette', 'ルーレット', rouletteGame]];
 const RANK_NAME = { mole: 'もぐらたたき' };
 
 export function openArcade(first = 'crane') {
