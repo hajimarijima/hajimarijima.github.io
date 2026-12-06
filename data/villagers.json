@@ -623,5 +623,24 @@
   "display": "mashiko_18",
   "via": "dm",
   "joinedAt": "22:17"
+ },
+ {
+  "key": "3132aaf82c",
+  "igId": "cd45b839d3d85a80",
+  "name": "st234345",
+  "userHash": "f41e76a0c7532a73",
+  "skin": 40,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "profile": {
+   "food": "鉄道作ってください"
+  },
+  "birthday": "04-19",
+  "hidden": false,
+  "display": "st234345",
+  "via": "dm",
+  "profileAt": "2026-12-06T14:50:07.395Z",
+  "joinedAt": "23:50"
  }
 ]
