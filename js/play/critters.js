@@ -142,7 +142,15 @@ export function buildWild(C) {
   for (let i = 0; i < 26; i++) { const a = (i / 26) * PI * 2 + 0.1; if (nearB(a)) continue; const r = rI(a) * 1.155, w = 0.35 + (i % 3) * 0.12, h = 0.25 + ((i * 7) % 5) * 0.08;
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.32), new THREE.MeshLambertMaterial({ color: i % 2 ? 0x9fd6ea : 0xc8ecf6, flatShading: true })); m.position.set(IX + Math.cos(a) * r, 0.13 + h / 2 - 0.02, IZ + Math.sin(a) * r); m.rotation.set(0.12 * (i % 3 - 1), -a + PI / 2, 0.1 * ((i % 2) * 2 - 1)); m.castShadow = true; G.add(m); }
   // 雪の山（縁に沿って。低いので動物はよける＝当たりの箱）
-  const mound = (x, z, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 6, 0, PI * 2, 0, PI / 2), new THREE.MeshLambertMaterial({ color: 0xfbfdff, flatShading: true })); m.scale.y = 0.6; m.position.set(x, SNOW - 0.02, z); m.castShadow = m.receiveShadow = true; G.add(m); solidW(C, x - r, x + r, z - r, z + r, 'snow'); };
+  // 雪の小山：上が明るく下のふちが暗い盛り上がり＋てっぺんの丸み（上から見てもくぼみに見えないように）
+  // 3 段：下のふちは青みの濃い雪 → 中段 → てっぺんは真っ白の丸み（色は段で分ける。まとめて 1 つにする時に頂点色が落ちるため）
+  const moundTone = [0xa9bfd6, 0xdde8f3, 0xffffff].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+  const mound = (x, z, r) => {
+    let y = SNOW - 0.02;
+    [[1, 0.42], [0.74, 0.36], [0.44, 0.3]].forEach(([s, h], i) => {
+      const rr = r * s, m = new THREE.Mesh(new THREE.SphereGeometry(rr, 12, 5, 0, PI * 2, 0, PI / 2), moundTone[i]); m.scale.y = (r * h) / rr * 1.2;
+      m.position.set(x + r * 0.06 * i, y, z - r * 0.04 * i); m.castShadow = m.receiveShadow = true; G.add(m); y += r * h * 0.9; });
+    solidW(C, x - r, x + r, z - r, z + r, 'snow'); };
   [[0.6, 0.83, 1.4], [1.4, 0.8, 1.1], [2.6, 0.84, 1.6], [3.2, 0.78, 1.0], [4.0, 0.82, 1.3], [5.5, 0.84, 1.2]].forEach(([a, k, r]) => mound(IX + Math.cos(a) * rI(a) * k, IZ + Math.sin(a) * rI(a) * k, r));
   // 氷山（島の奥・とがった円すいを 3 つ重ね、土台に段）
   const berg = (x, z, y, h, w, rot, solid = true) => { const B = new THREE.Group(); B.position.set(x, y, z); B.rotation.y = rot; G.add(B);
@@ -437,7 +445,8 @@ function startWild(env, H, ice, annex) {
         if (k >= 0) {
           const fy = Math.sin(Hh.yaw), fz = Math.cos(Hh.yaw), ground = floorAt(a.x, a.z);
           let ax = 0; if (k < 0.4) ax = -2.7 * ease(k / 0.4); else if (k < 0.65) ax = -2.7 + 1.9 * ease((k - 0.4) / 0.25); else if (k < 1.7) ax = -0.8; else ax = -0.8 * (1 - ease((k - 1.7) / 0.35));
-          P.rarm.rotation.set(ax, 0, 0.12);
+          P.rarm.rotation.set(ax, 0, 0.12); P.hand.position.x = 0;
+          Hh.ch.updateMatrixWorld(true); // 描く前に腕の行列を作り直す（onBeforeRender は行列更新のあとなので、しないと腕が前のコマの形で描かれて柄が手から離れる）
           P.hand.getWorldPosition(_h);
           const up = _p.set(hp.x - fy * 0.3, Hh.ch.position.y + 3.3, hp.z - fz * 0.3), land = _r.set(a.x, ground + 0.03, a.z);
           let tilt = 0;
