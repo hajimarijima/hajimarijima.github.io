@@ -1102,6 +1102,7 @@ const CSS = `
 .arc-hud:empty + .arc-msg{top:8px}
 .arc-msg{position:absolute;top:46px;left:50%;transform:translateX(-50%);background:#fff;color:#c0186a;box-shadow:0 0 0 4px rgba(255,120,190,.45),0 3px 8px rgba(120,80,40,.3);padding:7px 16px;border-radius:999px;white-space:nowrap;font-weight:800;font-size:15px;pointer-events:none}
 .arc-msg:empty{display:none}
+.arc-view.g-medal .arc-msg{top:auto!important;bottom:10px}
 .arc-pt{position:absolute;font-weight:900;font-size:22px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);transform:translate(-50%,-50%)}
 .arc-ctl{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px 8px;min-height:66px}
 .arc-ctl .pad{display:flex;align-items:center;justify-content:center;padding:0;width:46px;height:46px;flex:none;background:#fff;font-size:18px;box-shadow:0 4px 0 #d8b98a}
@@ -1182,6 +1183,7 @@ export function openArcade(first = 'crane') {
     if (game) game.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     const G = GAMES.find((g) => g[0] === k) || GAMES[0]; gkey = G[0]; game = G[2](api);
     el.querySelectorAll('.arc-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === gkey));
+    view.classList.toggle('g-medal', gkey === 'medal'); // メダルは看板と抽選画面が上にあるので、ひとことは下に出す
     closePop(); resize(); game.ctl(ctlEl); api.say(''); game.start();
   }
   function closePop() { if (pop) { pop.remove(); pop = null; } }
