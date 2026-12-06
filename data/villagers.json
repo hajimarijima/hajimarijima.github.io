@@ -586,5 +586,23 @@
   "display": "roku3sumk7",
   "via": "dm",
   "joinedAt": "18:28"
+ },
+ {
+  "key": "b06beb3e97",
+  "igId": "1de7837b3e49d9ad",
+  "name": "10masura",
+  "userHash": "6051d13aed460ee3",
+  "skin": 39,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "01-23",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "10masura",
+  "via": "dm",
+  "joinedAt": "18:53"
  }
 ]
