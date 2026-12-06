@@ -33,6 +33,7 @@ export async function mountInv(config0) {
   let store, L = {};
   const meSet = (W.me && W.me.settings) || {};
   if (v) { await loadGenderTags(); const g = pickedGender(v, meSet); if (g && g !== v.gender) v = withGender(v, g); } // web で選んだ性別を、毎日の更新の前でも見せる
+  if (v) {
     const life = await load('life').catch(() => ({}));
     L = (life && life[v.key]) || {};
     who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
