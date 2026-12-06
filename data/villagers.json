@@ -364,5 +364,24 @@
   "display": "ruru260812",
   "via": "dm",
   "joinedAt": "21:41"
+ },
+ {
+  "key": "c9bb5b3e6b",
+  "igId": "3895eea64ce818ef",
+  "name": "o_osuke9",
+  "userHash": "a9889c7d692e6e2f",
+  "skin": 61,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "11-21",
+  "profile": {
+   "food": "ミルク"
+  },
+  "skinBody": "male",
+  "hidden": false,
+  "display": "o_osuke9",
+  "via": "dm",
+  "joinedAt": "15:00"
  }
 ]
