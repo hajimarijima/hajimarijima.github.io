@@ -16,6 +16,7 @@ import { makeRng } from './rules.js';
 import { makeHero, tickHero, rodTip } from './hero.js';
 import { setTool } from '../character.js';
 import { buildWild } from './critters.js'; // 氷の島・野の動物・つかまえる遊び（EXTRAS の時だけ使う）
+import { buildArch } from './conquest.js'; // 占領戦の島々（EXTRAS の時だけ使う）
 
 export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
@@ -1733,6 +1734,7 @@ export function buildVillage({ config, villagers }) {
     }
     noTree.push(rectW(FC, -11, 11, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
   }
+  const arch = EXTRAS ? buildArch({ scene, K, RI, extraWalk, pads, solidRect }) : null; // 占領戦（js/play/conquest.js）：北西の海の島々
   if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
 
   // ---- 岩（ごつごつの自然な岩）と木：村の外の草地に。北の端（通りの先）は草だけにする ----
@@ -1764,7 +1766,7 @@ export function buildVillage({ config, villagers }) {
   const blocked = (x, z, pad = CLEAR) => { const list = buckets.get(Math.floor(x / BK) * 4096 + Math.floor(z / BK)); if (list) for (const s of list) if (x > s.x0 - pad && x < s.x1 + pad && z > s.z0 - pad && z < s.z1 + pad) return true; return false; };
   const walkable = (x, z) => (shoreDist(ISLE, x, z) > 0.7 || extraWalk.some((f) => f(x / K, z / K))) && !blocked(x, z);
   const lineOk = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15); for (let i = 1; i <= n; i++) { const k = i / n; if (!walkable(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false; } return true; };
-  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0); // 升は氷の島まで
+  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0, arch ? arch.reach + 2 : 0); // 升は氷の島・占領戦の島まで
   const S = 0.5, O = -RG, N = Math.ceil((2 * RG) / S) + 1;
   const grid = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) grid[i * N + k] = walkable(O + i * S, O + k * S) ? 1 : 0;
@@ -1819,5 +1821,6 @@ export function buildVillage({ config, villagers }) {
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: { x: STAD.x * K, z: STAD.z * K }, hospital: { x: HOS.x * K, z: HOS.z * K } } };
   if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
   if (wild) extras.wild = wild.start({ scene, K, walkable, floorAt, isle: ISLE, SANDW, solids, anims, noGo: [rectW(ctx(ZOO), -26, 26, -48, 22)].map((r) => ({ x0: r.x0 * K, x1: r.x1 * K, z0: r.z0 * K, z1: r.z1 * K })) });
+  if (arch) extras.conquest = arch.start({ scene, K, floorAt, anims });
   return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap };
 }
