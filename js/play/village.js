@@ -797,12 +797,12 @@ function framedWin(par, x, y, z, ry, w, h, o = {}) {
 }
 // 字を板から浮かせた看板：厚い板＋出っぱった縁（4 本）＋字（字だけの絵を 3 枚、少しずつ前へ。奥の 2 枚は濃い色で字の厚みに見せる）。字は 1 行（はみ出す時は小さく）
 const signTexCache = {};
-function textTex(text, w, h) {
-  const key = text + '|' + (w / h).toFixed(2);
+function textTex(text, w, h, k = 0.84) {
+  const key = text + '|' + (w / h).toFixed(2) + '|' + k;
   if (signTexCache[key]) return signTexCache[key];
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(64, Math.round(1024 * h / w));
   const g = cv.getContext('2d'), cw = cv.width, chh = cv.height;
-  let fs = Math.round(chh * 0.84); g.font = `900 ${fs}px ${FONT}`;
+  let fs = Math.round(chh * k); g.font = `900 ${fs}px ${FONT}`;
   while (fs > 10 && g.measureText(text).width > cw * 0.9) { fs -= 2; g.font = `900 ${fs}px ${FONT}`; }
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, chh / 2 + fs * 0.05);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -815,7 +815,7 @@ function raisedSign(par, text, w, h, o, x, y, z, ry = 0) {
   const fr = (x0, x1, y0, y1) => (o.frameGlow ? gbox(G, x0, x1, y0, y1, D - 0.02, D + 0.12, o.frame, 0.9) : vbox(G, x0, x1, y0, y1, D - 0.02, D + 0.12, o.frame));
   fr(-w / 2 - 0.04, w / 2 + 0.04, h / 2 - FW, h / 2 + 0.04); fr(-w / 2 - 0.04, w / 2 + 0.04, -h / 2 - 0.04, -h / 2 + FW);
   fr(-w / 2 - 0.04, -w / 2 + FW, -h / 2, h / 2); fr(w / 2 - FW, w / 2 + 0.04, -h / 2, h / 2);
-  const iw = w - 2 * FW - 0.1, ih = h - 2 * FW - 0.06, { tex, fs } = textTex(text, iw, ih);
+  const iw = w - 2 * FW - 0.1, ih = h - 2 * FW - 0.06, { tex, fs } = textTex(text, iw, ih, o.fs);
   [[0.05, o.side ?? 0x222222, 0], [0.09, o.side ?? 0x222222, 0], [0.13, o.fg, o.glow ? 0.85 : 0]].forEach(([dz, col, ei], i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(iw, ih), new THREE.MeshLambertMaterial({ map: tex, color: col, transparent: true, alphaTest: 0.45, emissive: ei ? col : 0x000000, emissiveMap: ei ? tex : null, emissiveIntensity: ei }));
     m.position.set(i < 2 ? 0.03 : 0, i < 2 ? -0.03 : 0, D + dz); G.add(m);
@@ -1224,7 +1224,7 @@ function makeZoo(C) {
     solidW(C, x - 0.85, x + 0.85, ZF - 0.85, ZF + 0.85, 'pillar');
   }
   vbox(G, -GX + 0.6, GX - 0.6, 4.6, 5.0, ZF - 0.35, ZF + 0.35, 0x6a4626); vbox(G, -GX + 0.6, GX - 0.6, 5.0, 5.12, ZF - 0.45, ZF + 0.45, 0x5a3a1e);
-  const sg = raisedSign(G, '動物園', 5.6, 1.5, { bg: 0xfff4d6, frame: 0x6a4626, fg: 0x2f7a3a, side: 0x1a4a22, depth: 0.3 }, 0, 5.12 + 0.75 + 0.02, ZF - 0.15);
+  const sg = raisedSign(G, '動物園', 5.8, 2.0, { bg: 0xfff4d6, frame: 0x6a4626, fg: 0x2f7a3a, side: 0x1a4a22, depth: 0.3, fs: 0.95 }, 0, 5.12 + 1.0 + 0.02, ZF - 0.15); // 字は板の高さの 7 割ほど（柱の笠の内側に収まる幅）
   { const bx = 7.6, bz = ZF + 2.6; // 切符売り場（ゲートの右の外）：小屋・窓口・三角の屋根（軒が出る）
     vbox(G, bx - 1.7, bx + 1.7, 0, 0.3, bz - 1.4, bz + 1.4, STONE2); vbox(G, bx - 1.5, bx + 1.5, 0.3, 3.0, bz - 1.2, bz + 1.2, 0xf2e6c8);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(G, bx + sx * 1.5 - 0.15, bx + sx * 1.5 + 0.15, 0.3, 3.0, bz + sz * 1.2 - 0.15, bz + sz * 1.2 + 0.15, 0x8a5a32);
