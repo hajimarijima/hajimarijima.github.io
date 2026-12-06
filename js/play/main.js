@@ -96,6 +96,7 @@ async function main() {
   const resetAt = Date.now() + msToReset();
   setInterval(() => { if (Date.now() >= resetAt && !C.busy && !T.busy && !(tab === 'fish' && F.state !== 'ready')) location.reload(); }, 20000);
   let tab = 'fish';
+  let V = null, vmark = null; // 村（テスト。?village=1 の時だけ js/play/village.js の場面が入る）
 
   // ---------- 釣り ----------
   const F = { state: 'ready', t0: 0, biteAt: 0, land: null, from: null };
@@ -461,6 +462,25 @@ async function main() {
     S.scene.add(s); pops.push({ s, t0: clock.getElapsedTime() });
   }
 
+  // ---------- 村（テスト）：広場から歩いて、家・お店を見て回る ----------
+  function toVillage() {
+    H.mode = 'idle'; H.ch.userData.showFish = null; setTool(H.ch, null);
+    place(H, V.start.x, V.start.z, V.start.yaw); H.ch.position.y = V.floorAt(V.start.x, V.start.z);
+    bob.visible = false; line.visible = false; ring.material.opacity = 0; alert.hidden = true;
+    const K2 = zoomK();
+    camera.position.set(V.start.x + 1.5, 1 + 13 * K2, V.start.z + 13 * K2); // 南の家の屋根ごしに、広場と北の予定地まで見える高さ controls.target.set(V.start.x, 1, V.start.z - 1);
+    controls.minDistance = 4; controls.maxDistance = 90;
+    left.hidden = true; bar.hidden = true; act.hidden = true; act.classList.remove('hot');
+    say('タップした所へ歩きます');
+  }
+  function villageWalk(x, z) {
+    const to = V.nearestWalkable(x, z);
+    const path = to && V.findPath({ x: H.ch.position.x, z: H.ch.position.z }, to);
+    if (!path) { say('そこへは行けないみたい'); return; }
+    vmark.position.set(to.x, V.floorAt(to.x, to.z) + 0.02, to.z); vmark.material.opacity = 0.85; vmark.userData.t0 = clock.getElapsedTime();
+    H.turnTo = null; walkTo(H, path, () => {}); say('');
+  }
+
   // ---------- タップ（ドラッグと分ける） ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null;
@@ -472,6 +492,7 @@ async function main() {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     if (tab === 'fish') { if (F.state === 'wait' || F.state === 'bite') hook(); return; }
+    if (tab === 'village') { const p = V && ray.ray.intersectPlane(groundPlane, new THREE.Vector3()); if (p) villageWalk(p.x, p.z); return; }
     if (tab === 'treasure') {
       // 地面（y=0）のタップした所へ歩く。前に「音を出す」にしていた人は、最初のタップで音を出す（ブラウザの決まりで、操作のあとから鳴らせる）
       if (soundPref === 'on' && !beeper.ready) { beeper.start(); sndUi(); }
@@ -495,6 +516,9 @@ async function main() {
   function setTab(k) {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { if (k !== tab) say('いまの遊びが終わってから切りかえてね'); return; }
     tab = k; card.hidden = true; onCardClose = null; H.path = []; H.turnTo = null;
+    const inV = k === 'village' && !!V; // 村の時は自分の村人を村の場面へ（ほかの遊びでは島へもどす）
+    (inV ? V.scene : S.scene).add(H.ch); if (!inV) H.ch.position.y = 0;
+    camera.far = inV ? 400 : 200; camera.updateProjectionMatrix();
     chest.g.visible = k === 'treasure' && T.riseAt != null; // 宝箱は、宝探しで掘り出したあとだけ見える
     holeG.visible = k === 'treasure' && T.digAt != null;
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
@@ -503,7 +527,7 @@ async function main() {
     const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', panel = isBag || isCave || isTrade || isFarm; // 探索・トレード・畑も 3D の代わりに欄を出す
     stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm;
     if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
-    else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else toChores();
+    else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else if (inV) toVillage(); else toChores();
     if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
   }
@@ -512,10 +536,13 @@ async function main() {
   async function renderInfo() {
     if (tab === 'fish') {
       const cs = await store.catches();
+      if (tab !== 'fish') return; // 読む間にほかのタブ（村など）へ切りかえた時は、そのタブの説明を上書きしない
       info.innerHTML = `<h2>${icon('fish', { size: 20 })}<span>浜の釣り</span></h2><p class="muted">釣れる魚と大きさは、島の釣りと同じ決まりです（海の魚。夜は夜の魚も）。1 日 ${P.fishPerDay} 回まで（逃げても 1 回）。</p>` +
         (cs.length ? '<div class="pcatch">' + cs.map(([it, cm]) => `<span class="tag"><img class="pixel" src="icons/${esc(it)}.png" alt="" width="20" height="20">${esc((items[it] || {}).name || it)}${cm ? ` ${cm}cm` : ''}</span>`).join('') + '</div>' : `<p class="muted">${guest ? '' : 'きょうはまだ釣っていません。'}</p>`);
     } else if (tab === 'treasure') {
       info.innerHTML = `<h2>${icon('gift', { size: 20 })}<span>宝探し</span></h2><p class="muted">毎日 1 つ、島のどこかの地面の中に宝箱がうまっています。村人は金属探知機を持っていて、宝に近づくほど「ピッ、ピッ」の間が短くなります。地面をタップして歩き、音が「ピピピピ…」と続けて鳴る所で「掘る」。掘り出すとその場で宝箱が開いて、中の物が 1 つ持ち物に入ります（まれに激レアの物も）。宝はみんなが 1 日 1 回ずつ掘り出せます。</p><p class="muted">音が出ない時は、右上のランプの点めつと、携帯なら小さな震えでもわかります。</p>`;
+    } else if (tab === 'village' && V) {
+      info.innerHTML = `<h2>${icon('house', { size: 20 })}<span>村（テスト）</span></h2><p class="muted">村人 ${V.houses.length} 人の家が、広場から十字にのびる 4 本の通りに並んでいます。東の通りにパン屋、西の通りにレモンティー屋。地面をタップすると、自分の村人がそこへ歩きます。</p>`;
     } else {
       info.innerHTML = `<h2>${icon('trees', { size: 20 })}<span>毎日のおてつだい</span></h2><p class="muted">木・石・木の実を集めたり、畑に水をやったり。1 日 ${P.chorePerDay} 回までできます。みんなで集めた合計が ${P.choreGoal} に届くと、島のみんなが助かります。</p>`;
     }
@@ -539,10 +566,13 @@ async function main() {
     tickScene(S, t);
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i], k = (t - p.t0) / 1.4; p.s.position.y += dt * 0.9; p.s.material.opacity = 1 - Math.max(0, k - 0.5) * 2; if (k >= 1) { S.scene.remove(p.s); pops.splice(i, 1); } }
     // おてつだいの間は、カメラが村人について行く（回した向き・遠さはそのまま）
-    if (tab === 'chore' || (tab === 'treasure' && !T.reveal)) { _f.set(H.ch.position.x, 1, H.ch.position.z - 1).sub(controls.target).multiplyScalar(Math.min(1, dt * 3)); controls.target.add(_f); camera.position.add(_f); }
+    const inV = tab === 'village' && !!V;
+    if (inV) { H.ch.position.y = V.floorAt(H.ch.position.x, H.ch.position.z); if (vmark.material.opacity > 0) vmark.material.opacity = Math.max(0, 0.85 - (t - vmark.userData.t0) * 0.6); }
+    // camLock：確かめ用（上から撮る時など、カメラを村人について行かせない）
+    if (!window.PLAY.camLock && (tab === 'chore' || inV || (tab === 'treasure' && !T.reveal))) { _f.set(H.ch.position.x, 1, H.ch.position.z - 1).sub(controls.target).multiplyScalar(Math.min(1, dt * 3)); controls.target.add(_f); camera.position.add(_f); }
     controls.update();
-    fadeLeaves(S, camera, H.ch.position, dt);
-    renderer.render(S.scene, camera);
+    if (inV) V.follow(controls.target); else fadeLeaves(S, camera, H.ch.position, dt);
+    renderer.render(inV ? V.scene : S.scene, camera);
     // 名前の札（頭の上）と、浮きの「！」
     H.ch.updateMatrixWorld(); _v.set(0, 2.45, 0).applyMatrix4(H.ch.matrixWorld).project(camera);
     const r = renderer.domElement;
@@ -579,12 +609,22 @@ async function main() {
   window.PLAY.farm = farmUi; // 確かめ用
   const farmTab = tabs.find((b) => b.dataset.tab === 'farm');
   if (farmTab) farmTab.hidden = !farmOn;
-  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0);
+  // 村（テスト）：動画の村の並び A を歩いて見る。play.html?village=1 か config.village.on が true の時だけ（js/play/village.js は その時だけ読む）
+  const villageOn = new URLSearchParams(location.search).get('village') === '1' || !!(config.village && config.village.on);
+  if (villageOn) {
+    V = (await import('./village.js')).buildVillage({ config, villagers: vlist });
+    vmark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    vmark.rotation.x = -Math.PI / 2; V.scene.add(vmark);
+    window.PLAY.V = V; window.PLAY.villageWalk = villageWalk; // 確かめ用
+  }
+  const villageTab = tabs.find((b) => b.dataset.tab === 'village');
+  if (villageTab) villageTab.hidden = !V;
+  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
   document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 
