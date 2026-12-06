@@ -245,7 +245,7 @@ function startConquest(env, isles, TOP) {
     const o = ownOf(I);
     G = { I, rec: o.rec, owner: o.name, wave: 0, cleared: 0, phase: 'intro', t0: null, slimes: [], queue: [], fences: [], posts: [], traps: [], lv: 0, cool: 0, swing: -1, back, dirs: randDirs(WAVE.dirs(1)), passed: false };
     openBtn.hidden = true;
-    warp(() => { const a = Math.atan2(I.arrive.x - I.x, I.arrive.z - I.z); moveHero(I.arrive.x, I.arrive.z, a + PI, { x: Math.sin(a) * 6.5 + 1.5, y: 8.5, z: Math.cos(a) * 6.5 }); showArrows(I, G.dirs);
+    warp(() => { const a = Math.atan2(I.arrive.x - I.x, I.arrive.z - I.z); moveHero(I.arrive.x, I.arrive.z, a + PI, { x: Math.sin(a) * 7.5 + 1.2, y: 5.4, z: Math.cos(a) * 7.5 }); // 少し低く寄せる showArrows(I, G.dirs);
       hudPaint(); hud.hidden = false; say(`ウェーブ 1・${dirWords(I, G.dirs)}から来ます`); G.phase = 'ready'; G.readyAt = null; });
   }
   function hudPaint() { if (!G) return; const rest = G.queue.length + G.slimes.filter((s) => !s.dead).length;
@@ -283,8 +283,9 @@ function startConquest(env, isles, TOP) {
     G.traps.push({ x, z, uses: 4, g: T, top, fireAt: -9 });
   }
   const segDist = (f, x, z) => { const dx = f.bx - f.ax, dz = f.bz - f.az, L = dx * dx + dz * dz, k = Math.max(0, Math.min(1, ((x - f.ax) * dx + (z - f.az) * dz) / L)); return Math.hypot(x - (f.ax + dx * k), z - (f.az + dz * k)); };
-  const blockedS = (s, x, z) => { const I = G.I; if (I.ratio(x, z) > I.walkR + 0.04) return true;
+  const blockedS = (s, x, z, edgeOk) => { const I = G.I; if (!edgeOk && I.ratio(x, z) > I.walkR + 0.04) return true;
     for (const f of G.fences) if (f.hp > 0 && segDist(f, x, z) < s.r + 0.1) return f;
+    for (const p of G.posts) if (Math.hypot(x - p.x, z - p.z) < s.r + 0.12) return true; // 横木がこわれても杭は残る
     for (const r of I.rocks) if (Math.hypot(x - r.x, z - r.z) < r.r + s.r) return true;
     if (Math.hypot(x - I.signAt.x, z - I.signAt.z) < 1.45 + s.r * 0.5) return true;
     return false; };
@@ -359,6 +360,9 @@ function startConquest(env, isles, TOP) {
     if (G.swing >= 0) { const k = (t - G.swing) / 0.28, P = H.ch.userData.parts; if (k >= 1) { G.swing = -1; P.rarm.rotation.x = 0; } else { P.rarm.rotation.set(k < 0.35 ? -2.6 * ease(k / 0.35) : -2.6 + 2.3 * ease((k - 0.35) / 0.65), 0, 0.1); H.ch.updateMatrixWorld(true); } }
     // スライム
     let lose = false;
+    const crowd = G.slimes.filter((o) => !o.dead && !o.fly);
+    // ほかのスライムに近づく向きへは進まない（前がつまったら横へ回りこむか、待つ）
+    const bump = (s, x, z) => crowd.some((o) => o !== s && Math.hypot(x - o.x, z - o.z) < s.r + o.r && Math.hypot(x - o.x, z - o.z) < Math.hypot(s.x - o.x, s.z - o.z));
     for (const s of G.slimes) {
       if (s.dead) continue;
       const age = t - s.born; if (age < 0.35) s.g.scale.setScalar(s.s * ease(age / 0.35));
@@ -374,14 +378,14 @@ function startConquest(env, isles, TOP) {
       if (sp2 > 0.08) { // 押し返されている
         const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
         if (I.ratio(nx, nz) > 0.96) { s.fly = true; s.y = TOP; s.vy = 2.5; s.x = nx; s.z = nz; continue; } // ふちから海へ落ちる
-        const b = blockedS(s, nx, nz); if (!b || I.ratio(nx, nz) > I.walkR) { s.x = nx; s.z = nz; } else { s.vx = 0; s.vz = 0; }
+        const b = blockedS(s, nx, nz, true); if (!b) { s.x = nx; s.z = nz; } else { s.vx = 0; s.vz = 0; } // 柵・岩・木の手前で止まる（ふちの外へは押し出せる）
         const dk = Math.exp(-5 * dt); s.vx *= dk; s.vz *= dk;
       } else {
         s.vx = 0; s.vz = 0;
         const want = Math.atan2(I.x - s.x, I.z - s.z), step = s.sp * dt; let moved = false, chew = null;
-        for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const a = want + o * s.side, nx = s.x + Math.sin(a) * step * 4, nz = s.z + Math.cos(a) * step * 4; const b = blockedS(s, nx, nz);
+        for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) { const a = want + o * s.side, nx = s.x + Math.sin(a) * step * 4, nz = s.z + Math.cos(a) * step * 4; const b = blockedS(s, nx, nz) || (bump(s, s.x + Math.sin(a) * step, s.z + Math.cos(a) * step) ? 'slime' : false);
           if (!b) { const df = angD(s.yaw, a); s.yaw += Math.sign(df) * Math.min(Math.abs(df), 7 * dt); if (Math.abs(df) < 0.6) { s.x += Math.sin(s.yaw) * step; s.z += Math.cos(s.yaw) * step; moved = true; } else moved = true; break; }
-          if (b !== true && !chew) chew = b; }
+          if (typeof b === 'object' && !chew) chew = b; }
         if (!moved && chew) { chew.hp -= dt; const df = angD(s.yaw, want); s.yaw += Math.sign(df) * Math.min(Math.abs(df), 7 * dt);
           if (chew.hp <= 0) { const m = chew.seg; m.getWorldPosition(_h); puff(_h.x, TOP + 0.5, _h.z, 0xb07a46, 8, 2); m.parent.remove(m); } }
       }
@@ -397,7 +401,12 @@ function startConquest(env, isles, TOP) {
     }
     // スライムどうしは重ならない
     const live = G.slimes.filter((s) => !s.dead && !s.fly);
-    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i], b = live[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.r + b.r; if (d < m && d > 1e-4) { const k = (m - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
+    // 押し合って横に並ぶ。押された先が柵・岩なら、柵に沿う向き（横）へずらす。それもだめなら相手だけ動く
+    const nfree = (s, x, z) => !blockedS(s, x, z, true) && I.ratio(x, z) < 0.95;
+    const nudge = (s, ox, oz) => { const nx = s.x + ox, nz = s.z + oz; if (nfree(s, nx, nz)) { s.x = nx; s.z = nz; return true; }
+      const L = Math.hypot(ox, oz) || 1e-4; for (const sg of [1, -1]) { const tx = s.x - oz / L * sg * L, tz = s.z + ox / L * sg * L; if (nfree(s, tx, tz)) { s.x = tx; s.z = tz; return true; } } return false; };
+    for (let it = 0; it < 3; it++) for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const a = live[i], b = live[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-4, m = a.r + b.r; if (d < m) { const k = (m - d) / d;
+      const okA = nudge(a, -dx * k / 2, -dz * k / 2), okB = nudge(b, dx * k * (okA ? 0.5 : 1), dz * k * (okA ? 0.5 : 1)); if (!okB && okA) nudge(a, -dx * k / 2, -dz * k / 2); } }
     for (const tr of G.traps) { const k = t - tr.fireAt; tr.top.position.y = 0.34 + (k < 0.3 ? Math.sin((k / 0.3) * PI) * 0.35 : 0); if (tr.gone && t > tr.gone && tr.g.parent) { puff(tr.x, TOP + 0.3, tr.z, 0xf6b26b, 7, 2); scene.remove(tr.g); } }
     G.traps = G.traps.filter((tr) => tr.g.parent);
     if (G.phase === 'wave') {
