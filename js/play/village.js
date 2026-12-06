@@ -13,6 +13,8 @@ import { makeTree, setTreeState } from '../blocks.js';
 import { makeField } from '../farm3d.js';
 import { tagName } from '../search.js';
 import { makeRng } from './rules.js';
+import { makeHero, tickHero, rodTip } from './hero.js';
+import { setTool } from '../character.js';
 
 export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
@@ -766,6 +768,575 @@ function makeHospital(C) {
   return { group: G };
 }
 
+// ---------- 薬局・ゲームセンター・動物園・釣り場の共通の部品（EXTRAS の時だけ出す。動画の単位） ----------
+//   C：{ root, x, z, rot, solidRect, solidOf, addPad, anims }。rot は正面（ローカル +z）の向き。当たりの箱は回した四すみから取る
+const glowCache = {};
+const glow = (hex, ei = 0.7) => (glowCache[hex + '_' + ei] ||= new THREE.MeshLambertMaterial({ color: hex, emissive: hex, emissiveIntensity: ei }));
+const gbox = (par, x0, x1, y0, y1, z0, z1, hex, ei) => { const m = vbox(par, x0, x1, y0, y1, z0, z1, hex); m.material = glow(hex, ei); m.castShadow = false; return m; };
+let GLASS_M;
+const glassMat = () => (GLASS_M ||= new THREE.MeshLambertMaterial({ color: 0xcfeaf4, transparent: true, opacity: 0.3, depthWrite: false }));
+const gpane = (par, x0, x1, y0, y1, z0, z1) => { const m = vbox(par, x0, x1, y0, y1, z0, z1, 0xffffff); m.material = glassMat(); m.castShadow = false; return m; };
+const toW = (C, x, z) => { const r = C.rot || 0, c = Math.cos(r), s = Math.sin(r); return { x: C.x + x * c + z * s, z: C.z - x * s + z * c }; };
+function rectW(C, x0, x1, z0, z1) {
+  let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const p = toW(C, x, z); a0 = Math.min(a0, p.x); a1 = Math.max(a1, p.x); b0 = Math.min(b0, p.z); b1 = Math.max(b1, p.z); }
+  return { x0: a0, x1: a1, z0: b0, z1: b1 };
+}
+const solidW = (C, x0, x1, z0, z1, kind) => { const r = rectW(C, x0, x1, z0, z1); return C.solidRect(r.x0, r.x1, r.z0, r.z1, kind); };
+const groupAt = (C) => { const G = new THREE.Group(); G.position.set(C.x, 0, C.z); G.rotation.y = C.rot || 0; C.root.add(G); return G; };
+// 窓：ガラス（壁より少しへこむ）・出っぱった枠・まん中の桟・厚い窓台・上の小さな庇。壁の面（ローカル z=0）に置き、ry で外を向ける
+function framedWin(par, x, y, z, ry, w, h, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; par.add(g);
+  const FR = o.frame ?? 0xd8dade, SILL = o.sill ?? 0xbfc4c9;
+  vbox(g, -w / 2, w / 2, -h / 2, h / 2, -0.06, 0.02, o.glass ?? 0x7fb3cc);
+  vbox(g, -w / 2 - 0.14, w / 2 + 0.14, h / 2, h / 2 + 0.14, 0, 0.18, FR); vbox(g, -w / 2 - 0.14, -w / 2, -h / 2, h / 2, 0, 0.18, FR); vbox(g, w / 2, w / 2 + 0.14, -h / 2, h / 2, 0, 0.18, FR);
+  vbox(g, -0.04, 0.04, -h / 2, h / 2, 0, 0.1, FR);
+  vbox(g, -w / 2 - 0.26, w / 2 + 0.26, -h / 2 - 0.16, -h / 2, 0, 0.34, SILL);
+  vbox(g, -w / 2 - 0.26, w / 2 + 0.26, h / 2 + 0.14, h / 2 + 0.24, 0, 0.36, SILL);
+  return g;
+}
+// 字を板から浮かせた看板：厚い板＋出っぱった縁（4 本）＋字（字だけの絵を 3 枚、少しずつ前へ。奥の 2 枚は濃い色で字の厚みに見せる）。字は 1 行（はみ出す時は小さく）
+const signTexCache = {};
+function textTex(text, w, h) {
+  const key = text + '|' + (w / h).toFixed(2);
+  if (signTexCache[key]) return signTexCache[key];
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(64, Math.round(1024 * h / w));
+  const g = cv.getContext('2d'), cw = cv.width, chh = cv.height;
+  let fs = Math.round(chh * 0.84); g.font = `900 ${fs}px ${FONT}`;
+  while (fs > 10 && g.measureText(text).width > cw * 0.9) { fs -= 2; g.font = `900 ${fs}px ${FONT}`; }
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, chh / 2 + fs * 0.05);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  return (signTexCache[key] = { tex, fs });
+}
+function raisedSign(par, text, w, h, o, x, y, z, ry = 0) {
+  const G = new THREE.Group(); G.position.set(x, y, z); G.rotation.y = ry; par.add(G);
+  const D = o.depth ?? 0.24, FW = o.fw ?? 0.16;
+  vbox(G, -w / 2, w / 2, -h / 2, h / 2, 0, D, o.bg);
+  const fr = (x0, x1, y0, y1) => (o.frameGlow ? gbox(G, x0, x1, y0, y1, D - 0.02, D + 0.12, o.frame, 0.9) : vbox(G, x0, x1, y0, y1, D - 0.02, D + 0.12, o.frame));
+  fr(-w / 2 - 0.04, w / 2 + 0.04, h / 2 - FW, h / 2 + 0.04); fr(-w / 2 - 0.04, w / 2 + 0.04, -h / 2 - 0.04, -h / 2 + FW);
+  fr(-w / 2 - 0.04, -w / 2 + FW, -h / 2, h / 2); fr(w / 2 - FW, w / 2 + 0.04, -h / 2, h / 2);
+  const iw = w - 2 * FW - 0.1, ih = h - 2 * FW - 0.06, { tex, fs } = textTex(text, iw, ih);
+  [[0.05, o.side ?? 0x222222, 0], [0.09, o.side ?? 0x222222, 0], [0.13, o.fg, o.glow ? 0.85 : 0]].forEach(([dz, col, ei], i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(iw, ih), new THREE.MeshLambertMaterial({ map: tex, color: col, transparent: true, alphaTest: 0.45, emissive: ei ? col : 0x000000, emissiveMap: ei ? tex : null, emissiveIntensity: ei }));
+    m.position.set(i < 2 ? 0.03 : 0, i < 2 ? -0.03 : 0, D + dz); G.add(m);
+  });
+  G.userData.text = text; G.userData.fontPx = fs;
+  return G;
+}
+// 立体の十字（白い縁の大きい十字の前に、色の十字を重ね、まん中に明るい筋）。正面は +z、cx・cy がまん中
+function cross3d(par, cx, cy, z0, S, hex, back = 0xffffff) {
+  const t = S * 0.17, b = S / 2, e = 0.16;
+  vbox(par, cx - t - e, cx + t + e, cy - b - e, cy + b + e, z0, z0 + 0.3, back); vbox(par, cx - b - e, cx + b + e, cy - t - e, cy + t + e, z0, z0 + 0.3, back);
+  gbox(par, cx - t, cx + t, cy - b, cy + b, z0 + 0.3, z0 + 0.5, hex, 0.55); gbox(par, cx - b, cx + b, cy - t, cy + t, z0 + 0.3, z0 + 0.5, hex, 0.55);
+  gbox(par, cx - t * 0.4, cx + t * 0.4, cy - b + 0.18, cy + b - 0.18, z0 + 0.5, z0 + 0.56, 0x7dffa8, 0.6); gbox(par, cx - b + 0.18, cx + b - 0.18, cy - t * 0.4, cy + t * 0.4, z0 + 0.5, z0 + 0.56, 0x7dffa8, 0.6);
+}
+// 屋上の低い壁（パラペット）と笠木：x0..x1・z0..z1 の外まわり、y から高さ ph
+function parapet(par, x0, x1, z0, z1, y, ph, wall, cap) {
+  const T = 0.3;
+  vbox(par, x0, x1, y, y + ph, z0, z0 + T, wall); vbox(par, x0, x1, y, y + ph, z1 - T, z1, wall);
+  vbox(par, x0, x0 + T, y, y + ph, z0, z1, wall); vbox(par, x1 - T, x1, y, y + ph, z0, z1, wall);
+  vbox(par, x0 - 0.08, x1 + 0.08, y + ph, y + ph + 0.14, z0 - 0.08, z0 + T + 0.08, cap); vbox(par, x0 - 0.08, x1 + 0.08, y + ph, y + ph + 0.14, z1 - T - 0.08, z1 + 0.08, cap);
+  vbox(par, x0 - 0.08, x0 + T + 0.08, y + ph, y + ph + 0.14, z0, z1, cap); vbox(par, x1 - T - 0.08, x1 + 0.08, y + ph, y + ph + 0.14, z0, z1, cap);
+}
+// 棚（わく・板・品物）。正面は +z。w 幅・d 奥行き・n 段
+function shelfUnit(par, x, y, z, ry, w, d, h, n, seed, wood = 0xe9e4d8) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; par.add(g);
+  const PR = [0xd84a4a, 0x3a7bd5, 0xf2c81e, 0x4fae6a, 0xffffff, 0xf08ab0, 0x8a6ad0];
+  for (const s of [-1, 1]) vbox(g, s * w / 2 - 0.06, s * w / 2 + 0.06, 0, h, -d / 2, d / 2, wood);
+  vbox(g, -w / 2, w / 2, 0, h, -d / 2, -d / 2 + 0.06, 0xd8d2c4);
+  for (let k = 0; k <= n; k++) {
+    const yy = 0.12 + k * (h - 0.2) / n; vbox(g, -w / 2, w / 2, yy - 0.05, yy + 0.03, -d / 2, d / 2 + 0.04, wood);
+    if (k === n) break;
+    let xx = -w / 2 + 0.12, i = 0;
+    while (xx < w / 2 - 0.3) { const hh = hash(seed * 13 + k, i); const bw = 0.18 + hh * 0.16, bh = 0.22 + hash(i, seed + k) * 0.24; if (xx + bw > w / 2 - 0.1) break; vbox(g, xx, xx + bw, yy + 0.03, yy + 0.03 + bh, -d / 2 + 0.1, d / 2 - 0.08, PR[(i + k + seed) % PR.length]); xx += bw + 0.05; i++; }
+  }
+  return g;
+}
+
+// ---------- 薬局（病院の近く。白い壁・緑のタイルの腰壁・ガラスの店先と自動ドア・緑のひさし・屋上と角に立体の緑の十字・店内の棚） ----------
+function makePharmacy(C) {
+  const G = groupAt(C);
+  const W2 = 6, D2 = 4.5, B = 0.4, HW = 5.2, T = 0.35;
+  const WALL = 0xf4f2ea, TILE = 0x5fa883, TRIM = 0xdfe7e2, STONE = 0xa9a49a, GREEN = 0x1f9e4f, DARK = 0x3a434c, FR = 0xaeb8be;
+  vbox(G, -W2 - 0.35, W2 + 0.35, 0, B, -D2 - 0.35, D2 + 0.35, STONE);                       // 土台
+  vbox(G, -W2 - 0.45, W2 + 0.45, 0, 0.12, -D2 - 0.45, D2 + 0.45, 0x8f8a80);                  // 土台の下の段
+  vbox(G, -W2 + T, W2 - T, B, B + 0.05, -D2 + T, D2 - 0.2, 0xe8e4da);                        // 床
+  vbox(G, -W2, W2, B, HW, -D2, -D2 + T, WALL);                                                // うしろの壁
+  for (const s of [-1, 1]) vbox(G, s * W2, s * (W2 - T), B, HW, -D2, D2, WALL);              // 左右の壁
+  vbox(G, -W2, W2, 3.7, HW, D2 - T, D2, WALL);                                                // 店先の上の壁
+  // 腰壁（タイル・外へ出っぱる）と、その上の見切り
+  vbox(G, -W2 - 0.12, W2 + 0.12, B, 1.4, -D2 - 0.12, -D2, TILE); vbox(G, -W2 - 0.18, W2 + 0.18, 1.4, 1.52, -D2 - 0.18, -D2, TRIM);
+  for (const s of [-1, 1]) { vbox(G, s * W2, s * (W2 + 0.12), B, 1.4, -D2 - 0.12, D2, TILE); vbox(G, s * W2, s * (W2 + 0.18), 1.4, 1.52, -D2 - 0.18, D2, TRIM); }
+  // 帯（ひさしの下）・四すみの柱・屋根のふち（軒の出）・屋上の低い壁と笠木
+  vbox(G, -W2 - 0.16, W2 + 0.16, 3.5, 3.7, -D2 - 0.16, D2 + 0.16, TRIM);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(G, sx * W2 - 0.32, sx * W2 + 0.32, B, HW, sz * D2 - 0.32, sz * D2 + 0.32, TRIM);
+  vbox(G, -W2 - 0.45, W2 + 0.45, HW, HW + 0.32, -D2 - 0.45, D2 + 0.45, TRIM);
+  vbox(G, -W2 - 0.5, W2 + 0.5, HW + 0.32, HW + 0.4, -D2 - 0.5, D2 + 0.5, 0xc9d2cc);
+  parapet(G, -W2 - 0.2, W2 + 0.2, -D2 - 0.2, D2 + 0.2, HW + 0.4, 0.6, WALL, TRIM);
+  for (let k = 0; k < 4; k++) gbox(G, -4.5 + k * 3, -3.3 + k * 3, HW - 0.06, HW, -2.5, 1.5, 0xfffbe8, 0.5); // 天井の灯り
+  // 店先：けこみ板・ガラス・桟・自動ドア
+  const MUL = [-W2 + 0.32, -3.7, 3.7, W2 - 0.32];
+  for (const s of [-1, 1]) {
+    vbox(G, s * 1.95, s * (W2 - 0.3), B, B + 0.5, D2 - 0.24, D2 - 0.04, DARK);
+    gpane(G, s * 1.95, s * (W2 - 0.3), B + 0.5, 3.5, D2 - 0.16, D2 - 0.1);
+    vbox(G, s * 1.95, s * (W2 - 0.3), 2.55, 2.68, D2 - 0.2, D2 + 0.06, FR);                  // 横の桟
+  }
+  for (const x of MUL) vbox(G, x - 0.09, x + 0.09, B, 3.5, D2 - 0.22, D2 + 0.08, FR);
+  { // 自動ドア：厚い枠・ガラス 2 枚（縦のふち・取っ手）・上のセンサー
+    for (const s of [-1, 1]) { vbox(G, s * 1.85, s * 2.05, B, 3.5, D2 - 0.3, D2 + 0.12, FR); gpane(G, s * 0.03, s * 1.8, B + 0.04, 3.1, D2 - 0.2, D2 - 0.14); vbox(G, s * 0.03, s * 0.12, B + 0.04, 3.1, D2 - 0.22, D2 - 0.1, 0x9aa3ab); vbox(G, s * 1.72, s * 1.82, B + 0.04, 3.1, D2 - 0.22, D2 - 0.1, 0x9aa3ab); vbox(G, s * 0.25, s * 0.32, 1.3, 2.3, D2 - 0.1, D2 - 0.02, 0xd0d4d8); }
+    vbox(G, -2.05, 2.05, 3.1, 3.5, D2 - 0.3, D2 + 0.12, FR); vbox(G, -0.32, 0.32, 3.18, 3.36, D2 + 0.12, D2 + 0.26, 0x40464e);
+  }
+  // ひさし（緑の板・前の垂れ・白い筋・下の腕木）
+  vbox(G, -W2 - 0.2, W2 + 0.2, 3.72, 3.92, D2, D2 + 1.8, GREEN);
+  vbox(G, -W2 - 0.25, W2 + 0.25, 3.42, 3.98, D2 + 1.8, D2 + 1.96, 0x17803f);
+  vbox(G, -W2 - 0.26, W2 + 0.26, 3.6, 3.7, D2 + 1.96, D2 + 1.99, 0xffffff);
+  for (const x of [-(W2 - 0.6), 0, W2 - 0.6]) vbox(G, x - 0.06, x + 0.06, 3.55, 3.72, D2, D2 + 1.7, 0x6a737a); // ひさしの腕木
+  for (const x of [-4, 0, 4]) gbox(G, x - 0.45, x + 0.45, 3.68, 3.72, D2 + 0.6, D2 + 1.2, 0xfffbe8, 0.5);
+  // 札「薬局」（字を浮かせる）と、屋上の大きな十字・角の袖看板の十字
+  const sg = raisedSign(G, '薬局', 4.6, 1.0, { bg: 0xffffff, frame: GREEN, fg: 0x1a8a44, side: 0x0f5a2c }, 0, 4.6, D2);
+  { const cz = D2 - 1.4, cy = HW + 0.4 + 0.75 + 1.45;
+    for (const s of [-1, 1]) vbox(G, s * 0.9 - 0.12, s * 0.9 + 0.12, HW + 0.4, cy - 0.6, cz - 0.4, cz - 0.16, 0x7d868e);
+    vbox(G, -1.5, 1.5, cy - 0.78, cy - 0.6, cz - 0.44, cz - 0.12, 0x7d868e);
+    vbox(G, -0.18, 0.18, cy - 0.6, cy + 1.3, cz - 0.36, cz - 0.12, 0x7d868e);
+    cross3d(G, 0, cy, cz - 0.12, 2.9, GREEN); }
+  { const bx = W2 + 0.32, by = 3.0, bz = D2 + 0.05; // 角の柱から横へ出した袖看板（両面）
+    vbox(G, bx, bx + 0.6, by + 1.0, by + 1.12, bz - 0.06, bz + 0.06, 0x7d868e); vbox(G, bx, bx + 0.6, by - 1.0, by - 0.88, bz - 0.06, bz + 0.06, 0x7d868e);
+    const bl = new THREE.Group(); bl.position.set(bx + 1.6, by, bz); G.add(bl);
+    vbox(bl, -1.0, 1.0, -1.15, 1.15, -0.16, 0.16, 0xffffff);
+    for (const ry of [0, Math.PI]) { const f = new THREE.Group(); f.rotation.y = ry; bl.add(f); cross3d(f, 0, 0, 0.16, 1.6, GREEN, 0xe8f4ec); } }
+  // 横の窓（高い所）・うしろの扉と室外機
+  for (const s of [-1, 1]) for (const z of [-2.4, 0.9]) framedWin(G, s * W2, 2.95, z, s * Math.PI / 2, 1.6, 0.8, { frame: TRIM });
+  { vbox(G, 2.6, 4.2, B, 3.0, -D2 - 0.06, -D2 - 0.02, 0x7a8288); vbox(G, 2.45, 4.35, 3.0, 3.18, -D2 - 0.25, -D2, TRIM); for (const x of [2.45, 4.2]) vbox(G, x, x + 0.15, B, 3.0, -D2 - 0.16, -D2, TRIM);
+    vbox(G, -3.8, -2.2, 0, 1.1, -D2 - 1.05, -D2 - 0.4, 0xe6e8ea); const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 16), mat(0x5a6068)); fan.rotation.x = Math.PI / 2; fan.position.set(-3.0, 0.55, -D2 - 1.07); G.add(fan); }
+  // 店内：うしろの壁ぞいの棚 4 つ・まん中の背の低い棚 2 列・会計の台
+  for (let k = 0; k < 4; k++) shelfUnit(G, -4.05 + k * 2.7, B + 0.05, -D2 + T + 0.36, 0, 2.5, 0.7, 2.6, 4, k + 1);
+  for (const [x, sd] of [[-3.0, 5], [-0.2, 6]]) for (const ry of [Math.PI / 2, -Math.PI / 2]) shelfUnit(G, x + (ry > 0 ? 0.36 : -0.36), B + 0.05, -0.9, ry, 3.2, 0.7, 1.6, 3, sd + (ry > 0 ? 0 : 3));
+  vbox(G, 2.6, 5.3, B + 0.05, B + 1.15, 0.2, 1.3, 0x5fa883); vbox(G, 2.5, 5.4, B + 1.15, B + 1.27, 0.1, 1.4, 0xf4f2ea);
+  vbox(G, 3.5, 4.2, B + 1.27, B + 1.75, 0.45, 0.95, 0x3a434c); vbox(G, 3.55, 4.15, B + 1.5, B + 1.7, 0.95, 0.98, 0x7fd0ff);
+  // 入口の段と植えこみ 2 つ
+  vbox(G, -2.3, 2.3, 0, 0.2, D2 + 0.35, D2 + 1.0, STONE);
+  for (const s of [-1, 1]) {
+    const P = new THREE.Group(); P.position.set(s * 4.3, 0, D2 + 1.25); G.add(P);
+    vbox(P, -0.9, 0.9, 0, 0.7, -0.4, 0.4, 0xb9b3a6); vbox(P, -0.98, 0.98, 0.7, 0.82, -0.48, 0.48, 0x9d978a);
+    for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mat(k === 1 ? 0x4f9a3a : 0x5fae45)); b.position.set(-0.5 + k * 0.5, 1.0, 0); b.scale.set(1, 0.8, 0.85); b.castShadow = b.receiveShadow = true; P.add(b); }
+  }
+  solidW(C, -W2 - 0.5, W2 + 0.5, -D2 - 1.1, D2 + 1.0, 'shop'); solidW(C, -5.3, 5.3, D2 + 0.8, D2 + 1.75, 'planter');
+  solidW(C, W2 + 0.3, W2 + 2.7, D2 - 0.2, D2 + 0.3, 'sign');
+  mergeStatic(G);
+  return { group: G, sign: sg };
+}
+
+// ---------- ゲームセンター（紺の壁にネオンの縁・張り出した柱・入口のひさしと電球・屋上の大きな看板・中にクレーンゲームと筐体） ----------
+function makeArcade(C) {
+  const G = groupAt(C);
+  const W2 = 8, D2 = 5.5, B = 0.35, HW = 6.2, T = 0.4;
+  const WALL = 0x2b2550, RIB = 0x40367a, BAND = 0x51459a, TRIM = 0x6f60c0, PINK = 0xff3fae, CYAN = 0x36e2ff, YEL = 0xffd23a, STEEL = 0x7d868e;
+  vbox(G, -W2 - 0.3, W2 + 0.3, 0, B, -D2 - 0.3, D2 + 0.3, 0x5a5766);
+  vbox(G, -W2 + T, W2 - T, B, B + 0.04, -D2 + T, D2 - 0.2, 0x2e2a44);
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) vbox(G, -W2 + T + i * 2.17, -W2 + T + (i + 1) * 2.17, B + 0.04, B + 0.05, -D2 + T + j * 2.0, -D2 + T + (j + 1) * 2.0, 0x463f6a);
+  vbox(G, -W2, W2, B, HW, -D2, -D2 + T, WALL);
+  for (const s of [-1, 1]) vbox(G, s * W2, s * (W2 - T), B, HW, -D2, D2, WALL);
+  for (const s of [-1, 1]) vbox(G, s * W2, s * 5.6, B, HW, D2 - T, D2, WALL);     // 店先の左右の壁
+  vbox(G, -5.6, 5.6, 3.9, HW, D2 - T, D2, WALL);                                    // 店先の上の壁
+  // 壁の縦の柱（出っぱり）・帯・屋根のふち・低い壁と笠木
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = -D2 + 1.0 + k * 3.0; vbox(G, s * W2, s * (W2 + 0.24), B, HW, z - 0.28, z + 0.28, RIB); }
+  for (let k = 0; k < 5; k++) { const x = -6 + k * 3; vbox(G, x - 0.28, x + 0.28, B, HW, -D2 - 0.24, -D2, RIB); }
+  vbox(G, -W2 - 0.3, W2 + 0.3, 3.9, 4.15, -D2 - 0.3, D2 - 0.3, BAND);
+  for (const s of [-1, 1]) { vbox(G, s * (W2 + 0.05) - 0.4, s * (W2 + 0.05) + 0.4, B, HW, D2 - 0.4, D2 + 0.3, RIB); vbox(G, s * 5.6 - 0.3, s * 5.6 + 0.3, B, HW, D2 - 0.4, D2 + 0.25, RIB); }
+  vbox(G, -W2 - 0.45, W2 + 0.45, HW, HW + 0.36, -D2 - 0.45, D2 + 0.45, TRIM);
+  parapet(G, -W2 - 0.2, W2 + 0.2, -D2 - 0.2, D2 + 0.2, HW + 0.36, 0.55, WALL, TRIM);
+  // ネオン：屋根のふちの前と横（ピンク）・店先の柱（水色）・帯の前（水色）
+  gbox(G, -W2 - 0.46, W2 + 0.46, HW + 0.12, HW + 0.24, D2 + 0.45, D2 + 0.53, PINK, 1.0);
+  for (const s of [-1, 1]) { gbox(G, s * (W2 + 0.45), s * (W2 + 0.53), HW + 0.12, HW + 0.24, -D2 - 0.45, D2 + 0.45, PINK, 1.0);
+    for (const x of [s * 5.6, s * (W2 + 0.05)]) gbox(G, x - 0.06, x + 0.06, B + 0.3, HW - 0.2, D2 + 0.25, D2 + 0.33, CYAN, 1.0); }
+  gbox(G, -5.3, 5.3, 3.8, 3.88, D2 + 0.24, D2 + 0.3, CYAN, 1.0);
+  vbox(G, -5.3, 5.3, 3.7, 3.9, D2 - 0.4, D2 + 0.24, BAND);
+  for (let k = 0; k < 6; k++) gbox(G, -6 + k * 2.4, -5 + k * 2.4, HW - 0.05, HW, -3.5, 3.5, 0xeef4ff, 0.45);
+  // 店先：けこみ・ガラス（左右）・桟。入口（まん中）は開いた引き戸
+  for (const s of [-1, 1]) {
+    vbox(G, s * 2.0, s * 5.3, B, B + 0.45, D2 - 0.25, D2 - 0.05, 0x1d1a30);
+    gpane(G, s * 2.0, s * 5.3, B + 0.45, 3.7, D2 - 0.16, D2 - 0.1);
+    for (const x of [s * 2.0, s * 3.65, s * 5.3]) vbox(G, x - 0.08, x + 0.08, B, 3.7, D2 - 0.22, D2 + 0.06, 0xb9c0c8);
+    gpane(G, s * 2.0, s * 3.75, B + 0.03, 3.4, D2 - 0.42, D2 - 0.36); vbox(G, s * 2.0, s * 2.1, B + 0.03, 3.4, D2 - 0.44, D2 - 0.34, 0xb9c0c8); // 開けた戸（ガラスのうしろへ寄せた）
+  }
+  vbox(G, -2.1, 2.1, 3.4, 3.7, D2 - 0.4, D2 + 0.1, 0xb9c0c8);
+  // 入口のひさし：板・前の垂れ（ピンク）・電球の列・2 本の細い柱
+  vbox(G, -3.4, 3.4, 3.45, 3.7, D2, D2 + 2.0, 0x3a2f6e);
+  vbox(G, -3.5, 3.5, 3.2, 3.78, D2 + 2.0, D2 + 2.18, 0xe23d8a);
+  for (const s of [-1, 1]) vbox(G, s * 3.4, s * 3.58, 3.2, 3.78, D2, D2 + 2.18, 0xe23d8a);
+  for (let k = 0; k <= 16; k++) gbox(G, -3.3 + k * 0.4125 - 0.07, -3.3 + k * 0.4125 + 0.07, 3.38, 3.52, D2 + 2.18, D2 + 2.3, YEL, 1.0);
+  for (const s of [-1, 1]) for (let k = 0; k <= 4; k++) gbox(G, s * 3.58, s * 3.7, 3.38, 3.52, D2 + 0.2 + k * 0.45 - 0.07, D2 + 0.2 + k * 0.45 + 0.07, YEL, 1.0);
+  for (const s of [-1, 1]) { cyl(G, 0.09, 3.45, 0xd8dce2, s * 3.1, 0, D2 + 1.8, 10); cyl(G, 0.18, 0.12, 0x9aa0a6, s * 3.1, 0, D2 + 1.8, 12); }
+  // 店先の札（字を浮かせる・ネオンの縁）
+  const sg = raisedSign(G, 'クレーンゲーム', 8.4, 1.4, { bg: 0x17132e, frame: CYAN, frameGlow: true, fg: YEL, side: 0x8a5a00, glow: true }, 0, 5.05, D2);
+  // 屋上の大きな看板：脚 3 本・ななめの支え・うしろの横の骨・電球・光る字
+  const RY = HW + 0.36, SY = RY + 0.55 + 0.14 + 1.7, SW = 13.2, SH = 2.8, SZ = 1.6;
+  for (const x of [-5, 0, 5]) {
+    vbox(G, x - 0.15, x + 0.15, RY, SY - SH / 2 + 0.2, SZ - 0.55, SZ - 0.25, STEEL);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.6, 0.14), mat(STEEL)); br.position.set(x, RY + 1.0, SZ - 1.3); br.rotation.x = 0.62; br.castShadow = true; G.add(br);
+    vbox(G, x - 0.22, x + 0.22, RY, RY + 0.12, SZ - 2.45, SZ - 0.2, 0x5d646b);
+  }
+  for (const y of [SY - SH / 2 + 0.3, SY, SY + SH / 2 - 0.3]) vbox(G, -SW / 2 + 0.3, SW / 2 - 0.3, y - 0.08, y + 0.08, SZ - 0.45, SZ - 0.25, STEEL);
+  const rs = raisedSign(G, 'ゲームセンター', SW, SH, { bg: 0x1b1638, frame: PINK, frameGlow: true, fg: 0xff7ad0, side: 0x7a1050, glow: true, depth: 0.35, fw: 0.2 }, 0, SY, SZ - 0.25);
+  for (let k = 0; k <= 24; k++) gbox(G, -SW / 2 + 0.3 + k * (SW - 0.6) / 24 - 0.08, -SW / 2 + 0.3 + k * (SW - 0.6) / 24 + 0.08, SY - SH / 2 - 0.28, SY - SH / 2 - 0.12, SZ + 0.1, SZ + 0.26, YEL, 1.0);
+  vbox(G, -SW / 2 - 0.1, SW / 2 + 0.1, SY - SH / 2 - 0.12, SY - SH / 2, SZ - 0.3, SZ + 0.3, STEEL);
+  // 中：クレーンゲーム 4 台（店先から見える所）
+  const crane = (x, z, col) => {
+    const g = new THREE.Group(); g.position.set(x, B + 0.04, z); G.add(g);
+    vbox(g, -0.7, 0.7, 0, 1.1, -0.7, 0.7, col); vbox(g, -0.76, 0.76, 1.08, 1.2, -0.76, 0.76, 0xe8e8f0);
+    vbox(g, -0.3, 0.3, 0.3, 0.8, 0.7, 0.74, 0x1a1a22); vbox(g, -0.36, 0.36, 0.8, 0.86, 0.7, 0.8, 0xe8e8f0);
+    vbox(g, 0.2, 0.55, 0.95, 1.05, 0.7, 0.92, 0x30303a); const btn = gbox(g, 0.3, 0.45, 1.05, 1.1, 0.75, 0.86, 0xff4040, 0.8);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(g, sx * 0.7 - 0.05, sx * 0.7 + 0.05, 1.2, 2.85, sz * 0.7 - 0.05, sz * 0.7 + 0.05, 0xd8d8e0);
+    gpane(g, -0.66, 0.66, 1.2, 2.85, -0.66, 0.66);
+    const PZ = [0xff8ab0, 0xffd35a, 0x8ad0ff, 0xb08aff, 0xffffff, 0x9ae08a];
+    for (let k = 0; k < 7; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(PZ[(k + Math.round(x)) % PZ.length])); b.position.set(-0.4 + (k % 4) * 0.27, 1.36 + (k > 3 ? 0.18 : 0), -0.3 + (k % 3) * 0.28); b.castShadow = true; g.add(b); }
+    vbox(g, -0.6, 0.6, 2.7, 2.78, -0.04, 0.04, 0xb0b0b8); vbox(g, -0.02, 0.02, 2.2, 2.7, -0.02, 0.02, 0x9a9aa4);
+    vbox(g, -0.14, 0.14, 2.1, 2.22, -0.14, 0.14, 0xc8c8d0); for (const a of [0, 2.09, 4.19]) vbox(g, Math.cos(a) * 0.14 - 0.03, Math.cos(a) * 0.14 + 0.03, 1.85, 2.1, Math.sin(a) * 0.14 - 0.03, Math.sin(a) * 0.14 + 0.03, 0xc8c8d0);
+    gbox(g, -0.76, 0.76, 2.85, 3.3, -0.76, 0.76, col, 0.55); vbox(g, -0.8, 0.8, 3.3, 3.38, -0.8, 0.8, 0xe8e8f0);
+    return btn;
+  };
+  [[-4.6, 0xff5fa0], [-2.95, 0x36c0ff], [2.95, 0xffb030], [4.6, 0x7ad04a]].forEach(([x, c]) => crane(x, D2 - 1.75, c));
+  // 中：うしろの壁ぞいの筐体 5 台（光る画面・枠・操作台・上の看板）
+  const SCR = [0x40c0ff, 0xff5a8a, 0x7aff7a, 0xffd040, 0xb080ff];
+  for (let k = 0; k < 5; k++) {
+    const g = new THREE.Group(); g.position.set(-5.2 + k * 2.6, B + 0.04, -D2 + T + 0.75); G.add(g);
+    const col = [0x2a2a3a, 0x3a1f4a, 0x1f2f4a][k % 3];
+    vbox(g, -0.65, 0.65, 0, 2.45, -0.7, 0.45, col);
+    vbox(g, -0.65, 0.65, 0.9, 1.15, 0.45, 0.95, col); vbox(g, -0.6, 0.6, 1.15, 1.2, 0.45, 0.9, 0x111118);
+    cyl(g, 0.04, 0.22, 0x222, -0.25, 1.2, 0.68, 8); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xd02a2a)); ball.position.set(-0.25, 1.46, 0.68); g.add(ball);
+    for (let b = 0; b < 3; b++) gbox(g, 0.05 + b * 0.18, 0.15 + b * 0.18, 1.2, 1.25, 0.62, 0.74, [0xff4040, 0x40a0ff, 0xffd040][b], 0.8);
+    vbox(g, -0.65, 0.65, 1.2, 1.36, 0.3, 0.45, col); vbox(g, -0.65, 0.65, 2.1, 2.45, 0.3, 0.6, col);
+    vbox(g, -0.65, -0.5, 1.36, 2.1, 0.3, 0.48, 0x15151c); vbox(g, 0.5, 0.65, 1.36, 2.1, 0.3, 0.48, 0x15151c);
+    gbox(g, -0.5, 0.5, 1.4, 2.06, 0.3, 0.36, SCR[k], 0.85);
+    gbox(g, -0.6, 0.6, 2.18, 2.4, 0.6, 0.64, SCR[(k + 2) % 5], 0.9);
+  }
+  // 横の非常口（出っぱった枠と庇）
+  { vbox(G, W2, W2 + 0.06, B, 2.9, -2.6, -1.2, 0x5a6068); vbox(G, W2, W2 + 0.2, 2.9, 3.05, -2.75, -1.05, TRIM); for (const z of [-2.75, -1.2]) vbox(G, W2, W2 + 0.2, B, 2.9, z, z + 0.15, TRIM);
+    vbox(G, W2, W2 + 0.9, 3.15, 3.3, -2.9, -0.9, BAND); gbox(G, W2 + 0.06, W2 + 0.1, 3.4, 3.7, -2.2, -1.6, 0x3aff7a, 0.8); }
+  solidW(C, -W2 - 0.5, W2 + 1.0, -D2 - 0.5, D2 + 0.4, 'shop');
+  for (const s of [-1, 1]) solidW(C, s * 3.1 - 0.25, s * 3.1 + 0.25, D2 + 1.55, D2 + 2.05, 'pillar');
+  mergeStatic(G);
+  return { group: G, sign: sg, roofSign: rs };
+}
+
+// ---------- 動物（動物園。簡単な立体。正面は +z・足もとが 0） ----------
+function makeGiraffe(sc) {
+  const g = new THREE.Group(), Y = 0xe8b04a, S = 0x8a4a1c, L = 0xf3e3b8, HOOF = 0x3a2a1c;
+  const R = new THREE.Group(); R.scale.setScalar(sc); g.add(R);
+  const legs = [];
+  for (const [lx, lz] of [[-0.42, 1.0], [0.42, 1.0], [-0.42, -1.0], [0.42, -1.0]]) {
+    const p = new THREE.Group(); p.position.set(lx, 3.0, lz); R.add(p);
+    vbox(p, -0.16, 0.16, -2.75, 0, -0.16, 0.16, Y); vbox(p, -0.2, 0.2, -3.0, -2.75, -0.2, 0.2, HOOF); vbox(p, -0.2, 0.2, -1.7, -1.42, -0.2, 0.2, 0xd9a03e);
+    legs.push(p);
+  }
+  vbox(R, -0.62, 0.62, 2.85, 4.25, -1.35, 1.35, Y); vbox(R, -0.55, 0.55, 4.25, 4.45, -0.6, 1.3, Y);
+  for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, z = -1.05 + (i >> 1) * 0.5, y = 3.2 + ((i * 7) % 3) * 0.32; vbox(R, s * 0.62, s * 0.69, y, y + 0.3, z, z + 0.32, S); }
+  for (let i = 0; i < 4; i++) vbox(R, -0.3 + (i % 2) * 0.3, -0.05 + (i % 2) * 0.3, 4.25, 4.3, -1.1 + i * 0.6, -0.8 + i * 0.6, S);
+  vbox(R, -0.06, 0.06, 2.7, 4.1, -1.42, -1.35, Y); vbox(R, -0.11, 0.11, 2.45, 2.75, -1.45, -1.33, HOOF);
+  const neck = new THREE.Group(); neck.position.set(0, 4.0, 1.05); neck.rotation.x = 0.42; R.add(neck);
+  vbox(neck, -0.3, 0.3, 0, 3.4, -0.32, 0.32, Y); vbox(neck, -0.08, 0.08, 0.2, 3.3, -0.44, -0.32, S);
+  for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; vbox(neck, s * 0.3, s * 0.36, 0.5 + i * 0.55, 0.8 + i * 0.55, -0.15, 0.15, S); }
+  const head = new THREE.Group(); head.position.set(0, 3.35, 0); head.rotation.x = -0.42; neck.add(head);
+  vbox(head, -0.3, 0.3, -0.2, 0.36, -0.3, 0.9, Y); vbox(head, -0.25, 0.25, -0.26, 0.2, 0.9, 1.25, L);
+  for (const s of [-1, 1]) { vbox(head, s * 0.12 - 0.06, s * 0.12 + 0.06, 0.36, 0.72, -0.15, -0.03, Y); vbox(head, s * 0.12 - 0.09, s * 0.12 + 0.09, 0.72, 0.84, -0.18, 0.0, HOOF);
+    vbox(head, s * 0.3, s * 0.52, 0.18, 0.3, -0.25, -0.1, Y); vbox(head, s * 0.3, s * 0.33, 0.05, 0.17, 0.3, 0.45, 0x1a1a1a); }
+  g.userData = { legs, neck, head, kind: 'giraffe' };
+  return g;
+}
+function makeElephant(sc) {
+  const g = new THREE.Group(), GR = 0x8f9499, DK = 0x767b80, IV = 0xf2ede0;
+  const R = new THREE.Group(); R.scale.setScalar(sc); g.add(R);
+  const legs = [];
+  for (const [lx, lz] of [[-0.72, 1.0], [0.72, 1.0], [-0.72, -1.15], [0.72, -1.15]]) {
+    const p = new THREE.Group(); p.position.set(lx, 1.7, lz); R.add(p);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 1.7, 12), mat(GR)); m.position.y = -0.85; m.castShadow = true; p.add(m);
+    for (const a of [-0.5, 0, 0.5]) vbox(p, Math.sin(a) * 0.42 - 0.08, Math.sin(a) * 0.42 + 0.08, -1.7, -1.55, Math.cos(a) * 0.4 - 0.04, Math.cos(a) * 0.4 + 0.06, IV);
+    legs.push(p);
+  }
+  vbox(R, -1.15, 1.15, 1.35, 3.5, -1.85, 1.55, GR); vbox(R, -1.0, 1.0, 3.5, 3.8, -1.45, 1.2, GR); vbox(R, -1.2, 1.2, 1.6, 3.2, -1.9, -1.6, DK);
+  vbox(R, -0.05, 0.05, 1.9, 3.1, -1.95, -1.88, DK); vbox(R, -0.1, 0.1, 1.75, 1.95, -1.98, -1.86, 0x3a3a3a);
+  const head = new THREE.Group(); head.position.set(0, 3.0, 1.55); R.add(head);
+  vbox(head, -0.85, 0.85, -0.7, 0.85, 0, 1.15, GR); vbox(head, -0.7, 0.7, 0.85, 1.05, 0.1, 0.95, GR);
+  for (const s of [-1, 1]) { vbox(head, s * 0.5 - 0.08, s * 0.5 + 0.08, 0.15, 0.3, 1.15, 1.2, 0x1a1a1a); vbox(head, s * 0.42 - 0.08, s * 0.42 + 0.08, -0.65, -0.5, 1.0, 1.6, IV); }
+  const ears = [];
+  for (const s of [-1, 1]) { const e = new THREE.Group(); e.position.set(s * 0.85, 0.2, 0.35); head.add(e); vbox(e, 0, s * 0.14, -0.95, 0.75, -1.25, 0.05, DK); vbox(e, 0, s * 0.18, -0.75, 0.55, -1.05, -0.15, 0xb88a8a); ears.push(e); }
+  const trunk = []; let par = head, y0 = -0.55, z0 = 0.85;
+  for (let k = 0; k < 4; k++) { const t = new THREE.Group(); t.position.set(0, y0, z0); par.add(t); const w = 0.32 - k * 0.05; vbox(t, -w, w, -0.62, 0.05, -w, w, GR); trunk.push(t); par = t; y0 = -0.6; z0 = 0; }
+  g.userData = { legs, head, ears, trunk, kind: 'elephant' };
+  return g;
+}
+function makePenguin(sc) {
+  const g = new THREE.Group(), BK = 0x22252c, WH = 0xf6f4ee, OR = 0xf29a24;
+  const R = new THREE.Group(); R.scale.setScalar(sc); g.add(R);
+  vbox(R, -0.3, 0.3, 0.12, 1.05, -0.26, 0.26, BK); vbox(R, -0.22, 0.22, 0.18, 0.92, 0.26, 0.32, WH);
+  const head = new THREE.Group(); head.position.set(0, 1.05, 0); R.add(head);
+  vbox(head, -0.24, 0.24, 0, 0.42, -0.22, 0.22, BK); vbox(head, -0.16, 0.16, 0.06, 0.3, 0.22, 0.26, WH);
+  vbox(head, -0.06, 0.06, 0.12, 0.22, 0.26, 0.45, OR);
+  for (const s of [-1, 1]) vbox(head, s * 0.24, s * 0.27, 0.22, 0.3, 0.05, 0.13, 0x111111);
+  const fl = [];
+  for (const s of [-1, 1]) { const f = new THREE.Group(); f.position.set(s * 0.3, 0.92, 0); R.add(f); vbox(f, 0, s * 0.07, -0.6, 0, -0.14, 0.14, BK); fl.push(f); }
+  for (const s of [-1, 1]) vbox(R, s * 0.13 - 0.09, s * 0.13 + 0.09, 0, 0.12, -0.08, 0.2, OR);
+  g.userData = { head, fl, body: R, kind: 'penguin' };
+  return g;
+}
+function makeMonkey(sc, sitting = true) {
+  const g = new THREE.Group(), BR = 0x8a5a3a, FC = 0xe8b8a0, DK = 0x6a4228;
+  const R = new THREE.Group(); R.scale.setScalar(sc); g.add(R);
+  const legs = [], arms = [];
+  if (sitting) {
+    vbox(R, -0.28, 0.28, 0.12, 0.8, -0.24, 0.2, BR); vbox(R, -0.2, 0.2, 0.2, 0.65, 0.2, 0.24, FC);
+    for (const s of [-1, 1]) { vbox(R, s * 0.16 - 0.11, s * 0.16 + 0.11, 0, 0.2, -0.15, 0.42, BR); vbox(R, s * 0.18 - 0.1, s * 0.18 + 0.1, 0, 0.08, 0.42, 0.56, FC);
+      const a = new THREE.Group(); a.position.set(s * 0.33, 0.72, 0); R.add(a); vbox(a, -0.08, 0.08, -0.5, 0, -0.08, 0.08, BR); a.rotation.x = -0.5; arms.push(a); }
+    const tl = new THREE.Group(); tl.position.set(0, 0.15, -0.24); R.add(tl); vbox(tl, -0.05, 0.05, -0.04, 0.05, -0.5, 0, BR); vbox(tl, -0.05, 0.05, 0, 0.4, -0.55, -0.45, BR);
+    g.userData.tail = tl;
+  } else {
+    vbox(R, -0.24, 0.24, 0.55, 0.95, -0.45, 0.4, BR);
+    for (const [lx, lz] of [[-0.18, 0.3], [0.18, 0.3], [-0.18, -0.32], [0.18, -0.32]]) { const p = new THREE.Group(); p.position.set(lx, 0.6, lz); R.add(p); vbox(p, -0.07, 0.07, -0.6, 0, -0.07, 0.07, BR); legs.push(p); }
+    const tl = new THREE.Group(); tl.position.set(0, 0.85, -0.45); R.add(tl); vbox(tl, -0.05, 0.05, 0, 0.1, -0.55, 0, BR); vbox(tl, -0.05, 0.05, 0.1, 0.5, -0.6, -0.5, BR);
+    g.userData.tail = tl;
+  }
+  const head = new THREE.Group(); head.position.set(0, sitting ? 0.8 : 0.95, sitting ? 0 : 0.42); R.add(head);
+  vbox(head, -0.23, 0.23, 0, 0.42, -0.2, 0.2, BR); vbox(head, -0.17, 0.17, 0.04, 0.34, 0.2, 0.25, FC); vbox(head, -0.1, 0.1, 0.04, 0.14, 0.25, 0.32, FC);
+  for (const s of [-1, 1]) { vbox(head, s * 0.23, s * 0.32, 0.18, 0.32, -0.05, 0.05, FC); vbox(head, s * 0.07 - 0.03, s * 0.07 + 0.03, 0.22, 0.28, 0.25, 0.27, 0x1a1a1a); }
+  vbox(head, -0.2, 0.2, 0.36, 0.46, -0.18, 0.1, DK);
+  Object.assign(g.userData, { head, legs, arms, kind: 'monkey' });
+  return g;
+}
+const angD = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+// だ円の上を歩く（進む向きを向く。向きは点の差から）。cx,cz：中心・rx,rz：半径・w：1 秒の角度
+function ellipseWalker(A, obj, cx, cz, rx, rz, w, ph, y = 0) {
+  return (t) => {
+    const a = ph + t * w, x = cx + rx * Math.cos(a), z = cz + rz * Math.sin(a);
+    const dx = -rx * Math.sin(a) * Math.sign(w), dz = rz * Math.cos(a) * Math.sign(w);
+    obj.position.set(x, y, z); obj.rotation.y = Math.atan2(dx, dz);
+    return a;
+  };
+}
+
+// ---------- 動物園（入場ゲートと切符売り場、鉄の柵で囲み、まん中に十字の道。キリン・ゾウ・ペンギンの池・サル山の 4 つの囲い） ----------
+//   正面（ゲート）は +z。道（土）は呼ぶ側で敷く：まん中の縦 x -3..3（z -19..23）と横 z -2..2（x -22..22）
+function makeZoo(C) {
+  const G = groupAt(C), A = groupAt(C); // A：動く動物（まとめない）
+  const PI = Math.PI;
+  const WOOD = 0x8a5a32, RAIL = 0xa8743e, CAP = 0x6a4626, STONE = 0xa9a49a, STONE2 = 0x938e84, IRON = 0x2f4a3a, STEEL = 0x7d868e;
+  const ground = (x0, x1, z0, z1, hex) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), new THREE.MeshLambertMaterial({ color: hex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.position.set((x0 + x1) / 2, 0.035, (z0 + z1) / 2); m.receiveShadow = true; m.userData.keep = true; G.add(m); };
+  // 木の柵：太い柱（頭に笠と玉）・厚い横木 n 本。開けたい所は open:[[a,b]]（その辺の上の位置）
+  const woodFence = (ax, az, bx, bz, h, n, col = WOOD, rcol = RAIL) => {
+    const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 2.0));
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.16, px + 0.16, 0, h, pz - 0.16, pz + 0.16, col); vbox(G, px - 0.24, px + 0.24, h, h + 0.12, pz - 0.24, pz + 0.24, CAP); vbox(G, px - 0.1, px + 0.1, h + 0.12, h + 0.3, pz - 0.1, pz + 0.1, CAP); }
+    for (let i = 0; i < n; i++) { const y = 0.45 + i * (h - 0.6) / Math.max(1, n - 1); vbox(G, Math.min(ax, bx) - 0.05, Math.max(ax, bx) + 0.05, y, y + 0.18, Math.min(az, bz) - 0.09, Math.max(az, bz) + 0.09, rcol); }
+  };
+  const woodRect = (x0, x1, z0, z1, h, n, col, rcol) => { woodFence(x0, z0, x1, z0, h, n, col, rcol); woodFence(x0, z1, x1, z1, h, n, col, rcol); woodFence(x0, z0, x0, z1, h, n, col, rcol); woodFence(x1, z0, x1, z1, h, n, col, rcol); };
+  // 石の低い壁（笠木つき）の上に鉄の柵
+  const wallFence = (ax, az, bx, bz) => {
+    const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+    vbox(G, x0 - 0.3, x1 + 0.3, 0, 0.18, z0 - 0.3, z1 + 0.3, STONE2); vbox(G, x0 - 0.22, x1 + 0.22, 0.18, 1.0, z0 - 0.22, z1 + 0.22, STONE); vbox(G, x0 - 0.3, x1 + 0.3, 1.0, 1.14, z0 - 0.3, z1 + 0.3, 0xc9c4b8);
+    const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 1.6));
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.07, px + 0.07, 1.14, 2.5, pz - 0.07, pz + 0.07, STEEL); vbox(G, px - 0.12, px + 0.12, 2.5, 2.58, pz - 0.12, pz + 0.12, 0x5d646b); }
+    for (const y of [1.6, 2.38]) vbox(G, x0 - 0.04, x1 + 0.04, y, y + 0.1, z0 - 0.05, z1 + 0.05, STEEL);
+  };
+  const wallRect = (x0, x1, z0, z1) => { wallFence(x0, z0, x1, z0); wallFence(x0, z1, x1, z1); wallFence(x0, z0, x0, z1); wallFence(x1, z0, x1, z1); };
+  const tick = [];
+  // --- キリン（北西）：砂の地面・高い木の柵・まん中にアカシアの木・すみに干し草のかご ---
+  { const x0 = -22, x1 = -3.5, z0 = -19, z1 = -2.6, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    ground(x0, x1, z0, z1, 0xd9c08a); woodRect(x0, x1, z0, z1, 2.4, 4);
+    cyl(G, 0.32, 5.8, 0x6a4626, cx, 0, cz, 8); for (const [a, l] of [[0.5, 1.6], [2.6, 1.4], [4.3, 1.5]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, l, 0.2), mat(0x6a4626)); b.position.set(cx + Math.cos(a) * 0.45, 5.4, cz + Math.sin(a) * 0.45); b.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); b.castShadow = true; G.add(b); }
+    for (const [dx, dz, r, y] of [[0, 0, 2.0, 6.0], [0.5, -0.3, 1.5, 6.5], [-0.6, 0.4, 1.2, 6.4]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.5, 10), mat(y > 6.2 ? 0x5fae45 : 0x4f9a3a)); c.position.set(cx + dx, y, cz + dz); c.castShadow = c.receiveShadow = true; G.add(c); }
+    { const hx = x0 + 1.4, hz = z0 + 1.4; vbox(G, hx - 0.1, hx + 0.1, 0, 5.2, hz - 0.1, hz + 0.1, 0x6a4626); vbox(G, hx - 0.55, hx + 0.55, 5.2, 5.3, hz - 0.55, hz + 0.55, 0x6a4626); for (const s of [-1, 1]) { vbox(G, hx + s * 0.55 - 0.05, hx + s * 0.55 + 0.05, 5.3, 6.0, hz - 0.55, hz + 0.55, 0x8a6a40); vbox(G, hx - 0.55, hx + 0.55, 5.3, 6.0, hz + s * 0.55 - 0.05, hz + s * 0.55 + 0.05, 0x8a6a40); } vbox(G, hx - 0.48, hx + 0.48, 5.3, 5.85, hz - 0.48, hz + 0.48, 0xd8c060); }
+    const big = makeGiraffe(1), small = makeGiraffe(0.72); A.add(big, small);
+    const w1 = ellipseWalker(A, big, cx, cz, 4.3, 3.0, 0.16, 0), w2 = ellipseWalker(A, small, cx, cz, 4.3, 3.0, 0.16, PI);
+    tick.push((t) => { for (const [gg, w, o] of [[big, w1, 0], [small, w2, 1.3]]) { w(t); const U = gg.userData, ph = t * 2.6 + o; U.legs.forEach((p, i) => { p.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : PI)) * 0.28; }); U.neck.rotation.x = 0.42 + Math.sin(ph * 0.5) * 0.06; U.head.rotation.y = Math.sin(t * 0.7 + o) * 0.35; } });
+    solidW(C, x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3, 'zoo');
+  }
+  // --- ゾウ（北東）：土の地面・石の壁＋鉄の柵・すみに段のある水場・まん中に干し草 ---
+  { const x0 = 3.5, x1 = 22, z0 = -19, z1 = -2.6, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    ground(x0, x1, z0, z1, 0xb99a6a); wallRect(x0, x1, z0, z1);
+    const P = new THREE.Group(); P.position.set(x1 - 2.7, 0, z0 + 2.4); G.add(P);
+    // 水場：外の縁（高い）・笠木・内の低い段・水（段々に下がる）
+    flatOval(P, 0, 1.95, 1.55, 0, 0.6, STONE2, true); flatOval(P, 0, 2.05, 1.5, 0.6, 0.1, 0xc9c4b8, true);
+    flatOval(P, 0, 1.55, 1.3, 0, 0.36, STONE, true); flatOval(P, 0, 1.3, 0, 0, 0.24, 0x3a8fc4);
+    for (const [dx, dz, s] of [[0, 0, 1.0], [0.6, 0.3, 0.7], [-0.5, 0.4, 0.6]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.7 * s, 0.9 * s, 8), mat(s > 0.8 ? 0xd8c060 : 0xc8b050)); m.position.set(cx + dx, 0.45 * s, cz + dz); m.castShadow = true; G.add(m); }
+    const el = makeElephant(1); A.add(el);
+    const w = ellipseWalker(A, el, cx, cz, 4.0, 2.8, -0.12, 1.0);
+    tick.push((t) => { w(t); const U = el.userData, ph = t * 1.8; U.legs.forEach((p, i) => { p.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : PI)) * 0.2; }); U.ears.forEach((e, i) => { e.rotation.y = (i ? -1 : 1) * (0.1 + Math.max(0, Math.sin(t * 1.3)) * 0.4); }); U.trunk.forEach((s, k) => { s.rotation.x = 0.12 + Math.sin(t * 1.1 - k * 0.6) * 0.18 * (k + 1) * 0.5; }); U.head.rotation.y = Math.sin(t * 0.5) * 0.12; });
+    solidW(C, x0 - 0.35, x1 + 0.35, z0 - 0.35, z1 + 0.35, 'zoo');
+  }
+  // --- ペンギンの池（南西）：白い木の柵・段になった石の縁（外の高い縁・笠木・内の低い段）・水・まん中に段の岩の島 ---
+  { const x0 = -22, x1 = -3.5, z0 = 2.6, z1 = 16, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, Ls = 3.5;
+    ground(x0, x1, z0, z1, 0xd8d4c8); woodRect(x0, x1, z0, z1, 1.4, 2, 0xf2efe6, 0xe2ded2);
+    const P = new THREE.Group(); P.position.set(cx, 0, cz); G.add(P);
+    flatOval(P, Ls, 4.6, 3.95, 0, 0.85, STONE, true); flatOval(P, Ls, 4.72, 3.85, 0.85, 0.12, 0xc9c4b8, true);
+    flatOval(P, Ls, 3.95, 3.3, 0, 0.5, STONE2, true); flatOval(P, Ls, 3.98, 3.84, 0.5, 0.06, 0xc9c4b8);
+    flatOval(P, Ls, 3.3, 0, 0, 0.3, 0x3a8fc4);
+    const isl = (r, h, c) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r, h, 9), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; P.add(m); };
+    isl(1.8, 0.75, 0x9a9590); isl(1.1, 1.3, 0xaba69e); isl(0.6, 1.75, 0xb8b2a8);
+    const pens = [];
+    const stand = (x, z, y, yaw, sc) => { const p = makePenguin(sc); p.position.set(cx + x, y, cz + z); p.rotation.y = yaw; A.add(p); pens.push(p); return p; };
+    stand(1.05, 0.85, 0.75, 0.9, 0.8); stand(-1.15, -0.7, 0.75, -2.1, 0.75); stand(0, 0, 1.75, 0.4, 0.85); stand(0.6, -0.6, 1.3, 2.4, 0.7);
+    stand(-Ls - 3.6, 4.6, 0, 0.5, 0.8); stand(Ls + 3.4, -4.4, 0, -2.8, 0.78); // 池の外の、柵の中
+    const swim = [0, 0.5].map((p0) => { const p = makePenguin(0.75); p.userData.body.rotation.x = 1.2; p.userData.body.position.y = -0.12; /* 頭と背中が水から出る */ A.add(p); return { p, p0 }; });
+    const walker = makePenguin(0.65); A.add(walker);
+    tick.push((t) => {
+      pens.forEach((p, i) => { const U = p.userData; U.head.rotation.y = Math.sin(t * 0.9 + i * 1.7) * 0.5; U.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * Math.max(0, Math.sin(t * 2.2 + i)) * 0.5; }); });
+      for (const { p, p0 } of swim) { const q = ovalAt(Ls, 2.4, p0 + t * 0.035), q2 = ovalAt(Ls, 2.4, p0 + t * 0.035 + 0.002); const x = q.cx + 2.4 * q.nx, z = 2.4 * q.nz, x2 = q2.cx + 2.4 * q2.nx, z2 = 2.4 * q2.nz;
+        p.position.set(cx + x, 0.14 + Math.sin(t * 3 + p0 * 9) * 0.03, cz + z); p.rotation.y = Math.atan2(x2 - x, z2 - z); p.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * (0.6 + Math.sin(t * 6) * 0.4); }); }
+      { const u = 0.25 + t * 0.012, q = ovalAt(Ls, 3.62, u), q2 = ovalAt(Ls, 3.62, u + 0.002); const x = q.cx + 3.62 * q.nx, z = 3.62 * q.nz, x2 = q2.cx + 3.62 * q2.nx, z2 = 3.62 * q2.nz;
+        walker.position.set(cx + x, 0.5, cz + z); walker.rotation.y = Math.atan2(x2 - x, z2 - z); walker.userData.body.rotation.z = Math.sin(t * 7) * 0.12; walker.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * 0.35; }); }
+    });
+    solidW(C, x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3, 'zoo');
+  }
+  // --- サル山（南東）：石の壁＋鉄の柵・段々の岩山（4 段）・上に枯れ木・段に座るサルと、ふもとを歩くサル ---
+  { const x0 = 3.5, x1 = 22, z0 = 2.6, z1 = 16, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    ground(x0, x1, z0, z1, 0xb08a5a); wallRect(x0, x1, z0, z1);
+    const RS = [4.0, 3.1, 2.2, 1.3], H = 0.9;
+    RS.forEach((r, i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r, H, 11), new THREE.MeshLambertMaterial({ color: [0x8d8378, 0x9c9184, 0x8a8076, 0xa39a8c][i], flatShading: true })); m.position.set(cx, i * H + H / 2, cz); m.rotation.y = i * 0.4; m.castShadow = m.receiveShadow = true; G.add(m);
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.98, r * 0.98, 0.1, 11), new THREE.MeshLambertMaterial({ color: 0xb8ae9e, flatShading: true })); lip.position.set(cx, (i + 1) * H + 0.0, cz); lip.rotation.y = i * 0.4; G.add(lip); });
+    cyl(G, 0.18, 2.6, 0x5a4030, cx, RS.length * H, cz, 7);
+    for (const [a, l, y] of [[0.3, 1.3, 1.5], [2.4, 1.1, 2.0], [4.4, 1.0, 1.1]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, l, 0.14), mat(0x5a4030)); b.position.set(cx + Math.cos(a) * 0.4, RS.length * H + y, cz + Math.sin(a) * 0.4); b.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); b.castShadow = true; G.add(b); }
+    const mons = [];
+    [[0, 0.3], [0, 2.4], [0, 4.6], [1, 1.2], [1, 3.9], [2, 2.8]].forEach(([i, a], k) => { const r = RS[i + 1] + 0.35, m = makeMonkey(0.95); m.position.set(cx + Math.sin(a) * r, (i + 1) * H + 0.05, cz + Math.cos(a) * r); m.rotation.y = a; A.add(m); mons.push(m); });
+    const wm = makeMonkey(0.95, false); A.add(wm);
+    const ww = ellipseWalker(A, wm, cx, cz, 4.8, 4.8, 0.2, 2.0);
+    tick.push((t) => {
+      mons.forEach((m, i) => { const U = m.userData; U.head.rotation.y = Math.sin(t * 0.8 + i * 2.1) * 0.7; if (U.tail) U.tail.rotation.y = Math.sin(t * 1.5 + i) * 0.4; if (U.arms[0]) U.arms[i % 2].rotation.x = -0.5 - Math.max(0, Math.sin(t * 1.2 + i)) * 0.9; });
+      ww(t); const U = wm.userData, ph = t * 7; U.legs.forEach((p, i) => { p.rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : PI)) * 0.5; }); U.tail.rotation.y = Math.sin(t * 2) * 0.3;
+    });
+    solidW(C, x0 - 0.35, x1 + 0.35, z0 - 0.35, z1 + 0.35, 'zoo');
+  }
+  // --- まわりの鉄の柵（濃い緑。柱の頭に玉）・入場ゲート・切符売り場 ---
+  const ZX = 24, ZB = -21, ZF = 19.5;
+  const ironFence = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 2.4)), np = Math.round(len / 0.32);
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.13, px + 0.13, 0, 1.9, pz - 0.13, pz + 0.13, IRON); vbox(G, px - 0.2, px + 0.2, 1.9, 2.0, pz - 0.2, pz + 0.2, 0x24382c); const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(0xc8a040)); b.position.set(px, 2.1, pz); G.add(b); }
+    for (let k = 1; k < np; k++) { const px = lerp(ax, bx, k / np), pz = lerp(az, bz, k / np); vbox(G, px - 0.035, px + 0.035, 0.15, 1.7, pz - 0.035, pz + 0.035, IRON); }
+    for (const y of [0.3, 1.5]) vbox(G, Math.min(ax, bx) - 0.04, Math.max(ax, bx) + 0.04, y, y + 0.1, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, IRON);
+    solidW(C, Math.min(ax, bx) - 0.2, Math.max(ax, bx) + 0.2, Math.min(az, bz) - 0.2, Math.max(az, bz) + 0.2, 'fence');
+  };
+  ironFence(-ZX, ZB, ZX, ZB); ironFence(-ZX, ZB, -ZX, ZF); ironFence(ZX, ZB, ZX, ZF);
+  const GX = 3.75;
+  ironFence(-ZX, ZF, -GX - 0.6, ZF); ironFence(GX + 0.6, ZF, ZX, ZF);
+  for (const s of [-1, 1]) { // ゲートの柱：土台・れんがの胴（目地の帯）・笠・玉
+    const x = s * GX;
+    vbox(G, x - 0.8, x + 0.8, 0, 0.45, ZF - 0.8, ZF + 0.8, STONE2); vbox(G, x - 0.6, x + 0.6, 0.45, 5.6, ZF - 0.6, ZF + 0.6, 0xb5643c);
+    for (const y of [1.6, 2.8, 4.0]) vbox(G, x - 0.66, x + 0.66, y, y + 0.14, ZF - 0.66, ZF + 0.66, 0xd8c8b0);
+    vbox(G, x - 0.78, x + 0.78, 5.6, 5.85, ZF - 0.78, ZF + 0.78, 0xd8c8b0); vbox(G, x - 0.5, x + 0.5, 5.85, 6.1, ZF - 0.5, ZF + 0.5, 0xd8c8b0);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), mat(0xc8a040)); b.position.set(x, 6.45, ZF); b.castShadow = true; G.add(b);
+    solidW(C, x - 0.85, x + 0.85, ZF - 0.85, ZF + 0.85, 'pillar');
+  }
+  vbox(G, -GX + 0.6, GX - 0.6, 4.6, 5.0, ZF - 0.35, ZF + 0.35, 0x6a4626); vbox(G, -GX + 0.6, GX - 0.6, 5.0, 5.12, ZF - 0.45, ZF + 0.45, 0x5a3a1e);
+  const sg = raisedSign(G, '動物園', 5.6, 1.5, { bg: 0xfff4d6, frame: 0x6a4626, fg: 0x2f7a3a, side: 0x1a4a22, depth: 0.3 }, 0, 5.12 + 0.75 + 0.02, ZF - 0.15);
+  { const bx = 7.6, bz = ZF + 2.6; // 切符売り場（ゲートの右の外）：小屋・窓口・三角の屋根（軒が出る）
+    vbox(G, bx - 1.7, bx + 1.7, 0, 0.3, bz - 1.4, bz + 1.4, STONE2); vbox(G, bx - 1.5, bx + 1.5, 0.3, 3.0, bz - 1.2, bz + 1.2, 0xf2e6c8);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(G, bx + sx * 1.5 - 0.15, bx + sx * 1.5 + 0.15, 0.3, 3.0, bz + sz * 1.2 - 0.15, bz + sz * 1.2 + 0.15, 0x8a5a32);
+    vbox(G, bx - 1.0, bx + 1.0, 1.2, 2.3, bz + 1.2, bz + 1.24, 0x2e3a44); vbox(G, bx - 1.15, bx + 1.15, 1.05, 1.2, bz + 1.2, bz + 1.6, 0x8a5a32);
+    vbox(G, bx - 1.15, bx + 1.15, 2.3, 2.45, bz + 1.2, bz + 1.4, 0x8a5a32); for (const s of [-1, 1]) vbox(G, bx + s * 1.0, bx + s * 1.15, 1.2, 2.3, bz + 1.2, bz + 1.38, 0x8a5a32);
+    const roof = new THREE.Shape(); roof.moveTo(-2.0, 0); roof.lineTo(2.0, 0); roof.lineTo(0, 1.3); roof.lineTo(-2.0, 0);
+    const rg = new THREE.ExtrudeGeometry(roof, { depth: 3.4, bevelEnabled: false }); rg.translate(0, 0, -1.7); const rm = new THREE.Mesh(rg, mat(0xc0442e)); rm.position.set(bx, 3.0, bz); rm.castShadow = rm.receiveShadow = true; G.add(rm);
+    vbox(G, bx - 2.05, bx + 2.05, 2.9, 3.05, bz - 1.75, bz + 1.75, 0x8a3020);
+    raisedSign(G, 'きっぷ', 1.8, 0.55, { bg: 0xffffff, frame: 0x8a5a32, fg: 0xc0442e, side: 0x6a2010, fw: 0.08 }, bx, 2.75, bz + 1.24);
+    solidW(C, bx - 2.1, bx + 2.1, bz - 1.8, bz + 1.8, 'shop'); }
+  mergeStatic(G);
+  C.anims.push((t) => { for (const f of tick) f(t); });
+  return { group: G, animals: A, sign: sg };
+}
+
+// ---------- 釣り場（島の岸から海へ木の桟橋。手すり・T 字の先・灯り・ベンチ・小舟。釣りをする村人 3 人） ----------
+//   原点は岸（陸と海のさかい）、+z が海の方。Lland：陸の上の長さ。脚は陸では地面まで、海では深い所まで
+function makeFishing(C) {
+  const G = groupAt(C), A = groupAt(C);
+  const { Lland, Lsea } = C, DY = 0.75, WATER = -0.25 / K;
+  const WOODS = [0x9a6a3e, 0x8d5f36, 0xa57444], POST = 0x6a4626, CAP = 0x5a3a1e, BEAM = 0x6e4a2c;
+  const onLand = (x, z) => { const p = toW(C, x, z); return shoreDist(C.isle, p.x * K, p.z * K) > 0.2; };
+  const TW = 4.2, TZ0 = Lsea - 4.2; // T 字の先（幅 ±TW）
+  // 板（すき間あり・色を少しずつ変える）・縁の板・下の桁
+  const deck = (x0, x1, z0, z1, across) => {
+    const n = Math.max(1, Math.round((across ? z1 - z0 : x1 - x0) / 0.42));
+    for (let k = 0; k < n; k++) { const a = k / n, b = (k + 1) / n, c = WOODS[k % 3];
+      if (across) vbox(G, x0, x1, DY - 0.16, DY, lerp(z0, z1, a) + 0.03, lerp(z0, z1, b) - 0.03, c); else vbox(G, lerp(x0, x1, a) + 0.03, lerp(x0, x1, b) - 0.03, DY - 0.16, DY, z0, z1, c); }
+  };
+  deck(-1.6, 1.6, -Lland, TZ0, true); deck(-TW, TW, TZ0, Lsea, false);
+  for (const s of [-1, 1]) { vbox(G, s * 1.6, s * 1.74, DY - 0.4, DY + 0.03, -Lland, TZ0, BEAM); vbox(G, s * 1.15 - 0.15, s * 1.15 + 0.15, DY - 0.5, DY - 0.16, -Lland, TZ0, BEAM); }
+  vbox(G, -TW - 0.14, TW + 0.14, DY - 0.4, DY + 0.03, Lsea, Lsea + 0.14, BEAM); vbox(G, -TW - 0.14, TW + 0.14, DY - 0.4, DY + 0.03, TZ0 - 0.14, TZ0, BEAM);
+  for (const s of [-1, 1]) vbox(G, s * TW, s * (TW + 0.14), DY - 0.4, DY + 0.03, TZ0, Lsea, BEAM);
+  for (const x of [-3, -1, 1, 3]) vbox(G, x - 0.15, x + 0.15, DY - 0.5, DY - 0.16, TZ0, Lsea, BEAM);
+  // 脚（丸太。陸は地面へ、海は深い所まで）・横のつなぎ・ななめの支え
+  const leg = (x, z) => { const land = onLand(x, z), y0 = land ? -0.3 : -6.4; cyl(G, 0.19, DY - 0.4 - y0, POST, x, y0, z, 10); if (!land) cyl(G, 0.24, 0.3, 0x4a3a2a, x, WATER - 0.15, z, 10); return land; };
+  for (let z = -Lland + 0.6; z < TZ0 - 0.5; z += 2.4) { const land = [leg(-1.45, z), leg(1.45, z)];
+    if (!land[0] || !land[1]) { vbox(G, -1.45, 1.45, -0.05, 0.15, z - 0.1, z + 0.1, BEAM); const d = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.6, 0.14), mat(BEAM)); d.position.set(0, -1.3, z); d.rotation.z = 0.95; G.add(d); } }
+  for (const x of [-TW + 0.3, -1.45, 1.45, TW - 0.3]) for (const z of [TZ0 + 0.3, Lsea - 0.3]) leg(x, z);
+  for (const z of [TZ0 + 0.3, Lsea - 0.3]) vbox(G, -TW + 0.3, TW - 0.3, -0.05, 0.15, z - 0.1, z + 0.1, BEAM);
+  // 手すり（柱の頭に笠・厚い上の横木・中の横木）：海の上の両側と T 字のまわり。陸の上は無し（入口は開ける）
+  const RH = 1.4;
+  const rail = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 2.0));
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.11, px + 0.11, DY, DY + RH, pz - 0.11, pz + 0.11, POST); vbox(G, px - 0.17, px + 0.17, DY + RH, DY + RH + 0.1, pz - 0.17, pz + 0.17, CAP); }
+    vbox(G, Math.min(ax, bx) - 0.06, Math.max(ax, bx) + 0.06, DY + RH - 0.16, DY + RH, Math.min(az, bz) - 0.13, Math.max(az, bz) + 0.13, 0xa57444);
+    vbox(G, Math.min(ax, bx), Math.max(ax, bx), DY + 0.6, DY + 0.72, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, 0x8d5f36);
+  };
+  for (const s of [-1, 1]) { rail(s * 1.5, 0, s * 1.5, TZ0); rail(s * 1.5, TZ0, s * (TW - 0.1), TZ0); rail(s * (TW - 0.1), TZ0, s * (TW - 0.1), Lsea - 0.1); }
+  rail(-TW + 0.1, Lsea - 0.1, TW - 0.1, Lsea - 0.1);
+  // 入口の段（陸の側）・灯り（T 字の角）・浮き輪
+  vbox(G, -1.6, 1.6, 0, 0.27, -Lland - 0.9, -Lland - 0.45, WOODS[1]); vbox(G, -1.6, 1.6, 0, 0.52, -Lland - 0.45, -Lland, WOODS[2]);
+  for (const s of [-1, 1]) { const x = s * (TW - 0.1), z = Lsea - 0.1; vbox(G, x - 0.12, x + 0.12, DY + RH + 0.1, DY + 3.9, z - 0.12, z + 0.12, 0x3a3a3e); vbox(G, x - 0.3, x + 0.3, DY + 3.9, DY + 4.0, z - 0.3, z + 0.3, 0x2e2e32);
+    const lan = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.46), new THREE.MeshLambertMaterial({ color: 0xffe6a0, emissive: 0xffc860, emissiveIntensity: 0.55 })); lan.position.set(x, DY + 4.25, z); G.add(lan); vbox(G, x - 0.32, x + 0.32, DY + 4.5, DY + 4.6, z - 0.32, z + 0.32, 0x2e2e32); }
+  { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.14, 8, 16), mat(0xf04a3a)); ring.position.set(-1.95, DY + 0.6, TZ0 - 2.0); ring.rotation.y = Math.PI / 2; ring.castShadow = true; G.add(ring);
+    for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.145, 8, 4, 0.35), mat(0xffffff)); w.position.copy(ring.position); w.rotation.set(0, Math.PI / 2, k * Math.PI / 2 + 0.2); G.add(w); } }
+  // ベンチ 2 つ（陸の上、桟橋の入口の左右。海を向く）
+  const bench = (x, z) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g);
+    for (const s of [-1, 1]) { vbox(g, s * 1.3 - 0.1, s * 1.3 + 0.1, 0, 0.85, -0.4, 0.35, 0x3a3a3e); vbox(g, s * 1.3 - 0.1, s * 1.3 + 0.1, 0.85, 1.9, -0.45, -0.3, 0x3a3a3e); }
+    for (let k = 0; k < 3; k++) vbox(g, -1.55, 1.55, 0.85, 0.97, -0.38 + k * 0.26, -0.16 + k * 0.26, WOODS[k]);
+    for (let k = 0; k < 2; k++) vbox(g, -1.55, 1.55, 1.25 + k * 0.38, 1.47 + k * 0.38, -0.47, -0.35, WOODS[k + 1]);
+    solidW(C, x - 1.7, x + 1.7, z - 0.6, z + 0.5, 'bench');
+  };
+  bench(-4.6, -Lland + 1.2); bench(4.6, -Lland + 1.2);
+  // 小舟（桟橋の横に、ロープでつなぐ）：底・側板（へりに厚い縁）・腰かけ 2 枚・オール
+  const boat = new THREE.Group(); A.add(boat);
+  const bz = Math.max(3.4, (TZ0 - 1.6) * 0.62);
+  { const bx = 3.2; boat.position.set(bx, 0, bz); boat.userData.home = { x: bx, z: bz };
+    const sh = (s) => { const p = new THREE.Shape(); p.moveTo(0, 2.4 * s); p.quadraticCurveTo(1.0 * s, 1.3 * s, 1.0 * s, -0.4 * s); p.lineTo(0.85 * s, -2.0 * s); p.lineTo(-0.85 * s, -2.0 * s); p.lineTo(-1.0 * s, -0.4 * s); p.quadraticCurveTo(-1.0 * s, 1.3 * s, 0, 2.4 * s); return p; };
+    const ring = sh(1); ring.holes.push(sh(0.86));
+    const ext = (shape, d, c, y) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat(c)); m.position.y = y; m.castShadow = m.receiveShadow = true; boat.add(m); return m; };
+    ext(sh(0.88), 0.14, 0x6e4a2c, WATER - 0.35);
+    ext(ring, 0.85, 0xf2efe6, WATER - 0.35);
+    const rim = sh(1.04); rim.holes.push(sh(0.84)); ext(rim, 0.12, 0x2f6fb0, WATER + 0.5);
+    for (const z of [-0.9, 0.7]) vbox(boat, -0.85, 0.85, WATER + 0.12, WATER + 0.24, z - 0.22, z + 0.22, 0xa57444);
+    for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.6), mat(0xa57444)); o.position.set(s * 0.55, WATER + 0.3, -0.1); o.rotation.y = s * 0.12; boat.add(o); vbox(boat, s * 0.55 - 0.14, s * 0.55 + 0.14, WATER + 0.28, WATER + 0.32, 1.1, 1.5, 0xa57444); } }
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), mat(0xd8c8a0)); A.add(rope);
+  const ropeA = new THREE.Vector3(1.74, DY - 0.2, bz - 1.6);
+  // 釣りをする村人（T 字の先の手すりのうしろ・海を向く）：竿・糸・浮き
+  const fishers = [];
+  (C.villagers || []).slice(0, 3).forEach((v, i) => {
+    const H = makeHero(v); setTool(H.ch, 'rod'); H.mode = 'rod'; H.rod = { phase: 'wait', k: 0 };
+    const lx = [-3.0, 0.1, 3.1][i], lz = Lsea - 1.6, p = toW(C, lx, lz);
+    H.ch.position.set(p.x * K, DY * K, p.z * K); H.yaw = C.rot || 0; H.ch.rotation.y = H.yaw; C.scene.add(H.ch);
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xf4f4f4 })); C.scene.add(line);
+    const fl = new THREE.Group(); const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xe8302a)); const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff)); f2.position.y = 0.02; fl.add(f1, f2); C.scene.add(fl);
+    const fp = toW(C, lx + (i - 1) * 0.6, Lsea + 4.2 + i * 0.9);
+    fishers.push({ H, line, fl, fx: fp.x * K, fz: fp.z * K, ph: i * 1.9 });
+  });
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _UPV = new THREE.Vector3(0, 1, 0);
+  const stretch = (m, a, b) => { _d.subVectors(b, a); const l = _d.length(); m.position.copy(a).addScaledVector(_d, 0.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(_UPV, _d.normalize()); };
+  let last = null;
+  C.anims.push((t) => {
+    const dt = last == null ? 0.016 : Math.min(0.05, Math.max(0, t - last)); last = t;
+    const by = Math.sin(t * 1.1) * 0.06;
+    boat.position.y = by; boat.rotation.z = Math.sin(t * 0.9) * 0.03; boat.rotation.x = Math.sin(t * 0.7 + 1) * 0.02;
+    boat.updateMatrix(); _b.set(-0.5, WATER + 0.62, -1.6).applyMatrix4(boat.matrix); stretch(rope, ropeA, _b); // へさき（-z…シェイプの +y が -z）の手前の縁へ
+    for (const F of fishers) {
+      tickHero(F.H, dt, t + F.ph);
+      const tip = rodTip(F.H); if (!tip) continue;
+      const fy = -0.25 + 0.03 + Math.sin(t * 2.0 + F.ph) * 0.025;
+      F.fl.position.set(F.fx, fy, F.fz);
+      _a.copy(tip); _b.set(F.fx, fy + 0.06, F.fz); stretch(F.line, _a, _b);
+    }
+  });
+  // 陸の上の桟橋は歩ける（床の高さ）
+  { const r = rectW(C, -1.6, 1.6, -Lland, 0); C.addPad({ h: DY, ...r }); const r2 = rectW(C, -1.6, 1.6, -Lland - 0.9, -Lland); C.addPad({ h: 0.52, ...r2 }); }
+  mergeStatic(G);
+  return { group: G, fishers, boat };
+}
+
 // ---------- 地面（遊びの島と同じドット絵のブロック） ----------
 function canvasTex(draw, n = 16) {
   const c = document.createElement('canvas'); c.width = c.height = n;
@@ -860,6 +1431,20 @@ export function buildVillage({ config, villagers }) {
   const eastEnd = Math.max(...L.paths.filter((p) => p.kind === 'dirt' && p.z0 === -L.RW && p.x0 > 0).map((p) => p.x1));
   L.paths.push({ x0: eastEnd - 2, x1: STAD.x + 3, z0: -L.RW, z1: L.RW, kind: 'dirt' });
   L.paths.push({ x0: STAD.x - 3, x1: STAD.x + 3, z0: L.RW, z1: STAD.z - 37.4, kind: 'dirt' });
+  // 薬局・ゲームセンター・動物園・釣り場：EXTRAS（config.village.extras か URL の ?extras=1）の時だけ。rot は正面の向き（0 が南 +z）
+  const EXTRAS = !!(cfg.village && cfg.village.extras) || (typeof location !== 'undefined' && /[?&]extras=1\b/.test(location.search || ''));
+  //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：南の通りのつき当たり（正面は北・通りを向く）。
+  //   動物園：西の通りの先（ゲートは東・通りの続き）。釣り場：東の通り（競技場への道）をさらに東へのばした先の岸
+  const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: 0, z: 72, rot: Math.PI }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
+  if (EXTRAS) {
+    L.paths.push({ x0: PHA.x - 3, x1: PHA.x + 3, z0: 62.5, z1: PHA.z - 5.5, kind: 'asphalt' });            // 駐車場から薬局の入口へ
+    L.paths.push({ x0: -3, x1: 3, z0: 52, z1: ARC.z - 5.4, kind: 'dirt' });                                 // 南の通りの先からゲームセンターの入口へ
+    const westEnd = Math.min(...L.paths.filter((p) => p.kind === 'dirt' && p.z0 === -L.RW && p.x1 < 0).map((p) => p.x0));
+    L.paths.push({ x0: ZOO.x + 19, x1: westEnd + 2, z0: -L.RW, z1: L.RW, kind: 'dirt' });                  // 西の通りの先から動物園のゲートへ（ゲートの中まで）
+    L.paths.push({ x0: ZOO.x - 19, x1: ZOO.x + 19, z0: -3, z1: 3, kind: 'dirt' });                         // 動物園の中の道（ゲートから奥へ）
+    L.paths.push({ x0: ZOO.x - 2, x1: ZOO.x + 2, z0: -22, z1: 22, kind: 'dirt' });                         // 動物園の中の道（左右の囲いの間）
+    L.paths.push({ x0: STAD.x + 1, x1: FISH.x, z0: -L.RW, z1: L.RW, kind: 'dirt' });                       // 競技場への道の先から釣り場へ
+  }
   const pads = []; // 道のほかの床（トラック・テニスコート・歩道）：{ h, x0..z1, in? }
   const padH = (x, z) => pads.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (!p.in || p.in(x, z)) ? Math.max(h, p.h) : h), 0);
   const onPath = (x, z) => Math.max(padH(x, z), L.paths.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 ? Math.max(h, PATH_H[p.kind] ?? PATH_H.dirt) : h), 0));
@@ -983,9 +1568,11 @@ export function buildVillage({ config, villagers }) {
   }
 
   // ---- 競技場（南東）と病院（南西） ----
-  const ctx = (p) => ({ root, x: p.x, z: p.z, solidRect, solidOf, addPad: (q) => pads.push(q) });
+  const anims = []; // 動く物（動物・釣り人・小舟）：描く前に毎回まわす
+  const ctx = (p) => ({ root, scene, x: p.x, z: p.z, rot: p.rot || 0, solidRect, solidOf, addPad: (q) => pads.push(q), anims });
   const stadium = makeStadium(ctx(STAD));
   const hospital = makeHospital(ctx(HOS));
+  const extras = EXTRAS ? { pharmacy: makePharmacy(ctx(PHA)), arcade: makeArcade(ctx(ARC)), zoo: makeZoo(ctx(ZOO)) } : null;
   // 看板を押した時（押したら返事の文。押していなければ null）
   const _rc = new THREE.Raycaster();
   function tap(ray) {
@@ -1030,11 +1617,23 @@ export function buildVillage({ config, villagers }) {
     const water = new THREE.Mesh(new THREE.CircleGeometry(RI * 4, 64), new THREE.MeshPhongMaterial({ color: 0x3f93c8, transparent: true, opacity: 0.74, shininess: 80, specular: 0x88aacc })); water.rotation.x = -Math.PI / 2; water.position.y = -0.25; water.receiveShadow = true; scene.add(water);
   }
 
+  // ---- 釣り場：道の先（FISH）から外へ進んで岸を見つけ、そこから海へ桟橋を出す ----
+  const noTree = []; // 木・岩を置かない所（動画の単位）
+  if (EXTRAS) {
+    let s = 0; while (s < 200 && shoreDist(ISLE, (FISH.x + FISH.ux * s) * K, (FISH.z + FISH.uz * s) * K) > 0) s += 0.25;
+    const fv = VILL.slice(3).concat(Array.from({ length: 3 }, (_, i) => ({ key: 'fisher' + i, skin: i + 3 }))).slice(0, 3);
+    const FC = ctx({ x: FISH.x + FISH.ux * s, z: FISH.z + FISH.uz * s, rot: Math.atan2(FISH.ux, FISH.uz) });
+    extras.fishing = makeFishing({ ...FC, isle: ISLE, Lland: s, Lsea: 17, villagers: fv });
+    noTree.push(rectW(FC, -9, 9, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
+  }
+  if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
+
   // ---- 岩（ごつごつの自然な岩）と木：村の外の草地に。北の端（通りの先）は草だけにする ----
   {
     const rng = makeRng('village-rocks');
     const freeAt = (x, z, r) => shoreDist(ISLE, x, z) > SANDW + r && !solids.some((s) => x > s.x0 - r - 1.2 && x < s.x1 + r + 1.2 && z > s.z0 - r - 1.2 && z < s.z1 + r + 1.2) && onPath(x / K, z / K) === 0 && !(z < L.zN * K + 4 && Math.abs(x) < 26)
-      && !(Math.abs(x - (HOS.x - 6) * K) < 16 && z > (HOS.z + 30) * K && z < (HOS.z + 48) * K); // 病院の駐車場の前は木を置かない（正面が見えるように）
+      && !(Math.abs(x - (HOS.x - 6) * K) < 16 && z > (HOS.z + 30) * K && z < (HOS.z + 48) * K) // 病院の駐車場の前は木を置かない（正面が見えるように）
+      && !noTree.some((q) => x > q.x0 * K - r && x < q.x1 * K + r && z > q.z0 * K - r && z < q.z1 * K + r);
     let nr = 0, nt = 0;
     for (let i = 0; i < 400 && (nr < 16 || nt < 22); i++) {
       const a = rng.next() * Math.PI * 2, rr = RI * (0.45 + rng.next() * 0.5), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
@@ -1107,5 +1706,6 @@ export function buildVillage({ config, villagers }) {
   follow({ x: 0, z: 0 });
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: { x: STAD.x * K, z: STAD.z * K }, hospital: { x: HOS.x * K, z: HOS.z * K } } };
-  return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, tap };
+  if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
+  return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap };
 }
