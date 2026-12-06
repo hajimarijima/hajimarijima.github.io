@@ -8,6 +8,9 @@ import { playMode } from './pages.js';
 const main = document.getElementById('main');
 if (main) main.hidden = true; // 設定を読むまで遊びの画面は見せない
 fetch('data/config.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((config) => {
+  // 宝箱の演出を単体で見る（テスト）：?chestfx=1 で、EXTRAS（config.village.extras か ?extras=1）の時だけ。本番では出ない
+  const extras = !!(config.village && config.village.extras) || /[?&]extras=1\b/.test(location.search);
+  if (extras && /[?&]chestfx=1\b/.test(location.search)) { import('./play/chestfx.js').then((m) => m.chestDemo()).catch((e) => console.warn('宝箱', e)); return; }
   const mode = playMode(config);
   if (mode === 'full') { if (main) main.hidden = false; import('./play/main.js'); return; }
   nav('play.html');
