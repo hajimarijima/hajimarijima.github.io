@@ -156,6 +156,7 @@ async function main() {
     renderInfo();
   }
   function fishTick(t, dt) {
+    if (!F.land) return; // タブが決まる前（market・villagers を待つ間）は浮きの落ちる所がまだ無い。ここで止めないと毎コマの処理が止まり 3D が固まる
     const k = t - F.t0;
     if (guest) { guestFish(t); return; }
     if (F.state === 'windup') { H.rod.k = Math.min(1, k / 0.45); if (k >= 0.45) { F.state = 'throw'; F.t0 = t; H.rod = { phase: 'throw', k: 0 }; F.from = rodTip(H) || F.land.clone(); } }
