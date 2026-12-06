@@ -967,8 +967,10 @@ function makeArcade(C) {
   for (let k = 0; k <= 16; k++) gbox(G, -3.3 + k * 0.4125 - 0.07, -3.3 + k * 0.4125 + 0.07, 3.38, 3.52, D2 + 2.18, D2 + 2.3, YEL, 1.0);
   for (const s of [-1, 1]) for (let k = 0; k <= 4; k++) gbox(G, s * 3.58, s * 3.7, 3.38, 3.52, D2 + 0.2 + k * 0.45 - 0.07, D2 + 0.2 + k * 0.45 + 0.07, YEL, 1.0);
   for (const s of [-1, 1]) { cyl(G, 0.09, 3.45, 0xd8dce2, s * 3.1, 0, D2 + 1.8, 10); cyl(G, 0.18, 0.12, 0x9aa0a6, s * 3.1, 0, D2 + 1.8, 12); }
-  // 店先の札（字を浮かせる・ネオンの縁）
-  const sg = raisedSign(G, 'クレーンゲーム', 8.4, 1.4, { bg: 0x17132e, frame: CYAN, frameGlow: true, fg: YEL, side: 0x8a5a00, glow: true }, 0, 5.05, D2);
+  // 店先の上の壁：くぼんだ枠の板・ネオンの縁・星の灯り（字は無し。看板は屋上だけ）
+  vbox(G, -4.4, 4.4, 4.3, 5.8, D2, D2 + 0.14, 0x3d3470); vbox(G, -4.1, 4.1, 4.55, 5.55, D2 + 0.14, D2 + 0.18, 0x17132e);
+  for (const [x0, x1, y0, y1] of [[-4.4, 4.4, 5.8, 5.9], [-4.4, 4.4, 4.2, 4.3], [-4.5, -4.4, 4.2, 5.9], [4.4, 4.5, 4.2, 5.9]]) gbox(G, x0, x1, y0, y1, D2, D2 + 0.24, CYAN, 1.0);
+  for (let k = 0; k < 7; k++) { const x = -3.3 + k * 1.1, y = 5.05 + (k % 2 ? 0.2 : -0.2); gbox(G, x - 0.22, x + 0.22, y - 0.07, y + 0.07, D2 + 0.18, D2 + 0.3, [PINK, YEL, CYAN][k % 3], 1.0); gbox(G, x - 0.07, x + 0.07, y - 0.22, y + 0.22, D2 + 0.18, D2 + 0.3, [PINK, YEL, CYAN][k % 3], 1.0); }
   // 屋上の大きな看板：脚 3 本・ななめの支え・うしろの横の骨・電球・光る字
   const RY = HW + 0.36, SY = RY + 0.55 + 0.14 + 1.7, SW = 13.2, SH = 2.8, SZ = 1.6;
   for (const x of [-5, 0, 5]) {
@@ -1016,7 +1018,7 @@ function makeArcade(C) {
   solidW(C, -W2 - 0.5, W2 + 1.0, -D2 - 0.5, D2 + 0.4, 'shop');
   for (const s of [-1, 1]) solidW(C, s * 3.1 - 0.25, s * 3.1 + 0.25, D2 + 1.55, D2 + 2.05, 'pillar');
   mergeStatic(G);
-  return { group: G, sign: sg, roofSign: rs };
+  return { group: G, roofSign: rs };
 }
 
 // ---------- 動物（動物園。簡単な立体。正面は +z・足もとが 0） ----------
@@ -1132,14 +1134,14 @@ function makeZoo(C) {
     const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
     vbox(G, x0 - 0.3, x1 + 0.3, 0, 0.18, z0 - 0.3, z1 + 0.3, STONE2); vbox(G, x0 - 0.22, x1 + 0.22, 0.18, 1.0, z0 - 0.22, z1 + 0.22, STONE); vbox(G, x0 - 0.3, x1 + 0.3, 1.0, 1.14, z0 - 0.3, z1 + 0.3, 0xc9c4b8);
     const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 1.6));
-    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.07, px + 0.07, 1.14, 2.5, pz - 0.07, pz + 0.07, STEEL); vbox(G, px - 0.12, px + 0.12, 2.5, 2.58, pz - 0.12, pz + 0.12, 0x5d646b); }
-    for (const y of [1.6, 2.38]) vbox(G, x0 - 0.04, x1 + 0.04, y, y + 0.1, z0 - 0.05, z1 + 0.05, STEEL);
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.08, px + 0.08, 1.14, 4.4, pz - 0.08, pz + 0.08, STEEL); vbox(G, px - 0.14, px + 0.14, 4.4, 4.5, pz - 0.14, pz + 0.14, 0x5d646b); }
+    for (const y of [1.7, 2.6, 3.5, 4.28]) vbox(G, x0 - 0.04, x1 + 0.04, y, y + 0.1, z0 - 0.05, z1 + 0.05, STEEL);
   };
   const wallRect = (x0, x1, z0, z1) => { wallFence(x0, z0, x1, z0); wallFence(x0, z1, x1, z1); wallFence(x0, z0, x0, z1); wallFence(x1, z0, x1, z1); };
   const tick = [];
   // --- キリン（北西）：砂の地面・高い木の柵・まん中にアカシアの木・すみに干し草のかご ---
   { const x0 = -22, x1 = -3.5, z0 = -19, z1 = -2.6, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    ground(x0, x1, z0, z1, 0xd9c08a); woodRect(x0, x1, z0, z1, 2.4, 4);
+    ground(x0, x1, z0, z1, 0xd9c08a); woodRect(x0, x1, z0, z1, 4.4, 6);
     cyl(G, 0.32, 5.8, 0x6a4626, cx, 0, cz, 8); for (const [a, l] of [[0.5, 1.6], [2.6, 1.4], [4.3, 1.5]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, l, 0.2), mat(0x6a4626)); b.position.set(cx + Math.cos(a) * 0.45, 5.4, cz + Math.sin(a) * 0.45); b.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); b.castShadow = true; G.add(b); }
     for (const [dx, dz, r, y] of [[0, 0, 2.0, 6.0], [0.5, -0.3, 1.5, 6.5], [-0.6, 0.4, 1.2, 6.4]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, 0.5, 10), mat(y > 6.2 ? 0x5fae45 : 0x4f9a3a)); c.position.set(cx + dx, y, cz + dz); c.castShadow = c.receiveShadow = true; G.add(c); }
     { const hx = x0 + 1.4, hz = z0 + 1.4; vbox(G, hx - 0.1, hx + 0.1, 0, 5.2, hz - 0.1, hz + 0.1, 0x6a4626); vbox(G, hx - 0.55, hx + 0.55, 5.2, 5.3, hz - 0.55, hz + 0.55, 0x6a4626); for (const s of [-1, 1]) { vbox(G, hx + s * 0.55 - 0.05, hx + s * 0.55 + 0.05, 5.3, 6.0, hz - 0.55, hz + 0.55, 0x8a6a40); vbox(G, hx - 0.55, hx + 0.55, 5.3, 6.0, hz + s * 0.55 - 0.05, hz + s * 0.55 + 0.05, 0x8a6a40); } vbox(G, hx - 0.48, hx + 0.48, 5.3, 5.85, hz - 0.48, hz + 0.48, 0xd8c060); }
@@ -1163,25 +1165,39 @@ function makeZoo(C) {
   }
   // --- ペンギンの池（南西）：白い木の柵・段になった石の縁（外の高い縁・笠木・内の低い段）・水・まん中に段の岩の島 ---
   { const x0 = -22, x1 = -3.5, z0 = 2.6, z1 = 16, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, Ls = 3.5;
-    ground(x0, x1, z0, z1, 0xd8d4c8); woodRect(x0, x1, z0, z1, 1.4, 2, 0xf2efe6, 0xe2ded2);
+    ground(x0, x1, z0, z1, 0xd8d4c8);
+    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1]]) woodFence(ax, az, bx, bz, 4.2, 5, 0xf2efe6, 0xe2ded2);
+    { // 道の側（東）は高いガラスの壁：下の石の帯・柱（頭に笠）・ガラス・上の横木
+      vbox(G, x1 - 0.18, x1 + 0.18, 0, 0.32, z0, z1, STONE); const n = Math.round((z1 - z0) / 2.2);
+      for (let k = 0; k <= n; k++) { const z = lerp(z0, z1, k / n); vbox(G, x1 - 0.1, x1 + 0.1, 0.32, 4.2, z - 0.1, z + 0.1, STEEL); vbox(G, x1 - 0.16, x1 + 0.16, 4.2, 4.3, z - 0.16, z + 0.16, 0x5d646b); }
+      gpane(G, x1 - 0.03, x1 + 0.03, 0.32, 4.1, z0, z1); vbox(G, x1 - 0.08, x1 + 0.08, 4.04, 4.16, z0, z1, STEEL); }
     const P = new THREE.Group(); P.position.set(cx, 0, cz); G.add(P);
-    flatOval(P, Ls, 4.6, 3.95, 0, 0.85, STONE, true); flatOval(P, Ls, 4.72, 3.85, 0.85, 0.12, 0xc9c4b8, true);
-    flatOval(P, Ls, 3.95, 3.3, 0, 0.5, STONE2, true); flatOval(P, Ls, 3.98, 3.84, 0.5, 0.06, 0xc9c4b8);
-    flatOval(P, Ls, 3.3, 0, 0, 0.3, 0x3a8fc4);
+    // 池：外の壁（短い石の板を回して並べる。道の側の端は水の中が見えるガラス窓）・笠木・底・水（すける）
+    const WT = 1.25, RM = 3.9, NSEG = 56;
+    flatOval(P, Ls, 3.62, 0, 0, 0.04, 0x8fc6d8);
+    for (let k = 0; k < NSEG; k++) {
+      const q = ovalAt(Ls, RM, (k + 0.5) / NSEG), x = q.cx + RM * q.nx, z = RM * q.nz, yaw = Math.atan2(q.nx, q.nz), len = (4 * Ls + 2 * PI * RM) / NSEG * 1.08;
+      const seg = new THREE.Group(); seg.position.set(x, 0, z); seg.rotation.y = yaw; P.add(seg);
+      if (q.nx > 0.45) { vbox(seg, -len / 2, len / 2, 0, 0.28, -0.3, 0.3, STONE); gpane(seg, -len / 2, len / 2, 0.28, 1.5, -0.04, 0.04); if (k % 2) vbox(seg, len / 2 - 0.06, len / 2 + 0.06, 0.28, 1.5, -0.12, 0.12, STEEL); }
+      else { vbox(seg, -len / 2, len / 2, 0, 1.5, -0.3, 0.3, k % 3 ? STONE : 0xb3ada2); vbox(seg, -len / 2, len / 2, 0.45, 0.55, 0.3, 0.36, 0xc9c4b8); }
+    }
+    flatOval(P, Ls, 4.32, 3.52, 1.5, 0.14, 0xc9c4b8, true);
+    { const wm = flatOval(P, Ls, 3.6, 0, 0.04, WT - 0.04, 0x3a8fc4); wm.material = new THREE.MeshLambertMaterial({ color: 0x3a8fc4, transparent: true, opacity: 0.5, depthWrite: false }); wm.castShadow = false; wm.userData.keep = true; }
     const isl = (r, h, c) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r, h, 9), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; P.add(m); };
-    isl(1.8, 0.75, 0x9a9590); isl(1.1, 1.3, 0xaba69e); isl(0.6, 1.75, 0xb8b2a8);
+    isl(1.8, 1.55, 0x9a9590); isl(1.1, 2.05, 0xaba69e); isl(0.6, 2.45, 0xb8b2a8);
     const pens = [];
     const stand = (x, z, y, yaw, sc) => { const p = makePenguin(sc); p.position.set(cx + x, y, cz + z); p.rotation.y = yaw; A.add(p); pens.push(p); return p; };
-    stand(1.05, 0.85, 0.75, 0.9, 0.8); stand(-1.15, -0.7, 0.75, -2.1, 0.75); stand(0, 0, 1.75, 0.4, 0.85); stand(0.6, -0.6, 1.3, 2.4, 0.7);
+    stand(1.05, 0.85, 1.55, 0.9, 0.8); stand(-1.15, -0.7, 1.55, -2.1, 0.75); stand(0, 0, 2.45, 0.4, 0.85); stand(0.6, -0.6, 2.05, 2.4, 0.7);
     stand(-Ls - 3.6, 4.6, 0, 0.5, 0.8); stand(Ls + 3.4, -4.4, 0, -2.8, 0.78); // 池の外の、柵の中
-    const swim = [0, 0.5].map((p0) => { const p = makePenguin(0.75); p.userData.body.rotation.x = 1.2; p.userData.body.position.y = -0.12; /* 頭と背中が水から出る */ A.add(p); return { p, p0 }; });
+    // 泳ぐ 2 羽：1 羽は水面（頭と背中が出る）、1 羽は水の中（ガラスの窓から見える）
+    const swim = [[0, WT - 0.12, 1.2, -0.12], [0.5, 0.55, PI / 2, 0]].map(([p0, y, tilt, dy]) => { const p = makePenguin(0.75); p.userData.body.rotation.x = tilt; p.userData.body.position.y = dy; A.add(p); return { p, p0, y }; });
     const walker = makePenguin(0.65); A.add(walker);
     tick.push((t) => {
       pens.forEach((p, i) => { const U = p.userData; U.head.rotation.y = Math.sin(t * 0.9 + i * 1.7) * 0.5; U.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * Math.max(0, Math.sin(t * 2.2 + i)) * 0.5; }); });
-      for (const { p, p0 } of swim) { const q = ovalAt(Ls, 2.4, p0 + t * 0.035), q2 = ovalAt(Ls, 2.4, p0 + t * 0.035 + 0.002); const x = q.cx + 2.4 * q.nx, z = 2.4 * q.nz, x2 = q2.cx + 2.4 * q2.nx, z2 = 2.4 * q2.nz;
-        p.position.set(cx + x, 0.14 + Math.sin(t * 3 + p0 * 9) * 0.03, cz + z); p.rotation.y = Math.atan2(x2 - x, z2 - z); p.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * (0.6 + Math.sin(t * 6) * 0.4); }); }
-      { const u = 0.25 + t * 0.012, q = ovalAt(Ls, 3.62, u), q2 = ovalAt(Ls, 3.62, u + 0.002); const x = q.cx + 3.62 * q.nx, z = 3.62 * q.nz, x2 = q2.cx + 3.62 * q2.nx, z2 = 3.62 * q2.nz;
-        walker.position.set(cx + x, 0.5, cz + z); walker.rotation.y = Math.atan2(x2 - x, z2 - z); walker.userData.body.rotation.z = Math.sin(t * 7) * 0.12; walker.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * 0.35; }); }
+      for (const { p, p0, y } of swim) { const q = ovalAt(Ls, 2.4, p0 + t * 0.035), q2 = ovalAt(Ls, 2.4, p0 + t * 0.035 + 0.002); const x = q.cx + 2.4 * q.nx, z = 2.4 * q.nz, x2 = q2.cx + 2.4 * q2.nx, z2 = 2.4 * q2.nz;
+        p.position.set(cx + x, y + Math.sin(t * 3 + p0 * 9) * 0.03, cz + z); p.rotation.y = Math.atan2(x2 - x, z2 - z); p.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * (0.6 + Math.sin(t * 6) * 0.4); }); }
+      { const u = 0.25 + t * 0.012, q = ovalAt(Ls, 3.92, u), q2 = ovalAt(Ls, 3.92, u + 0.002); const x = q.cx + 3.92 * q.nx, z = 3.92 * q.nz, x2 = q2.cx + 3.92 * q2.nx, z2 = 3.92 * q2.nz;
+        walker.position.set(cx + x, 1.64, cz + z); walker.rotation.y = Math.atan2(x2 - x, z2 - z); walker.userData.body.rotation.z = Math.sin(t * 7) * 0.12; walker.userData.fl.forEach((f, k) => { f.rotation.z = (k ? -1 : 1) * 0.35; }); }
     });
     solidW(C, x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3, 'zoo');
   }
@@ -1207,9 +1223,9 @@ function makeZoo(C) {
   const ZX = 24, ZB = -21, ZF = 19.5;
   const ironFence = (ax, az, bx, bz) => {
     const len = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(len / 2.4)), np = Math.round(len / 0.32);
-    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.13, px + 0.13, 0, 1.9, pz - 0.13, pz + 0.13, IRON); vbox(G, px - 0.2, px + 0.2, 1.9, 2.0, pz - 0.2, pz + 0.2, 0x24382c); const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mat(0xc8a040)); b.position.set(px, 2.1, pz); G.add(b); }
-    for (let k = 1; k < np; k++) { const px = lerp(ax, bx, k / np), pz = lerp(az, bz, k / np); vbox(G, px - 0.035, px + 0.035, 0.15, 1.7, pz - 0.035, pz + 0.035, IRON); }
-    for (const y of [0.3, 1.5]) vbox(G, Math.min(ax, bx) - 0.04, Math.max(ax, bx) + 0.04, y, y + 0.1, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, IRON);
+    for (let k = 0; k <= m; k++) { const px = lerp(ax, bx, k / m), pz = lerp(az, bz, k / m); vbox(G, px - 0.14, px + 0.14, 0, 4.3, pz - 0.14, pz + 0.14, IRON); vbox(G, px - 0.21, px + 0.21, 4.3, 4.42, pz - 0.21, pz + 0.21, 0x24382c); const b = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xc8a040)); b.position.set(px, 4.55, pz); G.add(b); }
+    for (let k = 1; k < np; k++) { const px = lerp(ax, bx, k / np), pz = lerp(az, bz, k / np); vbox(G, px - 0.035, px + 0.035, 0.15, 4.15, pz - 0.035, pz + 0.035, IRON); const tp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), mat(IRON)); tp.position.set(px, 4.25, pz); G.add(tp); }
+    for (const y of [0.3, 2.2, 3.9]) vbox(G, Math.min(ax, bx) - 0.04, Math.max(ax, bx) + 0.04, y, y + 0.1, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, IRON);
     solidW(C, Math.min(ax, bx) - 0.2, Math.max(ax, bx) + 0.2, Math.min(az, bz) - 0.2, Math.max(az, bz) + 0.2, 'fence');
   };
   ironFence(-ZX, ZB, ZX, ZB); ironFence(-ZX, ZB, -ZX, ZF); ironFence(ZX, ZB, ZX, ZF);
@@ -1235,6 +1251,78 @@ function makeZoo(C) {
     vbox(G, bx - 2.05, bx + 2.05, 2.9, 3.05, bz - 1.75, bz + 1.75, 0x8a3020);
     raisedSign(G, 'きっぷ', 1.8, 0.55, { bg: 0xffffff, frame: 0x8a5a32, fg: 0xc0442e, side: 0x6a2010, fw: 0.08 }, bx, 2.75, bz + 1.24);
     solidW(C, bx - 2.1, bx + 2.1, bz - 1.8, bz + 1.8, 'shop'); }
+  // --- 作り込み：囲いの中（草むら・丸太・岩）。動物の歩く道からは離す ---
+  const tuft = (x, z, s = 1) => { for (let k = 0; k < 7; k++) { const a = k * 2.4, r = k ? 0.22 * s : 0, h = (0.55 + (k % 3) * 0.18) * s; const c = new THREE.Mesh(new THREE.ConeGeometry(0.12 * s, h, 4), mat(k % 2 ? 0x5a9a3a : 0x6db04a)); c.position.set(x + Math.cos(a) * r, h / 2, z + Math.sin(a) * r); c.rotation.set(Math.sin(a) * 0.25, a, Math.cos(a) * 0.25); c.castShadow = true; G.add(c); } };
+  const log = (x, z, len, ry) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; G.add(g);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, len, 10), mat(0x6e4a2c)); b.rotation.z = PI / 2; b.position.y = 0.34; b.castShadow = true; g.add(b);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 10), mat(0xc9a06a)); e.rotation.z = PI / 2; e.position.set(s * (len / 2 + 0.01), 0.34, 0); g.add(e); }
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.7, 6), mat(0x6e4a2c)); br.position.set(len * 0.15, 0.75, 0); br.rotation.z = -0.5; g.add(br); };
+  const rock = (x, z, r, c = 0x8f8a82) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.scale.y = 0.7; m.position.set(x, r * 0.55, z); m.rotation.y = x * 1.7; m.castShadow = m.receiveShadow = true; G.add(m);
+    const s = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xa39d94, flatShading: true })); s.scale.y = 0.7; s.position.set(x + r * 0.95, r * 0.3, z + r * 0.4); s.castShadow = true; G.add(s); };
+  tuft(-20.3, -4.4); tuft(-5.4, -4.6, 0.9); tuft(-6.2, -17.4); log(-20.3, -10.8, 3.2, PI / 2); rock(-5.6, -11.5, 0.75, 0xb09a78);  // キリン
+  tuft(5.4, -4.5); tuft(20.4, -6.0, 0.9); log(5.8, -16.6, 3.0, 0.4); rock(20.2, -9.6, 0.9);                                      // ゾウ
+  rock(-20.6, 3.9, 0.6, 0x9a9590); rock(-5.3, 15.0, 0.55, 0x9a9590);                                                              // ペンギン
+  tuft(5.2, 14.6); tuft(20.5, 4.2, 0.9); log(5.4, 5.2, 2.6, 0.9); rock(20.3, 9.0, 0.7);                                           // サル
+  // サル山：段から段へのはしご 2 本・柱と、木の上からの たるんだロープ
+  { const cx = 12.75, cz = 9.3, RS = [4.0, 3.1, 2.2, 1.3], H = 0.9;
+    const ladder = (a, rOut, y0, rIn, y1) => { const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = a; G.add(g);
+      const dz = rIn - rOut, dy = y1 - y0, L = Math.hypot(dz, dy), tilt = Math.atan2(-dz, dy);
+      for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.09, L + 0.2, 0.09), mat(0x8a5a32)); r.position.set(s * 0.26, (y0 + y1) / 2, (rOut + rIn) / 2); r.rotation.x = -tilt; r.castShadow = true; g.add(r); }
+      const n = Math.max(2, Math.round(L / 0.3)); for (let k = 1; k < n; k++) { const f = k / n, b = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.06), mat(0xa57444)); b.position.set(0, y0 + dy * f, rOut + dz * f); g.add(b); } };
+    ladder(5.5, RS[1] * 0.96 + 0.55, H + 0.1, RS[1] * 0.92, 2 * H + 0.12); ladder(5.9, RS[2] * 0.96 + 0.5, 2 * H + 0.1, RS[2] * 0.92, 3 * H + 0.12);
+    const px = 19.5, pz = 13.5, PH = 5.4; cyl(G, 0.16, PH, 0x6a4626, px, 0, pz, 8); vbox(G, px - 0.28, px + 0.28, PH, PH + 0.1, pz - 0.28, pz + 0.28, 0x5a3a1e); cyl(G, 0.34, 0.3, 0x6a4626, px, 0, pz, 8);
+    const ta = new THREE.Vector3(cx, RS.length * H + 2.3, cz), tb = new THREE.Vector3(px, PH - 0.1, pz), mid = ta.clone().lerp(tb, 0.5); mid.y -= 1.1;
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(ta, mid, tb), 20, 0.05, 6), mat(0xd8c8a0)); rope.castShadow = true; G.add(rope);
+    solidW(C, px - 0.4, px + 0.4, pz - 0.4, pz + 0.4, 'pole'); }
+  // --- 各囲いの説明板（十字の道に向けて。2 本の脚・名前の板・説明の板） ---
+  const info = (x, z, ry, name, sub, col) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; G.add(g);
+    for (const s of [-1, 1]) { vbox(g, s * 1.05 - 0.09, s * 1.05 + 0.09, 0, 2.55, 0.02, 0.2, 0x5a3a1e); vbox(g, s * 1.05 - 0.13, s * 1.05 + 0.13, 2.55, 2.65, -0.02, 0.24, 0x3e2812); }
+    raisedSign(g, name, 2.3, 0.72, { bg: 0xfff8e6, frame: col, fg: col, side: 0x2a2a2a, depth: 0.16, fw: 0.1, fs: 0.82 }, 0, 2.15, 0.2);
+    vbox(g, -1.05, 1.05, 0.9, 1.72, 0.2, 0.3, 0x5a3a1e);
+    const { tex } = textTex(sub, 1.9, 0.5, 0.7); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.5), new THREE.MeshLambertMaterial({ map: tex, color: 0x2a2a2a, transparent: true, alphaTest: 0.45 }));
+    vbox(g, -0.98, 0.98, 0.96, 1.66, 0.3, 0.34, 0xf4ecd6); p.position.set(0, 1.31, 0.345); g.add(p);
+    const w = toW({ x, z, rot: ry }, 0, 0.2); solidW(C, w.x - 0.45, w.x + 0.45, w.z - 1.25, w.z + 1.25, 'sign'); // 板は z に沿う（ry は ±90°）
+  };
+  info(-3.32, -4.4, PI / 2, 'キリン', 'アフリカの草原にすむ', 0xb07a2a);
+  info(-3.3, 4.4, PI / 2, 'ペンギン', 'ガラスから水の中が見える', 0x2a6aa0);
+  info(3.18, -4.4, -PI / 2, 'アジアゾウ', '陸でいちばん大きい動物', 0x6a6a6a);
+  info(3.18, 4.4, -PI / 2, 'ニホンザル', '日本の山にすむサル', 0xa0502a);
+  // --- ゲートの内の広場：案内板（園内の地図）・ベンチ・水飲み場・植えこみ・街灯・ごみ箱 ---
+  { const mx = 7.4, mz = 16.75; // 案内板：+z（ゲートの方）を向く
+    for (const s of [-1, 1]) { vbox(G, mx + s * 1.6 - 0.12, mx + s * 1.6 + 0.12, 0, 3.3, mz - 0.12, mz + 0.12, 0x3a4a3e); vbox(G, mx + s * 1.6 - 0.18, mx + s * 1.6 + 0.18, 3.3, 3.42, mz - 0.18, mz + 0.18, 0x24382c); }
+    vbox(G, mx - 1.6, mx + 1.6, 0.9, 2.95, mz - 0.08, mz + 0.08, 0x3a4a3e);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320; const g2 = cv.getContext('2d');
+    g2.fillStyle = '#e9e2c8'; g2.fillRect(0, 0, 512, 320); g2.fillStyle = '#c9b089'; g2.fillRect(226, 10, 60, 300); g2.fillRect(10, 136, 492, 48);
+    const qd = [['キリン', '#e3c27a', 10, 10], ['ゾウ', '#b9a58a', 286, 10], ['ペンギン', '#8fc6d8', 10, 184], ['サル', '#b9906a', 286, 184]];
+    g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    for (const [t, c, x, y] of qd) { g2.fillStyle = c; g2.fillRect(x, y, 216, 126); g2.strokeStyle = '#5a3a1e'; g2.lineWidth = 6; g2.strokeRect(x + 3, y + 3, 210, 120); g2.fillStyle = '#2a2a2a'; g2.font = `900 44px ${FONT}`; g2.fillText(t, x + 108, y + 65); }
+    g2.fillStyle = '#d83a2a'; g2.beginPath(); g2.arc(256, 296, 14, 0, PI * 2); g2.fill(); g2.fillStyle = '#2a2a2a'; g2.font = `900 26px ${FONT}`; g2.textAlign = 'left'; g2.fillText('いまここ', 290, 296);
+    const mt = new THREE.CanvasTexture(cv); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8;
+    const mp = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.8), new THREE.MeshLambertMaterial({ map: mt })); mp.position.set(mx, 1.92, mz + 0.12); G.add(mp);
+    for (const [y0, y1] of [[0.86, 1.0], [2.86, 3.0]]) vbox(G, mx - 1.62, mx + 1.62, y0, y1, mz + 0.08, mz + 0.2, 0x5a3a1e);
+    for (const s of [-1, 1]) vbox(G, mx + s * 1.5 - 0.07, mx + s * 1.5 + 0.07, 1.0, 2.86, mz + 0.08, mz + 0.2, 0x5a3a1e);
+    raisedSign(G, '園内マップ', 2.6, 0.6, { bg: 0x2f7a3a, frame: 0x1a4a22, fg: 0xffffff, side: 0x123018, depth: 0.14, fw: 0.08, fs: 0.8 }, mx, 3.0 + 0.32, mz + 0.0);
+    solidW(C, mx - 1.9, mx + 1.9, mz - 0.4, mz + 0.5, 'sign'); }
+  { const fx = -7.4, fz = 17.0; // 水飲み場：石の台（段）・鉢・蛇口
+    vbox(G, fx - 0.55, fx + 0.55, 0, 0.18, fz - 0.55, fz + 0.55, STONE2); vbox(G, fx - 0.35, fx + 0.35, 0.18, 1.0, fz - 0.35, fz + 0.35, STONE);
+    vbox(G, fx - 0.5, fx + 0.5, 1.0, 1.12, fz - 0.5, fz + 0.5, 0xc9c4b8); vbox(G, fx - 0.5, fx + 0.5, 1.12, 1.3, fz - 0.5, fz - 0.4, 0xc9c4b8); vbox(G, fx - 0.5, fx + 0.5, 1.12, 1.3, fz + 0.4, fz + 0.5, 0xc9c4b8);
+    for (const s of [-1, 1]) vbox(G, fx + s * 0.45 - 0.05, fx + s * 0.45 + 0.05, 1.12, 1.3, fz - 0.4, fz + 0.4, 0xc9c4b8);
+    vbox(G, fx - 0.4, fx + 0.4, 1.12, 1.16, fz - 0.4, fz + 0.4, 0x6fb6d8); cyl(G, 0.05, 0.3, 0xc0c4c8, fx, 1.16, fz - 0.1, 8); vbox(G, fx - 0.04, fx + 0.04, 1.4, 1.48, fz - 0.1, fz + 0.12, 0xc0c4c8);
+    solidW(C, fx - 0.6, fx + 0.6, fz - 0.6, fz + 0.6, 'fountain'); }
+  const zbench = (x, z) => { // 外の柵を背に、中（-z）を向く
+    for (const s of [-1, 1]) { vbox(G, x + s * 1.05 - 0.09, x + s * 1.05 + 0.09, 0, 0.82, z - 0.35, z + 0.4, 0x2f4a3a); vbox(G, x + s * 1.05 - 0.09, x + s * 1.05 + 0.09, 0.82, 1.8, z + 0.28, z + 0.42, 0x2f4a3a); }
+    for (let k = 0; k < 3; k++) vbox(G, x - 1.3, x + 1.3, 0.82, 0.94, z + 0.16 - k * 0.24, z + 0.36 - k * 0.24, 0xa57444);
+    for (let k = 0; k < 2; k++) vbox(G, x - 1.3, x + 1.3, 1.2 + k * 0.34, 1.4 + k * 0.34, z + 0.3, z + 0.42, 0x8a5a32);
+    solidW(C, x - 1.4, x + 1.4, z - 0.45, z + 0.5, 'bench'); };
+  const bin = (x, z) => { cyl(G, 0.34, 0.95, 0x2f4a3a, x, 0, z, 10); cyl(G, 0.4, 0.1, 0x24382c, x, 0.95, z, 10); cyl(G, 0.2, 0.12, 0x24382c, x, 1.05, z, 8); cyl(G, 0.37, 0.08, 0x3e5e4a, x, 0.35, z, 10); solidW(C, x - 0.45, x + 0.45, z - 0.45, z + 0.45, 'bin'); };
+  const planter = (x, z) => { vbox(G, x - 0.95, x + 0.95, 0, 0.12, z - 0.5, z + 0.5, STONE2); vbox(G, x - 0.85, x + 0.85, 0.12, 0.7, z - 0.4, z + 0.4, 0xb5643c); vbox(G, x - 0.92, x + 0.92, 0.7, 0.82, z - 0.47, z + 0.47, 0xd8c8b0); vbox(G, x - 0.78, x + 0.78, 0.7, 0.78, z - 0.33, z + 0.33, 0x5a4030);
+    for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), mat(k % 3 ? 0x4f9a3a : 0x5fae45)); b.position.set(x - 0.6 + k * 0.24, 0.92 + (k % 2) * 0.08, z + (k % 2 ? 0.1 : -0.1)); b.castShadow = true; G.add(b); const f = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), mat([0xf05a7a, 0xffd34a, 0xffffff][k % 3])); f.position.set(b.position.x, b.position.y + 0.22, b.position.z); G.add(f); }
+    solidW(C, x - 1.0, x + 1.0, z - 0.55, z + 0.55, 'planter'); };
+  const lamp = (x, z) => { vbox(G, x - 0.26, x + 0.26, 0, 0.3, z - 0.26, z + 0.26, 0x24382c); cyl(G, 0.08, 3.9, 0x2f4a3a, x, 0.3, z, 8);
+    vbox(G, x - 0.24, x + 0.24, 4.2, 4.3, z - 0.24, z + 0.24, 0x24382c); const l = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.34), new THREE.MeshLambertMaterial({ color: 0xffe6a0, emissive: 0xffc860, emissiveIntensity: 0.55 })); l.position.set(x, 4.55, z); G.add(l);
+    vbox(G, x - 0.28, x + 0.28, 4.8, 4.9, z - 0.28, z + 0.28, 0x24382c); vbox(G, x - 0.08, x + 0.08, 4.9, 5.05, z - 0.08, z + 0.08, 0x24382c); solidW(C, x - 0.3, x + 0.3, z - 0.3, z + 0.3, 'lamp'); };
+  for (const s of [-1, 1]) { zbench(s * 10.0, 18.75); zbench(s * 18.3, 18.75); bin(s * 12.2, 18.8); planter(s * 13.0, 16.95); planter(s * 20.0, 16.95); lamp(s * 5.6, 18.8); lamp(s * 14.6, 18.8); lamp(s * 22.8, 18.8); }
   mergeStatic(G);
   C.anims.push((t) => { for (const f of tick) f(t); });
   return { group: G, animals: A, sign: sg };
@@ -1247,7 +1335,7 @@ function makeFishing(C) {
   const { Lland, Lsea } = C, DY = 0.75, WATER = -0.25 / K;
   const WOODS = [0x9a6a3e, 0x8d5f36, 0xa57444], POST = 0x6a4626, CAP = 0x5a3a1e, BEAM = 0x6e4a2c;
   const onLand = (x, z) => { const p = toW(C, x, z); return shoreDist(C.isle, p.x * K, p.z * K) > 0.2; };
-  const TW = 4.2, TZ0 = Lsea - 4.2; // T 字の先（幅 ±TW）
+  const TW = 9.4, TZ0 = Lsea - 5.0; // T 字の先（幅 ±TW。5 人が並べる長さ）
   // 板（すき間あり・色を少しずつ変える）・縁の板・下の桁
   const deck = (x0, x1, z0, z1, across) => {
     const n = Math.max(1, Math.round((across ? z1 - z0 : x1 - x0) / 0.42));
@@ -1258,12 +1346,12 @@ function makeFishing(C) {
   for (const s of [-1, 1]) { vbox(G, s * 1.6, s * 1.74, DY - 0.4, DY + 0.03, -Lland, TZ0, BEAM); vbox(G, s * 1.15 - 0.15, s * 1.15 + 0.15, DY - 0.5, DY - 0.16, -Lland, TZ0, BEAM); }
   vbox(G, -TW - 0.14, TW + 0.14, DY - 0.4, DY + 0.03, Lsea, Lsea + 0.14, BEAM); vbox(G, -TW - 0.14, TW + 0.14, DY - 0.4, DY + 0.03, TZ0 - 0.14, TZ0, BEAM);
   for (const s of [-1, 1]) vbox(G, s * TW, s * (TW + 0.14), DY - 0.4, DY + 0.03, TZ0, Lsea, BEAM);
-  for (const x of [-3, -1, 1, 3]) vbox(G, x - 0.15, x + 0.15, DY - 0.5, DY - 0.16, TZ0, Lsea, BEAM);
+  for (let x = -TW + 1.2; x < TW - 1; x += 2.0) vbox(G, x - 0.15, x + 0.15, DY - 0.5, DY - 0.16, TZ0, Lsea, BEAM);
   // 脚（丸太。陸は地面へ、海は深い所まで）・横のつなぎ・ななめの支え
   const leg = (x, z) => { const land = onLand(x, z), y0 = land ? -0.3 : -6.4; cyl(G, 0.19, DY - 0.4 - y0, POST, x, y0, z, 10); if (!land) cyl(G, 0.24, 0.3, 0x4a3a2a, x, WATER - 0.15, z, 10); return land; };
   for (let z = -Lland + 0.6; z < TZ0 - 0.5; z += 2.4) { const land = [leg(-1.45, z), leg(1.45, z)];
     if (!land[0] || !land[1]) { vbox(G, -1.45, 1.45, -0.05, 0.15, z - 0.1, z + 0.1, BEAM); const d = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.6, 0.14), mat(BEAM)); d.position.set(0, -1.3, z); d.rotation.z = 0.95; G.add(d); } }
-  for (const x of [-TW + 0.3, -1.45, 1.45, TW - 0.3]) for (const z of [TZ0 + 0.3, Lsea - 0.3]) leg(x, z);
+  for (const x of [-TW + 0.3, -6.2, -3.6, -1.45, 1.45, 3.6, 6.2, TW - 0.3]) { for (const z of [TZ0 + 0.3, Lsea - 0.3]) leg(x, z); vbox(G, x - 0.1, x + 0.1, -0.05, 0.15, TZ0 + 0.3, Lsea - 0.3, BEAM); }
   for (const z of [TZ0 + 0.3, Lsea - 0.3]) vbox(G, -TW + 0.3, TW - 0.3, -0.05, 0.15, z - 0.1, z + 0.1, BEAM);
   // 手すり（柱の頭に笠・厚い上の横木・中の横木）：海の上の両側と T 字のまわり。陸の上は無し（入口は開ける）
   const RH = 1.4;
@@ -1282,14 +1370,15 @@ function makeFishing(C) {
   { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.14, 8, 16), mat(0xf04a3a)); ring.position.set(-1.95, DY + 0.6, TZ0 - 2.0); ring.rotation.y = Math.PI / 2; ring.castShadow = true; G.add(ring);
     for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.145, 8, 4, 0.35), mat(0xffffff)); w.position.copy(ring.position); w.rotation.set(0, Math.PI / 2, k * Math.PI / 2 + 0.2); G.add(w); } }
   // ベンチ 2 つ（陸の上、桟橋の入口の左右。海を向く）
-  const bench = (x, z) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); G.add(g);
+  const bench = (x, z, y = 0) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); G.add(g);
     for (const s of [-1, 1]) { vbox(g, s * 1.3 - 0.1, s * 1.3 + 0.1, 0, 0.85, -0.4, 0.35, 0x3a3a3e); vbox(g, s * 1.3 - 0.1, s * 1.3 + 0.1, 0.85, 1.9, -0.45, -0.3, 0x3a3a3e); }
     for (let k = 0; k < 3; k++) vbox(g, -1.55, 1.55, 0.85, 0.97, -0.38 + k * 0.26, -0.16 + k * 0.26, WOODS[k]);
     for (let k = 0; k < 2; k++) vbox(g, -1.55, 1.55, 1.25 + k * 0.38, 1.47 + k * 0.38, -0.47, -0.35, WOODS[k + 1]);
     solidW(C, x - 1.7, x + 1.7, z - 0.6, z + 0.5, 'bench');
   };
   bench(-4.6, -Lland + 1.2); bench(4.6, -Lland + 1.2);
+  for (const x of [-6.7, -3.4, 3.4, 6.7]) bench(x, TZ0 + 0.75, DY); // T 字の上にも 4 つ（うしろの手すりを背に、海を向く）
   // 小舟（桟橋の横に、ロープでつなぐ）：底・側板（へりに厚い縁）・腰かけ 2 枚・オール
   const boat = new THREE.Group(); A.add(boat);
   const bz = Math.max(3.4, (TZ0 - 1.6) * 0.62);
@@ -1306,13 +1395,13 @@ function makeFishing(C) {
   const ropeA = new THREE.Vector3(1.74, DY - 0.2, bz - 1.6);
   // 釣りをする村人（T 字の先の手すりのうしろ・海を向く）：竿・糸・浮き
   const fishers = [];
-  (C.villagers || []).slice(0, 3).forEach((v, i) => {
+  (C.villagers || []).slice(0, 5).forEach((v, i) => {
     const H = makeHero(v); setTool(H.ch, 'rod'); H.mode = 'rod'; H.rod = { phase: 'wait', k: 0 };
-    const lx = [-3.0, 0.1, 3.1][i], lz = Lsea - 1.6, p = toW(C, lx, lz);
+    const lx = [-7.4, -3.7, 0.1, 3.8, 7.5][i], lz = Lsea - 1.6, p = toW(C, lx, lz);
     H.ch.position.set(p.x * K, DY * K, p.z * K); H.yaw = C.rot || 0; H.ch.rotation.y = H.yaw; C.scene.add(H.ch);
     const line = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xf4f4f4 })); C.scene.add(line);
     const fl = new THREE.Group(); const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xe8302a)); const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff)); f2.position.y = 0.02; fl.add(f1, f2); C.scene.add(fl);
-    const fp = toW(C, lx + (i - 1) * 0.6, Lsea + 4.2 + i * 0.9);
+    const fp = toW(C, lx + (i - 2) * 0.4, Lsea + 4.2 + (i % 3) * 0.9);
     fishers.push({ H, line, fl, fx: fp.x * K, fz: fp.z * K, ph: i * 1.9 });
   });
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _UPV = new THREE.Vector3(0, 1, 0);
@@ -1457,9 +1546,9 @@ export function buildVillage({ config, villagers }) {
   const STAD = { x: 65, z: 60 }, HOS = { x: -29, z: 29 };
   // 競技場・病院・薬局・ゲームセンター・動物園・釣り場はまだテスト：config.village.extras か ?extras=1 の時だけ。rot は正面の向き（0 が南 +z）
   const EXTRAS = !!(cfg.village && cfg.village.extras) || (typeof location !== 'undefined' && /[?&]extras=1\b/.test(location.search || ''));
-  //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：南の通りのつき当たり（正面は北・通りを向く）。
+  //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：病院の駐車場の西の空き地（正面は東・駐車場を向く。競技場から遠く離す）。
   //   動物園：西の通りの先（ゲートは東・通りの続き）。釣り場：東の通り（競技場への道）をさらに東へのばした先の岸
-  const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: 0, z: 72, rot: Math.PI }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
+  const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: -76, z: 60, rot: Math.PI / 2 }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
   if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 34, kind: 'asphalt' }); // 病院の前の車寄せ・救急車の前・駐車場
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
@@ -1468,7 +1557,8 @@ export function buildVillage({ config, villagers }) {
     L.paths.push({ x0: eastEnd - 2, x1: STAD.x + 3, z0: -L.RW, z1: L.RW, kind: 'dirt' });
     L.paths.push({ x0: STAD.x - 3, x1: STAD.x + 3, z0: L.RW, z1: STAD.z - 37.4, kind: 'dirt' });
     L.paths.push({ x0: PHA.x - 3, x1: PHA.x + 3, z0: 62.5, z1: PHA.z - 5.5, kind: 'asphalt' });            // 駐車場から薬局の入口へ
-    L.paths.push({ x0: -3, x1: 3, z0: 52, z1: ARC.z - 5.4, kind: 'dirt' });                                 // 南の通りの先からゲームセンターの入口へ
+    L.paths.push({ x0: ARC.x + 5.4, x1: HOS.x - 26, z0: ARC.z - 3, z1: ARC.z + 3, kind: 'asphalt' });     // 駐車場の西の端からゲームセンターの入口へ
+    { const zr = rectW({ x: ZOO.x, z: ZOO.z, rot: ZOO.rot }, -23.6, 23.6, 16.6, 19.2); L.paths.push({ ...zr, kind: 'dirt' }); } // 動物園のゲートの内の広場（ベンチ・水飲み場など）
     const westEnd = Math.min(...L.paths.filter((p) => p.kind === 'dirt' && p.z0 === -L.RW && p.x1 < 0).map((p) => p.x0));
     L.paths.push({ x0: ZOO.x + 19, x1: westEnd + 2, z0: -L.RW, z1: L.RW, kind: 'dirt' });                  // 西の通りの先から動物園のゲートへ（ゲートの中まで）
     L.paths.push({ x0: ZOO.x - 19, x1: ZOO.x + 19, z0: -3, z1: 3, kind: 'dirt' });                         // 動物園の中の道（ゲートから奥へ）
@@ -1658,10 +1748,10 @@ export function buildVillage({ config, villagers }) {
   const noTree = []; // 木・岩を置かない所（動画の単位）
   if (EXTRAS) {
     let s = 0; while (s < 200 && shoreDist(ISLE, (FISH.x + FISH.ux * s) * K, (FISH.z + FISH.uz * s) * K) > 0) s += 0.25;
-    const fv = VILL.slice(3).concat(Array.from({ length: 3 }, (_, i) => ({ key: 'fisher' + i, skin: i + 3 }))).slice(0, 3);
+    const fv = VILL.slice(3).concat(Array.from({ length: 5 }, (_, i) => ({ key: 'fisher' + i, skin: i + 3 }))).slice(0, 5);
     const FC = ctx({ x: FISH.x + FISH.ux * s, z: FISH.z + FISH.uz * s, rot: Math.atan2(FISH.ux, FISH.uz) });
     extras.fishing = makeFishing({ ...FC, isle: ISLE, Lland: s, Lsea: 17, villagers: fv });
-    noTree.push(rectW(FC, -9, 9, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
+    noTree.push(rectW(FC, -11, 11, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
   }
   if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
 
