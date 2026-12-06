@@ -491,5 +491,23 @@
   "display": "sosuke120419",
   "via": "dm",
   "joinedAt": "16:15"
+ },
+ {
+  "key": "9a80d4c781",
+  "igId": "18367da86432dc38",
+  "name": "yaseino_yama",
+  "userHash": "3c4797e25d0aa471",
+  "skin": 33,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "03-08",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "yaseino_yama",
+  "via": "dm",
+  "joinedAt": "16:53"
  }
 ]
