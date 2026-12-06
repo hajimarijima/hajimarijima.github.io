@@ -9,6 +9,7 @@
 //   魔法陣は使わない。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { sfx, sfxUnlock, sfxPreload } from './arcsfx.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif';
 
@@ -309,7 +310,14 @@ export function chestReveal(opt = {}) {
   const onResize = () => layout(); window.addEventListener('resize', onResize);
 
   const self = { t: 0, manual: false, rarity: R, closed: false, el: back };
+  // 音：置かれる・カタカタ（3 回、だんだん強く）・光が広がる・ふたが開く・キラキラ・レア度ごとの当たり音
+  const RK = R === RARITY.legend ? 'legend' : R === RARITY.rare ? 'rare' : 'common';
+  sfxUnlock(); sfxPreload(['chest-rattle', 'chest-swell', 'chest-open', 'chest-sparkle', 'chest-common', 'chest-rare', 'chest-legend-hit']);
+  const CUES = [[0.42, 'chest-rattle', 0.35, 0.7], ...SHAKES.map(([a, , k]) => [a + 0.02, 'chest-rattle', 0.35 + 0.45 * k * R.shake, 0.95 + 0.1 * k]), [TB - 0.32, 'chest-swell', 0.55 + 0.3 * R.shake, 1], [TB, 'chest-open', 0.9, 1],
+    [TB + 0.75, 'chest-sparkle', 0.5, 1.1], [TB + 1.0, RK === 'legend' ? 'chest-legend-hit' : RK === 'rare' ? 'chest-rare' : 'chest-common', RK === 'common' ? 0.8 : 0.95, 1], [TB + 1.35, 'chest-sparkle', RK === 'common' ? 0 : 0.4, 1.3]];
+  let lastT = -1;
   function update(t) {
+    if (t > lastT) { for (const [at, nm, v, r] of CUES) if (v > 0 && lastT < at && t >= at) sfx(nm, { vol: v, rate: r }); } lastT = t;
     const b = t - TB;
     back.style.opacity = String(clamp01(t / 0.25));
     panel.style.transform = `scale(${0.86 + 0.14 * outBack(clamp01(t / 0.35))})`;

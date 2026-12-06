@@ -1,0 +1,179 @@
+{
+ "note": "lumina-sfx (offline) で作った効果音。録音の出どころ（どれも CC0）",
+ "files": {
+  "arc-insert.ogg": {
+   "from": [
+    "coin-counter-slot-touch"
+   ],
+   "recordings": [
+    {
+     "title": "Keyboard Typing 001.wav",
+     "author": "ristooooo1",
+     "url": "https://freesound.org/people/ristooooo1/sounds/539146/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-payout.ogg": {
+   "from": [
+    "coin-counter-coin-index"
+   ],
+   "recordings": [
+    {
+     "title": "Keyboard Typing 001.wav",
+     "author": "ristooooo1",
+     "url": "https://freesound.org/people/ristooooo1/sounds/539146/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "OBJCoin_coins_drop_on_table_Olympus_LS-P4.wav",
+     "author": "DBS_Sounds",
+     "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-chucker.ogg": {
+   "from": [
+    "coin-pickup-chime"
+   ],
+   "recordings": []
+  },
+  "arc-tick.ogg": {
+   "from": [
+    "counter-ratchet-increments-once"
+   ],
+   "recordings": [
+    {
+     "title": "Ratchet Wrench Fast Multiple",
+     "author": "Rudmer_Rotteveel",
+     "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Normal click",
+     "author": "Breviceps",
+     "url": "https://freesound.org/people/Breviceps/sounds/448086/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-reach.ogg": {
+   "from": [
+    "capacitor-charge-up"
+   ],
+   "recordings": []
+  },
+  "arc-miss.ogg": {
+   "from": [
+    "mana-depleted-note"
+   ],
+   "recordings": []
+  },
+  "arc-small.ogg": {
+   "from": [
+    "quest-completed-chime"
+   ],
+   "recordings": []
+  },
+  "arc-shower.ogg": {
+   "from": [
+    "coin-pile-drop"
+   ],
+   "recordings": [
+    {
+     "title": "OBJCoin_coins_drop_on_table_Olympus_LS-P4.wav",
+     "author": "DBS_Sounds",
+     "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-pocket.ogg": {
+   "from": [
+    "tennis-ball-hard-court-drop"
+   ],
+   "recordings": [
+    {
+     "title": "bola de tenis caindo.wav",
+     "author": "Negraovictor",
+     "url": "https://freesound.org/people/Negraovictor/sounds/394355/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-jackpot.ogg": {
+   "from": [
+    "quest-completed-chime",
+    "timer-complete-chime"
+   ],
+   "recordings": []
+  },
+  "chest-rattle.ogg": {
+   "from": [
+    "wooden-chest-latch-release"
+   ],
+   "recordings": [
+    {
+     "title": "Wooden Chest Lid Latches Open.wav",
+     "author": "The_Frisbee_of_Peace",
+     "url": "https://freesound.org/people/The_Frisbee_of_Peace/sounds/573653/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-swell.ogg": {
+   "from": [
+    "healing-spell-bloom"
+   ],
+   "recordings": []
+  },
+  "chest-open.ogg": {
+   "from": [
+    "wooden-chest-open"
+   ],
+   "recordings": [
+    {
+     "title": "Wooden Chest Open.wav",
+     "author": "The_Frisbee_of_Peace",
+     "url": "https://freesound.org/people/The_Frisbee_of_Peace/sounds/573654/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "chest-sparkle.ogg": {
+   "from": [
+    "crystal-pickup-tick"
+   ],
+   "recordings": []
+  },
+  "chest-common.ogg": {
+   "from": [
+    "coin-pickup-chime"
+   ],
+   "recordings": []
+  },
+  "chest-rare.ogg": {
+   "from": [
+    "quest-completed-chime"
+   ],
+   "recordings": []
+  },
+  "chest-legend-hit.ogg": {
+   "from": [
+    "timer-complete-chime",
+    "quest-completed-chime"
+   ],
+   "recordings": []
+  }
+ }
+}
