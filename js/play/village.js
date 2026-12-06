@@ -628,8 +628,10 @@ export function buildVillage({ config, villagers }) {
   const L = layoutA(HUT_FP, BAK_FP, LSH_FP);
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
   const STAD = { x: 45, z: 41 }, HOS = { x: -29, z: 29 };
-  L.paths.push({ x0: HOS.x - 11, x1: HOS.x + 11, z0: HOS.z + 5, z1: HOS.z + 15, kind: 'asphalt' }); // 病院の前の車寄せ
-  L.paths.push({ x0: HOS.x + 11, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
+  // 競技場・病院はまだテスト：config.village.extras か ?extras=1 の時だけ
+  const EXTRAS = !!(cfg.village && cfg.village.extras) || (typeof location !== 'undefined' && /[?&]extras=1\b/.test(location.search || ''));
+  if (EXTRAS) L.paths.push({ x0: HOS.x - 11, x1: HOS.x + 11, z0: HOS.z + 5, z1: HOS.z + 15, kind: 'asphalt' }); // 病院の前の車寄せ
+  if (EXTRAS) L.paths.push({ x0: HOS.x + 11, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
   const pads = []; // 道のほかの床（トラック・テニスコート・歩道）：{ h, x0..z1, in? }
   const padH = (x, z) => pads.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (!p.in || p.in(x, z)) ? Math.max(h, p.h) : h), 0);
   const onPath = (x, z) => Math.max(padH(x, z), L.paths.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 ? Math.max(h, PATH_H[p.kind] ?? PATH_H.dirt) : h), 0));
@@ -754,13 +756,13 @@ export function buildVillage({ config, villagers }) {
 
   // ---- 競技場（南東）と病院（南西） ----
   const ctx = (p) => ({ root, x: p.x, z: p.z, solidRect, solidOf, addPad: (q) => pads.push(q) });
-  const stadium = makeStadium(ctx(STAD));
-  const hospital = makeHospital(ctx(HOS));
+  const stadium = EXTRAS ? makeStadium(ctx(STAD)) : null;
+  const hospital = EXTRAS ? makeHospital(ctx(HOS)) : null;
   // 看板を押した時（押したら返事の文。押していなければ null）
   const _rc = new THREE.Raycaster();
   function tap(ray) {
     _rc.set(ray.origin, ray.direction);
-    if (_rc.intersectObject(stadium.board, true).length) { const f = stadium.setField(stadium.field === 'soccer' ? 'rugby' : 'soccer'); return f === 'rugby' ? 'ラグビーのラインにしました' : 'サッカーのラインにしました'; }
+    if (stadium && _rc.intersectObject(stadium.board, true).length) { const f = stadium.setField(stadium.field === 'soccer' ? 'rugby' : 'soccer'); return f === 'rugby' ? 'ラグビーのラインにしました' : 'サッカーのラインにしました'; }
     return null;
   }
 
@@ -804,7 +806,7 @@ export function buildVillage({ config, villagers }) {
   {
     const rng = makeRng('village-rocks');
     const freeAt = (x, z, r) => shoreDist(ISLE, x, z) > SANDW + r && !solids.some((s) => x > s.x0 - r - 1.2 && x < s.x1 + r + 1.2 && z > s.z0 - r - 1.2 && z < s.z1 + r + 1.2) && onPath(x / K, z / K) === 0 && !(z < L.zN * K + 4 && Math.abs(x) < 26)
-      && !(Math.abs(x - HOS.x * K) < 9 && z > (HOS.z + 14) * K && z < (HOS.z + 34) * K); // 病院の前は木を置かない（正面が見えるように）
+      && !(EXTRAS && Math.abs(x - HOS.x * K) < 9 && z > (HOS.z + 14) * K && z < (HOS.z + 34) * K); // 病院の前は木を置かない（正面が見えるように）
     let nr = 0, nt = 0;
     for (let i = 0; i < 400 && (nr < 16 || nt < 22); i++) {
       const a = rng.next() * Math.PI * 2, rr = RI * (0.45 + rng.next() * 0.5), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
@@ -873,6 +875,6 @@ export function buildVillage({ config, villagers }) {
   function follow(target) { _t.set(target.x, 0, target.z); sun.target.position.copy(_t); sun.position.copy(_t).add(SUN_OFF); }
   follow({ x: 0, z: 0 });
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
-  const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: { x: STAD.x * K, z: STAD.z * K }, hospital: { x: HOS.x * K, z: HOS.z * K } } };
+  const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null } };
   return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, tap };
 }
