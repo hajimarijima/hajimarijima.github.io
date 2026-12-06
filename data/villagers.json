@@ -473,5 +473,23 @@
   "display": "wata1119ame",
   "via": "dm",
   "joinedAt": "16:07"
+ },
+ {
+  "key": "e04db39c1f",
+  "igId": "159c67552ad7354f",
+  "name": "sosuke120419",
+  "userHash": "35f1dc621ec95c30",
+  "skin": 79,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "04-19",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "sosuke120419",
+  "via": "dm",
+  "joinedAt": "16:15"
  }
 ]
