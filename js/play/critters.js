@@ -127,7 +127,7 @@ export function buildWild(C) {
   const { Lsea, DY } = C;
   const G = groupAt(C);
   // 氷の島：中心 (IX, IZ)（釣り場の向きのまま。T 字の先の +z）、雪の上の半径 rI(a)
-  const R = 18, IX = 1.5, IZ = Lsea + 21 + R, SNOW = 0.72; // 岸から 21 ほど離す（橋はまだ作らない。渡るのはワープ）
+  const R = 18, IX = 1.5, IZ = Lsea + 70 + R, SNOW = 0.72; // 岸から 70 ほど離す（村からは水平線の手前に小さく見える）（橋はまだ作らない。渡るのはワープ）
   const rI = (a) => R * (1 + 0.07 * Math.sin(3 * a + 0.7) + 0.04 * Math.sin(5 * a + 2.1));
   const toL = (wx, wz) => { const c = Math.cos(C.rot), s = Math.sin(C.rot), dx = wx - C.x, dz = wz - C.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
   const ratio = (x, z) => { const dx = x - IX, dz = z - IZ; return Math.hypot(dx, dz) / rI(Math.atan2(dz, dx)); };
