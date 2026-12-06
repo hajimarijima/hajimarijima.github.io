@@ -618,6 +618,7 @@ function medalGame(A) {
           const dy = b.y - a.y; if (Math.abs(dy) >= MED.h - 0.0005) continue;
           if (d < MED.r * 0.9 && it === 3) { const up = a.z < b.z ? a : b, dn = up === a ? b : a; up.y = dn.y + MED.h; continue; }
           const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dzz / d : 0, push = (R2 - d) / 2;
+          if (!a.tw !== !b.tw) { const f = a.tw ? b : a; if (!f.hit && !f.ft && (f.vy < -0.4 || Math.hypot(f.vx, f.vz) > 0.25)) { f.hit = true; tChip(a.tw ? a : b, a.tw ? -nx : nx, a.tw ? -nz : nz, f); } } // 飛んできたメダルが塔の横に当たると欠ける
           // 押し台に押されている方（うしろ）は動かさず、前の方を押す
           const tw = (m) => T.list.length && m.y >= FY + PH - 0.03 && Math.hypot(m.x - twX(), m.z - twZ()) < TRAD + MED.r + 0.003; // タワーに当たっている方も動かさない
           const aw = (a.y < FY + PH - 0.02 && a.z - MED.r <= P.z + 0.006) || tw(a) ? 0 : 1, bw = (b.y < FY + PH - 0.02 && b.z - MED.r <= P.z + 0.006) || tw(b) ? 0 : 1, sw = aw + bw || 1;
@@ -642,7 +643,7 @@ function medalGame(A) {
         if (m.y > STY && !m.off) { m.vy -= 9.8 * dt; m.y = Math.max(STY, m.y + m.vy * dt); }
         else if (!m.off) { m.vy = 0; m.z += 0.5 * dt; if (m.z > -0.7 + MED.r * 0.2) { m.off = true; const dx = m.x - pocket.position.x; m.inPk = Math.abs(dx) < PKR - MED.r + 0.02; if (!m.inPk) { const clear = PKR + 0.012 + MED.r + 0.004; if (Math.abs(dx) < clear) m.x = pocket.position.x + Math.sign(dx || 1) * clear; } } }
         else if (m.inPk) { m.x = pocket.position.x; m.z += (PKZ - m.z) * Math.min(1, dt * 10); m.vy -= 9.8 * dt; m.y += m.vy * dt; if (m.y < PKY - 0.08) { m.st = 'gone'; chance(); } }
-        else { m.st = 'on'; m.vz = 0.3; }
+        else { m.st = 'on'; m.vz = T.st === 'stand' ? 0.25 + Math.random() * 0.55 : 0.3; } // 塔が立つ間は、塔の上・中ほど・横のいろいろな所へ当たる
       }
     }
     ballPost(dt);
@@ -656,20 +657,20 @@ function medalGame(A) {
   }
   const S = { slotX: 0, input: 0, gain: 0, fever: 0, cool: 0, popN: 0, popT: 0, nextBall: 6 + Math.floor(Math.random() * 6), lastBall: null };
   function chance() {
-    S.fever = 1.2; tower(10); A.say('チャンス！ メダル 80 枚のタワー');
+    S.fever = 1.2; tower(12); A.say('チャンス！ メダル 96 枚のタワー');
   }
   // ---------- メダルのタワー ----------
   //   当たりの時、押し台のまん中の口から、メダル 8 枚の輪が 1 段ずつ下から押し上げられて積み上がる（段ごとに少し右へ回す、らせんの塔）。
   //   積み上がったら、塔のメダルは本物のメダルになって立ったまま残る。上から降ってきたメダルが当たると、当たった所から欠けて少しずつ崩れる。
   //   しばらく残ったら押し台が動き出し、うしろの壁にこすられて倒れる。塔が立つ間、チャンスの穴は横へよける
-  const TW = { lz: -0.23, R: 0.155, n: 8, step: 0.12 };
+  const TW = { lz: -0.23, R: MED.r / Math.sin(Math.PI / 8) + 0.0006, n: 8, step: 0.13 }; // 輪はメダルどうしが接する太さ
   const T = { st: null, list: [], need: 0, rate: 4, s: 0, serial: 0, t: 0, q: 0, qGold: false, gold: false, stand: 5 };
   const TRAD = TW.R + MED.r + 0.004; // 塔の太さ（半径）
   const twX = () => P.x, twZ = () => P.z + TW.lz;
   function tower(layers, gold = false) {
-    if (T.st === 'wait' || T.st === 'grow') { T.need += layers; if (gold) T.gold = true; return; }
+    if (T.st === 'wait' || T.st === 'grow') { T.need += layers; T.H += layers; if (gold) T.gold = true; return; }
     if (T.st) { T.q += layers; T.qGold = T.qGold || gold; return; }
-    Object.assign(T, { st: 'wait', list: [], need: layers, rate: gold ? 5 : 4, s: 0, t: 0, gold, stand: gold ? 6 : 5 });
+    Object.assign(T, { st: 'wait', list: [], need: layers, H: layers,rate: gold ? 5 : 4, s: 0, t: 0, gold, stand: gold ? 6 : 5 });
   }
   function tSpawn() { // 下に新しい段（8 枚の輪）を入れる
     if (ms.length + TW.n > MAX) { T.need = 0; return false; }
@@ -687,13 +688,13 @@ function medalGame(A) {
     if (T.st === 'wait') { if (Math.abs(P.z - PZ1) < 1e-4) { T.st = 'grow'; T.t = 0; T.s = 1; A.say(T.gold ? 'メダルのタワーが高く伸びる！' : 'メダルのタワー！'); } }
     if (T.st === 'grow') {
       T.s += T.rate * dt;
-      while (T.s >= 1) { if (T.need > 0 && tSpawn()) T.s -= 1; else { T.s = 1; tPlace(); for (const row of T.list) for (const m of row) { m.st = 'on'; m.tw = true; m.vx = m.vy = m.vz = 0; } T.list = []; T.st = 'stand'; T.t = 0; break; } }
+      while (T.s >= 1) { if (T.need > 0 && tSpawn()) T.s -= 1; else { T.s = 1; tPlace(); for (const row of T.list) for (const m of row) { m.st = 'on'; m.tw = m.ft = true; m.vx = m.vy = m.vz = 0; } T.list = []; T.st = 'stand'; T.t = 0; T.cx = twX(); T.cz = twZ(); break; } }
     } else if (T.st === 'stand') { if (T.t > T.stand) { T.st = 'push'; T.t = 0; } } // 長く残ったら押し台が動き出す
     else if (T.st === 'push') {
       // 壁にこすられたあとは、残った塔が上から順にぐらついて外へ倒れる（下の 2 段は場のメダルとして残る）
       if (T.t > 1.4) { let n = Math.ceil(dt * 45); const tw = ms.filter((m) => m.tw && m.st === 'on' && m.y > FY + PH + MED.h * 1.5).sort((a, b) => b.y - a.y);
         for (const m of tw) { if (n-- <= 0) break; const ox = m.x - twX(), oz = m.z - twZ(), od = Math.hypot(ox, oz) || 1; m.tw = false; m.vx += (ox / od) * (0.5 + Math.random() * 0.4); m.vz += (oz / od) * (0.5 + Math.random() * 0.4) + 0.15; } }
-      if (T.t > 6) { for (const m of ms) m.tw = false; T.st = null; } }
+      if (T.t > 6) { for (const m of ms) m.tw = m.ft = false; T.st = null; } }
     T.top = 0; if (T.st === 'stand') for (const m of ms) if (m.tw && m.st === 'on') T.top = Math.max(T.top, m.y + MED.h);
     if (T.list.length) tPlace();
   }
@@ -706,17 +707,26 @@ function medalGame(A) {
   }
   // 降ってきたメダルが塔に当たる：当たった所のまわりの塔のメダルを外へはじく（下の支えがずれると、上の段が欠けて落ちる）
   function tHit(m) {
-    const k = Math.min(2, -m.vy) * (m.tw ? 0.3 : 1); // 塔から欠けて落ちたメダルは弱く当たる（いっぺんに崩れない）
+    const k = Math.min(2, -m.vy) * (m.ft ? 0.3 : 1); // 塔から欠けて落ちたメダルは弱く当たる（いっぺんに崩れない）
     for (const o of ms) {
       if (!o.tw || o.st !== 'on' || o === m || Math.abs(o.y - m.y) > 0.045) continue;
       const dx = o.x - m.x, dz = o.z - m.z, d = Math.hypot(dx, dz); if (d > 0.15 || d < 1e-6) continue;
       const f = (0.35 + Math.random() * 0.35) * k * (1 - d / 0.15); o.vx += (dx / d) * f; o.vz += (dz / d) * f;
     }
   }
+  // 横から当たった：当たったメダルとそのまわり（同じ段と上下 2 段ほど）が外へはじかれて欠ける。当たったメダルははね返る
+  function tChip(t, nx, nz, f) {
+    for (const o of ms) {
+      if (!o.tw || o.st !== 'on' || Math.abs(o.y - t.y) > 0.035) continue;
+      const d = Math.hypot(o.x - t.x, o.z - t.z); if (d > 0.13) continue;
+      const w = 1 - d / 0.13, s = (0.45 + Math.random() * 0.3) * w; o.vx += nx * s; o.vz += nz * s; if (w > 0.45) o.tw = false;
+    }
+    f.vx -= nx * 0.25; f.vz -= nz * 0.25;
+  }
   // ---------- ボール ----------
   //   入れたメダルの数がたまると、上の箱から管を通ってボールが場へ落ちる。メダルといっしょに押され、前から落ちたら当たり
-  //   メダル 8 枚の輪で、赤 10 段・青 12 段・緑 14 段のタワー。金（光る・まれ）はジャックポットで 18 段
-  const BALLS = { red: { c: 0xe8283c, band: '#ffe0e4', n: 10, name: '赤', w: 45 }, blue: { c: 0x2f7bff, band: '#e0ecff', n: 12, name: '青', w: 30 }, green: { c: 0x2fc25a, band: '#e4ffe8', n: 14, name: '緑', w: 18 }, gold: { c: 0xffc83a, band: '#fff8d0', n: 18, name: '金', w: 7 } };
+  //   メダル 8 枚の輪で、赤 12 段・青 14 段・緑 16 段のタワー。金（光る・まれ）はジャックポットで 20 段
+  const BALLS = { red: { c: 0xe8283c, band: '#ffe0e4', n: 12, name: '赤', w: 45 }, blue: { c: 0x2f7bff, band: '#e0ecff', n: 14, name: '青', w: 30 }, green: { c: 0x2fc25a, band: '#e4ffe8', n: 16, name: '緑', w: 18 }, gold: { c: 0xffc83a, band: '#fff8d0', n: 20, name: '金', w: 7 } };
   const ballMat = {};
   for (const [k, B] of Object.entries(BALLS)) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const g = cv.getContext('2d');
@@ -838,13 +848,20 @@ function medalGame(A) {
     { const tx = T.st ? (pocket.position.x < 0 ? -0.5 : 0.5) : Math.sin(P.t * 0.9) * 0.62; pocket.position.x += (tx - pocket.position.x) * Math.min(1, dt * 3); } // 塔が立つ間は横へよける
     if (S.fever > 0) { S.fever -= dt; pocket.userData.lamp.visible = Math.sin(P.t * 30) > 0; } else pocket.userData.lamp.visible = true;
     towerStep(dt);
+    // 塔が立ってから崩れて散るまで、カメラを塔に寄せる（塔が画面の高さの半分くらい）。散ったら戻す
+    { const near = T.st === 'stand' || (T.st === 'push' && T.t < 4.2); const k = near ? 1 : 0; if (Math.abs(k - CZ) > 1e-4) { CZ += (k - CZ) * Math.min(1, dt * 1.8); if (Math.abs(k - CZ) < 1e-3) CZ = k; camSet(); } }
     acc += dt; while (acc >= 1 / 60) { physics(1 / 60); acc -= 1 / 60; }
     draw(); ballDraw(P.t);
   }
   draw();
+  let CZ = 0, camR = null, camA = 1;
+  function camSet() {
+    if (!camR) return; const Ht = Math.max(10, T.H || 0) * MED.h, e = CZ * CZ * (3 - 2 * CZ), F = (a, b) => a + (b - a) * e; // e：なめらかに寄る
+    fitCam(camR, camA, [F(0, T.cx || 0), F(1.7, FY + PH + Ht * 0.5), F(-0.3, T.cz || PZ1 + TW.lz)], F(2.4, Ht * 2.1), F(4.0, Ht * 2.6), [0, F(0.6, 0.38), 1]);
+  }
   return {
     scene, S, ms, physics, P, ballOut, dropBall, balls, T, tower,
-    view: (cam, aspect) => fitCam(cam, aspect, [0, 1.7, -0.3], 2.4, 4.0, [0, 0.6, 1]),
+    view: (cam, aspect) => { camR = cam; camA = aspect; camSet(); },
     update, insert, tap() {}, busy: () => false,
     ctl(el) {
       const arr = (deg) => `<svg viewBox="0 0 20 20" width="20" height="20" style="transform:rotate(${deg}deg)"><path d="M6 3 L16 10 L6 17 Z" fill="#e0287f"/></svg>`;
