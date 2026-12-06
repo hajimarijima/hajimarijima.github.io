@@ -489,7 +489,7 @@ function medalGame(A) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfff1d6);
   room(scene); const sun = lights(scene, 7); sun.position.set(0.6, 7, 3.2);
   const G = new THREE.Group(); scene.add(G);
-  const FY = 1.0, W = 0.9, FE = 0.55, WB = -0.86, PH = 0.13, PZ0 = -0.56, PZ1 = -0.2, STY = 1.5;
+  const FY = 1.0, W = 0.9, FE = 0.55, WB = -0.86, PH = 0.13, PZ0 = -0.56, PZ1 = -0.2;
   const BODY = mat(0x2f6fd8, { r: 0.45 }), BODY2 = mat(0x1f4fa8, { r: 0.5 }), CHROME = mat(0xdfe4ec, { r: 0.22, m: 0.75 }), GOLDM = mat(0xffc83a, { r: 0.3, m: 0.6 }), DK = mat(0x3a2a30, { r: 0.8 });
   // 台：土台（前の面は床の前のふちと同じ所）・遊ぶ床・左右の壁（上に光る縁）・前の払い出し口
   rb(G, -1.05, 1.05, 0.08, FY - 0.03, -1.5, FE, BODY, 0.03);
@@ -524,22 +524,15 @@ function medalGame(A) {
   rb(G, -0.95, 0.95, 2.0, 2.4, -0.95, -0.9, mat(0xc0186a, { r: 0.6 }), 0.02);
   label(G, 'メダルゲーム', 1.6, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
   bulbs(G, 15, -0.98, 0.98, 2.45 + 0.034, -1.05, [0xffe45a, 0xff8ad0, 0x7ae8ff]);
-  rb(G, -W, W, STY - 0.04, STY, -0.95, -0.7, mat(0x7ad0ff, { r: 0.3, m: 0.2 }), 0.01);
-  rb(G, -W, W, STY, STY + 0.03, -0.73, -0.7, CHROME, 0.008);
-  // チャンスの穴：ステージの前のふちの下に付いたカップ（ステージの下のレールにつるして左右に動く）。ふちから落ちたメダルが入ると当たり
-  const PKZ = -0.6, PKY = STY - 0.07, PKR = 0.09;
-  rb(G, -W, W, STY - 0.07, STY - 0.04, -0.75, -0.7, CHROME, 0.006);
-  const pocket = new THREE.Group(); G.add(pocket);
-  { const cup = sh(new THREE.Mesh(new THREE.CylinderGeometry(PKR, PKR * 0.8, 0.08, 24, 1, true), mat(0xff3fae, { r: 0.4, e: 0.25 }))); cup.material = cup.material.clone(); cup.material.side = THREE.DoubleSide; cup.position.set(0, PKY - 0.04, PKZ); pocket.add(cup);
-    const bot = sh(new THREE.Mesh(new THREE.CircleGeometry(PKR * 0.8, 24), mat(0x7a1050, { r: 0.6 }))); bot.rotation.x = -Math.PI / 2; bot.position.set(0, PKY - 0.08, PKZ); pocket.add(bot);
-    const ring = sh(new THREE.Mesh(new THREE.TorusGeometry(PKR, 0.012, 8, 24), GOLDM)); ring.rotation.x = Math.PI / 2; ring.position.set(0, PKY, PKZ); pocket.add(ring);
-    rb(pocket, -0.035, 0.035, PKY - 0.03, STY + 0.03, -0.712, PKZ - PKR + 0.004, CHROME, 0.008); // ステージのふちにかけた金具
-    const lamp = sph(pocket, 0.025, 0, PKY + 0.012 + 0.025, PKZ + PKR, mat(0xffe45a, { e: 1.0 }), 1, 1, 1, 10); pocket.userData.lamp = lamp; }
-  // 投入口（上で左右に動く。下に細い口）
+  // 抽選の画面：うしろの壁の面にはめこみ（前へ出っ張らない。落ちるメダルや塔に当たらない）。スロット風とルーレット風（?jp=roulette）
+  const LCV = document.createElement('canvas'); LCV.width = 1024; LCV.height = 384;
+  const LTX = new THREE.CanvasTexture(LCV); LTX.colorSpace = THREE.SRGBColorSpace; LTX.anisotropy = 4;
+  { const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: LTX, toneMapped: false })); scr.position.set(0, 1.555, WB + 0.0015); G.add(scr); }
+  // 投入口（上で左右に動く。下に細い口）。うしろの壁の前に下げる
   const slot = new THREE.Group(); G.add(slot);
-  rbox(slot, 0.2, 0.12, 0.14, 0, 1.86, -0.82, mat(0xffd23a, { r: 0.35 }), 0.03);
-  rbox(slot, 0.13, 0.02, 0.03, 0, 1.79, -0.82, DK, 0.005);
-  rb(G, -W, W, 1.93, 1.97, -0.95, -0.78, CHROME, 0.01);
+  rbox(slot, 0.2, 0.12, 0.13, 0, 1.86, -0.79, mat(0xffd23a, { r: 0.35 }), 0.03);
+  rbox(slot, 0.13, 0.02, 0.03, 0, 1.79, -0.8, DK, 0.005);
+  rb(G, -W, W, 1.93, 1.97, -0.95, -0.72, CHROME, 0.01);
   // ボールの箱（うしろの柱の上）と、場の上まで出る透明な管
   const BALLR = 0.045;
   const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.6, -1.13), new THREE.Vector3(0, 2.6, -0.62), new THREE.Vector3(0, 2.52, -0.44), new THREE.Vector3(0, 2.38, -0.4)]);
@@ -559,7 +552,13 @@ function medalGame(A) {
   // タワーの口（押し台の上のまん中。ここからメダルが 1 枚ずつ押し上がる）
   { const hole = new THREE.Mesh(new THREE.CircleGeometry(0.235, 48), mat(0x2a1a20, { r: 0.8 })); hole.rotation.x = -Math.PI / 2; hole.position.set(0, FY + PH + 0.0012, -0.23); pusher.add(hole);
     const rg = new THREE.Mesh(new THREE.RingGeometry(0.235, 0.25, 48), mat(0xffd23a, { e: 0.5, r: 0.3 })); rg.rotation.x = -Math.PI / 2; rg.position.set(0, FY + PH + 0.0014, -0.23); pusher.add(rg); }
-  rb(G, -W, W, FY + PH + 0.004, STY - 0.04, -0.95, WB, BODY2, 0.01);
+  // 入賞口（押し台の上・タワーの口のうしろ。押し台といっしょに動き、うしろの壁の下から出てくる。ここに落ちたメダルで抽選）
+  const CK = { z: -0.56, hx: 0.072, hz: 0.045 };
+  { const ck = new THREE.Mesh(new THREE.PlaneGeometry(CK.hx * 2, CK.hz * 2), mat(0x3a1030, { r: 0.8 })); ck.rotation.x = -Math.PI / 2; ck.position.set(0, FY + PH + 0.0012, CK.z); pusher.add(ck);
+    const fr = mat(0xff5fb0, { e: 0.35, r: 0.35 }), b = 0.014, y = FY + PH + 0.0014;
+    for (const [w, d, x, z] of [[CK.hx * 2 + b * 2, b, 0, CK.z - CK.hz - b / 2], [CK.hx * 2 + b * 2, b, 0, CK.z + CK.hz + b / 2], [b, CK.hz * 2, -CK.hx - b / 2, CK.z], [b, CK.hz * 2, CK.hx + b / 2, CK.z]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), fr); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); pusher.add(p); }
+    pusher.userData.ckLamp = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.018, 20), mat(0xffe45a, { e: 1.0 })); l.material = l.material.clone(); l.rotation.x = -Math.PI / 2; l.position.set(s * (CK.hx + 0.045), y, CK.z); pusher.add(l); pusher.userData.ckLamp.push(l); } }
+  rb(G, -W, W, FY + PH + 0.004, 1.93, -0.95, WB, BODY2, 0.01); // うしろの壁（上の段はなくし、平らな壁だけ）
   // メダル（ふちが立った金色の円盤。InstancedMesh）
   const prof = [[0, -MED.h / 2], [MED.r * 0.98, -MED.h / 2], [MED.r, -MED.h * 0.3], [MED.r, MED.h * 0.3], [MED.r * 0.98, MED.h / 2], [MED.r * 0.82, MED.h / 2], [MED.r * 0.78, MED.h * 0.3], [0, MED.h * 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
   const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
@@ -596,7 +595,7 @@ function medalGame(A) {
         if (m.st !== 'on') continue;
         // 壁・うしろの壁（押し台の上）・押し台の前の面
         m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x));
-        if (m.y < STY - 0.05 && m.z < WB + MED.r) { m.z = WB + MED.r; if (m.tw) { m.tw = false; m.vz += 0.25 + (m.y - FY - PH) * 1.5; } } // 塔がうしろの壁にこすられると、当たった所から前へ倒れる
+        if (m.y < 1.9 && m.z < WB + MED.r) { m.z = WB + MED.r; if (m.tw) { m.tw = false; m.vz += 0.25 + (m.y - FY - PH) * 1.5; } } // 塔がうしろの壁にこすられると、当たった所から前へ倒れる
         if (m.y < FY + PH - 0.02 && m.z - MED.r < P.z + 0.005) { m.z = P.z + 0.005 + MED.r; m.vz = Math.max(m.vz, dz / Math.max(dt, 1e-4)); m.vx += (dx / Math.max(dt, 1e-4) - m.vx) * 0.5; } // 前の面にふれたメダルは、ゆれにつられて横へも流れる
         tPush(m, MED.r);
         // 支え
@@ -638,13 +637,12 @@ function medalGame(A) {
         let fl = 0.36; for (const o of ms) if (o !== m && o.st === 'out' && o.got && Math.hypot(o.x - m.x, o.z - m.z) < R2) fl = Math.max(fl, o.y + MED.h);
         if (!m.got && m.y <= fl) { m.y = fl; m.vy = 0; m.got = true; S.gain++; A.medalAdd(1); S.popN++; }
         if (m.t > 2.2) m.st = 'gone';
-      } else if (m.st === 'drop') { // 入れたメダル：投入口 → ステージ → 前のふち（チャンスの穴か、押し台の上へ）
-        m.t += dt;
-        if (m.y > STY && !m.off) { m.vy -= 9.8 * dt; m.y = Math.max(STY, m.y + m.vy * dt); }
-        else if (!m.off) { m.vy = 0; m.z += 0.5 * dt; if (m.z > -0.7 + MED.r * 0.2) { m.off = true; const dx = m.x - pocket.position.x; m.inPk = Math.abs(dx) < PKR - MED.r + 0.02; if (!m.inPk) { const clear = PKR + 0.012 + MED.r + 0.004; if (Math.abs(dx) < clear) m.x = pocket.position.x + Math.sign(dx || 1) * clear; } } }
-        else if (m.inPk) { m.x = pocket.position.x; m.z += (PKZ - m.z) * Math.min(1, dt * 10); m.vy -= 9.8 * dt; m.y += m.vy * dt; if (m.y < PKY - 0.08) { m.st = 'gone'; chance(); } }
-        else { m.st = 'on'; m.vz = T.st === 'stand' ? 0.25 + Math.random() * 0.55 : 0.3; } // 塔が立つ間は、塔の上・中ほど・横のいろいろな所へ当たる
-      }
+      } else if (m.st === 'drop') { // 入れたメダル：投入口からまっすぐ落ちて、押し台の上（2 段目）へ
+        m.t += dt; m.vy -= 9.8 * dt; m.y += m.vy * dt;
+        if (m.y < 1.66) { m.st = 'on'; m.vz = T.st === 'stand' ? 0.25 + Math.random() * 0.55 : 0.03; } // 塔が立つ間は、塔の上・中ほど・横のいろいろな所へ当たる
+      } else if (m.st === 'ck') { m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x = P.x + m.cx; m.z = P.z + CK.z + m.cz; if (m.y < FY + PH - 0.03) m.st = 'gone'; } // 入賞口の中へ落ちる
+      // 入賞口：押し台の上の 1 段目のメダルで、まん中が口の中に入ったら落ちる
+      if (m.st === 'on' && !m.tw && Math.abs(m.y - (FY + PH)) < 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.022 && Math.abs(cz) < CK.hz - 0.012) { m.st = 'ck'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; if (!warm) lotIn(); } }
     }
     ballPost(dt);
     for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone') ms.splice(i, 1);
@@ -656,9 +654,6 @@ function medalGame(A) {
     inst.count = n; inst.instanceMatrix.needsUpdate = true;
   }
   const S = { slotX: 0, input: 0, gain: 0, fever: 0, cool: 0, popN: 0, popT: 0, nextBall: 6 + Math.floor(Math.random() * 6), lastBall: null };
-  function chance() {
-    S.fever = 1.2; tower(12); A.say('チャンス！ メダル 96 枚のタワー');
-  }
   // ---------- メダルのタワー ----------
   //   当たりの時、押し台のまん中の口から、メダル 8 枚の輪が 1 段ずつ下から押し上げられて積み上がる（段ごとに少し右へ回す、らせんの塔）。
   //   積み上がったら、塔のメダルは本物のメダルになって立ったまま残る。上から降ってきたメダルが当たると、当たった所から欠けて少しずつ崩れる。
@@ -767,7 +762,7 @@ function medalGame(A) {
     for (const b of balls) {
       if (b.st !== 'on') continue;
       b.x = Math.max(-W + BALLR, Math.min(W - BALLR, b.x));
-      if (b.y < STY - 0.05 && b.z < WB + BALLR) b.z = WB + BALLR;
+      if (b.y < 1.9 && b.z < WB + BALLR) b.z = WB + BALLR;
       if (b.y < FY + PH && b.z - BALLR < P.z + 0.005) { b.z = P.z + 0.005 + BALLR; b.vz = Math.max(b.vz, dz / Math.max(dt, 1e-4)); }
       const onTop = b.z < P.z && b.z > -0.95;
       let base = onTop ? FY + PH : FY; if (!onTop && b.z > FE) base = -9;
@@ -813,9 +808,9 @@ function medalGame(A) {
   }
   function award(b) {
     const B = BALLS[b.col]; tower(B.n, b.col === 'gold'); S.lastBall = b.col;
-    if (b.col === 'gold') { S.fever = 5; A.say(`ジャックポット！ ${B.n} 段のメダルのタワー！`); }
+    if (b.col === 'gold') { S.fever = 5; A.say(`金のボール！ ${B.n} 段のメダルのタワー！`); }
     else { S.fever = Math.max(S.fever, 1.5); A.say(`${B.name}のボール！ ${B.n} 段のメダルのタワー`); }
-    A.pop(b.col === 'gold' ? 'JACKPOT!' : `${B.name} +${B.n * 8}`, new THREE.Vector3(b.x, 0.7, 0.8), b.col === 'gold' ? '#ffd23a' : '#' + B.c.toString(16).padStart(6, '0'));
+    A.pop(b.col === 'gold' ? `金 +${B.n * 8}` : `${B.name} +${B.n * 8}`, new THREE.Vector3(b.x, 0.7, 0.8), b.col === 'gold' ? '#ffd23a' : '#' + B.c.toString(16).padStart(6, '0'));
   }
   const _r = new THREE.Vector3(), _bq = new THREE.Quaternion();
   function ballDraw(t) {
@@ -832,10 +827,98 @@ function medalGame(A) {
     if (A.medals() < 1) { A.say('メダルがありません（コインで替えてね）'); return; }
     A.medalAdd(-1); S.cool = 0.25;
     if (--S.nextBall <= 0) { S.nextBall = 6 + Math.floor(Math.random() * 7); if (balls.length < 4) ballOut(); } // ときどきボール（赤・青・緑・まれに金）
-    const m = add(S.slotX, 1.76, -0.82, 'drop'); if (m) m.vy = 0;
+    const m = add(S.slotX, 1.76, -0.8, 'drop'); if (m) m.vy = 0;
     A.say('');
   }
   function exchange() { if (!A.spend(EXCHANGE.coins)) { A.say('コインが足りません'); return; } A.medalAdd(EXCHANGE.medals); A.say(`メダル ${EXCHANGE.medals} 枚に替えました`); }
+  // ---------- 入賞口の抽選（スロット風・ルーレット風） ----------
+  //   入賞口にメダルが入ると、うしろの壁の画面で抽選。ジャックポット（メダル 60 枚が降る＋紙ふぶき）・小当たり（10 枚）・はずれ。抽選中に入った分は保留（4 つまで）
+  const JPM = typeof location !== 'undefined' && new URLSearchParams(location.search).get('jp') === 'roulette' ? 'roulette' : 'slot';
+  const SYM = [{ t: '7', c: '#ff2a4a' }, { t: '★', c: '#ffa800' }, { t: '♥', c: '#ff4fa8' }, { t: '◆', c: '#2f8bff' }, { t: '♪', c: '#1fb05a' }];
+  const WSEG = 12, WK = (i) => (i === 0 ? 'jp' : i % 3 === 0 ? 'small' : 'miss'), TAU = Math.PI * 2;
+  const L = { mode: JPM, st: null, t: 0, hold: 0, res: 'miss', reel: [0.4, 1.6, 3.2], fin: [0, 0, 0], stop: [1, 1.5, 2], done: [true, true, true], reach: false, a: 0, a0: 0, aT: 0, dur: 3, dirty: true, party: 0, ck: 0 };
+  S.lotQ = []; S.rain = 0; S.rainT = 0;
+  function lotIn() { L.ck = 0.8; if (L.st) { if (L.hold < 4) { L.hold++; L.dirty = true; } return; } lotStart(); }
+  function lotStart() {
+    const q = S.lotQ.length ? S.lotQ.shift() : null, r = Math.random();
+    L.res = q || (r < 0.06 ? 'jp' : r < 0.26 ? 'small' : 'miss'); L.st = 'spin'; L.t = 0; L.dirty = true; A.say('入賞！ 抽選スタート');
+    if (L.mode === 'slot') {
+      const k = L.res === 'jp' ? 0 : L.res === 'small' ? 1 + Math.floor(Math.random() * 4) : -1;
+      if (k >= 0) L.fin = [k, k, k];
+      else { const a = Math.floor(Math.random() * 5), b = Math.random() < 0.45 ? a : (a + 1 + Math.floor(Math.random() * 4)) % 5; let c = Math.floor(Math.random() * 5); if (c === a && b === a) c = (c + 1 + Math.floor(Math.random() * 4)) % 5; L.fin = [a, b, c]; }
+      L.reach = L.fin[0] === L.fin[1]; L.hot = L.reach; L.stop = [1.0, 1.5, L.reach ? 3.4 : 2.0]; L.done = [false, false, false];
+    } else {
+      const segs = []; for (let i = 0; i < WSEG; i++) if (WK(i) === L.res) segs.push(i);
+      const s = segs[Math.floor(Math.random() * segs.length)], sg = TAU / WSEG;
+      L.a0 = ((L.a % TAU) + TAU) % TAU; let aT = -Math.PI / 2 - (s + 0.5) * sg + (Math.random() - 0.5) * sg * 0.6;
+      while (aT < L.a0 + TAU * 4) aT += TAU; L.aT = aT; L.hot = L.res !== 'miss' || Math.random() < 0.3; L.dur = L.res === 'jp' ? 4.4 : 3.4;
+    }
+  }
+  function lotEnd() {
+    L.st = 'show'; L.t = 0; L.dirty = true;
+    if (L.res === 'jp') { A.say('ジャックポット！ メダル 60 枚'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); }
+    else if (L.res === 'small') { A.say('小当たり！ メダル 10 枚'); S.rain += 10; A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); }
+    else A.say('はずれ… また入れてね');
+  }
+  // 紙ふぶき（ジャックポットの時）
+  const CFN = 220, cfm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.032, 0.018), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CFN);
+  cfm.frustumCulled = false; cfm.count = 0; G.add(cfm);
+  const CFC = [0xff5fb0, 0xffd23a, 0x5fd0ff, 0x7ae87a, 0xffffff, 0xff8a3a].map((c) => new THREE.Color(c)); for (let i = 0; i < CFN; i++) cfm.setColorAt(i, CFC[i % CFC.length]);
+  const cf = [], _cq = new THREE.Quaternion(), _ce = new THREE.Euler();
+  function party(dt) {
+    if (L.party > 0) { L.party -= dt; let n = Math.round(dt * 90 + Math.random()); while (n-- > 0 && cf.length < CFN) cf.push({ x: (Math.random() - 0.5) * 1.7, y: 2.0 + Math.random() * 0.35, z: -0.8 + Math.random() * 1.2, vx: (Math.random() - 0.5) * 0.4, vy: -0.25 - Math.random() * 0.3, rx: Math.random() * 6, ry: Math.random() * 6, w: 3 + Math.random() * 5, ph: Math.random() * 6 }); }
+    let n = 0;
+    for (let i = cf.length - 1; i >= 0; i--) { const c = cf[i]; c.ph += dt * c.w; c.x += (c.vx + Math.sin(c.ph) * 0.25) * dt; c.y += c.vy * dt; c.rx += dt * c.w; c.ry += dt * c.w * 0.7; if (c.y < FY + PH + 0.06) cf.splice(i, 1); } // 場に着く前に消える（メダルにめりこまない）
+    for (const c of cf) { const s = Math.min(1, (c.y - FY - PH - 0.06) / 0.08); _ce.set(c.rx, c.ry, 0); _cq.setFromEuler(_ce); _p.set(c.x, c.y, c.z); _s.setScalar(Math.max(0.01, s)); _m4.compose(_p, _cq, _s); cfm.setMatrixAt(n, _m4); cfm.setColorAt(n, CFC[n % CFC.length]); n++; }
+    _s.set(1, 1, 1); cfm.count = n; cfm.instanceMatrix.needsUpdate = true; if (cfm.instanceColor) cfm.instanceColor.needsUpdate = true;
+  }
+  function lotUpdate(dt) {
+    if (L.ck > 0) L.ck -= dt;
+    for (const l of pusher.userData.ckLamp) l.visible = L.ck > 0 || L.st ? Math.sin(P.t * 24) > 0 : true;
+    if (L.st === 'spin') {
+      L.t += dt; L.dirty = true;
+      if (L.mode === 'slot') { for (let i = 0; i < 3; i++) { if (L.done[i]) continue; if (L.t >= L.stop[i]) { L.done[i] = true; L.reel[i] = L.fin[i]; } else L.reel[i] = (L.reel[i] + dt * (L.reach && i === 2 && L.t > 2.0 ? 6 : 15)) % 5; } if (L.done[2]) lotEnd(); }
+      else { const u = Math.min(1, L.t / L.dur), e = 1 - Math.pow(1 - u, 3); L.a = L.a0 + (L.aT - L.a0) * e; if (u >= 1) lotEnd(); }
+    } else if (L.st === 'show') { L.t += dt; L.dirty = true; if (L.t > (L.res === 'jp' ? 4.5 : 1.4)) { L.st = null; if (L.hold > 0) { L.hold--; lotStart(); } } }
+    if (L.dirty) { L.dirty = false; lotDraw(); }
+    if (S.rain > 0) { S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const m = add((Math.random() - 0.5) * 1.5, 1.75, -0.78 + Math.random() * 0.55); if (!m) { S.rain = 0; break; } m.vy = -0.2; } } else S.rainT = 0;
+    party(dt);
+  }
+  function lotDraw() {
+    const c = LCV.getContext('2d'), Wd = LCV.width, Hd = LCV.height, F = '"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif';
+    const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    const jp = L.st === 'show' && L.res === 'jp', blink = L.st ? Math.floor(P.t * 8) % 2 : 0;
+    // わく（ピンク）・中（明るいクリーム。ジャックポットの時は虹色に光る）・まわりの電球
+    c.fillStyle = '#ff5fb0'; rr(0, 0, Wd, Hd, 40); c.fill();
+    const g = c.createLinearGradient(0, 0, 0, Hd); if (jp) { const h = (L.t * 240) % 360; g.addColorStop(0, `hsl(${h},95%,78%)`); g.addColorStop(1, `hsl(${(h + 120) % 360},95%,82%)`); } else { g.addColorStop(0, '#fffdf4'); g.addColorStop(1, '#ffeaf5'); }
+    c.fillStyle = g; rr(18, 18, Wd - 36, Hd - 36, 28); c.fill();
+    for (let i = 0; i < 26; i++) { const x = 30 + i * (Wd - 60) / 25; for (const y of [9, Hd - 9]) { c.fillStyle = (i + blink) % 2 ? '#ffe45a' : '#7ae8ff'; c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fill(); } }
+    const head = L.st === 'show' ? (L.res === 'jp' ? 'ジャックポット！' : L.res === 'small' ? '小当たり！' : 'はずれ') : L.st === 'spin' ? (L.mode === 'slot' && L.reach && L.done[1] && !L.done[2] ? 'リーチ！' : '抽選中…') : '入賞口に入るとスタート';
+    const hold = () => { c.font = `bold 26px ${F}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#c0186a'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(Wd - 160 + i * 34, Hd - 46, 12, 0, TAU); c.fillStyle = i < L.hold ? '#ff3f9e' : '#ffd6ea'; c.fill(); } c.fillStyle = '#c0186a'; c.fillText('保留', Wd - 230, Hd - 46); };
+    if (L.mode === 'slot') {
+      c.font = `bold 44px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = jp ? '#c0186a' : '#e0287f'; c.fillText(head, Wd / 2, 58);
+      for (let i = 0; i < 3; i++) {
+        const cx = Wd / 2 + (i - 1) * 176, x = cx - 74, y = 92, w = 148, h = 230;
+        c.fillStyle = '#ffc83a'; rr(x - 8, y - 8, w + 16, h + 16, 20); c.fill(); c.fillStyle = '#ffffff'; rr(x, y, w, h, 14); c.fill();
+        c.save(); rr(x, y, w, h, 14); c.clip(); const p = L.reel[i], f = p - Math.floor(p);
+        c.font = `bold 118px ${F}`; for (let k = -1; k <= 2; k++) { const s = SYM[(Math.floor(p) + k + 50) % 5]; c.fillStyle = s.c; c.fillText(s.t, cx, y + h / 2 + (k - f) * 128 + 6); }
+        const sh = c.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(120,60,90,0.35)'); sh.addColorStop(0.25, 'rgba(255,255,255,0)'); sh.addColorStop(0.75, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(120,60,90,0.35)'); c.fillStyle = sh; c.fillRect(x, y, w, h); c.restore(); // 立体感：リールの上下を暗く
+      }
+      c.font = `bold 26px ${F}`; c.textAlign = 'left'; c.fillStyle = '#c0186a'; c.fillText('スロット', 44, Hd - 46); hold();
+    } else {
+      const cx = Wd / 2, cy = Hd / 2 + 16, R = 148, sg = TAU / WSEG;
+      c.fillStyle = '#ffc83a'; c.beginPath(); c.arc(cx, cy, R + 12, 0, TAU); c.fill();
+      for (let i = 0; i < WSEG; i++) { const k = WK(i), a = L.a + i * sg; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a, a + sg); c.closePath(); c.fillStyle = k === 'jp' ? '#ffd23a' : k === 'small' ? '#ff8ad0' : i % 2 ? '#9fe0ff' : '#fff3c4'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke();
+        const t = k === 'jp' ? 'JP' : k === 'small' ? '+10' : ''; if (t) { c.save(); c.translate(cx, cy); c.rotate(a + sg / 2); c.font = `bold ${k === 'jp' ? 40 : 32}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = k === 'jp' ? '#d0102a' : '#ffffff'; c.fillText(t, R * 0.66, 0); c.restore(); } }
+      const hub = c.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 34); hub.addColorStop(0, '#fff6c0'); hub.addColorStop(1, '#e0a020'); c.fillStyle = hub; c.beginPath(); c.arc(cx, cy, 32, 0, TAU); c.fill();
+      for (let i = 0; i < 16; i++) { const a = i * TAU / 16; c.fillStyle = (i + blink) % 2 ? '#ffffff' : '#ff5fb0'; c.beginPath(); c.arc(cx + Math.cos(a) * (R + 6), cy + Math.sin(a) * (R + 6), 5, 0, TAU); c.fill(); }
+      c.fillStyle = '#e0283c'; c.beginPath(); c.moveTo(cx - 18, cy - R - 30); c.lineTo(cx + 18, cy - R - 30); c.lineTo(cx, cy - R + 8); c.closePath(); c.fill(); // 上の針
+      c.font = `bold 28px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e0287f'; c.fillText(head, 192, Hd / 2 - 20);
+      c.font = `bold 26px ${F}`; c.textAlign = 'left'; c.fillStyle = '#c0186a'; c.fillText('ルーレット', 44, Hd - 46); hold();
+    }
+    LTX.needsUpdate = true;
+  }
+  lotDraw();
   let acc = 0, warm = true;
   // はじめに押し台を 1 往復ぶん動かしてならす（開くたびにただでメダルが出ないように）
   for (let i = 0; i < 240; i++) physics(1 / 60);
@@ -845,22 +928,24 @@ function medalGame(A) {
     // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
     S.popT -= dt; if (S.popN && S.popT <= 0) { A.pop(`+${S.popN}`, new THREE.Vector3(0, 0.66, 0.8), '#ffe45a'); S.popN = 0; S.popT = 0.6; }
     S.slotX = THREE.MathUtils.clamp(S.slotX + S.input * 0.9 * dt, -(W - 0.12), W - 0.12); slot.position.x = S.slotX;
-    { const tx = T.st ? (pocket.position.x < 0 ? -0.5 : 0.5) : Math.sin(P.t * 0.9) * 0.62; pocket.position.x += (tx - pocket.position.x) * Math.min(1, dt * 3); } // 塔が立つ間は横へよける
-    if (S.fever > 0) { S.fever -= dt; pocket.userData.lamp.visible = Math.sin(P.t * 30) > 0; } else pocket.userData.lamp.visible = true;
+    lotUpdate(dt); if (S.fever > 0) S.fever -= dt;
     towerStep(dt);
-    // 塔が立ってから崩れて散るまで、カメラを塔に寄せる（塔が画面の高さの半分くらい）。散ったら戻す
-    { const near = T.st === 'stand' || (T.st === 'push' && T.t < 4.2); const k = near ? 1 : 0; if (Math.abs(k - CZ) > 1e-4) { CZ += (k - CZ) * Math.min(1, dt * 1.8); if (Math.abs(k - CZ) < 1e-3) CZ = k; camSet(); } }
+    // 塔が立ってから崩れて散るまで、カメラを塔に寄せる（塔が画面の高さの半分くらい）。抽選の間は画面と入賞口に寄せる。終わったら戻す
+    { const k = T.st === 'stand' || (T.st === 'push' && T.t < 4.2) ? 1 : (L.st && L.hot) || S.rain > 0 ? 2 : 0; if (k !== CK2) { CK2 = k; } const g = camGoal(k); let moved = false; for (let i = 0; i < 9; i++) { const d = g[i] - CC[i]; if (Math.abs(d) > 1e-4) { CC[i] += d * Math.min(1, dt * 1.8); moved = true; } else CC[i] = g[i]; } if (moved) camSet(); }
     acc += dt; while (acc >= 1 / 60) { physics(1 / 60); acc -= 1 / 60; }
     draw(); ballDraw(P.t);
   }
   draw();
-  let CZ = 0, camR = null, camA = 1;
-  function camSet() {
-    if (!camR) return; const Ht = Math.max(10, T.H || 0) * MED.h, e = CZ * CZ * (3 - 2 * CZ), F = (a, b) => a + (b - a) * e; // e：なめらかに寄る
-    fitCam(camR, camA, [F(0, T.cx || 0), F(1.7, FY + PH + Ht * 0.5), F(-0.3, T.cz || PZ1 + TW.lz)], F(2.4, Ht * 2.1), F(4.0, Ht * 2.6), [0, F(0.6, 0.38), 1]);
+  let camR = null, camA = 1, CK2 = 0;
+  function camGoal(k) { // [中心 x,y,z, 幅, 高さ, 向き x,y,z の y] → 9 個
+    if (k === 1) { const Ht = Math.max(10, T.H || 0) * MED.h; return [T.cx || 0, FY + PH + Ht * 0.5, T.cz || PZ1 + TW.lz, Ht * 2.1, Ht * 2.6, 0, 0.38, 1, 0]; }
+    if (k === 2) return [0, 1.5, -0.55, 1.5, 1.05, 0, 0.42, 1, 0];
+    return [0, 1.7, -0.3, 2.4, 4.0, 0, 0.6, 1, 0];
   }
+  const CC = camGoal(0);
+  function camSet() { if (camR) fitCam(camR, camA, [CC[0], CC[1], CC[2]], CC[3], CC[4], [CC[5], CC[6], CC[7]]); }
   return {
-    scene, S, ms, physics, P, ballOut, dropBall, balls, T, tower,
+    scene, S, ms, physics, P, ballOut, dropBall, balls, T, tower, L, lotIn, lotStart,
     view: (cam, aspect) => { camR = cam; camA = aspect; camSet(); },
     update, insert, tap() {}, busy: () => false,
     ctl(el) {
