@@ -11,13 +11,13 @@ import { whoami } from '../mine.js';
 
 const PI = Math.PI;
 export const SPECIES = [
-  { id: 'rabbit', name: 'ウサギ', p: 0.7, where: 'land', n: 4, speed: 1.5, roam: 4, net: 0.55 },
-  { id: 'squirrel', name: 'リス', p: 0.6, where: 'tree', n: 3, speed: 1.6, roam: 2.5, net: 0.5 },
-  { id: 'deer', name: 'シカ', p: 0.5, where: 'land', n: 3, speed: 1.2, roam: 6, net: 1.15 },
-  { id: 'crab', name: 'カニ', p: 0.75, where: 'shore', n: 4, speed: 0.6, roam: 2.5, net: 0.5 },
-  { id: 'penguin', name: 'ペンギン', p: 0.6, where: 'ice', n: 5, speed: 0.55, roam: 2.5, net: 0.6 },
-  { id: 'seal', name: 'アザラシ', p: 0.5, where: 'iceEdge', n: 3, speed: 0.35, roam: 1.6, net: 1.0 },
-  { id: 'bear', name: 'シロクマ', p: 0.35, where: 'ice', n: 1, speed: 0.8, roam: 3, net: 1.35 },
+  { id: 'rabbit', name: 'ウサギ', p: 0.25, where: 'land', n: 4, speed: 1.5, roam: 4, net: 0.55 },
+  { id: 'squirrel', name: 'リス', p: 0.25, where: 'tree', n: 3, speed: 1.6, roam: 2.5, net: 0.5 },
+  { id: 'deer', name: 'シカ', p: 0.15, where: 'land', n: 3, speed: 1.2, roam: 6, net: 1.15 },
+  { id: 'crab', name: 'カニ', p: 0.25, where: 'shore', n: 4, speed: 0.6, roam: 2.5, net: 0.5 },
+  { id: 'penguin', name: 'ペンギン', p: 0.15, where: 'ice', n: 5, speed: 0.55, roam: 2.5, net: 0.6 },
+  { id: 'seal', name: 'アザラシ', p: 0.15, where: 'iceEdge', n: 3, speed: 0.35, roam: 1.6, net: 1.0 },
+  { id: 'bear', name: 'シロクマ', p: 0.06, where: 'ice', n: 1, speed: 0.8, roam: 3, net: 1.35 },
 ];
 const SAVE = 'village.critters.v1';
 const angD = (a, b) => { let d = (b - a) % (PI * 2); if (d > PI) d -= PI * 2; if (d < -PI) d += PI * 2; return d; };
@@ -127,41 +127,42 @@ export function buildWild(C) {
   const { Lsea, DY } = C;
   const G = groupAt(C);
   // 氷の島：中心 (IX, IZ)（釣り場の向きのまま。T 字の先の +z）、雪の上の半径 rI(a)
-  const R = 14, IX = 1.5, IZ = Lsea + 12 + R, SNOW = 0.72; // 橋は 11 ほど（海が見えるように）
+  const R = 11, IX = 1.5, IZ = Lsea + 12 + R, SNOW = 0.72; // 橋は 11 ほど（海が見えるように）
   const rI = (a) => R * (1 + 0.07 * Math.sin(3 * a + 0.7) + 0.04 * Math.sin(5 * a + 2.1));
   const toL = (wx, wz) => { const c = Math.cos(C.rot), s = Math.sin(C.rot), dx = wx - C.x, dz = wz - C.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
   const ratio = (x, z) => { const dx = x - IX, dz = z - IZ; return Math.hypot(dx, dz) / rI(Math.atan2(dz, dx)); };
   const shape = (s) => { const sh = new THREE.Shape(); for (let i = 0; i <= 72; i++) { const a = (i / 72) * PI * 2, r = rI(a) * s, x = IX + Math.cos(a) * r, z = IZ + Math.sin(a) * r; if (i) sh.lineTo(x, -z); else sh.moveTo(x, -z); } return sh; };
   const layer = (s, y0, y1, col) => { const geo = new THREE.ExtrudeGeometry(shape(s), { depth: y1 - y0, bevelEnabled: false, curveSegments: 4 }); geo.rotateX(-PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col, flatShading: true })); m.position.y = y0; m.castShadow = m.receiveShadow = true; G.add(m); return m; };
   // 段々の氷の岸：海の中の棚 → 水の上の段 → もう 1 段 → 雪。段ごとに明るい縁（へり）をつける
-  layer(1.32, -1.8, -0.72, 0x7fc0d8); layer(1.2, -1.8, 0.06, 0xa8d8ea); layer(1.185, 0.06, 0.13, 0xd6eef6);
-  layer(1.1, 0.13, 0.4, 0xc0e2ef); layer(1.085, 0.4, 0.47, 0xe4f3f9); layer(1.0, 0.47, SNOW, 0xf4f8fb);
+  // 色は控えめ（まぶしくない青みの灰白）
+  layer(1.32, -1.8, -0.72, 0x7aa8ba); layer(1.2, -1.8, 0.06, 0x98bccb); layer(1.185, 0.06, 0.13, 0xbfd0d9);
+  layer(1.1, 0.13, 0.4, 0xa9c4d0); layer(1.085, 0.4, 0.47, 0xc8d5dc); layer(1.0, 0.47, SNOW, 0xd8dfe5);
   const aB = -PI / 2; // 橋の来る向き（-z）
   const nearB = (a) => C.bridge && Math.abs(angD(a, aB)) < 0.32;
   // 段の上の氷のかけら（青く、少し傾ける）
   for (let i = 0; i < 26; i++) { const a = (i / 26) * PI * 2 + 0.1; if (nearB(a)) continue; const r = rI(a) * 1.155, w = 0.35 + (i % 3) * 0.12, h = 0.25 + ((i * 7) % 5) * 0.08;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.32), new THREE.MeshLambertMaterial({ color: i % 2 ? 0x9fd6ea : 0xc8ecf6, flatShading: true })); m.position.set(IX + Math.cos(a) * r, 0.13 + h / 2 - 0.02, IZ + Math.sin(a) * r); m.rotation.set(0.12 * (i % 3 - 1), -a + PI / 2, 0.1 * ((i % 2) * 2 - 1)); m.castShadow = true; G.add(m); }
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.32), new THREE.MeshLambertMaterial({ color: i % 2 ? 0x9dbfcd : 0xbccfd8, flatShading: true })); m.position.set(IX + Math.cos(a) * r, 0.13 + h / 2 - 0.02, IZ + Math.sin(a) * r); m.rotation.set(0.12 * (i % 3 - 1), -a + PI / 2, 0.1 * ((i % 2) * 2 - 1)); m.castShadow = true; G.add(m); }
   // 雪の山（縁に沿って。低いので動物はよける＝当たりの箱）
   // 雪の小山：上が明るく下のふちが暗い盛り上がり＋てっぺんの丸み（上から見てもくぼみに見えないように）
   // 3 段：下のふちは青みの濃い雪 → 中段 → てっぺんは真っ白の丸み（色は段で分ける。まとめて 1 つにする時に頂点色が落ちるため）
-  const moundTone = [0xa9bfd6, 0xdde8f3, 0xffffff].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+  const moundTone = [0xa2b3c2, 0xc6d1da, 0xe1e7ec].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
   const mound = (x, z, r) => {
     let y = SNOW - 0.02;
     [[1, 0.42], [0.74, 0.36], [0.44, 0.3]].forEach(([s, h], i) => {
       const rr = r * s, m = new THREE.Mesh(new THREE.SphereGeometry(rr, 12, 5, 0, PI * 2, 0, PI / 2), moundTone[i]); m.scale.y = (r * h) / rr * 1.2;
       m.position.set(x + r * 0.06 * i, y, z - r * 0.04 * i); m.castShadow = m.receiveShadow = true; G.add(m); y += r * h * 0.9; });
     solidW(C, x - r, x + r, z - r, z + r, 'snow'); };
-  [[0.6, 0.83, 1.4], [1.4, 0.8, 1.1], [2.6, 0.84, 1.6], [3.2, 0.78, 1.0], [4.0, 0.82, 1.3], [5.5, 0.84, 1.2]].forEach(([a, k, r]) => mound(IX + Math.cos(a) * rI(a) * k, IZ + Math.sin(a) * rI(a) * k, r));
+  [[0.6, 0.8, 1.1], [1.4, 0.78, 0.9], [2.6, 0.82, 1.25], [3.2, 0.76, 0.8], [4.0, 0.8, 1.0], [5.5, 0.82, 0.95]].forEach(([a, k, r]) => mound(IX + Math.cos(a) * rI(a) * k, IZ + Math.sin(a) * rI(a) * k, r));
   // 氷山（島の奥・とがった円すいを 3 つ重ね、土台に段）
   const berg = (x, z, y, h, w, rot, solid = true) => { const B = new THREE.Group(); B.position.set(x, y, z); B.rotation.y = rot; G.add(B);
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(w * 1.05, w * 1.2, 0.35, 7), new THREE.MeshLambertMaterial({ color: 0xd8eef6, flatShading: true })); b.position.y = 0.17; b.castShadow = b.receiveShadow = true; B.add(b);
-    for (const [r, hh, dx, dz, c] of [[w, h, 0, 0, 0xeef8fc], [w * 0.68, h * 0.72, w * 0.42, w * 0.22, 0xcfeaf5], [w * 0.55, h * 0.52, -w * 0.45, -w * 0.18, 0xb8e0f0]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 5), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.set(dx, 0.3 + hh / 2, dz); m.rotation.y = dx * 2 + 0.3; m.castShadow = m.receiveShadow = true; B.add(m); }
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(w * 1.05, w * 1.2, 0.35, 7), new THREE.MeshLambertMaterial({ color: 0xc4d3dc, flatShading: true })); b.position.y = 0.17; b.castShadow = b.receiveShadow = true; B.add(b);
+    for (const [r, hh, dx, dz, c] of [[w, h, 0, 0, 0xd6dfe6], [w * 0.68, h * 0.72, w * 0.42, w * 0.22, 0xbfd0da], [w * 0.55, h * 0.52, -w * 0.45, -w * 0.18, 0xaac2cf]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 5), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.set(dx, 0.3 + hh / 2, dz); m.rotation.y = dx * 2 + 0.3; m.castShadow = m.receiveShadow = true; B.add(m); }
     if (solid) { const p = { x, z }; solidW(C, p.x - w * 1.25, p.x + w * 1.25, p.z - w * 1.25, p.z + w * 1.25, 'ice'); } };
-  berg(IX - 4.5, IZ + 6.0, SNOW - 0.05, 6.5, 2.2, 0.4); berg(IX + 5.2, IZ + 5.0, SNOW - 0.05, 4.6, 1.7, 1.3); berg(IX + 0.6, IZ + 8.6, SNOW - 0.05, 3.6, 1.4, 2.2);
-  berg(IX + R * 1.62, IZ + 4.0, -0.62, 3.4, 1.6, 0.7, false); berg(IX - R * 1.58, IZ - 3.0, -0.62, 2.6, 1.3, 2.0, false); // 海に浮かぶ氷山
-  for (const [x, z, r] of [[IX + R * 1.45, IZ - 6, 1.3], [IX - R * 1.42, IZ + 6, 1.0], [IX + R * 0.9, IZ + R * 1.4, 1.5], [IX - 7, IZ + R * 1.38, 0.9]]) { // 流氷（平たい板。上に雪の段）
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.3, 7), new THREE.MeshLambertMaterial({ color: 0xcfeaf5, flatShading: true })); m.position.set(x, -0.42, z); m.rotation.y = x; m.castShadow = m.receiveShadow = true; G.add(m);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r * 0.84, 0.1, 7), new THREE.MeshLambertMaterial({ color: 0xf6fbfd, flatShading: true })); t.position.set(x, -0.22, z); t.rotation.y = x + 0.3; G.add(t); }
+  berg(IX - 3.4, IZ + 4.8, SNOW - 0.05, 3.4, 1.6, 0.4); berg(IX + 4.0, IZ + 4.2, SNOW - 0.05, 2.4, 1.2, 1.3); // 島の上は低い 2 つだけ
+  berg(IX + R * 1.62, IZ + 3.0, -0.62, 2.0, 1.1, 0.7, false); // 海に浮かぶ氷山は 1 つ
+  for (const [x, z, r] of [[IX - R * 1.45, IZ + 4, 1.0], [IX + R * 0.8, IZ + R * 1.45, 1.1]]) { // 流氷（平たい板。上に雪の段）は 2 枚
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.3, 7), new THREE.MeshLambertMaterial({ color: 0xb4c8d2, flatShading: true })); m.position.set(x, -0.42, z); m.rotation.y = x; m.castShadow = m.receiveShadow = true; G.add(m);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r * 0.84, 0.1, 7), new THREE.MeshLambertMaterial({ color: 0xd3dbe1, flatShading: true })); t.position.set(x, -0.22, z); t.rotation.y = x + 0.3; G.add(t); }
   // 橋（T 字の先の手すりのすき間 x -0.4..3.4 から島の雪の上まで）：板・桁・脚・手すり
   const WOODS = [0x9a6a3e, 0x8d5f36, 0xa57444], POST = 0x6a4626, CAP = 0x5a3a1e, BEAM = 0x6e4a2c, x0 = -0.4, x1 = 3.4;
   const rB = rI(aB), zs = Lsea + 0.14, zEdge = IZ - rB, ze = zEdge + 0.9, zBeam = IZ - rB * 1.1 - 0.35;
