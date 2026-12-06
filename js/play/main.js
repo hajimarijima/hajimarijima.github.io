@@ -508,7 +508,7 @@ async function main() {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     if (tab === 'fish') { if (F.state === 'wait' || F.state === 'bite') hook(); return; }
-    if (tab === 'village') { const m = V && V.tap && V.tap(ray.ray); if (m) { vSay(m); return; } const p = V && ray.ray.intersectPlane(groundPlane, new THREE.Vector3()); if (p) villageWalk(p.x, p.z); return; } // 競技場のラインの看板は押すと切りかえ
+    if (tab === 'village') { const m = V && V.tap && V.tap(ray.ray); if (m) { vSay(m); return; } const hs = V && V.houseAt && V.houseAt(ray.ray); if (hs) { import('./village.js').then((m) => m.openVillageHouse(hs.v)); return; } /* 家を押すと家の中 */ const p = V && ray.ray.intersectPlane(groundPlane, new THREE.Vector3()); if (p) villageWalk(p.x, p.z); return; } // 競技場のラインの看板は押すと切りかえ
     if (tab === 'treasure') {
       // 地面（y=0）のタップした所へ歩く。前に「音を出す」にしていた人は、最初のタップで音を出す（ブラウザの決まりで、操作のあとから鳴らせる）
       if (soundPref === 'on' && !beeper.ready) { beeper.start(); sndUi(); }

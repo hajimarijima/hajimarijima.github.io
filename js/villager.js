@@ -154,7 +154,9 @@ async function main() {
   hint.className = 'hint'; hint.textContent = 'タップで作業の動き'; el.appendChild(hint);
 }
 // 「…」を押すと開く（中身が空なら何も出さない）。tag は外側の要素（dd の中は span、ul の中は li で包む）
-export const moreHtml = (inner, label, tag = 'div') => (inner ? `<${tag} class="vmore"><details><summary aria-label="${label}を見る">…</summary>${inner}</details></${tag}>` : '');
+// 開くと「…」は消えて、その場所に中身が出る。いちばん下の「とじる」でたたむ
+export const moreHtml = (inner, label, tag = 'div') => (inner ? `<${tag} class="vmore"><details><summary aria-label="${label}を見る">…</summary>${inner}<button type="button" class="vmore-close" aria-label="${label}をとじる">とじる</button></details></${tag}>` : '');
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.vmore-close'); if (!b) return; const d = b.closest('details'); if (d) { d.open = false; const s = d.querySelector('summary'); if (s) s.focus(); } });
 // 関係の一覧（最初の 3 人だけ。残りは「…」で開く）
 function renderSocial(v, D) {
   const byKey = Object.fromEntries(D.villagers.map((x) => [x.key, x]));

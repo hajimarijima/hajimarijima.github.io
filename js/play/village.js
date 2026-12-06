@@ -552,7 +552,7 @@ const speckle = (cols, seed, extra) => canvasTex((g, n) => { const r = makeRng(s
 const GREEN = ['#6fae45', '#7dbb4f', '#5f9c3a', '#86c457', '#6aa742'], DIRT = ['#8a5a35', '#7a4e2c', '#966541', '#6f4527'], SAND = ['#ead9a2', '#e0ce90', '#f2e4b2', '#d8c486'];
 
 // ---------- 村の並び A（minade2.js の L の A をそのまま。広場のまん中が 0,0） ----------
-function layoutA(HUT_FP, BAK_FP, LSH_FP) {
+function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20) {
   const huts = [], plots = [], paths = [], deco = [];
   const road = (x0, x1, z0, z1, kind = 'dirt') => paths.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), kind });
   const HUT_GAP = HUT_FP.hw, PITCH = 2 * HUT_FP.hw + HUT_GAP;
@@ -576,23 +576,43 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP) {
   for (const S of [bak, lsh]) road(S.x - 1.2, S.x + 1.2, CZ - HS, CZ - RW, 'door');
   // 通りごとの家：南は左右 3 軒ずつ、北は予定地のうしろに左右 2 軒ずつ、東西は通りの南 3 軒・北 2 軒＋店
   const ARMS = [[0, 1, d0, 3, 3], [1, 0, d0, 3, 2], [0, -1, dN, 2, 2], [-1, 0, d0, 2, 3]];
+  // 住む人が 20 人より多い時は、南の通り（手前）と東の通り（右）を先へのばして家を足す。
+  //   足す順：南の通りの両側 → 東の通りの南側 → 東の通りの北側（パン屋の敷地の柵より先だけ）を、広場に近い区画から
+  const more = []; // [通りの番号, side, k]
+  {
+    const eastNorthOk = (k) => d0 + k * PITCH - HUT_FP.hw > lots[0].x1 + 1.5;
+    let extra = Math.max(0, want - 20);
+    for (let k = 3; extra > 0 && k < 60; k++) for (const [ai, side] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+      if (!extra) break;
+      if (ai === 1 && side === -1 && !eastNorthOk(k)) continue;
+      more.push([ai, side, k]); extra--;
+    }
+  }
+  const extraHuts = [];
   let zN = 0;
-  for (const [ax, az, start, nL, nR] of ARMS) {
+  ARMS.forEach(([ax, az, start, nL, nR], ai) => {
     const px = -az, pz = ax;
     const nLots = Math.max(nL, nR);
+    const hutAt = (k, side) => { const d = start + k * PITCH; return { x: CX + ax * d + px * side * (HS + HUT_FP.hf), z: CZ + az * d + pz * side * (HS + HUT_FP.hf), rot: rotOf(-px * side, -pz * side), rx: ax === 0 ? CX : undefined, rz: az === 0 ? CZ : undefined }; };
     for (let k = 0; k < nLots; k++) for (const side of [1, -1]) {
-      const d = start + k * PITCH, x = CX + ax * d + px * side * (HS + HUT_FP.hf), z = CZ + az * d + pz * side * (HS + HUT_FP.hf);
       if (k >= (side === 1 ? nL : nR)) continue; // 東西の通りの空いた区画は店
-      huts.push({ x, z, rot: rotOf(-px * side, -pz * side), rx: ax === 0 ? CX : undefined, rz: az === 0 ? CZ : undefined });
+      huts.push(hutAt(k, side));
     }
+    const mine = more.filter((m) => m[0] === ai);
+    for (const [, side, k] of mine) extraHuts.push({ order: more.findIndex((m) => m[0] === ai && m[1] === side && m[2] === k), h: hutAt(k, side) });
+    const lastK = Math.max(nLots - 1, ...mine.map((m) => m[2]));
     // 店の側の いちばん先の街灯は、店の札の前に立たないよう、店の外側（通りの先の角）へ
     const shopSide = ax ? (nL < nLots ? 1 : nR < nLots ? -1 : 0) : 0;
     for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
-    const end = start + (nLots - 1) * PITCH + HUT_FP.hw + 3;
+    // のばした所の街灯（家と家のあいだ。店の側の店のすぐ先はさっきの街灯があるので置かない）
+    for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; const d = start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
+    const end = start + lastK * PITCH + HUT_FP.hw + 3;
     const far = az < 0 ? end + 2.5 : end;
     if (az < 0) zN = CZ - far;
     if (ax) road(CX + ax * PH, CX + ax * far, CZ - RW, CZ + RW); else road(CX - RW, CX + RW, CZ + az * PH, CZ + az * far);
-  }
+  });
+  // 足した家は元の 20 軒のあと（住む順に、広場に近い区画から）
+  for (const e of extraHuts.sort((a, b) => a.order - b.order)) huts.push(e.h);
   road(CX - PH, CX + PH, CZ - PH, CZ + PH, 'stone');
   for (const sx of [1, -1]) deco.push({ t: 'bed', x: CX + sx * (PH - 4), z: CZ + (PH - 2.2), rot: 0 });
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) deco.push({ t: 'lamp', x: CX + sx * (PH - 0.8), z: CZ + sz * (PH - 0.8) });
@@ -602,6 +622,13 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP) {
 
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
 const PATH_H = { door: 0.07, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
+
+// 家を押した時：家の中（js/hutrooms.js の小屋の中。住んでいる人がベッドのそばに立つ）。v は住む人（いなければ空き家）
+export async function openVillageHouse(v) {
+  const { openHutRooms } = await import('../hutrooms.js');
+  const name = v ? `${v.display || v.name || '村人'}の家` : '空き家';
+  return openHutRooms({ name, residents: v ? [v] : [] });
+}
 
 export function buildVillage({ config, villagers }) {
   const scene = new THREE.Scene();
@@ -625,7 +652,9 @@ export function buildVillage({ config, villagers }) {
   const fpOf = (g) => { g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); return { hw: Math.max(-b.min.x, b.max.x), hb: -b.min.z, hf: b.max.z }; };
   const HUT_FP = fpOf(makeBuilding({ id: 'vprobe', type: 'hut', x: 0, z: 0, rot: 0, progress: 1, done: true }, hutCfg));
   const BAK_FP = fpOf(makeShopModel('bakery', bakLook)), LSH_FP = fpOf(makeShopModel('lemonshop', lshLook));
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP);
+  // 住む人（名札を出す人）。家は 20 軒より多ければ、人数分に足す（layoutA の more）
+  const VILL = (villagers || []).filter((v) => v && (!v.hidden || v.display));
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length);
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
   const STAD = { x: 45, z: 41 }, HOS = { x: -29, z: 29 };
   // 競技場・病院はまだテスト：config.village.extras か ?extras=1 の時だけ
@@ -642,8 +671,7 @@ export function buildVillage({ config, villagers }) {
   const solidOf = (obj, kind, pad = 0) => { obj.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(obj); const s = { x0: b.min.x - pad, x1: b.max.x + pad, z0: b.min.z - pad, z1: b.max.z + pad, top: b.max.y, kind }; solids.push(s); return s; };
   const solidRect = (x0, x1, z0, z1, kind) => { const s = { x0: Math.min(x0, x1) * K, x1: Math.max(x0, x1) * K, z0: Math.min(z0, z1) * K, z1: Math.max(z0, z1) * K, kind }; solids.push(s); return s; };
 
-  // ---- 家（20 軒）と名札 ----
-  const VILL = (villagers || []).filter((v) => v && (!v.hidden || v.display)).slice(0, 20);
+  // ---- 家（20 軒＋人数が多ければ南と東の通りの先に足した分）と名札 ----
   const houses = [];
   root.updateMatrixWorld(true);
   L.huts.forEach((h, i) => {
@@ -765,6 +793,14 @@ export function buildVillage({ config, villagers }) {
     if (stadium && _rc.intersectObject(stadium.board, true).length) { const f = stadium.setField(stadium.field === 'soccer' ? 'rugby' : 'soccer'); return f === 'rugby' ? 'ラグビーのラインにしました' : 'サッカーのラインにしました'; }
     return null;
   }
+  // 押した所の家（いちばん手前）。家の中を見る（openVillageHouse）に使う
+  let houseBoxes = null;
+  function houseAt(ray) {
+    if (!houseBoxes) houseBoxes = houses.map((h) => { h.g.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(h.g); });
+    let best = null, bd = Infinity; const p = new THREE.Vector3();
+    houseBoxes.forEach((b, i) => { if (ray.intersectBox(b, p)) { const d = p.distanceTo(ray.origin); if (d < bd) { bd = d; best = houses[i]; } } });
+    return best;
+  }
 
   // ---- 島（村のまわりの草地と浜） ----
   const vb = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
@@ -876,5 +912,5 @@ export function buildVillage({ config, villagers }) {
   follow({ x: 0, z: 0 });
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null } };
-  return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, tap };
+  return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, tap, houseAt };
 }

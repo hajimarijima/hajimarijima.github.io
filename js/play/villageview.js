@@ -3,7 +3,7 @@
 //   釣り・宝探し・おてつだいなど、ほかの遊びは出さない。config.village.on の時だけ読みこむ（three.js もこの時だけ）。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildVillage } from './village.js';
+import { buildVillage, openVillageHouse } from './village.js';
 import { makeHero, place, walkTo, tickHero } from './hero.js';
 
 export function mountVillage(stage, { config, villager, villagers }) {
@@ -50,6 +50,7 @@ export function mountVillage(stage, { config, villager, villagers }) {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const m = V.tap && V.tap(ray.ray); if (m) { say(m); return; } // 競技場のラインの看板は押すと切りかえ
+    const hs = V.houseAt && V.houseAt(ray.ray); if (hs) { openVillageHouse(hs.v); return; } // 家を押すと家の中
     const p =ray.ray.intersectPlane(ground, new THREE.Vector3()); if (p) walk(p.x, p.z);
   });
   function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }

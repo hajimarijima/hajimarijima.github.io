@@ -1419,7 +1419,10 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 span.vmore { display: inline-block; vertical-align: middle; }
 .vmore > details > summary { list-style: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--sub); font-weight: 700; letter-spacing: 2px; cursor: pointer; white-space: nowrap; }
 .vmore > details > summary::-webkit-details-marker { display: none; }
-.vmore > details[open] > summary { margin-bottom: 8px; }
+.vmore > details[open] > summary { display: none; } /* 開いたら「…」は消して、その場所に中身を出す */
+.vmore-close { display: none; }
+.vmore > details[open] > .vmore-close { display: inline-flex; align-items: center; justify-content: center; height: 28px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+span.vmore > details[open] > .vmore-close { margin: 0 0 0 6px; vertical-align: middle; }
 span.vmore > details[open] { display: inline; }
 .rels li.morerow, .diary li.morerow { display: block; border-bottom: 0; padding: 8px 0 0; }
 .diary li.morerow .diary { margin: 0; padding: 0; list-style: none; }

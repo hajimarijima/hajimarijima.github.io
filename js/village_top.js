@@ -80,6 +80,8 @@ export function makeVillageTop({ config, villagers, world }) {
   }
   root.scale.setScalar(1); root.position.set(C.x, 0, C.z);
   root.updateMatrixWorld(true);
+  // 家の箱（トップの座標）と住む人。押した家の中を見る（houseAt）ため。まとめる前に測る
+  const houseBoxes = V.houses.map((h) => ({ box: new THREE.Box3().setFromObject(h.g), v: h.v }));
   mergeStatic(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
   const isRing = (s) => (s.kind === 'rock') || (s.kind === 'tree' && ringAt.some((p) => Math.abs((s.x0 + s.x1) / 2 - p.x) < 0.05 && Math.abs((s.z0 + s.z1) / 2 - p.z) < 0.05));
@@ -98,7 +100,10 @@ export function makeVillageTop({ config, villagers, world }) {
   // 村の外わく（カメラの寄せ方に使う）
   let R = 0;
   for (const s of rects) for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z0], [s.x0, s.z1], [s.x1, s.z1]]) R = Math.max(R, Math.hypot(x - C.x, z - C.z));
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length };
+  // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
+  const _p = new THREE.Vector3();
+  const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d }; } return best; };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length, houseAt };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。
