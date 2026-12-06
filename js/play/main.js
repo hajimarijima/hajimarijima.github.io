@@ -108,7 +108,7 @@ async function main() {
   const resetAt = Date.now() + msToReset();
   setInterval(() => { if (Date.now() >= resetAt && !C.busy && !T.busy && !(tab === 'fish' && F.state !== 'ready')) location.reload(); }, 20000);
   let tab = 'fish';
-  let V = null, vmark = null; // 村（テスト。?village=1 の時だけ js/play/village.js の場面が入る）
+  let V = null, vmark = null, sick = null; // 村（テスト。?village=1 の時だけ js/play/village.js の場面が入る）
 
   // ---------- 釣り ----------
   const F = { state: 'ready', t0: 0, biteAt: 0, land: null, from: null };
@@ -588,12 +588,13 @@ async function main() {
     if (!window.PLAY.camLock && (tab === 'chore' || inV || (tab === 'treasure' && !T.reveal))) { _f.set(H.ch.position.x, 1, H.ch.position.z - 1).sub(controls.target).multiplyScalar(Math.min(1, dt * 3)); controls.target.add(_f); camera.position.add(_f); }
     controls.update();
     if (inV) V.follow(controls.target); else fadeLeaves(S, camera, H.ch.position, dt);
+    if (inV && sick) sick.tick(t, dt); // かぜ（くしゃみ・マーク・病院と薬局のボタン。病院・薬局の中にいる間は村人を隠す）
     renderer.render(inV ? V.scene : S.scene, camera);
     // 名前の札（頭の上）と、浮きの「！」
     H.ch.updateMatrixWorld(); _v.set(0, 2.45, 0).applyMatrix4(H.ch.matrixWorld).project(camera);
     const r = renderer.domElement;
     tag.style.transform = `translate(${(_v.x * 0.5 + 0.5) * r.clientWidth}px, ${(-_v.y * 0.5 + 0.5) * r.clientHeight}px) translate(-50%, -100%)`;
-    tag.hidden = _v.z > 1 || H.mode === 'show' || (tab === 'treasure' && T.reveal); // 宝箱を開けている間は名札を隠す（飛び出した中身に重ならない）
+    tag.hidden = _v.z > 1 || H.mode === 'show' || !H.ch.visible || (tab === 'treasure' && T.reveal); // 宝箱を開けている間は名札を隠す（飛び出した中身に重ならない）
     if (!alert.hidden) { _v.copy(bob.position).setY(bob.position.y + 0.8).project(camera); alert.style.transform = `translate(${(_v.x * 0.5 + 0.5) * r.clientWidth}px, ${(-_v.y * 0.5 + 0.5) * r.clientHeight}px) translate(-50%, -100%)`; }
   }
   renderer.setAnimationLoop(frame);
@@ -632,6 +633,8 @@ async function main() {
     vmark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
     vmark.rotation.x = -Math.PI / 2; V.scene.add(vmark);
     window.PLAY.V = V; window.PLAY.villageWalk = villageWalk; // 確かめ用
+    // 病気・体調不良（テスト）：EXTRAS の村の時だけ（js/play/sickness.js。記録は localStorage だけ）
+    if (V.extras) import('./sickness.js').then((m) => { sick = m.attachSickness({ V, H, me: v, villagers: vlist, config, stage, camera, renderer, tag, walkTo, say: vSay }); window.PLAY.sick = sick; }).catch(() => {});
   }
   const villageTab = tabs.find((b) => b.dataset.tab === 'village');
   if (villageTab) villageTab.hidden = !V;
