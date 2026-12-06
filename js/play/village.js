@@ -15,6 +15,7 @@ import { tagName } from '../search.js';
 import { makeRng } from './rules.js';
 import { makeHero, tickHero, rodTip } from './hero.js';
 import { setTool } from '../character.js';
+import { buildWild } from './critters.js'; // 氷の島・野の動物・つかまえる遊び（EXTRAS の時だけ使う）
 
 export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
@@ -1228,7 +1229,8 @@ function makeZoo(C) {
     for (const y of [0.3, 2.2, 3.9]) vbox(G, Math.min(ax, bx) - 0.04, Math.max(ax, bx) + 0.04, y, y + 0.1, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, IRON);
     solidW(C, Math.min(ax, bx) - 0.2, Math.max(ax, bx) + 0.2, Math.min(az, bz) - 0.2, Math.max(az, bz) + 0.2, 'fence');
   };
-  ironFence(-ZX, ZB, ZX, ZB); ironFence(-ZX, ZB, -ZX, ZF); ironFence(ZX, ZB, ZX, ZF);
+  if (C.annex) { ironFence(-ZX, ZB, -3.6, ZB); ironFence(3.6, ZB, ZX, ZB); } else ironFence(-ZX, ZB, ZX, ZB); // 奥は「つかまえた動物」のコーナーへの口をあける
+  ironFence(-ZX, ZB, -ZX, ZF); ironFence(ZX, ZB, ZX, ZF);
   const GX = 3.75;
   ironFence(-ZX, ZF, -GX - 0.6, ZF); ironFence(GX + 0.6, ZF, ZX, ZF);
   for (const s of [-1, 1]) { // ゲートの柱：土台・れんがの胴（目地の帯）・笠・玉
@@ -1362,7 +1364,8 @@ function makeFishing(C) {
     vbox(G, Math.min(ax, bx), Math.max(ax, bx), DY + 0.6, DY + 0.72, Math.min(az, bz) - 0.06, Math.max(az, bz) + 0.06, 0x8d5f36);
   };
   for (const s of [-1, 1]) { rail(s * 1.5, 0, s * 1.5, TZ0); rail(s * 1.5, TZ0, s * (TW - 0.1), TZ0); rail(s * (TW - 0.1), TZ0, s * (TW - 0.1), Lsea - 0.1); }
-  rail(-TW + 0.1, Lsea - 0.1, TW - 0.1, Lsea - 0.1);
+  if (C.bridge) { rail(-TW + 0.1, Lsea - 0.1, -0.4, Lsea - 0.1); rail(3.4, Lsea - 0.1, TW - 0.1, Lsea - 0.1); } // 先の手すりは氷の島への橋（x -0.4..3.4）をあける
+  else rail(-TW + 0.1, Lsea - 0.1, TW - 0.1, Lsea - 0.1);
   // 入口の段（陸の側）・灯り（T 字の角）・浮き輪
   vbox(G, -1.6, 1.6, 0, 0.27, -Lland - 0.9, -Lland - 0.45, WOODS[1]); vbox(G, -1.6, 1.6, 0, 0.52, -Lland - 0.45, -Lland, WOODS[2]);
   for (const s of [-1, 1]) { const x = s * (TW - 0.1), z = Lsea - 0.1; vbox(G, x - 0.12, x + 0.12, DY + RH + 0.1, DY + 3.9, z - 0.12, z + 0.12, 0x3a3a3e); vbox(G, x - 0.3, x + 0.3, DY + 3.9, DY + 4.0, z - 0.3, z + 0.3, 0x2e2e32);
@@ -1397,7 +1400,8 @@ function makeFishing(C) {
   const fishers = [];
   (C.villagers || []).slice(0, 5).forEach((v, i) => {
     const H = makeHero(v); setTool(H.ch, 'rod'); H.mode = 'rod'; H.rod = { phase: 'wait', k: 0 };
-    const lx = [-7.4, -3.7, 0.1, 3.8, 7.5][i], lz = Lsea - 1.6, p = toW(C, lx, lz);
+    const lx = (C.bridge ? [-7.8, -4.9, -2.0, 5.0, 7.8] : [-7.4, -3.7, 0.1, 3.8, 7.5])[i], lz = Lsea - 1.6, p = toW(C, lx, lz);
+    solidW(C, lx - 0.6, lx + 0.6, lz - 0.6, lz + 0.6, 'fisher'); // 自分の村人が釣り人を通りぬけない
     H.ch.position.set(p.x * K, DY * K, p.z * K); H.yaw = C.rot || 0; H.ch.rotation.y = H.yaw; C.scene.add(H.ch);
     const line = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xf4f4f4 })); C.scene.add(line);
     const fl = new THREE.Group(); const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xe8302a)); const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff)); f2.position.y = 0.02; fl.add(f1, f2); C.scene.add(fl);
@@ -1489,6 +1493,8 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP) {
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
 const PATH_H = { door: 0.07, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
 
+// critters.js へ渡す道具（形の作り方をそろえる）
+const VH = { K, FONT, lerp, mat, vbox, cyl, gbox, gpane, raisedSign, textTex, groupAt, toW, rectW, solidW, mergeStatic, makePenguin };
 export function buildVillage({ config, villagers }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa9d8f2);
@@ -1534,6 +1540,8 @@ export function buildVillage({ config, villagers }) {
     L.paths.push({ x0: ZOO.x - 19, x1: ZOO.x + 19, z0: -3, z1: 3, kind: 'dirt' });                         // 動物園の中の道（ゲートから奥へ）
     L.paths.push({ x0: ZOO.x - 2, x1: ZOO.x + 2, z0: -22, z1: 22, kind: 'dirt' });                         // 動物園の中の道（左右の囲いの間）
     L.paths.push({ x0: STAD.x + 1, x1: FISH.x, z0: -L.RW, z1: L.RW, kind: 'dirt' });                       // 競技場への道の先から釣り場へ
+    L.paths.push({ x0: ZOO.x - 45.8, x1: ZOO.x - 19, z0: -3, z1: 3, kind: 'dirt' });                       // 動物園の奥：「つかまえた動物」のコーナーの道
+    L.paths.push({ x0: ZOO.x - 45.8, x1: ZOO.x - 39.8, z0: -14.2, z1: -3, kind: 'dirt' });                 // 　〃　図鑑の板の前の広場
   }
   const pads = []; // 道のほかの床（トラック・テニスコート・歩道）：{ h, x0..z1, in? }
   const padH = (x, z) => pads.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (!p.in || p.in(x, z)) ? Math.max(h, p.h) : h), 0);
@@ -1662,7 +1670,8 @@ export function buildVillage({ config, villagers }) {
   const ctx = (p) => ({ root, scene, x: p.x, z: p.z, rot: p.rot || 0, solidRect, solidOf, addPad: (q) => pads.push(q), anims });
   const stadium = makeStadium(ctx(STAD));
   const hospital = makeHospital(ctx(HOS));
-  const extras = EXTRAS ? { pharmacy: makePharmacy(ctx(PHA)), arcade: makeArcade(ctx(ARC)), zoo: makeZoo(ctx(ZOO)) } : null;
+  const extras = EXTRAS ? { pharmacy: makePharmacy(ctx(PHA)), arcade: makeArcade(ctx(ARC)), zoo: makeZoo({ ...ctx(ZOO), annex: true }) } : null;
+  const extraWalk = []; let wild = null; // 島の外の歩ける所（桟橋・橋・氷の島。動画の単位で見る）と、野の動物（js/play/critters.js）
   // 看板を押した時（押したら返事の文。押していなければ null）
   const _rc = new THREE.Raycaster();
   function tap(ray) {
@@ -1713,7 +1722,15 @@ export function buildVillage({ config, villagers }) {
     let s = 0; while (s < 200 && shoreDist(ISLE, (FISH.x + FISH.ux * s) * K, (FISH.z + FISH.uz * s) * K) > 0) s += 0.25;
     const fv = VILL.slice(3).concat(Array.from({ length: 5 }, (_, i) => ({ key: 'fisher' + i, skin: i + 3 }))).slice(0, 5);
     const FC = ctx({ x: FISH.x + FISH.ux * s, z: FISH.z + FISH.uz * s, rot: Math.atan2(FISH.ux, FISH.uz) });
-    extras.fishing = makeFishing({ ...FC, isle: ISLE, Lland: s, Lsea: 17, villagers: fv });
+    // 氷の島への橋は別のフラグ（config.village.iceBridge か URL の ?icebridge=1）の時だけ。ふだんはワープで渡る（テスト）
+    const BRIDGE = !!(cfg.village && cfg.village.iceBridge) || (typeof location !== 'undefined' && /[?&]icebridge=1/.test(location.search || ''));
+    extras.fishing = makeFishing({ ...FC, isle: ISLE, Lland: s, Lsea: 17, villagers: fv, bridge: BRIDGE });
+    { // 海の上の桟橋・T 字も歩ける（手すりの内、村人の体の半分をあける）
+      const inR = (r) => (x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+      extraWalk.push(inR(rectW(FC, -0.45, 0.45, -s, 13.2)), inR(rectW(FC, -8.2, 8.2, 13.1, 15.8)));
+      pads.push({ h: 0.75, ...rectW(FC, -1.6, 1.6, 0, 12) }, { h: 0.75, ...rectW(FC, -9.4, 9.4, 12, 17) });
+      wild = buildWild({ ...FC, H: VH, Lsea: 17, DY: 0.75, zoo: ctx(ZOO), extraWalk, pads, bridge: BRIDGE });
+    }
     noTree.push(rectW(FC, -11, 11, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
   }
   if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
@@ -1745,9 +1762,10 @@ export function buildVillage({ config, villagers }) {
   const BK = 4, buckets = new Map();
   for (const s of solids) for (let i = Math.floor((s.x0 - 1) / BK); i <= Math.floor((s.x1 + 1) / BK); i++) for (let k = Math.floor((s.z0 - 1) / BK); k <= Math.floor((s.z1 + 1) / BK); k++) { const key = i * 4096 + k; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(s); }
   const blocked = (x, z, pad = CLEAR) => { const list = buckets.get(Math.floor(x / BK) * 4096 + Math.floor(z / BK)); if (list) for (const s of list) if (x > s.x0 - pad && x < s.x1 + pad && z > s.z0 - pad && z < s.z1 + pad) return true; return false; };
-  const walkable = (x, z) => shoreDist(ISLE, x, z) > 0.7 && !blocked(x, z);
+  const walkable = (x, z) => (shoreDist(ISLE, x, z) > 0.7 || extraWalk.some((f) => f(x / K, z / K))) && !blocked(x, z);
   const lineOk = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15); for (let i = 1; i <= n; i++) { const k = i / n; if (!walkable(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false; } return true; };
-  const S = 0.5, O = -RI - 2, N = Math.ceil((2 * RI + 4) / S) + 1;
+  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0); // 升は氷の島まで
+  const S = 0.5, O = -RG, N = Math.ceil((2 * RG) / S) + 1;
   const grid = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) grid[i * N + k] = walkable(O + i * S, O + k * S) ? 1 : 0;
   const cellOf = (x, z) => [Math.max(0, Math.min(N - 1, Math.round((x - O) / S))), Math.max(0, Math.min(N - 1, Math.round((z - O) / S)))];
@@ -1762,7 +1780,7 @@ export function buildVillage({ config, villagers }) {
     const hf = (i, k) => Math.hypot(i - ti, k - tk);
     const s0 = si * N + sk; g[s0] = 0; push(hf(si, sk), s0);
     let found = -1, guard = 0;
-    while (heap.length && guard++ < 60000) {
+    while (heap.length && guard++ < 200000) {
       const [, cur] = pop(); if (closed[cur]) continue; closed[cur] = 1;
       const bi = Math.floor(cur / N), bk = cur % N;
       if (Math.abs(bi - ti) <= 1 && Math.abs(bk - tk) <= 1 && (cur === s0 || grid[cur])) { found = cur; break; }
@@ -1800,5 +1818,6 @@ export function buildVillage({ config, villagers }) {
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: { x: STAD.x * K, z: STAD.z * K }, hospital: { x: HOS.x * K, z: HOS.z * K } } };
   if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
+  if (wild) extras.wild = wild.start({ scene, K, walkable, floorAt, isle: ISLE, SANDW, solids, anims, noGo: [rectW(ctx(ZOO), -26, 26, -48, 22)].map((r) => ({ x0: r.x0 * K, x1: r.x1 * K, z0: r.z0 * K, z1: r.z1 * K })) });
   return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap };
 }
