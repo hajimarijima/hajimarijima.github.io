@@ -1677,6 +1677,7 @@ export function buildVillage({ config, villagers }) {
   const _rc = new THREE.Raycaster();
   function tap(ray) {
     _rc.set(ray.origin, ray.direction);
+    if (extras && extras.conquest && extras.conquest.tap) { const m = extras.conquest.tap(ray); if (m) return m; } // 占領戦の島の上の歩き
     if (_rc.intersectObject(stadium.board, true).length) { const f = stadium.setField(stadium.field === 'soccer' ? 'rugby' : 'soccer'); return f === 'rugby' ? 'ラグビーのラインにしました' : 'サッカーのラインにしました'; }
     return null;
   }
@@ -1734,7 +1735,7 @@ export function buildVillage({ config, villagers }) {
     }
     noTree.push(rectW(FC, -11, 11, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
   }
-  const arch = EXTRAS ? buildArch({ scene, K, RI, extraWalk, pads, solidRect }) : null; // 占領戦（js/play/conquest.js）：北西の海の島々
+  const arch = EXTRAS ? buildArch({ scene, K, RI, pads }) : null; // 占領戦（js/play/conquest.js）：北西の海の島々（村の升には入れない。島の上の歩きは conquest の tap）
   if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
 
   // ---- 岩（ごつごつの自然な岩）と木：村の外の草地に。北の端（通りの先）は草だけにする ----
@@ -1766,7 +1767,7 @@ export function buildVillage({ config, villagers }) {
   const blocked = (x, z, pad = CLEAR) => { const list = buckets.get(Math.floor(x / BK) * 4096 + Math.floor(z / BK)); if (list) for (const s of list) if (x > s.x0 - pad && x < s.x1 + pad && z > s.z0 - pad && z < s.z1 + pad) return true; return false; };
   const walkable = (x, z) => (shoreDist(ISLE, x, z) > 0.7 || extraWalk.some((f) => f(x / K, z / K))) && !blocked(x, z);
   const lineOk = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15); for (let i = 1; i <= n; i++) { const k = i / n; if (!walkable(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false; } return true; };
-  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0, arch ? arch.reach + 2 : 0); // 升は氷の島・占領戦の島まで
+  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0); // 升は氷の島まで
   const S = 0.5, O = -RG, N = Math.ceil((2 * RG) / S) + 1;
   const grid = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) grid[i * N + k] = walkable(O + i * S, O + k * S) ? 1 : 0;
