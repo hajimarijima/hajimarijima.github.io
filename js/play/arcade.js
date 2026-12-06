@@ -576,7 +576,7 @@ function medalGame(A) {
       const sg = new THREE.Mesh(new THREE.RingGeometry(RL.hub, 0.19, 6, 1, -(i + 1) * RW.seg, RW.seg), mat(PKC(i), { r: 0.45, e: WK(i) === 'miss' ? 0.05 : 0.25 })); sg.rotation.x = -Math.PI / 2; sg.position.y = 1.5322; sg.receiveShadow = true; wheel.add(sg);
       const t = WK(i) === 'jp' ? 'JP' : WK(i) === 'small' ? '+10' : '';
       if (t) { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#ffffff'; g.strokeText(t, 64, 34); g.fillStyle = WK(i) === 'jp' ? '#d0102a' : '#b0105a'; g.fillText(t, 64, 34);
-        const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.023), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); const a = (i + 0.5) * RW.seg;
+        const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.036), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); const a = (i + 0.5) * RW.seg;
         lb.rotation.order = 'YXZ'; lb.rotation.y = -a - Math.PI / 2; lb.rotation.x = -Math.PI / 2; lb.position.set(Math.cos(a) * RL.pk, 1.5326, Math.sin(a) * RL.pk); wheel.add(lb); }
       const fr = sh(new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.014, 0.006), mat(0xffffff, { r: 0.25, m: 0.2 }))); const a = i * RW.seg; fr.rotation.y = -a; fr.position.set(Math.cos(a) * 0.1475, 1.539, Math.sin(a) * 0.1475); wheel.add(fr);
     }
@@ -1052,8 +1052,8 @@ function medalGame(A) {
   let camR = null, camA = 1, CK2 = 0;
   function camGoal(k) { // [中心 x,y,z, 幅, 高さ, 向き x,y,z の y] → 9 個
     if (k === 1) { const Ht = Math.max(10, T.H || 0) * MED.h; return [T.cx || 0, FY + PH + Ht * 0.5, T.cz || PZ1 + TW.lz, Ht * 2.1, Ht * 2.6, 0, 0.38, 1, 0]; }
-    if (k === 2) return L.mode === 'roulette' ? [0, 1.56, -1.15, 0.75, 0.45, 0, 0.45, 1, 0] : [0, 1.5, -0.55, 1.5, 1.05, 0, 0.42, 1, 0];
-    return [0, 1.7, -0.3, 2.4, 4.0, 0, 0.6, 1, 0];
+    if (k === 2) return L.mode === 'roulette' ? [0, 1.5, -1.06, 1.1, 0.62, 0, 0.45, 1, 0] : [0, 1.5, -0.55, 1.5, 1.05, 0, 0.42, 1, 0];
+    return [0, 1.42, -0.42, 1.95, 1.55, 0, 0.55, 1, 0];
   }
   const CC = camGoal(0);
   function camSet() { if (camR) fitCam(camR, camA, [CC[0], CC[1], CC[2]], CC[3], CC[4], [CC[5], CC[6], CC[7]]); }
