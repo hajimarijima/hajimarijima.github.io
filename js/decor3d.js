@@ -336,13 +336,48 @@ export function buildRoom(holder, look, list, seedBase = '') {
   const w = look.w || 4, d = look.d || 3.4;
   const floor = new THREE.Group(); floor.name = 'floor'; holder.add(floor);
   for (let x = -w / 2 + 0.25; x < w / 2; x += 0.5) part(floor, 0.49, 0.1, d, Math.round((x + 9) * 2) % 2 ? 0xb08050 : 0xa47444, x, -0.05, 0);
+  if (look.log) logRoomWalls(holder, w, d); // 丸太小屋（外が丸太の家）は、中の壁も丸太
+  else plainRoomWalls(holder, w, d);
+  // 扉の所の印（床の明るい四角）
+  part(holder, 0.9, 0.012, 0.5, 0xd8c08a, 0, 0.006, d / 2 - 0.25);
+  return placeDecor(holder, 'in', look, list, seedBase);
+}
+// 丸太の壁（奥と左）：横に積んだ丸太（濃い・うすいを交互）。奥の壁の丸太が左の角まで通り、左の壁の丸太はその面から始まる（重ならない・すき間なし）。
+//   丸太の内側のふくらみが床のはし（x = -w/2・z = -d/2）にちょうど来る。窓は左の壁に、木の枠・十字の桟・窓台つき
+const LOG_R = 0.15, LOG_A = 0x9b6b3d, LOG_B = 0x7a5230, LOG_END = 0xc79a62;
+const logMats = new Map();
+const logMat = (c) => { if (!logMats.has(c)) logMats.set(c, new THREE.MeshLambertMaterial({ color: c })); return logMats.get(c); };
+const logGeo = (len) => { const k = 'log' + len.toFixed(3); return geoCache[k] || (geoCache[k] = new THREE.CylinderGeometry(LOG_R, LOG_R, len, 10)); };
+function logWalls(holder, w, d) {
+  const H = 2.4, n = Math.round(H / (2 * LOG_R)), xb = -w / 2 - 2 * LOG_R, zb = -d / 2 - LOG_R, xl = -w / 2 - LOG_R;
+  for (let i = 0; i < n; i++) {
+    const y = LOG_R + i * 2 * LOG_R, c = logMat(i % 2 ? LOG_A : LOG_B);
+    // 奥の壁：左の角（左の壁の丸太の外がわ）から右のはしまで
+    const lb = (w / 2 + 0.1) - xb, back = new THREE.Mesh(logGeo(lb), c); back.rotation.z = Math.PI / 2; back.position.set(xb + lb / 2, y, zb); holder.add(back);
+    // 左の壁：奥の壁の丸太の手前の面（z = -d/2）から手前のはしまで
+    const ll = (d / 2 + 0.1) - (-d / 2), left = new THREE.Mesh(logGeo(ll), logMat(i % 2 ? LOG_B : LOG_A)); left.rotation.x = Math.PI / 2; left.position.set(xl, y, (d / 2 + 0.1 - d / 2) / 2); holder.add(left);
+    // 丸太の切り口（右のはし・手前のはし。明るい木の色で立体感）
+    const capB = new THREE.Mesh(new THREE.CylinderGeometry(LOG_R * 0.82, LOG_R * 0.82, 0.02, 10), logMat(LOG_END)); capB.rotation.z = Math.PI / 2; capB.position.set(w / 2 + 0.1 + 0.01, y, zb); holder.add(capB);
+    const capL = new THREE.Mesh(new THREE.CylinderGeometry(LOG_R * 0.82, LOG_R * 0.82, 0.02, 10), logMat(LOG_END)); capL.rotation.x = Math.PI / 2; capL.position.set(xl, y, d / 2 + 0.1 + 0.01); holder.add(capL);
+  }
+}
+function logRoomWalls(holder, w, d) {
+  logWalls(holder, w, d);
+  // 窓（左の壁）：枠の裏は丸太のふくらみ（x = -w/2）に接する
+  const fx = -w / 2, wz = 0.2, wy = 1.45, WOOD = 0x6b4424, GLASS = 0xbfe3f2;
+  part(holder, 0.08, 0.86, 1.0, WOOD, fx + 0.04, wy, wz);                // 枠の板（後ろ）
+  part(holder, 0.03, 0.7, 0.84, GLASS, fx + 0.095, wy, wz);              // ガラス
+  part(holder, 0.06, 0.08, 1.0, WOOD, fx + 0.11, wy + 0.39, wz); part(holder, 0.06, 0.08, 1.0, WOOD, fx + 0.11, wy - 0.39, wz); // 上下の枠
+  part(holder, 0.06, 0.86, 0.08, WOOD, fx + 0.11, wy, wz - 0.46); part(holder, 0.06, 0.86, 0.08, WOOD, fx + 0.11, wy, wz + 0.46); // 左右の枠
+  part(holder, 0.04, 0.7, 0.05, WOOD, fx + 0.12, wy, wz); part(holder, 0.04, 0.05, 0.84, WOOD, fx + 0.12, wy, wz); // 十字の桟
+  part(holder, 0.18, 0.06, 1.12, 0x8a5a33, fx + 0.09, wy - 0.46, wz);    // 窓台
+}
+// しっくいの壁（丸太でない家）
+function plainRoomWalls(holder, w, d) {
   part(holder, w + 0.2, 2.4, 0.14, 0xd9c7a2, 0, 1.2, -d / 2 - 0.07);
   part(holder, 0.14, 2.4, d + 0.2, 0xcdbb94, -w / 2 - 0.07, 1.2, 0);
   part(holder, w + 0.2, 0.16, 0.18, 0x8a5a33, 0, 0.08, -d / 2 - 0.05); part(holder, 0.18, 0.16, d + 0.2, 0x8a5a33, -w / 2 - 0.05, 0.08, 0); // はば木
   part(holder, 0.06, 0.7, 0.8, WIN, -w / 2 + 0.01, 1.45, 0.2); part(holder, 0.08, 0.08, 0.9, 0x8a5a33, -w / 2 + 0.02, 1.84, 0.2); part(holder, 0.08, 0.08, 0.9, 0x8a5a33, -w / 2 + 0.02, 1.06, 0.2); // 窓
-  // 扉の所の印（床の明るい四角）
-  part(holder, 0.9, 0.012, 0.5, 0xd8c08a, 0, 0.006, d / 2 - 0.25);
-  return placeDecor(holder, 'in', look, list, seedBase);
 }
 
 // ---------- 絵（パレットの小さな絵。模型をななめ上から描く） ----------
