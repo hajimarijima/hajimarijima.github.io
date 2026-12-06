@@ -528,5 +528,23 @@
   "display": "ren_to2014",
   "via": "dm",
   "joinedAt": "17:01"
+ },
+ {
+  "key": "18bc63b5a8",
+  "igId": "ac8ec3dba8f6fd10",
+  "name": "nakochi_kawaiilove",
+  "userHash": "f54f52785fbbafca",
+  "skin": 87,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "01-16",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "nakochi_kawaiilove",
+  "via": "dm",
+  "joinedAt": "17:03"
  }
 ]
