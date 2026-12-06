@@ -5074,7 +5074,12 @@ t('しまっておくページ：投票・ランキング・バッジ・遊ぶ�
   for (const w of ['釣り', '宝探し', 'おてつだい', 'マーケット', 'ミッション', 'たたかい', 'レイド', 'ガチャ', '着せ替え', '模様替え']) assert.ok(!hubSrc.includes(`'${w}'`), 'ほかのタイルは出さない ' + w);
   assert.ok(hubSrc.includes('ほかの遊びは、') && hubSrc.includes('乞うご期待！'), '下に小さく「ほかの遊びは、乞うご期待！」');
   assert.ok(/class="pw-me" href="\$\{withDemo\('me\.html'\)\}">自分の村人/.test(inv), '名前の行と「自分の村人」は今の作り');
-  assert.ok(/const isBag = k === 'bag';[\s\S]*hub\.hidden = isBag;[\s\S]*bagEl\.hidden = !isBag;/.test(inv) && /data-go/.test(hubSrc), 'タイルを押すと持ち物、もどるで入り口');  for (const s of ['.ptabs', '#stage', '#pinfo', '#cave', '#farm', '#trade']) assert.ok(inv.includes(`'${s}'`), '遊びの部品を消す ' + s);
+  assert.ok(/const isBag = k === 'bag'[;,][\s\S]*hub\.hidden = isBag[; ][\s\S]*bagEl\.hidden = !isBag;/.test(inv) && /data-go/.test(hubSrc), 'タイルを押すと持ち物、もどるで入り口');
+  // 村のタイル：config.village.on の時だけ。押すと村の 3D（villageview.js をその時だけ読む）。釣りなどの遊びは出さない
+  assert.ok(/VILLAGE_TILE = \['village', 'house', '村'\];/.test(hubSrc) && /villageOn\(config\) \? \[VILLAGE_TILE\]/.test(hubSrc), '村のタイルは config.village.on の時だけ');
+  assert.ok(/import\('\.\/villageview\.js'\)/.test(inv), '村の 3D は押した時だけ読みこむ');
+  const vv = fs.readFileSync(path.join(ROOT, 'js', 'play', 'villageview.js'), 'utf8');
+  assert.ok(!/main\.js|scene\.js|cave\.js|farm\.js|trade\.js|detector\.js/.test(vv.replace(/^\/\/.*$/gm, '')), '村の 3D は村と自分の村人だけ（ほかの遊びは読まない）');  for (const s of ['.ptabs', '#stage', '#pinfo', '#cave', '#farm', '#trade']) assert.ok(inv.includes(`'${s}'`), '遊びの部品を消す ' + s);
   const bg = fs.readFileSync(path.join(ROOT, 'js', 'play', 'bag.js'), 'utf8');
   assert.ok(/if \(viewOnly\) \{ root\.innerHTML = viewHtml\(/.test(bg) && /if \(busy \|\| guest \|\| viewOnly\) return;[\s\S]*if \(busy \|\| guest \|\| viewOnly\) return;/.test(bg), '見るだけの時は送る・作る・宝箱などのタブもボタンも出さず、押しても動かない');
   const vh = bg.slice(bg.indexOf('function viewHtml'), bg.indexOf('// ---------- チェストへ送る'));

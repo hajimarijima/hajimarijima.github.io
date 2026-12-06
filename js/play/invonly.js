@@ -12,7 +12,10 @@ import { makeBag } from './bag.js';
 export const PLAY_PARTS = ['.ptabs', '#stage', '#pinfo', '#cave', '#farm', '#trade'];
 // 入り口のタイル（今は持ち物だけ）
 export const HUB_TILES = [['bag', 'backpack', '持ち物']];
-export const hubHtml = () => `<div class="phub" role="list">${HUB_TILES.map(([k, ic, t]) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(ic, { size: 30 })}<span>${t}</span></button>`).join('')}</div>` +
+// 村（config.village.on の時だけ）：押すと村の 3D（js/play/villageview.js）で、自分の村人がタップした所へ歩く
+export const VILLAGE_TILE = ['village', 'house', '村'];
+export const villageOn = (config) => !!(config && config.village && config.village.on);
+export const hubHtml = (config) => `<div class="phub" role="list">${[...HUB_TILES, ...(villageOn(config) ? [VILLAGE_TILE] : [])].map(([k, ic, t]) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(ic, { size: 30 })}<span>${t}</span></button>`).join('')}</div>` +
   '<p class="muted pinv-soon"><span class="pg-nw">ほかの遊びは、</span><span class="pg-nw">乞うご期待！</span></p>';
 
 export async function mountInv(config0) {
@@ -44,18 +47,26 @@ export async function mountInv(config0) {
   }
   const bag = makeBag({ root: bagEl, store, config, L, guest: false, mode: W.mode === 'demo' ? 'demo' : 'live', viewOnly: true });
   // 入り口（タイル）と、持ち物を見る画面（上に「もどる」）
-  const hub = document.createElement('div'); hub.className = 'phub-wrap'; hub.innerHTML = hubHtml();
+  const hub = document.createElement('div'); hub.className = 'phub-wrap'; hub.innerHTML = hubHtml(config);
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`; back.hidden = true;
-  bagEl.before(hub, back);
+  // 村の舞台（3D は村のタイルを押した時に読みこむ）
+  const vStage = document.createElement('div'); vStage.className = 'pstage pvillage'; vStage.hidden = true;
+  vStage.innerHTML = '<p class="pmsg" role="status" aria-live="polite"></p>';
+  bagEl.before(hub, back, vStage);
+  let village = null, vLoading = null;
+  const openVillage = () => (vLoading ||= Promise.all([import('./villageview.js'), load('villagers').catch(() => [])]).then(([m, vs]) => { village = m.mountVillage(vStage, { config, villager: v || null, villagers: vs }); window.PLAY.village = village; return village; }));
   const show = (k) => {
-    const isBag = k === 'bag';
-    hub.hidden = isBag; back.hidden = !isBag; bagEl.hidden = !isBag;
+    const isBag = k === 'bag', isV = k === 'village' && villageOn(config);
+    hub.hidden = isBag || isV; back.hidden = !isBag && !isV; bagEl.hidden = !isBag; vStage.hidden = !isV;
     if (isBag) bag.refresh();
-    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (isBag ? (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=bag' : '')); } catch (e) { /* なくてもよい */ }
+    if (isV) openVillage().then((vv) => { if (!vStage.hidden) vv.start(); }).catch((e) => { console.warn('村', e); }); else if (village) village.stop();
+    const tk = isBag ? 'bag' : isV ? 'village' : '';
+    try { const q0 = location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, ''); history.replaceState(null, '', location.pathname + q0 + (tk ? (q0 ? '&' : '?') + 'tab=' + tk : '')); } catch (e) { /* なくてもよい */ }
     scrollTo(0, 0);
   };
   hub.querySelectorAll('.phub-tile').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
   back.addEventListener('click', () => show('hub'));
-  show(new URLSearchParams(location.search).get('tab') === 'bag' ? 'bag' : 'hub');
+  const tab0 = new URLSearchParams(location.search).get('tab');
   window.PLAY = { bag, store, show, invOnly: true }; // 確かめ用
+  show(tab0 === 'bag' || tab0 === 'village' ? tab0 : 'hub');
 }
