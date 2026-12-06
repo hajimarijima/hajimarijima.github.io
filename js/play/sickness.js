@@ -307,9 +307,12 @@ export function attachSickness({ V, H, me, villagers, config, stage, camera, ren
       const k = t - Number(sayEl.dataset.t || 0);
       if (k > 1.1 || !s) sayEl.hidden = true;
       else {
-        H.ch.updateMatrixWorld(); _v.set(0.9, 2.0, 0).applyMatrix4(H.ch.matrixWorld).project(camera);
-        const r = renderer.domElement;
-        sayEl.style.transform = `translate(${(_v.x * 0.5 + 0.5) * r.clientWidth}px, ${(-_v.y * 0.5 + 0.5) * r.clientHeight}px) translate(0, -100%)`;
+        // 口の前（顔の向き +z）の少し上。画面で口より右なら左はし、左なら右はしを合わせる（顔にかぶせない）
+        H.ch.updateMatrixWorld(); head.updateMatrixWorld(true);
+        _q.set((hb.min.x + hb.max.x) / 2, hb.min.y + (hb.max.y - hb.min.y) * 0.3, hb.max.z).applyMatrix4(head.matrixWorld).project(camera);
+        _v.set((hb.min.x + hb.max.x) / 2, hb.min.y + (hb.max.y - hb.min.y) * 0.3, hb.max.z + 0.7).applyMatrix4(head.matrixWorld).project(camera);
+        const r = renderer.domElement, right = _v.x >= _q.x;
+        sayEl.style.transform = `translate(${(_v.x * 0.5 + 0.5) * r.clientWidth}px, ${(-_v.y * 0.5 + 0.5) * r.clientHeight}px) translate(${right ? '0' : '-100%'}, -100%)`;
       }
     }
     // 息・光
