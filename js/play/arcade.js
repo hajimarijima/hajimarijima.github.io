@@ -65,7 +65,7 @@ function room(scene, w = 14, back = -3.2) {
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), mat(0x2e2a48, { r: 0.8 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
   for (let i = -6; i <= 6; i++) for (let j = -3; j <= 5; j++) if ((i + j) & 1) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat(0x3a3460, { r: 0.8 })); t.rotation.x = -Math.PI / 2; t.position.set(i, 0.002, j); t.receiveShadow = true; scene.add(t); }
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 8), mat(0x241e44, { r: 0.9 })); wall.position.set(0, 4, back); wall.receiveShadow = true; scene.add(wall);
-  for (const [y, c] of [[3.4, 0xff3fae], [3.6, 0x36e2ff]]) { const n = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.06), mat(c, { e: 1.4 })); n.position.set(0, y, back + 0.04); scene.add(n); }
+  // 壁のネオンの線は出さない（上から見ると画面の上の字幕に重なるため）
 }
 function lights(scene, top = 6) {
   scene.add(new THREE.HemisphereLight(0xd8d4ff, 0x40305a, 1.15));
@@ -162,7 +162,10 @@ function craneGame(A) {
   rb(G, PX0 - 0.06, PX1 + 0.06, PY1, PY1 + 0.06, 1.0, PZ1, WH, 0.02);
   for (const x of [PX0 - 0.06, PX1]) rb(G, x, x + 0.06, PY0, PY1, 1.0, PZ1, WH, 0.02);
   rb(G, PX0, PX1, PY0, PY1, 1.0, 1.02, DK, 0.005);
-  label(G, 'とりだしぐち', 0.5, 0.08, (PX0 + PX1) / 2, PY1 + 0.03, PZ1 + 0.002, '#ff4f9a', 0.2);
+  // 札：口の真上、土台の前の面に出っぱった板（濃いピンクの縁・白い面）。字は大きく 1 行
+  rb(G, -1.17, -0.31, 0.72, 0.97, 1.0, 1.045, mat(0xd63c80, { r: 0.5 }), 0.02);
+  rb(G, -1.14, -0.34, 0.745, 0.945, 1.045, 1.06, WH, 0.008);
+  label(G, 'とりだしぐち', 0.78, 0.19, -0.74, 0.845, 1.064, '#d0206f', 0.05);
   // 操作の台（右手前。レバーとボタン）
   rb(G, 0.05, 1.0, FY - 0.02, FY + 0.1, 0.84, 1.12, BODY2, 0.03);
   cyl(G, 0.018, 0.018, 0.14, 0.32, FY + 0.17, 0.98, STEEL, 10); sph(G, 0.045, 0.32, FY + 0.26, 0.98, mat(0xff3040, { r: 0.3 }));
@@ -328,7 +331,7 @@ function craneGame(A) {
   pose();
   return {
     scene, C, prizes,
-    view: (cam, aspect) => fitCam(cam, aspect, [0, 1.72, 0.3], 2.75, 3.85, [0, 0.36, 1]),
+    view: (cam, aspect) => fitCam(cam, aspect, [0, 1.5, 0.5], 2.75, 4.0, [0, 0.3, 1]), // 横長の画面ではクレーンが高さの 8 割ほど
     update, insert, drop, hits,
     tap() {},
     busy: () => C.st !== 'idle',
@@ -597,7 +600,7 @@ const CSS = `
 .arc-hud span{background:rgba(20,16,40,.78);padding:5px 12px;border-radius:999px;font-weight:900;font-size:15px}
 .arc-hud:empty{display:none}
 .arc-hud:empty + .arc-msg{top:8px}
-.arc-msg{position:absolute;top:46px;left:50%;transform:translateX(-50%);background:rgba(20,16,40,.82);padding:7px 16px;border-radius:999px;white-space:nowrap;font-weight:800;font-size:15px;pointer-events:none}
+.arc-msg{position:absolute;top:46px;left:50%;transform:translateX(-50%);background:rgba(20,16,40,.9);box-shadow:0 0 0 6px rgba(20,16,40,.35);padding:7px 16px;border-radius:999px;white-space:nowrap;font-weight:800;font-size:15px;pointer-events:none}
 .arc-msg:empty{display:none}
 .arc-pt{position:absolute;font-weight:900;font-size:22px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);transform:translate(-50%,-50%)}
 .arc-ctl{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px 8px;min-height:66px}
