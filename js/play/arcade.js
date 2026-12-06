@@ -639,7 +639,7 @@ function medalGame(A) {
         // 前のふち：まん中がふちを越えたら、ふちの上をすべって前へ出てから落ちる（ふちの角にめりこまない）
         if (m.z > FE && m.y < FY + 0.02) { if (m.z - MED.r < FE + 0.003) { m.vz = Math.max(m.vz, 0.9); } else sup = -9; }
         if (m.z > FE + 0.14 - MED.r - 0.004) { m.z = FE + 0.14 - MED.r - 0.004; m.vz = 0; } // 筒の前の板より前へは出ない
-        for (const o of ms) { if (o === m || o.st !== 'on' || o.y >= m.y - 0.002) continue; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < MED.r * 1.55) sup = Math.max(sup, o.y + MED.h); }
+        for (const o of ms) { if (o === m || o.st !== 'on' || o.y >= m.y - 0.002) continue; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < MED.r * 1.82) sup = Math.max(sup, o.y + MED.h); }
         if (m.y <= sup) { if (m.vy < -0.6 && it === 0) tHit(m); m.y = sup; m.vy = 0; }
         else if (m.tw && m.y > sup + 0.004) { const ox = m.x - twX(), oz = m.z - twZ(), od = Math.hypot(ox, oz) || 1; m.vx += (ox / od) * 0.08; m.vz += (oz / od) * 0.08; } // 支えがなくなった塔のメダルは、外へ倒れながら落ちる
       }
@@ -650,7 +650,7 @@ function medalGame(A) {
           const b = ms[j]; if (b.st !== 'on') continue;
           const dx = b.x - a.x, dzz = b.z - a.z, d = Math.hypot(dx, dzz); if (d >= R2) continue;
           const dy = b.y - a.y; if (Math.abs(dy) >= MED.h - 0.0005) continue;
-          if (d < MED.r * 0.9 && it === 3) { const up = a.z < b.z ? a : b, dn = up === a ? b : a; up.y = dn.y + MED.h; continue; }
+          if (d < R2 * 0.9 && it === 3) { const up = a.z < b.z ? a : b, dn = up === a ? b : a; up.y = dn.y + MED.h; continue; }
           const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dzz / d : 0, push = (R2 - d) / 2;
           if (!a.tw !== !b.tw) { const f = a.tw ? b : a; if (!f.hit && !f.ft && (f.vy < -0.4 || Math.hypot(f.vx, f.vz) > 0.25)) { f.hit = true; tChip(a.tw ? a : b, a.tw ? -nx : nx, a.tw ? -nz : nz, f); } } // 飛んできたメダルが塔の横に当たると欠ける
           // 押し台に押されている方（うしろ）は動かさず、前の方を押す
@@ -877,12 +877,12 @@ function medalGame(A) {
   const SYM = [{ t: '7', c: '#ff2a4a', img: 's_seven' }, { t: '★', c: '#ffa800', img: 's_star' }, { t: '♥', c: '#ff4fa8', img: 's_heart' }, { t: '◆', c: '#2f8bff', img: 's_dia' }, { t: '♪', c: '#1fb05a', img: 's_note' }];
   // 抽選画面の絵（Codex で作った絵。img/arcade/。読めるまでは描いた形で代わりにする）
   const AIMG = {};
-  if (typeof Image !== 'undefined') for (const n of ['bg', 'bg_reach', 'bg_jp', 't_jp', 't_small', 't_miss1', 't_miss2', 's_seven', 's_star', 's_heart', 's_dia', 's_note']) { const im = new Image(); im.onload = () => { L.dirty = true; }; im.src = 'img/arcade/' + n + '.jpg'; AIMG[n] = im; }
+  if (typeof Image !== 'undefined') for (const n of ['s_seven', 's_star', 's_heart', 's_dia', 's_note']) { const im = new Image(); im.onload = () => { L.dirty = true; }; im.src = 'img/arcade/' + n + '.jpg'; AIMG[n] = im; }
   const aok = (n) => !!(AIMG[n] && AIMG[n].complete && AIMG[n].naturalWidth > 0);
   const TAU = Math.PI * 2;
   const L = { mode: JPM, st: null, t: 0, hold: 0, res: 'miss', reel: [0.4, 1.6, 3.2], fin: [0, 0, 0], stop: [1, 1.5, 2], done: [true, true, true], reach: false, hot: false, dirty: true, party: 0, ck: 0, rs: false, hp: 0, h0: 0, hD: 0, hT: 4, rr: false, dT: 0, tk: 0 };
   S.lotQ = []; S.rain = 0; S.rainT = 0; S.shT = 0; S.payT = -1;
-  const ARC_SFX = ['arc-insert', 'arc-payout', 'arc-chucker', 'arc-tick', 'arc-reach', 'arc-miss', 'arc-small', 'arc-shower', 'arc-pocket', 'arc-jackpot'];
+  const ARC_SFX = ['arc-insert', 'arc-payout', 'arc-chucker', 'arc-tick', 'arc-reach', 'arc-miss', 'arc-small', 'arc-shower', 'arc-jackpot', 'arc-spin', 'arc-stop', 'arc-lid'];
   function lotIn() { L.ck = 0.8; sfx('arc-chucker', { vol: 0.8 }); if (L.st) { if (L.hold < 4) { L.hold++; L.dirty = true; } return; } lotStart(); }
   function lotStart() {
     const q = S.lotQ.length ? S.lotQ.shift() : null, r = Math.random();
@@ -892,13 +892,13 @@ function medalGame(A) {
       const k = L.res === 'jp' ? 0 : L.res === 'small' ? 1 + Math.floor(Math.random() * 4) : -1;
       if (k >= 0) L.fin = [k, k, k];
       else { const a = Math.floor(Math.random() * 5), b = Math.random() < 0.45 ? a : (a + 1 + Math.floor(Math.random() * 4)) % 5; let c = Math.floor(Math.random() * 5); if (c === a && b === a) c = (c + 1 + Math.floor(Math.random() * 4)) % 5; L.fin = [a, b, c]; }
-      L.reach = L.fin[0] === L.fin[1]; L.hot = L.reach; L.stop = [1.0, 1.5, L.reach ? 3.6 : 2.0]; L.done = [false, false, false];
+      L.reach = L.fin[0] === L.fin[1]; L.hot = L.reach; sfx('arc-spin', { vol: 0.55 });L.stop = [1.0, 1.5, L.reach ? 3.6 : 2.0]; L.done = [false, false, false];
     } else {
       L.res = q || (r < 0.06 ? 'jp' : r < 0.26 ? 'small' : 'miss');
       const near = L.res === 'jp' || (L.res === 'miss' && Math.random() < 0.4), cand = []; // near：JP の近くでじらす
       for (let i = 0; i < 12; i++) if (WK(i) === L.res && (L.res !== 'miss' || !near || i === 1 || i === 11)) cand.push(i);
       const k = cand[Math.floor(Math.random() * cand.length)]; let tg = Math.round(L.hp) + 36; tg += (((k - tg) % 12) + 12) % 12;
-      L.h0 = L.hp; L.hD = tg - L.hp; L.hT = near ? 6.2 : 4.4; L.hot = near; L.rr = false; sfx('arc-tick', { vol: 0.7, rate: 0.7 });
+      L.h0 = L.hp; L.hD = tg - L.hp; L.hT = near ? 6.2 : 4.4; L.hot = near; L.rr = false; sfx('arc-spin', { vol: 0.55 });
     }
   }
   function lotEnd() {
@@ -937,24 +937,25 @@ function medalGame(A) {
       if (L.mode === 'slot') {
         for (let i = 0; i < 3; i++) {
           if (L.done[i]) continue;
-          if (L.t >= L.stop[i]) { L.done[i] = true; L.reel[i] = L.fin[i]; sfx('arc-tick', { vol: 0.9, rate: 0.75 }); if (i === 1 && L.reach) { L.rs = true; sfx('arc-reach', { vol: 0.7 }); A.say('リーチ！'); } }
+          if (L.t >= L.stop[i]) { L.done[i] = true; L.reel[i] = L.fin[i]; sfx('arc-stop', { vol: 0.75 }); if (i === 1 && L.reach) { L.rs = true; sfx('arc-reach', { vol: 0.7 }); A.say('リーチ！'); } }
           else { const o = L.reel[i]; L.reel[i] = (L.reel[i] + dt * (L.reach && i === 2 && L.t > 2.0 ? 5.5 : 15)) % 5; if (i === 0 && Math.floor(o) !== Math.floor(L.reel[i]) && P.t - L.tk > 0.06) { L.tk = P.t; sfx('arc-tick', { vol: 0.25, rate: 1.3 }); } if (i === 2 && L.done[1] && Math.floor(o) !== Math.floor(L.reel[i])) sfx('arc-tick', { vol: 0.5, rate: 1.0 }); }
         }
         if (L.done[2]) lotEnd();
       } else {
         const u = Math.min(1, L.t / L.hT), o = L.hp; L.hp = L.h0 + L.hD * (1 - Math.pow(1 - u, 3.2));
-        if (Math.floor(o + 0.5) !== Math.floor(L.hp + 0.5) && P.t - L.tk > 0.045) { L.tk = P.t; sfx('arc-tick', { vol: 0.3 + 0.45 * u, rate: 1.3 - 0.45 * u }); }
+        if (Math.floor(o + 0.5) !== Math.floor(L.hp + 0.5) && P.t - L.tk > 0.045) { L.tk = P.t; sfx('arc-tick', { vol: 0.25 + 0.35 * u, rate: 1.2 - 0.3 * u }); }
         if (L.hot && !L.rr && L.h0 + L.hD - L.hp < 3.2) { L.rr = true; sfx('arc-reach', { vol: 0.7 }); A.say('リーチ！'); }
-        if (u >= 1) { L.hp = L.h0 + L.hD; sfx('arc-tick', { vol: 0.95, rate: 0.7 }); lotEnd(); }
+        if (u >= 1) { L.hp = L.h0 + L.hD; sfx('arc-stop', { vol: 0.85 }); lotEnd(); }
       }
     } else if (L.st === 'show') { L.t += dt; L.dirty = true; if (L.t > (L.res === 'jp' ? 4.5 : 1.4)) { L.st = null; if (L.hold > 0) { L.hold--; lotStart(); } } }
     chaseLights();
     L.dT += dt; if (L.dT > 1 / 30) { L.dT = 0; L.dirty = false; lotDraw(); }
-    // まん中の穴のふた：メダルを出す時（当たり・タワー）だけ開き、出し終わったら閉じる
-    { const want = S.rain > 0 || S.lidH > 0 || T.st === 'wait' || T.st === 'grow'; S.lidH = S.rain > 0 ? 0.9 : Math.max(0, S.lidH - dt);
-      const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-tick', { vol: 0.75, rate: 0.5 }); lidPose(); }
-    if (S.rain > 0 && S.lid >= 1) { S.shT -= dt; if (S.shT <= 0) { S.shT = 0.55; sfx('arc-shower', { vol: 0.5, rate: 0.95 + Math.random() * 0.1 }); }
-      S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const a = Math.random() * TAU, r0 = Math.random() * 0.05, m = add(P.x + Math.cos(a) * r0, FY + 0.02, P.z + MH.z + Math.sin(a) * r0, 'jet'); if (!m) { S.rain = 0; break; } const sp = 0.35 + Math.random() * 0.45; m.vy = 2.2 + Math.random() * 0.6; m.vx = Math.cos(a) * sp; m.vz = Math.sin(a) * sp * 0.8 + 0.12; } } else if (S.rain <= 0) { S.rainT = 0; S.shT = 0; }
+    // まん中の穴のふた：タワーが出てくる時だけ開き、出きったら閉じる（穴はタワー専用）
+    { const want = T.st === 'wait' || T.st === 'grow';
+      const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
+    // 当たりのメダルは上から降ってくる
+    if (S.rain > 0) { S.shT -= dt; if (S.shT <= 0) { S.shT = 0.55; sfx('arc-shower', { vol: 0.55, rate: 0.95 + Math.random() * 0.1 }); }
+      S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const m = add((Math.random() - 0.5) * 1.5, 1.75, -0.78 + Math.random() * 0.55); if (!m) { S.rain = 0; break; } m.vy = -0.2; } } else { S.rainT = 0; S.shT = 0; }
     party(dt);
   }
   function lotDraw() {
@@ -963,12 +964,13 @@ function medalGame(A) {
     const jp = L.st === 'show' && L.res === 'jp', sm = L.st === 'show' && L.res === 'small', reach = L.st === 'spin' && (L.mode === 'slot' ? L.reach && L.done[1] && !L.done[2] : L.rr);
     const head = L.st === 'show' ? (L.res === 'jp' ? 'ジャックポット！' : L.res === 'small' ? '小当たり！' : 'はずれ') : L.st === 'spin' ? (reach ? 'リーチ！' : '抽選中…') : '入賞口に入るとスタート';
     const hold = (x, y, r) => { for (let i = 0; i < 4; i++) { const g = c.createRadialGradient(x + i * r * 2.8 - r * 0.3, y - r * 0.3, 1, x + i * r * 2.8, y, r); g.addColorStop(0, i < L.hold ? '#fff0f8' : '#ffffff'); g.addColorStop(1, i < L.hold ? '#ff2f94' : '#f3c8dc'); c.fillStyle = g; c.beginPath(); c.arc(x + i * r * 2.8, y, r, 0, TAU); c.fill(); } };
-    // 明るい放射の背景（リーチは赤とだいだい、当たりは虹色）
-    const cx0 = Wd / 2, cy0 = Hd / 2 + 20, bgn = jp ? 'bg_jp' : reach ? 'bg_reach' : 'bg';
-    if (aok(bgn)) { const k = 1.05 + 0.03 * Math.sin(P.t * (reach || jp ? 5 : 1.1)); c.drawImage(AIMG[bgn], cx0 - (Wd * k) / 2, Hd / 2 - (Hd * k) / 2, Wd * k, Hd * k); if (sm) { c.fillStyle = 'rgba(255,150,200,0.25)'; c.fillRect(0, 0, Wd, Hd); } }
-    else { c.save(); c.translate(cx0, cy0); c.rotate(P.t * (reach ? 1.2 : 0.25));
-    for (let i = 0; i < 20; i++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 700, i * TAU / 20, (i + 1) * TAU / 20); c.closePath(); c.fillStyle = jp ? `hsl(${(i * 18 + L.t * 300) % 360},95%,${i % 2 ? 72 : 82}%)` : reach ? (i % 2 ? '#ff5a3a' : '#ffb43a') : sm ? (i % 2 ? '#ffc0e0' : '#fff0f8') : (i % 2 ? '#ffe7f2' : '#fff7e2'); c.fill(); }
-    c.restore(); }
+    // 背景：無地に近いやわらかいグラデーション（リーチは赤とだいだい、当たりはゆっくり変わる虹色）
+    const cx0 = Wd / 2;
+    { const g = c.createLinearGradient(0, 0, 0, Hd);
+      if (jp) { const h = (L.t * 90) % 360; g.addColorStop(0, `hsl(${h},90%,82%)`); g.addColorStop(1, `hsl(${(h + 60) % 360},90%,70%)`); }
+      else if (reach) { const k = 0.5 + 0.5 * Math.sin(P.t * 10); g.addColorStop(0, `rgb(255,${Math.round(120 + 40 * k)},80)`); g.addColorStop(1, '#e0281a'); }
+      else if (sm) { g.addColorStop(0, '#ffe0f0'); g.addColorStop(1, '#ff9fcf'); } else { g.addColorStop(0, '#fff6fb'); g.addColorStop(1, '#ffd9ea'); }
+      c.fillStyle = g; c.fillRect(0, 0, Wd, Hd); }
     // 上の札（金）
     { const g = c.createLinearGradient(0, 14, 0, 78); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffc83a'); g.addColorStop(1, '#d88a00'); c.fillStyle = g; rr(cx0 - 270, 12, 540, 66, 33); c.fill(); c.lineWidth = 4; c.strokeStyle = '#ffffff'; c.stroke();
       c.font = `bold 44px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = reach ? '#b00018' : '#c0186a'; c.strokeText(head, cx0, 47); c.fillStyle = '#ffffff'; c.fillText(head, cx0, 47); }
@@ -999,13 +1001,16 @@ function medalGame(A) {
       for (let i = Math.floor(L.hp) - 4; i <= Math.floor(L.hp) + 5; i++) {
         const a = ((i - L.hp) * CW) / RR; if (Math.abs(a) > 1.45) continue; const kd = WK(((i % 12) + 12) % 12), sc = Math.cos(a);
         c.save(); c.translate(cx0 + Math.sin(a) * RR, cy); c.scale(sc, 1);
-        const tw = CW - 16, th = h - 30, g = c.createLinearGradient(0, -th / 2, 0, th / 2);
-        if (kd === 'jp') { g.addColorStop(0, '#fff2a0'); g.addColorStop(0.5, '#ffc21a'); g.addColorStop(1, '#e08a00'); } else if (kd === 'small') { g.addColorStop(0, '#ffd6ec'); g.addColorStop(1, '#ff6fb8'); } else if (i % 2) { g.addColorStop(0, '#e6f7ff'); g.addColorStop(1, '#8fdcff'); } else { g.addColorStop(0, '#fffbe8'); g.addColorStop(1, '#ffe9a8'); }
-        const tn = kd === 'jp' ? 't_jp' : kd === 'small' ? 't_small' : i % 2 ? 't_miss1' : 't_miss2', art = aok(tn);
-        if (art) { c.save(); rr(-tw / 2, -th / 2, tw, th, 20); c.clip(); c.drawImage(AIMG[tn], -tw / 2, -th / 2, tw, th); c.restore(); } else { c.fillStyle = g; rr(-tw / 2, -th / 2, tw, th, 20); c.fill(); }
-        c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,0.9)'; rr(-tw / 2, -th / 2, tw, th, 20); c.stroke();
-        const t = kd === 'jp' ? 'JP' : kd === 'small' ? '+10' : 'はずれ', ty = art ? th / 2 - (kd === 'miss' ? 24 : 32) : 6; c.font = `bold ${art ? (kd === 'miss' ? 34 : kd === 'jp' ? 58 : 50) : kd === 'miss' ? 50 : kd === 'jp' ? 104 : 86}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.lineJoin = 'round'; c.lineWidth = art ? 12 : 10; c.strokeStyle = kd === 'jp' ? '#7a2a00' : kd === 'small' ? '#8a0a4a' : '#ffffff'; c.strokeText(t, 0, ty); c.lineWidth = art ? 5 : 0; if (art) { c.strokeStyle = '#ffffff'; c.strokeText(t, 0, ty); } c.fillStyle = kd === 'jp' ? '#ffe45a' : kd === 'small' ? '#ffffff' : '#8a7a9a'; c.fillText(t, 0, ty); c.restore();
+        // マスはシンプルに：JP＝白地に金の大きい「JP」と星 1 つ、+10＝ピンク地に白い「+10」、はずれ＝淡い無地に小さい「はずれ」
+        const tw = CW - 16, th = h - 30;
+        c.fillStyle = kd === 'jp' ? '#fffaf0' : kd === 'small' ? '#ff6fb8' : i % 2 ? '#eaf6fd' : '#fbf5ea'; rr(-tw / 2, -th / 2, tw, th, 20); c.fill();
+        if (kd === 'jp') { c.lineWidth = 6; c.strokeStyle = '#ffc21a'; rr(-tw / 2 + 5, -th / 2 + 5, tw - 10, th - 10, 16); c.stroke();
+          c.fillStyle = '#ffc21a'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 9 : 22, b = -Math.PI / 2 + (k * Math.PI) / 5; c.lineTo(Math.cos(b) * r, -th / 2 + 36 + Math.sin(b) * r); } c.closePath(); c.fill(); }
+        const t = kd === 'jp' ? 'JP' : kd === 'small' ? '+10' : 'はずれ', ty = kd === 'jp' ? 22 : 4; c.font = `900 ${kd === 'miss' ? 38 : kd === 'jp' ? 100 : 84}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        if (kd === 'jp') { const gg = c.createLinearGradient(0, ty - 44, 0, ty + 44); gg.addColorStop(0, '#ffe27a'); gg.addColorStop(1, '#e09200'); c.lineWidth = 12; c.strokeStyle = '#8a4a00'; c.strokeText(t, 0, ty); c.fillStyle = gg; c.fillText(t, 0, ty); }
+        else if (kd === 'small') { c.lineWidth = 10; c.strokeStyle = '#b0105a'; c.strokeText(t, 0, ty); c.fillStyle = '#ffffff'; c.fillText(t, 0, ty); }
+        else { c.fillStyle = '#a89cb4'; c.fillText(t, 0, ty); }
+        c.restore();
       }
       c.filter = 'none';
       const sh = c.createLinearGradient(x0, 0, x0 + w, 0); sh.addColorStop(0, 'rgba(110,40,80,0.7)'); sh.addColorStop(0.2, 'rgba(255,255,255,0)'); sh.addColorStop(0.8, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(110,40,80,0.7)'); c.fillStyle = sh; c.fillRect(x0, y, w, h);

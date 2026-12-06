@@ -3,7 +3,8 @@
  "files": {
   "arc-insert.ogg": {
    "from": [
-    "coin-counter-slot-touch"
+    "coin-counter-slot-touch",
+    "single-casing-lands-on-checker-plate-landing"
    ],
    "recordings": [
     {
@@ -12,12 +13,27 @@
      "url": "https://freesound.org/people/ristooooo1/sounds/539146/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Bouncing Shell Casings (Various Sizes)",
+     "author": "GryffDavid",
+     "url": "https://freesound.org/people/GryffDavid/sounds/318964/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
     }
    ]
   },
   "arc-payout.ogg": {
    "from": [
-    "coin-counter-coin-index"
+    "coin-counter-coin-index",
+    "single-casing-lands-on-checker-plate-landing"
    ],
    "recordings": [
     {
@@ -33,31 +49,63 @@
      "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Bouncing Shell Casings (Various Sizes)",
+     "author": "GryffDavid",
+     "url": "https://freesound.org/people/GryffDavid/sounds/318964/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
     }
    ]
   },
   "arc-chucker.ogg": {
    "from": [
-    "coin-pickup-chime"
-   ],
-   "recordings": []
-  },
-  "arc-tick.ogg": {
-   "from": [
-    "counter-ratchet-increments-once"
+    "coin-pickup-chime",
+    "arcade-kill-confirm-ratchet-double-click"
    ],
    "recordings": [
     {
-     "title": "Ratchet Wrench Fast Multiple",
-     "author": "Rudmer_Rotteveel",
-     "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+     "title": "Light Switch ON / OFF",
+     "author": "FillSoko",
+     "url": "https://freesound.org/people/FillSoko/sounds/257958/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     },
     {
-     "title": "Normal click",
-     "author": "Breviceps",
-     "url": "https://freesound.org/people/Breviceps/sounds/448086/",
+     "title": "SWITCH BUTTON PRESSING.wav",
+     "author": "EricsSoundschmiede",
+     "url": "https://freesound.org/people/EricsSoundschmiede/sounds/457411/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-tick.ogg": {
+   "from": [
+    "settings-toggle-engage-brass",
+    "click-jacket-keyboard-key-down",
+    "car-pothole-thump"
+   ],
+   "recordings": [
+    {
+     "title": "Light Switch On Off.flac",
+     "author": "qubodup",
+     "url": "https://freesound.org/people/qubodup/sounds/183994/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Keyboard Typing 001.wav",
+     "author": "ristooooo1",
+     "url": "https://freesound.org/people/ristooooo1/sounds/539146/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
@@ -65,24 +113,21 @@
   },
   "arc-reach.ogg": {
    "from": [
+    "three-beat-reveal-build",
     "capacitor-charge-up"
    ],
    "recordings": []
   },
   "arc-miss.ogg": {
    "from": [
-    "mana-depleted-note"
+    "mana-depleted-note",
+    "robot-motor-stall"
    ],
    "recordings": []
   },
   "arc-small.ogg": {
    "from": [
-    "quest-completed-chime"
-   ],
-   "recordings": []
-  },
-  "arc-shower.ogg": {
-   "from": [
+    "quest-accepted-chime",
     "coin-pile-drop"
    ],
    "recordings": [
@@ -95,15 +140,24 @@
     }
    ]
   },
-  "arc-pocket.ogg": {
+  "arc-shower.ogg": {
    "from": [
-    "tennis-ball-hard-court-drop"
+    "coin-pile-drop",
+    "key-ring-jingle",
+    "spent-brass-prop-skitters-down-steel-stairs"
    ],
    "recordings": [
     {
-     "title": "bola de tenis caindo.wav",
-     "author": "Negraovictor",
-     "url": "https://freesound.org/people/Negraovictor/sounds/394355/",
+     "title": "OBJCoin_coins_drop_on_table_Olympus_LS-P4.wav",
+     "author": "DBS_Sounds",
+     "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Keys Jingling 1_3",
+     "author": "Joao_Janz",
+     "url": "https://freesound.org/people/Joao_Janz/sounds/485108/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
@@ -112,7 +166,9 @@
   "arc-jackpot.ogg": {
    "from": [
     "quest-completed-chime",
-    "timer-complete-chime"
+    "rune-puzzle-solved",
+    "timer-complete-chime",
+    "cinematic-chapter-card-thump"
    ],
    "recordings": []
   },
@@ -164,16 +220,80 @@
   },
   "chest-rare.ogg": {
    "from": [
-    "quest-completed-chime"
+    "quest-completed-chime",
+    "coin-pickup-chime",
+    "arcade-cracker-pop"
    ],
    "recordings": []
   },
   "chest-legend-hit.ogg": {
    "from": [
+    "quest-completed-chime",
     "timer-complete-chime",
-    "quest-completed-chime"
+    "cinematic-chapter-card-thump",
+    "healing-spell-bloom"
    ],
    "recordings": []
+  },
+  "arc-lid.ogg": {
+   "from": [
+    "electric-metro-door-slides-open",
+    "drone-motor-arms-click",
+    "car-pothole-thump"
+   ],
+   "recordings": [
+    {
+     "title": "rattley tram doors.wav",
+     "author": "BeeProductive",
+     "url": "https://freesound.org/people/BeeProductive/sounds/395625/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Old SLR film camera film advance lever and shutter button click",
+     "author": "khenshom",
+     "url": "https://freesound.org/people/khenshom/sounds/516486/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-spin.ogg": {
+   "from": [
+    "projector-reel-running-loop",
+    "drone-motor-arms-click"
+   ],
+   "recordings": [
+    {
+     "title": "Old SLR film camera film advance lever and shutter button click",
+     "author": "khenshom",
+     "url": "https://freesound.org/people/khenshom/sounds/516486/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-stop.ogg": {
+   "from": [
+    "arcade-kill-confirm-ratchet-double-click",
+    "car-pothole-thump"
+   ],
+   "recordings": [
+    {
+     "title": "Light Switch ON / OFF",
+     "author": "FillSoko",
+     "url": "https://freesound.org/people/FillSoko/sounds/257958/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "SWITCH BUTTON PRESSING.wav",
+     "author": "EricsSoundschmiede",
+     "url": "https://freesound.org/people/EricsSoundschmiede/sounds/457411/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
   }
  }
 }
