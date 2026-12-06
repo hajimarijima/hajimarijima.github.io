@@ -952,7 +952,8 @@ function medalGame(A) {
       }
     } else if (L.st === 'show') { L.t += dt; L.dirty = true; if (L.t > (L.res === 'jp' ? 4.5 : 1.4)) { L.st = null; if (L.hold > 0) { L.hold--; lotStart(); } } }
     chaseLights();
-    L.dT += dt; if (L.st === 'spin' || L.dT > 1 / 30) { // 回っている間は毎フレーム描く L.dT = 0; L.dirty = false; lotDraw(); }
+    // 回っている間は毎フレーム描く
+    L.dT += dt; if (L.st === 'spin' || L.dT > 1 / 30) { L.dT = 0; L.dirty = false; lotDraw(); }
     // まん中の穴のふた：タワーが出てくる時だけ開き、出きったら閉じる（穴はタワー専用）
     { const want = T.st === 'wait' || T.st === 'grow';
       const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
@@ -1082,6 +1083,7 @@ function medalGame(A) {
 // ---------- 画面 ----------
 const CSS = `
 .arc-go{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;padding:12px 30px;border:0;border-radius:999px;background:linear-gradient(#ff6fbc,#e0287f);color:#fff;font:900 18px/1 ${FONT};white-space:nowrap;box-shadow:0 5px 0 #8f1450,0 8px 18px rgba(0,0,0,.35);cursor:pointer}
+.arc-go[hidden]{display:none}
 .arc-go img{width:24px;height:24px;image-rendering:pixelated}
 .arc{position:fixed;inset:0;z-index:3000;display:flex;flex-direction:column;background:linear-gradient(#bfe9ff 0%,#fff6e2 40%,#ffe4f0 100%);color:#5a3a1a;font:14px/1.2 ${FONT};user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .arc *{box-sizing:border-box}

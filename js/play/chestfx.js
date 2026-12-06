@@ -303,7 +303,7 @@ export function chestReveal(opt = {}) {
       const ang = (hash(j * 2.3 + si * 11) - 0.5) * 2.2; chips.push({ s, t0: a + 0.02, x0: (hash(j * 4.1 + si) - 0.5) * W * 0.8, vx: Math.sin(ang) * 1.1, vy: 1.0 + hash(j * 6.6 + si) * 1.3 * k, vz: 0.3 + hash(j + si) * 0.5, sp: (j % 2 ? 1 : -1) * 9, sz: 0.035 + (j % 3) * 0.012 }); }
   });
   function dustStep(t) {
-    for (const d of dust) { const u = (t - d.t0) / 0.9, on = u > 0 && u < 1; d.s.visible = on; if (!on) continue; d.s.position.set(d.x + d.vx * u * 0.4, 0.1 + 0.22 * u, d.z); const z = d.sz * (0.6 + 1.4 * u); d.s.scale.set(z * 1.4, z, 1); d.s.material.opacity = 0.55 * d.k * (1 - u) * Math.min(1, u * 6); }
+    for (const d of dust) { const u = (t - d.t0) / 0.9, on = u > 0 && u < 1; d.s.visible = on; if (!on) continue; d.s.position.set(d.x + d.vx * u * 0.6, 0.05 + 0.12 * u, d.z + 0.06 * u); const z = d.sz * (0.6 + 1.4 * u); d.s.scale.set(z * 1.4, z, 1); d.s.material.opacity = 0.55 * d.k * (1 - u) * Math.min(1, u * 6); }
     for (const c of chips) { const u = t - c.t0, y = H + 0.02 + c.vy * u - 4.9 * u * u, on = u > 0 && y > 0.04 && u < 1.5; c.s.visible = on; if (!on) continue; c.s.position.set(c.x0 + c.vx * u, y, D / 2 + c.vz * u); c.s.material.rotation = c.sp * u; c.s.scale.set(c.sz, c.sz * 0.6, 1); }
   }
   const camBase = new THREE.Vector3(), camJ = new THREE.Vector3();
@@ -351,10 +351,10 @@ export function chestReveal(opt = {}) {
     sk *= R.shake; hop *= 0.6 + 0.4 * R.shake;
     C.root.rotation.z = sk * 0.1 * Math.sin(t * 58); C.root.rotation.x = sk * 0.03 * Math.sin(t * 41 + 2); C.root.position.x = sk * 0.04 * Math.sin(t * 47 + 1);
     if (t > 0.75) C.root.position.y = hop;
-    let lidA = sk * 0.12 * (0.5 + 0.5 * Math.sin(t * 40)) + hop * 0.6;
+    let lidA = sk * 0.12 * (0.5 + 0.5 * Math.sin(t * 40)) + hop * 0.22;
     const lvl = [0, 0.25, 0.5, 0.8][done];
     seam.material.opacity = done && b < 0 ? Math.min(1, lvl + sk * 0.9) * (0.75 + 0.25 * Math.sin(t * 50)) : 0;
-    seam.scale.set(1.9, 0.1 + lvl * 0.12 + sk * 0.25, 1);
+    seam.scale.set(1.9, 0.1 + lvl * 0.12 + sk * 0.25, 1); seam.position.y = H + 0.02 + (t > 0.75 ? hop : 0);
     camJ.set(sk * [0, 0.006, 0.014, 0.03][done] * Math.sin(t * 71), sk * [0, 0.004, 0.01, 0.022][done] * Math.sin(t * 63 + 1), 0); cam.position.copy(camBase).add(camJ);
     dustStep(t);
     // はじける・開く
