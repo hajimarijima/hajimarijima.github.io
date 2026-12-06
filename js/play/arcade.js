@@ -1053,7 +1053,7 @@ function medalGame(A) {
   function camGoal(k) { // [中心 x,y,z, 幅, 高さ, 向き x,y,z の y] → 9 個
     if (k === 1) { const Ht = Math.max(10, T.H || 0) * MED.h; return [T.cx || 0, FY + PH + Ht * 0.5, T.cz || PZ1 + TW.lz, Ht * 2.1, Ht * 2.6, 0, 0.38, 1, 0]; }
     if (k === 2) return L.mode === 'roulette' ? [0, 1.5, -1.06, 1.1, 0.62, 0, 0.45, 1, 0] : [0, 1.5, -0.55, 1.5, 1.05, 0, 0.42, 1, 0];
-    return [0, 1.42, -0.42, 1.95, 1.55, 0, 0.55, 1, 0];
+    return [0, 1.6, -0.45, 1.95, 2.1, 0, 0.55, 1, 0];
   }
   const CC = camGoal(0);
   function camSet() { if (camR) fitCam(camR, camA, [CC[0], CC[1], CC[2]], CC[3], CC[4], [CC[5], CC[6], CC[7]]); }
