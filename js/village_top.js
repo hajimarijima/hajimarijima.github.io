@@ -1,0 +1,123 @@
+// トップ（index.html の 3D の島「島のいま」）に、遊ぶの「村」（js/play/village.js の並び A）と同じ家並みを出す。
+//   村人の家 20 軒（名札つき）・石畳の広場・十字の通り・予定地・パン屋と麦畑・レモンティー屋とレモンの木・街灯・花壇・競技場・病院。
+//   形は village.js の buildVillage をそのまま使う（village.js は動画の単位で組んで root を 1/1.9 にしている。トップは動画の単位なので root を 1 倍にもどす）。
+//   村のまわりの飾りの木と岩（village.js が島の草地に置く物）は出さない。まわりはトップの木と岩（world.json）のまま。
+// 町の日数とは別：家並みは「村の形」として 0 日目から出す（config.village.top が false の時は出さない。?village=0 / 1 で切りかえて確かめられる）。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildVillage, VS } from './play/village.js';
+
+const K = 1 / VS;
+
+export function villageTopOn(config) {
+  const q = new URLSearchParams(location.search).get('village');
+  if (q === '0') return false;
+  if (q === '1') return true;
+  const c = (config && config.village) || {};
+  return c.top !== false;
+}
+
+// 村のまん中：拠点（world.square）。池（world.pond）が家にかからないよう、南へ少しずらす（池は西の通りの北の家のうしろの空き地に入る）
+export function villageCenter(world) {
+  const sq = world.square || { x: 0, z: 0 };
+  return { x: sq.x, z: sq.z + 6 };
+}
+
+// 動かない箱などを、材質ごとに 1 つの形にまとめる（家 20 軒は小さな箱が数千あり、そのままだとスマホで重い）。
+//   見えていない物・材質が面ごとにちがう物（札の字の面）・InstancedMesh はそのまま
+function mergeStatic(root) {
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4();
+  const groups = new Map(), done = [];
+  const shown = (o) => { for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false; return true; };
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !shown(o)) return;
+    const m = o.material, need = ['position', 'normal'].concat(m.map ? ['uv'] : [], m.vertexColors ? ['color'] : []);
+    let g = o.geometry; if (!need.every((k) => g.attributes[k])) return;
+    g = g.index ? g.toNonIndexed() : g.clone();
+    for (const k of Object.keys(g.attributes)) if (!need.includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
+    g.clearGroups();
+    g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
+    const key = m.uuid;
+    let G = groups.get(key); if (!G) groups.set(key, (G = { m, list: [], cast: false }));
+    G.list.push(g); G.cast = G.cast || o.castShadow; done.push(o);
+  });
+  for (const o of done) o.parent.remove(o);
+  for (const { m, list, cast } of groups.values()) {
+    const g = mergeGeometries(list, false);
+    for (const x of list) x.dispose();
+    if (!g) continue;
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; root.add(mesh);
+  }
+}
+
+// 長方形（真上から見た四角）を、すき間なくおおう円に分ける（トップの当たりは円）
+function rectCircles(s, out, extra) {
+  const w = s.x1 - s.x0, d = s.z1 - s.z0;
+  const r0 = Math.max(0.3, Math.min(2.5, Math.min(w, d) / 2));
+  const nx = Math.max(1, Math.ceil(w / (r0 * 1.4))), nz = Math.max(1, Math.ceil(d / (r0 * 1.4)));
+  const cw = w / nx, cd = d / nz, r = Math.hypot(cw, cd) / 2;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push({ x: s.x0 + (i + 0.5) * cw, z: s.z0 + (j + 0.5) * cd, r, village: s.kind, ...extra });
+}
+
+export function makeVillageTop({ config, villagers, world }) {
+  const C = villageCenter(world);
+  const V = buildVillage({ config, villagers });
+  const root = V.root;
+  V.scene.remove(root);
+  // 村の場面の島（草地・浜・海）と光は使わないので捨てる
+  V.scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } } });
+  // まわりの飾りの岩（自然な岩）と木（実のない木）は出さない。レモンの木（実あり）は残す
+  const ring = root.children.filter((o) => (o.isMesh && o.material && o.material.flatShading && o.material.vertexColors) || (o.userData.tree && !(o.userData.tree.apples && o.userData.tree.apples.visible)));
+  const ringAt = ring.map((o) => ({ x: o.position.x * K, z: o.position.z * K }));
+  for (const o of ring) root.remove(o);
+  // 道の板の高さ（村は 0.07〜0.16）は 1/4 にする：トップの村人・動物・たき火は地面（0）に立つので、足が道にうまらない。
+  //   道の上に立てた物（街灯・花壇・札）も同じだけ下げる（浮かない）
+  const FLAT = 0.25;
+  for (const o of root.children) {
+    if (o.isInstancedMesh && o.material && o.material.polygonOffset) o.scale.y = FLAT;
+    else if (o.position.y > 0.001 && o.position.y < 0.2) o.position.y *= FLAT;
+  }
+  root.scale.setScalar(1); root.position.set(C.x, 0, C.z);
+  root.updateMatrixWorld(true);
+  mergeStatic(root);
+  // 当たり（トップの座標）。飾りの木と岩の分は除く
+  const isRing = (s) => (s.kind === 'rock') || (s.kind === 'tree' && ringAt.some((p) => Math.abs((s.x0 + s.x1) / 2 - p.x) < 0.05 && Math.abs((s.z0 + s.z1) / 2 - p.z) < 0.05));
+  const rects = V.solids.filter((s) => !isRing(s)).map((s) => ({ kind: s.kind, x0: C.x + s.x0 * VS, x1: C.x + s.x1 * VS, z0: C.z + s.z0 * VS, z1: C.z + s.z1 * VS }));
+  const circles = [];
+  for (const s of rects) rectCircles(s, circles);
+  // 道・広場・競技場の床の上か（トップの座標）
+  const onFloor = (x, z) => V.floorAt((x - C.x) * K, (z - C.z) * K) > 0;
+  const inRect = (x, z, m) => rects.some((s) => x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m);
+  // その所に村の物（建物・柵・道・床）があるか。m はまわりにあける幅
+  const covered = (x, z, m = 0) => {
+    if (inRect(x, z, m) || onFloor(x, z)) return true;
+    if (m > 0) for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; if (onFloor(x + Math.cos(a) * m, z + Math.sin(a) * m)) return true; }
+    return false;
+  };
+  // 村の外わく（カメラの寄せ方に使う）
+  let R = 0;
+  for (const s of rects) for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z0], [s.x0, s.z1], [s.x1, s.z1]]) R = Math.max(R, Math.hypot(x - C.x, z - C.z));
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length };
+}
+
+// 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。
+//   木は葉の広さ＋通れるすき間（家と家・競技場のあいだに 1 本だけ残って、葉が屋根や観客席に重なって見えないように）、岩は形の大きさ＋少し
+export function clearForVillage(world, VT) {
+  const keepT = (t) => !VT.covered(t.x, t.z, 3.4 * (t.size || 1) + 4.5);
+  const keepR = (r) => !VT.covered(r.x, r.z, 4);
+  const nT = world.trees.length, nR = world.rocks.length;
+  world.trees = world.trees.filter(keepT); world.rocks = world.rocks.filter(keepR);
+  if (Array.isArray(world.bushes)) world.bushes = world.bushes.filter((b) => !VT.covered(b.x, b.z, 1.2));
+  return { trees: nT - world.trees.length, rocks: nR - world.rocks.length };
+}
+
+// 草花（見た目だけの小さな箱）のうち、村の建物・道の上の物を隠す
+export function hideDecoInVillage(decoInst, VT) {
+  const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3();
+  for (const inst of decoInst) {
+    let ch = false;
+    for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m4); v3.setFromMatrixPosition(m4); if (v3.y > -10 && VT.covered(v3.x, v3.z, 0.4)) { m4.makeTranslation(v3.x, -60, v3.z); inst.setMatrixAt(i, m4); ch = true; } }
+    if (ch) inst.instanceMatrix.needsUpdate = true;
+  }
+}

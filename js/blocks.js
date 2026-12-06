@@ -147,29 +147,54 @@ export function setCrack(mesh, stage) {
   c.visible = true; c.material = crackMat(Math.max(0, Math.min(STAGES - 1, stage)));
 }
 
-// ---------- 岩（最初に見せた動画の形）：灰色の箱 3 つを重ねた岩。鉱石のある岩は小さな色の粒が見える ----------
-// たたいている間は形を変えない。掘り切るとくだけて消える
+// ---------- 岩（遊ぶの村 js/play/village.js の makeNatRock と同じ作り）：正二十面体の頂点を出し入れした、角ばったごつごつの自然な岩 ----------
+// 形・大きさ・向きは岩の id から決まる（いつ開いても同じ形）。下は平らで地面に すわる（少しうめて、すき間を出さない）。
+// 鉱石のある岩は、面の 3 割ほどがその鉱石の色。たたいている間は形を変えない。掘り切るとくだけて消える
 const lamC = (c) => lam('c' + c, () => new THREE.MeshLambertMaterial({ color: c }));
-const RK = 1.4; // 最初の版より大きく（村人の背 3.8 に合わせる）
-const ROCK_PARTS = [
-  { s: [2.4, 1.6, 2.0], p: [0, 0.8, 0], c: 0 },
-  { s: [1.4, 1.1, 1.4], p: [0.9, 1.6, -0.2], c: 1 },
-  { s: [1.2, 0.8, 1.2], p: [-0.9, 0.4, 0.8], c: 2 },
-].map((P) => ({ ...P, s: P.s.map((v) => v * RK), p: P.p.map((v) => v * RK) }));
-const ROCK_COL = [0x9a9ea3, 0x8b8f95, 0xa7aaae];
-const ORE_HEX = { c: 0x2c2c2f, i: 0xd49d74, g: 0xf0cb36, d: 0x45dcd6 };
+const ROCK_BASE = 0x8d9298;
+const ORE_HEX = { c: 0x2c2c2f, i: 0xc0784a, g: 0xf0cb36, d: 0x45dcd6 };
 const rockOre = (r) => { const m = String(r.blocks || '').match(/[gdic]/g) || []; return ['d', 'g', 'i', 'c'].find((k) => m.includes(k)) || (r.kind === 1 ? 'g' : null); };
-const ORE_SPOTS = [[0.6, 1.2, 1.0], [1.15, 0.5, 1.02], [-0.3, 0.95, 1.02]].map((p) => p.map((v) => v * RK));
+// 岩の大きさ（村の岩の size。村人の背 3.8 に合わせる。当たりの円 2.1（world3d.js）に入る大きさ）
+const rockSize = (r) => 2.7 + (h32(r.id + ':size') % 60) / 100;
+const ROCK_GEO = new Map();
+// 岩 1 つの形（頂点の色つき・面ごとの法線。下の面の高さ 0）。同じ id は同じ形を使いまわす
+export function natRockGeo(r) {
+  const ore = rockOre(r), key = r.id + ':' + (ore || '');
+  const hit = ROCK_GEO.get(key); if (hit) return hit;
+  let sd = h32('rock:' + r.id) >>> 0; const rn = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+  const size = rockSize(r);
+  let geo = new THREE.IcosahedronGeometry(1, 1); if (geo.index) geo = geo.toNonIndexed();
+  const pos = geo.attributes.position, J = new Map();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    if (!J.has(k)) J.set(k, [0.74 + rn() * 0.42, (rn() - 0.5) * 0.12, (rn() - 0.5) * 0.12]);
+    const [f, ox, oz] = J.get(k);
+    pos.setXYZ(i, x * f + ox, Math.max(y * f, -0.5), z * f + oz); // 下は平ら（地面に すわる）
+  }
+  geo.computeBoundingBox(); const bb = geo.boundingBox;
+  const hx = size * (0.52 + rn() * 0.2), hgt = size * (0.92 + rn() * 0.26);
+  geo.translate(-(bb.max.x + bb.min.x) / 2, -bb.min.y, 0);
+  geo.scale(hx / ((bb.max.x - bb.min.x) / 2), hgt / (bb.max.y - bb.min.y), (size / 2) / bb.max.z);
+  geo.translate(0, -hgt * 0.08, 0);
+  const col = new Float32Array(pos.count * 3), c = new THREE.Color(), base = new THREE.Color(ROCK_BASE), oreC = ore ? new THREE.Color(ORE_HEX[ore]) : null;
+  for (let f = 0; f < pos.count; f += 3) {
+    const ny = (pos.getY(f) + pos.getY(f + 1) + pos.getY(f + 2)) / 3 / hgt;
+    c.copy(oreC && rn() < 0.3 ? oreC : base).multiplyScalar(0.78 + rn() * 0.3 + ny * 0.12);
+    for (let k = 0; k < 3; k++) c.toArray(col, (f + k) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+  ROCK_GEO.set(key, geo);
+  return geo;
+}
+const rockMat = () => lam('natrock', () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+const rockYaw = (r) => (h32(r.id) % 628) / 100;
 export const rockScale = (hp) => (hp <= 0 ? 0 : 1); // 削れて小さくなる段階はない
 export function makeRock(r) {
   const g = new THREE.Group();
-  const body = new THREE.Group(); g.add(body);
-  for (const P of ROCK_PARTS) cube(body, lamC(ROCK_COL[P.c]), ...P.s, ...P.p);
-  const ore = rockOre(r);
-  if (ore) ORE_SPOTS.forEach((p, i) => cube(body, lamC(ORE_HEX[ore]), 0.4 * RK * (i ? 0.7 : 1), 0.3 * RK * (i ? 0.7 : 1), 0.4 * RK * (i ? 0.7 : 1), ...p));
+  const body = new THREE.Mesh(natRockGeo(r), rockMat()); body.castShadow = body.receiveShadow = true; g.add(body);
   g.userData.rock = { body, max: r.max || 14 };
-  g.rotation.y = (h32(r.id) % 628) / 100;
-  g.position.set(r.x, 0, r.z);
+  g.rotation.y = rockYaw(r);
+  g.position.set(r.x, r.y || 0, r.z);
   setRock(g, r.hp);
   return g;
 }
@@ -298,24 +323,12 @@ export function makeForest(trees, { lite = false, shadow = true } = {}) {
   return g;
 }
 export function makeRockField(rocks, { shadow = true } = {}) {
-  const g = new THREE.Group(), lists = {};
-  const o = new THREE.Object3D(), q = new THREE.Object3D();
-  for (const r of rocks) {
-    if (!rockScale(r.hp)) continue;
-    q.position.set(r.x, r.y || 0, r.z); q.rotation.set(0, (h32(r.id) % 628) / 100, 0); q.updateMatrix();
-    const parts = ROCK_PARTS.map((P) => ({ c: ROCK_COL[P.c], s: P.s, p: P.p }));
-    const ore = rockOre(r);
-    if (ore) ORE_SPOTS.forEach((p, i) => { const k = i ? 0.7 : 1; parts.push({ c: ORE_HEX[ore], s: [0.4 * RK * k, 0.3 * RK * k, 0.4 * RK * k], p }); });
-    for (const P of parts) {
-      o.position.set(...P.p); o.scale.set(...P.s); o.updateMatrix();
-      (lists[P.c] = lists[P.c] || []).push(new THREE.Matrix4().multiplyMatrices(q.matrix, o.matrix));
-    }
-  }
-  for (const c in lists) {
-    const m = new THREE.InstancedMesh(UNIT, lamC(+c), lists[c].length);
-    lists[c].forEach((mx, i) => m.setMatrixAt(i, mx));
-    m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m);
-  }
+  const boxes = [];
+  for (const r of rocks) objectBoxes({ ...r, hp: r.hp ?? 1 }, false, boxes);
+  const g = new THREE.Group();
+  if (!boxes.length) return g;
+  const m = new THREE.Mesh(boxesToGeometry(boxes), vcMat());
+  m.castShadow = shadow; m.receiveShadow = true; g.add(m);
   return g;
 }
 
@@ -327,12 +340,24 @@ const BOX_FACES = [ // [法線, 4 つの角（-0.5〜0.5）, 明るさ]
   [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]], 1],
   [[0, 0, 1], [[-1, 1, 1], [-1, -1, 1], [1, -1, 1], [1, 1, 1]], 0.9], [[0, 0, -1], [[1, 1, -1], [1, -1, -1], [-1, -1, -1], [-1, 1, -1]], 0.9],
 ];
+// 箱のほかに、岩の形（b.geo：頂点の色つきの三角形）も同じ 1 つの形に足す
 function boxesToGeometry(boxes) {
-  const pos = new Float32Array(boxes.length * 5 * 6 * 3), nor = new Float32Array(pos.length), col = new Float32Array(pos.length);
+  const nv = boxes.reduce((s, b) => s + (b.geo ? b.geo.attributes.position.count : 30), 0);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(pos.length), col = new Float32Array(pos.length);
   const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
   let k = 0;
   for (const b of boxes) {
-    nm.getNormalMatrix(b.m); c.setHex(b.c);
+    nm.getNormalMatrix(b.m);
+    if (b.geo) {
+      const P = b.geo.attributes.position, N = b.geo.attributes.normal, C = b.geo.attributes.color;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(b.m); n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z; nor[k] = n.x; nor[k + 1] = n.y; nor[k + 2] = n.z;
+        col[k] = C.getX(i); col[k + 1] = C.getY(i); col[k + 2] = C.getZ(i); k += 3;
+      }
+      continue;
+    }
+    c.setHex(b.c);
     for (const [N, Q] of BOX_FACES) {
       n.set(...N).applyMatrix3(nm).normalize();
       for (const qi of [0, 1, 2, 0, 2, 3]) {
@@ -359,10 +384,7 @@ function objectBoxes(o, lite, out) {
   const y0 = o.y || 0;
   if (o.hp !== undefined) { // 岩
     if (!rockScale(o.hp)) return;
-    Q.makeRotationY((h32(o.id) % 628) / 100).setPosition(o.x, y0, o.z);
-    for (const P of ROCK_PARTS) push({ c: ROCK_COL[P.c], s: P.s, p: P.p }, Q);
-    const ore = rockOre(o);
-    if (ore) ORE_SPOTS.forEach((p, i) => { const k = i ? 0.7 : 1; push({ c: ORE_HEX[ore], s: [0.4 * RK * k, 0.3 * RK * k, 0.4 * RK * k], p }, Q); });
+    out.push({ m: new THREE.Matrix4().makeRotationY(rockYaw(o)).setPosition(o.x, y0, o.z), geo: natRockGeo(o) });
     return;
   }
   const s = o.size || 1, k = o.kind || 0;

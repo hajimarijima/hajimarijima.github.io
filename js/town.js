@@ -43,6 +43,7 @@ import { makeTerrain, BLOCK, CHUNK } from './terrain_gen.js';
 import { foeIsland, foeArea, foeObstacles, makeFoeFits, spawnFoes, foeGoal, foesTouch, foeKinds, MOB_KINDS } from './foemove.js'; // 3 つ目の島の夜の魔物
 import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfoes.js';
 import { makeTerrainView } from './terrain.js';
+import { villageTopOn, makeVillageTop, clearForVillage, hideDecoInVillage } from './village_top.js'; // 遊ぶの「村」と同じ家並み（js/play/village.js の並び A）
 import { SpatialHash, TILE } from './tilemap.js';
 import { BED, bedParts, sleeperOnBed, bedInHouse } from './beds.js';
 import { loadHomeDecor, homeDecorSolids, addHomeDecor } from './decor3d.js'; // 家の前の郵便受けと、家の外の飾り（js/decor.js）
@@ -127,6 +128,9 @@ async function main() {
     const inG = (o) => { const dx = o.x - GD.x, dz = o.z - GD.z, lx = dx * gc - dz * gs, lz = dx * gs + dz * gc; return lx > -6.9 && lx < 10.4 && Math.abs(lz) < 5.5; };
     world.trees = world.trees.filter((t) => !inG(t)); world.rocks = world.rocks.filter((r) => !inG(r));
   }
+  // 遊ぶの「村」と同じ家並み（js/village_top.js）：拠点のまわりに 0 日目から出す。家・道・広場にかかる木と岩は描かない（world.json は変えない）
+  const VT = villageTopOn(config) && world.square ? makeVillageTop({ config, villagers: D.villagers, world }) : null;
+  if (VT) VT.cleared = clearForVillage(world, VT);
   // 村のまん中（拠点）。拠点を投票で決めた町は、決まった場所（world.square）。道・柵・向きはここを中心にする
   const CTR = world.square ? { x: world.square.x, z: world.square.z } : { x: 0, z: -1 };
   setTownCenter(CTR, ISLANDS ? (x, z) => onLand(world, x, z, 1.2) : null);
@@ -194,7 +198,7 @@ async function main() {
     // 大きな島：建物がまだない間（島だけの時）は島ぜんぶ、建物ができたら村（拠点と建物のまわり）が 1 画面に入る所から
     const B0 = BIG_R ? world.buildings.filter((b) => onLand(world, b.x, b.z) && (islandAt(world, b.x, b.z, -3) || {}).id === MAIN) : [];
     const sq = world.square || { x: m.x, z: m.z };
-    const vr = B0.length ? Math.max(48, ...B0.map((b) => Math.hypot(b.x - sq.x, b.z - sq.z) + 14)) : 0;
+    const vr = Math.max(B0.length ? Math.max(48, ...B0.map((b) => Math.hypot(b.x - sq.x, b.z - sq.z) + 14)) : 0, VT ? Math.hypot(VT.center.x - sq.x, VT.center.z - sq.z) + VT.radius * 0.8 : 0); // 家並みがあれば、家並みが入る所から
     const tgt = vr ? new THREE.Vector3(sq.x, 0, sq.z + 2) : new THREE.Vector3(m.x, 0, m.z + 2), dir = new THREE.Vector3(0, 46, 52).normalize();
     const C0 = vr ? sq : m;
     const pts = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2, r = vr || radiusAt(m, a) + 1.5; return new THREE.Vector3(C0.x + Math.cos(a) * r, 0, C0.z + Math.sin(a) * r); });
@@ -360,6 +364,10 @@ async function main() {
     scene.add(tufts); decoInst.push(tufts);
   }
   window.TOWN.decoInst = decoInst; // 野菜畑（js/garden_town.js）が柵の中の草花を隠す
+  if (VT) { // 家並み：建物・道・広場の上の草花は隠す（道を突きぬけない）
+    scene.add(VT.root); hideDecoInVillage(decoInst, VT);
+    window.TOWN.village = VT;
+  }
   // 道（広場があれば石畳、なければ土）
   const hasPlaza = world.buildings.some((b) => b.type === 'plaza');
   // 町割り（config.townPlan）の広場：石畳の丸（地面より少し上。ふちは濃い石）。住む区の家からの道は広場へ
@@ -436,6 +444,13 @@ async function main() {
   let pondObj = null;
   if (world.pond) { pondObj = makePond(world.pond); scene.add(pondObj); }
   const animals = (world.animals || []).filter((a) => (ISLANDS ? !!islandAt(world, a.x, a.z) : Math.hypot(a.x, a.z) < 70)).map((a) => { const o = makeAnimal(a.kind); scene.add(o); return { a, o }; });
+  // 家並みの家・道にいる野の動物は、近くの空いた草地から歩き始める（見るだけ。data は変えない）
+  if (VT) for (const A of animals) {
+    if (A.a.pen || !VT.covered(A.a.x, A.a.z, 2.5)) continue;
+    let p = null;
+    for (let r = 2; r <= 60 && !p; r += 2) for (let k = 0; k < 16; k++) { const ang = (k / 16) * Math.PI * 2, x = A.a.x + Math.cos(ang) * r, z = A.a.z + Math.sin(ang) * r; if (!VT.covered(x, z, 2.5) && (!ISLANDS || onLand(world, x, z, 2))) { p = { x, z }; break; } }
+    if (p) A.a = { ...A.a, x: p.x, z: p.z };
+  }
   // 柵の中の動物は、柵ごとに重ならない置き場（animalmove.js の penSlot）から歩き始める（見るだけ。data は変えない）
   const penOf = (a) => a.pen && world.buildings.find((b) => b.id === a.pen && b.type === 'pen');
   {
@@ -761,7 +776,7 @@ async function main() {
     nightTorches.length = 0;
   }
   // 整地する前の村のまん中（草と小石）
-  const debrisObj = !world.square || !world.square.leveled ? makeDebris(world.debris || []) : null;
+  const debrisObj = !VT && (!world.square || !world.square.leveled) ? makeDebris(world.debris || []) : null; // 家並みがある時は、広場の石畳（ならした所）なので出さない
   if (debrisObj) scene.add(debrisObj);
   // チェスト（集めた物が入る）。config.chest.show が true の時だけ出す（js/chestshow.js。既定は出さない：模型・名札・押せる所を置かず、押しても開かない）
   let chestObj = null, chestHit = null;
@@ -863,7 +878,8 @@ async function main() {
   const tentBlocked = (x, z) => (ISLANDS && !onLand(world, x, z, 1)) || tObst.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.2)
     || (world.pond && Math.hypot(x - world.pond.x, z - world.pond.z) < world.pond.r + 1)
     || (world.chest && world.chest.day && Math.hypot(x - world.chest.x, z - world.chest.z) < 1.3)
-    || Math.hypot(x - camp.x, z - camp.z) < 2.3 || (planSite && Math.hypot(x - planSite.x, z - planSite.z) < 4.5);
+    || Math.hypot(x - camp.x, z - camp.z) < 2.3 || (planSite && Math.hypot(x - planSite.x, z - planSite.z) < 4.5)
+    || (VT && VT.covered(x, z, 1)); // 家並みの家・道・広場には張らない
   const tents = tentP.tents ? tentSites(sqC, tentP.tents, tentP.perTent, tentBlocked) : [];
   const tentOf = {}; // 村人 → { t: テント, i: 何番目の寝床 }
   for (const [k, s] of Object.entries(tentP.slot)) if (tents[s.tent]) tentOf[k] = { t: tents[s.tent], i: s.i };
@@ -1027,7 +1043,7 @@ async function main() {
     const at = (z) => ({ x: b.x + lx * cs + z * sn, z: b.z - lx * sn + z * cs });
     return { ...at(lz + 0.2), stand: at(lz + 1.5) };
   };
-  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : [], soonSolids);
+  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : [], soonSolids, VT ? VT.circles : []); // 家並みの家・店・柵・街灯なども通りぬけない
   for (const t of world.trees) if (t.state === 'tree' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.95 * (t.size || 1), tree: t });
   for (const t of world.trees) if (t.state === 'stump' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.75 * (t.size || 1) }); // 切り株にも乗らない
   for (const t of tents) { // テントの奥の壁・両はしの壁・前の壁（入口のところはあける。中は歩ける）
