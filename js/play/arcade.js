@@ -557,12 +557,12 @@ function medalGame(A) {
   rb(pusher, -PW, PW, FY + 0.02, FY + 0.05, -0.006, 0.004, mat(0xffe45a, { e: 0.6 }), 0.004);
   for (let i = -3; i <= 3; i++) rb(pusher, i * 0.24 - 0.05, i * 0.24 + 0.05, FY + 0.065, FY + 0.095, -0.004, 0.003, mat(i % 2 ? 0x7ae8ff : 0xff8ad0, { e: 0.8 }), 0.003); // 前の面のランプ
   // タワーの口（押し台の上のまん中。ここからメダルが 1 枚ずつ押し上がる）
-  { const hole = new THREE.Mesh(new THREE.CircleGeometry(MED.r + 0.026, 40), mat(0x2a1a20, { r: 0.8 })); hole.rotation.x = -Math.PI / 2; hole.position.set(0, FY + PH + 0.0012, -0.13); pusher.add(hole);
-    const rg = new THREE.Mesh(new THREE.RingGeometry(MED.r + 0.026, MED.r + 0.04, 40), mat(0xffd23a, { e: 0.5, r: 0.3 })); rg.rotation.x = -Math.PI / 2; rg.position.set(0, FY + PH + 0.0014, -0.13); pusher.add(rg); }
+  { const hole = new THREE.Mesh(new THREE.CircleGeometry(0.235, 48), mat(0x2a1a20, { r: 0.8 })); hole.rotation.x = -Math.PI / 2; hole.position.set(0, FY + PH + 0.0012, -0.23); pusher.add(hole);
+    const rg = new THREE.Mesh(new THREE.RingGeometry(0.235, 0.25, 48), mat(0xffd23a, { e: 0.5, r: 0.3 })); rg.rotation.x = -Math.PI / 2; rg.position.set(0, FY + PH + 0.0014, -0.23); pusher.add(rg); }
   rb(G, -W, W, FY + PH + 0.004, STY - 0.04, -0.95, WB, BODY2, 0.01);
   // メダル（ふちが立った金色の円盤。InstancedMesh）
   const prof = [[0, -MED.h / 2], [MED.r * 0.98, -MED.h / 2], [MED.r, -MED.h * 0.3], [MED.r, MED.h * 0.3], [MED.r * 0.98, MED.h / 2], [MED.r * 0.82, MED.h / 2], [MED.r * 0.78, MED.h * 0.3], [0, MED.h * 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
-  const MAX = 260, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
+  const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
   inst.castShadow = true; inst.receiveShadow = true; inst.frustumCulled = false; G.add(inst);
   const ms = [], R2 = MED.r * 2;
   const P = { z: PZ0, x: 0, t: 0, v: 0, ph: 0, sw: 0 };
@@ -579,32 +579,35 @@ function medalGame(A) {
   function physics(dt) {
     const pz0 = P.z, px0 = P.x; P.t += dt;
     // タワーの間は、押し台をいちばん前（ph = π）で止める
-    const hold = T.st && T.st !== 'fall', r = ((P.ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const hold = T.st === 'wait' || T.st === 'grow' || T.st === 'stand', r = ((P.ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     if (!hold) { P.ph += dt * 1.6; P.sw += dt * 0.75; } else if (Math.abs(r - Math.PI) > 1e-9) { const nr = r + dt * 1.6; P.ph += r < Math.PI && nr >= Math.PI ? Math.PI - r : dt * 1.6; }
     P.z = PZ0 + (PZ1 - PZ0) * (0.5 - 0.5 * Math.cos(P.ph)); P.x = SWAY * Math.sin(P.sw); const dz = P.z - pz0, dx = P.x - px0;
     pusher.position.set(P.x, 0, P.z);
     for (const m of ms) {
       if (m.st !== 'on') continue;
       // 押し台の上にいるメダルは、押し台といっしょに前後・左右へ動く（うしろと左右の壁でこそげて、左右へ流れる）
-      if (m.y >= FY + PH - 0.001 && m.z < P.z && m.y < FY + PH + MED.h * 0.5) { m.z += dz; m.x += dx; }
+      if (m.y >= FY + PH - 0.001 && m.z < P.z && (m.y < FY + PH + MED.h * 0.5 || m.tw)) { m.z += dz; m.x += dx; } // 立っている塔は、まるごと押し台に乗って動く
       m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x += m.vx * dt; m.z += m.vz * dt; m.vx *= 0.9; m.vz *= 0.9;
     }
     ballPre(dt, dz, dx);
+    ms.sort((a, b) => a.y - b.y); // 下のメダルから支えを決める（高く積んだ塔も 1 コマで支えが上まで伝わる）
     for (let it = 0; it < 4; it++) {
       for (const m of ms) {
         if (m.st !== 'on') continue;
         // 壁・うしろの壁（押し台の上）・押し台の前の面
         m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x));
-        if (m.y < STY - 0.05 && m.z < WB + MED.r) m.z = WB + MED.r;
+        if (m.y < STY - 0.05 && m.z < WB + MED.r) { m.z = WB + MED.r; if (m.tw) { m.tw = false; m.vz += 0.25 + (m.y - FY - PH) * 1.5; } } // 塔がうしろの壁にこすられると、当たった所から前へ倒れる
         if (m.y < FY + PH - 0.02 && m.z - MED.r < P.z + 0.005) { m.z = P.z + 0.005 + MED.r; m.vz = Math.max(m.vz, dz / Math.max(dt, 1e-4)); m.vx += (dx / Math.max(dt, 1e-4) - m.vx) * 0.5; } // 前の面にふれたメダルは、ゆれにつられて横へも流れる
         tPush(m, MED.r);
         // 支え
         let sup = baseAt(m.x, m.z);
+        if (T.top && !m.tw && m.y > T.top - 0.06 && Math.hypot(m.x - twX(), m.z - twZ()) < TW.R) sup = T.top; // 塔の中の空いた所には落ちず、塔のてっぺんに当たる
         // 前のふち：まん中がふちを越えたら、ふちの上をすべって前へ出てから落ちる（ふちの角にめりこまない）
         if (m.z > FE && m.y < FY + 0.02) { if (m.z - MED.r < FE + 0.003) { m.vz = Math.max(m.vz, 0.9); } else sup = -9; }
         if (m.z > FE + 0.14 - MED.r - 0.004) { m.z = FE + 0.14 - MED.r - 0.004; m.vz = 0; } // 筒の前の板より前へは出ない
         for (const o of ms) { if (o === m || o.st !== 'on' || o.y >= m.y - 0.002) continue; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < MED.r * 1.55) sup = Math.max(sup, o.y + MED.h); }
-        if (m.y <= sup) { m.y = sup; m.vy = 0; }
+        if (m.y <= sup) { if (m.vy < -0.6 && it === 0) tHit(m); m.y = sup; m.vy = 0; }
+        else if (m.tw && m.y > sup + 0.004) { const ox = m.x - twX(), oz = m.z - twZ(), od = Math.hypot(ox, oz) || 1; m.vx += (ox / od) * 0.08; m.vz += (oz / od) * 0.08; } // 支えがなくなった塔のメダルは、外へ倒れながら落ちる
       }
       // 同じ高さで重なったメダルは横へ押し合う。深く重なって動けない時は、片方が上に乗る
       for (let i = 0; i < ms.length; i++) {
@@ -640,10 +643,6 @@ function medalGame(A) {
         else if (!m.off) { m.vy = 0; m.z += 0.5 * dt; if (m.z > -0.7 + MED.r * 0.2) { m.off = true; const dx = m.x - pocket.position.x; m.inPk = Math.abs(dx) < PKR - MED.r + 0.02; if (!m.inPk) { const clear = PKR + 0.012 + MED.r + 0.004; if (Math.abs(dx) < clear) m.x = pocket.position.x + Math.sign(dx || 1) * clear; } } }
         else if (m.inPk) { m.x = pocket.position.x; m.z += (PKZ - m.z) * Math.min(1, dt * 10); m.vy -= 9.8 * dt; m.y += m.vy * dt; if (m.y < PKY - 0.08) { m.st = 'gone'; chance(); } }
         else { m.st = 'on'; m.vz = 0.3; }
-      } else if (m.st === 'fly') { // 崩れたタワーのメダル：とんで落ち、場の高さまで来たら本物のメダルに
-        m.t += dt; m.vy -= 9.8 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.yaw += dt * 3;
-        m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x)); if (m.z > FE - 0.06) { m.z = FE - 0.06; m.vz = 0; }
-        if (m.y < FY + PH + 0.1 && m.vy < 0) { m.st = 'on'; m.vx *= 0.4; m.vz *= 0.4; }
       }
     }
     ballPost(dt);
@@ -657,36 +656,30 @@ function medalGame(A) {
   }
   const S = { slotX: 0, input: 0, gain: 0, fever: 0, cool: 0, popN: 0, popT: 0, nextBall: 6 + Math.floor(Math.random() * 6), lastBall: null };
   function chance() {
-    S.fever = 1.2; tower(14); A.say('チャンス！ メダル 14 枚のタワー');
+    S.fever = 1.2; tower(10); A.say('チャンス！ メダル 80 枚のタワー');
   }
   // ---------- メダルのタワー ----------
-  //   当たりの時、押し台のまん中の口から、メダルが下から 1 枚ずつ押し上げられて積み重なる（1 枚ごとに少し回ってずれる、ねじれた柱）。
-  //   新しいメダルが下から入るたびにタワー全体がせり上がる。伸びきったら崩れて、場へ流れ落ちて本物のメダルになる。
-  //   タワーが立つ間、押し台はいちばん前で止まる（上の段やチャンスの穴に当たらない所）
-  const TW = { lz: -0.13, rho: 0.022, step: 0.35 };
-  const T = { st: null, list: [], need: 0, rate: 10, s: 0, serial: 0, t: 0, q: 0, qGold: false, gold: false };
-  const TRAD = MED.r + TW.rho + 0.004; // タワーの太さ（半径）
+  //   当たりの時、押し台のまん中の口から、メダル 8 枚の輪が 1 段ずつ下から押し上げられて積み上がる（段ごとに少し右へ回す、らせんの塔）。
+  //   積み上がったら、塔のメダルは本物のメダルになって立ったまま残る。上から降ってきたメダルが当たると、当たった所から欠けて少しずつ崩れる。
+  //   しばらく残ったら押し台が動き出し、うしろの壁にこすられて倒れる。塔が立つ間、チャンスの穴は横へよける
+  const TW = { lz: -0.23, R: 0.155, n: 8, step: 0.12 };
+  const T = { st: null, list: [], need: 0, rate: 4, s: 0, serial: 0, t: 0, q: 0, qGold: false, gold: false, stand: 5 };
+  const TRAD = TW.R + MED.r + 0.004; // 塔の太さ（半径）
   const twX = () => P.x, twZ = () => P.z + TW.lz;
-  function tower(n, gold = false) {
-    if (T.st === 'wait' || T.st === 'grow') { T.need += n; if (gold) { T.gold = true; T.rate = 18; } return; }
-    if (T.st) { T.q += n; T.qGold = T.qGold || gold; return; }
-    Object.assign(T, { st: 'wait', list: [], need: n, rate: gold ? 18 : 12, s: 0, t: 0, gold });
+  function tower(layers, gold = false) {
+    if (T.st === 'wait' || T.st === 'grow') { T.need += layers; if (gold) T.gold = true; return; }
+    if (T.st) { T.q += layers; T.qGold = T.qGold || gold; return; }
+    Object.assign(T, { st: 'wait', list: [], need: layers, rate: gold ? 5 : 4, s: 0, t: 0, gold, stand: gold ? 6 : 5 });
   }
-  function tSpawn() {
-    const m = add(twX(), FY + PH - MED.h, twZ(), 'tower'); if (!m) { T.need = 0; return false; }
-    m.yaw = T.serial-- * TW.step; T.list.unshift(m); T.need--; return true;
+  function tSpawn() { // 下に新しい段（8 枚の輪）を入れる
+    if (ms.length + TW.n > MAX) { T.need = 0; return false; }
+    const a0 = T.serial-- * TW.step, row = [];
+    for (let k = 0; k < TW.n; k++) { const m = add(twX(), FY + PH - MED.h, twZ(), 'tower'); m.ta = a0 + (k / TW.n) * Math.PI * 2; m.yaw = m.ta; row.push(m); }
+    T.list.unshift(row); T.need--; return true;
   }
   function tPlace() {
     const cx = twX(), cz = twZ();
-    T.list.forEach((m, i) => { m.y = FY + PH + (i - (1 - T.s)) * MED.h; m.x = cx + TW.rho * Math.cos(m.yaw); m.z = cz + TW.rho * Math.sin(m.yaw); });
-  }
-  function tCollapse() { // てっぺんほど遠くへ。前と左右へ流れ落ちる
-    T.st = 'fall'; T.t = 0; const n = T.list.length, base = Math.random() * 0.6 - 0.3;
-    T.list.forEach((m, i) => {
-      const k = i / Math.max(1, n - 1), a = Math.PI / 2 + base + (Math.random() - 0.5) * 1.9, sp = 0.2 + 1.25 * k + Math.random() * 0.25;
-      Object.assign(m, { st: 'fly', vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 0.15 * Math.random(), t: 0 });
-    });
-    T.list = [];
+    T.list.forEach((row, i) => { const y = FY + PH + (i - (1 - T.s)) * MED.h; for (const m of row) { m.y = y; m.x = cx + TW.R * Math.cos(m.ta); m.z = cz + TW.R * Math.sin(m.ta); } });
   }
   function towerStep(dt) {
     if (!T.st) { if (T.q) { const n = T.q, g = T.qGold; T.q = 0; T.qGold = false; tower(n, g); } return; }
@@ -694,22 +687,36 @@ function medalGame(A) {
     if (T.st === 'wait') { if (Math.abs(P.z - PZ1) < 1e-4) { T.st = 'grow'; T.t = 0; T.s = 1; A.say(T.gold ? 'メダルのタワーが高く伸びる！' : 'メダルのタワー！'); } }
     if (T.st === 'grow') {
       T.s += T.rate * dt;
-      while (T.s >= 1) { if (T.need > 0 && tSpawn()) T.s -= 1; else { T.s = 1; T.st = 'hold'; T.t = 0; break; } }
-    } else if (T.st === 'hold') { if (T.t > (T.gold ? 0.9 : 0.6)) tCollapse(); }
-    else if (T.st === 'fall') { if (T.t > 0.3 && !ms.some((m) => m.st === 'fly')) T.st = null; }
+      while (T.s >= 1) { if (T.need > 0 && tSpawn()) T.s -= 1; else { T.s = 1; tPlace(); for (const row of T.list) for (const m of row) { m.st = 'on'; m.tw = true; m.vx = m.vy = m.vz = 0; } T.list = []; T.st = 'stand'; T.t = 0; break; } }
+    } else if (T.st === 'stand') { if (T.t > T.stand) { T.st = 'push'; T.t = 0; } } // 長く残ったら押し台が動き出す
+    else if (T.st === 'push') {
+      // 壁にこすられたあとは、残った塔が上から順にぐらついて外へ倒れる（下の 2 段は場のメダルとして残る）
+      if (T.t > 1.4) { let n = Math.ceil(dt * 45); const tw = ms.filter((m) => m.tw && m.st === 'on' && m.y > FY + PH + MED.h * 1.5).sort((a, b) => b.y - a.y);
+        for (const m of tw) { if (n-- <= 0) break; const ox = m.x - twX(), oz = m.z - twZ(), od = Math.hypot(ox, oz) || 1; m.tw = false; m.vx += (ox / od) * (0.5 + Math.random() * 0.4); m.vz += (oz / od) * (0.5 + Math.random() * 0.4) + 0.15; } }
+      if (T.t > 6) { for (const m of ms) m.tw = false; T.st = null; } }
+    T.top = 0; if (T.st === 'stand') for (const m of ms) if (m.tw && m.st === 'on') T.top = Math.max(T.top, m.y + MED.h);
     if (T.list.length) tPlace();
   }
-  // タワーをよける：まわりのメダル・ボールを外へ押し出す
+  // 塔が伸びる間：まわりのメダル・ボールを外へ押し出す
   function tPush(o, r) {
     if (!T.list.length) return; const top = FY + PH + T.list.length * MED.h;
     if (o.y > top || o.y < FY + PH - 0.03) return;
     const dx = o.x - twX(), dz = o.z - twZ(), d = Math.hypot(dx, dz), lim = TRAD + r; if (d >= lim) return;
     const ux = d > 1e-6 ? dx / d : 0, uz = d > 1e-6 ? dz / d : 1; o.x = twX() + ux * lim; o.z = twZ() + uz * lim;
   }
+  // 降ってきたメダルが塔に当たる：当たった所のまわりの塔のメダルを外へはじく（下の支えがずれると、上の段が欠けて落ちる）
+  function tHit(m) {
+    const k = Math.min(2, -m.vy) * (m.tw ? 0.3 : 1); // 塔から欠けて落ちたメダルは弱く当たる（いっぺんに崩れない）
+    for (const o of ms) {
+      if (!o.tw || o.st !== 'on' || o === m || Math.abs(o.y - m.y) > 0.045) continue;
+      const dx = o.x - m.x, dz = o.z - m.z, d = Math.hypot(dx, dz); if (d > 0.15 || d < 1e-6) continue;
+      const f = (0.35 + Math.random() * 0.35) * k * (1 - d / 0.15); o.vx += (dx / d) * f; o.vz += (dz / d) * f;
+    }
+  }
   // ---------- ボール ----------
   //   入れたメダルの数がたまると、上の箱から管を通ってボールが場へ落ちる。メダルといっしょに押され、前から落ちたら当たり
-  //   赤 8・青 14・緑 24 枚。金（光る・まれ）はジャックポット 70 枚。当たりの枚数は、メダルのタワーになってから場へ流れる
-  const BALLS = { red: { c: 0xe8283c, band: '#ffe0e4', n: 8, name: '赤', w: 45 }, blue: { c: 0x2f7bff, band: '#e0ecff', n: 14, name: '青', w: 30 }, green: { c: 0x2fc25a, band: '#e4ffe8', n: 24, name: '緑', w: 18 }, gold: { c: 0xffc83a, band: '#fff8d0', n: 70, name: '金', w: 7 } };
+  //   メダル 8 枚の輪で、赤 10 段・青 12 段・緑 14 段のタワー。金（光る・まれ）はジャックポットで 18 段
+  const BALLS = { red: { c: 0xe8283c, band: '#ffe0e4', n: 10, name: '赤', w: 45 }, blue: { c: 0x2f7bff, band: '#e0ecff', n: 12, name: '青', w: 30 }, green: { c: 0x2fc25a, band: '#e4ffe8', n: 14, name: '緑', w: 18 }, gold: { c: 0xffc83a, band: '#fff8d0', n: 18, name: '金', w: 7 } };
   const ballMat = {};
   for (const [k, B] of Object.entries(BALLS)) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const g = cv.getContext('2d');
@@ -737,7 +744,7 @@ function medalGame(A) {
     for (const m of ms) if (m.st === 'on') { m.ox = m.x; m.oz = m.z; } // このコマの前の位置（上に乗ったボールを運ぶため）
     for (const b of balls) {
       b.on = null;
-      if (b.st === 'pipe') { b.t += dt; if (T.st && b.t > 0.7) b.t = 0.7; // タワーの間は管の中で待つ
+      if (b.st === 'pipe') { b.t += dt; if ((T.st === 'wait' || T.st === 'grow') && b.t > 0.7) b.t = 0.7; // タワーの間は管の中で待つ
         const u = Math.min(1, b.t / 0.9); PIPE.getPoint(u * u, _p); b.x = _p.x; b.y = _p.y; b.z = _p.z; if (u >= 1) { b.st = 'on'; b.vy = -0.6; b.vz = 0.1; } continue; }
       if (b.st !== 'on') continue;
       if (b.y - BALLR >= FY + PH - 0.003 && b.z < P.z && b.y - BALLR < FY + PH + 0.01) { b.z += dz; b.x += dx; } // 押し台の上なら、いっしょに動く
@@ -796,9 +803,9 @@ function medalGame(A) {
   }
   function award(b) {
     const B = BALLS[b.col]; tower(B.n, b.col === 'gold'); S.lastBall = b.col;
-    if (b.col === 'gold') { S.fever = 5; A.say(`ジャックポット！ メダル ${B.n} 枚のタワー！`); }
-    else { S.fever = Math.max(S.fever, 1.5); A.say(`${B.name}のボール！ メダル ${B.n} 枚のタワー`); }
-    A.pop(b.col === 'gold' ? 'JACKPOT!' : `${B.name} +${B.n}`, new THREE.Vector3(b.x, 0.7, 0.8), b.col === 'gold' ? '#ffd23a' : '#' + B.c.toString(16).padStart(6, '0'));
+    if (b.col === 'gold') { S.fever = 5; A.say(`ジャックポット！ ${B.n} 段のメダルのタワー！`); }
+    else { S.fever = Math.max(S.fever, 1.5); A.say(`${B.name}のボール！ ${B.n} 段のメダルのタワー`); }
+    A.pop(b.col === 'gold' ? 'JACKPOT!' : `${B.name} +${B.n * 8}`, new THREE.Vector3(b.x, 0.7, 0.8), b.col === 'gold' ? '#ffd23a' : '#' + B.c.toString(16).padStart(6, '0'));
   }
   const _r = new THREE.Vector3(), _bq = new THREE.Quaternion();
   function ballDraw(t) {
@@ -828,7 +835,7 @@ function medalGame(A) {
     // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
     S.popT -= dt; if (S.popN && S.popT <= 0) { A.pop(`+${S.popN}`, new THREE.Vector3(0, 0.66, 0.8), '#ffe45a'); S.popN = 0; S.popT = 0.6; }
     S.slotX = THREE.MathUtils.clamp(S.slotX + S.input * 0.9 * dt, -(W - 0.12), W - 0.12); slot.position.x = S.slotX;
-    pocket.position.x = Math.sin(P.t * 0.9) * 0.62;
+    { const tx = T.st ? (pocket.position.x < 0 ? -0.5 : 0.5) : Math.sin(P.t * 0.9) * 0.62; pocket.position.x += (tx - pocket.position.x) * Math.min(1, dt * 3); } // 塔が立つ間は横へよける
     if (S.fever > 0) { S.fever -= dt; pocket.userData.lamp.visible = Math.sin(P.t * 30) > 0; } else pocket.userData.lamp.visible = true;
     towerStep(dt);
     acc += dt; while (acc >= 1 / 60) { physics(1 / 60); acc -= 1 / 60; }
