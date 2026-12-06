@@ -49,7 +49,8 @@ export function mountVillage(stage, { config, villager, villagers }) {
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const p = ray.ray.intersectPlane(ground, new THREE.Vector3()); if (p) walk(p.x, p.z);
+    const m = V.tap && V.tap(ray.ray); if (m) { say(m); return; } // 競技場のラインの看板は押すと切りかえ
+    const p =ray.ray.intersectPlane(ground, new THREE.Vector3()); if (p) walk(p.x, p.z);
   });
   function resize() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
