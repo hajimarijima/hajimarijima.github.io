@@ -437,5 +437,23 @@
   "display": "tsakana98",
   "via": "dm",
   "joinedAt": "16:03"
+ },
+ {
+  "key": "4e426d9f8d",
+  "igId": "36141ea224915fbf",
+  "name": "yohak_note",
+  "userHash": "e681dd99fa3b7d6f",
+  "skin": 2,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "10-06",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "yohak_note",
+  "via": "dm",
+  "joinedAt": "16:05"
  }
 ]
