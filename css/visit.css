@@ -60,8 +60,9 @@ html.vroom-open, html.vroom-open body { overflow: hidden; }
 @media (min-width: 900px) { .vr-sheet { align-items: center; } .vr-card { border-radius: 18px; } }
 
 /* 小屋の中を見る（js/hutrooms.js）：4 部屋の名前は 1 行で、部屋の上に出す */
-.hutrooms .hr-top { position: relative; padding-right: 56px; }
-.hutrooms .hr-close { position: absolute; right: 10px; top: calc(8px + env(safe-area-inset-top, 0px)); background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
+.hutrooms .hr-top, .homein .hr-top { position: relative; padding-right: 56px; }
+.homein .hr-top b, .homein .hr-top span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 1 人の家の中（js/homeinside.js）：文字は 1 行 */
+.hutrooms .hr-close, .homein .hr-close { position: absolute; right: 10px; top: calc(8px + env(safe-area-inset-top, 0px)); background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 999px; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
 .hr-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .hr-name { position: absolute; left: 0; top: 0; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; padding: 4px 12px; border-radius: 999px; background: rgba(255,253,244,.94); color: #5a3416; font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
 .hr-name.empty { background: rgba(40,40,40,.6); color: #fff; font-weight: 500; }

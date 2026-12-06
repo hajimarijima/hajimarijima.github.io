@@ -2820,7 +2820,7 @@ async function main() {
       // 小屋の模型（人には当たらなかった時だけ）
       { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent; if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
-      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => m.openVillageHouse(vh.v)); return; } }
+      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => m.openVillageHouse(vh.v, config)); return; } }
       const ph = ray.intersectObjects(projPicks, true)[0];
       let o = ph && ph.object; while (o && !o.userData.project) o = o.parent;
       if (o) openProject(o.userData.project); else { closeCard(); closeChestPop(); }

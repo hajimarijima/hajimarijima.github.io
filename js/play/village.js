@@ -623,11 +623,12 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20) {
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
 const PATH_H = { door: 0.07, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
 
-// 家を押した時：家の中（js/hutrooms.js の小屋の中。住んでいる人がベッドのそばに立つ）。v は住む人（いなければ空き家）
-export async function openVillageHouse(v) {
-  const { openHutRooms } = await import('../hutrooms.js');
-  const name = v ? `${v.display || v.name || '村人'}の家` : '空き家';
-  return openHutRooms({ name, residents: v ? [v] : [] });
+// 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つで、広さは家の外と同じ）。v は住む人（いなければ空き家）
+export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
+export async function openVillageHouse(v, config) {
+  const { openHomeInside } = await import('../homeinside.js');
+  const B = (config && config.buildings) || {};
+  return openHomeInside({ v, look: (B.hut && B.hut.look) || HUT_LOOK });
 }
 
 export function buildVillage({ config, villagers }) {
@@ -646,7 +647,7 @@ export function buildVillage({ config, villagers }) {
   const root = new THREE.Group(); root.scale.setScalar(K); scene.add(root);
   const cfg = config || {};
   const B = cfg.buildings || {};
-  const hutCfg = B.hut ? cfg : { ...cfg, buildings: { ...B, hut: { name: '小屋', look: { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' } } } };
+  const hutCfg = B.hut ? cfg : { ...cfg, buildings: { ...B, hut: { name: '小屋', look: HUT_LOOK } } };
   const bakLook = (B.bakery && B.bakery.look) || { kind: 'house', w: 7.2, d: 6.5, h: 4.6, wall: '#f2d7a6', roof: '#a0522d', roofType: 'gable', chimney: true, awning: '#e0a030' };
   const lshLook = { kind: 'house', w: 7.2, d: 6.5, h: 4.6, wall: '#fff1a8', roof: '#5e9e48', roofType: 'gable', awning: '#f2c81e' };
   const fpOf = (g) => { g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); return { hw: Math.max(-b.min.x, b.max.x), hb: -b.min.z, hf: b.max.z }; };
