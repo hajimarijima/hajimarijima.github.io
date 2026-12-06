@@ -383,5 +383,23 @@
   "display": "o_osuke9",
   "via": "dm",
   "joinedAt": "15:00"
+ },
+ {
+  "key": "644a27995a",
+  "igId": "4735302a86be33e1",
+  "name": "jinsei005",
+  "userHash": "68b21741a46225db",
+  "skin": 28,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "04-19",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "jinsei005",
+  "via": "dm",
+  "joinedAt": "15:14"
  }
 ]
