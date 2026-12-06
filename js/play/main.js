@@ -471,12 +471,15 @@ async function main() {
     camera.position.set(V.start.x + 1.5, 1 + 13 * K2, V.start.z + 13 * K2); // 南の家の屋根ごしに、広場と北の予定地まで見える高さ controls.target.set(V.start.x, 1, V.start.z - 1);
     controls.minDistance = 4; controls.maxDistance = 90;
     left.hidden = true; bar.hidden = true; act.hidden = true; act.classList.remove('hot');
-    say('タップした所へ歩きます');
+    vSay('タップした所へ歩きます');
   }
+  // 村の案内は 3 秒で消す（看板・名札の前に残らない）
+  let vSayTimer = 0;
+  function vSay(t) { say(t); clearTimeout(vSayTimer); vSayTimer = setTimeout(() => { if (tab === 'village' && msg.textContent === t) say(''); }, 3000); }
   function villageWalk(x, z) {
     const to = V.nearestWalkable(x, z);
     const path = to && V.findPath({ x: H.ch.position.x, z: H.ch.position.z }, to);
-    if (!path) { say('そこへは行けないみたい'); return; }
+    if (!path) { vSay('そこへは行けないみたい'); return; }
     vmark.position.set(to.x, V.floorAt(to.x, to.z) + 0.02, to.z); vmark.material.opacity = 0.85; vmark.userData.t0 = clock.getElapsedTime();
     H.turnTo = null; walkTo(H, path, () => {}); say('');
   }

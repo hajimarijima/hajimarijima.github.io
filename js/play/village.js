@@ -250,7 +250,9 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP) {
       if (k >= (side === 1 ? nL : nR)) continue; // 東西の通りの空いた区画は店
       huts.push({ x, z, rot: rotOf(-px * side, -pz * side), rx: ax === 0 ? CX : undefined, rz: az === 0 ? CZ : undefined });
     }
-    for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
+    // 店の側の いちばん先の街灯は、店の札の前に立たないよう、店の外側（通りの先の角）へ
+    const shopSide = ax ? (nL < nLots ? 1 : nR < nLots ? -1 : 0) : 0;
+    for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
     const end = start + (nLots - 1) * PITCH + HUT_FP.hw + 3;
     const far = az < 0 ? end + 2.5 : end;
     if (az < 0) zN = CZ - far;
