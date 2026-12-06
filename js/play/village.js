@@ -1792,7 +1792,10 @@ export function buildVillage({ config, villagers }) {
   }
   const _t = new THREE.Vector3();
   // 影はカメラの見ている所のまわりだけ（広い村でも影がぼやけない）
-  function follow(target) { _t.set(target.x, 0, target.z); sun.target.position.copy(_t); sun.position.copy(_t).add(SUN_OFF); }
+  // ゲームセンター（EXTRAS）：入口の前に来ると「あそぶ」が出て、押すとゲーセンの画面（js/play/arcade.js）
+  let arcadeNear = null;
+  if (EXTRAS && typeof document !== 'undefined') import('./arcade.js').then((m) => { const e = toW(ARC, 0, 9.0); arcadeNear = m.attachArcade({ x: e.x * K, z: e.z * K, r: 4.5 * K }); }).catch(() => {});
+  function follow(target) { _t.set(target.x, 0, target.z); sun.target.position.copy(_t); sun.position.copy(_t).add(SUN_OFF); if (arcadeNear) arcadeNear(target); }
   follow({ x: 0, z: 0 });
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: { x: STAD.x * K, z: STAD.z * K }, hospital: { x: HOS.x * K, z: HOS.z * K } } };
