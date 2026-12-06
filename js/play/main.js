@@ -17,6 +17,7 @@ import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, garden
 import { makeCave } from './cave.js';
 import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
+import { loadGenderTags, savedGender, withGender, mountGender } from './gender.js'; // 性別を選ぶ（テスト）
 
 nav('play.html');
 const $ = (id) => document.getElementById(id);
@@ -32,7 +33,10 @@ async function main() {
   const caveDemo = W.mode === 'demo' && new URLSearchParams(location.search).get('cave') === '1';
   const cave = caveDemo ? { open: 1, floor: 2, prog: 40, need: 160 } : (stateJ && stateJ.cave) || null;
   const caveOn = caveIsOpen(cave);
-  const v = W.villager || { key: 'sample', display: '見本の村人', skin: 7 };
+  let v = W.villager || { key: 'sample', display: '見本の村人', skin: 7 };
+  // 性別を選ぶ（テスト。見本か ?gender=1 の時だけ。js/play/gender.js。この端末にだけ保存）：前に選んだ性別を、村人を作る前に入れる
+  const genderPick = !guest && (W.mode === 'demo' || new URLSearchParams(location.search).get('gender') === '1');
+  if (genderPick) { await loadGenderTags(); const sg = savedGender(v); if (sg) v = withGender(v, sg); }
   const L = (life && life[v.key]) || {};
   const store = makeStore(W, L), P = store.P;
   let day = await store.today();
@@ -46,6 +50,14 @@ async function main() {
   } else {
     who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本（保存しません）</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
     who.querySelector('.pw-face').append(faceEl(v, 40));
+    // 押すと、その場で顔と 3D の村人を作りなおす（持っている道具・着ている防具はそのまま）
+    if (genderPick) mountGender({ root: who, v, onChange: (nv) => {
+      v = nv; who.querySelector('.pw-face').replaceChildren(faceEl(v, 40));
+      const old = H.ch, nh = makeHero(v), kind = old.userData.parts.toolKind;
+      nh.ch.position.copy(old.position); nh.ch.rotation.copy(old.rotation); nh.ch.userData.showFish = old.userData.showFish;
+      if (old.parent) { old.parent.add(nh.ch); old.parent.remove(old); }
+      H.ch = nh.ch; if (kind) setTool(H.ch, kind); gearSpeed(bag && bag.state);
+    } });
   }
 
   // ---------- 3D ----------
