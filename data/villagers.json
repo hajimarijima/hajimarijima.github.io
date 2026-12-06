@@ -546,5 +546,26 @@
   "display": "nakochi_kawaiilove",
   "via": "dm",
   "joinedAt": "17:03"
+ },
+ {
+  "key": "5a50d3e66d",
+  "igId": "73610c97fab21a04",
+  "name": "kuu40932",
+  "userHash": "f74b1b50d4eed4e4",
+  "skin": 169,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "09-26",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kuu40932",
+  "via": "dm",
+  "gender": "f",
+  "skinBody": "female",
+  "profileAt": "2026-12-06T08:46:11.963Z",
+  "joinedAt": "17:46"
  }
 ]
