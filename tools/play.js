@@ -31,6 +31,7 @@ function clean(j) {
     if (typeof s.birthday === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s.birthday)) { o.birthday = s.birthday; const t = ISO(s.birthdayAt) || ISO(s.at); if (t) o.birthdayAt = t; }
     if (typeof s.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(s.food)) { o.food = s.food; const t = ISO(s.foodAt) || ISO(s.at); if (t) o.foodAt = t; } // 好きな食べ物
     if (typeof s.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(s.mbti)) { o.mbti = s.mbti; const t = ISO(s.mbtiAt) || ISO(s.at); if (t) o.mbtiAt = t; } // MBTI
+    if (['m', 'f', 's'].includes(s.gender)) { o.gender = s.gender; const t = ISO(s.genderAt) || ISO(s.at); if (t) o.genderAt = t; } // 性別（遊ぶの画面）
     if (Object.keys(o).length) out.settings[k] = o;
   }
   for (const [d, m] of Object.entries((j && j.days) || {})) {

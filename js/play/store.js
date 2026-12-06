@@ -111,6 +111,7 @@ function memStore(config, P, mode, L) {
       const out = push(op);
       return { ...out, stop: 37, strip: boxStrip(config, Math.random, g, 44, 37), offset: 0.18 + Math.random() * 0.64 };
     },
+    async saveSettings() { return null; }, // 見本・つながっていない時は保存しない（その場だけ）
   };
   return st;
 }
@@ -141,6 +142,8 @@ function liveStore(config, P0, me) {
     async shopDo(op) { return shopCall('/shop/do', op); },
     async openBox() { return shopCall('/box/open', {}); },
     async trade(b) { return shopCall('/play/trade', b); },
+    // 自分の村人の設定（性別 gender・MBTI mbti など。変えた項目だけ送る）。Worker の /me/settings が KV に 1 回だけ書き、毎日の更新が村人に入れる
+    async saveSettings(body) { const j = await api(config, '/me/settings', body); return (j && j.settings) || null; },
   };
   return st;
 }

@@ -57,7 +57,7 @@ function applyOreComments(S, comments, { day = 0, date = '', owners = [] } = {})
 
 // play.json の settings（{ 村人の key: { oreMode: 'self'|'storage', oreAt|at, birthday, birthdayAt|at } }）を村人に入れる
 function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
-  const out = { ore: [], birthday: [], food: [], mbti: [] };
+  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [] };
   for (const [k, s] of Object.entries(settings || {})) {
     const v = (S.villagers || []).find((x) => x.key === k);
     if (!v || v.left || !s) continue;
@@ -65,6 +65,7 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
     if (WEB[s.oreMode] && Number.isFinite(oreT) && !(v.oreAt && Date.parse(v.oreAt) >= oreT)) {
       if (setMode(S, v, WEB[s.oreMode], oreT, { day, date, how: 'web' })) out.ore.push({ v, mode: WEB[s.oreMode] });
     }
+    const p0 = v.profileAt ? Date.parse(v.profileAt) : NaN; // この人の設定を入れる前の時刻（同じ日に食べ物・MBTI・性別をいっしょに変えても、先に入れた項目で後の項目を捨てないように）
     const bdT = Date.parse(s.birthdayAt || s.at);
     if (/^\d{2}-\d{2}$/.test(s.birthday || '') && Number.isFinite(bdT) && !(v.profileAt && Date.parse(v.profileAt) >= bdT)) {
       if (v.birthday !== s.birthday) { v.birthday = s.birthday; out.birthday.push(v); }
@@ -72,14 +73,23 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
     }
     // 好きな食べ物・MBTI（自分の村人のページの設定）。コメントで書いた方が新しければそちらを使う（profileAt で比べる。誕生日と同じ）
     const foodT = Date.parse(s.foodAt || s.at);
-    if (typeof s.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(s.food) && !require('../js/profile-fields.js').badWord(s.food) && Number.isFinite(foodT) && !(v.profileAt && Date.parse(v.profileAt) > foodT)) {
+    if (typeof s.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(s.food) && !require('../js/profile-fields.js').badWord(s.food) && Number.isFinite(foodT) && !(p0 > foodT)) {
       if (!v.profile || v.profile.food !== s.food) { v.profile = { ...(v.profile || {}), food: s.food }; out.food.push(v); }
       if (!v.profileAt || Date.parse(v.profileAt) < foodT) v.profileAt = new Date(foodT).toISOString();
     }
     const mbT = Date.parse(s.mbtiAt || s.at);
-    if (/^[EI][NS][TF][JP]$/.test(s.mbti || '') && Number.isFinite(mbT) && !(v.profileAt && Date.parse(v.profileAt) > mbT)) {
+    if (/^[EI][NS][TF][JP]$/.test(s.mbti || '') && Number.isFinite(mbT) && !(p0 > mbT)) {
       if (v.mbti !== s.mbti) { v.mbti = s.mbti; delete v.mbtiAT; out.mbti.push(v); }
       if (!v.profileAt || Date.parse(v.profileAt) < mbT) v.profileAt = new Date(mbT).toISOString();
+    }
+    // 性別（遊ぶの画面の設定）。コメントの「性別 〜」より新しい時だけ。スキンの体の種類も DM と同じ決まり（fitGenderSkin）で合わせる
+    const gT = Date.parse(s.genderAt || s.at);
+    if (['m', 'f', 's'].includes(s.gender) && Number.isFinite(gT) && !(p0 > gT)) {
+      let ch = false;
+      if (v.gender !== s.gender) { v.gender = s.gender; ch = true; }
+      if (P.fitGenderSkin(v)) ch = true;
+      if (ch) out.gender.push(v);
+      if (!v.profileAt || Date.parse(v.profileAt) < gT) v.profileAt = new Date(gT).toISOString();
     }
   }
   return out;

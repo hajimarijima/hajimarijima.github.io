@@ -4574,6 +4574,9 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     assert.strictEqual((await call('/me/settings', t2, { birthday: '02-30' })).status, 400);
     assert.strictEqual((await call('/me/settings', t2, {})).status, 400);
     { const s = (await call('/me/settings', t2, { birthday: '03-14' })).j.settings; assert.deepStrictEqual([s.birthday, s.oreMode, !!s.birthdayAt, !!s.oreAt], ['03-14', 'storage', true, true]); }
+    // 性別（m・f・s）：遊ぶの画面から。変な値は 400。ほかの設定は消えない
+    assert.strictEqual((await call('/me/settings', t2, { gender: 'x' })).status, 400);
+    { const s = (await call('/me/settings', t2, { gender: 'f' })).j.settings; assert.deepStrictEqual([s.gender, !!s.genderAt, s.birthday], ['f', true, '03-14']); }
     // 釣り：変な魚は 400・回数は Worker が数える（config の fishPerDay=2）
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
     const [fk] = cfg.fishing.seaFish[0], sz = cfg.fishing.sizes[fk];
@@ -4766,6 +4769,22 @@ t('鉱石の持ち方：コメント「鉱石 自分」「鉱石 倉庫」・新
   const PLx = require('../tools/play');
   const cl = PLx.clean({ settings: { a: { oreMode: 'self', at: '2026-11-03T00:00:00Z', birthday: '13-01' }, b: { birthday: '03-14', birthdayAt: '2026-11-03T00:00:00Z' } } });
   assert.deepStrictEqual(cl.settings, { a: { oreMode: 'self', oreAt: '2026-11-03T00:00:00.000Z' }, b: { birthday: '03-14', birthdayAt: '2026-11-03T00:00:00.000Z' } });
+});
+t('遊ぶの画面の性別：play.js が写し、oremode が新しい時だけ v.gender とスキンの体の種類を合わせる（同じ日の MBTI で捨てない）', () => {
+  const PLx = require('../tools/play'), OMx = require('../tools/oremode');
+  const cl = PLx.clean({ settings: { a: { gender: 'f', genderAt: '2026-12-06T01:00:00Z' }, b: { gender: 'x', at: '2026-12-06T01:00:00Z' } } });
+  assert.deepStrictEqual(cl.settings, { a: { gender: 'f', genderAt: '2026-12-06T01:00:00.000Z' } }, '変な性別は捨てる');
+  const S = { villagers: [{ key: 'a', skin: 7, gender: 'm', skinBody: 'male', profileAt: '2026-12-01T00:00:00Z' }], history: [] };
+  const want = { ...S.villagers[0], gender: 'f' }; P.fitGenderSkin(want); // DM の「性別 女の子」と同じ決まり
+  const out = OMx.applyPlaySettings(S, { a: { gender: 'f', genderAt: '2026-12-06T01:00:00Z', mbti: 'INFP', mbtiAt: '2026-12-06T02:00:00Z' } });
+  const v = S.villagers[0];
+  assert.deepStrictEqual([v.gender, v.mbti, v.skin, v.skinBody, v.profileAt], ['f', 'INFP', want.skin, want.skinBody, '2026-12-06T02:00:00.000Z']);
+  assert.strictEqual(out.gender.length, 1);
+  OMx.applyPlaySettings(S, { a: { gender: 'm', genderAt: '2026-12-05T00:00:00Z' } });
+  assert.strictEqual(v.gender, 'f', 'コメントより古い web の性別は使わない');
+  const s2 = { villagers: [{ key: 'b', skin: 7, look: { body: 'm', seed: 1 } }] };
+  OMx.applyPlaySettings(s2, { b: { gender: 's', at: '2026-12-06T00:00:00Z' } });
+  assert.deepStrictEqual([s2.villagers[0].gender, s2.villagers[0].skinBody], ['s', undefined], 'ひみつ・見た目を選んだ人はスキンを変えない');
 });
 t('鍛冶屋：鉱石を自分で持つ人の装備は、本人の鉱石を先に使う（チェストの分は残る）', () => {
   const SMx = loadEsm('smithing.js'), CRx = require('../tools/craft');
