@@ -1,10 +1,13 @@
 // ゲームセンター（遊ぶの村・テスト。EXTRAS の時だけ village.js から読む）
-//   入口に近づくと「あそぶ」が出て、押すとゲーセンの画面が開く。クレーンゲーム・もぐらたたき・射的。
+//   入口に近づくと「あそぶ」が出て、押すとゲーセンの画面が開く。クレーンゲーム・もぐらたたき・メダルゲーム。
 //   島コインはまだだれも持っていない（L.coin）ので、テスト用の残高を localStorage に置く。1 回 1 枚。
 //   点数・ランキング・取ったものも localStorage だけ（サーバー・data/ には書かない）。
 //   コインの絵はガチャのページのドット絵のコイン（video/chira/island_coin.svg と同じ）。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// 両替の割合（メダルゲーム）：島コイン coins 枚 → メダル medals 枚。ここを変えるだけで画面の表示も変わる
+export const EXCHANGE = { coins: 100, medals: 10 };
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif';
 const COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='5' y='0' width='6' height='16' fill='#a86a10'/><rect x='0' y='5' width='16' height='6' fill='#a86a10'/><rect x='2' y='2' width='12' height='12' fill='#a86a10'/><rect x='1' y='3' width='14' height='10' fill='#a86a10'/><rect x='3' y='1' width='10' height='14' fill='#a86a10'/><rect x='5' y='1' width='6' height='14' fill='#f0b830'/><rect x='1' y='5' width='14' height='6' fill='#f0b830'/><rect x='3' y='2' width='10' height='12' fill='#f0b830'/><rect x='2' y='3' width='12' height='10' fill='#f0b830'/><rect x='4' y='3' width='8' height='10' fill='#ffd860'/><rect x='3' y='4' width='10' height='8' fill='#ffd860'/><rect x='4' y='2' width='3' height='1' fill='#fff2b8'/><rect x='2' y='4' width='1' height='3' fill='#fff2b8'/><rect x='8' y='7' width='1' height='4' fill='#b07818'/><rect x='5' y='11' width='6' height='1' fill='#b07818'/><rect x='6' y='5' width='2' height='1' fill='#b07818'/><rect x='5' y='6' width='2' height='1' fill='#b07818'/><rect x='9' y='5' width='2' height='1' fill='#b07818'/><rect x='10' y='6' width='1' height='1' fill='#b07818'/><rect x='8' y='6' width='1' height='1' fill='#b07818'/></svg>";
@@ -12,12 +15,12 @@ const COIN_URL = 'data:image/svg+xml,' + encodeURIComponent(COIN_SVG);
 
 // ---------- 記録（localStorage だけ） ----------
 const KEY = { coins: 'arcade.coins', prizes: 'arcade.prizes', rank: 'arcade.rank' };
-const START_COINS = 10;
+const START_COINS = 300; // テスト用の最初の島コイン
 const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 入らなくても遊べる */ } };
 export const wallet = {
   get: () => { const n = lsGet(KEY.coins, null); return Number.isInteger(n) && n >= 0 ? n : START_COINS; },
-  spend() { const n = wallet.get(); if (n < 1) return false; lsSet(KEY.coins, n - 1); return true; },
+  spend(k = 1) { const n = wallet.get(); if (n < k) return false; lsSet(KEY.coins, n - k); return true; },
   add(k) { lsSet(KEY.coins, wallet.get() + k); },
 };
 export const prizeList = { get: () => lsGet(KEY.prizes, []), add(p) { const a = prizeList.get(); a.unshift({ ...p, d: Date.now() }); lsSet(KEY.prizes, a.slice(0, 200)); } };
@@ -301,7 +304,10 @@ function craneGame(A) {
       if (C.grab && C.t > 0.25) { const p = C.grab; C.grab = null; fall(p, true); }
       if (C.t > 1.0 && !prizes.some((p) => p.state === 'fall')) { if (C.st === 'release') { C.st = 'idle'; if (!A.msgHas('取れた') && !A.msgHas('落ちた') && !A.msgHas('ざんねん')) A.say('ざんねん…'); A.ctlUi(); } }
     } else if (C.st === 'home') { C.st = 'idle'; A.ctlUi(); }
-    if (C.st !== 'close' && C.st !== 'release' && C.st !== 'up') C.th = Math.min(TH_OPEN, C.th + 1.6 * dt);
+    // つめが開くのは「落とし口の上で離す時（release）」と「つかみ損ねた時（つかんでいない up・carry）」と、遊ぶ前だけ。
+    //   つかんでいる間（up・carry）は、はさんだ角度のまま閉じておく
+    const holding = (C.grab && (C.st === 'up' || C.st === 'carry')) || (C.st === 'up' && C.hy < FY + 0.95); // 低い所ではまわりの景品に当たらないよう、上がりきるまで開かない
+    if (C.st !== 'close' && C.st !== 'release' && !holding) C.th = Math.min(TH_OPEN, C.th + 1.6 * dt);
     pose();
     // 落ちる景品
     for (const p of prizes) {
@@ -462,119 +468,196 @@ function moleGame(A) {
   };
 }
 
-// ---------- 射的 ----------
-const SHOTS = 10;
-function shootGame(A) {
+// ---------- メダルゲーム（プッシャー） ----------
+//   島コインをメダルに替える（割合は先頭の EXCHANGE）。投入口を左右に動かして「入れる」。メダルは上の段（ステージ）から押し台の上へ落ち、
+//   押し台が前後に動いて、台の上のメダルを前へ押す。前のふちから落ちたメダルは払い出し口に出て、持ちメダルにもどる。
+//   ステージの前を左右に動くチャンスの穴に入ると、上からメダルがまとめて降ってくる。持ちメダルの数は localStorage。
+const MED = { r: 0.058, h: 0.016 };
+export const medals = {
+  get: () => { const n = lsGet('arcade.medals', 0); return Number.isInteger(n) && n >= 0 ? n : 0; },
+  set: (n) => lsSet('arcade.medals', Math.max(0, n | 0)),
+};
+function medalGame(A) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1c1736);
-  room(scene, 14, -1.4); const sun = lights(scene, 6); sun.position.set(0.8, 5, 4);
+  room(scene); const sun = lights(scene, 7); sun.position.set(0.6, 7, 3.2);
   const G = new THREE.Group(); scene.add(G);
-  const WOOD = mat(0xb87a44, { r: 0.7 }), WOOD2 = mat(0x8a5630, { r: 0.75 }), RED = mat(0xc8203a, { r: 0.85 }), RED2 = mat(0xa81830, { r: 0.85 }), WHT = mat(0xf6f0e4, { r: 0.6 });
-  // 奥のカーテン（ひだ）・左右の柱・上の日よけ（赤白の段）・看板
-  for (let i = 0; i < 16; i++) { const c = sh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.9, 14), i % 2 ? RED : RED2), false); c.position.set(-1.5 + i * 0.2, 1.45, -0.62); G.add(c); }
-  for (const s of [-1, 1]) rb(G, s * 1.75 - 0.08, s * 1.75 + 0.08, 0, 3.05, -0.75, 0.55, WOOD2, 0.03);
-  for (let i = 0; i < 9; i++) { const x0 = -1.95 + i * (3.9 / 9); rb(G, x0, x0 + 3.9 / 9, 3.02, 3.14, -0.8, 0.95, i % 2 ? WHT : RED, 0.02); }
-  rb(G, -1.97, 1.97, 3.14, 3.22, -0.82, 0.97, WOOD2, 0.02);
-  rb(G, -0.75, 0.75, 3.22, 3.7, 0.3, 0.42, mat(0xfff2c8, { r: 0.6 }), 0.04);
-  label(G, '射的', 1.2, 0.4, 0, 3.46, 0.425, '#d8203a', 0.15);
-  // 棚 3 段（板・前のふち・下の腕木）
-  const SHELVES = [0.95, 1.65, 2.35], SD = 0.9, SZ0 = -0.5;
-  for (const y of SHELVES) { rb(G, -1.67, 1.67, y - 0.06, y, SZ0, SZ0 + SD, WOOD, 0.015); rb(G, -1.67, 1.67, y - 0.1, y - 0.06, SZ0 + SD - 0.06, SZ0 + SD, WOOD2, 0.01); for (const x of [-1.1, 0, 1.1]) rb(G, x - 0.04, x + 0.04, y - 0.3, y - 0.06, SZ0, SZ0 + 0.3, WOOD2, 0.01); }
-  // 手前の台と、台の上のコルク銃（台に立てた支えの上で向きを変える）
-  rb(G, -1.9, 1.9, 0, 0.9, 1.5, 2.0, WOOD, 0.04); rb(G, -1.96, 1.96, 0.9, 0.96, 1.44, 2.06, WOOD2, 0.02);
-  // 銃は台の右寄り（まん中の的を隠さない）。支えの柱の上で回る。上を向いても台尻が台に当たらない高さ
-  const GX = 0.95, GY = 1.4, GZ = 1.75;
-  cyl(G, 0.025, 0.045, GY - 0.035 - 0.96, GX, (GY - 0.035 + 0.96) / 2, GZ, mat(0x3a3a44, { r: 0.4, m: 0.4 }), 10);
-  cyl(G, 0.08, 0.09, 0.03, GX, 0.975, GZ, mat(0x3a3a44, { r: 0.4, m: 0.4 }), 16);
-  const gun = new THREE.Group(); gun.position.set(GX, GY, GZ); G.add(gun);
-  rbox(gun, 0.07, 0.07, 0.62, 0, 0.0, -0.1, mat(0x30323a, { r: 0.35, m: 0.5 }), 0.02);
-  rbox(gun, 0.1, 0.13, 0.36, 0, -0.03, 0.34, mat(0x9a5a2a, { r: 0.6 }), 0.03);
-  const cork0 = cyl(gun, 0.03, 0.026, 0.05, 0, 0, -0.435, mat(0xd8a868, { r: 0.9 }), 12); cork0.rotation.x = Math.PI / 2;
-  // コルクのおけ（台の上・左）。コルクはおけの中に入れて、口の上に少し見せる
-  cyl(G, 0.16, 0.13, 0.2, -1.2, 1.06, 1.72, mat(0x5a8ad0, { r: 0.5 }), 20);
-  cyl(G, 0.15, 0.15, 0.01, -1.2, 1.14, 1.72, mat(0x2a3a5a, { r: 0.9 }), 20);
-  for (let i = 0; i < 6; i++) { const c = cyl(G, 0.03, 0.026, 0.05, -1.2 + Math.cos(i) * 0.075, 1.165, 1.72 + Math.sin(i) * 0.075, mat(0xd8a868, { r: 0.9 }), 10); c.rotation.set(0.25 * (i % 3), 0, 0.2 * (i % 2)); }
-  // 的（棚の上に立つ。倒れる時は、うしろ下の角を軸にうしろへ倒れて棚の上に寝る）
-  const TT = [
-    { k: 'can', pts: 3, p: 0.9 }, { k: 'daruma', pts: 2, p: 0.62 }, { k: 'box', pts: 1, p: 0.4 }, { k: 'duck', pts: 2, p: 0.75 }, { k: 'bottle', pts: 3, p: 0.85 },
-  ];
-  function makeTarget(k) {
-    const g = new THREE.Group(); let h, d;
-    if (k === 'can') { h = 0.24; d = 0.18; cyl(g, 0.09, 0.09, 0.22, 0, 0.11, d / 2, mat(0xd8dde4, { r: 0.3, m: 0.6 }), 22); cyl(g, 0.091, 0.091, 0.13, 0, 0.11, d / 2, mat(0x2a8ad8, { r: 0.5 }), 22); cyl(g, 0.082, 0.09, 0.02, 0, 0.23, d / 2, mat(0xc8ccd4, { r: 0.3, m: 0.6 }), 22); }
-    else if (k === 'bottle') { h = 0.36; d = 0.16; cyl(g, 0.075, 0.08, 0.2, 0, 0.1, d / 2, mat(0x3ab070, { r: 0.25 }), 18); cyl(g, 0.03, 0.075, 0.08, 0, 0.24, d / 2, mat(0x3ab070, { r: 0.25 }), 18); cyl(g, 0.032, 0.032, 0.06, 0, 0.31, d / 2, mat(0xffd23a, { r: 0.4 }), 12); cyl(g, 0.081, 0.081, 0.07, 0, 0.1, d / 2, mat(0xfff2c8, { r: 0.6 }), 18); }
-    else if (k === 'daruma') { h = 0.32; d = 0.26; sph(g, 0.13, 0, 0.14, d / 2, mat(0xd82a2a, { r: 0.45 }), 1, 1.08, 1); sph(g, 0.075, 0, 0.17, d / 2 + 0.07, mat(0xfff0dc, { r: 0.6 }), 1, 1, 0.6); for (const s of [-1, 1]) sph(g, 0.016, s * 0.028, 0.18, d / 2 + 0.11, mat(0x151018), 1, 1, 0.6, 8); sph(g, 0.03, 0, 0.065, d / 2 + 0.1, mat(0xffd23a, { r: 0.4 }), 1.6, 0.8, 0.5, 10); }
-    else if (k === 'box') { h = 0.36; d = 0.2; rb(g, -0.15, 0.15, 0, 0.36, 0, d, mat(0xffffff, { r: 0.5 }), 0.02); rb(g, -0.155, 0.155, 0, 0.36, d / 2 - 0.03, d / 2 + 0.03, mat(0xff4f9a, { r: 0.5 }), 0.008); rb(g, -0.03, 0.03, 0, 0.365, -0.005, d + 0.005, mat(0xff4f9a, { r: 0.5 }), 0.008); for (const s of [-1, 1]) sph(g, 0.05, s * 0.05, 0.39, d / 2, mat(0xff4f9a, { r: 0.5 }), 1, 0.6, 0.6, 10); }
-    else { h = 0.3; d = 0.26; sph(g, 0.12, 0, 0.102, d / 2, mat(0xffd84a, { r: 0.6 }), 1, 0.85, 1.05); sph(g, 0.075, 0, 0.22, d / 2 + 0.04, mat(0xffd84a, { r: 0.6 })); const b = sh(new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 10), mat(0xff8a20, { r: 0.6 }))); b.rotation.x = Math.PI / 2; b.position.set(0, 0.21, d / 2 + 0.135); g.add(b); for (const s of [-1, 1]) sph(g, 0.014, s * 0.035, 0.24, d / 2 + 0.1, mat(0x151018), 1, 1, 0.6, 8); }
-    return { g, h, d };
+  const FY = 1.0, W = 0.9, FE = 0.55, WB = -0.86, PH = 0.13, PZ0 = -0.56, PZ1 = -0.2, STY = 1.5;
+  const BODY = mat(0x2f6fd8, { r: 0.45 }), BODY2 = mat(0x1f4fa8, { r: 0.5 }), CHROME = mat(0xdfe4ec, { r: 0.22, m: 0.75 }), GOLDM = mat(0xffc83a, { r: 0.3, m: 0.6 }), DK = mat(0x15122a, { r: 0.8 });
+  // 台：土台（前の面は床の前のふちと同じ所）・遊ぶ床・左右の壁（上に光る縁）・前の払い出し口
+  rb(G, -1.05, 1.05, 0.08, FY - 0.03, -1.5, FE, BODY, 0.03);
+  rb(G, -W, W, FY - 0.03, FY, -1.5, FE, mat(0xb8d8f0, { r: 0.35, m: 0.2 }), 0.004);
+  for (const s of [-1, 1]) {
+    rb(G, s * W - (s > 0 ? 0 : 0.1), s * W + (s > 0 ? 0.1 : 0), FY - 0.03, FY + 0.5, -1.5, FE, BODY2, 0.02);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 1.55), mat(0xd8f0ff, { r: 0.05, op: 0.14 })); gl.position.set(s * (W + 0.05), FY + 0.8, -0.22); G.add(gl);
+    rb(G, s * (W + 0.05) - 0.04, s * (W + 0.05) + 0.04, FY + 0.5, FY + 1.1, FE - 0.06, FE + 0.02, CHROME, 0.015);
+    rb(G, s > 0 ? W : -W - 0.1, s > 0 ? W + 0.1 : -W, FY + 0.5, FY + 0.515, -1.0, FE - 0.07, mat(0x36e2ff, { e: 1.0, r: 0.3 }), 0.006); // 壁の上の光る縁
   }
-  const targets = [];
-  function setup() {
-    for (const t of targets) G.remove(t.piv); targets.length = 0;
-    const order = [[0, 1, 4, 2, 0, 3], [3, 0, 2, 4, 1], [4, 2, 0, 3, 1, 0]];
-    SHELVES.forEach((y, si) => {
-      const row = order[si], n = row.length, span = 3.0;
-      row.forEach((ti, i) => {
-        const T = TT[ti], b = makeTarget(T.k), x = -span / 2 + span * (i + 0.5) / n, zc = 0.13;
-        const piv = new THREE.Group(); piv.position.set(x, y, zc - b.d / 2); piv.rotation.y = 0; piv.add(b.g); G.add(piv);
-        targets.push({ ...T, ...b, piv, st: 'up', t: 0, ang: 0 });
-      });
-    });
-  }
-  setup();
-  const corks = [];
-  const S = { st: 'idle', shots: 0, score: 0, aim: new THREE.Vector3(0, 1.6, 0) };
-  function insert() { if (S.st !== 'idle') return; if (!A.spend()) { A.say('コインが足りません'); return; } setup(); Object.assign(S, { st: 'play', shots: SHOTS, score: 0 }); A.say('的をタップして撃つ'); A.ctlUi(); }
-  const ray = new THREE.Raycaster(), _m = new THREE.Vector3();
-  function tap(r) {
-    if (S.st !== 'play' || S.shots <= 0) return;
-    ray.ray.copy(r);
-    const up = targets.filter((t) => t.st === 'up' || t.st === 'wob');
-    const hit = ray.intersectObjects(up.map((t) => t.piv), true)[0];
-    let to, tg = null;
-    if (hit) { to = hit.point.clone(); let o = hit.object; tg = up.find((t) => { let p = o; while (p) { if (p === t.piv) return true; p = p.parent; } return false; }); }
-    else { const pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.5); to = ray.ray.intersectPlane(pl, new THREE.Vector3()) || r.at(4, new THREE.Vector3()); }
-    S.aim.copy(to); S.shots--;
-    gun.updateMatrixWorld(true); _m.set(0, 0, -0.45).applyMatrix4(gun.matrixWorld);
-    const c = cyl(G, 0.03, 0.026, 0.05, _m.x, _m.y, _m.z, mat(0xd8a868, { r: 0.9 }), 12); c.lookAt(to); c.rotateX(Math.PI / 2);
-    corks.push({ m: c, a: _m.clone(), b: to, t: 0, tg, drop: false, vy: 0 });
-  }
-  function end() { S.st = 'idle'; const r = addRank('shoot', S.score); A.say(`おしまい！ ${S.score} 点${r === 1 ? '（1 位）' : ''}`); A.ctlUi(); }
-  function update(dt) {
-    // 銃はねらった所へ向く（支えの上で回るだけ）
-    const dx = S.aim.x - GX, dy = S.aim.y - GY, dz = S.aim.z - GZ;
-    const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    gun.rotation.order = 'YXZ'; gun.rotation.y += (yaw - gun.rotation.y) * Math.min(1, dt * 12); gun.rotation.x += (THREE.MathUtils.clamp(pitch, -0.2, 0.6) - gun.rotation.x) * Math.min(1, dt * 12);
-    cork0.visible = S.st === 'play' && S.shots > 0;
-    for (let i = corks.length - 1; i >= 0; i--) {
-      const c = corks[i]; c.t += dt;
-      if (!c.drop) {
-        const u = Math.min(1, c.t / 0.22); c.m.position.lerpVectors(c.a, c.b, u);
-        if (u >= 1) {
-          c.drop = true; c.t = 0;
-          if (c.tg && (c.tg.st === 'up' || c.tg.st === 'wob')) {
-            const luck = A.luck != null ? A.luck : Math.random();
-            if (luck < c.tg.p) { c.tg.st = 'fall'; c.tg.t = 0; S.score += c.tg.pts; A.pop(`+${c.tg.pts}`, c.b.clone().setY(c.b.y + 0.25), '#ffe45a'); }
-            else { c.tg.st = 'wob'; c.tg.t = 0; A.say('おしい！'); }
-          }
+  // 払い出し口：前のふちから下へななめの板と、手前の受け皿
+  //   受け皿：底・前と左右の低い壁・金のふち（上はあけておく。落ちてくるメダルが通る）
+  { rb(G, -0.77, 0.77, 0.3, 0.36, FE, 1.02, CHROME, 0.02);
+    rb(G, -0.77, 0.77, 0.36, 0.5, 0.98, 1.02, CHROME, 0.015); for (const s of [-1, 1]) rb(G, s * 0.77 - 0.02, s * 0.77 + 0.02, 0.36, 0.5, FE, 1.02, CHROME, 0.01);
+    rb(G, -0.8, 0.8, 0.5, 0.54, 0.97, 1.04, mat(0xffd23a, { r: 0.4 }), 0.015); for (const s of [-1, 1]) rb(G, s * 0.77 - 0.03, s * 0.77 + 0.03, 0.5, 0.54, FE, 1.04, mat(0xffd23a, { r: 0.4 }), 0.01);
+    label(G, 'はらいだし', 0.9, 0.12, 0, 0.43, 1.025, '#1f4fa8', 0.1); }
+  // うしろの柱と看板・電球・ステージ（入れたメダルが乗る段）とチャンスの穴
+  rb(G, -1.05, 1.05, FY + PH + 0.004, 2.45, -1.5, -0.95, BODY, 0.04); // うしろの柱（下は押し台がもぐる口）
+  rb(G, -W, W, FY, FY + PH + 0.004, -1.5, -1.46, DK, 0.004);
+  rb(G, -0.95, 0.95, 2.0, 2.4, -0.95, -0.9, mat(0x1b1638, { r: 0.6 }), 0.02);
+  label(G, 'メダルプッシャー', 1.8, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
+  bulbs(G, 15, -0.98, 0.98, 2.45 + 0.034, -1.05, [0xffe45a, 0xff8ad0, 0x7ae8ff]);
+  rb(G, -W, W, STY - 0.04, STY, -0.95, -0.7, mat(0x7ad0ff, { r: 0.3, m: 0.2 }), 0.01);
+  rb(G, -W, W, STY, STY + 0.03, -0.73, -0.7, CHROME, 0.008);
+  // チャンスの穴：ステージの前のふちの下に付いたカップ（ステージの下のレールにつるして左右に動く）。ふちから落ちたメダルが入ると当たり
+  const PKZ = -0.6, PKY = STY - 0.07, PKR = 0.09;
+  rb(G, -W, W, STY - 0.07, STY - 0.04, -0.75, -0.7, CHROME, 0.006);
+  const pocket = new THREE.Group(); G.add(pocket);
+  { const cup = sh(new THREE.Mesh(new THREE.CylinderGeometry(PKR, PKR * 0.8, 0.08, 24, 1, true), mat(0xff3fae, { r: 0.4, e: 0.25 }))); cup.material = cup.material.clone(); cup.material.side = THREE.DoubleSide; cup.position.set(0, PKY - 0.04, PKZ); pocket.add(cup);
+    const bot = sh(new THREE.Mesh(new THREE.CircleGeometry(PKR * 0.8, 24), mat(0x7a1050, { r: 0.6 }))); bot.rotation.x = -Math.PI / 2; bot.position.set(0, PKY - 0.08, PKZ); pocket.add(bot);
+    const ring = sh(new THREE.Mesh(new THREE.TorusGeometry(PKR, 0.012, 8, 24), GOLDM)); ring.rotation.x = Math.PI / 2; ring.position.set(0, PKY, PKZ); pocket.add(ring);
+    rb(pocket, -0.035, 0.035, PKY - 0.03, STY + 0.03, -0.712, PKZ - PKR + 0.004, CHROME, 0.008); // ステージのふちにかけた金具
+    const lamp = sph(pocket, 0.025, 0, PKY + 0.012 + 0.025, PKZ + PKR, mat(0xffe45a, { e: 1.0 }), 1, 1, 1, 10); pocket.userData.lamp = lamp; }
+  // 投入口（上で左右に動く。下に細い口）
+  const slot = new THREE.Group(); G.add(slot);
+  rbox(slot, 0.2, 0.12, 0.14, 0, 1.86, -0.82, mat(0xffd23a, { r: 0.35 }), 0.03);
+  rbox(slot, 0.13, 0.02, 0.03, 0, 1.79, -0.82, DK, 0.005);
+  rb(G, -W, W, 1.93, 1.97, -0.95, -0.78, CHROME, 0.01);
+  // 押し台（赤い箱・上は銀の板。うしろは壁の下へもぐる）とうしろの壁
+  const pusher = new THREE.Group(); G.add(pusher);
+  rb(pusher, -W + 0.005, W - 0.005, FY, FY + PH - 0.012, -0.9, 0, mat(0xe2364a, { r: 0.4 }), 0.012);
+  rb(pusher, -W + 0.005, W - 0.005, FY + PH - 0.012, FY + PH, -0.9, 0, CHROME, 0.004);
+  rb(pusher, -W + 0.005, W - 0.005, FY + 0.02, FY + 0.05, -0.006, 0.004, mat(0xffe45a, { e: 0.6 }), 0.004);
+  rb(G, -W, W, FY + PH + 0.004, STY - 0.04, -0.95, WB, BODY2, 0.01);
+  // メダル（ふちが立った金色の円盤。InstancedMesh）
+  const prof = [[0, -MED.h / 2], [MED.r * 0.98, -MED.h / 2], [MED.r, -MED.h * 0.3], [MED.r, MED.h * 0.3], [MED.r * 0.98, MED.h / 2], [MED.r * 0.82, MED.h / 2], [MED.r * 0.78, MED.h * 0.3], [0, MED.h * 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
+  const MAX = 260, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
+  inst.castShadow = true; inst.receiveShadow = true; inst.frustumCulled = false; G.add(inst);
+  const ms = [], R2 = MED.r * 2;
+  const P = { z: PZ0, t: 0, v: 0 };
+  const pz = () => P.z; // 押し台の前の面
+  const baseAt = (x, z) => (z < pz() && z > -0.95 ? FY + PH : FY);
+  function add(x, y, z, st = 'on') { if (ms.length >= MAX) return null; const m = { x, y, z, vx: 0, vy: 0, vz: 0, st, yaw: Math.random() * 6.28, t: 0 }; ms.push(m); return m; }
+  // はじめのメダル：床と押し台の上に 1 段ならべ、ところどころ 2 段目
+  { const SP = R2 + 0.006, RZ = SP * 0.866; // 少しすき間をあけた六角のならび（ところどころ抜く）
+    const row = (z, y, odd, skip, sp = SP) => { for (let x = -W + MED.r + 0.004 + (odd ? sp / 2 : 0); x <= W - MED.r - 0.004; x += sp) if (Math.random() > skip) add(x + (Math.random() - 0.5) * 0.004, y, z); };
+    for (let z = WB + MED.r + 0.008, i = 0; z <= PZ0 - MED.r - 0.01; z += RZ, i++) row(z, FY + PH, i % 2, 0.2);
+    for (let z = PZ1 + MED.r - 0.035, i = 0; z <= FE - MED.r * 0.25; z += (R2 + 0.0005) * 0.866, i++) row(z, FY, i % 2, 0.04, R2 + 0.0005); } // 床はすき間なく、押し台がいちばん前に来た時より少しうしろから（押すと前まで伝わる）
+  for (let k = 0; k < 18; k++) { const b = ms[Math.floor(Math.random() * ms.length)]; const a = Math.random() * 6.28, d = MED.r * 0.7; const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) < W - MED.r && z < FE - 0.1 && z > WB + MED.r) add(x, b.y + MED.h, z); }
+  // 1 コマの物理：重力・支え（床・押し台・下のメダル）・同じ段どうしの押し合い・押し台に押される・壁・前のふちから落ちる
+  function physics(dt) {
+    const pz0 = P.z; P.t += dt; P.z = PZ0 + (PZ1 - PZ0) * (0.5 - 0.5 * Math.cos(P.t * 1.6)); const dz = P.z - pz0;
+    pusher.position.z = P.z;
+    for (const m of ms) {
+      if (m.st !== 'on') continue;
+      // 押し台の上にいるメダルは、押し台といっしょに動く（うしろの壁でこそげ落ちる）
+      if (m.y >= FY + PH - 0.001 && m.z < P.z && m.y < FY + PH + MED.h * 0.5) m.z += dz;
+      m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x += m.vx * dt; m.z += m.vz * dt; m.vx *= 0.9; m.vz *= 0.9;
+    }
+    for (let it = 0; it < 4; it++) {
+      for (const m of ms) {
+        if (m.st !== 'on') continue;
+        // 壁・うしろの壁（押し台の上）・押し台の前の面
+        m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x));
+        if (m.y < STY - 0.05 && m.z < WB + MED.r) m.z = WB + MED.r;
+        if (m.y < FY + PH - 0.02 && m.z - MED.r < P.z) { m.z = P.z + MED.r; m.vz = Math.max(m.vz, dz / Math.max(dt, 1e-4)); }
+        // 支え
+        let sup = baseAt(m.x, m.z);
+        // 前のふち：まん中がふちを越えたら、ふちの上をすべって前へ出てから落ちる（ふちの角にめりこまない）
+        if (m.z > FE && m.y < FY + 0.02) { if (m.z - MED.r < FE + 0.003) { m.vz = Math.max(m.vz, 0.9); } else sup = -9; }
+        for (const o of ms) { if (o === m || o.st !== 'on' || o.y >= m.y - 0.002) continue; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < MED.r * 1.55) sup = Math.max(sup, o.y + MED.h); }
+        if (m.y <= sup) { m.y = sup; m.vy = 0; }
+      }
+      // 同じ高さで重なったメダルは横へ押し合う。深く重なって動けない時は、片方が上に乗る
+      for (let i = 0; i < ms.length; i++) {
+        const a = ms[i]; if (a.st !== 'on') continue;
+        for (let j = i + 1; j < ms.length; j++) {
+          const b = ms[j]; if (b.st !== 'on') continue;
+          const dx = b.x - a.x, dzz = b.z - a.z, d = Math.hypot(dx, dzz); if (d >= R2) continue;
+          const dy = b.y - a.y; if (Math.abs(dy) >= MED.h - 0.0005) continue;
+          if (d < MED.r * 0.9 && it === 3) { const up = a.z < b.z ? a : b, dn = up === a ? b : a; up.y = dn.y + MED.h; continue; }
+          const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dzz / d : 0, push = (R2 - d) / 2;
+          // 押し台に押されている方（うしろ）は動かさず、前の方を押す
+          const aw = a.y < FY + PH - 0.02 && a.z - MED.r <= P.z + 0.001 ? 0 : 1, bw = b.y < FY + PH - 0.02 && b.z - MED.r <= P.z + 0.001 ? 0 : 1, sw = aw + bw || 1;
+          a.x -= nx * push * 2 * aw / sw; a.z -= nz * push * 2 * aw / sw; b.x += nx * push * 2 * bw / sw; b.z += nz * push * 2 * bw / sw;
         }
-      } else { c.vy -= 6 * dt; c.m.position.y += c.vy * dt; c.m.position.z += dt * 0.4; c.m.scale.setScalar(Math.max(0.01, 1 - c.t * 2.4)); if (c.t > 0.4) { G.remove(c.m); corks.splice(i, 1); } }
+      }
     }
-    for (const t of targets) {
-      if (t.st === 'fall') { t.t += dt; const u = Math.min(1, t.t / 0.35); t.ang = -Math.PI / 2 * (u * u) ; if (u >= 1) { t.st = 'down'; t.t = 0; } }
-      else if (t.st === 'down') { t.t += dt; t.ang = -Math.PI / 2 + Math.sin(Math.min(1, t.t / 0.25) * Math.PI) * 0.12; }
-      else if (t.st === 'wob') { t.t += dt; t.ang = -Math.abs(Math.sin(t.t * 18)) * 0.16 * Math.max(0, 1 - t.t / 0.6); if (t.t > 0.6) { t.st = 'up'; t.ang = 0; } }
-      t.piv.rotation.x = t.ang;
+    // 前のふちから落ちたメダル → 払い出し口へ
+    for (const m of ms) {
+      if (m.st === 'on' && m.y < FY - 0.04 && warm) m.st = 'gone'; // ならし中に落ちた分は数えない
+      else if (m.st === 'on' && m.y < FY - 0.04) { m.st = 'out'; m.t = 0; m.vz = 0.5; m.tx = Math.max(-0.68, Math.min(0.68, m.x)); }
+      else if (m.st === 'out') {
+        // 受け皿へ：皿の中に入るよう横へ寄りながら落ち、底か、先に落ちたメダルの上に重なる
+        m.t += dt; m.x += (m.tx - m.x) * Math.min(1, dt * 8);
+        if (!m.got) { m.vy -= 9.8 * dt; m.y += m.vy * dt; m.z = Math.min(0.9, m.z + m.vz * dt); }
+        let fl = 0.36; for (const o of ms) if (o !== m && o.st === 'out' && o.got && Math.hypot(o.x - m.x, o.z - m.z) < R2) fl = Math.max(fl, o.y + MED.h);
+        if (!m.got && m.y <= fl) { m.y = fl; m.vy = 0; m.got = true; S.gain++; A.medalAdd(1); S.popN++; }
+        if (m.t > 2.2) m.st = 'gone';
+      } else if (m.st === 'drop') { // 入れたメダル：投入口 → ステージ → 前のふち（チャンスの穴か、押し台の上へ）
+        m.t += dt;
+        if (m.y > STY && !m.off) { m.vy -= 9.8 * dt; m.y = Math.max(STY, m.y + m.vy * dt); }
+        else if (!m.off) { m.vy = 0; m.z += 0.5 * dt; if (m.z > -0.7 + MED.r * 0.2) { m.off = true; const dx = m.x - pocket.position.x; m.inPk = Math.abs(dx) < PKR - MED.r + 0.02; if (!m.inPk) { const clear = PKR + 0.012 + MED.r + 0.004; if (Math.abs(dx) < clear) m.x = pocket.position.x + Math.sign(dx || 1) * clear; } } }
+        else if (m.inPk) { m.x = pocket.position.x; m.z += (PKZ - m.z) * Math.min(1, dt * 10); m.vy -= 9.8 * dt; m.y += m.vy * dt; if (m.y < PKY - 0.08) { m.st = 'gone'; chance(); } }
+        else { m.st = 'on'; m.vz = 0.3; }
+      }
     }
-    if (S.st === 'play' && S.shots <= 0 && !corks.length && !targets.some((t) => t.st === 'fall' || t.st === 'wob')) end();
-    if (S.st === 'play' && targets.every((t) => t.st === 'down') && !corks.length) end();
+    for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone') ms.splice(i, 1);
   }
+  const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0);
+  function draw() {
+    let n = 0;
+    for (const m of ms) { _q.setFromAxisAngle(_y, m.yaw); _p.set(m.x, m.y + MED.h / 2, m.z); _s.setScalar(m.st === 'out' && m.t > 1.1 ? Math.max(0.01, 1 - (m.t - 1.1) * 2) : 1); _m4.compose(_p, _q, _s); inst.setMatrixAt(n++, _m4); }
+    inst.count = n; inst.instanceMatrix.needsUpdate = true;
+  }
+  const S = { slotX: 0, input: 0, gain: 0, fever: 0, cool: 0, popN: 0, popT: 0 };
+  function chance() {
+    S.fever = 1.2; A.say('チャンス！ メダルがまとめて出た！');
+    for (let k = 0; k < 14; k++) { const m = add((Math.random() * 2 - 1) * (W - 0.12), STY + 0.25 + k * 0.03, -0.44 + Math.random() * 0.05); if (m) { m.vz = 0.15 + Math.random() * 0.2; } }
+  }
+  function insert() {
+    if (S.cool > 0) return;
+    if (A.medals() < 1) { A.say('メダルがありません（コインで替えてね）'); return; }
+    A.medalAdd(-1); S.cool = 0.25;
+    const m = add(S.slotX, 1.76, -0.82, 'drop'); if (m) m.vy = 0;
+    A.say('');
+  }
+  function exchange() { if (!A.spend(EXCHANGE.coins)) { A.say('コインが足りません'); return; } A.medalAdd(EXCHANGE.medals); A.say(`メダル ${EXCHANGE.medals} 枚に替えました`); }
+  let acc = 0, warm = true;
+  // はじめに押し台を 1 往復ぶん動かしてならす（開くたびにただでメダルが出ないように）
+  for (let i = 0; i < 240; i++) physics(1 / 60);
+  warm = false;
+  function update(dt) {
+    S.cool = Math.max(0, S.cool - dt);
+    // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
+    S.popT -= dt; if (S.popN && S.popT <= 0) { A.pop(`+${S.popN}`, new THREE.Vector3(0, 0.66, 0.8), '#ffe45a'); S.popN = 0; S.popT = 0.6; }
+    S.slotX = THREE.MathUtils.clamp(S.slotX + S.input * 0.9 * dt, -(W - 0.12), W - 0.12); slot.position.x = S.slotX;
+    pocket.position.x = Math.sin(P.t * 0.9) * 0.62;
+    if (S.fever > 0) { S.fever -= dt; pocket.userData.lamp.visible = Math.sin(P.t * 30) > 0; } else pocket.userData.lamp.visible = true;
+    acc += dt; while (acc >= 1 / 60) { physics(1 / 60); acc -= 1 / 60; }
+    draw();
+  }
+  draw();
   return {
-    scene, S, targets,
-    view: (cam, aspect) => fitCam(cam, aspect, [0, 2.0, 0.6], 4.0, 4.6, [0, 0.12, 1]),
-    update, insert, tap, busy: () => S.st !== 'idle',
-    ctl(el) { el.innerHTML = `<button type="button" class="big" data-a="ins"${S.st === 'idle' ? '' : ' disabled'}><img src="${COIN_URL}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; },
-    key: (e, down) => { if (down && (e.key === ' ' || e.key === 'Enter')) { insert(); return true; } return false; },
-    hud: () => `<span>のこり ${S.st === 'play' ? S.shots : SHOTS} 発</span><span>${S.score} 点</span>`,
-    start: () => A.say('1 枚で 10 発'),
+    scene, S, ms, physics, P,
+    view: (cam, aspect) => fitCam(cam, aspect, [0, 1.36, -0.15], 2.4, 3.5, [0, 0.85, 1]),
+    update, insert, tap() {}, busy: () => false,
+    ctl(el) {
+      const arr = (deg) => `<svg viewBox="0 0 20 20" width="20" height="20" style="transform:rotate(${deg}deg)"><path d="M6 3 L16 10 L6 17 Z" fill="#fff"/></svg>`;
+      el.innerHTML = `<button type="button" class="pad" data-d="-1" aria-label="左">${arr(180)}</button><button type="button" class="pad" data-d="1" aria-label="右">${arr(0)}</button>` +
+        '<button type="button" class="big" data-a="in">入れる</button>' +
+        `<button type="button" class="big sub" data-a="ex"><img src="${COIN_URL}" alt="">${EXCHANGE.coins} 枚→メダル ${EXCHANGE.medals} 枚</button>`;
+      el.querySelectorAll('.pad').forEach((b) => {
+        const d = +b.dataset.d;
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); S.input = d; b.classList.add('on'); });
+        for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (S.input === d) S.input = 0; b.classList.remove('on'); });
+      });
+      el.querySelector('[data-a="in"]').onclick = insert; el.querySelector('[data-a="ex"]').onclick = exchange;
+    },
+    key(e, down) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const d = e.key === 'ArrowLeft' ? -1 : 1; if (down) S.input = d; else if (S.input === d) S.input = 0; return true; }
+      if (down && (e.key === ' ' || e.key === 'Enter')) { insert(); return true; }
+      return false;
+    },
+    hud: () => `<span>メダル ${A.medals()} 枚</span>`,
+    start: () => A.say(A.medals() ? '動かして「入れる」' : `コイン ${EXCHANGE.coins} 枚でメダル ${EXCHANGE.medals} 枚`),
   };
 }
 
@@ -607,6 +690,8 @@ const CSS = `
 .arc-ctl .pad{display:flex;align-items:center;justify-content:center;padding:0;width:46px;height:46px;flex:none;background:#3a3166;font-size:18px;box-shadow:0 4px 0 #221c44}
 .arc-ctl .pad.on{transform:translateY(3px);box-shadow:0 1px 0 #221c44;background:#5a4c9a}
 .arc-ctl .big{display:flex;align-items:center;gap:6px;height:50px;padding:0 18px;margin-left:6px;background:linear-gradient(#ff6fbc,#e0287f);font-weight:900;font-size:17px;box-shadow:0 4px 0 #8f1450}
+.arc-ctl .big.sub{background:linear-gradient(#ffd84a,#e8a10c);color:#5a3200;box-shadow:0 4px 0 #9a6400;padding:0 12px;font-size:15px}
+@media (max-width:420px){.arc-ctl{gap:4px;padding:8px 4px}.arc-ctl .pad{width:40px}.arc-ctl .big{padding:0 12px;margin-left:2px}.arc-ctl .big.sub{padding:0 8px;font-size:13px;gap:3px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
 .arc-sub{display:flex;gap:6px;padding:0 10px 10px}
 .arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#2c2552;font-size:13px;font-weight:700;box-shadow:0 3px 0 #1b1638}
@@ -638,8 +723,8 @@ function thumb(P) {
   } catch (e) { return COIN_URL; }
 }
 
-const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['shoot', '射的', shootGame]];
-const RANK_NAME = { mole: 'もぐらたたき', shoot: '射的' };
+const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame]];
+const RANK_NAME = { mole: 'もぐらたたき' };
 
 export function openArcade(first = 'crane') {
   addCss();
@@ -647,7 +732,7 @@ export function openArcade(first = 'crane') {
   el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="島コイン（テスト）"><img src="${COIN_URL}" alt="島コイン"><b></b></span><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div></div><div class="arc-ctl"></div>' +
-    '<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button><button type="button" data-s="add">テスト +10 枚</button></div>';
+    '<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button><button type="button" data-s="add">テスト +100 枚</button></div>';
   document.body.append(el);
   const $ = (s) => el.querySelector(s), view = $('.arc-view'), hudEl = $('.arc-hud'), msgEl = $('.arc-msg'), ctlEl = $('.arc-ctl');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -659,7 +744,9 @@ export function openArcade(first = 'crane') {
   const przUi = () => { $('[data-s="prz"]').textContent = `取ったもの ${prizeList.get().length}`; };
   const api = {
     luck: null,
-    spend() { const ok = wallet.spend(); coinUi(); return ok; },
+    spend(k = 1) { const ok = wallet.spend(k); coinUi(); return ok; },
+    medals: () => medals.get(),
+    medalAdd(k) { medals.set(medals.get() + k); },
     say(t) { msgEl.textContent = t || ''; },
     msgHas: (w) => msgEl.textContent.includes(w),
     ctlUi() { if (game) game.ctl(ctlEl); },
@@ -688,14 +775,15 @@ export function openArcade(first = 'crane') {
   }
   function showRank() {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-    showPop('<h3>ランキング（この端末）</h3>' + ['mole', 'shoot'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
-      `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>`);
+    showPop('<h3>ランキング（この端末）</h3>' + ['mole'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
+      `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>` +
+      `<p class="muted" style="margin:10px 0 4px">メダル</p><div class="row"><span>持っているメダル ${medals.get()} 枚</span></div>`);
   }
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
   el.querySelector('[data-s="rank"]').onclick = showRank;
-  el.querySelector('[data-s="add"]').onclick = () => { wallet.add(10); coinUi(); api.say('テストのコインを 10 枚足しました'); };
-  // タップ（もぐら・射的）
+  el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
+  // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (pop || !game) return; const r = renderer.domElement.getBoundingClientRect();
