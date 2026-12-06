@@ -567,5 +567,23 @@
   "skinBody": "female",
   "profileAt": "2026-12-06T08:46:11.963Z",
   "joinedAt": "17:46"
+ },
+ {
+  "key": "1276986abb",
+  "igId": "13ba19fae0806ce6",
+  "name": "roku3sumk7",
+  "userHash": "c19dcef8d0fadfc7",
+  "skin": 128,
+  "joined": "2026-12-06",
+  "joinedDay": 0,
+  "source": "comment",
+  "birthday": "04-11",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "roku3sumk7",
+  "via": "dm",
+  "joinedAt": "18:28"
  }
 ]
