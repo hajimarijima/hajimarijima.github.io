@@ -90,7 +90,7 @@ function siteOptions(world, state) {
 }
 
 function stepDay(S) {
-  const { config, villagers, world, state, life, history, inbox, demo, hidden } = S;
+  const { config, villagers, world, state, life, history, inbox, demo, hidden, igFailed } = S;
   ITEMS0 = config.items;
   I.setItemStacks(config.items); // 1 枠に重ねられる数は物ごと（config.items の stack）
   const day = state.day + 1;
@@ -333,6 +333,8 @@ function stepDay(S) {
     }
   };
   const retally = (vote) => {
+    // インスタを読めなかった日（failed）・投票の投稿だけ読めなかった日（voteFailed）は、前に数えた票のまま（コメント 0 件として数え直さない）
+    if ((igFailed || (inbox && inbox.voteFailed)) && vote.counted) return { who: [] };
     // 本物のコメントは、その投票の投稿の時だけ数える（P.voteCountsPost）。ちがう投稿なら、前に数えた票のまま
     if (inbox && inbox.voteComments && !P.voteCountsPost(vote, state, config)) return { who: [] };
     const comments = (inbox && inbox.voteComments) || vote.demoComments || [];
@@ -2107,6 +2109,8 @@ S.demo = args.includes('--demo') || S.state.demo;
 const inboxFile = opt('--inbox', path.join(DATA, 'inbox', 'instagram.json'));
 S.inbox = fs.existsSync(inboxFile) ? JSON.parse(fs.readFileSync(inboxFile, 'utf8')) : null;
 if (S.inbox && S.inbox.sample) S.inbox = null; // 見本ファイルは使わない
+// インスタを読めなかった日（instagram.js の failed の印）：インスタの分（住む人・投票・フォロワー）は飛ばす。票は前に数えたまま（0 に戻さない）
+if (S.inbox && S.inbox.failed) { console.log('インスタを読めなかった日なので、インスタの分は飛ばします（票は前に数えたまま）'); S.igFailed = true; S.inbox = null; }
 // 建物のリクエスト（「温泉ほしい」など）を数える。投票は変えない、うらの集計（data/requests.json）
 const reqComments = S.inbox ? [...(S.inbox.joinComments || []), ...(S.inbox.voteComments || [])] : [];
 // 町を始める日の決まり（daily.yml は --gate を付けて動かす）。0 日目のあいだは、持ち主が始めるまで日を進めない

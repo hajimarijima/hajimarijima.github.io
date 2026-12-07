@@ -237,11 +237,11 @@ async function collect({ cfg = {}, env = {}, userId, token, cache = null, now = 
     return byPost.get(id);
   };
   // 投票：投票の投稿だけ。毎回ぜんぶ読む（数え直すので）
-  let voteComments = null;
+  let voteComments = null, voteFailed = false; // voteFailed：投票の投稿を読めなかった（sim.js は前に数えた票のままにする）
   if (vote) {
     const n = count.get(String(vote));
     // 読めない時（消えた投稿で 400 など）は止めずに進む。voteComments は null のまま（その回は票を数えない）
-    try { voteComments = n === 0 ? [] : (await readPost(String(vote))).filter(notOwner); } catch (e) { log('投票の投稿のコメントを読めませんでした：' + e.message.slice(0, 120)); }
+    try { voteComments = n === 0 ? [] : (await readPost(String(vote))).filter(notOwner); } catch (e) { voteFailed = true; log('投票の投稿のコメントを読めませんでした：' + e.message.slice(0, 120)); }
     if (n != null) next.media[String(vote)] = n;
   }
   // 対決投票：その投稿のコメントを毎回ぜんぶ読む（数え直すので）。読めなかった時は入れない（締め切りは読めるまで待つ）
@@ -270,9 +270,18 @@ async function collect({ cfg = {}, env = {}, userId, token, cache = null, now = 
     }
   }
   const data = { fetchedAt: now.toISOString(), followers: next.followers, joinComments, voteComments, scan: { ...stats, full } };
+  if (voteFailed) data.voteFailed = true;
   if (versusComments) data.versusComments = versusComments;
   if (owner) data.owner = owner;
   return { data, cache: next, calls: apiCalls - start, stats: { ...stats, full } };
+}
+
+// アカウントごと読めない時（IG_TOKEN・IG_USER_ID が使えない、投稿の一覧が 400 など）の印。inbox にはこれだけ書く（コメントは入れない）。
+//   sim.js・join.js は failed を見たら、その日のインスタの分（住む人・投票・フォロワー）を飛ばし、票は前に数えたままにする
+const failedInbox = (e, now = new Date()) => ({ fetchedAt: now.toISOString(), failed: true, error: String((e && e.message) || e).slice(0, 200), joinComments: null, voteComments: null });
+// 読む。読めなかったら止めずに印を返す（毎日の更新を止めない）
+async function collectOrFail(opts) {
+  try { return { ok: true, ...(await collect(opts)) }; } catch (e) { return { ok: false, data: failedInbox(e, opts && opts.now) }; }
 }
 
 // ---------- Webhook（コメントがついたら知らせてもらう）をこのアカウントでオンにする ----------
@@ -342,12 +351,18 @@ async function main() {
   if (useCache) { try { cache = JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch (e) { cache = null; } }
   let state = null;
   try { state = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'state.json'), 'utf8')); } catch (e) { state = null; }
-  const r = await collect({ cfg: readConfig(), env: process.env, userId, token, cache, hint: process.env.IG_HINT_MEDIA, state });
+  const r = await collectOrFail({ cfg: readConfig(), env: process.env, userId, token, cache, hint: process.env.IG_HINT_MEDIA, state });
+  if (!r.ok) { // アカウントごと読めない：印だけ書いて 0 で終わる（島の更新は止めない。覚え書きは書きかえない）
+    fs.writeFileSync(OUT, JSON.stringify(r.data, null, 1) + '\n');
+    console.log('::error::インスタを読めませんでした（IG_TOKEN か IG_USER_ID を確かめてください）：' + r.data.error);
+    console.log('今日はインスタの分（住む人・投票・フォロワー）を飛ばして、島の更新は続けます');
+    return;
+  }
   fs.writeFileSync(OUT, JSON.stringify(r.data, null, 1) + '\n');
   if (useCache) fs.writeFileSync(CACHE, JSON.stringify(r.cache) + '\n');
   const s = r.stats;
   console.log(`フォロワー ${r.data.followers} 人・住みたいのコメント ${r.data.joinComments.length} 件・投票のコメント ${r.data.voteComments ? r.data.voteComments.length : 0} 件を読みました`);
   console.log(`投稿 ${s.posts} 件を見て、読んだ ${s.read}・前と同じで読まない ${s.skipped}・コメントなし ${s.empty}${s.full ? '（全部読み直し）' : ''}。API ${r.calls} 回`);
 }
-module.exports = { sendPrivateReply, dmReady, postCode, normPostUrl, sameMedia, urlList, findMediaIds, resolveMedia, scanOpts, hintIds, collect, subscribeWebhook, _setFetch };
+module.exports = { sendPrivateReply, dmReady, postCode, normPostUrl, sameMedia, urlList, findMediaIds, resolveMedia, scanOpts, hintIds, collect, collectOrFail, failedInbox, subscribeWebhook, _setFetch };
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });

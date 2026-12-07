@@ -220,6 +220,41 @@ t('sim.js にコメントを入れると村人が増え、投票が数えられ�
   assert.strictEqual(vs.length, 6, '3 人 + フォロワー 3 人（2 回取り込んでも同じ）');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+t('インスタを読めなかった日（failed の印）：sim は住む人・票を数え直さず前のまま進む・join.js も止まらない', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-test-'));
+  fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
+  const env = { ...process.env, TOWN_DATA: dir };
+  const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8' });
+  node('tools/init.js', '--seed', 'test', '--start', '2026-11-01', '--fixed-base');
+  const inbox = path.join(dir, 'inbox.json');
+  fs.writeFileSync(inbox, JSON.stringify({ followers: sample.followers, joinComments: sample.joinComments, voteComments: null }));
+  node('tools/sim.js', '--inbox', inbox);
+  let st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.ok(st.votes.length >= 1, '投票が開く');
+  for (const v of st.votes) { v.opensAt = sample.vote.opensAt; v.closesAt = '2099-01-01T00:00:00+09:00'; v.closesDay = st.day + 50; }
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st));
+  fs.writeFileSync(inbox, JSON.stringify({ followers: sample.followers, joinComments: sample.joinComments, voteComments: sample.voteComments }));
+  node('tools/sim.js', '--inbox', inbox);
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  const before = st.votes.map((v) => ({ kind: v.kind, votes: v.votes, voters: v.voters }));
+  assert.ok(before.some((v) => v.votes && (v.votes.A + v.votes.B + v.votes.C) > 0), '読めた日は票が入る');
+  const vs0 = JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8')).length;
+  // 読めなかった日：instagram.js が書く印だけの inbox
+  fs.writeFileSync(inbox, JSON.stringify(require('../tools/instagram.js').failedInbox(new Error('Graph API 400: Object with ID does not exist'))));
+  const out = node('tools/sim.js', '--inbox', inbox);
+  assert.ok(/インスタを読めなかった日/.test(out), 'log に出す');
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  for (const b of before) { const v = st.votes.find((x) => x.kind === b.kind); assert.deepStrictEqual(v && { kind: v.kind, votes: v.votes, voters: v.voters }, b, '票は前に数えたまま（0 に戻さない）：' + b.kind); }
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8')).length, vs0, '住む人は増えも減りもしない');
+  node('tools/join.js', '--inbox', inbox); // 受付も止まらない
+  // 次の日にまた読めたら、同じコメントでも二重に数えない
+  fs.writeFileSync(inbox, JSON.stringify({ followers: sample.followers, joinComments: sample.joinComments, voteComments: sample.voteComments }));
+  node('tools/sim.js', '--inbox', inbox);
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  for (const b of before) { const v = st.votes.find((x) => x.kind === b.kind); assert.deepStrictEqual(v.votes, b.votes, '読めた日にもう一度数えても同じ票：' + b.kind); }
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8')).length, vs0, '同じコメントで住む人は二重にならない');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 t('投票のお休み（config.votePause）：お休みの間は新しい投票を開かず、お休みの後の投票は消す。前の投票の結果は残す。on を false で再開', () => {
   const live = JSON.parse(read0(LIVE_CFG, 'utf8')); // 本番のまま読む
   assert.ok(live.votePause && live.votePause.on === true && live.votePause.from === '2026-12-01 00:00', '本番は 12/1 0:00 からお休み');
@@ -3095,7 +3130,23 @@ at('投票の投稿が読めない（400：消えた投稿）時も collect は�
   assert.strictEqual(r.data.voteComments, null, '投票は読めなかったので null（票を数えない）');
   assert.ok(r.data.joinComments.some((c) => c.id === 'c1'), 'ほかの投稿の「住みたい」は読む');
   assert.ok(logs.some((m) => /投票の投稿のコメントを読めませんでした/.test(m)), '読めなかったことを log に出す');
+  assert.strictEqual(r.data.voteFailed, true, '投票の投稿を読めなかった印（sim.js は前の票のまま）');
   IG._setFetch(null);
+});
+at('アカウントごと読めない（投稿の一覧が 400）時は止めずに「読めなかった」印を返す（コメントは入れない）', async () => {
+  IG._setFetch(async () => ({ ok: false, status: 400, text: async () => '{"error":{"message":"Object with ID 1 does not exist"}}' }));
+  const r = await IG.collectOrFail({ cfg: { votePostUrl: 'https://www.instagram.com/p/VOTE1/' }, env: { IG_VOTE_MEDIA: '999' }, userId: 'U1', token: 'T', now: NOW_IG, log: () => {} });
+  assert.strictEqual(r.ok, false, '投げずに返す');
+  assert.strictEqual(r.data.failed, true, '読めなかった印');
+  assert.strictEqual(r.data.joinComments, null); assert.strictEqual(r.data.voteComments, null);
+  assert.ok(/400/.test(r.data.error) && !/access_token|T\b/.test(r.data.error.replace(/Object with ID 1/, '')), 'なぜ読めなかったかだけ（鍵は入れない）');
+  // 読める時は今までどおり
+  fakeIG(MEDIA, CM);
+  const ok = await IG.collectOrFail({ cfg: { votePostUrl: 'https://www.instagram.com/p/VOTE1/' }, env: {}, userId: 'U1', token: 'T', now: NOW_IG, log: () => {} });
+  assert.ok(ok.ok && ok.data.voteComments.length === 2 && !ok.data.failed && !ok.data.voteFailed);
+  IG._setFetch(null);
+  const src = fs.readFileSync(path.join(ROOT, 'tools', 'instagram.js'), 'utf8');
+  assert.ok(/if \(!r\.ok\) \{[^]*?return;/.test(src) && !/process\.exit\(1\)[^\n]*collectOrFail/.test(src), '読めない時は印を書いて 0 で終わる（main）');
 });
 at('最近の投稿：数（joinScanPosts）・日にち（joinScanDays）で切る・おかしな値は既定', async () => {
   assert.deepStrictEqual(IG.scanOpts({}), { posts: 25, days: 60 });

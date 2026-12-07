@@ -22,6 +22,7 @@ if (process.env.GITHUB_ACTIONS && P.saltIsDev) { console.error('TOWN_SALT があ
 const inboxFile = opt('--inbox', path.join(DATA, 'inbox', 'instagram.json'));
 let inbox = fs.existsSync(inboxFile) ? JSON.parse(fs.readFileSync(inboxFile, 'utf8')) : null;
 if (inbox && inbox.sample) inbox = null; // 見本ファイルは使わない
+if (inbox && inbox.failed) { console.log('インスタを読めなかったので、コメントの受付は飛ばします'); inbox = null; } // instagram.js の「読めなかった」印
 const nowArg = opt('--now', process.env.TOWN_NOW || null);
 const NOW = nowArg ? new Date(nowArg) : new Date();
 

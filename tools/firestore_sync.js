@@ -61,7 +61,8 @@ const toFs = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typ
   const word = (config.firebase && config.firebase.linkWord) || 'つなぐ';
 
   // 1. つなぐコード：インスタのコメントの from.id で村人を決め、コードを出した Google の uid と結ぶ
-  const inbox = read('inbox/instagram.json', null);
+  let inbox = read('inbox/instagram.json', null);
+  if (inbox && inbox.failed) inbox = null; // インスタを読めなかった日の印（tools/instagram.js）
   let linked = 0;
   for (const { code, igId } of PR.linksFrom(inbox && inbox.joinComments, word)) {
     const c = await api('GET', `/linkCodes/${code}`);
