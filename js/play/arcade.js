@@ -305,7 +305,7 @@ function craneGame(A) {
   }
   // はじめのぬいぐるみ：少しすき間をあけて、少し傾けて少し上から落とし、しばらく動かしてなじませる（寄りかかったり、倒れたりしたまま始まる）
   //   1 こずつ上から落とすので、先に落ちた物の上に乗ったり、寄りかかったりする。3 こに 1 こは横に倒れた向きで落とす
-  { for (let n = 0; n < 13; n++) {
+  { for (let n = 0; n < 6; n++) { // 6 こ：床が見えて、1 こずつ狙える数
       let x = 0, z = 0; for (let k = 0; k < 200; k++) { x = (Math.random() * 2 - 1) * (PIT.x - 0.22); z = (Math.random() * 2 - 1) * (PIT.z - 0.22); if (freeAt(x, z, null, n < 9 ? 0.36 : 0.12)) break; }
       const p = addPrize(x, z, PRIZES[n % PRIZES.length], 0.45, 0.7);
       if (n % 3 === 1) p.q.premultiply(_q.setFromAxisAngle(_t.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 1.45 + Math.random() * 0.3));
