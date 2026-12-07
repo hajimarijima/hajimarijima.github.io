@@ -37,8 +37,9 @@ module.exports = function boardTests({ at, ROOT }) {
     const bf = fs.readFileSync(path.join(ROOT, 'js', 'boardfeed.js'), 'utf8'), idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(!/ドラッグで回す・つまんで寄る/.test(idx), '地図の左下の案内はなくした（チャット欄を置く）');
     assert.ok(idx.includes('js/boardfeed.js'));
-    for (const s of ['/board/list', '/board/state', '/board/post', '/board/report', '/board/remove', '/mail/agree', 'checkPost(', 'tos.html', '利用規約', '同意して送る', 'やめる', 'DM で', 'visualViewport', "'pointerdown'", "'touchstart'", "'keydown'", 'body.notags .bfeed', 'html.fs-on .bfeed', 'type="text"', 'maxlength="100"'])
+    for (const s of ['/board/list', '/board/state', '/board/post', '/board/report', '/board/remove', '/mail/agree', 'checkPost(', 'tos.html', '利用規約', '同意して送る', 'やめる', 'DM で', 'visualViewport', "'pointerdown'", "'touchstart'", "'keydown'", 'html.fs-on .bfeed', 'type="text"', 'maxlength="100"'])
       assert.ok(bf.includes(s), 'boardfeed.js：' + s);
+    assert.ok(!bf.includes('body.notags .bfeed'), '町の文字を隠すボタンでチャット欄は隠れない（スマホで覚えていて出なくなっていた）');
     assert.ok(/const N = 5\b/.test(bf), '吹き出しは 5 件');
     assert.ok(/font-size: 16px/.test(bf), 'スマホで入力欄が拡大されない大きさ');
     assert.ok(!/<textarea/.test(bf), '入力は 1 行');

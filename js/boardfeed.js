@@ -4,7 +4,7 @@
 //   書く：/board/post（100 字・1 日 20 件・30 秒あける・禁止語・URL。決まりは js/board.js、受け口は worker.mjs の 6.5)）。村人とつながっていない人は書けず、DM の案内を出す
 //   送信を押した時に同意のポップアップ（書きこみのきまり・数の決まり・利用規約 tos.html へのリンク）。この端末で 1 回同意したら次から出さない。受け口に同意がまだなら /mail/agree も送る
 //   ?demo-me=1 は見本（何も送らない。&demo-staff=1 で admin の見え方）。新しい物が下、古い物ほど上で薄く。吹き出し・入力欄・ボタンだけが押せる（ほかの所は地図をそのまま動かせる）
-//   町の文字を隠す（body.notags）と隠れる。村人のカードが出ている間も隠れる。全画面（html.fs-on）でも出す。スマホのキーボードが出たら、入力欄が見える所まで上げる
+//   町の文字を隠す（body.notags）ボタンでは隠さない（スマホで一度押すと覚えていて、チャット欄ごと出なくなっていた）。村人のカードが出ている間も隠れる。全画面（html.fs-on）でも出す。スマホのキーボードが出たら、入力欄が見える所まで上げる
 import { load, esc } from './common.js';
 import { apiBase, isDemo, whoami, api } from './mine.js';
 import { demoPosts, boardCfg, checkPost, BOARD_ERR, postTime } from './board.js';
@@ -30,7 +30,7 @@ const CSS = `
 .bfeed-f input:focus { outline: 2px solid #f0b35a; outline-offset: 0; }
 .bfeed-f button { flex: none; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 3.6em; padding: 0 10px; border-radius: 7px; border: 0; background: #e07b39; color: #fff; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .bfeed-f button:disabled { background: #9a9a9a; cursor: default; }
-body.notags .bfeed, html.photo-on .bfeed, .map:has(.vcard:not([hidden])) .bfeed { display: none; }
+html.photo-on .bfeed, .map:has(.vcard:not([hidden])) .bfeed { display: none; }
 @media (max-width: 760px) {
   .townpage .bfeed { bottom: 42px; width: min(300px, calc(100% - 112px)); }
   .bfeed ul button { font-size: 11px; padding: 2px 8px; }
