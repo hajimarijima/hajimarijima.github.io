@@ -305,7 +305,7 @@ function craneGame(A) {
   }
   // はじめのぬいぐるみ：少しすき間をあけて、少し傾けて少し上から落とし、しばらく動かしてなじませる（寄りかかったり、倒れたりしたまま始まる）
   //   1 こずつ上から落とすので、先に落ちた物の上に乗ったり、寄りかかったりする。3 こに 1 こは横に倒れた向きで落とす
-  { for (let n = 0; n < 13; n++) {
+  { for (let n = 0; n < 6; n++) { // 6 こ：床が見えて、1 こずつ狙える数
       let x = 0, z = 0; for (let k = 0; k < 200; k++) { x = (Math.random() * 2 - 1) * (PIT.x - 0.22); z = (Math.random() * 2 - 1) * (PIT.z - 0.22); if (freeAt(x, z, null, n < 9 ? 0.36 : 0.12)) break; }
       const p = addPrize(x, z, PRIZES[n % PRIZES.length], 0.45, 0.7);
       if (n % 3 === 1) p.q.premultiply(_q.setFromAxisAngle(_t.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 1.45 + Math.random() * 0.3));
@@ -329,10 +329,10 @@ function craneGame(A) {
   }
   // 振り子：台車の加速の反対へふれ、重力で戻り、空気と軸のまさつで収まる。下がるほどワイヤーが長く、ゆっくりゆれる
   function swing(dt, ax, az) {
-    const L = Math.max(0.15, 2.4 - (C.hy + 0.16)), w2 = 9.8 / L, dmp = 0.7;
-    C.vx += (-w2 * C.ox - ax - dmp * C.vx) * dt; C.vz += (-w2 * C.oz - az - dmp * C.vz) * dt;
+    const L = Math.max(0.15, 2.4 - (C.hy + 0.16)), w2 = 9.8 / L, dmp = 4, fk = 0.5; // ゆれ幅は台車の加速の半分ぶん・1〜1.5 秒で収まる
+    C.vx += (-w2 * C.ox - ax * fk - dmp * C.vx) * dt; C.vz += (-w2 * C.oz - az * fk - dmp * C.vz) * dt;
     C.ox += C.vx * dt; C.oz += C.vz * dt;
-    const lim = 0.16; if (Math.hypot(C.ox, C.oz) > lim) { const k = lim / Math.hypot(C.ox, C.oz); C.ox *= k; C.oz *= k; }
+    const lim = 0.08; if (Math.hypot(C.ox, C.oz) > lim) { const k = lim / Math.hypot(C.ox, C.oz); C.ox *= k; C.oz *= k; }
     // ガラスの内側から出ない
     const mx = PIT.x - 0.13, mz = PIT.z - 0.13;
     if (Math.abs(cX()) > mx) { C.ox = Math.sign(cX()) * mx - C.x; C.vx *= -0.3; }
@@ -486,7 +486,7 @@ function craneGame(A) {
   return {
     scene, C, prizes,
     // 正面と真横（横のガラスからのぞきこむ）。横長の画面ではクレーンが高さの 8 割ほど
-    view: (cam, aspect) => (C.side ? fitCam(cam, aspect, [0.1, 1.5, 0.05], 2.45, 4.0, [1, 0.3, 0]) : fitCam(cam, aspect, [0, 1.5, 0.5], 2.75, 4.0, [0, 0.3, 1])),
+    view: (cam, aspect) => (C.side ? fitCam(cam, aspect, [0.1, 1.68, 0.05], 2.6, 4.7, [1, 0.22, 0]) : fitCam(cam, aspect, [0, 1.5, 0.5], 2.75, 4.0, [0, 0.3, 1])),
     sideView: () => (C.side = !C.side),
     update, insert, drop, hits,
     tap() {},
@@ -709,7 +709,7 @@ function medalGame(A) {
   rb(G, -W, W, 1.93, 1.97, -0.95, -0.72, CHROME, 0.01);
   // ボールの箱（うしろの柱の上）と、場の上まで出る透明な管
   const BALLR = 0.045;
-  const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.6, -1.13), new THREE.Vector3(0, 2.6, -0.62), new THREE.Vector3(0, 2.52, -0.44), new THREE.Vector3(0, 2.38, -0.4)]);
+  const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.6, -1.13), new THREE.Vector3(0.16, 2.6, -0.93), new THREE.Vector3(0.32, 2.5, -0.82), new THREE.Vector3(0.36, 2.3, -0.78)]); // ボールは台のいちばん奥から出る（まん中のタワーの穴のふたの上には落とさない）
   {
     rb(G, -0.2, 0.2, 2.45, 2.76, -1.45, -1.12, mat(0xffe07a, { r: 0.4 }), 0.04);
     label(G, 'ボール', 0.26, 0.08, 0, 2.712, -1.118, '#e0287f', 0.2);
@@ -1108,9 +1108,9 @@ function medalGame(A) {
     for (const b of balls) {
       b.on = null;
       if (b.st === 'pipe') { b.t += dt; if ((T.st === 'wait' || T.st === 'grow') && b.t > 0.7) b.t = 0.7; // タワーの間は管の中で待つ
-        const u = Math.min(1, b.t / 0.9); PIPE.getPoint(u * u, _p); b.x = _p.x; b.y = _p.y; b.z = _p.z; if (u >= 1) { b.st = 'on'; b.vy = -0.6; b.vz = 0.1; } continue; }
+        const u = Math.min(1, b.t / 0.9); PIPE.getPoint(u * u, _p); b.x = _p.x; b.y = _p.y; b.z = _p.z; if (u >= 1) { b.st = 'on'; b.vy = -0.6; b.vz = 0.02; } continue; }
       if (b.st !== 'on') continue;
-      if (b.y - BALLR >= FY + PH - 0.003 && onPu(b.x, b.z, b.y - BALLR) && b.y - BALLR < FY + PH + 0.01) { b.z += dz; b.x += dx; } // 押し台の上なら、いっしょに動く
+      if (b.y - BALLR >= FY + PH - 0.003 && onPu(b.x, b.z, b.y - BALLR) && b.y - BALLR < FY + PH + 0.01) { b.z += dz; b.x += dx; b.vz += 0.6 * dt; } // 押し台の上なら、いっしょに動く（上の面はほんの少し手前へ下がっていて、ボールはゆっくり手前へころがる）
       b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= 0.95; b.vz *= 0.95;
     }
   }
@@ -1126,6 +1126,7 @@ function medalGame(A) {
       let base = onTop ? FY + PH : FY; if (!onTop && b.z > FE) base = -9;
       if (b.y - BALLR <= base) { b.y = base + BALLR; if (b.vy < 0) b.vy = 0; }
       corner(b, Math.abs(b.x - P.x) < PRX && b.y - BALLR >= PRB - 0.004 ? P.z + PRZ : P.z, FY + PH); corner(b, FE, FY); tPush(b, BALLR);
+      if (S.lid > 0.02 && b.y - BALLR < FY + PH + 0.02) { const hx = b.x - P.x, hz = b.z - (P.z + MH.z), d = Math.hypot(hx, hz), lim = MH.r + BALLR * 0.2; if (d < lim) { const k = Math.min(lim - d, 0.01); b.x += (d > 1e-6 ? hx / d : 1) * k; b.z += (d > 1e-6 ? hz / d : 0) * k; } } // ふたが開くと、穴の上のボールは外へよける（穴にはまって止まらない）
       if (b.z > FE + 0.14 - BALLR - 0.004) { b.z = FE + 0.14 - BALLR - 0.004; b.vz = 0; }
       // メダルと当たる：メダル（平たい円柱）のいちばん近い点から押し出す
       for (const m of ms) {
@@ -1156,6 +1157,8 @@ function medalGame(A) {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
       if (b.st === 'on' && b.y < FY - 0.04) { b.st = 'out'; b.t = 0; b.tx = Math.max(-0.6, Math.min(0.6, b.x)); }
+      else if (b.st === 'on' && b.y - BALLR - (FY + PH) < 0.03 && b.y - BALLR > FY + PH - 0.02 && Math.abs(b.x - P.x) < CK.hx + BALLR * 0.4 && Math.abs(b.z - (P.z + CK.z)) < CK.hz + BALLR * 0.6) { b.st = 'ck'; b.cx = b.x - P.x; b.cz = b.z - (P.z + CK.z); b.vy = -0.3; if (!warm) lotIn(); } // 入賞口に入った：引っかからずに中へ落ちて、抽選へ
+      else if (b.st === 'ck') { b.vy -= 9.8 * dt; b.y += b.vy * dt; const k = Math.min(1, dt * 14), lx = CK.hx - BALLR - 0.004, lz = CK.hz - BALLR - 0.004; b.cx += (Math.max(-lx, Math.min(lx, b.cx)) - b.cx) * k; b.cz += (Math.max(-lz, Math.min(lz, b.cz)) - b.cz) * k; b.x = P.x + b.cx; b.z = P.z + CK.z + b.cz; /* ふちにかかっていたら口のまん中へ寄せながら落とす */ if (b.y < FY + PH - BALLR * 2.2) { G.remove(b.mesh); balls.splice(i, 1); } } // 口の中へ消える
       else if (b.st === 'out') { // 筒の中を落ちて受け皿へ。着いたら当たり
         b.t += dt; b.x += (b.tx - b.x) * Math.min(1, dt * 10);
         if (!b.got) { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.z = Math.min(b.y + BALLR > 0.545 ? FE + 0.14 - BALLR - 0.004 : 0.8, b.z + 0.5 * dt); }
@@ -1457,7 +1460,7 @@ const CSS = `
 @media (max-width:420px){.arc-tabs{gap:4px;padding:0 8px 8px}.arc-tabs button{font-size:12px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
 .arc-sub{display:flex;gap:6px;padding:0 10px 10px}
-.arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 3px 0 #e2c49a}
+.arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 3px 0 #e2c49a;white-space:nowrap}.arc-sub:has(> :nth-child(4)) button{font-size:12px;padding:9px 1px}
 .arc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:86%;overflow:auto;background:#fffaf0;color:#5a3a1a;border:2px solid #ff5fb4;border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .arc-pop h3{margin:0 0 8px;font-size:16px;white-space:nowrap}
 .arc-pop .row{display:flex;align-items:center;gap:8px;padding:5px 2px;border-top:1px solid #f0dcc0;white-space:nowrap}
@@ -1489,6 +1492,8 @@ function thumb(P) {
 const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame], ['roulette', 'ルーレット', rouletteGame]];
 const RANK_NAME = { mole: 'もぐらたたき' };
 
+// 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
+const TEST_ADD = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' || /[?&]test=1\b/.test(location.search || ''));
 // host を渡すと、その中（遊ぶのゲーセンタブ）で動かす。渡さなければ画面いっぱいに開く
 export function openArcade(first = 'crane', opts = {}) {
   addCss();
@@ -1497,16 +1502,30 @@ export function openArcade(first = 'crane', opts = {}) {
   el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="島コイン（テスト）"><img src="${COIN_URL}" alt="島コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div><button type="button" class="arc-cam" hidden></button></div><div class="arc-ctl"></div>' +
-    '<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button><button type="button" data-s="add">テスト +100 枚</button></div>';
+    `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${TEST_ADD ? '<button type="button" data-s="add">テスト+100</button>' : ''}</div>`;
   (host || document.body).append(el);
   const $ = (s) => el.querySelector(s), view = $('.arc-view'), hudEl = $('.arc-hud'), msgEl = $('.arc-msg'), ctlEl = $('.arc-ctl');
   if (host) view.append(ctlEl); // タブの中では、釣りのボタンと同じく遊ぶ欄の下にのせる
+  let icoin = null; // 島コイン（テスト）の時だけ：ルーレットの賭けと上の数
+  if (opts.coin) { // 島コイン（テスト。js/play/coinpanel.js。数えるのは受け口）：ミッション・お仕事・使い道の欄を遊ぶ欄の上に重ねて開く
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'icoin'; b.textContent = '島コイン'; $('.arc-sub').prepend(b);
+    import('./coinpanel.js').then((m) => {
+      const cl = m.coinClient(opts.coin.config, opts.coin.W); let hold = 0; // hold：ルーレットの払い戻し（ボールが止まるまで数に出さない）
+      icoin = api.coin = { // ルーレットは島コインで賭ける（止まる数は受け口が決める。js/play/roulette.js）
+        have: () => Math.max(0, ((cl.S && cl.S.coin) || 0) - hold), get max() { return (cl.S && cl.S.roulette.max) || 100; },
+        async spin(bets) { const r = await cl.call({ t: 'roulette', bets }); hold = r.spin.back; coinUi(); return r.spin; },
+        done() { hold = 0; coinUi(); },
+      };
+      cl.subs.push(() => coinUi()); cl.call().catch(() => {});
+      b.onclick = () => { A.coinPanel = m.openCoinPanel(view, { ...opts.coin, client: cl, coinUrl: COIN_URL, onMedals: (n) => medals.set(medals.get() + n) }); };
+    });
+  }
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
   let game = null, gkey = null, pop = null;
-  const coinUi = () => { $('.arc-coin b').textContent = wallet.get(); };
+  const coinUi = () => { $('.arc-coin b').textContent = icoin ? icoin.have() : wallet.get(); if (icoin) $('.arc-coin').title = '島コイン'; };
   const przUi = () => { $('[data-s="prz"]').textContent = `取ったもの ${prizeList.get().length}`; };
   const api = {
     luck: null,
@@ -1554,7 +1573,7 @@ export function openArcade(first = 'crane', opts = {}) {
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
   el.querySelector('[data-s="rank"]').onclick = showRank;
-  el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
+  if (TEST_ADD) el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
   // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', (e) => {

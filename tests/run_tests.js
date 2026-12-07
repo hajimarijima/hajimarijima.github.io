@@ -5189,9 +5189,12 @@ t('招待リンク：DM の「紹介 key」で招待した人が付き、人数�
   const life = { [host.key]: { diary: [], inv: [], slots: 5 }, [b.key]: { diary: [] }, [c.key]: { diary: [] } };
   const got = TT.awardTitles({ config: cfg, villagers: S.villagers, life, history: [] }, { day: 1, date: 'x' }).filter((g) => g.title.auto === 'referrals');
   assert.deepStrictEqual(got.map((g) => g.title.id), ['ref_1']);
-  assert.ok(life[host.key].inv.some((s) => s && s.item === 'apple' && s.n === 10), 'ごほうびのりんご');
+  assert.strictEqual(life[host.key].coin, cfg.titles.list.find((x) => x.id === 'ref_1').gift.coin, 'ごほうびの島コイン（L.coin）');
   assert.ok(/ごほうび/.test(life[host.key].diary[0].text));
-  for (const t of cfg.titles.list.filter((x) => x.auto === 'referrals')) for (const k of Object.keys(t.gift || {})) assert.ok(cfg.items[k], t.id + ' のごほうび ' + k);
+  for (const t of cfg.titles.list.filter((x) => x.auto === 'referrals')) {
+    for (const k of Object.keys(t.gift || {})) assert.ok(k === 'coin' || cfg.items[k], t.id + ' のごほうび ' + k);
+    for (const o of t.only || []) assert.ok(cfg.coin.inviteOnly[o], t.id + ' の招待だけの品 ' + o); // 招待だけの着せ替え・インテリア（ガチャには出ない）
+  }
 });
 
 at('交換所の「どれでも」：pick でえらんだ魚だけ出す・合計がちがえばだめ・受け口と同じ', async () => {

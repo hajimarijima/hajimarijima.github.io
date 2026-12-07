@@ -554,7 +554,7 @@ async function main() {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
-    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl }); window.PLAY.arcade = arc; }); return; }
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W } : null }); window.PLAY.arcade = arc; }); return; }
     if (arc && arc.pause) arc.pause(!on);
   }
 
