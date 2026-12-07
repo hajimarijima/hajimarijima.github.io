@@ -329,10 +329,10 @@ function craneGame(A) {
   }
   // 振り子：台車の加速の反対へふれ、重力で戻り、空気と軸のまさつで収まる。下がるほどワイヤーが長く、ゆっくりゆれる
   function swing(dt, ax, az) {
-    const L = Math.max(0.15, 2.4 - (C.hy + 0.16)), w2 = 9.8 / L, dmp = 0.7;
-    C.vx += (-w2 * C.ox - ax - dmp * C.vx) * dt; C.vz += (-w2 * C.oz - az - dmp * C.vz) * dt;
+    const L = Math.max(0.15, 2.4 - (C.hy + 0.16)), w2 = 9.8 / L, dmp = 4, fk = 0.5; // ゆれ幅は台車の加速の半分ぶん・1〜1.5 秒で収まる
+    C.vx += (-w2 * C.ox - ax * fk - dmp * C.vx) * dt; C.vz += (-w2 * C.oz - az * fk - dmp * C.vz) * dt;
     C.ox += C.vx * dt; C.oz += C.vz * dt;
-    const lim = 0.16; if (Math.hypot(C.ox, C.oz) > lim) { const k = lim / Math.hypot(C.ox, C.oz); C.ox *= k; C.oz *= k; }
+    const lim = 0.08; if (Math.hypot(C.ox, C.oz) > lim) { const k = lim / Math.hypot(C.ox, C.oz); C.ox *= k; C.oz *= k; }
     // ガラスの内側から出ない
     const mx = PIT.x - 0.13, mz = PIT.z - 0.13;
     if (Math.abs(cX()) > mx) { C.ox = Math.sign(cX()) * mx - C.x; C.vx *= -0.3; }
