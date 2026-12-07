@@ -824,5 +824,23 @@
   "display": "_minato._.14",
   "via": "dm",
   "joinedAt": "18:16"
+ },
+ {
+  "key": "dfd342457e",
+  "igId": "41f8d21df9515b1d",
+  "name": "yuuna.121227",
+  "userHash": "c75911e03b49ecf6",
+  "skin": 104,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "12-27",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "yuuna.121227",
+  "via": "dm",
+  "joinedAt": "18:25"
  }
 ]
