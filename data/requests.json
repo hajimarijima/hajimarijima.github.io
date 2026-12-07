@@ -1,5 +1,93 @@
 {
- "buildings": {},
- "other": [],
- "updated": "2026-12-07T07:40:53.308Z"
+ "buildings": {
+  "bakery": {
+   "name": "パン屋",
+   "count": 2,
+   "firstDay": 2,
+   "lastDay": 2
+  },
+  "theater": {
+   "name": "劇場",
+   "count": 1,
+   "firstDay": 2,
+   "lastDay": 2
+  },
+  "school": {
+   "name": "学校",
+   "count": 1,
+   "firstDay": 2,
+   "lastDay": 2
+  }
+ },
+ "other": [
+  {
+   "text": "すませて",
+   "count": 2
+  },
+  {
+   "text": "はにわの銅像",
+   "count": 1
+  },
+  {
+   "text": "サーカス",
+   "count": 1
+  },
+  {
+   "text": "ラーメン屋",
+   "count": 1
+  },
+  {
+   "text": "犬カフェ",
+   "count": 1
+  },
+  {
+   "text": "猫カフェ",
+   "count": 1
+  },
+  {
+   "text": "野球場",
+   "count": 1
+  },
+  {
+   "text": "住みたいです 、鉄道",
+   "count": 1
+  },
+  {
+   "text": "薬局か病院",
+   "count": 1
+  },
+  {
+   "text": "動物園",
+   "count": 1
+  },
+  {
+   "text": "住みたいコンサート場",
+   "count": 1
+  },
+  {
+   "text": "レモンティー屋前の動画",
+   "count": 1
+  },
+  {
+   "text": "ゲームセンター",
+   "count": 1
+  },
+  {
+   "text": "病院",
+   "count": 1
+  },
+  {
+   "text": "競技場",
+   "count": 1
+  },
+  {
+   "text": "テニスコート",
+   "count": 1
+  },
+  {
+   "text": "住みたい野球場",
+   "count": 1
+  }
+ ],
+ "updated": "2026-12-07T16:04:18.809Z"
 }

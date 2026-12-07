@@ -17,7 +17,8 @@
   "via": "dm",
   "joinedAt": "07:04",
   "titles": [
-   "first_villager"
+   "first_villager",
+   "homeowner"
   ],
   "oreAt": "2026-12-04T22:49:47.227Z",
   "oreMode": "keep",
@@ -39,7 +40,10 @@
   "hidden": false,
   "display": "q00fnw",
   "via": "dm",
-  "joinedAt": "07:13"
+  "joinedAt": "07:13",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "cdb613e405",
@@ -58,7 +62,10 @@
   "display": "ranran_12_02",
   "via": "dm",
   "profileAt": "2026-12-04T22:13:28.248Z",
-  "joinedAt": "07:13"
+  "joinedAt": "07:13",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "2843a0d0a9",
@@ -80,7 +87,10 @@
   "oreAt": "2026-12-06T11:54:22.898Z",
   "oreMode": "keep",
   "profileAt": "2026-12-06T11:54:22.898Z",
-  "mbti": "INFP"
+  "mbti": "INFP",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "5c9f978c6b",
@@ -98,7 +108,10 @@
   "hidden": false,
   "display": "kyouryu_gaogao0",
   "via": "dm",
-  "joinedAt": "07:50"
+  "joinedAt": "07:50",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "2509e73e56",
@@ -122,7 +135,7 @@
   "profileAt": "2026-12-06T10:14:51.857Z",
   "mbti": "INFJ",
   "titles": [
-   "big_catch"
+   "homeowner"
   ]
  },
  {
@@ -143,7 +156,8 @@
   "via": "dm",
   "joinedAt": "08:00",
   "titles": [
-   "first_diamond"
+   "first_diamond",
+   "homeowner"
   ]
  },
  {
@@ -166,14 +180,17 @@
   "oreAt": "2026-12-05T00:09:35.749Z",
   "oreMode": "keep",
   "profileAt": "2026-12-05T00:09:35.749Z",
-  "mbti": "INFP"
+  "mbti": "INFP",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "094298950e",
   "igId": "d8fcb6012d2dd0e6",
   "name": "____ayu.s2zt",
   "userHash": "7187c3aeb3fe3a52",
-  "skin": 87,
+  "skin": 153,
   "joined": "2026-12-05",
   "joinedDay": 0,
   "source": "comment",
@@ -185,10 +202,13 @@
   "display": "____ayu.s2zt",
   "via": "dm",
   "joinedAt": "08:16",
-  "profileAt": "2026-12-06T22:24:34.397Z",
+  "profileAt": "2026-12-07T08:06:07.251Z",
   "titles": [
-   "big_catch"
-  ]
+   "homeowner"
+  ],
+  "mbti": "INFJ",
+  "gender": "f",
+  "skinBody": "female"
  },
  {
   "key": "8bc1e5dc96",
@@ -207,7 +227,10 @@
   "hidden": false,
   "display": "kikikinoko1231",
   "via": "dm",
-  "joinedAt": "08:36"
+  "joinedAt": "08:36",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "37a4bb4787",
@@ -225,7 +248,10 @@
   "hidden": false,
   "display": "banamaru1102",
   "via": "dm",
-  "joinedAt": "08:46"
+  "joinedAt": "08:46",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "c7f835466f",
@@ -243,7 +269,10 @@
   "hidden": false,
   "display": "kuma_1525",
   "via": "dm",
-  "joinedAt": "09:27"
+  "joinedAt": "09:27",
+  "titles": [
+   "homeowner"
+  ]
  },
  {
   "key": "e5f63963d6",
@@ -305,9 +334,7 @@
   "oreMode": "chest",
   "profileAt": "2026-12-05T11:18:17.139Z",
   "mbti": "ENFP",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "222f48f2e1",
@@ -390,9 +417,7 @@
   "mbti": "INFP",
   "gender": "f",
   "skinBody": "female",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "4ff6713749",
@@ -448,14 +473,18 @@
   "joined": "2026-12-06",
   "joinedDay": 0,
   "source": "comment",
-  "birthday": "04-19",
+  "birthday": "12-28",
   "profile": {
-   "food": "きのこ"
+   "food": "いちご"
   },
   "hidden": false,
   "display": "jinsei005",
   "via": "dm",
-  "joinedAt": "15:14"
+  "joinedAt": "15:14",
+  "oreAt": "2026-12-07T09:43:01.558Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-07T09:43:01.558Z",
+  "mbti": "INFP"
  },
  {
   "key": "6dfaa037be",
@@ -466,7 +495,7 @@
   "joined": "2026-12-06",
   "joinedDay": 0,
   "source": "comment",
-  "birthday": "01-23",
+  "birthday": "04-02",
   "profile": {
    "food": "りんご"
   },
@@ -476,7 +505,12 @@
   "joinedAt": "15:29",
   "titles": [
    "big_catch"
-  ]
+  ],
+  "oreAt": "2026-12-07T08:55:00.896Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-07T08:55:22.482Z",
+  "gender": "f",
+  "skinBody": "female"
  },
  {
   "key": "a83b8602fd",
@@ -533,7 +567,7 @@
   "source": "comment",
   "birthday": "11-19",
   "profile": {
-   "food": "りんご"
+   "food": "寿司"
   },
   "hidden": false,
   "display": "wata1119ame",
@@ -541,7 +575,10 @@
   "joinedAt": "16:07",
   "titles": [
    "big_catch"
-  ]
+  ],
+  "oreAt": "2026-12-07T11:05:51.617Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-07T11:05:51.617Z"
  },
  {
   "key": "e04db39c1f",
@@ -620,9 +657,7 @@
   "display": "nakochi_kawaiilove",
   "via": "dm",
   "joinedAt": "17:03",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "5a50d3e66d",
@@ -712,8 +747,9 @@
   "joinedAt": "22:17",
   "oreAt": "2026-12-06T21:46:09.863Z",
   "oreMode": "keep",
-  "profileAt": "2026-12-06T21:46:09.863Z",
-  "gender": "m"
+  "profileAt": "2026-12-07T07:41:01.612Z",
+  "gender": "m",
+  "mbti": "ISTJ"
  },
  {
   "key": "3132aaf82c",
@@ -768,7 +804,10 @@
   "hidden": false,
   "display": "soutaro5087",
   "via": "dm",
-  "joinedAt": "17:54"
+  "joinedAt": "17:54",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "10dae0830d",
@@ -779,15 +818,19 @@
   "joined": "2026-12-07",
   "joinedDay": 1,
   "source": "comment",
-  "birthday": "08-05",
+  "birthday": "10-15",
   "profile": {
-   "food": "にんじん"
+   "food": "オムライス"
   },
   "skinBody": "female",
   "hidden": false,
   "display": "riho.kaneko",
   "via": "dm",
-  "joinedAt": "18:01"
+  "joinedAt": "18:01",
+  "oreAt": "2026-12-07T09:35:21.022Z",
+  "oreMode": "chest",
+  "profileAt": "2026-12-07T09:35:37.665Z",
+  "gender": "f"
  },
  {
   "key": "c1edd8303f",
@@ -835,7 +878,7 @@
   "joined": "2026-12-07",
   "joinedDay": 1,
   "source": "comment",
-  "birthday": "12-27",
+  "birthday": "12-12",
   "profile": {
    "food": "パン"
   },
@@ -843,7 +886,9 @@
   "display": "yuuna.121227",
   "via": "dm",
   "joinedAt": "18:25",
-  "profileAt": "2026-12-05T00:39:00.000Z"
+  "profileAt": "2026-12-07T13:46:31.927Z",
+  "oreAt": "2026-12-07T13:46:31.927Z",
+  "oreMode": "chest"
  },
  {
   "key": "a4b9014917",
@@ -911,7 +956,10 @@
   },
   "hidden": false,
   "display": "yuna_bado",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "16d009abc7",
@@ -1048,7 +1096,10 @@
   },
   "hidden": false,
   "display": "jakogofan",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "9bf6ef1f54",
@@ -1100,7 +1151,10 @@
   },
   "hidden": false,
   "display": "_3yu.96_",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "aaffe5cef6",
@@ -1274,7 +1328,10 @@
   },
   "hidden": false,
   "display": "yuwa.0425",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "81c6fcfc09",

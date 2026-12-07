@@ -1072,5 +1072,764 @@
   "who": [
    "874b882adb"
   ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "町割りが決まった。集会所の場所と、その前の広場をあけた。家は広場を囲むように建て、作業台や倉庫などは住む所と分けて建てていく。"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "ymgc_kazが、くわで草を耕して畑にし、種をまいた。",
+  "who": [
+   "222f48f2e1"
+  ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "ymgc_kazが、村ではじめて畑を耕して小麦の種をまいた。",
+  "who": [
+   "222f48f2e1"
+  ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "q00fnwが、たき火で焼き魚を作った。島ではじめての焼き魚。",
+  "who": [
+   "34f67c108f"
+  ],
+  "dish": "grilled_fish"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "q00fnwが、たき火で焼きりんごを作った。島ではじめての焼きりんご。",
+  "who": [
+   "34f67c108f"
+  ],
+  "dish": "baked_apple"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "mashiko_18が、たき火で木の実の串焼きを作った。島ではじめての木の実の串焼き。",
+  "who": [
+   "b1fac4af27"
+  ],
+  "dish": "berry_skewer"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "yuwa.0425が 33cm のアジを釣った！ 島の新記録",
+  "who": [
+   "67308a1fb7"
+  ],
+  "item": "fish_aji",
+  "cm": 33
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "kyouryu_gaogao0が、村ではじめてベッドを作った。",
+  "who": [
+   "5c9f978c6b"
+  ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "first",
+  "text": "kuma_1525が、はじめてじょうろで畑に水をやった。水をやった畑は早く育つ。",
+  "who": [
+   "c7f835466f"
+  ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "yuna_badoが 45cm のサバを釣った！ 島の新記録",
+  "who": [
+   "33be340da3"
+  ],
+  "item": "fish_saba",
+  "cm": 45
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "jakogofanが 51cm のコイを釣った！ 島の新記録",
+  "who": [
+   "b4081949a1"
+  ],
+  "item": "fish_koi",
+  "cm": 51
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "_3yu.96_が 69cm のニジマスを釣った！ 島の新記録",
+  "who": [
+   "2591f94d09"
+  ],
+  "item": "fish_masu",
+  "cm": 69
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "yuna_badoが 49cm のタイを釣った！ 島の新記録",
+  "who": [
+   "33be340da3"
+  ],
+  "item": "fish_tai",
+  "cm": 49
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "find",
+  "text": "katuokatu1344が金鉱石を見つけた。",
+  "who": [
+   "3547f7f39a"
+  ],
+  "item": "gold",
+  "rock": "r4_46"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "aisu_suiが 20cm のブルーギルを釣った！ 島の新記録",
+  "who": [
+   "6dfaa037be"
+  ],
+  "item": "fish_bluegill",
+  "cm": 20
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "soutaro5087が 56cm のナマズを釣った！ 島の新記録",
+  "who": [
+   "bf4e6531b3"
+  ],
+  "item": "fish_namazu",
+  "cm": 56
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "fish",
+  "text": "10masuraが 29cm のカサゴを釣った！ 島の新記録",
+  "who": [
+   "b06beb3e97"
+  ],
+  "item": "fish_kasago",
+  "cm": 29
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "find",
+  "text": "platinum0qが鉄鉱石を見つけた。",
+  "who": [
+   "3593722bae"
+  ],
+  "item": "iron",
+  "rock": "r25_16"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "build",
+  "text": "家がまだないので、チェストの材料で島で最初の小屋を建てた。",
+  "building": "hut_0",
+  "buildingType": "hut",
+  "auto": true
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "build",
+  "text": "村人が増えて家が足りなくなってきたので、チェストの材料で小屋をもう 1 つ建てた（2 軒目）。",
+  "building": "hut_1",
+  "buildingType": "hut",
+  "auto": true
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "build",
+  "text": "村人が増えて家が足りなくなってきたので、チェストの材料で小屋をもう 1 つ建てた（3 軒目）。",
+  "building": "hut_2",
+  "buildingType": "hut",
+  "auto": true
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "event",
+  "text": "村人が50人をこえた。北の海の向こうに見える「北の島」へ、橋をかけることになった。チェストの木材と石を少しずつ使って作る。",
+  "expansion": "north",
+  "stage": "start"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "find",
+  "text": "____ayu.s2ztさんが激レアの人魚のくしを見つけた！",
+  "who": [
+   "094298950e"
+  ],
+  "item": "mermaid_comb",
+  "rarity": "legend"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "chest",
+  "text": "riho.kanekoさんがメバル 2 個・タイ・古い長ぐつを島のチェストに入れた。",
+  "who": [
+   "10dae0830d"
+  ],
+  "items": [
+   [
+    "fish_mebaru",
+    2
+   ],
+   [
+    "fish_tai",
+    1
+   ],
+   [
+    "old_boot",
+    1
+   ]
+  ]
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "____ayu.s2ztが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 17 匹）。",
+  "who": [
+   "094298950e"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "guest6snが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "7687dd729a"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "vuevuereが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 17 匹）。",
+  "who": [
+   "dd16776782"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "aisu_suiが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 15 匹）。",
+  "who": [
+   "6dfaa037be"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "nakochi_kawaiiloveが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "18bc63b5a8"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "10masuraが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 15 匹）。",
+  "who": [
+   "b06beb3e97"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "zhunren1107が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a6d3e663b9"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "soutaro5087が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "bf4e6531b3"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "riho.kanekoが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "10dae0830d"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "ryunosuke08186が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "c1edd8303f"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "_minato._.14が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "adf01043af"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yuuna.121227が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "dfd342457e"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "oskmiyaが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a4b9014917"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "jiazi1382が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "5ca36767ac"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "__7_.jiniが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "e3c8d33d6e"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yuna_badoが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "dokinchan782が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "16d009abc7"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "karen._717kが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "c2b6e35703"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "aki86405が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "baade23f76"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "haru_3103が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a49992fc88"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "kan_sandaが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a8102bd1e7"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "naoto01231が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "1329e1b51d"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "s_m0318029が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "0cecc951ba"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "jakogofanが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b4081949a1"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "momomo.08234が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "9bf6ef1f54"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "koki_20030610が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "8121b986e0"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "_3yu.96_が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "2591f94d09"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "hengtian7415が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "aaffe5cef6"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "umi_kaito0721が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "8685a6472d"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yume1228yumeが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a63fa2f2b4"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "boku_hiiroが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "0c1cf490e3"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yukonn0725が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "366ebbe3f2"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "o.kaede1102が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "be6205e504"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "sana.423423423が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "1d5068d0d0"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "kotomi_.0215が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "a340921f35"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "katuokatu1344が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "3547f7f39a"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yuwa.0425が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "67308a1fb7"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "yuito140417が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "81c6fcfc09"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "harukio80zが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "403c4788bf"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "ginji10631が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b8c3598092"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "iska.2514が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "4bb41da2dd"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "sora_03052009が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b8afbdc33d"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "badge",
+  "text": "riyouta3079が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "874b882adb"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "title",
+  "text": "soutaro5087、yuna_bado、jakogofan、_3yu.96_、yuwa.0425 に称号『大物ハンター』がおくられた。",
+  "who": [
+   "bf4e6531b3",
+   "33be340da3",
+   "b4081949a1",
+   "2591f94d09",
+   "67308a1fb7"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "type": "title",
+  "text": "syuu0_628、q00fnw、ranran_12_02、zukkini46、kyouryu_gaogao0 ほか 7 人 に称号『マイホーム』がおくられた。",
+  "who": [
+   "633726f856",
+   "34f67c108f",
+   "cdb613e405",
+   "2843a0d0a9",
+   "5c9f978c6b",
+   "2509e73e56",
+   "c7a34776d8",
+   "6bfef1cc42",
+   "094298950e",
+   "8bc1e5dc96",
+   "37a4bb4787",
+   "c7f835466f"
+  ],
+  "title": "homeowner"
  }
 ]
