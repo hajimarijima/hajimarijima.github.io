@@ -532,7 +532,7 @@ function makeStadium(C) {
     const r1 = RS0 + (i + 1) * RD, top = RH * (i + 1);
     ringEach(r1 - 0.5, 0.95, (x, z, nx, nz) => {
       const yaw = Math.atan2(-nx, -nz), col = nx === 0 && Math.abs(x) < 7.5 ? (nz > 0 ? 0xf2b632 : 0xe0483c) : i % 2 ? 0x4f93e0 : 0x2f6fd0;
-      inst.push([x, top + 0.2, z, 0.66, 0.4, 0.5, yaw, col], [x + nx * 0.28, top + 0.6, z + nz * 0.28, 0.66, 0.62, 0.1, yaw, col]);
+      inst.push([x + nx * 0.1, top + 0.2, z + nz * 0.1, 0.66, 0.4, 0.3, yaw, col], [x + nx * 0.28, top + 0.6, z + nz * 0.28, 0.66, 0.62, 0.1, yaw, col]); // 座面は段のうしろ寄り（座った人の足が自分の段に着く）
     });
   }
   const aisles = [];
@@ -1412,16 +1412,24 @@ function makeZoo(C) {
     vbox(G, x - 0.24, x + 0.24, 4.2, 4.3, z - 0.24, z + 0.24, 0x24382c); const l = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.34), new THREE.MeshLambertMaterial({ color: 0xffe6a0, emissive: 0xffc860, emissiveIntensity: 0.55 })); l.position.set(x, 4.55, z); G.add(l);
     vbox(G, x - 0.28, x + 0.28, 4.8, 4.9, z - 0.28, z + 0.28, 0x24382c); vbox(G, x - 0.08, x + 0.08, 4.9, 5.05, z - 0.08, z + 0.08, 0x24382c); solidW(C, x - 0.3, x + 0.3, z - 0.3, z + 0.3, 'lamp'); };
   for (const s of [-1, 1]) { zbench(s * 10.0, 18.75); zbench(s * 18.3, 18.75); bin(s * 12.2, 18.8); planter(s * 13.0, 16.95); planter(s * 20.0, 16.95); lamp(s * 5.6, 18.8); lamp(s * 14.6, 18.8); lamp(s * 22.8, 18.8); }
-  // 見物のベンチ：まん中の東西の道の南のふち（ペンギン・サルの柵を背に）。北のキリン・ゾウの囲いを向く
-  for (const x of [-15.5, -9.0, 9.0, 15.5]) zbench(x, 1.8);
+  // 見物のベンチ：まん中の南北の道（柵の台の間 |x|<3.2）に 1 つずつ。座った人（背もたれ〜足の先）が道のまん中に来るように置き、
+  // うしろも前も柵から 2 ほどあける。a：ベンチの向き（0 なら -z）。-PI/2 で東（+x）、PI/2 で西（-x）の囲いを向く
+  const VB = [[-0.6, -12.5, -PI / 2], [0.6, -7.5, PI / 2], [0.6, 7.5, PI / 2], [-0.6, 12.5, -PI / 2]];
+  for (const [x, z, a] of VB) {
+    const B = new THREE.Group(); B.position.set(x, 0, z); B.rotation.y = a; G.add(B);
+    for (const s of [-1, 1]) { vbox(B, s * 1.05 - 0.09, s * 1.05 + 0.09, 0, 0.82, -0.35, 0.4, 0x2f4a3a); vbox(B, s * 1.05 - 0.09, s * 1.05 + 0.09, 0.82, 1.8, 0.28, 0.42, 0x2f4a3a); }
+    for (let k = 0; k < 3; k++) vbox(B, -1.3, 1.3, 0.82, 0.94, 0.16 - k * 0.24, 0.36 - k * 0.24, 0xa57444);
+    for (let k = 0; k < 2; k++) vbox(B, -1.3, 1.3, 1.2 + k * 0.34, 1.4 + k * 0.34, 0.3, 0.42, 0x8a5a32);
+    solidW(C, x - 0.5, x + 0.5, z - 1.4, z + 1.4, 'bench');
+  }
   // ベンチに座って動物を見る人（座面に腰・足は地面。頭はゆっくり動物の方へ）
   if (C.scene) {
-    const spots = [];
-    for (const x of [-15.5, -9.0, 9.0, 15.5]) for (const dx of [-0.62, 0.62]) spots.push([x + dx, 1.8]);
-    for (const [x, dx] of [[-10.0, -0.6], [10.0, 0.62], [18.3, -0.6], [-18.3, 0.62]]) spots.push([x + dx, 18.75]);
-    const sitters = spots.map(([x, z], i) => {
-      const H = makeHero({ key: 'zoovisit' + i, skin: 104 + ((i * 29) % 86), display: 'おきゃく' }), p = toW(C, x, z - 0.2);
-      H.ch.position.set(p.x * K, 0.94 * K + 0.06, p.z * K); H.ch.rotation.y = (C.rot || 0) + PI; C.scene.add(H.ch);
+    const spots = []; // [x, z, a]
+    for (const [x, z, a] of VB) for (const dx of [-0.62, 0.62]) spots.push([x + dx * Math.cos(a), z - dx * Math.sin(a), a]);
+    for (const [x, dx] of [[-10.0, -0.6], [10.0, 0.62], [18.3, -0.6], [-18.3, 0.62]]) spots.push([x + dx, 18.75, 0]);
+    const sitters = spots.map(([x, z, a], i) => {
+      const H = makeHero({ key: 'zoovisit' + i, skin: 104 + ((i * 29) % 86), display: 'おきゃく' }), p = toW(C, x - 0.2 * Math.sin(a), z - 0.2 * Math.cos(a));
+      H.ch.position.set(p.x * K, 0.94 * K + 0.06, p.z * K); H.ch.rotation.y = (C.rot || 0) + PI + a; C.scene.add(H.ch);
       return { ch: H.ch, ph: i * 1.7 };
     });
     const _hp = new THREE.Vector3(), _hs = new THREE.Vector3(), PXu = 1 / 16;

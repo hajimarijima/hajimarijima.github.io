@@ -219,7 +219,7 @@ export function startStadiumGames(o) {
     seats.forEach((s) => { s.pref = s.tier * 4 + (s.nx === 0 ? Math.abs(s.x) * 0.5 : 12 + Math.abs(s.nz) * 4) + (s.nz < 0 ? 0 : 1.5); });
     seats.sort((a, b) => a.pref - b.pref);
   }
-  const seatW = (s) => { const p = W(s.x - s.nx * 0.2, s.z - s.nz * 0.2); return { x: p.x, z: p.z, y: (s.top + 0.4) * K + 0.06, gy: s.top * K, yaw: Math.atan2(-s.nx, -s.nz) }; }; // 腰は座面の前寄り（脚を前へ下ろして段に足を着ける）
+  const seatW = (s) => { const p = W(s.x + s.nx * 0.1, s.z + s.nz * 0.1); return { x: p.x, z: p.z, y: (s.top + 0.4) * K + 0.06, gy: s.top * K, yaw: Math.atan2(-s.nx, -s.nz) }; }; // 腰は座面のまん中（段のうしろ寄り）。脚を前へ下ろして自分の段に足を着ける（前の列の席に届かない）
 
   // ---------- 人 ----------
   const actors = [];
@@ -436,10 +436,16 @@ export function startStadiumGames(o) {
         if (inDug(a.x, a.z)) pts.push(benchFront(a.team, a.role), benchApp(a.team, a.role), cn); // ダッグアウトから
         else if (u < 0.2 && Math.hypot(u, v) < 2.3) pts.push(netGap(sd), cn); // 捕手
         else if (dgLoc(a.x, a.z).b < -DGc.BD && u < 4.5) pts.push(cn);
-        a.holdUntil = g.t + (Math.hypot(u, v) < 6 ? 0 : 2) + (k % 9) * 0.7; a.loose = true;
-        const ln = ((k % 3) - 1) * 0.7, gi = mz(gateIn), gm = mz(gateMid); // ゲートの中は 3 列に分かれて通る（1 点に集まらない）
+        // 同じがわの人は 1 人ずつ間をあけて出る（ゲートの前で固まらない）
+        if (!g.exitN) g.exitN = { '-1': 0, '1': 0 };
+        const q = g.exitN[sd]++;
+        a.holdUntil = g.t + q * 1.3; a.loose = true;
+        const ln = ((q % 3) - 1) * 0.45, gi = mz(gateIn); // ゲートの前までは 3 列に分かれて歩く（1 点に集まらない）。その先は routeTo（壁の中の点を目ざさない）
         const nIn = { x: CX - 2.5 + ln, z: CZ + sd * (RTw - 0.75) };
-        goPath(a, [...pts, BW(7.0 + 0.5 * (k % 3), sd * 12.1), nIn, { x: gi.x + ln, z: gi.z }, { x: gm.x + ln, z: gm.z }], 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
+        // 家が反対がわの人は、ゲートを出たら外へ歩いてから帰る（競技場の中へもどって、出てくる人とぶつからない）
+        const far = home && home.z != null && (home.z - CZ) * sd < 0, go = mz(gateOut);
+        const after = (b) => (far ? routeTo(b, { x: go.x + ln * 1.5, z: go.z }, [], 2.4, hide) : home ? routeTo(b, home, [], 2.4, hide) : hide(b));
+        goPath(a, [...pts, BW(7.0 + 0.5 * (k % 3), sd * 12.1), nIn, { x: gi.x + ln, z: gi.z }], 2.4, after);
       } else if (inside && g.sport === 'baseball') { // 1 塁がわは西のゲートから（柵をこえない）。ダッグアウトの人は前へ出てから
         const sd = a.z > HZ ? 1 : -1, pts = [], u = a.x - HX, k = g.players.indexOf(a);
         if (inDug(a.x, a.z)) pts.push(benchFront(a.team, a.role), benchApp(a.team, a.role)); // ダッグアウトから
