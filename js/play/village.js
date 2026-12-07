@@ -947,7 +947,7 @@ function makeArcade(C) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) vbox(g, sx * 0.7 - 0.05, sx * 0.7 + 0.05, 1.2, 2.85, sz * 0.7 - 0.05, sz * 0.7 + 0.05, 0xd8d8e0);
     gpane(g, -0.66, 0.66, 1.2, 2.85, -0.66, 0.66);
     const PZ = [0xff8ab0, 0xffd35a, 0x8ad0ff, 0xb08aff, 0xffffff, 0x9ae08a];
-    for (let k = 0; k < 7; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(PZ[(k + Math.round(x)) % PZ.length])); b.position.set(-0.4 + (k % 4) * 0.27, 1.36 + (k > 3 ? 0.18 : 0), -0.3 + (k % 3) * 0.28); b.castShadow = true; g.add(b); }
+    for (let k = 0; k < 7; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(PZ[(((k + Math.round(x)) % PZ.length) + PZ.length) % PZ.length])); b.position.set(-0.4 + (k % 4) * 0.27, 1.36 + (k > 3 ? 0.18 : 0), -0.3 + (k % 3) * 0.28); b.castShadow = true; g.add(b); }
     vbox(g, -0.6, 0.6, 2.7, 2.78, -0.04, 0.04, 0xb0b0b8); vbox(g, -0.02, 0.02, 2.2, 2.7, -0.02, 0.02, 0x9a9aa4);
     vbox(g, -0.14, 0.14, 2.1, 2.22, -0.14, 0.14, 0xc8c8d0); for (const a of [0, 2.09, 4.19]) vbox(g, Math.cos(a) * 0.14 - 0.03, Math.cos(a) * 0.14 + 0.03, 1.85, 2.1, Math.sin(a) * 0.14 - 0.03, Math.sin(a) * 0.14 + 0.03, 0xc8c8d0);
     gbox(g, -0.76, 0.76, 2.85, 3.3, -0.76, 0.76, col, 0.55); vbox(g, -0.8, 0.8, 3.3, 3.38, -0.8, 0.8, 0xe8e8f0);
@@ -1583,7 +1583,7 @@ export function buildVillage({ config, villagers, top = false }) { // top：ト�
     } else if (d.t === 'bed') {
       const bw = 3.2, bd = 1.5, FL = [0xe8506a, 0xffd35a, 0xf5f2ea, 0xb78be0, 0xff8a3d];
       vbox(G, -bw / 2, bw / 2, 0, 0.38, -bd / 2, bd / 2, 0x7a5230); vbox(G, -bw / 2 + 0.14, bw / 2 - 0.14, 0.38, 0.42, -bd / 2 + 0.14, bd / 2 - 0.14, 0x4e3420);
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const fx0 = -bw / 2 + 0.42 + i * (bw - 0.84) / 5, fz0 = -bd / 2 + 0.48 + j * (bd - 0.96), c = FL[(i + j * 2 + Math.round(d.x)) % FL.length];
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const fx0 = -bw / 2 + 0.42 + i * (bw - 0.84) / 5, fz0 = -bd / 2 + 0.48 + j * (bd - 0.96), c = FL[(((i + j * 2 + Math.round(d.x)) % FL.length) + FL.length) % FL.length]; // 西側（x が負）でも色がぬけないように
         vbox(G, fx0 - 0.07, fx0 + 0.07, 0.42, 0.72, fz0 - 0.07, fz0 + 0.07, 0x4f8f3a); vbox(G, fx0 - 0.17, fx0 + 0.17, 0.72, 0.98, fz0 - 0.17, fz0 + 0.17, c); }
       solidOf(G, 'bed');
     }

@@ -273,7 +273,7 @@ module.exports = function museumTests({ t, at, ROOT, TOWN_DIR = require('path').
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     // 本物の data/：村人が 150 人をこえた 5 日目に建った（島に 1 つ・町割りの道や広場・集会所にかからない）
     const real = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'));
-    assert.ok(real.museum && real.museum.open > 0, '本番は建っている');
+    if (real.museum && real.museum.open > 0) { // 始め直した島（150 人より前）では建っていない
     const rw = require(path.join(ROOT, 'tools', 'store.js')).readWorld(TOWN_DIR);
     const rb = rw.buildings.filter((b) => b.type === 'hakubutsukan');
     assert.strictEqual(rb.length, 1, '博物館は島に 1 つ');
@@ -281,5 +281,6 @@ module.exports = function museumTests({ t, at, ROOT, TOWN_DIR = require('path').
     for (const b of rw.buildings) if (b !== rb[0]) assert.ok(Math.hypot(b.x - rb[0].x, b.z - rb[0].z) > 11, 'ほかの建物とはなれている：' + b.id);
     const hs = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'history.json'), 'utf8'));
     assert.ok(hs.some((h) => h.type === 'build' && h.museum === 'open' && /博物館が建った/.test(h.text)), '年表に「博物館が建った」');
+    } else assert.ok(!real.museum || real.museum.have < real.museum.need, '150 人より前なので、まだ建っていない');
   });
 };
