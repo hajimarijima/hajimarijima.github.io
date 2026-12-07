@@ -530,7 +530,7 @@ async function main() {
   // ---------- タブ ----------
   const tabs = [...document.querySelectorAll('.ptab')];
   function setTab(k) {
-    if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { if (k !== tab) say('いまの遊びが終わってから切りかえてね'); return; }
+    if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card') || (tab === 'arcade' && arc && arc.game && arc.game.busy())) { if (k !== tab) say('いまの遊びが終わってから切りかえてね'); return; }
     tab = k; card.hidden = true; onCardClose = null; H.path = []; H.turnTo = null;
     const inV = k === 'village' && !!V; // 村の時は自分の村人を村の場面へ（ほかの遊びでは島へもどす）
     (inV ? V.scene : S.scene).add(H.ch); if (!inV) H.ch.position.y = 0;
@@ -540,14 +540,23 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', panel = isBag || isCave || isTrade || isFarm; // 探索・トレード・畑も 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm;
-    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
+    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', panel = isBag || isCave || isTrade || isFarm || isArc; // 探索・トレード・畑も 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc);
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isArc) { /* ゲーセン：arcShow がこの欄の中で動かす */ } else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else if (inV) toVillage(); else toChores();
     if (!panel) renderInfo();
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
   }
   tabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
+  const arcEl = $('arcade'); let arc = null;
+  function arcShow(on) {
+    if (!arcEl) return;
+    if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
+    if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl }); window.PLAY.arcade = arc; }); return; }
+    if (arc && arc.pause) arc.pause(!on);
+  }
 
   async function renderInfo() {
     if (tab === 'fish') {
@@ -638,12 +647,16 @@ async function main() {
   }
   const villageTab = tabs.find((b) => b.dataset.tab === 'village');
   if (villageTab) villageTab.hidden = !V;
-  const nTabs = 4 + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
+  // ゲーセンのタブ（テスト）：見本・?arcade=1・?tab=arcade・config.arcade.on の時だけ
+  const qs = new URLSearchParams(location.search), arcadeOn = W.mode === 'demo' || qs.get('arcade') === '1' || qs.get('tab') === 'arcade' || !!(config.arcade && config.arcade.on);
+  const arcTab = tabs.find((b) => b.dataset.tab === 'arcade');
+  if (arcTab) arcTab.hidden = !arcadeOn;
+  const nTabs = 4 + (arcadeOn ? 1 : 0) + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
   document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
+  setTab(['fish', 'treasure', 'chore', 'bag', ...(arcadeOn ? ['arcade'] : []), ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
   if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
 }
 
