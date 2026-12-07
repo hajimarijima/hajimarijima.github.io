@@ -14,10 +14,10 @@ import { animate, setArmor } from '../character.js';
 const PX = 1 / 16, PI = Math.PI;
 const H9 = 9 * 3600e3, DAY = 86400e3;
 export const GAME_HOURS = [9, 12, 15, 18, 21];
-export const SPORTS = ['soccer', 'sprint', 'tennis', 'relay', 'rugby'];
-export const SPORT_NAME = { soccer: 'サッカー', sprint: 'かけっこ', tennis: 'テニス', relay: 'リレー', rugby: 'ラグビー' };
-export const DUR = { enter: 180, result: 120, play: { soccer: 600, rugby: 600, tennis: 540, sprint: 480, relay: 480 } };
-const TEST_PLAY = { soccer: 75, rugby: 75, tennis: 60, sprint: 110, relay: 110 };
+export const SPORTS = ['soccer', 'sprint', 'tennis', 'relay', 'rugby', 'baseball'];
+export const SPORT_NAME = { soccer: 'サッカー', sprint: 'かけっこ', tennis: 'テニス', relay: 'リレー', rugby: 'ラグビー', baseball: '野球' };
+export const DUR = { enter: 180, result: 120, play: { soccer: 600, rugby: 600, tennis: 540, sprint: 480, relay: 480, baseball: 720 } };
+const TEST_PLAY = { soccer: 75, rugby: 75, tennis: 60, sprint: 110, relay: 110, baseball: 150 };
 const TEAM = [{ name: '赤', hex: 'd8383a' }, { name: '青', hex: '2f6fd0' }, { name: '黄', hex: 'f2c81e' }, { name: '緑', hex: '3aa655' }];
 
 // ---------- 時間の決まり（日本時間） ----------
@@ -46,10 +46,52 @@ const shortName = (v) => { const s = String((v && (v.display || v.name)) || '村
 
 // ---------- 道具（ボール・ラケット・バトン）：丸みと影で立体に ----------
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+// サッカーボール：本物と同じ 12 の黒い五角形（正二十面体の頂点に五角形・まわりは白い六角形）。球の向きから色を決めるので、どこから見ても形がくずれない
+export const SOCCER_R = 0.25; // 選手のひざくらい（直径 0.5）
 function soccerBall() {
-  const tex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d1f24';
-    for (const [x, y] of [[16, 14], [48, 30], [80, 14], [112, 30], [16, 50], [80, 50], [48, 0], [112, 64], [32, 64]]) { g.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; g.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); } g.fill(); } });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 22, 16), new THREE.MeshLambertMaterial({ map: tex })); m.castShadow = true; return m;
+  const ph = (1 + Math.sqrt(5)) / 2, ico = [];
+  for (const [a, b] of [[1, ph], [-1, ph], [1, -ph], [-1, -ph]]) { ico.push([0, a, b], [a, b, 0], [b, 0, a]); }
+  const C = ico.map(([x, y, z]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
+  // 五角形の角は となりの五角形の方を向く（角までの角度 0.37）
+  const NB = C.map((c) => C.map((q, j) => [c[0] * q[0] + c[1] * q[1] + c[2] * q[2], j]).sort((p, q) => q[0] - p[0])[1][1]);
+  const tex = canvasTex(512, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+      const th = (py + 0.5) / h * PI, phi = (px + 0.5) / w * 2 * PI;
+      const p = [-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)];
+      let bi = 0, bd = -2; for (let i = 0; i < 12; i++) { const dd = p[0] * C[i][0] + p[1] * C[i][1] + p[2] * C[i][2]; if (dd > bd) { bd = dd; bi = i; } }
+      const c = C[bi], n = C[NB[bi]], ang = Math.acos(Math.min(1, bd));
+      // 接平面での向き（となりの方を 0）
+      const e1 = [n[0] - c[0] * (n[0] * c[0] + n[1] * c[1] + n[2] * c[2]), n[1] - c[1] * (n[0] * c[0] + n[1] * c[1] + n[2] * c[2]), n[2] - c[2] * (n[0] * c[0] + n[1] * c[1] + n[2] * c[2])];
+      const l1 = Math.hypot(...e1); e1[0] /= l1; e1[1] /= l1; e1[2] /= l1;
+      const e2 = [c[1] * e1[2] - c[2] * e1[1], c[2] * e1[0] - c[0] * e1[2], c[0] * e1[1] - c[1] * e1[0]];
+      const az = Math.atan2(p[0] * e2[0] + p[1] * e2[1] + p[2] * e2[2], p[0] * e1[0] + p[1] * e1[1] + p[2] * e1[2]);
+      const seg = 2 * PI / 5, m = ((az % seg) + seg) % seg - seg / 2, R = 0.37 * Math.cos(PI / 5) / Math.cos(m);
+      const o = (py * w + px) * 4; let col;
+      if (ang < R) col = [28, 30, 36];
+      else if (ang < R + 0.035) col = [120, 122, 126]; // 縫い目
+      else { // 六角形のさかい（となり合う 2 つの五角形のまん中）にも うすい縫い目
+        let d2 = -2; for (let i = 0; i < 12; i++) if (i !== bi) d2 = Math.max(d2, p[0] * C[i][0] + p[1] * C[i][1] + p[2] * C[i][2]);
+        col = Math.acos(Math.min(1, d2)) - ang < 0.03 ? [170, 172, 174] : [247, 247, 243];
+      }
+      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(SOCCER_R, 40, 28), new THREE.MeshLambertMaterial({ map: tex })); m.castShadow = true; return m;
+}
+function baseball() {
+  const tex = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#f8f6ef'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d23a32'; g.lineWidth = 3; for (const s of [0, 1]) { g.beginPath(); for (let x = 0; x <= w; x += 2) g.lineTo(x, h / 2 + (s ? 1 : -1) * 8 + Math.sin(x / w * PI * 4 + s * PI) * 12); g.stroke(); } });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), new THREE.MeshLambertMaterial({ map: tex })); m.castShadow = true; return m;
+}
+function bat() {
+  const g = new THREE.Group();
+  const wood = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.055, 0.62, 12), new THREE.MeshLambertMaterial({ color: 0xc99a5c })); wood.position.y = -0.47; g.add(wood);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8, 0, PI * 2, PI / 2, PI / 2), new THREE.MeshLambertMaterial({ color: 0xc99a5c })); cap.position.y = -0.78; g.add(cap);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 10), mat(0x2a2a2e)); grip.position.y = -0.08; g.add(grip);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 10), mat(0x2a2a2e)); knob.position.y = 0.03; g.add(knob);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
 }
 function rugbyBall() {
   const tex = canvasTex(64, 32, (g, w, h) => { g.fillStyle = '#8a4a22'; g.fillRect(0, 0, w, h); g.fillStyle = '#f1ece2'; g.fillRect(14, 0, 4, h); g.fillRect(46, 0, 4, h); g.fillStyle = '#6e3a1a'; g.fillRect(0, 15, w, 2); });
@@ -117,8 +159,51 @@ export function startStadiumGames(o) {
     let y = floorAt(x, z);
     const od = ovalD(x, z);
     if (od > KERB0 - 0.75 && od < KERB1 + 0.75) { const out = Math.max(0, KERB0 - 0.3 - od, od - KERB1 - 0.3); y += KERBH * clamp(1 - out / 0.45, 0, 1); }
+    if (BBF.on) y += BBF.bump(x, z);
     return y;
   }
+  // 野球のダイヤモンド（芝の西寄り。ホームから東へ u・南へ v）：塁間 4.6、マウンドは まん中
+  const BH = 3.25, HX = CX - 8.5, HZ = CZ;
+  const BBF = {
+    on: false, group: null, y0: 0, DT: 0.035,
+    inDirt(u, v) { return (u <= BH ? Math.abs(u - BH) + Math.abs(v) <= BH + 1.5 : Math.hypot(u - BH, v) <= BH + 1.5); },
+    bump(x, z) {
+      const u = x - HX, v = z - HZ; if (u < -2 || u > 9 || Math.abs(v) > 5) return 0;
+      let y = this.inDirt(u, v) ? this.DT + (Math.abs(u - BH) + Math.abs(v) <= BH - 0.55 ? 0.004 : 0) : 0;
+      const dm = Math.hypot(u - BH, v); if (dm < 0.95) y += 0.14 * clamp((0.95 - dm) / 0.45, 0, 1);
+      return y;
+    },
+  };
+  const BW = (u, v) => ({ x: HX + u, z: HZ + v });
+  function buildDiamond() {
+    const grp = new THREE.Group(), y0 = floorAt(CX, CZ), top = y0 + BBF.DT; BBF.y0 = y0;
+    const dirtTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#b57d4c'; g.fillRect(0, 0, w, h); const r = mkRng(5); for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? '#a46d3f' : '#c48d5a'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 2); } });
+    dirtTex.wrapS = dirtTex.wrapT = THREE.RepeatWrapping; dirtTex.repeat.set(3, 3);
+    const flat = (shape, y, material) => { const geo = new THREE.ShapeGeometry(shape, 24); geo.rotateX(-PI / 2); const m = new THREE.Mesh(geo, material); m.position.set(HX, y, HZ); m.receiveShadow = true; grp.add(m); return m; };
+    // シェイプは (u, -v) で書く（rotateX で z = v になる）
+    const R = BH + 1.5;
+    const dirt = new THREE.Shape(); dirt.moveTo(BH - R, 0); dirt.lineTo(BH, R); dirt.absarc(BH, 0, R, PI / 2, -PI / 2, true); dirt.lineTo(BH - R, 0);
+    // 土のふち：少しだけ厚みを付けて、芝との段を見せる
+    const dg = new THREE.ExtrudeGeometry(dirt, { depth: BBF.DT, bevelEnabled: false, curveSegments: 24 }); dg.rotateX(-PI / 2);
+    const dm = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({ map: dirtTex })); dm.position.set(HX, y0, HZ); dm.receiveShadow = true; grp.add(dm);
+    const r2 = BH - 0.55, grass = new THREE.Shape(); grass.moveTo(BH - r2, 0); grass.lineTo(BH, r2); grass.lineTo(BH + r2, 0); grass.lineTo(BH, -r2); grass.lineTo(BH - r2, 0);
+    flat(grass, top + 0.004, new THREE.MeshLambertMaterial({ color: 0x63ab4a }));
+    // マウンド（土を盛る）と プレート
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.95, 0.14, 28), new THREE.MeshLambertMaterial({ map: dirtTex })); mound.position.set(HX + BH, top + 0.004 + 0.07, HZ); mound.receiveShadow = true; mound.castShadow = true; grp.add(mound);
+    const rub = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.42), mat(0xffffff)); rub.position.set(HX + BH - 0.25, top + 0.004 + 0.14 + 0.015, HZ); grp.add(rub);
+    // 塁（白い袋。少し厚い）とホームベース
+    for (const [u, v] of [[BH, BH], [2 * BH, 0], [BH, -BH]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.34), mat(0xf6f4ec)); b.position.set(HX + u, top + 0.035, HZ + v); b.rotation.y = PI / 4; b.castShadow = true; b.receiveShadow = true; grp.add(b); }
+    const hp = new THREE.Shape(); hp.moveTo(-0.2, 0); hp.lineTo(0, 0.2); hp.lineTo(0.2, 0.2); hp.lineTo(0.2, -0.2); hp.lineTo(0, -0.2); hp.lineTo(-0.2, 0);
+    const hg = new THREE.ExtrudeGeometry(hp, { depth: 0.02, bevelEnabled: false }); hg.rotateX(-PI / 2); const hm = new THREE.Mesh(hg, mat(0xf6f4ec)); hm.position.set(HX, top, HZ); grp.add(hm);
+    // ファウルライン（ホームから 1 塁・3 塁の先の芝まで）とバッターボックス
+    const line = (u0, v0, u1, v1, w) => { const L = Math.hypot(u1 - u0, v1 - v0), m = new THREE.Mesh(new THREE.BoxGeometry(w, top + 0.008 - y0, L), mat(0xffffff)); m.position.set(HX + (u0 + u1) / 2, (top + 0.008 + y0) / 2, HZ + (v0 + v1) / 2); m.rotation.y = Math.atan2(u1 - u0, v1 - v0); m.receiveShadow = true; grp.add(m); };
+    for (const s of [1, -1]) line(0.3, s * 0.3, 5.5, s * 5.5, 0.07);
+    for (const s of [1, -1]) { const v0 = s * 0.45, v1 = s * 1.15; line(-0.5, v0, 0.7, v0, 0.05); line(-0.5, v1, 0.7, v1, 0.05); line(-0.5, v0, -0.5, v1, 0.05); line(0.7, v0, 0.7, v1, 0.05); }
+    grp.traverse((o) => { if (o.isMesh) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -1; } });
+    return grp;
+  }
+  // サッカー・ラグビーのライン（ゴール）の組：野球の間は かくす
+  const lineGroups = () => { const Gf = stadium.group && stadium.group.children.find((c) => c.isGroup && Math.abs(c.scale.x - d.SF) < 1e-6); return Gf ? Gf.children.filter((c) => c.isGroup) : []; };
   const inGoal = (x, z) => { const ax = Math.abs(x - CX), az = Math.abs(z - CZ); return ax > 10.69 && ax < 13.3 && az < 2.92; };
   const okAt = (x, z) => (ovalD(x, z) < RTw - 0.45 ? !inGoal(x, z) : walkable(x, z));
   const gateOut = W(0, -(d.RW1 + 2.4)), gateIn = W(0, -(d.RT - 1.0)), gateMid = W(0, -(d.RW0 + 0.3));
@@ -149,7 +234,7 @@ export function startStadiumGames(o) {
   const hero = () => (typeof window !== 'undefined' && window.PLAY && window.PLAY.H && window.PLAY.H.ch.parent === scene ? window.PLAY.H.ch : null);
   function newActor(v, home) {
     const H = makeHero(v), ch = H.ch; ch.visible = false; scene.add(ch);
-    const a = { v, ch, name: shortName(v), home, x: 0, z: 0, yaw: 0, path: [], spd: 2.4, face: null, pose: 'idle', moved: 0, ph: Math.random() * 6, r: 0.48, blockT: 0, seat: null, on: false, team: -1, rail: false, running: false, kickT: -9, swingT: -9, cheerT: -9, carry: false, onArrive: null, pending: null, ghost: false };
+    const a = { v, ch, name: shortName(v), home, x: 0, z: 0, yaw: 0, path: [], spd: 2.4, face: null, pose: 'idle', moved: 0, ph: Math.random() * 6, r: 0.48, blockT: 0, seat: null, on: false, team: -1, rail: false, running: false, kickT: -9, swingT: -9, throwT: -9, cheerT: -9, carry: false, onArrive: null, pending: null, ghost: false };
     actors.push(a); return a;
   }
   function show(a, x, z, yaw) { a.x = x; a.z = z; if (yaw != null) a.yaw = yaw; a.on = true; a.ch.visible = true; }
@@ -172,11 +257,11 @@ export function startStadiumGames(o) {
     }
     // ボールにめり込まない：持っていない人はボールへ踏み込まず、ドリブルの人はボールを人へ押しこまない
     const B = G && G.ball;
-    if (B && B.mesh.visible && !a.ghost && B.mode !== 'air' && B.mode !== 'shot' && B.y < 1.9) {
-      if (B.owner !== a) { const dn = Math.hypot(nx - B.x, nz - B.z); if (dn < 0.46 && dn < Math.hypot(a.x - B.x, a.z - B.z)) return true; }
+    if (B && B.x != null && B.mesh.visible && !a.ghost && B.mode !== 'air' && B.mode !== 'shot' && B.y < 1.9) {
+      if (B.owner !== a) { const dn = Math.hypot(nx - B.x, nz - B.z); if (dn < B.r + 0.33 && dn < Math.hypot(a.x - B.x, a.z - B.z)) return true; }
       else if (B.mode === 'carry') {
-        const yw = Math.atan2(nx - a.x, nz - a.z), bx = nx + Math.sin(yw) * 0.75, bz = nz + Math.cos(yw) * 0.75;
-        for (const b of actors) { if (b === a || !b.on || b.seat) continue; const dn = Math.hypot(bx - b.x, bz - b.z); if (dn < 0.46 && dn < Math.hypot(B.x - b.x, B.z - b.z)) return true; }
+        const yw = Math.atan2(nx - a.x, nz - a.z), bx = nx + Math.sin(yw) * 0.82, bz = nz + Math.cos(yw) * 0.82;
+        for (const b of actors) { if (b === a || !b.on || b.seat) continue; const dn = Math.hypot(bx - b.x, bz - b.z); if (dn < B.r + 0.33 && dn < Math.hypot(B.x - b.x, B.z - b.z)) return true; }
       }
     }
     const h = hero(); if (h) { const dn = Math.hypot(nx - h.position.x, nz - h.position.z); if (dn < a.r + 0.48 && dn < Math.hypot(a.x - h.position.x, a.z - h.position.z)) return true; }
@@ -262,7 +347,7 @@ export function startStadiumGames(o) {
     }
     // ける（0.3 秒）
     const kk = (t - a.kickT) / 0.3;
-    if (kk >= 0 && kk < 1) { P.rleg.rotation.x = -1.05 * Math.sin(kk * PI); P.lleg.rotation.x = 0.18; }
+    if (kk >= 0 && kk < 1) { P.rleg.rotation.x = -0.9 * Math.sin(kk * PI); P.lleg.rotation.x = 0.18; }
     // テニス：構え・振る（右の横で、前へ振りぬく）
     if (a.racket) {
       const sk = (t - a.swingT) / 0.45;
@@ -270,6 +355,16 @@ export function startStadiumGames(o) {
       else if (!a.moved) P.rarm.rotation.set(-0.7, 0, -0.32);
       else P.rarm.rotation.set(-0.55, 0, -0.32);
     }
+    if (a.bat) {
+      const sk = (t - a.swingT) / 0.3;
+      if (sk >= 0 && sk < 1.7) { const phi = sk < 1 ? -0.7 + 3.1 * sk : 2.4; P.rarm.rotation.set(0, phi, -1.45); P.larm.rotation.set(-1.1, 0, 0.45); P.body.rotation.y = (phi - 0.85) * 0.22; }
+      else if (a.moved > 1e-4) P.rarm.rotation.set(-0.9, 0, -0.15);
+      else { P.rarm.rotation.set(2.6, 0, -0.3); P.larm.rotation.set(-0.7, 0, 0.3); }
+    }
+    const tk = (t - a.throwT) / 0.45;
+    if (tk >= 0 && tk < 1) { P.rarm.rotation.set(tk < 0.45 ? 0.3 + 1.6 * tk / 0.45 : 1.9 + 3.1 * (tk - 0.45) / 0.55, 0, -0.15); P.larm.rotation.set(-1.0, 0, 0.25); if (a.pitching && !a.moved) P.lleg.rotation.x = -0.85 * Math.sin(Math.min(1, tk / 0.75) * PI); }
+    else if (!a.moved && a.pose === 'reachup') { P.rarm.rotation.set(-2.9, 0, -0.12); P.larm.rotation.set(-2.9, 0, 0.12); }
+    else if (!a.moved && a.pose === 'glove') { P.rarm.rotation.set(-1.35, 0, -0.1); P.larm.rotation.set(-1.35, 0, 0.1); }
   }
 
   // ---------- 試合 ----------
@@ -289,7 +384,7 @@ export function startStadiumGames(o) {
   function newGame(m) {
     const rnd = mkRng(m.seed * 7919 + 13);
     const order = people.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    const need = { soccer: 10, rugby: 10, tennis: 4, sprint: 8, relay: 16 }[m.sport];
+    const need = { soccer: 10, rugby: 10, tennis: 4, sprint: 8, relay: 16, baseball: 16 }[m.sport];
     const g = { m, sport: m.sport, rnd, players: [], fans: [], visitors: [], ball: null, msg: '', flash: null, state: 'new', e: 0, t: 0 };
     order.forEach((p, i) => { const a = newActor(p.v, p.home); (i < need ? g.players : g.fans).push(a); });
     for (let i = g.players.length; i < need; i++) g.players.push(newActor({ key: 'guest' + i, skin: 120 + i * 3, display: 'おきゃく' + (i + 1) }, null)); // 村人が足りない時
@@ -321,7 +416,7 @@ export function startStadiumGames(o) {
   function goHome(g) {
     const all = [...g.players, ...g.fans, ...g.visitors];
     for (const a of all) {
-      a.carry = false; a.pose = 'idle'; a.rail = false; a.look = null; if (a.racket) { a.racket.parent && a.racket.parent.remove(a.racket); a.racket = null; } if (a.baton) { a.baton.parent && a.baton.parent.remove(a.baton); a.baton = null; }
+      a.carry = false; a.pose = 'idle'; a.rail = false; a.look = null; if (a.racket) { a.racket.parent && a.racket.parent.remove(a.racket); a.racket = null; } if (a.baton) { a.baton.parent && a.baton.parent.remove(a.baton); a.baton = null; } if (a.bat) { a.bat.parent && a.bat.parent.remove(a.bat); a.bat = null; } a.rp = null; a.crouchAt = a.reachAt = 0;
       if (!a.on) { a.leaveAt = g.t + Math.random() * 6; a.waitGate = !!a.home; continue; }
       if (a.seat) { a.leaveAt = g.t + 0.5 + Math.random() * 10; continue; }
       const inside = ovalD(a.x, a.z) < RTw + 0.5 && g.sport !== 'tennis';
@@ -330,7 +425,8 @@ export function startStadiumGames(o) {
       else if (g.sport === 'tennis' && a.exitPts) goPath(a, a.exitPts, 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
       else if (home) routeTo(a, home, [], 2.4, hide); else hide(a);
     }
-    if (g.ball) { scene.remove(g.ball.mesh); g.ball = null; }
+    if (g.ball) { g.ball.mesh.parent && g.ball.mesh.parent.remove(g.ball.mesh); g.ball = null; }
+    if (g.bb && g.bb.drop) { scene.remove(g.bb.drop); g.bb.drop = null; }
   }
   function tickLeaving(g) {
     for (const a of [...g.fans, ...g.visitors]) {
@@ -379,7 +475,7 @@ export function startStadiumGames(o) {
       g.goals = scriptGoals(g, g.m.test ? 2 : 2, g.m.test ? 3 : 5, g.m.test ? 16 : 40);
       g.players.forEach((a, i) => { a.team = i < 5 ? 0 : 1; a.role = i % 5; a.gk = a.role === 0; setArmor(a.ch, { body: (a.gk ? 'wool#' + (a.team ? '7ed0f0' : 'f0a040') : 'leather#' + TEAM[a.team].hex) }); });
       const m = soccerBall(); scene.add(m);
-      g.ball = { mesh: m, x: CX, z: CZ, y: 0.16, vx: 0, vz: 0, mode: 'free', owner: null, r: 0.16, noPick: null, noPickT: 0 };
+      g.ball = { mesh: m, x: CX, z: CZ, y: SOCCER_R, vx: 0, vz: 0, mode: 'free', owner: null, r: SOCCER_R, noPick: null, noPickT: 0 };
     },
     spot(g, a) { const [u, v] = SOC_BASE[a.role]; return toW2(a.team, a.role === 3 && a.team === 0 ? -0.9 : u, a.role === 3 && a.team === 0 ? 0 : v); },
     tick(g, dt, t) { footballTick(g, dt, t, false); },
@@ -405,7 +501,7 @@ export function startStadiumGames(o) {
   function footballTick(g, dt, t, rug) {
     const B = g.ball, pe = g.pe;
     const inPlay = g.players.filter((a) => a.arrived);
-    const ballTo = (a) => { if (rug) { const fw = fwdOf(a); return { x: a.x + fw.x * 0.42, z: a.z + fw.z * 0.42, y: 1.08 }; } const fw = fwdOf(a); return { x: a.x + fw.x * 0.75, z: a.z + fw.z * 0.75, y: B.r }; };
+    const ballTo = (a) => { if (rug) { const fw = fwdOf(a); return { x: a.x + fw.x * 0.42, z: a.z + fw.z * 0.42, y: 1.08 }; } const fw = fwdOf(a); return { x: a.x + fw.x * 0.82, z: a.z + fw.z * 0.82, y: B.r }; };
     const give = (a) => { if (B.owner && B.owner !== a) { B.owner.carry = false; B.owner.r = 0.48; } B.owner = a; B.mode = rug ? 'hand' : 'carry'; a.carry = rug; a.r = rug ? 0.55 : 0.72; a.passAt = t + (rug ? 1.6 : 1.0) + g.rnd() * 2.0; a.drib = null; for (const b of g.players) b.waitBall = false; };
     const release = () => { if (B.owner) { B.owner.carry = false; B.owner.r = 0.48; } B.owner = null; };
     // ボールを転がす・飛ばす（パス・シュート・ラグビーの投げるパス）
@@ -571,9 +667,9 @@ export function startStadiumGames(o) {
     if (B.mode === 'carry' || B.mode === 'hand' || B.mode === 'hold') {
       const a = B.owner, fw = fwdOf(a);
       if (B.mode === 'carry') {
-        B.x = a.x + fw.x * 0.75; B.z = a.z + fw.z * 0.75;
+        B.x = a.x + fw.x * 0.82; B.z = a.z + fw.z * 0.82;
         // 向きを変えた時に相手の足へ入らないよう、ボールを外へ押し出す
-        for (const b of actors) { if (b === a || !b.on || b.seat) continue; const dx = B.x - b.x, dz = B.z - b.z, dn = Math.hypot(dx, dz); if (dn < 0.46) { const k = dn > 1e-3 ? 0.46 / dn : 0; B.x = k ? b.x + dx * k : px; B.z = k ? b.z + dz * k : pz; } }
+        for (const b of actors) { if (b === a || !b.on || b.seat) continue; const dx = B.x - b.x, dz = B.z - b.z, dn = Math.hypot(dx, dz), lim = B.r + 0.33; if (dn < lim) { const k = dn > 1e-3 ? lim / dn : 0; B.x = k ? b.x + dx * k : px; B.z = k ? b.z + dz * k : pz; } }
         B.y = B.r + floorY(B.x, B.z);
       }
       else { B.x = a.x + fw.x * 0.43; B.z = a.z + fw.z * 0.43; B.y = (a.ch.userData.chibi ? 0.9 : 1.08) + floorY(a.x, a.z); if (rug) m.rotation.set(0, a.yaw, 0); }
@@ -593,7 +689,7 @@ export function startStadiumGames(o) {
       }
       if (g.pause) { for (const a of inPlay) if (Math.hypot(B.x - a.x, B.z - a.z) < 0.62) { B.x = px; B.z = pz; B.vx = B.vz = 0; } }
       // 拾えない人（蹴った直後など）の足には入らない：手前で止める
-      if (B.mode === 'free') for (const a of actors) { if (!a.on || a.seat || a.ghost) continue; const dn = Math.hypot(B.x - a.x, B.z - a.z); if (dn < 0.5 && dn < Math.hypot(px - a.x, pz - a.z)) { B.x = px; B.z = pz; B.vx = B.vz = 0; break; } }
+      if (B.mode === 'free') for (const a of actors) { if (!a.on || a.seat || a.ghost) continue; const dn = Math.hypot(B.x - a.x, B.z - a.z); if (dn < B.r + 0.35 && dn < Math.hypot(px - a.x, pz - a.z)) { B.x = px; B.z = pz; B.vx = B.vz = 0; break; } }
     } else if (B.mode === 'air') { // 投げたボール（手から手へ）
       const A = B.air, k = Math.min(1, (t - A.t0) / A.dur), to = A.to;
       const fw0 = fwdOf(to), bx0 = A.x0 - to.x, bz0 = A.z0 - to.z, bl = Math.hypot(bx0, bz0) || 1;
@@ -851,12 +947,259 @@ export function startStadiumGames(o) {
     if (S.st === 'wait' && g.t > S.until) { g.rs = { st: 'out' }; for (const a of ps) { a.s = 1; } }
   }
 
+  // ===== 野球（8 人ずつ。表は赤が打つ。投げる → 打つ → 走る → 守る） =====
+  // 守り：0 投手 1 捕手 2 一塁 3 二塁 4 遊撃 5 三塁 6 左翼 7 右翼。打つ側は 3 塁がわのファウルの芝に座って待つ
+  const BB_POS = [[BH, 0], [-0.95, 0], [BH + 1.9, BH + 0.2], [2 * BH + 0.6, 1.9], [2 * BH + 0.6, -1.9], [BH + 1.9, -BH - 0.2], [2 * BH + 3.8, -3.2], [2 * BH + 3.8, 3.2]];
+  const BASE = [[0, 0], [BH, BH], [2 * BH, 0], [BH, -BH]];
+  const BOX = [0.25, -0.85], COVER1 = [BH + 0.85, BH - 0.85], CONTACT = [-0.1, 0.45, 1.35];
+  const bSide = (team) => (team === 0 ? -1 : 1); // 赤は 3 塁がわ・青は 1 塁がわのファウルの芝で待つ
+  const benchW = (team, i) => BW(-2.6 + i * 1.0, bSide(team) * 5.0);
+  const benchFront = (team, i) => BW(-2.6 + i * 1.0, bSide(team) * 3.7); // 座る所へは前から（となりの人の前を横切らない）
+  const homeYaw = (p) => Math.atan2(HX - p.x, HZ - p.z);
+  const _v3 = new THREE.Vector3();
+  const handW = (a) => { a.ch.updateMatrixWorld(true); const p = a.ch.userData.parts.hand.getWorldPosition(_v3); return { x: p.x, y: p.y, z: p.z }; };
+  SPORT.baseball = {
+    setup(g) {
+      BBF.group = buildDiamond(); scene.add(BBF.group); BBF.on = true;
+      g.lineVis = lineGroups(); for (const lg of g.lineVis) lg.visible = false;
+      g.players.forEach((a, i) => { a.team = i < 8 ? 0 : 1; a.role = i % 8; setArmor(a.ch, { body: (a.role === 1 ? 'iron#' : 'leather#') + TEAM[a.team].hex }); });
+      const m = baseball(); m.visible = false; scene.add(m);
+      g.ball = { mesh: m, owner: null, target: null, from: null, fl: null, roll: null };
+      g.bb = { half: 0, outs: 0, score: [0, 0], bases: [null, null, null, null], order: [0, 0], st: 'call', until: 0, drop: null };
+    },
+    spot(g, a) {
+      const bat = g.bb.half % 2;
+      if (a.team === bat) { const p = benchW(a.team, a.role); return { x: p.x, z: p.z, yaw: a.team === 0 ? 0 : PI, sit: true }; }
+      const [u, v] = BB_POS[a.role], p = BW(u, v); return { x: p.x, z: p.z, yaw: homeYaw(p) };
+    },
+    tick(g, dt, t) { baseballTick(g, dt, t); },
+    inning(g) { return `${Math.floor(g.bb.half / 2) + 1} 回${g.bb.half % 2 ? '裏' : '表'}`; },
+    status(g) { if (g.flash && g.t < g.flash.until) return g.flash.text; const s = g.bb.score; return `野球の試合中　${TEAM[0].name} ${s[0]} - ${s[1]} ${TEAM[1].name}　${this.inning(g)}`; },
+    result(g) { const [a, b] = g.bb.score; return a === b ? `野球：引き分け ${a} - ${b}` : `野球：${TEAM[a > b ? 0 : 1].name}チームの勝ち ${Math.max(a, b)} - ${Math.min(a, b)}`; },
+  };
+  function baseballTick(g, dt, t) {
+    const S = g.bb, B = g.ball, ps = g.players;
+    if (S.st === 'over' || !ps.every((a) => a.arrived)) return;
+    const bteam = S.half % 2, fld = 1 - bteam;
+    const F = (role) => ps.find((a) => a.team === fld && a.role === role);
+    const P = F(0), Cc = F(1), y0 = BBF.y0;
+    const posOf = (role) => { const [u, v] = BB_POS[role]; return BW(u, v); };
+    // ---- ボール ----
+    const detach = () => { const w = B.mesh.getWorldPosition(_v3); const p = { x: w.x, y: w.y, z: w.z }; scene.add(B.mesh); B.mesh.position.set(p.x, p.y, p.z); B.owner = null; return p; };
+    const hold = (a) => { B.owner = a; B.target = null; B.from = null; B.fl = null; B.roll = null; a.ch.userData.parts.hand.add(B.mesh); B.mesh.position.set(0, -0.07, 0.04); B.mesh.visible = true; };
+    // 投げる：投げる人が相手の方を向いてから、腕を振って 0.38 秒で手をはなす
+    const throwTo = (from, to, dur, arc, cb, pitch) => { S.tq = { from, to, dur, arc, cb, pitch }; if (!pitch) from.face = Math.atan2(to.x - from.x, to.z - from.z); };
+    if (S.tq) {
+      const q = S.tq, fr = q.from;
+      if (!fr.path.length && (q.pitch || Math.abs(angDiff(fr.yaw, fr.face ?? fr.yaw)) < 0.12)) {
+        S.tq = null; fr.throwT = t; fr.pitching = !!q.pitch;
+        const tgt = typeof q.to === 'function' ? q.to : () => handW(q.to);
+        B.fl = { t0: t + 0.38, p0: null, to: tgt, dur: q.dur, arc: q.arc, rcv: typeof q.to === 'function' ? null : q.to, cb: q.cb, from: fr };
+      }
+    }
+    if (B.fl && t >= B.fl.t0) {
+      const L = B.fl;
+      if (!L.p0) { L.p0 = detach(); B.target = L.rcv; B.from = L.from; }
+      const k = Math.min(1, (t - L.t0) / L.dur), e = L.to();
+      B.mesh.position.set(L.p0.x + (e.x - L.p0.x) * k, L.p0.y + (e.y - L.p0.y) * k + L.arc * 4 * k * (1 - k), L.p0.z + (e.z - L.p0.z) * k);
+      if (k >= 1) { B.fl = null; if (L.rcv) hold(L.rcv); else B.target = null; if (L.cb) L.cb(); }
+    }
+    if (B.roll) {
+      const R = B.roll, k = Math.min(1, (t - R.t0) / R.dur), x = R.p0.x + (R.p1.x - R.p0.x) * k, z = R.p0.z + (R.p1.z - R.p0.z) * k;
+      const gy = floorY(x, z) + 0.095, drop = Math.max(0, R.p0.y - gy) * Math.max(0, 1 - k / 0.22) ** 2, hop = Math.abs(Math.sin(k * PI * 3.5)) * 0.32 * (1 - k) * (k > 0.22 ? 1 : 0);
+      B.mesh.position.set(x, gy + drop + hop, z);
+      if (k >= 1) { const cb = R.cb; B.roll = null; if (cb) cb(); }
+    }
+    // ---- 走る人（塁の上を まっすぐ。向きを変えてから進む） ----
+    if (S.dropAt && t > S.dropAt) {
+      const bt = S.dropBy; S.dropAt = 0;
+      if (bt.bat) { bt.bat.parent && bt.bat.parent.remove(bt.bat); bt.bat = null; const b2 = bat(); b2.rotation.set(0, 0.4, PI / 2); const p = BW(-0.9, -1.35); b2.position.set(p.x, floorY(p.x, p.z) + 0.055, p.z); scene.add(b2); S.drop = b2; }
+    }
+    for (const a of ps) if (a.rp) {
+      if (a.railWait && t < a.railWait) { a.moved = 0; continue; }
+      const p = a.rp[0]; if (!p) { const cb = a.rcb; a.rp = null; a.rail = false; a.running = false; a.rcb = null; if (cb) cb(a); continue; }
+      const dx = p.x - a.x, dz = p.z - a.z, dd = Math.hypot(dx, dz);
+      if (dd < 0.02) { a.rp.shift(); continue; }
+      const want = Math.atan2(dx, dz), df = angDiff(a.yaw, want); a.yaw += Math.sign(df) * Math.min(Math.abs(df), 14 * dt);
+      if (Math.abs(angDiff(a.yaw, want)) < 0.5) { const st = Math.min(dd, a.rspd * dt); a.x += dx / dd * st; a.z += dz / dd * st; a.moved = st; } else a.moved = 0;
+    }
+    const runRail = (a, pts, spd, cb) => { a.path = []; a.pose = 'idle'; a.rail = true; a.running = spd > 3; a.rspd = spd; a.rp = pts.map((q) => ({ x: q.x, z: q.z })); a.rcb = cb || null; };
+    const toBench = (a) => {
+      a.onBase = 0; a.rail = false; const sd = bSide(a.team), v = a.z - HZ, pts = [];
+      if (v * sd < 0.3) pts.push(BW(-1.3, -sd * 1.9), BW(-2.15, 0), BW(-1.3, sd * 1.9));
+      pts.push(benchFront(a.team, a.role), benchW(a.team, a.role)); goPath(a, pts, 2.4, (b) => { b.face = sd < 0 ? 0 : PI; b.pose = 'groundsit'; });
+    };
+    const bagW = (k) => BW(BASE[k % 4][0], BASE[k % 4][1]);
+    // 塁を進む：from → to（4 ならホーム。点が入る）
+    const advance = (a, to, spd) => {
+      const from = a.onBase || 0, pts = []; for (let k = from + 1; k <= to; k++) pts.push(bagW(k));
+      S.bases[from] = S.bases[from] === a ? null : S.bases[from];
+      if (to >= 4) { a.onBase = 0; runRail(a, [...pts, BW(0.8, bSide(a.team) * 1.6)], spd, (b) => { S.score[b.team]++; cheerTeam(g, b.team, t); toBench(b); }); }
+      else { a.onBase = to; S.bases[to] = a; runRail(a, pts, spd, (b) => { b.face = Math.atan2(bagW(to + 1).x - b.x, bagW(to + 1).z - b.z); }); }
+    };
+    const backToSpots = () => { for (const a of ps) if (a.team === fld && !a.path.length) { const p = posOf(a.role); if (Math.hypot(p.x - a.x, p.z - a.z) > 0.25) goPath(a, [p], 2.8, (b) => { b.face = homeYaw(b); b.pose = b.role === 1 ? 'crouch' : 'ready'; }); else { a.face = homeYaw(a); } } };
+    const out = () => { S.outs++; cheerTeam(g, fld, t); };
+
+    if (S.st === 'call') {
+      if (g.endPlay) return;
+      if (!B.owner && !B.fl && !B.roll && P && Math.hypot(P.x - posOf(0).x, P.z - posOf(0).z) < 0.4) hold(P);
+      if (B.owner !== P) return;
+      const team = ps.filter((a) => a.team === bteam);
+      let bt = null; for (let k = 0; k < 8 && !bt; k++) { const a = team.find((b) => b.role === (S.order[bteam] + k) % 8); if (a && !a.onBase && !a.path.length && !a.rp) { bt = a; S.order[bteam] = (a.role + 1) % 8; } }
+      if (!bt) return;
+      if (S.drop) { scene.remove(S.drop); S.drop = null; }
+      bt.pose = 'idle'; bt.bat = bat(); bt.ch.userData.parts.hand.add(bt.bat);
+      const bx = BW(BOX[0], BOX[1]); goPath(bt, bteam === 0 ? [BW(BOX[0], -2.4), bx] : [BW(-1.3, 1.9), BW(-2.15, 0), BW(-1.3, -1.9), BW(BOX[0], -2.0), bx], 2.4, (b) => { b.face = 0; b.inBox = true; });
+      S.batter = bt; S.st = 'walk'; S.until = t + 25;
+      backToSpots();
+    }
+    if (S.st === 'walk') {
+      const bt = S.batter;
+      if (bt.inBox && Math.abs(angDiff(bt.yaw, 0)) < 0.05 && (ps.every((a) => a.team !== fld || !a.path.length) || t > S.until)) {
+        const r = g.rnd(), kind = r < 0.2 ? 'k' : r < 0.45 ? 'go' : r < 0.64 ? 'fo' : r < 0.92 ? 'si' : 'hr';
+        const pre = kind === 'k' ? 3 : Math.floor(g.rnd() * 3);
+        S.pitches = []; for (let i = 0; i < pre; i++) S.pitches.push(g.rnd() < 0.5 ? 'take' : 'miss');
+        if (kind !== 'k') S.pitches.push('hit');
+        S.kind = kind; S.pi = 0; S.st = 'pitch'; S.next = t + 1.0; Cc.pose = 'crouch'; Cc.face = PI / 2;
+      }
+    }
+    if (S.st === 'pitch' && t > S.next && B.owner === P && !S.tq && !B.fl) {
+      const kind = S.pitches[S.pi], bt = S.batter, rel = t + 0.38;
+      if (kind === 'hit') {
+        const cp = { x: HX + CONTACT[0], y: y0 + BBF.DT + CONTACT[2], z: HZ + CONTACT[1] };
+        throwTo(P, () => cp, 0.42, 0.12, () => doHit(cp), true);
+        bt.swingT = rel + 0.42 - 0.73 * 0.3;
+      } else {
+        throwTo(P, Cc, 0.5, 0.1, () => {
+          S.pi++;
+          if (S.pi >= S.pitches.length) { out(); bt.inBox = false; if (bt.bat) { bt.bat.parent && bt.bat.parent.remove(bt.bat); bt.bat = null; } toBench(bt); }
+          S.st = 'ret'; S.retAt = t + 0.7;
+        }, true);
+        if (kind === 'miss') bt.swingT = rel + 0.5 * 0.82 - 0.73 * 0.3;
+      }
+      S.st = 'pitching';
+    }
+    if (S.st === 'ret' && t > S.retAt) {
+      S.st = 'retfly'; Cc.pose = 'idle';
+      throwTo(Cc, P, 0.75, 0.9, () => { Cc.pose = 'crouch'; Cc.face = PI / 2; Cc.path = []; if (S.pi >= S.pitches.length) { S.st = 'settle'; } else { S.st = 'pitch'; S.next = t + 1.0; } });
+    }
+    if (S.st === 'settle') {
+      if (B.owner === P && ps.every((a) => !a.rp)) {
+        backToSpots();
+        if (S.outs >= 3) { S.st = 'change'; S.until = t + 1.5; }
+        else { S.st = 'call'; }
+      }
+    }
+    if (S.st === 'change' && t > S.until) {
+      // 攻守交代：守りの人は待つ所へ、打っていた人は守りの位置へ
+      S.outs = 0; S.half++; S.bases = [null, null, null, null];
+      if (B.owner) detach(); B.mesh.visible = false; B.fl = B.roll = null; S.tq = null;
+      if (S.drop) { scene.remove(S.drop); S.drop = null; }
+      for (const a of ps) {
+        a.onBase = 0; a.inBox = false; a.rp = null; a.rail = false; a.arr2 = false; a.pose = 'idle';
+        if (a.bat) { a.bat.parent && a.bat.parent.remove(a.bat); a.bat = null; }
+        const sp = SPORT.baseball.spot(g, a);
+        a.goAt = a.team === S.half % 2 ? t : t + 2.5; a.goSp = sp;
+        if (false) goPath(a, [sp], 2.8, (b) => { b.face = sp.yaw; b.arr2 = true; if (sp.sit) b.pose = 'groundsit'; else if (b.role === 1) b.pose = 'crouch'; else b.pose = 'ready'; });
+      }
+      g.flash = { text: `${SPORT.baseball.inning(g)}　攻守交代`, until: g.t + 4 };
+      S.st = 'changing'; S.until = t + 40;
+    }
+    if (S.st === 'changing') {
+      for (const a of ps) if (a.goAt && t > a.goAt) {
+        const sp = a.goSp; a.goAt = 0;
+        const pts = sp.sit ? [] : []; if (sp.sit && (a.z - HZ) * bSide(a.team) < 0.3) pts.push(BW(-1.3, -bSide(a.team) * 1.9), BW(-2.15, 0), BW(-1.3, bSide(a.team) * 1.9));
+        if (sp.sit) pts.push(benchFront(a.team, a.role));
+        goPath(a, [...pts, sp], 2.8, (b) => { b.face = sp.yaw; b.arr2 = true; if (sp.sit) b.pose = 'groundsit'; else if (b.role === 1) b.pose = 'crouch'; else b.pose = 'ready'; });
+      }
+      if (ps.every((a) => a.arr2) || t > S.until) S.st = 'call';
+    }
+
+    function doHit(cp) {
+      const bt = S.batter, kind = S.kind; bt.inBox = false;
+      cheerFansSome(g, t);
+      // 振り切ってから バットを置いて走る（バットはホームのうしろの土の上に寝かせる）
+      S.dropAt = t + 0.3; S.dropBy = bt; bt.railWait = t + 0.32;
+      const runFirst = (spd, cb) => { const b1 = bagW(1), over = BW(BH + 0.75, BH + 0.75); runRail(bt, [BW(0.55, 0.55), b1, over], spd, cb); };
+      const lane = (p, skip) => laneClear(cp.x, cp.z, p.x, p.z, [bt, ...(skip || [])], 0.55);
+      S.st = 'play';
+      if (kind === 'go') {
+        const cand = [3, 4, 5].map(F).filter((f) => { const q = posOf(f.role); return lane(q, [f]); });
+        const f = cand.length ? cand[Math.floor(g.rnd() * cand.length)] : null;
+        if (!f) { S.kind = 'fo'; return doHit2(cp); }
+        const fp = posOf(f.role), hy = homeYaw(fp), tp = { x: fp.x + Math.sin(hy) * 0.6, z: fp.z + Math.cos(hy) * 0.6 };
+        const dur = Math.hypot(tp.x - cp.x, tp.z - cp.z) / 10;
+        B.roll = { p0: cp, p1: tp, t0: t, dur, cb: () => {
+          hold(f); f.pose = 'idle';
+          const c1 = F(2); throwTo(f, c1, 0.5, 0.35, () => { out(); S.st = 'settle1'; S.retAt = t + 0.3; });
+        } };
+        f.face = hy; f.crouchAt = t + dur - 0.35;
+        const c1 = F(2), cv = BW(COVER1[0], COVER1[1]); goPath(c1, [cv], 4.2, (b) => { b.face = Math.atan2(f.x - b.x, f.z - b.z); b.pose = 'glove'; });
+        const D = Math.hypot(bagW(1).x - bt.x, bagW(1).z - bt.z), Tc = dur + 0.35 + 0.5 + 0.38 + 0.5;
+        for (const k of [3, 2, 1]) { const r = S.bases[k]; if (r) advance(r, k + 1, 4.4); }
+        runFirst(clamp(D / (Tc + 0.35), 2.6, 4.6), (b) => toBench(b));
+        return;
+      }
+      doHit2(cp);
+    }
+    function doHit2(cp) {
+      const bt = S.batter, kind = S.kind;
+      const runFirst = (spd, cb) => { const b1 = bagW(1), over = BW(BH + 0.75, BH + 0.75); runRail(bt, [BW(0.55, 0.55), b1, over], spd, cb); };
+      if (kind === 'fo') {
+        const of = F(g.rnd() < 0.5 ? 6 : 7), op = posOf(of.role), L = { x: op.x + (g.rnd() - 0.5) * 2.0, z: op.z + (g.rnd() - 0.5) * 1.4 };
+        goPath(of, [L], 4.4, (b) => { b.face = homeYaw(b); });
+        of.reachAt = t + 2.3 - 0.7;
+        B.fl = { t0: t, p0: null, to: () => handW(of), dur: 2.3, arc: 6.5, rcv: of, from: null, cb: () => {
+          out(); of.pose = 'idle';
+          S.st = 'relay'; S.relayFrom = of;
+        } };
+        { const b1 = bagW(1), bx0 = BW(0.55, 0.55); runRail(bt, [bx0, { x: bx0.x + (b1.x - bx0.x) * 0.5, z: bx0.z + (b1.z - bx0.z) * 0.5 }], 3.4, (b) => toBench(b)); bt.railWait = t + 0.32; }
+        return;
+      }
+      if (kind === 'si') {
+        const side = laneClear(cp.x, cp.z, BW(8.6, 4.2).x, BW(8.6, 4.2).z, [], 0.55) ? 1 : -1;
+        const L = BW(8.6, side * 4.2), of = F(side > 0 ? 7 : 6), hy = homeYaw(L), stand = { x: L.x - Math.sin(hy) * 0.6, z: L.z - Math.cos(hy) * 0.6 };
+        const dur = Math.hypot(L.x - cp.x, L.z - cp.z) / 8;
+        goPath(of, [stand], 4.4, (b) => { b.face = homeYaw(b); });
+        of.crouchAt = t + dur - 0.3;
+        B.roll = { p0: cp, p1: L, t0: t, dur, cb: () => { S.siBall = true; } };
+        S.siFielder = of;
+        // 塁にいる人は 1 つずつ進む（3 塁の人はホームへ）
+        for (const k of [3, 2, 1]) { const r = S.bases[k]; if (r) advance(r, k + 1, 4.4); }
+        const b1 = bagW(1), over = BW(BH + 0.75, BH + 0.75);
+        runRail(bt, [BW(0.55, 0.55), b1, over], 4.6, (b) => { runRail(b, [b1], 2.0, (c) => { c.onBase = 1; S.bases[1] = c; c.face = Math.atan2(bagW(2).x - c.x, bagW(2).z - c.z); }); });
+        S.st = 'single';
+        return;
+      }
+      if (kind === 'hr') {
+        const E = BW(30, (g.rnd() - 0.5) * 8);
+        B.fl = { t0: t, p0: null, to: () => ({ x: E.x, y: y0 + 3.2, z: E.z }), dur: 2.8, arc: 8, rcv: null, from: null, cb: () => { B.mesh.visible = false; } };
+        g.flash = { text: `ホームラン！　${bt.name}`, until: g.t + 5 }; cheerFans(g, t); cheerTeam(g, bteam, t);
+        for (const k of [3, 2, 1]) { const r = S.bases[k]; if (r) advance(r, 4, 3.4); }
+        bt.onBase = 0; advance(bt, 4, 3.4);
+        S.st = 'hr'; S.until = t + 3.2;
+      }
+    }
+    if (S.st === 'settle1' && t > S.retAt && B.owner === F(2)) { S.st = 'relay'; S.relayFrom = F(2); }
+    if (S.st === 'single' && S.siBall && !S.siFielder.path.length) { S.siBall = false; S.siFielder.pose = 'idle'; hold(S.siFielder); S.st = 'relay'; S.relayFrom = S.siFielder; }
+    if (S.st === 'relay') { const f = S.relayFrom; S.st = 'relayfly'; throwTo(f, P, Math.max(0.6, Math.hypot(P.x - f.x, P.z - f.z) / 8), Math.min(2.8, 0.5 + Math.hypot(P.x - f.x, P.z - f.z) * 0.22), () => { S.st = 'settle'; f.pose = 'idle'; }); }
+    if (S.st === 'hr' && t > S.until) { S.st = 'hrwait'; }
+    if (S.st === 'hrwait' && ps.every((a) => !a.rp)) { hold(P); S.st = 'settle'; }
+    // ゴロ・外野：取る前にかがむ・手を上げる
+    for (const a of ps) {
+      if (a.crouchAt && t > a.crouchAt) { a.crouchAt = 0; a.pose = 'crouch'; }
+      if (a.reachAt && t > a.reachAt && !a.path.length) { a.reachAt = 0; a.pose = 'reachup'; }
+    }
+  }
+  function cheerTeam(g, team, t) { for (const a of g.players) if (a.team === team && (a.pose === 'groundsit' || !a.rp)) a.cheerT = t + Math.random() * 0.4; }
+  function cheerFansSome(g, t) { for (const a of [...g.fans, ...g.visitors]) if (a.on && Math.random() < 0.3) a.cheerT = t + Math.random() * 0.5; }
+
   // ---------- 入場（選手は自分の位置へ） ----------
   function sendPlayers(g, instant) {
     for (const a of g.players) {
       const sp = SPORT[g.sport].spot(g, a);
-      const yaw0 = g.sport === 'tennis' ? yawFace(a.team) : g.sport === 'relay' || g.sport === 'sprint' ? (sp.yaw ?? 0) : (a.team === 0 ? PI / 2 : -PI / 2);
-      const done = (b) => { b.arrived = true; b.face = g.sport === 'sprint' ? (b.group ? PI : 0) : yaw0; if (g.sport === 'sprint') b.pose = 'groundsit'; if (g.sport === 'relay') { b.ready = true; } };
+      const yaw0 = g.sport === 'tennis' ? yawFace(a.team) : g.sport === 'relay' || g.sport === 'sprint' || g.sport === 'baseball' ? (sp.yaw ?? 0) : (a.team === 0 ? PI / 2 : -PI / 2);
+      const done = (b) => { b.arrived = true; b.face = g.sport === 'sprint' ? (b.group ? PI : 0) : yaw0; if (g.sport === 'sprint') b.pose = 'groundsit'; if (g.sport === 'relay') { b.ready = true; } if (g.sport === 'baseball') b.pose = sp.sit ? 'groundsit' : b.role === 1 ? 'crouch' : 'ready'; };
       if (instant || !a.home) { show(a, sp.x, sp.z, yaw0); done(a); if (!instant && !a.home) { /* おきゃく：はじめから中にいる */ } continue; }
       show(a, a.home.x, a.home.z);
       if (g.sport === 'tennis') routeTo(a, a.entPts[0], [...a.entPts.slice(1), sp], 2.4, done);
@@ -904,7 +1247,7 @@ export function startStadiumGames(o) {
     if (g.state === 'live') {
       for (const a of g.fans) if (!a.on && a.sitAt != null && t > a.sitAt) { a.sitAt = null; sit(a); }
       // 観客は ボールの方を見る
-      const bp = g.ball && g.ball.mesh.visible ? g.ball.mesh.position : null;
+      const bp = g.ball && g.ball.mesh.visible ? g.ball.mesh.getWorldPosition(new THREE.Vector3()) : null;
       if (bp) for (const a of g.fans.concat(g.visitors)) if (a.seat) a.look = Math.atan2(bp.x - a.x, bp.z - a.z);
       if (phase === 'enter') { bar.set(`まもなく ${SPORT_NAME[g.sport]}の試合`); kickoffHold(g); }
       else if (phase === 'play') { bar.set(SPORT[g.sport].status(g)); SPORT[g.sport].tick(g, dt, t); }
@@ -912,7 +1255,7 @@ export function startStadiumGames(o) {
         if (!g.resultShown) { g.resultShown = true; g.endPlay = true; finishPlay(g, t); }
         bar.set(SPORT[g.sport].result(g));
         if (g.sport === 'sprint' || g.sport === 'relay') SPORT[g.sport].tick(g, dt, t); // 走っている途中の人は最後まで
-        if (g.ball && g.sport !== 'tennis') moveBallIdle(g);
+        if (g.ball && g.sport !== 'tennis' && g.sport !== 'baseball') moveBallIdle(g);
       } else if (phase === 'done') { goHome(g); g.state = 'leaving'; g.leaveT = t; }
     }
     if (g.state === 'leaving') {
@@ -924,9 +1267,9 @@ export function startStadiumGames(o) {
   }
   // 入場の間：ボールはまん中（サッカー）・最初の人の手（ラグビー）
   function kickoffHold(g) {
-    if (!g.ball || g.sport === 'tennis') return;
+    if (!g.ball || g.sport === 'tennis' || g.sport === 'baseball') return;
     const B = g.ball;
-    if (g.sport === 'soccer') { B.mesh.position.set(CX, 0.16 + floorY(CX, CZ), CZ); B.x = CX; B.z = CZ; }
+    if (g.sport === 'soccer') { B.mesh.position.set(CX, SOCCER_R + floorY(CX, CZ), CZ); B.x = CX; B.z = CZ; }
     else { const k = g.players.find((a) => a.team === 0 && a.role === 0); if (k && k.arrived) { B.owner = k; B.mode = 'hand'; k.carry = true; k.r = 0.55; k.passAt = g.t + 2.5; moveBall(g, 0, g.t, true, [], () => {}); } else { B.mesh.position.set(CX, 0.13 + floorY(CX, CZ), CZ); } }
   }
   function moveBallIdle(g) { const B = g.ball; if (B.owner && (B.mode === 'carry' || B.mode === 'hand')) moveBall(g, 0, g.t, g.sport === 'rugby', [], () => {}); }
@@ -941,12 +1284,14 @@ export function startStadiumGames(o) {
     }
     if (g.sport === 'tennis') { for (const p of g.players) { p.path = []; if (p.team === (g.games.filter((x) => x === 0).length > g.games.filter((x) => x === 1).length ? 0 : 1)) p.cheerT = t; } g.ball.mesh.visible = false; g.rally.st = 'over'; }
     if (g.sport === 'relay') for (const p of g.players) if (p.team === g.winner) p.cheerT = t + 2;
+    if (g.sport === 'baseball') { const [a, b] = g.bb.score, w = a === b ? -1 : a > b ? 0 : 1; g.bb.st = 'over'; g.bb.tq = null; if (g.ball.fl || g.ball.roll) { g.ball.fl = g.ball.roll = null; g.ball.mesh.visible = false; } for (const p of g.players) { p.rp = null; p.rail = false; p.running = false; p.path = []; p.railWait = 0; if (p.team === w) p.cheerT = t + Math.random() * 0.6; } }
     if (g.sport === 'sprint') g.winner.cheerT = t + 2;
     cheerFans(g, t);
   }
   function cleanup(g) {
     for (const a of [...g.players, ...g.fans, ...g.visitors]) { scene.remove(a.ch); const i = actors.indexOf(a); if (i >= 0) actors.splice(i, 1); }
-    if (g.ball && g.ball.mesh) scene.remove(g.ball.mesh);
+    if (g.ball && g.ball.mesh) g.ball.mesh.parent && g.ball.mesh.parent.remove(g.ball.mesh);
+    if (g.sport === 'baseball') { if (BBF.group) scene.remove(BBF.group); BBF.group = null; BBF.on = false; if (g.bb.drop) scene.remove(g.bb.drop); stadium.setField(stadium.field); }
     bar.set('');
   }
 
@@ -958,7 +1303,7 @@ export function startStadiumGames(o) {
     check() {
       const on = actors.filter((a) => a.on && !a.seat), bad = [];
       for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const dd = Math.hypot(on[i].x - on[j].x, on[i].z - on[j].z); if (dd < 0.9) bad.push(['near', on[i].name, on[j].name, +dd.toFixed(2)]); }
-      if (G && G.ball && G.ball.mesh.visible) { const p = G.ball.mesh.position; for (const a of on) { const dd = Math.hypot(p.x - a.x, p.z - a.z); if (dd < 0.36 && p.y < 1.9 && G.ball.owner !== a) bad.push(['ball', a.name, +dd.toFixed(2), G.ball.mode, G.ball.owner && G.ball.owner.name, a.pose || '', a.ghost ? 'g' : '']); } }
+      if (G && G.ball && G.ball.mesh.visible) { const p = G.ball.mesh.getWorldPosition(new THREE.Vector3()), lim = (G.sport === 'soccer' ? SOCCER_R : 0.12) + 0.22; for (const a of on) { const dd = Math.hypot(p.x - a.x, p.z - a.z); if (dd < lim && p.y < 1.9 && G.ball.owner !== a && G.ball.target !== a && G.ball.from !== a) bad.push(['ball', a.name, +dd.toFixed(2), G.ball.mode, G.ball.owner && G.ball.owner.name, a.pose || '', a.ghost ? 'g' : '']); } }
       for (const a of on) if (!a.ghost && !okAt(a.x, a.z) && ovalD(a.x, a.z) < RTw + 3 && Math.abs(a.x - CX) > 1.0) bad.push(['wall', a.name, +a.x.toFixed(1), +a.z.toFixed(1)]);
       return bad;
     },
