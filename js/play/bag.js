@@ -34,13 +34,15 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const slots = Array.from({ length: S.slots }, (_, i) => S.inv[i] || null);
     const pend = (S.ops || []).filter((o) => o.ok);
     if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
-    const showSlots = sub === 'inv' || sub === 'craft' || sub === 'trade'; // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
+    const showSlots = sub === 'inv' || sub === 'craft' || (sub === 'trade' && !EXNEW); // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
     root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
       (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
       (sub === 'inv' ? (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') : `<div class="bg-body">${body()}</div>`);
     wire();
+    root.querySelectorAll('[data-excat]').forEach((b) => b.addEventListener('click', () => { exCat = b.dataset.excat; render(); }));
+    root.querySelectorAll('.ex-fit').forEach((e) => { const w = e.clientWidth; if (w && e.scrollWidth > w) e.style.fontSize = Math.max(9, (parseFloat(getComputedStyle(e).fontSize) * w) / e.scrollWidth).toFixed(1) + 'px'; }); // 長い名前は 1 行のまま小さく
   }
   // 見るだけ（遊ぶが開く前の「持ち物だけ」。js/play/invonly.js）：枠と、持っている物の名前・数の一覧。送る・作るなどのボタンは出さない
   function viewHtml(slots, pend) {
@@ -137,8 +139,54 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
       (stones ? `<div class="gr-stones">${stones}</div>` : '<p class="muted">まだありません。宝箱・宝探し・釣りで、ときどき見つかります。</p>') + det + spareHtml +
       `<details class="bg-odds"><summary>ストーンの出かたを見る</summary><p class="gr-odds">${odds}</p><p class="muted">宝箱を開けた時 ${pct(GC.drop.box)}・宝探し ${pct(GC.drop.treasure)}・釣り ${pct(GC.drop.fish)} の見こみで見つかります。モッドは 1〜4 個（${GC.modCount.map((p, i) => `${i + 1} 個 ${pct(p)}`).join('・')}）。色が上がるほど、数の上限が上がります。いらない石を砕くとかけらになり、かけら ${GC.reroll} 個でモッドをぜんぶ振り直し、${GC.rerollLock} 個で 1 つ残して振り直せます。</p></details>`;
   }
-  // ---------- 交換所 ----------
+  // ---------- 交換所（新しい見た目）：お店の屋根・種類のしきり・もらえる物を大きく見せるカード ----------
+  const EXNEW = true; // 12/7 本人「交換所めちゃいい」：いつも新しい見た目（前の一覧の作りは tradeBody の下に残してある）
+  let exCat = 'all';
+  const EX_CSS = `.ex-shop{margin:4px 0 0}
+.ex-roof{height:22px;border-radius:12px 12px 0 0;background:repeating-linear-gradient(90deg,#e8604c 0 26px,#fff4e0 26px 52px);box-shadow:inset 0 -5px 0 rgba(0,0,0,.12)}
+.ex-sign{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#7a4a24;color:#ffe9b8;font-weight:800;white-space:nowrap;border-radius:0 0 12px 12px;box-shadow:inset 0 2px 0 rgba(255,255,255,.15),inset 0 -3px 0 rgba(0,0,0,.25)}
+.ex-sign small{margin-left:auto;font-weight:700;font-size:12px;color:#f3d39a}
+.ex-cats{display:flex;gap:6px;margin:12px 0 10px;overflow-x:auto}
+.ex-cat{flex:none;border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap;color:var(--ink)}
+.ex-cat.on{background:#7a4a24;border-color:#7a4a24;color:#fff}
+.ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:700px){.ex-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ex-card{position:relative;display:grid;gap:6px;padding:10px;border-radius:14px;background:linear-gradient(#fffdf6,#fff6e2);border:2px solid #ead9b8;box-shadow:0 3px 0 #e2cfa6}
+.ex-card.lock{filter:grayscale(.5);opacity:.7}
+.ex-get{position:relative;justify-self:center;width:68px;height:68px;border-radius:16px;display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#fff 0,#f6e7c4 70%);box-shadow:inset 0 -4px 0 rgba(120,80,20,.15),0 2px 0 rgba(120,80,20,.12)}
+.ex-get img{width:48px;height:48px;image-rendering:pixelated;filter:drop-shadow(0 3px 2px rgba(60,40,10,.35))}
+.ex-get b{position:absolute;right:-6px;bottom:-6px;min-width:26px;padding:1px 6px;border-radius:999px;background:#2f6fa8;color:#fff;font-size:12px;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.ex-card.r-legend .ex-get{background:radial-gradient(circle at 40% 35%,#fffbe0 0,#ffd75a 75%)}
+.ex-nm{text-align:center;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden}
+.ex-give{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px;white-space:nowrap}
+.ex-gv{display:inline-flex;align-items:center;gap:2px;padding:2px 7px 2px 3px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;font-weight:700}
+.ex-gv img{width:20px;height:20px;image-rendering:pixelated}
+.ex-gv small{color:var(--sub);font-weight:600}
+.ex-gv.lack{border-color:#e8a090;color:#b8410f}
+.ex-go{display:block;text-align:center;width:100%;margin:0;border:0;border-radius:10px;padding:7px 0;font:inherit;font-weight:800;font-size:14px;background:#f08a24;color:#fff;box-shadow:0 3px 0 #b8600e;white-space:nowrap}
+.ex-go:disabled{background:#d8ccb4;box-shadow:0 3px 0 #b8aa90}
+.ex-need{text-align:center;font-size:11px;color:#b8410f;white-space:nowrap;overflow:hidden}`;
+  function tradeBodyNew() {
+    if (typeof document !== 'undefined' && !document.getElementById('ex-css')) { const s = document.createElement('style'); s.id = 'ex-css'; s.textContent = EX_CSS; document.head.append(s); }
+    const inv = S.inv, T = W.trades || [];
+    const catOf = (x) => { const ks = Object.keys(x.give); return ks.includes('@legend') ? 'legend' : ks.some((k) => k === '@fish' || /^fish_/.test(k) || k === 'pearl') ? 'fish' : 'mat'; };
+    const CATS = [['all', 'ぜんぶ'], ['fish', '魚'], ['mat', '材料'], ['legend', '激レア']];
+    const icn = (k) => (k === '@fish' ? img('fish_aji', 20) : k === '@legend' ? img('star_shard', 20) : img(k, 20));
+    const cards = T.filter((x) => exCat === 'all' || catOf(x) === exCat).map((x) => {
+      const need = x.need ? ((L.badges && L.badges[x.need.badge]) ?? -1) < x.need.tier : false, t = tryOp({ t: 'trade', trade: x.id });
+      const [gk, gn] = Object.entries(x.get)[0], more = Object.keys(x.get).length - 1;
+      const give = Object.entries(x.give).map(([k, n]) => { const have = k.startsWith('@') ? groupCount(config, inv, k) : counts()[k] || 0; return `<span class="ex-gv${have < n ? ' lack' : ''}" title="${esc(nm(k))}">${icn(k)}×${n}<small>（${have}）</small></span>`; }).join('');
+      const B = x.need && BG.list && BG.list[x.need.badge];
+      return `<div class="ex-card${rcls(gk)}${need ? ' lock' : ''}"><span class="ex-get">${img(gk, 48)}${more ? '' : `<b>×${gn}</b>`}</span><span class="ex-nm ex-fit">${more ? Object.entries(x.get).map(([k, n]) => `${esc(nm(k))} ×${n}`).join('・') : esc(nm(gk))}</span>` +
+        `<span class="ex-give">${give}</span>` + (need && B ? `<span class="ex-need ex-fit">${esc(B.name)}の${TN[x.need.tier]}から</span>` : '') +
+        `<button type="button" class="ex-go bg-go" data-act="trade" data-id="${esc(x.id)}"${t.ok ? '' : ' disabled'}>交換する</button></div>`;
+    }).join('');
+    return `<div class="ex-shop"><div class="ex-roof"></div><div class="ex-sign">${icon('arrow-left-right', { size: 18 })}<span>島の交換所</span><small>お金は使いません</small></div>` +
+      `<div class="ex-cats">${CATS.map(([k, t]) => `<button type="button" class="ex-cat${exCat === k ? ' on' : ''}" data-excat="${k}">${t}</button>`).join('')}</div>` +
+      `<div class="ex-grid">${cards || '<p class="muted">この種類の交換はありません。</p>'}</div></div>`;
+  }
   function tradeBody() {
+    if (EXNEW) return tradeBodyNew();
     const inv = S.inv, T = W.trades || [];
     return `<p class="muted">集めた物を、別の物と交換できます（お金は使いません）。「どれでも」は、交換する時にわたす物をえらべます。</p><ul class="bg-list">` + T.map((x) => {
       const need = x.need ? ((L.badges && L.badges[x.need.badge]) ?? -1) < x.need.tier : false, t = tryOp({ t: 'trade', trade: x.id });
