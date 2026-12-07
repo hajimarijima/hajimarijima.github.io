@@ -58,16 +58,22 @@ export async function openHomeInside({ v, look, extra = null }) {
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   const orbit = new OrbitControls(cam, renderer.domElement);
   orbit.enablePan = false; orbit.enableDamping = true; orbit.minPolarAngle = 0.45; orbit.maxPolarAngle = 1.2; orbit.minAzimuthAngle = -0.15; orbit.maxAzimuthAngle = 1.25;
-  orbit.target.set(0, 0.8, 0);
+  // 部屋（家具・住む人も）の箱。はじめのカメラは、この箱の 8 すみが画面にちょうど入る近さにする（スマホのたて長でも幅いっぱいに大きく）
+  const bb = new THREE.Box3().setFromObject(room); if (ch) bb.expandByObject(ch);
+  const ctr = bb.getCenter(new THREE.Vector3()); orbit.target.copy(ctr);
+  const corners = []; for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) corners.push(new THREE.Vector3(x, y, z));
+  const fits = (dist, dir, mx, my) => { cam.position.copy(dir).multiplyScalar(dist).add(ctr); cam.lookAt(ctr); cam.updateMatrixWorld(); const v = new THREE.Vector3();
+    return corners.every((c) => { v.copy(c).project(cam); return Math.abs(v.x) <= mx && Math.abs(v.y) <= my && v.z < 1; }); };
   const size = () => {
     const W = view.clientWidth || 300, H = view.clientHeight || 300;
     renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix();
-    // 部屋がまるごと入る距離（たて長の画面は横がせまいので、もっと引く）
-    //   横は部屋の対角線（ななめから見るので）、たては奥行きと壁の高さ
-    const halfW = Math.hypot(w, d) / 2 + 0.4, halfH = Math.max(w, d) / 2 + 0.5, vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect);
-    const dist = Math.max(halfH / Math.tan(vf), halfW / Math.tan(hf)) * 1.05;
+    // たて長の画面は、少し正面寄り・上からにして（横に広がりすぎない）、幅いっぱいに寄る
+    const tall = cam.aspect < 0.9;
+    const dir = (tall ? new THREE.Vector3(0, 1, 0.62) : new THREE.Vector3(w * 0.6, 3.4 + d * 0.3, d * 1.2 + 2.6)).normalize();
+    let lo = 1, hi = 80; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (fits(m, dir, tall ? 1.0 : 0.94, tall ? 0.95 : 0.9)) hi = m; else lo = m; }
+    const dist = hi;
     orbit.minDistance = dist * 0.6; orbit.maxDistance = dist * 1.6;
-    cam.position.set(w * 0.6, 3.4 + d * 0.3, d * 1.2 + 2.6).sub(orbit.target).setLength(dist).add(orbit.target); orbit.update();
+    cam.position.copy(dir).multiplyScalar(dist).add(ctr); orbit.update();
   };
   const ro = new ResizeObserver(size); ro.observe(view); size();
   let open = true; const t0 = performance.now();
