@@ -1558,12 +1558,14 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
 const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
 
-// 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つで、広さは家の外と同じ）。v は住む人（いなければ空き家）
+// 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つ）。v は住む人（いなければ空き家）
+//   部屋の広さは、外の大きさに合わせる前の 1 部屋の広さ（js/hutrooms.js の ROOM_W・ROOM_D＝はば 6・奥行き 5）。壁の丸太などの見た目は小屋のまま
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
+export const HUT_ROOM = { w: 6, d: 5 };
 export async function openVillageHouse(v, config) {
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
-  return openHomeInside({ v, look: (B.hut && B.hut.look) || HUT_LOOK });
+  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM } });
 }
 
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）
