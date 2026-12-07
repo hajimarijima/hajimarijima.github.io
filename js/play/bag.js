@@ -14,7 +14,9 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   const nm = (k) => (WS_GROUPS[k] || wsName(config, k));
   const img = (k, s = 32) => `<img class="pixel" src="icons/${esc(k)}.png" alt="" width="${s}" height="${s}" loading="lazy" onerror="this.style.visibility='hidden'">`;
   const rcls = (k) => (isLegend(config, k) ? ' r-legend' : k === 'treasure_box' ? ' r-rare' : ''); // 激レアは黄色く光らせる（村人カードの★と同じ rarity: legend）
-  let S = null, sub = 'send', pick = {}, sel = null, busy = false, msg = '';
+  // 12/7 本人の希望：持ち物の中のボタン列をやめ、遊ぶのタイルに分ける。sub が 'inv' の時は持ち物の一覧だけ、ほかはその画面だけ（チェストへ送るは外した）
+  const PAGE = { inv: ['backpack', '持ち物'], craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], trade: ['arrow-left-right', '交換所'], box: ['gift', '宝箱'], skill: ['award', '熟練度'] };
+  let S = null, sub = 'inv', pick = {}, sel = null, busy = false, msg = '';
   let gsel = null, glock = null, gflash = null; // 防具タブ：選んだ石・固定するモッド・振り直した石（光らせる）
   const GC = gearCfg(config), gear = () => gearOf(S || {});
   const FAM_IC = { atk: 'swords', def: 'heart', life: 'sprout' };
@@ -27,17 +29,17 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   const tryOp = (op) => { if (!S) return { ok: false, why: '読みこみ中' }; const T = { ...L, inv: S.inv.map((s) => (s ? { ...s } : null)), slots: S.slots, kit: S.kit || null }; return applyOp(config, T, op, null); };
 
   function render() {
-    if (!S) { root.innerHTML = `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span></h2><p class="muted">${esc(msg || '読みこんでいます…')}</p>`; return; }
+    const [pic, ptl] = PAGE[sub] || PAGE.inv;
+    if (!S) { root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span></h2><p class="muted">${esc(msg || '読みこんでいます…')}</p>`; return; }
     const slots = Array.from({ length: S.slots }, (_, i) => S.inv[i] || null);
     const pend = (S.ops || []).filter((o) => o.ok);
     if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
-    root.innerHTML = `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
-      `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` +
+    const showSlots = sub === 'inv' || sub === 'craft' || sub === 'trade'; // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
+    root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
+      (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
-      `<div class="bg-tabs" role="tablist">${[['send', 'package', 'チェスト<i class="bg-tx">へ</i>'], ['craft', 'hammer', '作る'], ['gear', 'crown', '防具'], ['trade', 'rotate-cw', '交換所'], ['box', 'gift', '宝箱'], ['skill', 'award', '熟練度']].map(([k, ic, t]) => `<button type="button" class="bg-tab${sub === k ? ' on' : ''}" data-sub="${k}" role="tab" aria-selected="${sub === k}">${icon(ic, { size: 16 })}<span>${t}</span></button>`).join('')}</div>` +
-      `<div class="bg-body">${body()}</div>`;
-    root.querySelectorAll('.bg-tab').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.sub; msg = ''; render(); }));
+      (sub === 'inv' ? (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') : `<div class="bg-body">${body()}</div>`);
     wire();
   }
   // 見るだけ（遊ぶが開く前の「持ち物だけ」。js/play/invonly.js）：枠と、持っている物の名前・数の一覧。送る・作るなどのボタンは出さない
@@ -171,7 +173,13 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     }).join('') + '</ul>';
   }
   const body = () => (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') +
-    (sub === 'send' ? sendBody() : sub === 'craft' ? craftBody() : sub === 'gear' ? gearBody() : sub === 'trade' ? tradeBody() : sub === 'box' ? boxBody() : skillBody());
+    (sub === 'craft' ? craftBody() : sub === 'gear' ? toolsHtml() + gearBody() : sub === 'trade' ? tradeBody() : sub === 'box' ? boxBody() : skillBody());
+  // 装備：持っている道具（釣りざお・斧・つるはし・シャベル・くわ・剣）ののこりも、防具・ストーンと同じ画面に
+  function toolsHtml() {
+    const tools = (S.inv || []).filter((s) => s && wsTool(s.item));
+    return `<h3 class="gr-h">${icon('pickaxe', { size: 16 })}<span>道具・武器</span></h3>` + (tools.length ? `<ul class="bg-list">${tools.map((s) => `<li class="bg-row${rcls(s.item)}"><span class="bg-ic">${img(s.item, 28)}</span><span class="bg-nm">${esc(nm(s.item))}<small>${s.max ? `のこり ${Math.max(0, Math.round((s.dur / s.max) * 100))}%` : '道具'}</small></span></li>`).join('')}</ul>` : '<p class="muted">まだ道具を持っていません。クラフトで作れます。</p>') +
+      `<h3 class="gr-h">${icon('shield', { size: 16 })}<span>防具</span></h3>`;
+  }
 
   function wire() {
     root.querySelectorAll('.bg-step button').forEach((b) => b.addEventListener('click', () => {

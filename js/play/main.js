@@ -542,12 +542,12 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag', isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', panel = isBag || isCave || isTrade || isFarm || isArc; // 探索・トレード・畑も 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc);
+    const isBag = k === 'bag' || !!BAGPAGE[k], isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', panel = isBag || isCave || isTrade || isFarm || isArc; // 探索・トレード・畑も 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; boxEl.hidden = k !== 'treasure'; if (isBag) bag.setSub(BAGPAGE[k] || 'inv'); if (k === 'treasure') boxBag.refresh(); caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc);
     if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isArc) { /* ゲーセン：arcShow がこの欄の中で動かす */ } else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else if (inV) toVillage(); else toChores();
     if (!panel) renderInfo();
-    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (k === 'fish' ? '' : (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=' + k)); } catch (e) { /* なくてもよい */ }
+    // 開いた遊びは URL に残さない（12/7 本人の希望：遊ぶを開いたら いつもタイルの一覧から。?tab=〇〇 を付けて開いた時だけ直接開く）
   }
   tabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
   // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
@@ -613,6 +613,10 @@ async function main() {
   // 防具のくらし「歩く速さ」を自分の村人に効かせる（持ち物が変わったら合わせなおす）
   const gearSpeed = (s) => { H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
   const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
+  const BAGPAGE = { craft: 'craft', gear: 'gear', exch: 'trade', skill: 'skill' }; // 持ち物の中にあった画面を、それぞれのタイルで開く
+  // 宝箱は宝探しの中（3D の下に出す）。持ち物と同じ作りの欄を、宝箱の画面だけで使う
+  const boxEl = document.createElement('section'); boxEl.className = 'card pbag pbox'; boxEl.hidden = true; info.after(boxEl);
+  const boxBag = makeBag({ root: boxEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(boxBag.state) }); boxBag.setSub('box');
   window.PLAY.bag = bag; // 確かめ用
   if (!guest) store.shop().then(gearSpeed).catch(() => {});
   // 探索のタブ（洞窟が開いた時だけ。5 つになるので、せまい画面では絵をはずして 1 行に収める）
@@ -658,18 +662,20 @@ async function main() {
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(arcadeOn ? ['arcade'] : []), ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])];
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
+  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'] });
   // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
   //   押すとその遊び、「遊ぶにもどる」でタイルへ。上のタブの列は出さない（?tab=〇〇 の時はその遊びを直接開く）
   const ptabsEl = document.querySelector('.ptabs'); ptabsEl.hidden = true; ptabsEl.style.display = 'none'; // .ptabs は CSS で grid なので hidden だけでは消えない
   const hub = document.createElement('div'); hub.className = 'phub-wrap';
-  hub.innerHTML = `<div class="phub" role="list">${tabs.filter((b) => !b.hidden && okTabs.includes(b.dataset.tab)).map((b) => `<button type="button" class="phub-tile" role="listitem" data-go="${b.dataset.tab}">${icon(b.dataset.icon, { size: 30 })}<span>${esc(b.textContent.trim())}</span></button>`).join('')}</div>`;
+  hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true;
     arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
@@ -678,6 +684,7 @@ async function main() {
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
   if (okTabs.includes(q)) openTile(q); else { setTab('fish'); showHub(); }
+  addEventListener('pageshow', (e) => { if (e.persisted && !okTabs.includes(q)) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
   if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });
 }
 
