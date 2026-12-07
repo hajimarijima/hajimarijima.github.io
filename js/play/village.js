@@ -1561,7 +1561,7 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   // 足す家と路地を置かない所：施設の外わく（測った大きさ）とその道。競技場はだ円（観客席・外壁）＋北のテニスコート
   const box = (c, x0, x1, z0, z1) => ({ x0: c.x + x0, x1: c.x + x1, z0: c.z + z0, z1: c.z + z1 });
   const KEEP = EXTRAS ? [
-    { ell: { cx: STAD.x, cz: STAD.z, rx: 54.6, rz: 38.6 } }, box(STAD, 14, 34, -54.5, -44), { ...box(STAD, -3, 3, -56, -37), road: true },
+    box(STAD, -55, 55, -56, 38), // 競技場（スタンド・外壁・照明の塔・ゲートの床・テニスコートまで。四すみの照明があるので楕円でなく四角） box(STAD, 14, 34, -54.5, -44), { ...box(STAD, -3, 3, -56, -37), road: true },
     box(HOS, -26, 14, -6.5, 24.5), { ...box(HOS, 14, 25, 11, 13.5), road: true }, box(PHA, -9, 6.6, -22, 5.7),
     box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
