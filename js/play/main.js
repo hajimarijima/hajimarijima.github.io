@@ -679,10 +679,13 @@ async function main() {
     arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
-  function openTile(k) { hub.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
+  // 島の 3D を回すのは、その画面を出す遊び（釣り・宝探し・おてつだい など）の時だけ。ゲーセン・持ち物などの間は止めて軽くする（12/8）
+  function openTile(k) { hub.hidden = true; back.hidden = false; setTab(k); renderer.setAnimationLoop(stage.hidden ? null : frame); if (!stage.hidden) resize(); }
   hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
+  // ゲーセンの JS は、タイルの一覧を出して手があいた時に先に読んでおく（押してからの待ちを短く。台を作るのは押してから）
+  if (okTabs.includes('arcade')) { const pre = () => import('./arcade.js').catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(pre, { timeout: 4000 }); else setTimeout(pre, 2000); }
   if (okTabs.includes(q)) openTile(q); else { setTab('fish'); showHub(); }
   addEventListener('pageshow', (e) => { if (e.persisted && !okTabs.includes(q)) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
   if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });

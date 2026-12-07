@@ -54,7 +54,7 @@ function textTex(text, w, h, fg, bg) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.max(32, Math.round(512 * h / w));
   const g = cv.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); }
   let fs = Math.round(cv.height * 0.78); g.font = `900 ${fs}px ${FONT}`;
-  while (fs > 8 && g.measureText(text).width > cv.width * 0.9) { fs -= 2; g.font = `900 ${fs}px ${FONT}`; }
+  { const w0 = g.measureText(text).width; if (w0 > cv.width * 0.9) { fs = Math.max(8, Math.floor(fs * cv.width * 0.9 / w0)); g.font = `900 ${fs}px ${FONT}`; } } // 1 回測って合わせる（前は 2px ずつ測り直していて重かった）
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = fs * 0.14; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(text, cv.width / 2, cv.height / 2 + fs * 0.05);
   g.fillStyle = fg; g.fillText(text, cv.width / 2, cv.height / 2 + fs * 0.05);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -1186,7 +1186,7 @@ function medalGame(A) {
   function insert() {
     if (S.cool > 0) return;
     if (A.medals() < 1) { A.say('メダルがありません（コインで替えてね）'); return; }
-    A.medalAdd(-1); S.cool = 0.25; sfxUnlock(); sfxPreload(ARC_SFX); sfx('arc-insert', { vol: 0.7, rate: 0.95 + Math.random() * 0.1 });
+    A.medalAdd(-1); S.cool = 0.25; S.playT = 8; /* 左右の口は入れている間だけ動く */ sfxUnlock(); sfxPreload(ARC_SFX); sfx('arc-insert', { vol: 0.7, rate: 0.95 + Math.random() * 0.1 });
     if (--S.nextBall <= 0) { S.nextBall = 6 + Math.floor(Math.random() * 7); if (balls.length < 4) ballOut(); } // ときどきボール（赤・青・緑・まれに金）
     const m = add(S.slotX, 1.76, -0.8, 'drop'); if (m) m.vy = 0;
     A.say('');
@@ -1281,8 +1281,10 @@ function medalGame(A) {
     // 当たりのメダルは上から降ってくる
     if (S.rain > 0) { S.shT -= dt; if (S.shT <= 0) { S.shT = 0.55; sfx('arc-shower', { vol: 0.55, rate: 0.95 + Math.random() * 0.1 }); }
       S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const m = add(P.x + (Math.random() - 0.5) * (CK.hx - MED.r) * 2, FY + PH - 0.014, P.z + CK.z + (Math.random() - 0.5) * 0.008, 'pop'); if (!m) { S.rain = 0; break; } m.vy = 0.85 + Math.random() * 0.5; m.vz = 0.3 + Math.random() * 0.45; m.vx = (Math.random() - 0.5) * 0.7; m.wx = (Math.random() - 0.5) * 16; m.wz = (Math.random() - 0.5) * 16; m.nk = true; /* 前の出っ張りの口から飛び出して、前の床へ */ } } else { S.rainT = 0; S.shT = 0; }
-    // 左右の壁の口：決まった間で、交互にメダルがポンと飛び出す（1〜3 枚）
-    S.sideT = (S.sideT ?? 4) - dt; if (S.sideT <= 0 && ms.length < MAX - 4) { S.sideT = 5 + Math.random() * 3; S.sideS = -(S.sideS || 1); const sd = S.sideS, n = 1 + Math.floor(Math.random() * 3); S.sideQ = (S.sideQ || []).concat(Array.from({ length: n }, (_, k) => ({ s: sd, t: k * 0.16 }))); SIDE[sd > 0 ? 1 : 0].fl = 0.6; }
+    // 左右の壁の口：決まった間で、交互にメダルがポンと飛び出す（1〜3 枚）。入れている間（最後に入れてから 8 秒）だけ。
+    //   12/8 本人「何もしていないのに左右から出る」：前は入れていなくても 5〜8 秒ごとに出ていた
+    S.playT = Math.max(0, (S.playT || 0) - dt); if (!S.playT) S.sideT = Math.max(S.sideT ?? 4, 1.5);
+    S.sideT = (S.sideT ?? 4) - (S.playT ? dt : 0); if (S.playT && S.sideT <= 0 && ms.length < MAX - 4) { S.sideT = 5 + Math.random() * 3; S.sideS = -(S.sideS || 1); const sd = S.sideS, n = 1 + Math.floor(Math.random() * 3); S.sideQ = (S.sideQ || []).concat(Array.from({ length: n }, (_, k) => ({ s: sd, t: k * 0.16 }))); SIDE[sd > 0 ? 1 : 0].fl = 0.6; }
     if (S.sideQ && S.sideQ.length) for (let k = S.sideQ.length - 1; k >= 0; k--) { const q = S.sideQ[k]; q.t -= dt; if (q.t > 0) continue; S.sideQ.splice(k, 1);
       const m = add(q.s * (W + 0.005), SY - MED.h / 2, SZ + (Math.random() - 0.5) * 0.05, 'side'); if (!m) continue;
       m.vx = -q.s * (0.9 + Math.random() * 0.5); m.vy = 0.45 + Math.random() * 0.35; m.vz = (Math.random() - 0.3) * 0.5; m.spin = [(Math.random() - 0.5) * 6, q.s * (6 + Math.random() * 8)];
@@ -1506,8 +1508,12 @@ export function openArcade(first = 'crane', opts = {}) {
   (host || document.body).append(el);
   const $ = (s) => el.querySelector(s), view = $('.arc-view'), hudEl = $('.arc-hud'), msgEl = $('.arc-msg'), ctlEl = $('.arc-ctl');
   if (host) view.append(ctlEl); // タブの中では、釣りのボタンと同じく遊ぶ欄の下にのせる
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // 軽くする（12/8 本人「ゲーセンに入る時に軽量化」）：スマホは描く細かさを 1.5 倍まで・影はやわらかくしない PCF。
+  //   シェーダーのエラー確かめ（getProgramInfoLog）は作るたびに待たされるので切る
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = false;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
   let game = null, gkey = null, pop = null;
