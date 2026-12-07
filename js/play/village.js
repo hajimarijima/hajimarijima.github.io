@@ -1394,12 +1394,12 @@ const speckle = (cols, seed, extra) => canvasTex((g, n) => { const r = makeRng(s
 const GREEN = ['#6fae45', '#7dbb4f', '#5f9c3a', '#86c457', '#6aa742'], DIRT = ['#8a5a35', '#7a4e2c', '#966541', '#6f4527'], SAND = ['#ead9a2', '#e0ce90', '#f2e4b2', '#d8c486'];
 
 // ---------- 村の並び A（minade2.js の L の A をそのまま。広場のまん中が 0,0） ----------
-function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, avoid = []) { // avoid：家を置かない四角（競技場・病院など。動画の単位 { x0, x1, z0, z1 }）
+function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家と路地を置かない所（施設とその道。四角 { x0..z1 } か だ円 { ell: { cx, cz, rx, rz } }）
   const huts = [], plots = [], paths = [], deco = [];
   const road = (x0, x1, z0, z1, kind = 'dirt') => paths.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), kind });
   const HUT_GAP = HUT_FP.hw, PITCH = 2 * HUT_FP.hw + HUT_GAP;
   const doorPath = (h, RW) => { const fx = Math.sin(h.rot), fz = Math.cos(h.rot); const fxw = h.x + fx * HUT_FP.hf, fzw = h.z + fz * HUT_FP.hf;
-    if (Math.abs(fx) > 0.5) road(fxw, fxw + fx * (Math.abs(fxw - (h.rx ?? 0)) - RW), h.z - 0.9, h.z + 0.9, 'door'); else road(h.x - 0.9, h.x + 0.9, fzw, fzw + fz * (Math.abs(fzw - (h.rz ?? 0)) - RW), 'door'); };
+    if (Math.abs(fx) > 0.5) road(fxw, fxw + fx * (Math.abs(fxw - (h.rx ?? 0)) - (h.rw ?? RW)), h.z - 0.9, h.z + 0.9, 'door'); else road(h.x - 0.9, h.x + 0.9, fzw, fzw + fz * (Math.abs(fzw - (h.rz ?? 0)) - (h.rw ?? RW)), 'door'); }; // rw：路地の家は路地のはばの半分
   const CX = 0, CZ = 0, PH = 15, RW = 4, HS = 7, d0 = PH + 3 + HUT_FP.hw;
   // 広場の北の辺の 2 か所は「予定地」（浅い区画と札。何が建つかは書かない）
   const QW = 11, QD = 10, qx = RW + 1.5 + QW / 2, qz = CZ - PH - 1 - QD / 2;
@@ -1418,59 +1418,96 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, avoid = []) { // avoid：家
   for (const S of [bak, lsh]) road(S.x - 1.2, S.x + 1.2, CZ - HS, CZ - RW, 'door');
   // 通りごとの家：南は左右 3 軒ずつ、北は予定地のうしろに左右 2 軒ずつ、東西は通りの南 3 軒・北 2 軒＋店
   const ARMS = [[0, 1, d0, 3, 3], [1, 0, d0, 3, 2], [0, -1, dN, 2, 2], [-1, 0, d0, 2, 3]];
-  // 住む人が 20 人より多い時は、南の通り（手前）と東の通り（右）を先へのばして家を足す。
-  //   足す順：南の通りの両側 → 東の通りの南側 → 東の通りの北側（パン屋の敷地の柵より先だけ）を、広場に近い区画から
-  //   競技場・病院などの施設（avoid）にかかる区画はとばす（12/7：72 人で南と東の通りの家が競技場にめりこんでいた）。
-  //   とばした分は、北の通り（予定地のうしろ）と西の通り（レモンティー屋の敷地の柵より先）にも足す。村のまん中から MAX_D より先には置かない（海に出ない）
-  const more = []; // [通りの番号, side, k]
-  {
-    const eastNorthOk = (k) => d0 + k * PITCH - HUT_FP.hw > lots[0].x1 + 1.5;
-    const westNorthOk = (k) => -(d0 + k * PITCH) + HUT_FP.hw < lots[1].x0 - 1.5;
-    const MAX_D = 250, M = 2, dead = new Set(); // dead：通りの先に施設がある（動物園など）。そこから先の区画は使わない（道がない）
-    const free = (ai, side, k) => {
-      const [ax, az, start] = [[0, 1, d0], [1, 0, d0], [0, -1, dN], [-1, 0, d0]][ai], px = -az, pz = ax, d = start + k * PITCH;
-      if (d + HUT_FP.hw > MAX_D || dead.has(ai)) return false;
-      const rx = CX + ax * (d + HUT_FP.hw), rz = CZ + az * (d + HUT_FP.hw);
-      if (avoid.some((a) => rx + RW > a.x0 && rx - RW < a.x1 && rz + RW > a.z0 && rz - RW < a.z1)) { dead.add(ai); return false; }
-      const cx = CX + ax * d + px * side * (HS + HUT_FP.hf), cz = CZ + az * d + pz * side * (HS + HUT_FP.hf);
-      const hx = ax ? HUT_FP.hw : Math.max(HUT_FP.hb, HUT_FP.hf), hz = ax ? Math.max(HUT_FP.hb, HUT_FP.hf) : HUT_FP.hw; // 家の向きで縦横を入れかえる（大きめに）
-      return !avoid.some((a) => cx + hx + M > a.x0 && cx - hx - M < a.x1 && cz + hz + M > a.z0 && cz - hz - M < a.z1);
-    };
-    let extra = Math.max(0, want - 20);
-    for (let k = 2; extra > 0 && k < 60; k++) for (const [ai, side] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1], [3, 1], [3, -1]]) {
-      if (!extra) break;
-      if (k < 3 && ai !== 2) continue; // 北の通りだけ、もとの家が 2 軒なので k = 2 から
-      if (ai === 1 && side === -1 && !eastNorthOk(k)) continue;
-      if (ai === 3 && side === 1 && !westNorthOk(k)) continue;
-      if (!free(ai, side, k)) continue;
-      more.push([ai, side, k]); extra--;
+  const hutAt = (ai, k, side) => { const [ax, az, start] = ARMS[ai], px = -az, pz = ax, d = start + k * PITCH; return { x: CX + ax * d + px * side * (HS + HUT_FP.hf), z: CZ + az * d + pz * side * (HS + HUT_FP.hf), rot: rotOf(-px * side, -pz * side), rx: ax === 0 ? CX : undefined, rz: az === 0 ? CZ : undefined }; };
+  const nBase = (ai, side) => (side === 1 ? ARMS[ai][3] : ARMS[ai][4]);
+  const isShop = (ai, side, k) => ARMS[ai][0] !== 0 && k === Math.max(ARMS[ai][3], ARMS[ai][4]) - 1 && k >= nBase(ai, side); // 東西の通りの空いた区画は店
+  // ---- 住む人が 20 人より多い時：家と家のすき間に路地を通して、路地ぞいに家を建てる（路地の家は路地を向く） ----
+  //   路地は通りの家 2 軒おき（k が偶数のすき間）。通りから外へまっすぐ、通りの家のうしろより先に路地の両側へ家を並べる。
+  //   置けない所（店の敷地・予定地・広場・通り・keep＝施設とその道）は飛ばす。広場に近い所から順に埋め、路地が埋まったら通りを先へのばす。
+  const LW = 2.6, YARD = 1.6, LOFF = LW / 2 + YARD + HUT_FP.hf;              // 路地のはば・家の前の庭・路地の中心から家の中心まで
+  const T0 = HS + HUT_FP.hf + HUT_FP.hb + 1.5 + HUT_FP.hw, PL = 2 * HUT_FP.hw + 2.0; // 路地の家の 1 軒目（通りの中心から）・路地の家の間隔
+  const rectOfHut = (h) => { const fx = Math.sin(h.rot), fz = Math.cos(h.rot), rx = Math.cos(h.rot), rz = -Math.sin(h.rot); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const a of [-HUT_FP.hb, HUT_FP.hf]) for (const b of [-HUT_FP.hw, HUT_FP.hw]) { const x = h.x + fx * a + rx * b, z = h.z + fz * a + rz * b; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { x0, x1, z0, z1 }; };
+  const laneRect = (ai, side, k, t1) => { const [ax, az, start] = ARMS[ai], px = -az, pz = ax, dl = start + k * PITCH + PITCH / 2;
+    const a = { x: CX + ax * dl + px * side * RW, z: CZ + az * dl + pz * side * RW }, b = { x: CX + ax * dl + px * side * t1, z: CZ + az * dl + pz * side * t1 }, w = LW / 2;
+    return { x0: Math.min(a.x, b.x) - (ax ? w : 0), x1: Math.max(a.x, b.x) + (ax ? w : 0), z0: Math.min(a.z, b.z) - (az ? w : 0), z1: Math.max(a.z, b.z) + (az ? w : 0) }; };
+  const BIG = 1e4, MAX_D = 250;
+  const fixed = [ // 置かない所（村の中）：広場・4 本の通り・予定地・店の敷地と店
+    { x0: CX - PH, x1: CX + PH, z0: CZ - PH, z1: CZ + PH },
+    { x0: CX - RW, x1: CX + RW, z0: -BIG, z1: BIG }, { x0: -BIG, x1: BIG, z0: CZ - RW, z1: CZ + RW },
+    ...plots.map((p) => ({ x0: p.x - p.w / 2, x1: p.x + p.w / 2, z0: p.z - p.d / 2, z1: p.z + p.d / 2 })),
+    ...lots.map((q) => ({ x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1 })),
+    rectOfHut({ ...bak, }), rectOfHut({ ...lsh }),
+  ];
+  const ov = (a, b, m) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.z1 && a.z1 + m > b.z0;
+  const inEll = (e, x, z) => ((x - e.cx) / e.rx) ** 2 + ((z - e.cz) / e.rz) ** 2 < 1;
+  // 楕円：四角の中で楕円の中心にいちばん近い点が楕円（m だけ広げる）に入るか（細長い路地のまん中にかかる小さな円も拾う）
+  const keepHit = (r, m, noRoad = false) => keep.some((q) => (noRoad && q.road) ? false : q.ell ? inEll({ ...q.ell, rx: q.ell.rx + m, rz: q.ell.rz + m }, Math.min(Math.max(q.ell.cx, r.x0), r.x1), Math.min(Math.max(q.ell.cz, r.z0), r.z1)) : ov(r, q, m));
+  const occ = new Set(), key = (...a) => a.join(':');
+  const taken = [], laneOf = new Map(); // 置いた家の四角・路地（key → { ai, side, k, t1 }）
+  ARMS.forEach(([, , , nL, nR], ai) => { for (let k = 0; k < Math.max(nL, nR); k++) for (const side of [1, -1]) { if (k >= (side === 1 ? nL : nR)) continue; const h = hutAt(ai, k, side); huts.push(h); taken.push(rectOfHut(h)); occ.add(key('m', ai, side, k)); } });
+  const cands = [];
+  ARMS.forEach((A, ai) => { for (const side of [1, -1]) {
+    for (let k = nBase(ai, side); k < 60; k++) cands.push({ t: 'm', ai, side, k, h: hutAt(ai, k, side) }); // 通りを先へ（4 本とも。施設で止まった通りはそこまで）
+    for (let k = 0; k < 24; k += 2) for (let j = 0; j < 8; j++) for (const q of [1, -1]) { // 路地の家
+      const [ax, az, start] = A, px = -az, pz = ax, dl = start + k * PITCH + PITCH / 2, t = T0 + j * PL, sx = dl + q * LOFF;
+      cands.push({ t: 'l', ai, side, k, j, q, tt: t, h: { x: CX + ax * sx + px * side * t, z: CZ + az * sx + pz * side * t, rot: rotOf(-q * ax, -q * az), rx: ax ? CX + dl : undefined, rz: az ? CZ + dl : undefined, rw: LW / 2 } });
     }
-  }
+  } });
+  const has = (ai, side, k) => k < nBase(ai, side) || occ.has(key('m', ai, side, k)) || isShop(ai, side, k);
+  const okCand = (c) => {
+    if (c.done) return false;
+    if (c.t === 'm') {
+      if (c.k > 0 && !has(c.ai, c.side, c.k - 1)) return false;
+      const [ax, az, start] = ARMS[c.ai], d = start + c.k * PITCH + HUT_FP.hw; // 村のまん中から MAX_D より先には置かない（海に出ない）
+      if (d > MAX_D) return false;
+      const rr = ax ? { x0: Math.min(CX + ax * PH, CX + ax * (d + 3)), x1: Math.max(CX + ax * PH, CX + ax * (d + 3)), z0: CZ - RW, z1: CZ + RW } : { x0: CX - RW, x1: CX + RW, z0: Math.min(CZ + az * PH, CZ + az * (d + 3)), z1: Math.max(CZ + az * PH, CZ + az * (d + 3)) };
+      if (keepHit(rr, 0.3, true)) return false; // 通りの先に施設（動物園など）：そこから先の区画は使わない（道が通せない）
+    }
+    else {
+      if (!has(c.ai, c.side, c.k) || !has(c.ai, c.side, c.k + 1) || isShop(c.ai, c.side, c.k) || isShop(c.ai, c.side, c.k + 1)) return false;
+      if (c.j > 0 && !occ.has(key('l', c.ai, c.side, c.k, c.j - 1, c.q))) return false;
+      const lr = laneRect(c.ai, c.side, c.k, c.tt + HUT_FP.hw + 0.6), lk = key(c.ai, c.side, c.k);
+      if (keepHit(lr, 0.6) || fixed.slice(3).some((f) => ov(lr, f, 0.6))) return false;
+      if (taken.some((r) => ov(lr, r, 0.3))) return false; // 路地が家を突きぬけない（路地ぞいの家は路地の外）
+      for (const [k2, L2] of laneOf) if (k2 !== lk && ov(lr, laneRect(L2.ai, L2.side, L2.k, L2.t1), 0.6)) return false;
+    }
+    const r = rectOfHut(c.h);
+    if (keepHit(r, 1.2) || fixed.some((f) => ov(r, f, 1.0)) || taken.some((t) => ov(r, t, 0.9))) return false;
+    for (const [, L2] of laneOf) if (!(c.t === 'l' && L2.ai === c.ai && L2.side === c.side && L2.k === c.k) && ov(r, laneRect(L2.ai, L2.side, L2.k, L2.t1), 0.6)) return false;
+    return true;
+  };
   const extraHuts = [];
+  for (let extra = Math.max(0, want - huts.length); extra > 0; extra--) {
+    let best = null, bd = Infinity;
+    for (const c of cands) { const d = Math.hypot(c.h.x - CX, c.h.z - CZ); if (d < bd && okCand(c)) { best = c; bd = d; } }
+    if (!best) break;
+    best.done = true; taken.push(rectOfHut(best.h)); extraHuts.push(best);
+    if (best.t === 'm') occ.add(key('m', best.ai, best.side, best.k));
+    else { occ.add(key('l', best.ai, best.side, best.k, best.j, best.q)); const lk = key(best.ai, best.side, best.k), t1 = best.tt + HUT_FP.hw + 0.6, L0 = laneOf.get(lk); laneOf.set(lk, { ai: best.ai, side: best.side, k: best.k, t1: Math.max(t1, L0 ? L0.t1 : 0) }); }
+  }
   let zN = 0;
   ARMS.forEach(([ax, az, start, nL, nR], ai) => {
     const px = -az, pz = ax;
     const nLots = Math.max(nL, nR);
-    const hutAt = (k, side) => { const d = start + k * PITCH; return { x: CX + ax * d + px * side * (HS + HUT_FP.hf), z: CZ + az * d + pz * side * (HS + HUT_FP.hf), rot: rotOf(-px * side, -pz * side), rx: ax === 0 ? CX : undefined, rz: az === 0 ? CZ : undefined }; };
-    for (let k = 0; k < nLots; k++) for (const side of [1, -1]) {
-      if (k >= (side === 1 ? nL : nR)) continue; // 東西の通りの空いた区画は店
-      huts.push(hutAt(k, side));
-    }
-    const mine = more.filter((m) => m[0] === ai);
-    for (const [, side, k] of mine) extraHuts.push({ order: more.findIndex((m) => m[0] === ai && m[1] === side && m[2] === k), h: hutAt(k, side) });
-    const lastK = Math.max(nLots - 1, ...mine.map((m) => m[2]));
+    const mine = extraHuts.filter((m) => m.t === 'm' && m.ai === ai);
+    const lastK = Math.max(nLots - 1, ...mine.map((m) => m.k));
     // 店の側の いちばん先の街灯は、店の札の前に立たないよう、店の外側（通りの先の角）へ
     const shopSide = ax ? (nL < nLots ? 1 : nR < nLots ? -1 : 0) : 0;
-    for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
+    // 路地の口の街灯は、路地をよけて通りの先の側の角へ
+    const lampAt = (k, side, d) => { const lane = laneOf.has(key(ai, side, k)) && d === start + k * PITCH + PITCH / 2; const dd = lane ? d + LW / 2 + 0.75 : d; deco.push({ t: 'lamp', x: CX + ax * dd + px * side * (RW + 0.9), z: CZ + az * dd + pz * side * (RW + 0.9) }); };
+    for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; lampAt(k, side, d); }
     // のばした所の街灯（家と家のあいだ。店の側の店のすぐ先はさっきの街灯があるので置かない）
-    for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; const d = start + k * PITCH + PITCH / 2; deco.push({ t: 'lamp', x: CX + ax * d + px * side * (RW + 0.9), z: CZ + az * d + pz * side * (RW + 0.9) }); }
+    for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; lampAt(k, side, start + k * PITCH + PITCH / 2); }
     const end = start + lastK * PITCH + HUT_FP.hw + 3;
     const far = az < 0 ? end + 2.5 : end;
     if (az < 0) zN = CZ - far;
     if (ax) road(CX + ax * PH, CX + ax * far, CZ - RW, CZ + RW); else road(CX - RW, CX + RW, CZ + az * PH, CZ + az * far);
   });
-  // 足した家は元の 20 軒のあと（住む順に、広場に近い区画から）
-  for (const e of extraHuts.sort((a, b) => a.order - b.order)) huts.push(e.h);
+  // 路地（土。通りより少し低い：通りのふちから先だけなので重ならない）
+  for (const [, L2] of laneOf) { const r = laneRect(L2.ai, L2.side, L2.k, L2.t1); paths.push({ ...r, kind: 'lane' }); }
+  // 足した家は元の 20 軒のあと（広場に近い所から）
+  for (const e of extraHuts) huts.push(e.h);
   road(CX - PH, CX + PH, CZ - PH, CZ + PH, 'stone');
   for (const sx of [1, -1]) deco.push({ t: 'bed', x: CX + sx * (PH - 4), z: CZ + (PH - 2.2), rot: 0 });
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) deco.push({ t: 'lamp', x: CX + sx * (PH - 0.8), z: CZ + sz * (PH - 0.8) });
@@ -1479,7 +1516,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, avoid = []) { // avoid：家
 }
 
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
-const PATH_H = { door: 0.07, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
+const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
 
 // 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つで、広さは家の外と同じ）。v は住む人（いなければ空き家）
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
@@ -1489,7 +1526,7 @@ export async function openVillageHouse(v, config) {
   return openHomeInside({ v, look: (B.hut && B.hut.look) || HUT_LOOK });
 }
 
-export function buildVillage({ config, villagers, top = false }) { // top：トップの島に出す時（遊ぶ物＝ゲーセンの入口は付けない）
+export function buildVillage({ config, villagers, top = false, keep = [] }) { // top：トップの島に出す時（遊ぶ物＝ゲーセンの入口は付けない）
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa9d8f2);
   scene.fog = new THREE.Fog(0xa9d8f2, 70, 180);
@@ -1521,17 +1558,15 @@ export function buildVillage({ config, villagers, top = false }) { // top：ト�
   //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：動物園へ行く道の北の空き地（動物園の柵と果樹園の柵の間の奥。正面は南・道を向き、入口から道へ土の小道）。
   //   動物園：西の通りの先（ゲートは東・通りの続き）。釣り場：東の通り（競技場への道）をさらに東へのばした先の岸
   const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: -71, z: -32.6, rot: 0 }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
-  // 人数が多い時に足す家は、施設とその前の道にかからない所へ（layoutA の avoid。大きさは建てた物の外わくを少し大きめに。動画の単位）
-  const AVOID = EXTRAS ? [
-    { x0: STAD.x - 55, x1: STAD.x + 55, z0: STAD.z - 56, z1: STAD.z + 38 },   // 競技場（スタンド・外壁・ゲートの床・テニスコートまで）
-    { x0: STAD.x - 4, x1: STAD.x + 4, z0: 4.5, z1: STAD.z - 37 },           // 東の通りから競技場のゲートへの道
-    { x0: HOS.x - 27, x1: HOS.x + 15, z0: HOS.z - 7, z1: HOS.z + 25 },       // 病院と車寄せ
-    { x0: HOS.x + 14, x1: -4.5, z0: 39, z1: 43.5 },                          // 南の通りから車寄せへの道
-    { x0: PHA.x - 10, x1: PHA.x + 8, z0: HOS.z + 22, z1: PHA.z + 7 },        // 薬局と、病院の前からの道
-    { x0: ZOO.x - 23, x1: ZOO.x + 25, z0: ZOO.z - 26, z1: ZOO.z + 26 },      // 動物園（ゲートの前の広場まで）
-    { x0: ARC.x - 11, x1: ARC.x + 11, z0: ARC.z - 11, z1: -4.5 },          // ゲームセンターと、入口から道への小道
+  // 足す家と路地を置かない所：施設の外わく（測った大きさ）とその道。競技場はだ円（観客席・外壁）＋北のテニスコート
+  const box = (c, x0, x1, z0, z1) => ({ x0: c.x + x0, x1: c.x + x1, z0: c.z + z0, z1: c.z + z1 });
+  const KEEP = EXTRAS ? [
+    { ell: { cx: STAD.x, cz: STAD.z, rx: 54.6, rz: 38.6 } }, box(STAD, 14, 34, -54.5, -44), { ...box(STAD, -3, 3, -56, -37), road: true },
+    box(HOS, -26, 14, -6.5, 24.5), { ...box(HOS, 14, 25, 11, 13.5), road: true }, box(PHA, -9, 6.6, -22, 5.7),
+    box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, AVOID);
+  KEEP.push(...keep); // トップの島：町の予定地（教会のシルエット・集会所からの小道。js/village_top.js）にも家・道を置かない
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP);
   if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）

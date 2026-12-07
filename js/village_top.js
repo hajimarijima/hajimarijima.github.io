@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVillage, VS } from './play/village.js';
 import { villageFacilities } from './facilitycard.js';
 import { arcadeSpot } from './arcadedoor.js';
+import { planOn, hallOf, streetOf } from './townplan.js';
 
 const K = 1 / VS;
 
@@ -64,7 +65,29 @@ function rectCircles(s, out, extra) {
 
 export function makeVillageTop({ config, villagers, world }) {
   const C = villageCenter(world);
-  const V = buildVillage({ config, villagers, top: true });
+  // 村の家・間の路地を置かない所（村の座標＝トップ − C）：池（ふちに人が立つ分も）、
+  //   町の予定地（config.townPlan.soon の黒い教会と、集会所から扉の前を通って横の通りへの小道）、野菜畑と直売所（world.garden）。
+  //   教会と畑は今は本番に出していない（soonOn・farming.garden.top）が、あとで出した時に家と重ならないよう、出していなくても空けておく
+  const keep = [];
+  if (world.pond) keep.push({ ell: { cx: world.pond.x - C.x, cz: world.pond.z - C.z, rx: world.pond.r + 2.6, rz: world.pond.r + 2.6 } });
+  const P = config && config.townPlan;
+  if (planOn(world, config) && P.soon && P.soon.length) {
+    const HL = hallOf(world, config), ST = streetOf(world, config);
+    if (ST) for (const q of P.soon) {
+      const p = ST.at(q.s, q.v), rot = HL ? Math.atan2(HL.x - p.x, HL.z - p.z) : 0, ux = Math.sin(rot), uz = Math.cos(rot);
+      keep.push({ ell: { cx: p.x - C.x + ux * 0.3, cz: p.z - C.z + uz * 0.3, rx: 4.8, rz: 4.8 } });
+      if (HL) {
+        const v = ST.sv(p).v, sg = Math.sign(v) || 1, a = { x: HL.x - ux * (HL.r - 0.4), z: HL.z - uz * (HL.r - 0.4) }, e = ST.at(ST.sv(p).s, sg * (ST.D.street || 22));
+        const n = Math.ceil(Math.hypot(e.x - a.x, e.z - a.z) / 1.5);
+        for (let i = 0; i <= n; i++) keep.push({ ell: { cx: a.x + (e.x - a.x) * i / n - C.x, cz: a.z + (e.z - a.z) * i / n - C.z, rx: 1.6, rz: 1.6 } });
+      }
+    }
+  }
+  if (world.garden && Array.isArray(world.garden.plots)) { // 畑の四角（tools/garden.js の inGarden：横 -6.9〜10.4・前後 ±5.5）を、まん中から 11.5 の円で
+    const G = world.garden, gc = Math.cos(G.rot || 0), gs = Math.sin(G.rot || 0), lx = 1.75; // 四角のまん中（畑の向きでまわす）
+    keep.push({ ell: { cx: G.x + lx * gc - C.x, cz: G.z - lx * gs - C.z, rx: 10.5, rz: 10.5 } });
+  }
+  const V = buildVillage({ config, villagers, top: true, keep });
   const root = V.root;
   V.scene.remove(root);
   // 釣り場（桟橋・小舟・釣り人）は村の島の岸に合わせて作るので、トップ（岸の位置がちがう）では森の中に浮いてしまう。トップには出さない
