@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVillage, VS } from './play/village.js';
+import { villageFacilities } from './facilitycard.js';
 
 const K = 1 / VS;
 
@@ -80,6 +81,8 @@ export function makeVillageTop({ config, villagers, world }) {
   }
   root.scale.setScalar(1); root.position.set(C.x, 0, C.z);
   root.updateMatrixWorld(true);
+  // 押すとカードが出る施設（js/facilitycard.js）：まとめる前に、場所の箱と模型の写しを取っておく
+  const facilities = villageFacilities(V).map((f) => ({ ...f, model: f.model.clone(true) }));
   mergeStatic(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
   const isRing = (s) => (s.kind === 'rock') || (s.kind === 'tree' && ringAt.some((p) => Math.abs((s.x0 + s.x1) / 2 - p.x) < 0.05 && Math.abs((s.z0 + s.z1) / 2 - p.z) < 0.05));
@@ -98,7 +101,7 @@ export function makeVillageTop({ config, villagers, world }) {
   // 村の外わく（カメラの寄せ方に使う）
   let R = 0;
   for (const s of rects) for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z0], [s.x0, s.z1], [s.x1, s.z1]]) R = Math.max(R, Math.hypot(x - C.x, z - C.z));
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length, facilities };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。

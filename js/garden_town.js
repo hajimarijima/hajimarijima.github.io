@@ -16,7 +16,10 @@ function setup() {
   const GA = makeGarden(G, config);
   TW.scene.add(GA.group);
   // 直売所（畑の右の柵の外）
+  GA.group.updateWorldMatrix(true, true); const fieldBox = new THREE.Box3().setFromObject(GA.group); // 押すとカード（js/facilitycard.js）：畑の場所
   const stand = makeStand(); stand.position.set(STAND_LOCAL.x, 0, STAND_LOCAL.z); stand.rotation.y = STAND_LOCAL.rot; GA.group.add(stand);
+  stand.updateWorldMatrix(true, true);
+  (TW.facilities = TW.facilities || []).push({ kind: 'stand', box: new THREE.Box3().setFromObject(stand), model: stand }, { kind: 'garden', box: fieldBox, model: GA.group });
   // 当たり：柵と直売所（ほかの村人は柵の中へ入らない。門はあいている）
   for (const o of gardenSolids(GA)) TW.addSolid(o.x, o.z, o.r);
   for (const dx of [-0.75, 0.75]) { const w = GA.toWorld(STAND_LOCAL.x + dx, STAND_LOCAL.z); TW.addSolid(w.x, w.z, 0.85); }
