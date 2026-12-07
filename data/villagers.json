@@ -787,5 +787,23 @@
   "display": "riho.kaneko",
   "via": "dm",
   "joinedAt": "18:01"
+ },
+ {
+  "key": "c1edd8303f",
+  "igId": "453c5bb133febc63",
+  "name": "ryunosuke08186",
+  "userHash": "0b417430caf6a679",
+  "skin": 81,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "03-24",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ryunosuke08186",
+  "via": "dm",
+  "joinedAt": "18:15"
  }
 ]
