@@ -207,19 +207,20 @@ export function startStadiumGames(o) {
   // ---------- 観客席の席（village.js の ringEach と同じ並び）。1 段おき・3 席おき ----------
   const seats = [];
   {
-    const { LS, RS0, RD, RH, NR, GH, GA, AISLE_X, AISLE_A } = d;
+    const { LS, RS0, RD, RH, NR, GH, GA, AISLE_X, AISLE_A, SEAT } = d;
     for (let i = 1; i < NR; i += 2) {
-      const r = RS0 + (i + 1) * RD - 0.5, top = RH * (i + 1), step = 0.95;
+      const r = RS0 + (i + 1) * RD - SEAT.c, top = RH * (i + 1), step = SEAT.pitch;
       const n = Math.round(2 * LS / step);
-      for (const sd of [1, -1]) for (let k = 0; k <= n; k += 3) { const x = -LS + 2 * LS * k / n; if (Math.abs(x) < GH + 0.5 || AISLE_X.some((a) => Math.abs(x - a) < 0.6)) continue; seats.push({ x, z: sd * r, nx: 0, nz: sd, top, tier: i }); }
+      for (const sd of [1, -1]) for (let k = 0; k <= n; k += 2) { const x = -LS + 2 * LS * k / n; if (Math.abs(x) < GH + 0.8 || AISLE_X.some((a) => Math.abs(x - a) < 1.3)) continue; seats.push({ x, z: sd * r, nx: 0, nz: sd, top, tier: i }); }
       const m = Math.round(PI * r / step);
-      for (const sd of [1, -1]) for (let k = 0; k <= m; k += 3) { const a = PI * k / m; if (Math.abs(a - PI / 2) < GA + 0.5 / r || AISLE_A.some((b) => Math.abs(a - b) < 0.6 / r)) continue; const nx = Math.sin(a) * sd, nz = Math.cos(a) * sd; seats.push({ x: sd * LS + r * nx, z: r * nz, nx, nz, top, tier: i }); }
+      for (const sd of [1, -1]) for (let k = 0; k <= m; k += 2) { const a = PI * k / m; if (Math.abs(a - PI / 2) < GA + 0.8 / r || AISLE_A.some((b) => Math.abs(a - b) < 1.3 / r)) continue; const nx = Math.sin(a) * sd, nz = Math.cos(a) * sd; seats.push({ x: sd * LS + r * nx, z: r * nz, nx, nz, top, tier: i }); }
     }
     // 近い段・まっすぐの所のまん中から
     seats.forEach((s) => { s.pref = s.tier * 4 + (s.nx === 0 ? Math.abs(s.x) * 0.5 : 12 + Math.abs(s.nz) * 4) + (s.nz < 0 ? 0 : 1.5); });
     seats.sort((a, b) => a.pref - b.pref);
   }
-  const seatW = (s) => { const p = W(s.x + s.nx * 0.1, s.z + s.nz * 0.1); return { x: p.x, z: p.z, y: (s.top + 0.4) * K + 0.06, gy: s.top * K, yaw: Math.atan2(-s.nx, -s.nz) }; }; // 腰は座面のまん中（段のうしろ寄り）。脚を前へ下ろして自分の段に足を着ける（前の列の席に届かない）
+  // 腰は座面の前のふちから 0.23 うしろ（背中は背もたれの手前）。脚を前へ下ろして自分の段の床に足を着ける（前の段にかからない）
+  const seatW = (s) => { const o = d.SEAT.d / 2 - 0.23, p = W(s.x - s.nx * o, s.z - s.nz * o); return { x: p.x, z: p.z, y: (s.top + d.SEAT.h) * K + 0.06, gy: s.top * K, yaw: Math.atan2(-s.nx, -s.nz) }; };
 
   // ---------- 人 ----------
   const actors = [];
@@ -989,8 +990,8 @@ export function startStadiumGames(o) {
   const bSide = (team) => (team === 0 ? -1 : 1); // 赤は 3 塁がわ・青は 1 塁がわのダッグアウト
   // ダッグアウト：5 人はベンチに座る（1.0 おき・腕が となりにふれない）。6〜8 人目はダッグアウトの外野がわの横に、ファウルラインと並んで立つ（1 塁・3 塁の先。線から 1.7 はなす）。
   //   入る時は前（フィールドがわ）から まっすぐ
-  const DG = BD.dug, NSEAT = 5, seatA = (i) => -2.0 + i * 1.0, STAND = [[5.6, 7.8], [6.3, 8.5], [7.0, 9.2]];
-  const benchW = (team, i) => (i < NSEAT ? dgP(bSide(team), seatA(i), DG.seatB - 0.15) : BW(STAND[i - NSEAT][0], bSide(team) * STAND[i - NSEAT][1]));
+  const DG = BD.dug, NSEAT = 5, seatA = (i) => (i - 2) * DG.seatGap, STAND = [[5.6, 7.8], [6.3, 8.5], [7.0, 9.2]];
+  const benchW = (team, i) => (i < NSEAT ? dgP(bSide(team), seatA(i), DG.seatB - DG.seatD / 2 + 0.12) : BW(STAND[i - NSEAT][0], bSide(team) * STAND[i - NSEAT][1]));
   const benchFront = (team, i) => (i < NSEAT ? dgP(bSide(team), seatA(i), -DG.BD - 0.1) : BW(STAND[i - NSEAT][0] + 0.5, bSide(team) * (STAND[i - NSEAT][1] - 0.5)));
   const benchSit = (a) => { // 着いたら座る（フィールドを向く）
     const sd = bSide(a.team), p = benchW(a.team, a.role); a.face = sd < 0 ? DG.phi : PI - DG.phi; // 斜めのベンチの前（内野）を向く

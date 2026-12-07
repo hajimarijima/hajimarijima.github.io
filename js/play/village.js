@@ -297,7 +297,7 @@ function makeBallpark(G, SR, SF, TOP, LN) {
   const HX = -15.5, H = 4.95, R = H + 2.0, R2 = H - 0.75, RHC = 2.2, RB = 2.2, BA0 = 125 * Math.PI / 180, RP = 16.0, RC = 32.0, WT = 1.3;
   const DT = 0.06, DTw = DT / Wl; // 土の厚み（G の中・世界）
   // ダッグアウト：中心 (cu, ±cv)、ベンチにそって ±HA・奥行き ±BD。前（グラウンドの側）を phi だけ内野（マウンド）の方へ向けて斜めに置く
-  const DUG = { cu: 0.6, cv: 5.7, HA: 2.7, BD: 0.7, phi: 35 * Math.PI / 180, seatB: 0.15, seatY: 0.45 };
+  const DUG = { cu: 0.6, cv: 5.7, HA: 2.7, BD: 0.7, phi: 35 * Math.PI / 180, seatB: 0.335, seatY: 0.55, seatD: 0.43, seatGap: 1.06 }; // ベンチ：座面の高さ 0.55・奥行き 0.43（0.12〜0.55、うしろの壁まで）。人の間 1.06（腕まで幅 1.03）
   const BOARD = { x: HX + RC + 2.3, w: 9.0, h: 5.1, y0: 2.2 };
   const rF = (th) => RC - (RC - RP) * (th / (Math.PI / 4)) ** 2; // 外野の柵までの長さ（ホームから・角度 th）
   const lx = (u) => (HX + u) * Wl, lz = (v) => v * Wl, ly = (y) => y * Wl;
@@ -361,7 +361,10 @@ function makeBallpark(G, SR, SF, TOP, LN) {
     box(-HA - 0.25, HA + 0.25, -BD - 0.3, BD + 0.05, TOP + ly(2.45), TOP + ly(2.62), sd < 0 ? 0xd8383a : 0x2f6fd0); // 屋根
     box(-HA - 0.25, HA + 0.25, -BD - 0.3, -BD - 0.22, TOP + ly(2.2), TOP + ly(2.45), 0xf2f0ea);      // 屋根の前の帯
     box(-HA, HA, -BD, BD - 0.15, TOP, TOP + DT + 0.004, 0xb8b2a6);                                   // 床（コンクリート・土と同じ高さ）
-    box(-HA + 0.2, HA - 0.2, DUG.seatB - 0.2, DUG.seatB + 0.2, TOP + DT, TOP + ly(DUG.seatY), 0x9b6b3d); // ベンチ
+    { const b0 = DUG.seatB - DUG.seatD / 2, b1 = BD - 0.15, sy = TOP + ly(DUG.seatY); // ベンチ：座面の板・脚・背もたれ（うしろの壁に付ける）
+      box(-HA + 0.05, HA - 0.05, b0, b1, sy - ly(0.08), sy, 0x9b6b3d);
+      for (const a of [-HA + 0.3, 0, HA - 0.3]) box(a - 0.06, a + 0.06, b0 + 0.06, b1 - 0.02, TOP + DT, sy - ly(0.08), 0x6b4a2b);
+      box(-HA + 0.05, HA - 0.05, b1 - 0.07, b1, sy + ly(0.12), sy + ly(0.62), 0x9b6b3d); }
     // 当たり：斜めの壁を短く切って箱に（世界の向きの箱）
     const wallSeg = (a0, b0, a1, b1, th) => { const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 0.25));
       for (let k = 0; k < n; k++) { const pa = dgUV(sd, a0 + (a1 - a0) * k / n, b0 + (b1 - b0) * k / n), pb = dgUV(sd, a0 + (a1 - a0) * (k + 1) / n, b0 + (b1 - b0) * (k + 1) / n);
@@ -487,7 +490,10 @@ function makeStadium(C) {
   const PI = Math.PI;
   const LS = Ls * SF, RT = R1 * SF;                                   // トラックの外のふち
   const RF0 = RT + 0.7, RF1 = RF0 + 0.35;                              // 観客席の前の壁
-  const NR = 8, RD = 1.6, RH = 0.62, RS0 = RF1, RS1 = RS0 + NR * RD;   // ひな壇 8 段（前に立てる幅を残して、座席は段のうしろ寄り）
+  // ひな壇 6 段。人（脚 0.78・腕まで幅 1.03、世界の単位）に合う席：座面の高さ 0.5・奥行き 0.4・背もたれは座面の上 0.55。
+  // 段の奥行きは「足の先（前のふちから 0.3）〜腰〜座面〜背もたれ」が入る 2.15（座った人の足が前の段にかからない）
+  const NR = 6, RD = 2.15, RH = 0.83, RS0 = RF1, RS1 = RS0 + NR * RD;
+  const SEAT = { h: 0.95, d: 0.76, w: 1.43, back: 1.05, bt: 0.15, pitch: 1.6, c: 0.53 }; // 座席（映像の単位）。c：段のうしろのふちから座面のまん中まで
   const RW0 = RS1 + 0.25, RW1 = RW0 + 1.0, RWm = (RW0 + RW1) / 2, HW = 11; // 外壁
   const RREF = RT + 7.1, totR = 4 * LS + 2 * PI * RREF;
   const GH = 2.4, GA = 0.105; // 入口の通り道：北・南はまっすぐの所で |x|<GH、東・西は半円の所で 角度 ±GA
@@ -523,16 +529,19 @@ function makeStadium(C) {
   const AISLE_X = [-LS, -LS / 2, LS / 2, LS], AISLE_A = [0, PI / 2 - 0.8, PI / 2 + 0.8, PI];
   const ringEach = (r, step, fn) => {
     const n = Math.round(2 * LS / step);
-    for (const sd of [1, -1]) for (let k = 0; k <= n; k++) { const x = -LS + 2 * LS * k / n; if (Math.abs(x) < GH + 0.5 || AISLE_X.some((a) => Math.abs(x - a) < 0.6)) continue; fn(x, sd * r, 0, sd); }
+    for (const sd of [1, -1]) for (let k = 0; k <= n; k++) { const x = -LS + 2 * LS * k / n; if (Math.abs(x) < GH + 0.8 || AISLE_X.some((a) => Math.abs(x - a) < 1.3)) continue; fn(x, sd * r, 0, sd); }
     const m = Math.round(PI * r / step);
-    for (const sd of [1, -1]) for (let k = 0; k <= m; k++) { const a = PI * k / m; if (Math.abs(a - PI / 2) < GA + 0.5 / r || AISLE_A.some((b) => Math.abs(a - b) < 0.6 / r)) continue; const nx = Math.sin(a) * sd, nz = Math.cos(a) * sd; fn(sd * LS + r * nx, r * nz, nx, nz); }
+    for (const sd of [1, -1]) for (let k = 0; k <= m; k++) { const a = PI * k / m; if (Math.abs(a - PI / 2) < GA + 0.8 / r || AISLE_A.some((b) => Math.abs(a - b) < 1.3 / r)) continue; const nx = Math.sin(a) * sd, nz = Math.cos(a) * sd; fn(sd * LS + r * nx, r * nz, nx, nz); }
   };
   const inst = [];
   for (let i = 0; i < NR; i++) {
     const r1 = RS0 + (i + 1) * RD, top = RH * (i + 1);
-    ringEach(r1 - 0.5, 0.95, (x, z, nx, nz) => {
+    ringEach(r1 - SEAT.c, SEAT.pitch, (x, z, nx, nz) => {
       const yaw = Math.atan2(-nx, -nz), col = nx === 0 && Math.abs(x) < 7.5 ? (nz > 0 ? 0xf2b632 : 0xe0483c) : i % 2 ? 0x4f93e0 : 0x2f6fd0;
-      inst.push([x + nx * 0.1, top + 0.2, z + nz * 0.1, 0.66, 0.4, 0.3, yaw, col], [x + nx * 0.28, top + 0.6, z + nz * 0.28, 0.66, 0.62, 0.1, yaw, col]); // 座面は段のうしろ寄り（座った人の足が自分の段に着く）
+      const { h, d, w, back, bt } = SEAT, ob = d / 2 + bt / 2; // ob：座面のまん中から背もたれのまん中まで
+      inst.push([x, top + h - 0.08, z, w, 0.16, d, yaw, col], // 座面の板
+        [x + nx * 0.1, top + (h - 0.16) / 2, z + nz * 0.1, w * 0.3, h - 0.16, d * 0.5, yaw, 0x8a8f96], // 脚（台）
+        [x + nx * ob, top + (h + back) / 2, z + nz * ob, w, h + back, bt, yaw, col]); // 背もたれ（床から座面の上 back まで）
     });
   }
   const aisles = [];
@@ -691,7 +700,7 @@ function makeStadium(C) {
   soccer.userData.keep = rugby.userData.keep = common.userData.keep = track.userData.keep = bb.group.userData.keep = true;
   setField('soccer');
   mergeStatic(GS);
-  const dims = { SF, Ls, R0, R1, LW, TOP, LS, RT, RF0, RF1, RS0, RS1, RD, RH, NR, RW0, RW1, HW, GH, GA, AISLE_X, AISLE_A, gates: gatePos, TX, TZ, bb: bb.dims };
+  const dims = { SF, Ls, R0, R1, LW, TOP, LS, RT, RF0, RF1, RS0, RS1, RD, RH, NR, SEAT, RW0, RW1, HW, GH, GA, AISLE_X, AISLE_A, gates: gatePos, TX, TZ, bb: bb.dims };
   return { group: GS, board, setField, setScore: bb.setScore, bbSolids: bb.solids, get field() { return field; }, dims };
 }
 
@@ -1399,11 +1408,13 @@ function makeZoo(C) {
     for (const s of [-1, 1]) vbox(G, fx + s * 0.45 - 0.05, fx + s * 0.45 + 0.05, 1.12, 1.3, fz - 0.4, fz + 0.4, 0xc9c4b8);
     vbox(G, fx - 0.4, fx + 0.4, 1.12, 1.16, fz - 0.4, fz + 0.4, 0x6fb6d8); cyl(G, 0.05, 0.3, 0xc0c4c8, fx, 1.16, fz - 0.1, 8); vbox(G, fx - 0.04, fx + 0.04, 1.4, 1.48, fz - 0.1, fz + 0.12, 0xc0c4c8);
     solidW(C, fx - 0.6, fx + 0.6, fz - 0.6, fz + 0.6, 'fountain'); }
-  const zbench = (x, z) => { // 外の柵を背に、中（-z）を向く
-    for (const s of [-1, 1]) { vbox(G, x + s * 1.05 - 0.09, x + s * 1.05 + 0.09, 0, 0.82, z - 0.35, z + 0.4, 0x2f4a3a); vbox(G, x + s * 1.05 - 0.09, x + s * 1.05 + 0.09, 0.82, 1.8, z + 0.28, z + 0.42, 0x2f4a3a); }
-    for (let k = 0; k < 3; k++) vbox(G, x - 1.3, x + 1.3, 0.82, 0.94, z + 0.16 - k * 0.24, z + 0.36 - k * 0.24, 0xa57444);
-    for (let k = 0; k < 2; k++) vbox(G, x - 1.3, x + 1.3, 1.2 + k * 0.34, 1.4 + k * 0.34, z + 0.3, z + 0.42, 0x8a5a32);
-    solidW(C, x - 1.4, x + 1.4, z - 0.45, z + 0.5, 'bench'); };
+  // ベンチ（人の大きさに合わせる：座面の高さ ZBH＝世界で 0.55、奥行き 0.82＝太もも分、背もたれは座面の上 1.15）。B の中の (0,0) に -z 向きで作る。hw：はばの半分
+  const ZBH = 1.05, ZBF = -0.45, ZBK = 0.37; // 座面の高さ・前のふち・うしろのふち
+  const zbBuild = (B, hw) => {
+    for (const s of [-1, 1]) { const lx = s * (hw - 0.25); vbox(B, lx - 0.09, lx + 0.09, 0, ZBH - 0.12, ZBF + 0.08, ZBK, 0x2f4a3a); vbox(B, lx - 0.09, lx + 0.09, ZBH - 0.12, ZBH + 1.15, ZBK - 0.06, ZBK + 0.08, 0x2f4a3a); }
+    for (let k = 0; k < 3; k++) { const z0 = ZBF + k * (ZBK - ZBF) / 3; vbox(B, -hw, hw, ZBH - 0.12, ZBH, z0 + 0.02, z0 + (ZBK - ZBF) / 3 - 0.02, 0xa57444); }
+    for (let k = 0; k < 3; k++) vbox(B, -hw, hw, ZBH + 0.2 + k * 0.32, ZBH + 0.42 + k * 0.32, ZBK - 0.04, ZBK + 0.08, 0x8a5a32); };
+  const zbench = (x, z) => { const B = new THREE.Group(); B.position.set(x, 0, z); G.add(B); zbBuild(B, 1.3); solidW(C, x - 1.4, x + 1.4, z + ZBF - 0.05, z + ZBK + 0.12, 'bench'); }; // 外の柵を背に、中（-z）を向く
   const bin = (x, z) => { cyl(G, 0.34, 0.95, 0x2f4a3a, x, 0, z, 10); cyl(G, 0.4, 0.1, 0x24382c, x, 0.95, z, 10); cyl(G, 0.2, 0.12, 0x24382c, x, 1.05, z, 8); cyl(G, 0.37, 0.08, 0x3e5e4a, x, 0.35, z, 10); solidW(C, x - 0.45, x + 0.45, z - 0.45, z + 0.45, 'bin'); };
   const planter = (x, z) => { vbox(G, x - 0.95, x + 0.95, 0, 0.12, z - 0.5, z + 0.5, STONE2); vbox(G, x - 0.85, x + 0.85, 0.12, 0.7, z - 0.4, z + 0.4, 0xb5643c); vbox(G, x - 0.92, x + 0.92, 0.7, 0.82, z - 0.47, z + 0.47, 0xd8c8b0); vbox(G, x - 0.78, x + 0.78, 0.7, 0.78, z - 0.33, z + 0.33, 0x5a4030);
     for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), mat(k % 3 ? 0x4f9a3a : 0x5fae45)); b.position.set(x - 0.6 + k * 0.24, 0.92 + (k % 2) * 0.08, z + (k % 2 ? 0.1 : -0.1)); b.castShadow = true; G.add(b); const f = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), mat([0xf05a7a, 0xffd34a, 0xffffff][k % 3])); f.position.set(b.position.x, b.position.y + 0.22, b.position.z); G.add(f); }
@@ -1416,20 +1427,17 @@ function makeZoo(C) {
   // うしろも前も柵から 2 ほどあける。a：ベンチの向き（0 なら -z）。-PI/2 で東（+x）、PI/2 で西（-x）の囲いを向く
   const VB = [[-0.6, -12.5, -PI / 2], [0.6, -7.5, PI / 2], [0.6, 7.5, PI / 2], [-0.6, 12.5, -PI / 2]];
   for (const [x, z, a] of VB) {
-    const B = new THREE.Group(); B.position.set(x, 0, z); B.rotation.y = a; G.add(B);
-    for (const s of [-1, 1]) { vbox(B, s * 1.05 - 0.09, s * 1.05 + 0.09, 0, 0.82, -0.35, 0.4, 0x2f4a3a); vbox(B, s * 1.05 - 0.09, s * 1.05 + 0.09, 0.82, 1.8, 0.28, 0.42, 0x2f4a3a); }
-    for (let k = 0; k < 3; k++) vbox(B, -1.3, 1.3, 0.82, 0.94, 0.16 - k * 0.24, 0.36 - k * 0.24, 0xa57444);
-    for (let k = 0; k < 2; k++) vbox(B, -1.3, 1.3, 1.2 + k * 0.34, 1.4 + k * 0.34, 0.3, 0.42, 0x8a5a32);
-    solidW(C, x - 0.5, x + 0.5, z - 1.4, z + 1.4, 'bench');
+    const B = new THREE.Group(); B.position.set(x, 0, z); B.rotation.y = a; G.add(B); zbBuild(B, 2.05); // 2 人（人の間 2.0＝腕まで入る）
+    solidW(C, x - 0.55, x + 0.55, z - 2.1, z + 2.1, 'bench');
   }
   // ベンチに座って動物を見る人（座面に腰・足は地面。頭はゆっくり動物の方へ）
   if (C.scene) {
     const spots = []; // [x, z, a]
-    for (const [x, z, a] of VB) for (const dx of [-0.62, 0.62]) spots.push([x + dx * Math.cos(a), z - dx * Math.sin(a), a]);
+    for (const [x, z, a] of VB) for (const dx of [-1.0, 1.0]) spots.push([x + dx * Math.cos(a), z - dx * Math.sin(a), a]);
     for (const [x, dx] of [[-10.0, -0.6], [10.0, 0.62], [18.3, -0.6], [-18.3, 0.62]]) spots.push([x + dx, 18.75, 0]);
     const sitters = spots.map(([x, z, a], i) => {
-      const H = makeHero({ key: 'zoovisit' + i, skin: 104 + ((i * 29) % 86), display: 'おきゃく' }), p = toW(C, x - 0.2 * Math.sin(a), z - 0.2 * Math.cos(a));
-      H.ch.position.set(p.x * K, 0.94 * K + 0.06, p.z * K); H.ch.rotation.y = (C.rot || 0) + PI + a; C.scene.add(H.ch);
+      const H = makeHero({ key: 'zoovisit' + i, skin: 104 + ((i * 29) % 86), display: 'おきゃく' }), o = ZBF + 0.23, p = toW(C, x + o * Math.sin(a), z + o * Math.cos(a)); // 腰は座面の前のふちから 0.23 うしろ
+      H.ch.position.set(p.x * K, ZBH * K + 0.06, p.z * K); H.ch.rotation.y = (C.rot || 0) + PI + a; C.scene.add(H.ch);
       return { ch: H.ch, ph: i * 1.7 };
     });
     const _hp = new THREE.Vector3(), _hs = new THREE.Vector3(), PXu = 1 / 16;
