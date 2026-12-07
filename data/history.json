@@ -963,5 +963,15 @@
    "b06beb3e97"
   ],
   "title": "big_catch"
+ },
+ {
+  "day": 1,
+  "date": "2026-12-07",
+  "time": "17:24",
+  "type": "join",
+  "text": "zhunren1107 が村に住むことになった。",
+  "who": [
+   "a6d3e663b9"
+  ]
  }
 ]
