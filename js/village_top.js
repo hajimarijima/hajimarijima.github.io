@@ -126,7 +126,10 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   });
   const houseBoxes = V.houses.map((h) => ({ box: new THREE.Box3().setFromObject(h.g), v: h.v }));
   // 住む人ごとの家（トップの座標）：まん中・向き・半径（家の前に立つ所を決める。js/town.js の homeBOf）
-  const homes = V.houses.map((h, i) => { const b = houseBoxes[i].box; return h.v ? { key: h.v.key, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, rot: h.rot, r: Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2 } : null; }).filter(Boolean);
+  //   r：まん中から正面の壁まで（家の前に立つ所＝まん中から正面へ r＋0.6）。マンションの人は、その棟の入口の前（中に入って自分の部屋で寝る）
+  const homeOf = (box, rot, key, apt) => { const sx = box.max.x - box.min.x, sz = box.max.z - box.min.z; return { key, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, rot, r: Math.abs(Math.sin(rot)) * sx / 2 + Math.abs(Math.cos(rot)) * sz / 2, apt: !!apt }; };
+  const homes = V.houses.map((h, i) => (h.v ? homeOf(houseBoxes[i].box, h.rot, h.v.key) : null)).filter(Boolean);
+  for (const a of V.apts || []) { const box = new THREE.Box3().setFromObject(a.g); for (const q of a.res) if (q.v) homes.push(homeOf(box, a.rot, q.v.key, true)); }
   for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
   mergeStatic(root);

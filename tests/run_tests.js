@@ -2175,7 +2175,12 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     { const seqOf = Object.fromEntries(TPm.planSlots(w, cfg).filter((s) => s.zone === 'home').map((s) => [s.id, s.seq])); const hs = w.buildings.filter((b) => b.type === 'hut' && seqOf[b.plot]);
       hs.forEach((b, i) => assert.strictEqual(seqOf[b.plot], i + 1, `自動の小屋も番号の続きの場所（飛ばさない） ${b.id} ${b.plot}`));
       for (const b of hs) assert.ok(!(w.fields || []).some((f) => Math.hypot(f.x - b.x, f.z - b.z) < 5.5), '小屋に麦畑がかからない（野生の麦畑はどかした） ' + b.id); }
-    assert.ok(added.some((b) => b.type === 'hut'), '小屋が建った');
+    // 家並み（1 人 1 軒）がある町は、4 人用の小屋を足さない。年表にも「小屋を建てた」を出さない（12/8 本人「自動の 4 人小屋はなくして」）
+    if ((cfg.village || {}).top !== false) {
+      assert.ok(!added.some((b) => b.type === 'hut'), '家並みのある町は自動の小屋を建てない');
+      const H = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8')), hl = Array.isArray(H) ? H : (H.events || H.list || []);
+      assert.ok(!hl.slice(-200).some((h) => h && h.buildingType === 'hut' && h.auto && h.day > (st.day || 0)), '年表に自動の小屋を出さない');
+    } else assert.ok(added.some((b) => b.type === 'hut'), '小屋が建った');
     for (const b of added) {
       const z = TPm.zoneOf(cfg, b.type);
       if (z === 'home' || z === 'work') assert.ok(String(b.plot).startsWith(z + ':') || (z === 'home' && (w.plots[b.plot] || {}).island), `${b.id} は${z}の区の場所 ${b.plot}`); // 区がうまったら橋の向こうの島の区画

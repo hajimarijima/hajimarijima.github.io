@@ -140,7 +140,7 @@ async function main() {
   if (VT) VT.cleared = clearForVillage(world, VT);
   // 家並みがある時は、町の小屋（4 人で 1 軒・町割りの場所）は出さない：家並みの家（1 人 1 軒。人が増えると通りの空いた区画に自動で足す）が住む所。
   //   小屋の場所は前の町割りのままなので、家並みの柵・広場・道に重なってしまう（12/8 本人「変なところに家がある」「中が 4 人部屋」）。
-  //   小屋に住んでいた人は、家並みの自分の家（VT.homes）に帰る。data/ の小屋はそのまま（出さないだけ）
+  //   村人はみんな家並みの自分の家・マンションの自分の部屋（VT.homes）に帰る。data/ の小屋はそのまま（出さないだけ）。毎日の更新も、もう小屋を足さない（tools/sim.js）
   const VHOME = new Map();
   if (VT) {
     for (const h of VT.homes || []) VHOME.set(h.key, h);
@@ -1056,8 +1056,9 @@ async function main() {
     return r;
   };
   const footR = (b) => { if (b._r != null) return b._r; const o = obstacles.find((q) => q.x === b.x && q.z === b.z); return o ? o.r : 2.2; };
-  // 住む家：家並みがある時、小屋に住んでいた人は家並みの自分の家（1 人 1 軒）。type は 'hut'（家の中のベッドの置き方は小屋と同じ大きさ）
-  const homeBOf = (v, L) => { if (!L.home) return null; const vh = VHOME.get(v.key); if (vh) return { id: 'vh:' + v.key, type: 'hut', x: vh.x, z: vh.z, rot: vh.rot, _r: vh.r }; return objById[L.home] || null; };
+  // 住む家：家並みがある時は、みんな家並みの自分の家（1 人 1 軒）か、マンションの自分の部屋（棟の入口から入る）。夜はそこへ帰って中で寝る。
+  //   type は 'hut'（家の中のベッドの置き方は小屋と同じ大きさ。中は外から見えない）。家並みのない町は今まで通り life の home
+  const homeBOf = (v, L) => { const vh = VHOME.get(v.key); if (!vh && !L.home) return null; if (vh) return { id: 'vh:' + v.key, type: 'hut', x: vh.x, z: vh.z, rot: vh.rot, _r: vh.r }; return objById[L.home] || null; };
 
   // ---------- ぶつからない決まり ----------
   // 入れない物（円）：建物・岩・木の幹（四角い幹の角まで）・テント・たき火・チェスト・畑・ベッド（2 マス）

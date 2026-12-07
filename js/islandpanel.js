@@ -154,7 +154,9 @@ export function visibleHistory(history, config) {
   const cfg = config || {};
   const hide = (cfg.baseVote || {}).needPost && !/instagram\.com\//.test(String(cfg.votePostUrl || ''));
   const on = chestOn(cfg); // 町のチェストを出さない間は、文の「チェスト」も外す（js/chestshow.js）
-  return (history || []).filter((h) => !(hide && h.kind === 'base' && h.type === 'vote_open')).map((h) => (on || !/チェスト/.test(h.text || '') ? h : { ...h, text: chestText(h.text, false) }));
+  // 家並み（1 人 1 軒。config.village.top が false でない時）の町は、自動で建てた 4 人用の小屋の行を出さない（小屋は町に出さない。12/8 本人「自動の 4 人小屋はなくして」）
+  const noHut = (cfg.village || {}).top !== false;
+  return (history || []).filter((h) => !(hide && h.kind === 'base' && h.type === 'vote_open') && !(noHut && h.type === 'build' && h.buildingType === 'hut' && h.auto)).map((h) => (on || !/チェスト/.test(h.text || '') ? h : { ...h, text: chestText(h.text, false) }));
 }
 
 // 年表（物語・歴史をまとめたもの）。新しい話を上に。閉じた時は話の題・住民数・おもな出来事（3 行まで）、

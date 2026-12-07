@@ -1776,7 +1776,10 @@ function stepDay(S) {
     const AH = config.autoHut;
     const hutDef = B('hut');
     // 小屋が 1 軒もない時（始め直した島・投票のお休み中）も足す（前は 1 軒目を投票で建てるまで足さなかったので、投票が止まると小屋が建たなかった）
-    if (AH && AH.on !== false && hutDef) {
+    // 家並み（js/village_top.js。拠点のまわりに 1 人 1 軒の家が人数分ならぶ。config.village.top が false でない時）がある町は、
+    //   4 人用の小屋を足さない（12/8 本人「自動の 4 人小屋はなくして」。家は家並みが人数に合わせて自動で足す）
+    const villageHomes = !!world.square && ((config.village || {}).top !== false);
+    if (AH && AH.on !== false && hutDef && !villageHomes) {
       const capAll = () => world.buildings.reduce((s, b) => s + ((B(b.type) || {}).cap || 0), 0);
       const C0 = ctrOf(world);
       const huts = () => world.buildings.filter((b) => b.type === 'hut');
