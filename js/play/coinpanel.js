@@ -2,7 +2,7 @@
 //   数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi）。この欄は数を出して頼むだけ。
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
-import { coinCfg, coinRoom, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, rlBetsTotal } from '../workshop.js';
+import { coinCfg, coinRoom, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
 const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
@@ -10,16 +10,26 @@ const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェ�
 // 見本の受け口：同じ形で答える（何も保存しない）
 function demoBackend(config) {
   const C = coinCfg(config), day = { fish: 1, chores: 3, treasure: false, arcade: 0, mis: [], coinIn: 0, spins: 0, workMin: 0, work: null };
-  let coin = 300;
+  let coin = 300, cat = null;
+  const own = { looks: [], recipes: [] };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
   for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
-  const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
+  const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
     if (!body) return view();
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
-    if (body.t === 'gacha') { pay(body.kind === 'room' ? C.price.gachaRoom : C.price.gachaLook); return view({ gacha: { kind: body.kind, rank: coinGachaRank(config, Math.random), pick: Math.random() } }); }
+    if (body.t === 'gacha') { // 受け口と同じ：段 → その段の中から 1 つ。持っている物なら dupBack 枚もどす
+      const kind = body.kind === 'room' ? 'room' : 'look';
+      if (!cat) cat = await fetch('data/gacha.json').then((r) => r.json());
+      const it = coinGachaPick(config, cat, kind, coinGachaRank(config, Math.random, kind), Math.random);
+      if (!it) throw new Error('ガチャの中身がない');
+      pay(kind === 'room' ? C.price.gachaRoom : C.price.gachaLook);
+      const L = kind === 'room' ? own.recipes : own.looks, dup = L.includes(it.id);
+      if (dup) coin += C.gacha.dupBack; else L.push(it.id);
+      return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });
+    }
     if (body.t === 'roulette') { const t = rlBetsTotal(config, body.bets); if (!t) throw new Error('賭け方がちがう'); pay(t); const r = coinRoulette(config, body.bets, Math.random); coin += r.back; day.spins++; return view({ spin: r }); }
     if (body.t === 'work' && body.act === 'in') { day.work = { job: body.job, at: Date.now() - 95 * 60e3 }; return view(); } // 見本は 1 時間 35 分前に入った扱い
     if (body.t === 'work' && body.act === 'out') { const p = coinWorkPay(config, body.job, (Date.now() - day.work.at) / 60e3, day.workMin, Math.random); day.work = null; day.workMin += p.min; return view({ work: { ...p, got: earn(p.wage + p.bonus) } }); }
@@ -116,6 +126,13 @@ const CSS = `
 .cp-row button{border:0;border-radius:999px;padding:5px 12px;font-weight:800;background:#ff8a3d;color:#fff;font-size:13px}
 .cp-row button.off{background:#c9b9a0}
 .cp-head{position:sticky;top:-12px;z-index:1;background:#fffaf0;margin:-12px -12px 0;padding:12px 12px 4px}
+.cp-got{display:grid;grid-template-columns:56px auto minmax(0,1fr);grid-template-areas:"i r n" "i s s";align-items:center;gap:2px 8px;margin:4px 0 2px;padding:6px 10px;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(80,60,30,.15);white-space:nowrap}
+.cp-got img{grid-area:i;width:56px;height:56px;object-fit:contain;image-rendering:pixelated}
+.cp-got .cp-gr{grid-area:r;font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;background:#eee;color:#555}
+.cp-got b{grid-area:n;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.cp-got small{grid-area:s;font-size:12px;color:#8a7050}
+.cp-got.r-R .cp-gr{background:#dbeafe;color:#1d4ed8}.cp-got.r-SR .cp-gr{background:#f3e8ff;color:#7e22ce}.cp-got.r-SSR .cp-gr{background:#fef3c7;color:#b45309}
+.cp-own{margin-top:6px;font-size:12px;color:#8a7050;white-space:nowrap;text-align:right}
 .cp-msg{margin-top:4px;text-align:center;font-weight:800;color:#c0186a;white-space:nowrap;min-height:20px}
 `;
 
@@ -125,15 +142,23 @@ export function openCoinPanel(host, opts = {}) {
   if (!document.getElementById('cp-css')) { const s = document.createElement('style'); s.id = 'cp-css'; s.textContent = CSS; document.head.append(s); }
   const el = document.createElement('div'); el.className = 'cp'; host.append(el);
   const cl = opts.client || coinClient(config, W), call = (body) => cl.call(body);
-  let S = null, msg = '';
-  const say = (t) => { msg = t; const m = el.querySelector('.cp-msg'); if (m) m.textContent = t; };
+  let S = null, msg = '', got = null, tot = null;
+  fetch('data/gacha.json').then((r) => r.json()).then((c) => { tot = { look: (c.look || []).length, room: (c.room || []).length }; if (S) draw(); }).catch(() => {});
+  const say = (t) => { msg = t; got = null; const m = el.querySelector('.cp-msg'); if (m) m.textContent = t; const g = el.querySelector('.cp-got'); if (g) g.remove(); };
+  // ガチャで出た物：絵（img/gacha/<id>.png。インテリアは F:fid → F_fid.png）・段・名前・持っていたか
+  const gotHtml = () => {
+    if (!got) return '';
+    const src = 'img/gacha/' + String(got.id).replace(':', '_') + '.png';
+    return `<div class="cp-got r-${got.rank}"><img src="${src}" alt=""><span class="cp-gr">${RANK[got.rank] || got.rank}</span><b>${got.name}</b>` +
+      `<small>${got.dup ? `持っている・${got.back} 枚もどった` : got.kind === 'room' ? 'レシピを おぼえた' : 'NEW'}</small></div>`;
+  };
   const draw = () => {
     if (!S) { el.innerHTML = '<p class="cp-msg">よみこみ中…</p>'; return; }
     const d = S.day, got = new Set(d.mis || []), wk = d.work;
     const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
     el.innerHTML =
       `<div class="cp-head"><div class="cp-top"><img src="${coinUrl || ''}" alt=""><span>島コイン</span><b>${S.coin}</b><span>枚</span><button type="button" class="cp-x">とじる</button></div>` +
-      `<div class="cp-room">きょう もらえるのは あと ${d.room} 枚</div><p class="cp-msg">${msg}</p></div>` + // 結果は上にとめて、どこを押しても見える
+      `<div class="cp-room">きょう もらえるのは あと ${d.room} 枚</div><p class="cp-msg">${msg}</p>${gotHtml()}</div>` + // 結果は上にとめて、どこを押しても見える
       '<h3>きょうのミッション</h3>' +
       S.missions.map((m) => `<div class="cp-row${got.has(m.id) ? ' done' : ''}"><span class="n">${m.name}</span><span class="s">${got.has(m.id) ? 'できた' : `${prog(m)}/${m.n}`}</span><span class="c">+${m.coin}</span></div>`).join('') +
       '<h3>お仕事（時給 ＋ 売れた数）</h3>' +
@@ -143,7 +168,8 @@ export function openCoinPanel(host, opts = {}) {
       `<div class="cp-row"><span class="n">メダル ${S.price.medal[1]} 枚</span><span class="c">${S.price.medal[0]}</span><button type="button" data-buy="medal">替える</button></div>` +
       `<div class="cp-row"><span class="n">お薬</span><span class="c">${S.price.medicine}</span><button type="button" data-buy="medicine">買う</button></div>` +
       `<div class="cp-row"><span class="n">着せ替えガチャ</span><span class="c">${S.price.gachaLook}</span><button type="button" data-buy="look">引く</button></div>` +
-      `<div class="cp-row"><span class="n">インテリアガチャ</span><span class="c">${S.price.gachaRoom}</span><button type="button" data-buy="room">引く</button></div>`;
+      `<div class="cp-row"><span class="n">インテリアガチャ</span><span class="c">${S.price.gachaRoom}</span><button type="button" data-buy="room">引く</button></div>` +
+      (S.own ? `<div class="cp-own">着せ替え ${S.own.looks.length}${tot ? '/' + tot.look : ''}・レシピ ${S.own.recipes.length}${tot ? '/' + tot.room : ''}</div>` : '');
     el.querySelector('.cp-x').onclick = () => el.remove();
     for (const b of el.querySelectorAll('[data-job]')) b.onclick = () => job(b.dataset.job);
     for (const b of el.querySelectorAll('[data-buy]')) b.onclick = () => buy(b.dataset.buy);
@@ -156,9 +182,10 @@ export function openCoinPanel(host, opts = {}) {
     else run({ t: 'work', job: k, act: 'out' }, (r) => { const w = r.work; msg = `${Math.floor(w.min / 60)} 時間 ${w.min % 60} 分・${w.sold} つ売れて +${w.got} 枚`; });
   };
   const buy = (what) => {
+    got = null;
     if (what === 'medal') run({ t: 'medal' }, (r) => { if (onMedals) onMedals(r.medals); msg = `メダル ${r.medals} 枚に替えました`; });
     else if (what === 'medicine') run({ t: 'medicine' }, () => { msg = 'お薬を買いました'; });
-    else run({ t: 'gacha', kind: what }, (r) => { msg = `${RANK[r.gacha.rank]}が出た！`; });
+    else run({ t: 'gacha', kind: what }, (r) => { msg = `${RANK[r.gacha.rank]}が出た！`; got = r.gacha; });
   };
   draw(); run(undefined);
   return { el, close: () => el.remove(), state: () => S };
