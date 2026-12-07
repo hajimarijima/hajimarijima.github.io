@@ -1426,10 +1426,12 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, avoid = []) { // avoid：家
   {
     const eastNorthOk = (k) => d0 + k * PITCH - HUT_FP.hw > lots[0].x1 + 1.5;
     const westNorthOk = (k) => -(d0 + k * PITCH) + HUT_FP.hw < lots[1].x0 - 1.5;
-    const MAX_D = 125, M = 2;
+    const MAX_D = 250, M = 2, dead = new Set(); // dead：通りの先に施設がある（動物園など）。そこから先の区画は使わない（道がない）
     const free = (ai, side, k) => {
       const [ax, az, start] = [[0, 1, d0], [1, 0, d0], [0, -1, dN], [-1, 0, d0]][ai], px = -az, pz = ax, d = start + k * PITCH;
-      if (d + HUT_FP.hw > MAX_D) return false;
+      if (d + HUT_FP.hw > MAX_D || dead.has(ai)) return false;
+      const rx = CX + ax * (d + HUT_FP.hw), rz = CZ + az * (d + HUT_FP.hw);
+      if (avoid.some((a) => rx + RW > a.x0 && rx - RW < a.x1 && rz + RW > a.z0 && rz - RW < a.z1)) { dead.add(ai); return false; }
       const cx = CX + ax * d + px * side * (HS + HUT_FP.hf), cz = CZ + az * d + pz * side * (HS + HUT_FP.hf);
       const hx = ax ? HUT_FP.hw : Math.max(HUT_FP.hb, HUT_FP.hf), hz = ax ? Math.max(HUT_FP.hb, HUT_FP.hf) : HUT_FP.hw; // 家の向きで縦横を入れかえる（大きめに）
       return !avoid.some((a) => cx + hx + M > a.x0 && cx - hx - M < a.x1 && cz + hz + M > a.z0 && cz - hz - M < a.z1);
@@ -1522,12 +1524,12 @@ export function buildVillage({ config, villagers, top = false }) { // top：ト�
   // 人数が多い時に足す家は、施設とその前の道にかからない所へ（layoutA の avoid。大きさは建てた物の外わくを少し大きめに。動画の単位）
   const AVOID = EXTRAS ? [
     { x0: STAD.x - 55, x1: STAD.x + 55, z0: STAD.z - 56, z1: STAD.z + 38 },   // 競技場（スタンド・外壁・ゲートの床・テニスコートまで）
-    { x0: STAD.x - 4, x1: STAD.x + 4, z0: 0, z1: STAD.z - 37 },             // 東の通りから競技場のゲートへの道
+    { x0: STAD.x - 4, x1: STAD.x + 4, z0: 4.5, z1: STAD.z - 37 },           // 東の通りから競技場のゲートへの道
     { x0: HOS.x - 27, x1: HOS.x + 15, z0: HOS.z - 7, z1: HOS.z + 25 },       // 病院と車寄せ
-    { x0: HOS.x + 14, x1: 0, z0: 39, z1: 43.5 },                            // 南の通りから車寄せへの道
+    { x0: HOS.x + 14, x1: -4.5, z0: 39, z1: 43.5 },                          // 南の通りから車寄せへの道
     { x0: PHA.x - 10, x1: PHA.x + 8, z0: HOS.z + 22, z1: PHA.z + 7 },        // 薬局と、病院の前からの道
     { x0: ZOO.x - 23, x1: ZOO.x + 25, z0: ZOO.z - 26, z1: ZOO.z + 26 },      // 動物園（ゲートの前の広場まで）
-    { x0: ARC.x - 11, x1: ARC.x + 11, z0: ARC.z - 11, z1: -4 },            // ゲームセンターと、入口から道への小道
+    { x0: ARC.x - 11, x1: ARC.x + 11, z0: ARC.z - 11, z1: -4.5 },          // ゲームセンターと、入口から道への小道
   ] : [];
   const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, AVOID);
   if (EXTRAS) {
