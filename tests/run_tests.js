@@ -44,6 +44,13 @@ let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('OK  ' + name); };
 
 // ---------- 関数ごと ----------
+t('遊ぶの入り口：名前の行の下にタイル（出している遊びだけ）・上のタブの列は出さない・押すとその遊び・「遊ぶにもどる」でタイル・?tab= は直接開く', () => {
+  const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
+  assert.ok(/ptabsEl\.hidden = true; ptabsEl\.style\.display = 'none';/.test(m), '上のタブの列は消す');
+  assert.ok(/tabs\.filter\(\(b\) => !b\.hidden && okTabs\.includes\(b\.dataset\.tab\)\)/.test(m) && /class="phub-tile"/.test(m), 'タイルは出している遊びだけ');
+  assert.ok(/<span>遊ぶにもどる<\/span>/.test(m) && /back\.addEventListener\('click', showHub\)/.test(m), 'もどるでタイル');
+  assert.ok(/if \(okTabs\.includes\(q\)\) openTile\(q\); else \{ setTab\('fish'\); showHub\(\); \}/.test(m), '?tab= の時は直接その遊び（?tab=arcade でゲーセン）');
+});
 t('A/B/C の読み取り', () => {
   const cases = { 'A': 'A', 'c': 'C', 'Ｂがいい': 'B', 'b案': 'B', 'I like A': 'A', 'Aで！': 'A', 'ａ': 'A', 'BとCで迷う': null, 'ABC': null, 'かわいい': null, 'CAFE': null, '断然C': 'C' };
   for (const [k, v] of Object.entries(cases)) assert.strictEqual(P.parseChoice(k), v, k);

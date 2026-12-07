@@ -658,8 +658,27 @@ async function main() {
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  setTab(['fish', 'treasure', 'chore', 'bag', ...(arcadeOn ? ['arcade'] : []), ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])].includes(q) ? q : 'fish');
-  if (guest) tabs.forEach((b) => { if (b.dataset.tab !== 'fish') b.title = 'つながると遊べます'; });
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(arcadeOn ? ['arcade'] : []), ...(V ? ['village'] : []), ...(tradeOn ? ['trade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : [])];
+  // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
+  //   押すとその遊び、「遊ぶにもどる」でタイルへ。上のタブの列は出さない（?tab=〇〇 の時はその遊びを直接開く）
+  const ptabsEl = document.querySelector('.ptabs'); ptabsEl.hidden = true; ptabsEl.style.display = 'none'; // .ptabs は CSS で grid なので hidden だけでは消えない
+  const hub = document.createElement('div'); hub.className = 'phub-wrap';
+  hub.innerHTML = `<div class="phub" role="list">${tabs.filter((b) => !b.hidden && okTabs.includes(b.dataset.tab)).map((b) => `<button type="button" class="phub-tile" role="listitem" data-go="${b.dataset.tab}">${icon(b.dataset.icon, { size: 30 })}<span>${esc(b.textContent.trim())}</span></button>`).join('')}</div>`;
+  const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
+  ptabsEl.after(hub, back);
+  function showHub() {
+    if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
+    hub.hidden = false; back.hidden = true; card.hidden = true;
+    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true;
+    arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
+  }
+  function openTile(k) { hub.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
+  hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
+  back.addEventListener('click', showHub);
+  window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
+  if (okTabs.includes(q)) openTile(q); else { setTab('fish'); showHub(); }
+  if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });
 }
 
 main().catch(showError);
