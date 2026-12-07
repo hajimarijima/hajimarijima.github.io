@@ -17,7 +17,7 @@ import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, garden
 import { makeCave } from './cave.js';
 import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
-import { loadGenderTags, pickedGender, withGender, mountGender } from './gender.js'; // 性別・MBTI を選ぶ
+import { loadGenderTags, pickedGender, withGender } from './gender.js'; // 前に選んだ性別を見た目に入れる（選ぶ欄は出さない）
 
 nav('play.html');
 const $ = (id) => document.getElementById(id);
@@ -50,14 +50,7 @@ async function main() {
   } else {
     who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本（保存しません）</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
     who.querySelector('.pw-face').append(faceEl(v, 40));
-    // 押すと、その場で顔と 3D の村人を作りなおす（持っている道具・着ている防具はそのまま）。本番は保存も（見本は保存しない）
-    mountGender({ root: who, v, store, demo: W.mode !== 'live', settings: meSet, onChange: (nv) => {
-      v = nv; who.querySelector('.pw-face').replaceChildren(faceEl(v, 40));
-      const old = H.ch, nh = makeHero(v), kind = old.userData.parts.toolKind;
-      nh.ch.position.copy(old.position); nh.ch.rotation.copy(old.rotation); nh.ch.userData.showFish = old.userData.showFish;
-      if (old.parent) { old.parent.add(nh.ch); old.parent.remove(old); }
-      H.ch = nh.ch; if (kind) setTool(H.ch, kind); gearSpeed(bag && bag.state);
-    } });
+    // 性別・MBTI を選ぶ欄（mountGender）は出さない（本人の希望 12/7）。前に選んだ値は上の pickedGender で見た目に入れたまま、ほかの画面もそのまま読む
   }
 
   // ---------- 3D ----------
@@ -98,7 +91,16 @@ async function main() {
 
   // ---------- 画面の部品 ----------
   const act = $('act'), msg = $('pmsg'), left = $('left'), card = $('pcard'), bar = $('cbar'), info = $('pinfo');
-  const say = (t) => { msg.textContent = t; msg.hidden = !t; };
+  // 文は 1 行に（数文字だけ 2 行目に落ちないように）：入らない時は字を 10px まで小さくする。それでも入らない長い文だけ、行を半分ずつに折る
+  const say = (t) => {
+    msg.textContent = t; msg.hidden = !t; msg.style.fontSize = ''; msg.style.whiteSpace = ''; msg.style.textWrap = 'balance';
+    if (!t || !msg.offsetWidth) return; // まだ見えていない時は半分ずつ折るだけ
+    msg.style.textWrap = ''; msg.style.whiteSpace = 'nowrap'; // この順（white-space は text-wrap も決めるので、あとに書く）
+    for (let fs = 13; fs > 10 && msg.scrollWidth > msg.clientWidth; fs--) msg.style.fontSize = (fs - 1) + 'px';
+    if (msg.scrollWidth > msg.clientWidth) { msg.style.whiteSpace = ''; msg.style.textWrap = 'balance'; }
+  };
+  // 舞台が見えた時・画面を回した時も合わせ直す（最初の文は舞台の幅が決まる前に出るため）
+  if (typeof ResizeObserver === 'function' && msg.parentElement) new ResizeObserver(() => { if (!msg.hidden && msg.textContent) say(msg.textContent); }).observe(msg.parentElement);
   const showCard = (html) => { card.innerHTML = `<button type="button" class="pc-x" aria-label="閉じる">${icon('x', { size: 20 })}</button>` + html; card.hidden = false; act.hidden = true; say(''); alert.hidden = true; card.querySelector('.pc-x').onclick = closeCard; card.querySelector('.pc-ok')?.addEventListener('click', closeCard); };
   let onCardClose = null;
   function closeCard() { card.hidden = true; const f = onCardClose; onCardClose = null; if (f) f(); }

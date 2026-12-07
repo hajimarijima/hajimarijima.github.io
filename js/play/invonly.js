@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { whoami, atName, faceEl, withDemo, getToken, apiBase, isDemo } from '../mine.js';
 import { makeStore } from './store.js';
 import { makeBag } from './bag.js';
-import { loadGenderTags, pickedGender, withGender, mountGender } from './gender.js'; // 性別・MBTI を選ぶ
+import { loadGenderTags, pickedGender, withGender } from './gender.js'; // 前に選んだ性別を見た目に入れる（選ぶ欄は出さない）
 
 // 遊びの部品（タブ・3D の舞台・遊びの説明・持ち物のほかの欄）。持ち物だけの時は消す
 export const PLAY_PARTS = ['.ptabs', '#stage', '#pinfo', '#cave', '#farm', '#trade'];
@@ -39,8 +39,7 @@ export async function mountInv(config0) {
     who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
     who.querySelector('.pw-face').append(faceEl(v, 40));
     store = makeStore(W, L);
-    // 性別・MBTI を選ぶ（js/play/gender.js。本番は保存・見本は保存しない）。押すと顔を作りなおす（村の 3D はまだ開いていなければ新しい見た目で作る）
-    mountGender({ root: who, v, store, demo: W.mode !== 'live', settings: meSet, onChange: (nv) => { v = nv; who.querySelector('.pw-face').replaceChildren(faceEl(v, 40)); } });
+    // 性別・MBTI を選ぶ欄（mountGender）は出さない（本人の希望 12/7）。前に選んだ値は上の pickedGender で見た目に入れたまま
   } else if (!W.expired && getToken(config) && apiBase(config) && !isDemo()) {
     // 受け口にはつながったが、島の村人の一覧（data/villagers.json）にまだいない時（始め直したばかりの島など）：名前の行は「自分の村人」だけ、持ち物は受け口から見る
     who.innerHTML = `<div class="pwho"><span class="pw-t"></span><a class="pw-me" href="me.html">自分の村人</a></div>`;

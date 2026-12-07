@@ -5231,6 +5231,12 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   for (const w of ['釣り', '宝探し', 'おてつだい', 'マーケット', 'ミッション', 'たたかい', 'レイド', 'ガチャ', '着せ替え', '模様替え']) assert.ok(!hubSrc.includes(`'${w}'`), 'ほかのタイルは出さない ' + w);
   assert.ok(hubSrc.includes('ほかの遊びは、') && hubSrc.includes('乞うご期待！'), '下に小さく「ほかの遊びは、乞うご期待！」');
   assert.ok(/class="pw-me" href="\$\{withDemo\('me\.html'\)\}">自分の村人/.test(inv), '名前の行と「自分の村人」は今の作り');
+  // 遊ぶの画面に性別・MBTI を選ぶ欄は出さない（本人の希望 12/7）。前に選んだ性別を見た目に入れるのは残す
+  for (const [nm, src] of [['invonly', inv], ['main', fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')]]) {
+    const code = src.replace(/\/\/.*$/gm, '');
+    assert.ok(!/mountGender/.test(code), nm + '：性別・MBTI の欄は出さない');
+    assert.ok(/pickedGender\(v, meSet\)/.test(code), nm + '：前に選んだ性別は見た目に入れる');
+  }
   assert.ok(/const isBag = k === 'bag'[;,][\s\S]*hub\.hidden = isBag[; ][\s\S]*bagEl\.hidden = !isBag;/.test(inv) && /data-go/.test(hubSrc), 'タイルを押すと持ち物、もどるで入り口');
   // 村のタイル：config.village.on の時だけ。押すと村の 3D（villageview.js をその時だけ読む）。釣りなどの遊びは出さない
   assert.ok(/VILLAGE_TILE = \['village', 'house', '村'\];/.test(hubSrc) && /villageOn\(config\) \? \[VILLAGE_TILE\]/.test(hubSrc), '村のタイルは config.village.on の時だけ');
