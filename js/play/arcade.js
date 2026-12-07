@@ -1378,7 +1378,7 @@ function medalGame(A) {
   let camR = null, camA = 1, CK2 = 0;
   function camGoal(k) { // [中心 x,y,z, 幅, 高さ, 向き x,y,z の y] → 9 個
     if (k === 1) { const Ht = Math.max(10, T.H || 0) * MED.h; return [T.cx || 0, FY + PH + Ht * 0.5, T.cz || PZ1 + TW.lz, Ht * 2.1, Ht * 2.6, 0, 0.38, 1, 0]; }
-    if (k === 2) return [0, 1.4, -0.55, 1.5, 1.05, 0, 0.42, 1, 0];
+    if (k === 2) return [0, 1.68, -0.6, 1.7, 1.55, 0, 0.42, 1, 0]; // 抽選の寄り：上の看板の字まで入る引き方（12/8 字の上が切れていた）
     return [0, 1.6, -0.45, 1.95, 2.1, 0, 0.55, 1, 0];
   }
   const CC = camGoal(0);
@@ -1404,7 +1404,7 @@ function medalGame(A) {
       if (down && (e.key === ' ' || e.key === 'Enter')) { insert(); return true; }
       return false;
     },
-    hud: () => `<span>のこり ${A.medals()} 回</span>`,
+    hud: () => (CK2 === 2 ? '' : `<span>のこり ${A.medals()} 回</span>`), // 抽選で寄っている間は札を出さない（大きくなった看板に重なる）
     start: () => A.say(A.medals() ? '動かして「入れる」' : `島コイン ${EXCHANGE.coins} で ${EXCHANGE.medals} 回あそべる`),
   };
 }
