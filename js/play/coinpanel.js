@@ -36,25 +36,51 @@ export function coinClient(config, W) {
 }
 
 const MS_COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='5' y='0' width='6' height='16' fill='#a86a10'/><rect x='0' y='5' width='16' height='6' fill='#a86a10'/><rect x='2' y='2' width='12' height='12' fill='#a86a10'/><rect x='1' y='3' width='14' height='10' fill='#a86a10'/><rect x='3' y='1' width='10' height='14' fill='#a86a10'/><rect x='5' y='1' width='6' height='14' fill='#f0b830'/><rect x='1' y='5' width='14' height='6' fill='#f0b830'/><rect x='3' y='2' width='10' height='12' fill='#f0b830'/><rect x='2' y='3' width='12' height='10' fill='#f0b830'/><rect x='4' y='3' width='8' height='10' fill='#ffd860'/><rect x='3' y='4' width='10' height='8' fill='#ffd860'/><rect x='4' y='2' width='3' height='1' fill='#fff2b8'/><rect x='2' y='4' width='1' height='3' fill='#fff2b8'/><rect x='8' y='7' width='1' height='4' fill='#b07818'/><rect x='5' y='11' width='6' height='1' fill='#b07818'/><rect x='6' y='5' width='2' height='1' fill='#b07818'/><rect x='5' y='6' width='2' height='1' fill='#b07818'/><rect x='9' y='5' width='2' height='1' fill='#b07818'/><rect x='10' y='6' width='1' height='1' fill='#b07818'/><rect x='8' y='6' width='1' height='1' fill='#b07818'/></svg>"; // 島コインの絵（js/play/arcade.js の COIN_SVG と同じ。ガチャのドット絵のコイン）
-// 遊ぶの「ミッション」タイルの中（テスト）：前のデイリーミッション（d820493 の js/play/market.js・css/style.css の .mk-ms）の見た目のまま、島コインの枚数を足す
+// 遊ぶの「ミッション」タイルの中（テスト）：11 タイルの頃のミッション画面（wt_h12 の js/play/market.js・css/style.css の .ms2「きょうの合計」）の見た目で、島コインの枚数を出す
 const MS_CSS = `
-.mk-ms { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 0 0 10px; background: #fffdf7; }
-.mk-ms h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mk-ms h3 small { margin-left: auto; }
-.mk-mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px dashed var(--line); font-size: 14px; }
-.mk-mrow.done .mk-mt { color: var(--sub); text-decoration: line-through; }
-.mk-mrow.done .mk-mn { color: var(--C); font-weight: 800; }
-.mk-mk { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--chip); color: var(--chip-ink); white-space: nowrap; }
-.mk-mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.mk-mn { font-size: 13px; color: var(--sub); white-space: nowrap; }
-.mk-mc { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--accent-ink); }
-.mk-mc img { width: 16px; height: 16px; image-rendering: pixelated; }
-.mk-note { margin: 6px 0 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mk-bal { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--accent-soft); white-space: nowrap; margin: 0 0 8px; }
-.mk-bal img { width: 20px; height: 20px; image-rendering: pixelated; }
-.mk-bal b { font-size: 18px; color: var(--accent-ink); }
-.mk-bal small { font-size: 12px; color: var(--sub); }
+.ms2-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tl bal" "big sub" "bar bar"; align-items: center; gap: 2px 10px; margin: 0 0 10px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, #fff7e3, #ffe8bf); border: 2px solid #f1d49a; }
+.ms2-tl { grid-area: tl; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
+.ms2-bal { grid-area: bal; justify-self: end; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #8a6a3a; white-space: nowrap; }
+.ms2-bal b { font-size: 15px; color: var(--accent-ink); }
+.ms2-bal img { width: 16px; height: 16px; image-rendering: pixelated; }
+.ms2-big { grid-area: big; display: flex; align-items: baseline; gap: 4px; font-size: 36px; line-height: 1.1; color: var(--accent-ink); white-space: nowrap; }
+.ms2-big img { align-self: center; width: 28px; height: 28px; image-rendering: pixelated; }
+.ms2-big small { font-size: 20px; font-weight: 700; color: #a8803c; }
+.ms2-big i { font-style: normal; font-size: 14px; font-weight: 700; color: #8a5a00; margin-left: 2px; }
+.ms2-sub { grid-area: sub; justify-self: end; font-size: 12px; font-weight: 700; color: #8a6a3a; white-space: nowrap; }
+.ms2-tbar { grid-area: bar; display: block; height: 8px; margin-top: 6px; border-radius: 999px; background: rgba(120, 80, 0, .12); overflow: hidden; }
+.ms2-tbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f6c34f, #f08a24); }
+.ms2-list { display: grid; gap: 6px; }
+.ms2-row { --mc: #3f9a55; --mk: #23743a; --mbg: #e3f4e7; position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr) 104px 64px; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.ms2-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--mc); }
+.ms2-row.hard { --mc: #e8692c; --mk: #b8410f; --mbg: #fde6d8; }
+.ms2-k { justify-self: start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--mbg); color: var(--mk); white-space: nowrap; }
+.ms2-t { min-width: 0; font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms2-p { display: grid; gap: 4px; }
+.ms2-n { display: inline-flex; align-items: center; justify-self: end; gap: 3px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+.ms2-n b { font-size: 14px; color: var(--ink); }
+.ms2-ck { color: var(--mc); }
+.ms2-pb { display: block; height: 5px; border-radius: 999px; background: #eee5d3; overflow: hidden; }
+.ms2-pb i { display: block; height: 100%; border-radius: inherit; background: var(--mc); }
+.ms2-c { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 15px; color: var(--accent-ink); white-space: nowrap; }
+.ms2-c img { width: 16px; height: 16px; image-rendering: pixelated; }
+.ms2-row.done { background: #f6f4ee; border-color: #e9e3d5; }
+.ms2-row.done::before { opacity: .45; }
+.ms2-row.done .ms2-t { color: var(--sub); }
+.ms2-row.done .ms2-k, .ms2-row.done .ms2-c { opacity: .6; }
+.ms2-note { margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .ms2-big { font-size: 32px; }
+  .ms2-row { grid-template-columns: 74px minmax(0, 1fr) auto; grid-template-areas: "k t c" "k p c"; gap: 5px 10px; padding: 9px 10px 9px 14px; }
+  .ms2-k { grid-area: k; align-self: start; margin-top: 1px; }
+  .ms2-t { grid-area: t; }
+  .ms2-p { grid-area: p; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+  .ms2-n { justify-self: start; }
+  .ms2-c { grid-area: c; }
+}
 `;
+const MS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>';
+const MS_CK = '<svg class="ms2-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 export async function renderMissions(el, { config, W, client, coinUrl = 'data:image/svg+xml,' + encodeURIComponent(MS_COIN_SVG) } = {}) {
   if (!document.getElementById('mk-ms-css')) { const s = document.createElement('style'); s.id = 'mk-ms-css'; s.textContent = MS_CSS; document.head.append(s); }
   const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
@@ -62,10 +88,16 @@ export async function renderMissions(el, { config, W, client, coinUrl = 'data:im
   const S = cl.S, d = S.day, got = new Set(d.mis || []), ic = `<img src="${coinUrl}" alt="">`;
   const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
   const done = S.missions.filter((m) => got.has(m.id)).reduce((a, m) => a + m.coin, 0);
-  el.innerHTML = `<div class="mk-bal">${ic}<b>${S.coin}</b><small>島コイン</small></div>` +
-    `<div class="mk-ms"><h3><span>きょうのミッション</span><small class="muted">きょう +${done}</small></h3>` +
-    S.missions.map((m) => `<div class="mk-mrow${got.has(m.id) ? ' done' : ''}"><span class="mk-mk">${m.coin >= 20 ? 'むずかしい' : 'かんたん'}</span><span class="mk-mt">${m.name}</span><span class="mk-mn">${prog(m)}/${m.n}</span><b class="mk-mc">${ic}${m.coin}</b></div>`).join('') +
-    `<p class="muted mk-note">できたら すぐもらえる（きょう あと ${d.room} 枚）</p></div>`;
+  const total = S.missions.reduce((a, m) => a + m.coin, 0), nd = S.missions.filter((m) => got.has(m.id)).length;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  el.innerHTML = `<div class="mk-ms ms2"><div class="ms2-top"><span class="ms2-tl">${MS_ICON}<span>きょうの合計</span></span>` +
+    `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
+    `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${nd}/${S.missions.length} できた</span>` +
+    `<span class="ms2-tbar"><i style="width:${pct(done, total)}%"></i></span></div>` +
+    `<div class="ms2-list">${S.missions.map((m) => { const ok = got.has(m.id), n = prog(m), hard = m.coin >= 20;
+      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${m.name}</span>` +
+        `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span><b class="ms2-c">${ic}${m.coin}</b></div>`; }).join('')}</div>` +
+    `<p class="muted ms2-note">できたら すぐもらえる（きょう あと ${d.room} 枚）</p></div>`;
 }
 
 const CSS = `
