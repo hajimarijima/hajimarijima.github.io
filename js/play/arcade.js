@@ -1541,6 +1541,7 @@ export function openArcade(first = 'crane', opts = {}) {
     say(t) { msgEl.textContent = t || ''; },
     msgHas: (w) => msgEl.textContent.includes(w),
     ctlUi() { if (game) game.ctl(ctlEl); },
+    reView() { resize(); },
     prize(p) { prizeList.add(p); przUi(); },
     pop(text, v3, color) {
       const p = v3.clone().project(cam), d = document.createElement('div'); d.className = 'arc-pt'; d.textContent = text; d.style.color = color || '#fff';
@@ -1548,7 +1549,7 @@ export function openArcade(first = 'crane', opts = {}) {
       const t0 = performance.now(); const step = () => { const k = (performance.now() - t0) / 700; d.style.transform = `translate(-50%,${-50 - k * 60}%)`; d.style.opacity = String(1 - Math.max(0, k - 0.5) * 2); if (k < 1) requestAnimationFrame(step); else d.remove(); }; requestAnimationFrame(step);
     },
   };
-  function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); if (game) game.view(cam, w / Math.max(1, h)); }
+  function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); cam.clearViewOffset(); if (game) game.view(cam, w / Math.max(1, h)); } // ずらし（ルーレットの setViewOffset）はほかの遊びに持ちこさない
   function setGame(k) {
     if (game && game.busy()) { api.say('いまの遊びが終わってから'); return; }
     if (game && game.leave) game.leave(); // 遊びをはなれる時の後かたづけ（ルーレットの賭けをもどす など）

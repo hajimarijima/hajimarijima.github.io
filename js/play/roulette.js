@@ -285,9 +285,20 @@ export function rouletteGame(A) {
   }
   return {
     scene, S, B, step, spin,
+    // 盤は、上の数・ひとことと下のボタンの間（すき間）に収める。ボタンが遊ぶ欄の上にのる時（タブの中）は、その分を除いた高さで合わせ、setViewOffset で上へずらす
     view(cam, aspect) {
-      const c = new THREE.Vector3(0, 0.04, 0.02), w = 1.42, h = 1.12, t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), d = Math.max(h / 2 / t, w / 2 / (t * aspect)) * 1.02;
-      const v = new THREE.Vector3(0, 1.25, 1).normalize(); cam.aspect = aspect; cam.position.copy(c).addScaledVector(v, d); cam.lookAt(c); cam.updateProjectionMatrix();
+      const vEl = S.ctlEl && S.ctlEl.closest('.arc-view');
+      let W = 0, H = 0, top = 0, bot = 0;
+      if (vEl) {
+        W = vEl.clientWidth; H = vEl.clientHeight; bot = S.ctlEl.offsetHeight + 22; // 台の手前の側面がボタンにかからないよう少し空ける
+        const hd = vEl.querySelector('.arc-hud'), m = vEl.querySelector('.arc-msg');
+        top = (hd ? hd.offsetTop + hd.offsetHeight : 0) + ((m && m.offsetHeight) || 40) + 8;
+      }
+      const hh = W && H ? Math.max(H * 0.4, H - top - bot) : 0, a2 = hh ? W / hh : aspect;
+      const c = new THREE.Vector3(0, 0.04, 0.02), w = 1.42, h = 1.12, t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), d = Math.max(h / 2 / t, w / 2 / (t * a2)) * 1.02;
+      const v = new THREE.Vector3(0, 1.25, 1).normalize(); cam.aspect = a2; cam.position.copy(c).addScaledVector(v, d); cam.lookAt(c);
+      if (hh) cam.setViewOffset(W, hh, 0, -(H - hh - bot), W, H); else cam.clearViewOffset();
+      cam.updateProjectionMatrix();
     },
     update, insert: spin, tap() {}, busy: () => S.spinning,
     ctl(el) {
@@ -296,7 +307,7 @@ export function rouletteGame(A) {
       const amtOn = (k) => S.bets.filter((b) => (k === 'num' ? b.type === 'num' : b.type === k)).reduce((s, b) => s + b.amt, 0);
       const chip = ([k, n]) => { const a = amtOn(k); return `<button type="button" class="rl-chip${k === 'red' ? ' red' : k === 'black' ? ' black' : ''}${k === 'num' ? ' wide' : ''}${a ? ' on' : ''}" data-b="${k}"${dis}>${a ? '✓' : ''}${k === 'num' ? '数字をえらぶ' : n}${a ? `<b>${a}</b>` : ''}</button>`; };
       el.innerHTML = '<div class="rl-wrap">' +
-        `<div class="rl-row"><span class="rl-lbl">1 回</span>${AMOUNTS.map((a) => `<button type="button" class="rl-amt${S.amt === a ? ' on' : ''}" data-m="${a}"${dis}>${a} 枚</button>`).join('')}<button type="button" class="rl-spin" data-a="spin"${dis}>回す</button></div>` +
+        `<div class="rl-row">${AMOUNTS.map((a) => `<button type="button" class="rl-amt${S.amt === a ? ' on' : ''}" data-m="${a}"${dis}>${a} 枚</button>`).join('')}<button type="button" class="rl-spin" data-a="spin"${dis}>回す</button></div>` +
         `<div class="rl-bets">${BETS.map(chip).join('')}</div>` +
         `<div class="rl-row"><div class="rl-list"></div><button type="button" class="rl-undo" data-a="undo"${dis || (S.bets.length ? '' : ' disabled')}>取り消し</button></div></div>`;
       const li = el.querySelector('.rl-list'); li.textContent = listText(Math.max(10, ((li.clientWidth || 220) - 20) / 13.2));
@@ -305,6 +316,7 @@ export function rouletteGame(A) {
       el.querySelector('[data-a="spin"]').onclick = spin;
       el.querySelector('[data-a="undo"]').onclick = () => { undo(); A.ctlUi(); };
       if (S.numOpen && !S.spinning) openNum(el);
+      const h = el.offsetHeight; if (S.ctlEl !== el || S.ctlH !== h) { S.ctlEl = el; S.ctlH = h; if (A.reView) A.reView(); } // ボタンの高さが変わったら盤を置き直す
     },
     place, undo,
     leave() { closeNum(); S.numOpen = false; if (!S.spinning && S.bets.length) { if (!A.coin) A.coinAdd(S.bets.reduce((s, b) => s + b.amt, 0)); S.bets = []; } },
