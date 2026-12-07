@@ -8,11 +8,14 @@ import { gardenCfg, vegStage } from './workshop.js';
 
 const T = () => window.TOWN || {};
 const DEMO = /[?&]farm=demo\b/.test(location.search);
+// トップの島に野菜畑と直売所を出すか（本人の希望で 12/7 から本番には出さない）：config.farming.garden.top が true の時か、?test=1・?farm=demo の時だけ。
+//   js/town.js も同じ決まりで、畑の上の木・岩を消す・当たりを置くのをやめる（出さない時は、そこはふつうの野原）
+export const gardenOnTop = (config) => !!(config && config.farming && config.farming.garden && config.farming.garden.top === true) || DEMO || /[?&]test=1(&|$)/.test(location.search);
 
 function setup() {
   const TW = T(), world = TW.world, config = TW.config;
   const G = world && world.garden, GC = gardenCfg(config || {});
-  if (!G || !Array.isArray(G.plots) || !GC.on) return;
+  if (!G || !Array.isArray(G.plots) || !GC.on || !gardenOnTop(config)) return;
   const GA = makeGarden(G, config);
   TW.scene.add(GA.group);
   // 直売所（畑の右の柵の外）

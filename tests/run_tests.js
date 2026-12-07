@@ -863,7 +863,11 @@ t('釣り・畑・動物：同じ種なら同じ結果・動物は減らない�
   if (hasPen) assert.ok(/はじめて.*柵の中に入れて/.test(firsts), '初めて飼った');
   assert.ok(/はじめて畑を耕して/.test(firsts) && /畑ではじめて.*とれた/.test(firsts), '初めての畑と収穫');
   // たまごは食べ物なので、食べ物が足りない日はチェストから食べられて 0 になることがある（ニワトリ 1 羽だと特に）。もらったことを記録で確かめる
-  if (hasPen) assert.ok(/たまごをもらった/.test(firsts) && a.store.milk > 0 && a.store.wool > 0, 'たまご・ミルク・羊毛がたまる');
+  // たまごは、ニワトリを柵に入れた日と世話の日・確率しだいで、30 日のうちにもらえないことがある（町の並びが変わると柵に入れる日も変わる）。
+  //   入れてから every 日の 3 回ぶん以上たったニワトリがいる時だけ、もらったことを確かめる
+  const lastDay = Math.max(0, ...a.history.map((h) => h.day || 0)), CK = (liveCfg().animals.kinds || {}).chicken || {};
+  const oldHen = a.world.animals.some((x) => x.pen && x.kind === 'chicken' && lastDay - (x.tamedDay || 0) >= 3 * (CK.every || 1) / Math.max(0.05, CK.p || 1));
+  if (hasPen) assert.ok((/たまごをもらった/.test(firsts) || a.store.egg > 0 || !oldHen) && a.store.milk > 0 && a.store.wool > 0, 'たまご・ミルク・羊毛がたまる ' + JSON.stringify({ milk: a.store.milk, wool: a.store.wool, egg: a.store.egg, lastDay, hens: a.world.animals.filter((x) => x.pen && x.kind === 'chicken').map((x) => x.tamedDay), CK }));
   assert.ok(Object.keys(a.store).some((k) => k.startsWith('fish_')), '魚がたまる');
   assert.ok(a.world.animals.filter((x) => x.pen).length <= cfg.animals.penCap, '柵の数を超えない');
 });
@@ -1994,7 +1998,8 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
       for (const a of (w2.animals || []).filter((x) => x.pen === b.id)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 9, '柵の動物も柵のそば ' + a.id);
     }
     { // 教会 2 つの予定地：集会所をはさんで向かい合い、どちらも集会所の方を向く。家・小屋の場所・道・海にかからない
-      const S = TPm.soonSites(w2, cfgTP);
+      assert.strictEqual(TPm.soonSites(w2, cfgTP).length, 0, '教会の予定地は本番には出さない（本人の OK がまだ。config.townPlan.soonOn か ?test=1 の時だけ）');
+      const S = TPm.soonSites(w2, { ...cfgTP, townPlan: { ...cfgTP.townPlan, soonOn: true } });
       assert.strictEqual(S.length, 2, '教会の予定地 2 つ');
       assert.ok(Math.hypot((S[0].x + S[1].x) / 2 - hall.x, (S[0].z + S[1].z) / 2 - hall.z) < 0.5, '集会所をはさんで向かい合う');
       for (const q of S) {
@@ -2005,9 +2010,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
         assert.ok(!TPm.planSlots(w2, cfgTP).some((s) => s.zone === 'home' && Math.hypot(s.x - q.x, s.z - q.z) < q.r + 5), '小屋の場所にかからない ' + q.id);
         const v = Math.abs(ST.sv(q).v), hw = (cfgTP.buildings.hall.look.w || 12) / 2; assert.ok(v + q.r < (ST.D.street || 22) - 1.1 && v - q.r > hw + 1.5, '集会所の建物（東屋まで）と横の通りの間 ' + q.id);
       }
-      const h2 = addHuts(live(), 60); assert.ok(!h2.some((b) => S.some((q) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + 4)), '小屋がうまっても予定地には建たない');
     }
-    for (const q of TPm.soonSites(w2, cfgTP)) assert.ok(!w2.trees.some((t) => Math.hypot(t.x - q.x, t.z - q.z) < q.r + 1.5), '教会の予定地に木がない ' + q.id);
     for (const type of ['workbench', 'storehouse']) { // 通りの町で、島の東がわは小屋の通り、柵のあった所も小屋の区画になった（はじまり島の仕事の区は、柵のほかに 2 つ）
       assert.strictEqual(TPm.zoneOf(cfgTP, type), 'work');
       const s = TPm.pickSlot(w2, cfgTP, 'work', { near: w2.square });

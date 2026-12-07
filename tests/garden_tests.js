@@ -238,7 +238,11 @@ module.exports = function gardenTests({ t, at, ROOT }) {
     assert.match(read('index.html'), /<script type="module" src="js\/garden_town\.js"><\/script>/);
     const town = read('js/town.js');
     assert.match(town, /window\.TOWN\.gardenStep\(p, dt, time\)/, '係の動きは町の本体より先');
-    assert.match(town, /world\.garden && world\.garden\.plots \? \[\{ x: world\.garden\.x, z: world\.garden\.z, r: 8 \}\]/, '地形の木・岩を畑に生やさない');
+    assert.match(town, /gardenTop\(world, config\) \? \[\{ x: world\.garden\.x, z: world\.garden\.z, r: 8 \}\]/, '地形の木・岩を畑に生やさない（畑を出す時だけ）');
+    // トップの島の野菜畑と直売所は本番には出さない（本人の希望 12/7）：config.farming.garden.top か ?test=1・?farm=demo の時だけ。town.js と garden_town.js は同じ決まり
+    assert.match(town, /const gardenTop = \(world, config\) => [^\n]*garden\.top === true[^\n]*QS\.get\('test'\) === '1'/);
+    assert.match(read('js/garden_town.js'), /!GC\.on \|\| !gardenOnTop\(config\)\) return;/);
+    assert.match(read('js/garden_town.js'), /garden\.top === true\) \|\| DEMO \|\|/);
     // 教会（これから建てる予定の建物）：光で色が変わらない黒・白い？
     assert.match(town, /black = new THREE\.MeshBasicMaterial\(\{ color: 0x000000 \}\)/);
     assert.match(town, /x\.fillStyle = '#ffffff'; x\.fillText\('？'/);

@@ -67,6 +67,9 @@ import { makeChunkObjects, makeFx, setRock, rockScale, setTreeState, setTreeFall
 // 時刻：ふだんは日本時間の今。?time=morning / day / evening / night や ?time=21:30 で切りかえて確かめられる。
 // ?hour=7 は、その時刻の空と、村人のその時間の行動（L.hours）を出す（動画用）
 const QS = new URLSearchParams(location.search);
+// 野菜畑と直売所をトップの島に出すか（js/garden_town.js の gardenOnTop と同じ決まり。12/7 から本番には出さない）：config.farming.garden.top が true か ?test=1・?farm=demo の時だけ。
+//   出さない時は畑の上の木・岩もふつうに置き、当たりも置かない（そこはふつうの野原）
+const gardenTop = (world, config) => !!(world.garden && Array.isArray(world.garden.plots)) && (!!(config && config.farming && config.farming.garden && config.farming.garden.top === true) || QS.get('test') === '1' || QS.get('farm') === 'demo');
 const FIXED_H = parseTime(QS.get('hour') ?? QS.get('time'));
 const hourNow = () => (window.TOWN_HOUR ?? FIXED_H ?? jstHour()); // window.TOWN_HOUR は確かめ用（時刻を途中で変えて、朝に魔物が消える所などを見る）
 
@@ -125,7 +128,7 @@ async function main() {
   if (ISLANDS) for (const o of [...world.trees, ...world.rocks]) delete o.far;
   const onMain = (o) => !ISLANDS || (islandAt(world, o.x, o.z, -3) || { id: MAIN }).id === MAIN;
   // 野菜畑（テスト。js/garden_town.js）と右の直売所の上の木・岩は描かない（tools/garden.js の inGarden と同じ四角）
-  if (world.garden && Array.isArray(world.garden.plots)) {
+  if (gardenTop(world, config)) {
     const GD = world.garden, gc = Math.cos(GD.rot || 0), gs = Math.sin(GD.rot || 0);
     const inG = (o) => { const dx = o.x - GD.x, dz = o.z - GD.z, lx = dx * gc - dz * gs, lz = dx * gs + dz * gc; return lx > -6.9 && lx < 10.4 && Math.abs(lz) < 5.5; };
     world.trees = world.trees.filter((t) => !inG(t)); world.rocks = world.rocks.filter((r) => !inG(r));
@@ -309,7 +312,7 @@ async function main() {
     .concat(state.plan && state.plan.site ? [{ x: state.plan.site.x, z: state.plan.site.z, r: 3 }] : [])
     .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
     .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
-    .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []) // 野菜畑（テスト。js/garden_town.js）と直売所
+    .concat(gardenTop(world, config) ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []) // 野菜畑（テスト。js/garden_town.js）と直売所
     .concat(FS ? FS.keep : []); // 釣り場の桟橋のまわり
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   // 大きな島：近くはチャンク（木・岩つき。PC 12・スマホ 9 チャンク）、その外はすべての島まで粗い 1 枚の遠景（far・木なし）。
