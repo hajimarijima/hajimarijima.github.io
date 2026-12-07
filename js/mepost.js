@@ -21,8 +21,8 @@ export async function renderMePost(el, W) {
   const nOwn = dec ? Object.values(dec.own || {}).reduce((a, b) => a + b, 0) : 0, nPut = dec ? (dec.out || []).length + (dec.in || []).length : 0;
   el.className = 'mepost';
   el.innerHTML = `<h2 class="me-h">${icon('mail', { size: 20 })}<span>郵便受け</span>${nNew ? `<b class="lnew">新しい手紙 ${nNew} 通</b>` : ''}</h2>` +
-    `<section class="card mecard">${needT ? `<p class="mf-guide">コメントの「手紙」が届いていません。<a href="${withDemo('mail.html')}">手紙のページ</a>で、手紙のきまりに同意してね。</p>` : ''}${recv.length ? `<ul class="letters">${recv.slice(0, 2).map((L) => letterHtml(L, byKey, D.config, { isNew: isNew(L), report: true })).join('')}</ul>${recv.length > 2 ? `<p class="muted">ほかに ${recv.length - 2} 通</p>` : ''}` : '<p class="muted">まだ手紙は届いていません。</p>'}` +
-    `<div class="me-btns"><a class="btn" href="${withDemo('mail.html')}">${icon('mail', { size: 18 })}<span>手紙を読む・書く</span></a><a class="btn sub" href="${withDemo('home.html')}">${icon('house', { size: 18 })}<span>家を飾る</span>${soonBadge(D.config)}</a></div>` +
+    `<section class="card mecard">${needT ? `<p class="mf-guide">コメントの「手紙」が届いていません。<a href="${withDemo('index.html')}">町</a>の左下のチャット欄で書きこむ時に、きまりに同意してね。</p>` : ''}${recv.length ? `<ul class="letters">${recv.slice(0, 2).map((L) => letterHtml(L, byKey, D.config, { isNew: isNew(L), report: true })).join('')}</ul>${recv.length > 2 ? `<p class="muted">ほかに ${recv.length - 2} 通</p>` : ''}` : '<p class="muted">まだ手紙は届いていません。</p>'}` +
+    `<div class="me-btns"><a class="btn sub" href="${withDemo('home.html')}">${icon('house', { size: 18 })}<span>家を飾る</span>${soonBadge(D.config)}</a></div>` +
     (!decorOn(D.config) ? '<p class="muted">家を飾るのは近日公開です。島がもっと大きくなったら開きます。</p></section>'
       : `<p class="muted">家の飾り：${nOwn ? `${nOwn} 個持っていて、${nPut} 個置いています` : 'まだありません（釣り・おてつだい・宝探し・行事・手紙のお礼で手に入ります）'}${dec && (dec.got || []).length ? `。最近：${DECOR[dec.got[dec.got.length - 1][1]].name}` : ''}</p></section>`);
   const ul = el.querySelector('.letters'); if (ul) { addFaces(ul, byKey); import('./report.js').then((m) => m.bindReports(ul, D.config)).catch(() => {}); }

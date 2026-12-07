@@ -28,13 +28,14 @@
       <li><b>こまった時は</b><span>Instagram の DM で、運営に知らせてください。</span></li>
     </ol>
   </section>
-  <p class="me-btns"><a class="btn" href="mail.html" id="tback">手紙へもどる</a></p>
+  <p class="me-btns"><a class="btn" href="index.html" id="tback">町へもどる</a> <a class="btn sub" href="tos.html" id="ttos">利用規約</a></p>
 </main>
 <script type="module">
 import { nav } from './js/common.js';
 import { withDemo } from './js/mine.js';
 nav('me.html');
-const a = document.getElementById('tback'); a.href = withDemo('mail.html');
+document.getElementById('tback').href = withDemo('index.html');
+document.getElementById('ttos').href = withDemo('tos.html');
 </script>
 </body>
 </html>

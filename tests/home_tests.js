@@ -255,8 +255,8 @@ module.exports = function homeTests({ t, at, ROOT }) {
     assert.ok(/つかい方/.test(MAIL.admin(['remove', '../x'], dir)));
     fs.rmSync(dir, { recursive: true, force: true });
     // ページ：同意するまで書く所を出さない・通報ボタン
-    const mp = fs.readFileSync(path.join(ROOT, 'js', 'mailpage.js'), 'utf8');
-    assert.ok(/\/mail\/agree/.test(mp) && /terms\.html/.test(mp) && /bindReports/.test(mp));
+    const mp = fs.readFileSync(path.join(ROOT, 'js', 'boardfeed.js'), 'utf8');
+    assert.ok(/\/mail\/agree/.test(mp) && /tos\.html/.test(mp) && /\/board\/report/.test(mp)); // 掲示板は町の左下のチャット欄（同意は /mail/agree・通報は /board/report）
     assert.ok(/class="lrep"/.test(fs.readFileSync(path.join(ROOT, 'js', 'letterview.js'), 'utf8')));
   });
 
@@ -294,7 +294,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     // ページ：閉じている間は案内カード（置き場・持ち物・保存は出さない）。「近日」の印
     const hp = fs.readFileSync(path.join(ROOT, 'js', 'homepage.js'), 'utf8');
     assert.ok(/if \(!decorOn\(config\)\) \{ soonPage/.test(hp) && /soon-card/.test(hp) && /decorSoonText/.test(hp) && /visitcards/.test(hp));
-    for (const f of ['js/mepost.js', 'js/mailpage.js']) assert.ok(/soonBadge\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
+    for (const f of ['js/mepost.js']) assert.ok(/soonBadge\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
     for (const f of ['js/decor3d.js', 'js/visit3d.js']) assert.ok(/homeLayoutFor\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
   });
 
@@ -343,7 +343,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
   });
 
   t('手紙と家の飾り：ページ・3D のファイル・言葉の決まり', () => {
-    const files = ['mail.html', 'home.html', 'js/letters.js', 'js/decor.js', 'js/decor3d.js', 'js/mailbox3d.js', 'js/mailpage.js', 'js/homepage.js', 'js/homedata.js', 'js/letterview.js', 'js/mepost.js', 'js/villagerhome.js', 'tools/mail.js', 'tools/decor.js', 'css/home.css'];
+    const files = ['mail.html', 'home.html', 'js/letters.js', 'js/decor.js', 'js/decor3d.js', 'js/mailbox3d.js', 'js/homepage.js', 'js/homedata.js', 'js/letterview.js', 'js/mepost.js', 'js/villagerhome.js', 'tools/mail.js', 'tools/decor.js', 'css/home.css'];
     const all = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
     assert.ok(!/マイクラ|マインクラフト/.test(all), '作品の名前を入れない');
     { const h = fs.readFileSync(path.join(ROOT, 'home.html'), 'utf8'); assert.ok(/noindex/.test(h) && /css\/home\.css/.test(h)); }

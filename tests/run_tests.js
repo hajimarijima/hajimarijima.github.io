@@ -5030,6 +5030,8 @@ t('引っ越しの保管と復元：30 日以内なら元の家・関係ごと�
 require('./home_tests.js')({ t, at, ROOT, TOWN_DIR });
 // ---------- 誰かの家に遊びに行く（tests/visit_tests.js） ----------
 require('./visit_tests.js')({ t, at, ROOT, TOWN_DIR });
+// ---------- 掲示板＝町の左下のチャット欄（tests/board_tests.js） ----------
+require('./board_tests.js')({ t, at, ROOT, TOWN_DIR });
 require('./treasure_tests.js')({ t, at, ROOT, TOWN_DIR }); // 遊ぶの宝探し（金属探知機）
 require('./museum_tests.js')({ t, at, ROOT, TOWN_DIR }); // 博物館（150 人で建つ・寄贈・早い者勝ち・受け口・建設中の姿）
 require('./workbench_tests.js')({ t, at, ROOT, TOWN_DIR }); // 作業台（テスト中）：道具を作る・ランクを上げる

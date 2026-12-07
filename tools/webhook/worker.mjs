@@ -941,6 +941,10 @@ async function playCore(request, env, nowMs = Date.now()) {
     for (const [k, d] of Object.entries((body && body.items) || {}).slice(0, 5)) if (validKey(k) && d && typeof d === 'object') { await kv.put('staff:' + k, JSON.stringify(d)); n++; }
     return jsonRes({ put: n });
   }
+  if (path === '/board/list' && request.method === 'GET') { // 掲示板を読むだけ（つながっていない人も。6.5)）
+    const posts = await boardRead(kv, nowMs, await siteConfig(env, nowMs), false);
+    const r = cors(env, jsonRes({ posts })); r.headers.set('Cache-Control', 'public, max-age=30'); return r;
+  }
   const v = await whoIs(request, env);
   if (!v) return cors(env, jsonRes({ error: 'unknown link' }, 401));
   const date = jstDate(nowMs), cfg = await siteConfig(env, nowMs), L = limitsOf(cfg);
@@ -951,6 +955,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   const res = (o, s = 200) => cors(env, jsonRes(o, s));
   if (path.startsWith('/shop/') || path.startsWith('/box/')) return shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env }); // 工房（8)）
   if (path.startsWith('/visit/')) return visitApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 遊びに行く（7)）
+  if (path.startsWith('/board/')) return boardApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 掲示板（6.5)）
   if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
   // 最後にログインした時（サイトを専用のリンクの印つきで開くと /me が呼ばれる）。書き込みを減らすため 30 分に 1 回だけ書く
   //   GET /play/seen?k=村人 … 管理者用の村人（staff）だけ。{ at: ISO か null }（村人のページに管理者だけ出す）
@@ -1280,6 +1285,87 @@ async function pullHome(kv, dates, out, each) {
   out.terms = {}; out.reports = {};
   await each('tm:', async (k) => { const x = await readJ(kv, k, null); if (x) out.terms[k.slice(3)] = { version: x.version, at: x.at }; });
   await each('rp:', async (k) => { const x = await readJ(kv, k, null); if (x && Array.isArray(x.by)) out.reports[k.slice(3)] = x.by.length; });
+}
+
+// ---------- 6.5) 掲示板（mail.html。手紙の代わりに、島のみんなが読める書きこみ。決まりは js/board.js と同じ） ----------
+//   GET  /board/list            … つながっていなくても読める。{ posts: [{ id, d, v, text, at }] }（新しい順。30 秒キャッシュ）
+//   GET  /board/state           … { posts（admin には隠れた物も hid・rp つきで）, me: { left, perDay, maxLen, agreed, staff, banned } }
+//   POST /board/post   { text } … 手紙のきまり（tm:）に同意した人だけ。1 日 board.perDay 件まで・前の書きこみから board.gap 秒あける（429 wait）。禁止語・長さ・URL・電話番号は 400（手紙と同じ checkLetter）
+//   POST /board/remove { id, d } … 書いた本人か admin（staff）が消す
+//   POST /board/report { id, d } … 通報（手紙と同じ rp:<id>・1 日 REPORT_PER_DAY 回）。board.reportHide 件たまると、その場で隠す
+//   POST /board/ban    { v, on } … admin だけ。その村人を書きこめなくする（bdban:<村人>）
+// 書き込みを減らすため、1 日の書きこみは 1 つのキー bd:<日付> にまとめる（1 件 1 回。読むのは days 日分の days 回だけ）。days 日で消える
+//   同じ瞬間に 2 人が書くと片方が消えることがある（KV・D1 の読んで書く形のため。数が少ないうちは気にしない）
+export const BOARD_DEF = { perDay: 20, maxLen: 100, days: 14, show: 100, dayMax: 600, reportHide: 3, gap: 30 }; // gap：続けて書く時にあける秒
+const boardCfgW = (cfg) => ({ ...BOARD_DEF, ...((cfg && cfg.mail && cfg.mail.reportHide) ? { reportHide: cfg.mail.reportHide } : {}), ...((cfg && cfg.board) || {}) });
+const BOARD_D = /^\d{4}-\d{2}-\d{2}$/, BOARD_ID = /^[A-Za-z0-9]{6,24}$/;
+async function boardRead(kv, nowMs, cfg, staff) {
+  const B = boardCfgW(cfg), out = [];
+  for (let i = 0; i < B.days && out.length < B.show; i++) {
+    const d = jstDate(nowMs - i * 86400e3), doc = await readJ(kv, 'bd:' + d, { posts: [] });
+    for (const p of (doc.posts || []).slice().reverse()) {
+      if (!p || p.del || (p.hid && !staff)) continue;
+      const o = { id: p.id, d, v: p.v, text: p.text, at: p.at, ...(p.st ? { st: 1 } : {}) };
+      out.push(staff ? { ...o, ...(p.hid ? { hid: true } : {}), rp: p.rp || 0 } : o);
+      if (out.length >= B.show) break;
+    }
+  }
+  return out;
+}
+async function boardApi(path, request, body, { kv, v, date, cfg, nowMs, res }) {
+  const B = boardCfgW(cfg), M = { ...MAIL_DEF, ...((cfg && cfg.mail) || {}), maxLen: B.maxLen };
+  const staff = !!(await readJ(kv, 'staff:' + v, null)), dk = 'bd:' + date, ttl = (B.days + 1) * 86400;
+  if (path === '/board/state' && request.method === 'GET') {
+    const doc = await readJ(kv, dk, { posts: [] }), mineL = (doc.posts || []).filter((p) => p && p.v === v), mine = mineL.length;
+    const last = mineL.length ? Date.parse(mineL[mineL.length - 1].at) : 0, wait = last ? Math.max(0, Math.ceil((last + B.gap * 1000 - nowMs) / 1000)) : 0;
+    const terms = await readJ(kv, 'tm:' + v, null), banned = !!(await kv.get('bdban:' + v));
+    return res({ posts: await boardRead(kv, nowMs, cfg, staff), me: { left: Math.max(0, B.perDay - mine), perDay: B.perDay, maxLen: B.maxLen, gap: B.gap, wait, agreed: !!(terms && terms.version >= TERMS_VER), staff, banned } });
+  }
+  if (request.method !== 'POST') return res({ error: 'method' }, 405);
+  if (path === '/board/post') {
+    const terms = await readJ(kv, 'tm:' + v, null);
+    if (!(terms && terms.version >= TERMS_VER)) return res({ error: 'terms', version: TERMS_VER }, 403);
+    if (await kv.get('bdban:' + v)) return res({ error: 'banned' }, 403);
+    const c = checkLetter(body.text, { mail: M });
+    if (!c.ok) return res({ error: c.error }, 400);
+    const doc = await readJ(kv, dk, { posts: [] }); doc.posts = Array.isArray(doc.posts) ? doc.posts : [];
+    const mine = doc.posts.filter((p) => p && p.v === v).length; // 消した分も数える（消して書き直すのをくり返せないように）
+    if (mine >= B.perDay) return res({ error: 'limit', left: 0 }, 429);
+    const lastAt = doc.posts.filter((p) => p && p.v === v).reduce((m, p) => Math.max(m, Date.parse(p.at) || 0), 0), wait = lastAt ? Math.ceil((lastAt + B.gap * 1000 - nowMs) / 1000) : 0;
+    if (wait > 0) return res({ error: 'wait', wait }, 429); // 続けて書くのは gap 秒あけてから
+    if (doc.posts.length >= B.dayMax) return res({ error: 'full' }, 429);
+    const p = { id: rid(), v, text: c.text, at: new Date(nowMs).toISOString(), ...(staff ? { st: 1 } : {}) }; // st：admin の書きこみ（名前を admin と出す）
+    doc.posts.push(p);
+    await kv.put(dk, JSON.stringify(doc), { expirationTtl: ttl });
+    return res({ post: { ...p, d: date }, left: Math.max(0, B.perDay - mine - 1) });
+  }
+  if (path === '/board/ban') {
+    if (!staff) return res({ error: 'forbidden' }, 403);
+    if (!validKey(body.v) || body.v === v) return res({ error: 'v' }, 400);
+    if (body.on === false) await kv.delete('bdban:' + body.v); else await kv.put('bdban:' + body.v, new Date(nowMs).toISOString());
+    return res({ v: body.v, banned: body.on !== false });
+  }
+  if (path !== '/board/remove' && path !== '/board/report') return res({ error: 'not found' }, 404);
+  if (!(typeof body.id === 'string' && BOARD_ID.test(body.id) && typeof body.d === 'string' && BOARD_D.test(body.d))) return res({ error: 'id' }, 400);
+  const bk = 'bd:' + body.d, doc = await readJ(kv, bk, { posts: [] }), p = (doc.posts || []).find((x) => x && x.id === body.id);
+  if (!p || p.del) return res({ error: 'gone' }, 404);
+  if (path === '/board/remove') {
+    if (!staff && p.v !== v) return res({ error: 'forbidden' }, 403);
+    p.del = { by: p.v === v ? 'self' : 'staff', at: new Date(nowMs).toISOString() };
+    await kv.put(bk, JSON.stringify(doc), { expirationTtl: ttl });
+    return res({ removed: p.id });
+  }
+  // 通報（手紙の通報と同じ記録 rp:<id> と 1 日の数 rpd:）。自分の書きこみは通報できない
+  if (p.v === v) return res({ error: 'self' }, 400);
+  const rk = 'rp:' + body.id, r = await readJ(kv, rk, { by: [], at: null });
+  if (r.by.includes(v)) return res({ n: r.by.length, again: true });
+  const ck = `rpd:${date}:${v}`, n = Number(await kv.get(ck)) || 0;
+  if (n >= REPORT_PER_DAY) return res({ error: 'limit' }, 429);
+  r.by.push(v); r.at = new Date(nowMs).toISOString();
+  await kv.put(rk, JSON.stringify(r));
+  await kv.put(ck, String(n + 1), { expirationTtl: DAY_TTL });
+  if (r.by.length >= B.reportHide && !p.hid) { p.hid = true; p.rp = r.by.length; await kv.put(bk, JSON.stringify(doc), { expirationTtl: ttl }); } // ここで隠す（admin には見える）
+  return res({ n: r.by.length, hid: !!p.hid });
 }
 
 // ---------- 7) 誰かの家に遊びに行く（村人のページ・home.html の「遊びに行く」→ 町の画面。決まりは js/visits.js と同じ。毎日の更新の側は tools/visit.js） ----------
@@ -2163,7 +2249,7 @@ export default {
       return cors(env, new Response('method not allowed', { status: 405 }));
     }
     // 自分の村人と遊び（サイトから。印で確かめる）
-    const playPath = url.pathname === '/me' || url.pathname === '/staff/put' || url.pathname === '/me/settings' || url.pathname.startsWith('/play/') || url.pathname.startsWith('/mail/') || url.pathname === '/me/decor' || url.pathname.startsWith('/visit/') || url.pathname.startsWith('/shop/') || url.pathname.startsWith('/box/');
+    const playPath = url.pathname === '/me' || url.pathname === '/staff/put' || url.pathname === '/me/settings' || url.pathname.startsWith('/play/') || url.pathname.startsWith('/mail/') || url.pathname.startsWith('/board/') || url.pathname === '/me/decor' || url.pathname.startsWith('/visit/') || url.pathname.startsWith('/shop/') || url.pathname.startsWith('/box/');
     if (playPath && request.method === 'OPTIONS') return cors(env, new Response(null, { status: 204 }));
     if (playPath) return playApi(request, env);
     // Meta の確かめ（Webhook を登録した時に 1 回来る）
