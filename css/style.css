@@ -1029,6 +1029,19 @@ html.pm-notags .nametag { visibility: hidden; }
 .fs-open:hover { color: var(--accent-ink); }
 .townpage .hud { right: 104px; } /* 右上の文字ボタン・全画面ボタンに札がかからないように */
 .fs-open.fs-tags { right: 56px; } /* 全画面ボタンの左。町の文字をまとめて隠す（js/fullscreen.js） */
+/* スマホ幅（360〜430）：島名と 3D の上の札（日・時刻・天気・村人）をどちらも 1 行に。100 日目・村人 3 けた・「夕方」「くもり」でも 360 幅で 1 行 */
+@media (max-width: 430px) {
+  .townpage .tc-head { gap: 8px; }
+  .townpage .tc-name b { font-size: clamp(16px, 4.6vw, 21px); letter-spacing: 0; white-space: nowrap; }
+  .townpage .tc-side { gap: 6px; }
+  .townpage .photobtn { width: 34px; height: 34px; }
+  .townpage .popbadge { padding: 4px 9px; font-size: 11px; }
+  .townpage .popbadge b { font-size: 14px; }
+  .townpage .chip { font-size: 11px; padding: 2px 6px; }
+  .townpage .hud { gap: 4px; right: 92px; }
+  .townpage .fs-open { width: 36px; height: 36px; }
+  .townpage .fs-open.fs-tags { right: 48px; }
+}
 .fs-tags[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
 body.notags .btag, body.notags .nametag, body.notags .bubble { display: none !important; }
 .fs-bar { display: none; }
