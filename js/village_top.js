@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVillage, VS } from './play/village.js';
+import { villageFacilities } from './facilitycard.js';
 
 const K = 1 / VS;
 
@@ -84,6 +85,8 @@ export function makeVillageTop({ config, villagers, world }) {
   root.scale.setScalar(1); root.position.set(C.x, 0, C.z);
   root.updateMatrixWorld(true);
   // 家の箱（トップの座標）と住む人。押した家の中を見る（houseAt）ため。まとめる前に測る
+  // 押すとカードが出る施設（js/facilitycard.js）：まとめる前に、場所の箱と模型の写しを取っておく
+  const facilities = villageFacilities(V).map((f) => ({ ...f, model: f.model.clone(true) }));
   const houseBoxes = V.houses.map((h) => ({ box: new THREE.Box3().setFromObject(h.g), v: h.v }));
   mergeStatic(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
@@ -106,7 +109,7 @@ export function makeVillageTop({ config, villagers, world }) {
   // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
   const _p = new THREE.Vector3();
   const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d }; } return best; };
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length, houseAt };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length, houseAt, facilities };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。

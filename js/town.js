@@ -43,6 +43,8 @@ import { makeTerrain, BLOCK, CHUNK } from './terrain_gen.js';
 import { foeIsland, foeArea, foeObstacles, makeFoeFits, spawnFoes, foeGoal, foesTouch, foeKinds, MOB_KINDS } from './foemove.js'; // 3 つ目の島の夜の魔物
 import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfoes.js';
 import { makeTerrainView } from './terrain.js';
+import { openFacility, facilityHit } from './facilitycard.js'; // 施設を押すとカード（病院・薬局・競技場・動物園・野菜畑・直売所・釣り場）
+import { makeFishSpot } from './fishspot.js'; // トップの島の釣り場（見た目だけ）
 import { villageTopOn, makeVillageTop, clearForVillage, hideDecoInVillage } from './village_top.js'; // 遊ぶの「村」と同じ家並み（js/play/village.js の並び A）
 import { SpatialHash, TILE } from './tilemap.js';
 import { BED, bedParts, sleeperOnBed, bedInHouse } from './beds.js';
@@ -131,6 +133,9 @@ async function main() {
   // 遊ぶの「村」と同じ家並み（js/village_top.js）：拠点のまわりに 0 日目から出す。家・道・広場にかかる木と岩は描かない（world.json は変えない）
   const VT = villageTopOn(config) && world.square ? makeVillageTop({ config, villagers: D.villagers, world }) : null;
   if (VT) VT.cleared = clearForVillage(world, VT);
+  // 釣り場（見た目だけ。js/fishspot.js）：村のまん中からいちばん近い砂浜の岸に桟橋。まわりの木・岩は描かない
+  const FS = VT && ISLANDS ? makeFishSpot(world, VT.center, (x, z) => VT.covered(x, z, 6)) : null;
+  if (FS) { world.trees = world.trees.filter((t) => !FS.nearTree(t)); world.rocks = world.rocks.filter((r) => !FS.nearTree(r)); if (Array.isArray(world.bushes)) world.bushes = world.bushes.filter((b) => !FS.nearTree(b)); }
   // 村のまん中（拠点）。拠点を投票で決めた町は、決まった場所（world.square）。道・柵・向きはここを中心にする
   const CTR = world.square ? { x: world.square.x, z: world.square.z } : { x: 0, z: -1 };
   setTownCenter(CTR, ISLANDS ? (x, z) => onLand(world, x, z, 1.2) : null);
@@ -218,6 +223,8 @@ async function main() {
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   // 確かめ用（カメラを動かして撮る）。写真モード（js/photomode.js）も、ここから描く道具と時刻の切りかえを使う
   window.TOWN = { camera, controls, lite: LITE, renderer, scene, labels, stage, config, setHour: (h) => { window.TOWN_HOUR = h == null ? undefined : h; } };
+  window.TOWN.villageFacilities = VT ? VT.facilities : []; // 押すとカードの施設（確かめ用にも）
+  if (FS) (window.TOWN.facilities = window.TOWN.facilities || []).push({ kind: 'fishing', box: FS.box, model: FS.model }); // 釣り場（見た目だけ）
   // カメラをなめらかに：
   //  ・開いた時は、高い所から島へゆっくり寄る（触ったらすぐやめる。?intro=0 でなし）
   //  ・ホイールやピンチのズームは、その場で飛ばずに、目標の距離へ少しずつ寄せる（指を離しても少し続いて止まる）
@@ -302,7 +309,8 @@ async function main() {
     .concat(state.plan && state.plan.site ? [{ x: state.plan.site.x, z: state.plan.site.z, r: 3 }] : [])
     .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
     .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
-    .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []); // 野菜畑（テスト。js/garden_town.js）と直売所
+    .concat(world.garden && world.garden.plots ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []) // 野菜畑（テスト。js/garden_town.js）と直売所
+    .concat(FS ? FS.keep : []); // 釣り場の桟橋のまわり
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   // 大きな島：近くはチャンク（木・岩つき。PC 12・スマホ 9 チャンク）、その外はすべての島まで粗い 1 枚の遠景（far・木なし）。
   //   遠景の外は霧の輪でまるくぼかす。遠景は 1 回の描画なのでスマホでも軽い
@@ -366,6 +374,7 @@ async function main() {
   window.TOWN.decoInst = decoInst; // 野菜畑（js/garden_town.js）が柵の中の草花を隠す
   if (VT) { // 家並み：建物・道・広場の上の草花は隠す（道を突きぬけない）
     scene.add(VT.root); hideDecoInVillage(decoInst, VT);
+    if (FS) { scene.add(FS.group); hideDecoInVillage(decoInst, FS); const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = '釣り場'; const tg = new CSS2DObject(el); tg.position.set(FS.at.x, 3.0, FS.at.z); scene.add(tg); window.TOWN.fishSpot = FS; }
     window.TOWN.village = VT;
   }
   // 道（広場があれば石畳、なければ土）
@@ -1043,7 +1052,7 @@ async function main() {
     const at = (z) => ({ x: b.x + lx * cs + z * sn, z: b.z - lx * sn + z * cs });
     return { ...at(lz + 0.2), stand: at(lz + 1.5) };
   };
-  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : [], soonSolids, VT ? VT.circles : []); // 家並みの家・店・柵・街灯なども通りぬけない
+  const solids =obstaclesFor(world, config, { trees: false }).map((o) => ({ x: o.x, z: o.z, r: o.r })).concat(homeDecorSolids(HD), muSiteSolid ? [muSiteSolid] : [], soonSolids, VT ? VT.circles : [], FS ? FS.solids : []); // 家並みの家・店・柵・街灯なども通りぬけない
   for (const t of world.trees) if (t.state === 'tree' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.95 * (t.size || 1), tree: t });
   for (const t of world.trees) if (t.state === 'stump' && !t.far && !t.gone) solids.push({ x: t.x, z: t.z, r: 0.75 * (t.size || 1) }); // 切り株にも乗らない
   for (const t of tents) { // テントの奥の壁・両はしの壁・前の壁（入口のところはあける。中は歩ける）
@@ -2818,7 +2827,12 @@ async function main() {
     if (hit) openCard(hit.object.userData.owner.userData.villager);
     else {
       // 小屋の模型（人には当たらなかった時だけ）
-      { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent; if (o) { openBuilding(o.userData.hutB); return; } }
+      // 病院・競技場・野菜畑などの施設（js/facilitycard.js）：小屋・家並みの家より手前なら施設のカード
+      const facs = [...((VT && VT.facilities) || []), ...(window.TOWN.facilities || [])];
+      const fh = facs.length ? facilityHit(ray.ray, facs) : null;
+      { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent;
+        if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || fh.d < vh0.d) { closeCard(); closeChestPop(); openFacility(fh.f.kind, { config, model: fh.f.model }); return; } }
+        if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
       { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => m.openVillageHouse(vh.v, config)); return; } }
       const ph = ray.intersectObjects(projPicks, true)[0];
