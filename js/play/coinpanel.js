@@ -35,6 +35,39 @@ export function coinClient(config, W) {
   return C;
 }
 
+const MS_COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='5' y='0' width='6' height='16' fill='#a86a10'/><rect x='0' y='5' width='16' height='6' fill='#a86a10'/><rect x='2' y='2' width='12' height='12' fill='#a86a10'/><rect x='1' y='3' width='14' height='10' fill='#a86a10'/><rect x='3' y='1' width='10' height='14' fill='#a86a10'/><rect x='5' y='1' width='6' height='14' fill='#f0b830'/><rect x='1' y='5' width='14' height='6' fill='#f0b830'/><rect x='3' y='2' width='10' height='12' fill='#f0b830'/><rect x='2' y='3' width='12' height='10' fill='#f0b830'/><rect x='4' y='3' width='8' height='10' fill='#ffd860'/><rect x='3' y='4' width='10' height='8' fill='#ffd860'/><rect x='4' y='2' width='3' height='1' fill='#fff2b8'/><rect x='2' y='4' width='1' height='3' fill='#fff2b8'/><rect x='8' y='7' width='1' height='4' fill='#b07818'/><rect x='5' y='11' width='6' height='1' fill='#b07818'/><rect x='6' y='5' width='2' height='1' fill='#b07818'/><rect x='5' y='6' width='2' height='1' fill='#b07818'/><rect x='9' y='5' width='2' height='1' fill='#b07818'/><rect x='10' y='6' width='1' height='1' fill='#b07818'/><rect x='8' y='6' width='1' height='1' fill='#b07818'/></svg>"; // 島コインの絵（js/play/arcade.js の COIN_SVG と同じ。ガチャのドット絵のコイン）
+// 遊ぶの「ミッション」タイルの中（テスト）：前のデイリーミッション（d820493 の js/play/market.js・css/style.css の .mk-ms）の見た目のまま、島コインの枚数を足す
+const MS_CSS = `
+.mk-ms { border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 0 0 10px; background: #fffdf7; }
+.mk-ms h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mk-ms h3 small { margin-left: auto; }
+.mk-mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.mk-mrow.done .mk-mt { color: var(--sub); text-decoration: line-through; }
+.mk-mrow.done .mk-mn { color: var(--C); font-weight: 800; }
+.mk-mk { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--chip); color: var(--chip-ink); white-space: nowrap; }
+.mk-mt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mk-mn { font-size: 13px; color: var(--sub); white-space: nowrap; }
+.mk-mc { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--accent-ink); }
+.mk-mc img { width: 16px; height: 16px; image-rendering: pixelated; }
+.mk-note { margin: 6px 0 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-bal { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--accent-soft); white-space: nowrap; margin: 0 0 8px; }
+.mk-bal img { width: 20px; height: 20px; image-rendering: pixelated; }
+.mk-bal b { font-size: 18px; color: var(--accent-ink); }
+.mk-bal small { font-size: 12px; color: var(--sub); }
+`;
+export async function renderMissions(el, { config, W, client, coinUrl = 'data:image/svg+xml,' + encodeURIComponent(MS_COIN_SVG) } = {}) {
+  if (!document.getElementById('mk-ms-css')) { const s = document.createElement('style'); s.id = 'mk-ms-css'; s.textContent = MS_CSS; document.head.append(s); }
+  const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
+  if (!cl.S) { el.innerHTML = '<p class="muted">よみこみ中…</p>'; try { await cl.call(undefined); } catch (e) { el.innerHTML = `<p class="muted">${String(e.message || e).slice(0, 30)}</p>`; return; } }
+  const S = cl.S, d = S.day, got = new Set(d.mis || []), ic = `<img src="${coinUrl}" alt="">`;
+  const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
+  const done = S.missions.filter((m) => got.has(m.id)).reduce((a, m) => a + m.coin, 0);
+  el.innerHTML = `<div class="mk-bal">${ic}<b>${S.coin}</b><small>島コイン</small></div>` +
+    `<div class="mk-ms"><h3><span>きょうのミッション</span><small class="muted">きょう +${done}</small></h3>` +
+    S.missions.map((m) => `<div class="mk-mrow${got.has(m.id) ? ' done' : ''}"><span class="mk-mk">${m.coin >= 20 ? 'むずかしい' : 'かんたん'}</span><span class="mk-mt">${m.name}</span><span class="mk-mn">${prog(m)}/${m.n}</span><b class="mk-mc">${ic}${m.coin}</b></div>`).join('') +
+    `<p class="muted mk-note">できたら すぐもらえる（きょう あと ${d.room} 枚）</p></div>`;
+}
+
 const CSS = `
 .cp{position:absolute;inset:0;z-index:5;background:#fffaf0;border-radius:inherit;overflow:auto;padding:12px 12px 16px;font-size:14px;color:#4a3420}
 .cp h3{margin:12px 0 6px;font-size:14px;white-space:nowrap;color:#8a5a10}
