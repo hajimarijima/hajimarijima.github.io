@@ -1788,6 +1788,8 @@ export function buildVillage({ config, villagers, top = false }) { // top：ト�
   // 影はカメラの見ている所のまわりだけ（広い村でも影がぼやけない）
   // ゲームセンター（EXTRAS）：入口の前に来ると「あそぶ」が出て、押すとゲーセンの画面（js/play/arcade.js）
   let arcadeNear = null;
+  // 競技場の試合（EXTRAS。トップの島では動かさない）：決まった時間ごとに村人が集まって試合（js/play/stadiumgames.js。?stadiumtest=1 ですぐ見られる）
+  if (EXTRAS && !top && typeof document !== 'undefined') import('./stadiumgames.js').then((m) => { extras.games = m.startStadiumGames({ scene, K, STAD, stadium, houses, findPath, nearestWalkable, walkable, floorAt }); }).catch((e) => console.warn('stadiumgames', e));
   if (EXTRAS && !top && typeof document !== 'undefined') import('./arcade.js').then((m) => { const e = toW(ARC, 0, 9.0); arcadeNear = m.attachArcade({ x: e.x * K, z: e.z * K, r: 4.5 * K, parent: document.querySelector('.pvillage') || undefined }); }) /* 持ち物だけの遊ぶ（ログインした人の「村」タイル・js/play/invonly.js）は .pvillage の中に出す */.catch(() => {});
   function follow(target) { _t.set(target.x, 0, target.z); sun.target.position.copy(_t); sun.position.copy(_t).add(SUN_OFF); if (arcadeNear) arcadeNear(target); }
   follow({ x: 0, z: 0 });
