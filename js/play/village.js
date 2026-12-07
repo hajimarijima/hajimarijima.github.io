@@ -1399,7 +1399,8 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家�
   const road = (x0, x1, z0, z1, kind = 'dirt') => paths.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), kind });
   const HUT_GAP = HUT_FP.hw, PITCH = 2 * HUT_FP.hw + HUT_GAP;
   const doorPath = (h, RW) => { const fx = Math.sin(h.rot), fz = Math.cos(h.rot); const fxw = h.x + fx * HUT_FP.hf, fzw = h.z + fz * HUT_FP.hf;
-    if (Math.abs(fx) > 0.5) road(fxw, fxw + fx * (Math.abs(fxw - (h.rx ?? 0)) - (h.rw ?? RW)), h.z - 0.9, h.z + 0.9, 'door'); else road(h.x - 0.9, h.x + 0.9, fzw, fzw + fz * (Math.abs(fzw - (h.rz ?? 0)) - (h.rw ?? RW)), 'door'); }; // rw：路地の家は路地のはばの半分
+    const len = (w, c) => Math.min(Math.max(0, Math.abs(w - (c ?? 0)) - (h.rw ?? RW)), 6); // 玄関から道のふちまで（長くても 6。道の向こうへ伸ばさない）
+    if (Math.abs(fx) > 0.5) road(fxw, fxw + fx * len(fxw, h.rx), h.z - 0.9, h.z + 0.9, 'door'); else road(h.x - 0.9, h.x + 0.9, fzw, fzw + fz * len(fzw, h.rz), 'door'); }; // rw：路地の家は路地のはばの半分
   const CX = 0, CZ = 0, PH = 15, RW = 4, HS = 7, d0 = PH + 3 + HUT_FP.hw;
   // 広場の北の辺の 2 か所は「予定地」（浅い区画と札。何が建つかは書かない）
   const QW = 11, QD = 10, qx = RW + 1.5 + QW / 2, qz = CZ - PH - 1 - QD / 2;
@@ -1451,7 +1452,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家�
     for (let k = nBase(ai, side); k < 60; k++) cands.push({ t: 'm', ai, side, k, h: hutAt(ai, k, side) }); // 通りを先へ（4 本とも。施設で止まった通りはそこまで）
     for (let k = 0; k < 24; k += 2) for (let j = 0; j < 8; j++) for (const q of [1, -1]) { // 路地の家
       const [ax, az, start] = A, px = -az, pz = ax, dl = start + k * PITCH + PITCH / 2, t = T0 + j * PL, sx = dl + q * LOFF;
-      cands.push({ t: 'l', ai, side, k, j, q, tt: t, h: { x: CX + ax * sx + px * side * t, z: CZ + az * sx + pz * side * t, rot: rotOf(-q * ax, -q * az), rx: ax ? CX + dl : undefined, rz: az ? CZ + dl : undefined, rw: LW / 2 } });
+      cands.push({ t: 'l', ai, side, k, j, q, tt: t, h: { x: CX + ax * sx + px * side * t, z: CZ + az * sx + pz * side * t, rot: rotOf(-q * ax, -q * az), rx: ax ? CX + ax * dl : undefined, rz: az ? CZ + az * dl : undefined, rw: LW / 2 } });
     }
   } });
   const has = (ai, side, k) => k < nBase(ai, side) || occ.has(key('m', ai, side, k)) || isShop(ai, side, k);
@@ -1561,13 +1562,12 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   // 足す家と路地を置かない所：施設の外わく（測った大きさ）とその道。競技場はだ円（観客席・外壁）＋北のテニスコート
   const box = (c, x0, x1, z0, z1) => ({ x0: c.x + x0, x1: c.x + x1, z0: c.z + z0, z1: c.z + z1 });
   const KEEP = EXTRAS ? [
-    box(STAD, -55, 55, -56, 38), // 競技場（スタンド・外壁・照明の塔・ゲートの床・テニスコートまで。四すみの照明があるので楕円でなく四角） box(STAD, 14, 34, -54.5, -44), { ...box(STAD, -3, 3, -56, -37), road: true },
+    box(STAD, -55, 55, -56, 38), box(STAD, 14, 34, -54.5, -44), { ...box(STAD, -3, 3, -56, -37), road: true }, // 競技場（スタンド・外壁・照明の塔・ゲートの床・テニスコートまで。四すみの照明があるので楕円でなく四角）
     box(HOS, -26, 14, -6.5, 24.5), { ...box(HOS, 14, 25, 11, 13.5), road: true }, box(PHA, -9, 6.6, -22, 5.7),
     box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
   KEEP.push(...keep); // トップの島：町の予定地（教会のシルエット・集会所からの小道。js/village_top.js）にも家・道を置かない
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP);
-  if (EXTRAS) {
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP);  if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
     // 東の通りの先から、競技場の北のゲート（正面）へ土の道。37.4 は競技場の中心から外壁の外の床の先まで（makeStadium の RW1 + 1.4）
