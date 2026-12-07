@@ -65,6 +65,9 @@ export function makeVillageTop({ config, villagers, world }) {
   const V = buildVillage({ config, villagers });
   const root = V.root;
   V.scene.remove(root);
+  // 釣り場（桟橋・小舟・釣り人）は村の島の岸に合わせて作るので、トップ（岸の位置がちがう）では森の中に浮いてしまう。トップには出さない
+  const fg = V.extras && V.extras.fishing && V.extras.fishing.group;
+  if (fg) for (const o of root.children.slice()) if (o.isGroup && o.position.distanceTo(fg.position) < 1e-6 && o.rotation.y === fg.rotation.y) root.remove(o);
   // 村の場面の島（草地・浜・海）と光は使わないので捨てる
   V.scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } } });
   // まわりの飾りの岩（自然な岩）と木（実のない木）は出さない。レモンの木（実あり）は残す

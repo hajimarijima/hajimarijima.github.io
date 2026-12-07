@@ -942,8 +942,13 @@ async function playCore(request, env, nowMs = Date.now()) {
     return jsonRes({ put: n });
   }
   if (path === '/board/list' && request.method === 'GET') { // 掲示板を読むだけ（つながっていない人も。6.5)）
+    // 30 秒は Cloudflare の場所ごとのキャッシュ（Cache API）から返す：みんなが 2 分ごとに読んでも KV の読み出しが増えすぎない（書き込みは 0）
+    const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null, ck = new Request(new URL('/board/list', request.url).href);
+    if (cache) { const hit = await cache.match(ck).catch(() => null); if (hit) return hit; }
     const posts = await boardRead(kv, nowMs, await siteConfig(env, nowMs), false);
-    const r = cors(env, jsonRes({ posts })); r.headers.set('Cache-Control', 'public, max-age=30'); return r;
+    const r = cors(env, jsonRes({ posts })); r.headers.set('Cache-Control', 'public, max-age=30');
+    if (cache) await cache.put(ck, r.clone()).catch(() => {});
+    return r;
   }
   const v = await whoIs(request, env);
   if (!v) return cors(env, jsonRes({ error: 'unknown link' }, 401));

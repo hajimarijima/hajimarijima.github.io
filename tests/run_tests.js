@@ -1767,6 +1767,7 @@ t('作り直し（--keep-villagers）：住んでいる人は印のまま残り�
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-keep-'));
   const cfg = liveCfg();
   cfg.joinExclude = ['owner_acct'];
+  cfg.startAt = null; // 本物の config の始める日時（startAt）を過ぎていても、ここでは「まだ始めていない島」を見る
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
   fs.writeFileSync(path.join(dir, 'villagers.json'), JSON.stringify([
     { key: 'k0wner0000', igId: 'i0', name: 'owner_acct', userHash: 'u0', skin: 1, joined: '2026-11-01', joinedDay: 1, source: 'comment', hidden: false, display: 'owner_acct' },

@@ -273,12 +273,13 @@ export function attachSickness({ V, H, me, villagers, config, stage, camera, ren
   }, 200);
 
   const _v = new THREE.Vector3();
+  const SHOW_TEST = typeof location !== 'undefined' && /[?&]sicktest=1\b/.test(location.search || '');
   let lastDay = M.today();
   refresh();
   function tick(t, dt) {
     seen = performance.now(); lastT = t;
     if (M.today() !== lastDay) { lastDay = M.today(); M.roll(); refresh(); } // 0 時をまたいだら
-    test.hidden = false;
+    test.hidden = !SHOW_TEST; // 「体調テスト」の札は ?sicktest=1 の時だけ（本番では出さない）
     const s = sick();
     chip.hidden = !s;
     // 入口の前のボタン（かぜの時だけ。中にいる間は出さない）

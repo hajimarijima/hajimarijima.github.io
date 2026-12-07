@@ -1794,8 +1794,15 @@
     "choreGoal": 300
   },
   "village": {
-    "note": "遊ぶの「村」タブ（js/play/village.js）。on が true の時だけ出る",
-    "on": true
+    "note": "遊ぶの「村」タブ（js/play/village.js）。on が true の時だけ出る。extras が true の時は、村に競技場・病院・薬局・ゲームセンター・動物園・釣り場を出し、かぜ（js/play/sickness.js）も動く（トップの島の村も同じ）",
+    "on": true,
+    "extras": true
+  },
+  "board": {
+    "note": "町の地図の左下のチャット欄（js/boardfeed.js・受け口の /board/）。perDay は 1 人 1 日の件数、gap は続けて書く時にあける秒、dayMax は島ぜんぶで 1 日の件数（受け口の KV の書き込みは 1 件 1 回。1 日 1000 回の上限に近づかないよう少なめ）。決まりは js/board.js",
+    "perDay": 20,
+    "gap": 30,
+    "dayMax": 300
   },
   "firebase": {
     "note": "今は使わない（自分の村人は play の専用のリンク）。設定は js/firebase-config.js",
