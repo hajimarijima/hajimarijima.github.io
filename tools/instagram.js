@@ -240,7 +240,8 @@ async function collect({ cfg = {}, env = {}, userId, token, cache = null, now = 
   let voteComments = null;
   if (vote) {
     const n = count.get(String(vote));
-    voteComments = n === 0 ? [] : (await readPost(String(vote))).filter(notOwner);
+    // 読めない時（消えた投稿で 400 など）は止めずに進む。voteComments は null のまま（その回は票を数えない）
+    try { voteComments = n === 0 ? [] : (await readPost(String(vote))).filter(notOwner); } catch (e) { log('投票の投稿のコメントを読めませんでした：' + e.message.slice(0, 120)); }
     if (n != null) next.media[String(vote)] = n;
   }
   // 対決投票：その投稿のコメントを毎回ぜんぶ読む（数え直すので）。読めなかった時は入れない（締め切りは読めるまで待つ）

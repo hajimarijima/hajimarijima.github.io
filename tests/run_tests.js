@@ -3032,7 +3032,7 @@ at('投稿の URL が見つからない・空の時は Secrets の ID を使う�
 });
 // ---------- 最近の投稿をまとめて読む（collect）：にせの Graph API ----------
 // media：一覧（comments_count つき）、cm：投稿 ID → コメント。呼ばれた URL を返す
-function fakeIG(media, cm, { me = { followers_count: 42, username: 'town_owner' } } = {}) {
+function fakeIG(media, cm, { me = { followers_count: 42, username: 'town_owner' }, fail = {} } = {}) { // fail：投稿 ID → 400 で返す文（消えた投稿）
   const calls = [];
   IG._setFetch(async (url) => {
     calls.push(url);
@@ -3041,6 +3041,7 @@ function fakeIG(media, cm, { me = { followers_count: 42, username: 'town_owner' 
     if (/\/media$/.test(u.pathname)) return ok({ data: media });
     const m = /\/(\d+)\/comments$/.exec(u.pathname);
     if (m) {
+      if (fail[m[1]]) return { ok: false, status: 400, text: async () => fail[m[1]] };
       const all = cm[m[1]] || [], p = Number(u.searchParams.get('page') || 0), per = 2; // 2 件ずつのページ
       const body = { data: all.slice(p * per, p * per + per) };
       if ((p + 1) * per < all.length) body.paging = { next: url.replace(/&page=\d+|$/, '') + '&page=' + (p + 1) };
@@ -3085,6 +3086,15 @@ at('最近の投稿：どの投稿の「住みたい」も受け付ける・投�
   fakeIG(MEDIA, CM);
   const r2 = await IG.collect({ cfg: { votePostUrl: 'https://www.instagram.com/p/VOTE1/', joinPostUrl: 'https://www.instagram.com/p/OLD/' }, userId: 'U1', token: 'T', now: NOW_IG, log: () => {} });
   assert.ok(r2.data.joinComments.some((c) => c.id === 'c5'), 'joinPostUrl はいつも読む');
+  IG._setFetch(null);
+});
+at('投票の投稿が読めない（400：消えた投稿）時も collect は最後まで進む・投票は null・ほかの投稿は読む', async () => {
+  fakeIG(MEDIA, CM, { fail: { 999: '{"error":{"message":"Unsupported get request. Object with ID 999 does not exist"}}' } });
+  const logs = [];
+  const r = await IG.collect({ cfg: {}, env: { IG_VOTE_MEDIA: '999' }, userId: 'U1', token: 'T', now: NOW_IG, log: (m) => logs.push(m) });
+  assert.strictEqual(r.data.voteComments, null, '投票は読めなかったので null（票を数えない）');
+  assert.ok(r.data.joinComments.some((c) => c.id === 'c1'), 'ほかの投稿の「住みたい」は読む');
+  assert.ok(logs.some((m) => /投票の投稿のコメントを読めませんでした/.test(m)), '読めなかったことを log に出す');
   IG._setFetch(null);
 });
 at('最近の投稿：数（joinScanPosts）・日にち（joinScanDays）で切る・おかしな値は既定', async () => {
@@ -5068,22 +5078,24 @@ require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村�
 require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
-t('しまっておくページ：投票・ランキング・バッジ・遊ぶはメニューに出さず「乞うご期待！」。遊ぶもだれも開けない（遊びの JS は読みこまない）', () => {
+t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {
   const P = require('../js/pages.js'), cfg = liveCfg();
-  for (const p of ['vote.html', 'rank.html', 'badges.html', 'play.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p);
-  for (const p of ['index.html', 'history.html', 'people.html', 'me.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
-  assert.ok(!P.pageOpen(cfg, 'play.html', true) && !P.pageOpen(cfg, 'play.html', false), '本番では遊ぶはだれも開けない（ログインしていても）');
+  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p);
+  for (const p of ['index.html', 'history.html', 'people.html', 'me.html', 'play.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
+  assert.ok(P.pageOpen(cfg, 'play.html', true) && P.pageOpen(cfg, 'play.html', false), '本番でも遊ぶはだれでも開ける（ログインしていなくても）');
   assert.ok(P.pageOpen({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, 'play.html', true), 'loginOk に入れればログインした端末だけ開ける（もどす時）');
   // 遊ぶのページ：開けない間は遊びの JS（js/play/main.js）を読みこまない
   const ph = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8'), pg = fs.readFileSync(path.join(ROOT, 'js', 'playgate.js'), 'utf8');
   assert.ok(!ph.includes('src="js/play/main.js"') && ph.includes('src="js/playgate.js"'), 'play.html は入り口（playgate.js）だけ読みこむ');
   assert.ok(/if \(mode === 'full'\) \{[^}]*import\('\.\/play\/main\.js'\)/.test(pg) && /nav\('play\.html'\)/.test(pg), '開いている時だけ main.js、ふさぐ時は nav で「乞うご期待！」');
   // 遊ぶ：ログインしている端末は持ち物だけ・ログインしていない端末は「乞うご期待！」とログインの呼びかけ
-  assert.strictEqual(P.playMode(cfg, true), 'inv', 'ログインありは持ち物だけ');
-  assert.strictEqual(P.playMode(cfg, false), 'soon', 'ログインなしは乞うご期待');
+  assert.strictEqual(P.playMode(cfg, true), 'full', 'ログインありは今までどおり遊べる');
+  assert.strictEqual(P.playMode(cfg, false), 'full', 'ログインなしも遊べる');
+  // また閉じる時（hide に play.html を入れる）は、ログインありは持ち物だけ・なしは乞うご期待
+  { const off = { pages: { hide: ['play.html'] } }; assert.strictEqual(P.playMode(off, true), 'inv', '閉じた時：ログインありは持ち物だけ'); assert.strictEqual(P.playMode(off, false), 'soon', '閉じた時：ログインなしは乞うご期待'); }
   assert.strictEqual(P.playMode({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, true), 'full', 'loginOk に入れればログインした端末は今までどおり遊べる');
   assert.strictEqual(P.playMode({}, false), 'full', '設定がなければ今までどおり');
-  assert.ok(P.pageHidden(cfg, 'play.html'), '持ち物だけでもメニューには出さない（今のまま）');
+  assert.ok(!P.pageHidden(cfg, 'play.html'), '遊ぶはメニューに出す');
   for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.invOnly(cfg, p, true), '持ち物だけは遊ぶだけ ' + p);
   assert.ok(/mode === 'inv'\) import\('\.\/play\/invonly\.js'\)/.test(pg) && !/three/.test(pg.replace(/^\/\/.*$/gm, '')),'持ち物だけの時は invonly.js（遊びの main.js・three.js は読みこまない）');
   const inv = fs.readFileSync(path.join(ROOT, 'js', 'play', 'invonly.js'), 'utf8');
