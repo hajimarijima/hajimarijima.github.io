@@ -1730,13 +1730,15 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
 const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08 }, STONE_BASE = 0.125; // asphalt：病院の車寄せ
 
 // 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つ）。v は住む人（いなければ空き家）
-//   部屋の広さは、外の大きさに合わせる前の 1 部屋の広さ（js/hutrooms.js の ROOM_W・ROOM_D＝はば 6・奥行き 5）。壁の丸太などの見た目は小屋のまま
+//   小屋 1 軒に 1 人なので、1 人で暮らす家として広めに（はば 7.6・奥行き 6.4＝7×6 マス）。壁の丸太などの見た目は小屋のまま。
+//   まだ飾っていない人の部屋は、ベッドとチェストに足して、机といす・本だな・絵・じゅうたん・置きランプ・観葉植物を置く（さびしく見えないように）
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
-export const HUT_ROOM = { w: 6, d: 5 };
+export const HUT_ROOM = { w: 7.6, d: 6.4 };
+export const HUT_FURNISH = [['shelf', 2, 0, 0], ['shelf', 3, 0, 0], ['picture', 4, 0, 0], ['desk', 5, 0, 0], ['chair', 5, 1, 2], ['lamp', 1, 1, 0], ['rug', 2, 2, 0], ['lamp', 6, 2, 0], ['plant', 0, 5, 0], ['plant', 6, 5, 0]];
 export async function openVillageHouse(v, config) {
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
-  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM } });
+  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM }, extra: HUT_FURNISH });
 }
 
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）

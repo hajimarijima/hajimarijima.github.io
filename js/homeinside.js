@@ -12,17 +12,20 @@ import { cleanLayout, starterRoom, inGrid } from './decor.js';
 import { loadDecor } from './homedata.js';
 
 // 家の中に置く物：その人が並べた物（なければベッドとチェスト）
-export function roomListOf(v, look, decorAll) {
+//   extra：その人がまだ飾っていない時に、ベッドとチェストに足す家具（村の小屋：机・いす・棚・ラグ・明かりなど。入らない物は置かない）
+export function roomListOf(v, look, decorAll, extra = null) {
   const mine = v && decorAll ? decorAll[v.key] : null;
   const own = mine && mine.own ? mine.own : null;
   const list = mine && Array.isArray(mine.in) ? cleanLayout('in', mine.in.map((e) => e.slice(0, 4)), look, own) : null;
-  return list && list.length ? list : (v ? starterRoom(look, [v.key]).map((e) => e.slice(0, 4)) : []);
+  if (list && list.length) return list;
+  const base = v ? starterRoom(look, [v.key]).map((e) => e.slice(0, 4)) : [];
+  return extra && extra.length ? cleanLayout('in', [...base, ...extra], look) : base;
 }
 
-export async function openHomeInside({ v, look }) {
+export async function openHomeInside({ v, look, extra = null }) {
   const name = v ? `${v.display || v.name || '村人'}の家` : '空き家';
   const decorAll = await loadDecor().catch(() => ({}));
-  const list = roomListOf(v, look, decorAll);
+  const list = roomListOf(v, look, decorAll, extra);
   const box = document.createElement('div');
   box.className = 'vroom homein'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', name + 'の中');
   box.innerHTML = `<div class="vr-top hr-top"><b>${esc(name)}の中</b><span>ドラッグで回して見られます</span>` +
