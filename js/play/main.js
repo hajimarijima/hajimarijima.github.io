@@ -618,7 +618,7 @@ async function main() {
   if (tradeTab) tradeTab.hidden = !tradeOn;
   // 寄贈は遊ぶページには出さない（町の画面で博物館を押した画面から寄贈する。js/chestpanel.js の openMuseumPanel）
   // 野菜畑（テスト）：config.farming.garden.on の時だけ（見本では見られる）。見本は畑の係として遊べる
-  const farmOn = W.mode === 'demo' || gardenCfg(config).on;
+  const farmOn = W.mode === 'demo'; // 本番では畑タブを出さない（12/7 本人の希望でタブを外した。島の野菜畑と毎日の畑の更新はそのまま）
   const farmEl = $('farm'), vlist = await load('villagers').catch(() => []);
   const farmKey = W.mode === 'demo' ? ((gardenCfg(config).staff[0] || {}).key || v.key) : v.key;
   if (farmOn && store.farmInit) store.farmInit(((await load('world').catch(() => ({}))) || {}).garden, farmKey);
@@ -627,7 +627,7 @@ async function main() {
   const farmTab = tabs.find((b) => b.dataset.tab === 'farm');
   if (farmTab) farmTab.hidden = !farmOn;
   // 村（テスト）：動画の村の並び A を歩いて見る。play.html?village=1 か config.village.on が true の時だけ（js/play/village.js は その時だけ読む）
-  const villageOn = new URLSearchParams(location.search).get('village') === '1' || !!(config.village && config.village.on);
+  const villageOn = new URLSearchParams(location.search).get('village') === '1'; // 本番では村タブを出さない（12/7 本人の希望で外した。確かめ用の ?village=1 だけ。ゲーセン・競技場の js は残す：トップの島から入る形にする）
   if (villageOn) {
     V = (await import('./village.js')).buildVillage({ config, villagers: vlist });
     vmark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
