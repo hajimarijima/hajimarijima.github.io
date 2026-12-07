@@ -2,7 +2,7 @@
 //   立体のルーレット台：木の外枠・すり鉢の盤・外周の溝・菱形のでっぱり 8 つ・回る盤（0〜36 のポケットと仕切り）・まん中のハンドル。
 //   物理は自分で書いた簡単なもの：ボールは外周の溝を盤と逆向きに転がって減速し、すり鉢を内側へ落ちる。
 //   でっぱりに当たって跳ね、仕切りに当たりながら、最後に 1 つのポケットに収まる。
-//   賭けはメダル（メダルゲームと同じ持ちメダル）。赤／黒・偶数／奇数・1〜18／19〜36 は 2 倍、数字 1 つは 36 倍。0 は数字だけ。
+//   賭けは島コインをそのまま（12/8 本人：メダルに替えない）。受け口がある時は受け口（A.coin）、ない時はゲーセンの財布（A.coins）。赤／黒・偶数／奇数・1〜18／19〜36 は 2 倍、数字 1 つは 36 倍。0 は数字だけ。
 import * as THREE from 'three';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif';
@@ -181,24 +181,25 @@ export function rouletteGame(A) {
       const a = ((Math.atan2(B.z, B.x) - S.alpha) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2), n = ORDER[Math.floor(a / SEC) % N]; S.last = n;
       let win = S.bets.reduce((s, b) => s + betWins(b, n), 0); const cn = { red: '赤', black: '黒', green: '緑' }[colorOf(n)];
       if (S.srv) { if (S.srv.n !== n) console.warn('roulette: 台', n, '受け口', S.srv.n); win = S.srv.back; A.coin.done(S.srv); S.srv = null; }
-      else if (win) A.medalAdd(win);
+      else if (win) A.coinAdd(win);
       S.bets = [];
       A.say(win ? `${n}（${cn}）あたり！ +${win} 枚` : `${n}（${cn}）はずれ`);
       A.pop(win ? `+${win}` : `${n}`, new THREE.Vector3(B.x, 0.12, B.z), win ? '#ffe45a' : '#ffffff');
       A.ctlUi();
     }
   }
-  // 賭ける：押すたびに、選んだ枚数をその場所に足す（メダルはその時に出す。「取り消し」で全部もどる）
+  // 賭ける：押すたびに、選んだ枚数をその場所に足す（島コインはその時に出す。「取り消し」で全部もどる）
   const betKey = (b) => (b.type === 'num' ? `n${b.n}` : b.type);
   function place(type, n) {
     if (S.spinning) return false;
     const tot = S.bets.reduce((s, b) => s + b.amt, 0);
     if (A.coin) { if (A.coin.have() - tot < S.amt) { A.say('島コインが足りません'); return false; } if (tot + S.amt > A.coin.max) { A.say(`1 回 ${A.coin.max} 枚まで`); return false; } }
-    else { if (A.medals() < S.amt) { A.say('メダルが足りません（メダルゲームで替えてね）'); return false; } A.medalAdd(-S.amt); } const k = betKey({ type, n }), b = S.bets.find((x) => betKey(x) === k);
+    else if (!A.spend(S.amt)) { A.say('島コインが足りません'); return false; }
+    const k = betKey({ type, n }), b = S.bets.find((x) => betKey(x) === k);
     if (b) b.amt += S.amt; else S.bets.push(type === 'num' ? { type, n, amt: S.amt } : { type, amt: S.amt });
     A.say(''); return true;
   }
-  function undo() { if (S.spinning || !S.bets.length) return; const t = S.bets.reduce((s, b) => s + b.amt, 0); if (!A.coin) A.medalAdd(t); S.bets = []; A.say(`取り消して ${t} 枚もどしました`); }
+  function undo() { if (S.spinning || !S.bets.length) return; const t = S.bets.reduce((s, b) => s + b.amt, 0); if (!A.coin) A.coinAdd(t); S.bets = []; A.say(`取り消して ${t} 枚もどしました`); }
   // 回す：盤を回し、ボールを外周の溝へ投げ入れる（ポケットから溝まで、上を通って移る）
   function spin() {
     if (S.spinning) return;
@@ -306,9 +307,9 @@ export function rouletteGame(A) {
       if (S.numOpen && !S.spinning) openNum(el);
     },
     place, undo,
-    leave() { closeNum(); S.numOpen = false; if (!S.spinning && S.bets.length) { if (!A.coin) A.medalAdd(S.bets.reduce((s, b) => s + b.amt, 0)); S.bets = []; } },
+    leave() { closeNum(); S.numOpen = false; if (!S.spinning && S.bets.length) { if (!A.coin) A.coinAdd(S.bets.reduce((s, b) => s + b.amt, 0)); S.bets = []; } },
     key(e, down) { if (down && (e.key === ' ' || e.key === 'Enter')) { spin(); return true; } return false; },
-    hud: () => (A.coin ? `<span>島コイン ${A.coin.have()} 枚</span>` : `<span>メダル ${A.medals()} 枚</span>`),
-    start: () => A.say(A.coin || A.medals() ? '賭けるところを押して「回す」' : 'メダルはメダルゲームで替えてね'),
+    hud: () => `<span>島コイン ${A.coin ? A.coin.have() : A.coins()} 枚</span>`,
+    start: () => A.say('賭けるところを押して「回す」'),
   };
 }

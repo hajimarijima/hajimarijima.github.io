@@ -680,7 +680,7 @@ function medalGame(A) {
   const chase = []; // 流れるライト（{ m, i, n }）
   rb(G, -1.05, 1.05, FY + PH + 0.004, 2.45, -1.5, -0.95, BODY, 0.04); // うしろの柱（下は押し台がもぐる口）
   rb(G, -0.95, 0.95, 2.0, 2.4, -0.95, -0.9, mat(0xc0186a, { r: 0.6 }), 0.02);
-  label(G, 'メダルゲーム', 1.6, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
+  label(G, 'コイン落とし', 1.6, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
   bulbs(G, 15, -0.98, 0.98, 2.45 + 0.034, -1.05, [0xffe45a, 0xff8ad0, 0x7ae8ff]);
   // 抽選の画面（スロット）：壁の穴の奥にはめこみ（厚みのある金のふち・ガラスの光り・まわりに流れるライト）。ルーレットの時は壁の上の細い字幕
   const SLOT = true, OP = { x: 0.62, y0: 1.22, y1: 1.69 }; // 上の投入口の箱にかからない高さ
@@ -1038,7 +1038,7 @@ function medalGame(A) {
   function towerStep(dt) {
     if (!T.st) { if (T.q) { const n = T.q, g = T.qGold; T.q = 0; T.qGold = false; tower(n, g); } return; }
     T.t += dt;
-    if (T.st === 'wait') { if (Math.abs(P.z - PZ1) < 1e-4 && S.lid >= 1) { T.st = 'grow'; T.t = 0; T.s = 1; A.say(T.gold ? 'メダルのタワーが高く伸びる！' : 'メダルのタワー！'); } }
+    if (T.st === 'wait') { if (Math.abs(P.z - PZ1) < 1e-4 && S.lid >= 1) { T.st = 'grow'; T.t = 0; T.s = 1; A.say(T.gold ? 'コインのタワーが高く伸びる！' : 'コインのタワー！'); } }
     if (T.st === 'grow') {
       T.s += T.rate * dt;
       while (T.s >= 1) { if (T.need > 0 && tSpawn()) T.s -= 1; else { T.s = 1; tPlace(); for (const row of T.list) for (const m of row) { m.st = 'on'; m.tw = m.ft = true; m.vx = m.vy = m.vz = 0; } T.list = []; T.st = 'stand'; T.t = 0; T.cx = twX(); T.cz = twZ(); break; } }
@@ -1169,8 +1169,8 @@ function medalGame(A) {
   }
   function award(b) {
     const B = BALLS[b.col]; tower(B.n, b.col === 'gold'); S.lastBall = b.col;
-    if (b.col === 'gold') { S.fever = 5; A.say(`金のボール！ ${B.n} 段のメダルのタワー！`); }
-    else { S.fever = Math.max(S.fever, 1.5); A.say(`${B.name}のボール！ ${B.n} 段のメダルのタワー`); }
+    if (b.col === 'gold') { S.fever = 5; A.say(`金のボール！ ${B.n} 段のコインのタワー！`); }
+    else { S.fever = Math.max(S.fever, 1.5); A.say(`${B.name}のボール！ ${B.n} 段のコインのタワー`); }
     A.pop(b.col === 'gold' ? `金 +${B.n * 8}` : `${B.name} +${B.n * 8}`, new THREE.Vector3(b.x, 0.7, 0.8), b.col === 'gold' ? '#ffd23a' : '#' + B.c.toString(16).padStart(6, '0'));
   }
   const _r = new THREE.Vector3(), _bq = new THREE.Quaternion();
@@ -1185,13 +1185,14 @@ function medalGame(A) {
   }
   function insert() {
     if (S.cool > 0) return;
-    if (A.medals() < 1) { A.say('メダルがありません（コインで替えてね）'); return; }
+    if (A.medals() < 1) { A.say(`のこりがありません（島コイン ${EXCHANGE.coins} で ${EXCHANGE.medals} 回）`); return; }
     A.medalAdd(-1); S.cool = 0.25; sfxUnlock(); sfxPreload(ARC_SFX); sfx('arc-insert', { vol: 0.7, rate: 0.95 + Math.random() * 0.1 });
     if (--S.nextBall <= 0) { S.nextBall = 6 + Math.floor(Math.random() * 7); if (balls.length < 4) ballOut(); } // ときどきボール（赤・青・緑・まれに金）
     const m = add(S.slotX, 1.76, -0.8, 'drop'); if (m) m.vy = 0;
     A.say('');
   }
-  function exchange() { if (!A.spend(EXCHANGE.coins)) { A.say('コインが足りません'); return; } A.medalAdd(EXCHANGE.medals); A.say(`メダル ${EXCHANGE.medals} 枚に替えました`); }
+  // 島コインで あそぶ回数を足す（メダルに替える言い方はしない。12/8 本人）。受け口がある時は受け口が数える
+  async function exchange() { if (S.buying) return; S.buying = true; const ok = await A.payPlays(EXCHANGE.coins).catch(() => false); S.buying = false; if (!ok) { A.say('島コインが足りません'); return; } A.medalAdd(EXCHANGE.medals); A.say(`${EXCHANGE.medals} 回 あそべます`); }
   // ---------- 入賞口の抽選（スロット風・横のルーレット） ----------
   //   入賞口にメダルが入ると抽選。ジャックポット（メダル 60 枚が降る＋紙ふぶき）・小当たり（10 枚）・はずれ。抽選中に入った分は保留（4 つまで）
   //   スロット：壁の画面のリール（リーチ → 当たりの順に盛り上がる）。横のルーレット：JP・+10・はずれの帯が横に流れ、減って、まん中の線で止まる（JP の近くはじらす）
@@ -1224,8 +1225,8 @@ function medalGame(A) {
   }
   function lotEnd() {
     L.st = 'show'; L.t = 0; L.dirty = true;
-    if (L.res === 'jp') { A.say('ジャックポット！ メダル 60 枚'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); sfx('arc-jp-hit', { vol: 1 }); L.fanT = 0.45; } // きらっと当たって、そのままファンファーレへ
-    else if (L.res === 'small') { A.say('小当たり！ メダル 10 枚'); S.rain += 10; A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); sfx('arc-small', { vol: 0.85 }); }
+    if (L.res === 'jp') { A.say('ジャックポット！ コインが 60 枚ふる'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); sfx('arc-jp-hit', { vol: 1 }); L.fanT = 0.45; } // きらっと当たって、そのままファンファーレへ
+    else if (L.res === 'small') { A.say('小当たり！ コインが 10 枚ふる'); S.rain += 10; A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); sfx('arc-small', { vol: 0.85 }); }
     else { A.say('はずれ… また入れてね'); sfx('arc-miss', { vol: 0.55 }); }
   }
   // 紙ふぶき（ジャックポットの時）
@@ -1390,7 +1391,7 @@ function medalGame(A) {
       const arr = (deg) => `<svg viewBox="0 0 20 20" width="20" height="20" style="transform:rotate(${deg}deg)"><path d="M6 3 L16 10 L6 17 Z" fill="#e0287f"/></svg>`;
       el.innerHTML = `<button type="button" class="pad" data-d="-1" aria-label="左">${arr(180)}</button><button type="button" class="pad" data-d="1" aria-label="右">${arr(0)}</button>` +
         '<button type="button" class="big" data-a="in">入れる</button>' +
-        `<button type="button" class="big sub" data-a="ex"><img src="${COIN_URL}" alt="">${EXCHANGE.coins} 枚→メダル ${EXCHANGE.medals} 枚</button>`;
+        `<button type="button" class="big sub" data-a="ex"><img src="${COIN_URL}" alt="">${EXCHANGE.coins} で ${EXCHANGE.medals} 回</button>`;
       el.querySelectorAll('.pad').forEach((b) => {
         const d = +b.dataset.d;
         b.addEventListener('pointerdown', (e) => { e.preventDefault(); S.input = d; b.classList.add('on'); });
@@ -1403,8 +1404,8 @@ function medalGame(A) {
       if (down && (e.key === ' ' || e.key === 'Enter')) { insert(); return true; }
       return false;
     },
-    hud: () => `<span>メダル ${A.medals()} 枚</span>`,
-    start: () => A.say(A.medals() ? '動かして「入れる」' : `コイン ${EXCHANGE.coins} 枚でメダル ${EXCHANGE.medals} 枚`),
+    hud: () => `<span>のこり ${A.medals()} 回</span>`,
+    start: () => A.say(A.medals() ? '動かして「入れる」' : `島コイン ${EXCHANGE.coins} で ${EXCHANGE.medals} 回あそべる`),
   };
 }
 
@@ -1489,7 +1490,7 @@ function thumb(P) {
   } catch (e) { return COIN_URL; }
 }
 
-const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame], ['roulette', 'ルーレット', rouletteGame]];
+const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'コイン落とし', medalGame], ['roulette', 'ルーレット', rouletteGame]];
 const RANK_NAME = { mole: 'もぐらたたき' };
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
@@ -1510,14 +1511,16 @@ export function openArcade(first = 'crane', opts = {}) {
   if (opts.coin) { // 島コイン（テスト。js/play/coinpanel.js。数えるのは受け口）：ミッション・お仕事・使い道の欄を遊ぶ欄の上に重ねて開く
     const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'icoin'; b.textContent = '島コイン'; $('.arc-sub').prepend(b);
     import('./coinpanel.js').then((m) => {
-      const cl = (opts.coin.shared && opts.coin.shared(m)) || m.coinClient(opts.coin.config, opts.coin.W); // shared：遊ぶページのミッション・ガチャと同じ数 let hold = 0; // hold：ルーレットの払い戻し（ボールが止まるまで数に出さない）
+      const cl = (opts.coin.shared && opts.coin.shared(m)) || m.coinClient(opts.coin.config, opts.coin.W); // shared：遊ぶページのミッション・ガチャと同じ数
+      let rhold = 0; // ルーレットの払い戻し（ボールが止まるまで数に出さない。下の hold＝止める とは別）
       icoin = api.coin = { // ルーレットは島コインで賭ける（止まる数は受け口が決める。js/play/roulette.js）
-        have: () => Math.max(0, ((cl.S && cl.S.coin) || 0) - hold), get max() { return (cl.S && cl.S.roulette.max) || 100; },
-        async spin(bets) { const r = await cl.call({ t: 'roulette', bets }); hold = r.spin.back; coinUi(); return r.spin; },
-        done() { hold = 0; coinUi(); },
+        have: () => Math.max(0, ((cl.S && cl.S.coin) || 0) - rhold), get max() { return (cl.S && cl.S.roulette.max) || 100; },
+        async spin(bets) { const r = await cl.call({ t: 'roulette', bets }); rhold = r.spin.back; coinUi(); return r.spin; },
+        done() { rhold = 0; coinUi(); },
+        async plays() { await cl.call({ t: 'medal' }); coinUi(); return true; }, // コイン落としの回数（受け口の price.medal）
       };
       cl.subs.push(() => coinUi()); cl.call().catch(() => {});
-      b.onclick = () => { A.coinPanel = m.openCoinPanel(view, { ...opts.coin, client: cl, coinUrl: COIN_URL, onMedals: (n) => medals.set(medals.get() + n) }); };
+      b.onclick = () => { A.coinPanel = m.openCoinPanel(view, { ...opts.coin, client: cl, coinUrl: COIN_URL }); };
     });
   }
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1530,8 +1533,11 @@ export function openArcade(first = 'crane', opts = {}) {
   const api = {
     luck: null,
     spend(k = 1) { const ok = wallet.spend(k); coinUi(); return ok; },
-    medals: () => medals.get(),
+    medals: () => medals.get(), // コイン落としの のこり回数（localStorage の名前は前のまま）
     medalAdd(k) { medals.set(medals.get() + k); },
+    coins: () => (icoin ? icoin.have() : wallet.get()),
+    coinAdd(k) { wallet.add(k); coinUi(); },
+    async payPlays(n) { if (icoin) return icoin.plays(); const ok = wallet.spend(n); coinUi(); return ok; },
     say(t) { msgEl.textContent = t || ''; },
     msgHas: (w) => msgEl.textContent.includes(w),
     ctlUi() { if (game) game.ctl(ctlEl); },
@@ -1568,7 +1574,7 @@ export function openArcade(first = 'crane', opts = {}) {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
     showPop('<h3>ランキング（この端末）</h3>' + ['mole'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
       `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>` +
-      `<p class="muted" style="margin:10px 0 4px">メダル</p><div class="row"><span>持っているメダル ${medals.get()} 枚</span></div>`);
+      `<p class="muted" style="margin:10px 0 4px">コイン落とし</p><div class="row"><span>のこり ${medals.get()} 回</span></div>`);
   }
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;

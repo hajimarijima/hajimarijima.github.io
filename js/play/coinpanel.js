@@ -136,9 +136,9 @@ const CSS = `
 .cp-msg{margin-top:4px;text-align:center;font-weight:800;color:#c0186a;white-space:nowrap;min-height:20px}
 `;
 
-// host の中に重ねて開く。opts: { config, W（W.mode === 'demo' なら見本）, coinUrl（コインの絵）, onMedals(n)（メダルを足す） }
+// host の中に重ねて開く。opts: { config, W（W.mode === 'demo' なら見本）, coinUrl（コインの絵） }。メダルへの交換はない（12/8 本人：ゲーセンは島コインのまま遊ぶ）
 export function openCoinPanel(host, opts = {}) {
-  const { config, W, coinUrl, onMedals } = opts;
+  const { config, W, coinUrl } = opts;
   if (!document.getElementById('cp-css')) { const s = document.createElement('style'); s.id = 'cp-css'; s.textContent = CSS; document.head.append(s); }
   const el = document.createElement('div'); el.className = 'cp'; host.append(el);
   const cl = opts.client || coinClient(config, W), call = (body) => cl.call(body);
@@ -162,7 +162,6 @@ export function openCoinPanel(host, opts = {}) {
       Object.entries(S.jobs).map(([k, j]) => `<div class="cp-row"><span class="n">${j.name}</span><span class="s">時給 ${j.hour}・売れて +${j.sale}</span><button type="button" data-job="${k}" class="${wk && wk.job !== k ? 'off' : ''}">${wk && wk.job === k ? 'おわる' : '働く'}</button></div>`).join('') +
       '<h3>つかう</h3>' +
       `<div class="cp-row"><span class="n">ルーレット</span><span class="s">1 回 ${S.roulette.max} 枚まで・台で賭ける</span></div>` +
-      `<div class="cp-row"><span class="n">メダル ${S.price.medal[1]} 枚</span><span class="c">${S.price.medal[0]}</span><button type="button" data-buy="medal">替える</button></div>` +
       `<div class="cp-row"><span class="n">お薬</span><span class="c">${S.price.medicine}</span><button type="button" data-buy="medicine">買う</button></div>` +
       `<div class="cp-row"><span class="n">ガチャ</span><span class="s">遊ぶの「ガチャ」から引く</span></div>`; // ガチャは「ガチャ」タイル（gacha_coin.html）だけ
     el.querySelector('.cp-x').onclick = () => el.remove();
@@ -178,8 +177,7 @@ export function openCoinPanel(host, opts = {}) {
   };
   const buy = (what) => {
     got = null;
-    if (what === 'medal') run({ t: 'medal' }, (r) => { if (onMedals) onMedals(r.medals); msg = `メダル ${r.medals} 枚に替えました`; });
-    else if (what === 'medicine') run({ t: 'medicine' }, () => { msg = 'お薬を買いました'; });
+    if (what === 'medicine') run({ t: 'medicine' }, () => { msg = 'お薬を買いました'; });
     else run({ t: 'gacha', kind: what }, (r) => { msg = `${RANK[r.gacha.rank]}が出た！`; got = r.gacha; });
   };
   draw(); run(undefined);
