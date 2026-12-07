@@ -1184,13 +1184,15 @@ function thumb(P) {
 const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダル', medalGame], ['roulette', 'ルーレット', rouletteGame]];
 const RANK_NAME = { mole: 'もぐらたたき' };
 
+// 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
+const TEST_ADD = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' || /[?&]test=1\b/.test(location.search || ''));
 export function openArcade(first = 'crane') {
   addCss();
   const el = document.createElement('div'); el.className = 'arc';
   el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="島コイン（テスト）"><img src="${COIN_URL}" alt="島コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div></div><div class="arc-ctl"></div>' +
-    '<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button><button type="button" data-s="add">テスト +100 枚</button></div>';
+    `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${TEST_ADD ? '<button type="button" data-s="add">テスト +100 枚</button>' : ''}</div>`;
   document.body.append(el);
   const $ = (s) => el.querySelector(s), view = $('.arc-view'), hudEl = $('.arc-hud'), msgEl = $('.arc-msg'), ctlEl = $('.arc-ctl');
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1242,7 +1244,7 @@ export function openArcade(first = 'crane') {
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
   el.querySelector('[data-s="rank"]').onclick = showRank;
-  el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
+  if (TEST_ADD) el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
   // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', (e) => {
