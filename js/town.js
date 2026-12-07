@@ -43,6 +43,8 @@ import { makeTerrain, BLOCK, CHUNK } from './terrain_gen.js';
 import { foeIsland, foeArea, foeObstacles, makeFoeFits, spawnFoes, foeGoal, foesTouch, foeKinds, MOB_KINDS } from './foemove.js'; // 3 つ目の島の夜の魔物
 import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfoes.js';
 import { makeTerrainView } from './terrain.js';
+import { arcadeHit, goArcade, arcadeBack, townSay } from './arcadedoor.js'; // ゲームセンターを押すと遊ぶのゲーセンタブへ・もどったら入口の前に
+import { whoami } from './mine.js';
 import { openFacility, facilityHit } from './facilitycard.js'; // 施設を押すとカード（病院・薬局・競技場・動物園・野菜畑・直売所・釣り場）
 import { makeFishSpot } from './fishspot.js'; // トップの島の釣り場（見た目だけ）
 import { villageTopOn, makeVillageTop, clearForVillage, hideDecoInVillage } from './village_top.js'; // 遊ぶの「村」と同じ家並み（js/play/village.js の並び A）
@@ -2836,6 +2838,8 @@ async function main() {
       const facs = [...((VT && VT.facilities) || []), ...(window.TOWN.facilities || [])];
       const fh = facs.length ? facilityHit(ray.ray, facs) : null;
       { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent;
+        const ad = VT && VT.arcade ? arcadeHit(ray.ray, VT.arcade) : null; // ゲームセンター：カードを出さずに遊ぶのゲーセンタブへ（js/arcadedoor.js）
+        if (ad != null && (!fh || ad < fh.d) && (!o || ad < h.distance)) { closeCard(); closeChestPop(); goArcade(townSay); return; }
         if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || fh.d < vh0.d) { closeCard(); closeChestPop(); openFacility(fh.f.kind, { config, model: fh.f.model }); return; } }
         if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
@@ -3248,6 +3252,13 @@ async function main() {
   }
   // ?v=<村人>（DM の返事のリンク）：その人本人（今いる所。歩いていればついて行く）へ寄って、村人カード（プロフィール）を開く
   { const p = QS.get('v') && people.find((q) => q.v.key === QS.get('v')); if (p) { flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 30); openCard(p.v); } }
+  // ゲーセン（遊ぶのゲーセンタブ）からもどった：自分の村人をゲームセンターの入口の前に出して、カメラを寄せる
+  window.TOWN.arcade = VT && VT.arcade; // 確かめ用
+  if (VT && VT.arcade && arcadeBack()) whoami().then((W) => {
+    const p = W && W.villager && people.find((q) => q.v.key === W.villager.key), d = VT.arcade.door;
+    if (p) { p.ch.position.set(d.x, 0, d.z); p.ch.rotation.y = VT.arcade.face; if (p.pos) { p.pos.x = d.x; p.pos.z = d.z; } flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 13); }
+    else flyTo(() => ({ x: d.x, z: d.z }), 26);
+  }).catch(() => {});
 }
 
 // 拠点の場所の投票中の帯（地図の上）。票はコメントを数えた数（15 分ごとの受付で数え直す）

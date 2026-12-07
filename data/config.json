@@ -1,5 +1,6 @@
 {
   "market": { "on": false, "note": "トレード（掲示板・指名）。まだテスト中なので on は false（遊ぶのタブ・受け口の /play/trade・毎日の更新の入れかえを止める。見本では見られる）。始める時に true" },
+  "arcade": { "on": true, "note": "遊ぶのゲーセンタブ（js/play/arcade.js）とトップの島のゲームセンターの入口。on が true の時だけタブが出る。コインは島コインができるまで端末のテストのコイン" },
   "title": "はじまり島",
   "pages": { "hide": ["vote.html", "rank.html", "badges.html"], "loginOk": [] },
   "pagesNote": "しまっておくページ（js/pages.js）。hide に入れたページは上のメニュー・スマホのメニュー・ほかの画面からのリンクに出さず、URL を開くと「乞うご期待！」と町へもどるボタンだけ出す（コードとデータはそのまま）。loginOk に入れたページは、ログインしている端末（js/session.js）だけ URL で今までどおり開ける（メニューには出さない。今は空＝遊ぶもだれも開けない）。釣り（fish.html）はランキング、探索（cave.html）は遊ぶと同じ扱い。もどす時は hide から消す",
