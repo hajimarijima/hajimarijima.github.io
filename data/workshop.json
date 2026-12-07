@@ -1,7 +1,54 @@
 {
- "results": {},
- "seen": [],
- "day": 0,
- "date": null,
- "at": null
+ "results": {
+  "Tvh5tYv2Vica": {
+   "ok": true,
+   "text": "流木",
+   "day": 1,
+   "who": "b1fac4af27",
+   "t": "gain",
+   "at": "2026-12-07T07:40:53.131Z"
+  },
+  "U7dRWXHnoFdU": {
+   "ok": true,
+   "text": "サバ",
+   "day": 1,
+   "who": "b1fac4af27",
+   "t": "gain",
+   "at": "2026-12-07T07:40:53.131Z"
+  },
+  "EnvvyFUZBLCy": {
+   "ok": true,
+   "text": "原木 6 個",
+   "day": 1,
+   "who": "b1fac4af27",
+   "t": "gain",
+   "at": "2026-12-07T07:40:53.131Z"
+  },
+  "MLAodGH7UrVg": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 1,
+   "who": "b1fac4af27",
+   "t": "gain",
+   "at": "2026-12-07T07:40:53.131Z"
+  },
+  "tENFLLF5v5zb": {
+   "ok": true,
+   "text": "種 4 個・ストーン",
+   "day": 1,
+   "who": "b1fac4af27",
+   "t": "open",
+   "at": "2026-12-07T07:40:53.131Z"
+  }
+ },
+ "seen": [
+  "Tvh5tYv2Vica",
+  "U7dRWXHnoFdU",
+  "EnvvyFUZBLCy",
+  "MLAodGH7UrVg",
+  "tENFLLF5v5zb"
+ ],
+ "day": 1,
+ "date": "2026-12-07",
+ "at": "2026-12-07T07:40:53.131Z"
 }

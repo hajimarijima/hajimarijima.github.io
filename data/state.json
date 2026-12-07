@@ -1,31 +1,80 @@
 {
  "title": "はじまり島",
  "seed": "machi-12",
- "startDate": "2026-12-05",
- "day": 0,
- "date": "2026-12-04",
+ "startDate": "2026-12-07",
+ "day": 1,
+ "date": "2026-12-07",
  "demo": false,
  "resources": {
-  "wood": 0,
-  "stone": 0,
-  "food": 10
+  "wood": 45,
+  "stone": 63,
+  "food": 66
  },
  "totals": {
-  "wood": 0,
-  "stone": 0,
-  "food": 0
+  "wood": 45,
+  "stone": 63,
+  "food": 56.46
  },
  "followers": 0,
- "followerLog": [],
+ "followerLog": [
+  {
+   "day": 1,
+   "followers": 0
+  }
+ ],
  "reached": [],
  "vote": null,
  "votes": [],
  "decisions": [],
  "plan": null,
- "pool": null,
+ "pool": [
+  "hut",
+  "storehouse",
+  "workbench",
+  "farm",
+  "house",
+  "pen",
+  "well",
+  "canal",
+  "fence",
+  "workshop",
+  "watch",
+  "garden",
+  "shop",
+  "plaza",
+  "lamps",
+  "house",
+  "wall",
+  "inn"
+ ],
  "toolGoal": null,
  "store": {
-  "berry": 30
+  "berry": 94,
+  "apple": 7,
+  "flower_r": 4,
+  "seeds": 18,
+  "wool": 12,
+  "fish_bluegill": 5,
+  "fish_koi": 1,
+  "fish_funa": 6,
+  "fish_dojou": 5,
+  "fish_masu": 3,
+  "flower_y": 6,
+  "old_boot": 2,
+  "fish_namazu": 1,
+  "fish_aji": 9,
+  "fish_saba": 5,
+  "driftwood": 4,
+  "fish_mebaru": 7,
+  "fish_tai": 1,
+  "fish_kasago": 2,
+  "cobble": 63,
+  "log": 43,
+  "stump": 4,
+  "sapling": 1,
+  "fish_ugui": 3,
+  "coal": 1,
+  "old_coin": 1
  },
  "bonus": {
   "wood": 0,
@@ -33,7 +82,7 @@
   "food": 0
  },
  "weather": "晴れ",
- "updated": null,
+ "updated": "2026-12-07T07:40:53.273Z",
  "base": {
   "kind": "base",
   "key": "A",
@@ -42,5 +91,329 @@
   "z": 31,
   "day": 0,
   "fixed": true
+ },
+ "startedAt": "2026-12-07T07:40:53.131Z",
+ "firsts": {
+  "nightfish": 1,
+  "fish": 1,
+  "shark": 1,
+  "apple_tree": 1,
+  "hunt_fail": 1,
+  "treasure": 1,
+  "night_foes": 1
+ },
+ "res": {
+  "wood": 45,
+  "stone": 63,
+  "food": 66.65999999999998
+ },
+ "fishing": {
+  "top": {
+   "fish_mebaru": [
+    [
+     34,
+     "b06beb3e97",
+     1
+    ],
+    [
+     29,
+     "2509e73e56",
+     1
+    ],
+    [
+     23,
+     "7687dd729a",
+     1
+    ],
+    [
+     19,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     15,
+     "2509e73e56",
+     1
+    ],
+    [
+     15,
+     "7687dd729a",
+     1
+    ],
+    [
+     14,
+     "2509e73e56",
+     1
+    ]
+   ],
+   "fish_funa": [
+    [
+     29,
+     "6dfaa037be",
+     1
+    ],
+    [
+     22,
+     "094298950e",
+     1
+    ],
+    [
+     22,
+     "dd16776782",
+     1
+    ],
+    [
+     16,
+     "8ec426118a",
+     1
+    ],
+    [
+     14,
+     "6dfaa037be",
+     1
+    ],
+    [
+     12,
+     "094298950e",
+     1
+    ]
+   ],
+   "fish_bluegill": [
+    [
+     15,
+     "094298950e",
+     1
+    ],
+    [
+     13,
+     "6dfaa037be",
+     1
+    ],
+    [
+     11,
+     "dd16776782",
+     1
+    ],
+    [
+     11,
+     "dd16776782",
+     1
+    ],
+    [
+     10,
+     "094298950e",
+     1
+    ]
+   ],
+   "fish_kasago": [
+    [
+     23,
+     "2509e73e56",
+     1
+    ],
+    [
+     21,
+     "18bc63b5a8",
+     1
+    ]
+   ],
+   "fish_aji": [
+    [
+     32,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     31,
+     "7687dd729a",
+     1
+    ],
+    [
+     23,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     21,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     20,
+     "7687dd729a",
+     1
+    ],
+    [
+     20,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     14,
+     "b06beb3e97",
+     1
+    ],
+    [
+     13,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     13,
+     "2509e73e56",
+     1
+    ]
+   ],
+   "fish_koi": [
+    [
+     20,
+     "dd16776782",
+     1
+    ]
+   ],
+   "fish_dojou": [
+    [
+     16,
+     "6dfaa037be",
+     1
+    ],
+    [
+     16,
+     "8ec426118a",
+     1
+    ],
+    [
+     10,
+     "dd16776782",
+     1
+    ],
+    [
+     9,
+     "dd16776782",
+     1
+    ],
+    [
+     9,
+     "094298950e",
+     1
+    ]
+   ],
+   "fish_tai": [
+    [
+     28,
+     "18bc63b5a8",
+     1
+    ]
+   ],
+   "fish_saba": [
+    [
+     24,
+     "7687dd729a",
+     1
+    ],
+    [
+     21,
+     "7687dd729a",
+     1
+    ],
+    [
+     21,
+     "18bc63b5a8",
+     1
+    ],
+    [
+     20,
+     "b06beb3e97",
+     1
+    ],
+    [
+     20,
+     "b06beb3e97",
+     1
+    ]
+   ],
+   "fish_ugui": [
+    [
+     27,
+     "8ec426118a",
+     1
+    ],
+    [
+     19,
+     "094298950e",
+     1
+    ],
+    [
+     14,
+     "094298950e",
+     1
+    ]
+   ],
+   "fish_masu": [
+    [
+     24,
+     "dd16776782",
+     1
+    ],
+    [
+     19,
+     "dd16776782",
+     1
+    ],
+    [
+     17,
+     "dd16776782",
+     1
+    ]
+   ],
+   "fish_namazu": [
+    [
+     36,
+     "6dfaa037be",
+     1
+    ]
+   ]
+  },
+  "catches": 48
+ },
+ "huntFails": 1,
+ "nextTool": {
+  "item": "stone_pickaxe",
+  "ok": false,
+  "text": "作業台がいる"
+ },
+ "expansion": {},
+ "cave": {
+  "open": 0,
+  "need": 200,
+  "have": 35
+ },
+ "museum": {
+  "open": 0,
+  "need": 150,
+  "have": 35
+ },
+ "night": null,
+ "today": {
+  "weather": "晴れ",
+  "jobs": {
+   "wood": 8,
+   "stone": 9,
+   "food": 16
+  },
+  "gained": {
+   "wood": 45,
+   "stone": 63,
+   "food": 56.4
+  },
+  "built": [],
+  "trips": 6,
+  "crafted": [],
+  "leveled": [
+   "square"
+  ],
+  "birthdays": [],
+  "events": [],
+  "talks": 6
  }
 }
