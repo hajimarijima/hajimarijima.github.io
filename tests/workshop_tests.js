@@ -418,7 +418,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       assert.deepStrictEqual([WS.rlWins({ type: 'num', n: 0, amt: 2 }, 0), WS.rlWins({ type: 'red', amt: 2 }, 0), WS.rlWins({ type: 'high', amt: 3 }, 19), WS.rlWins({ type: 'even', amt: 3 }, 7)], [72, 0, 6, 0], '台と同じ払い戻し');
       // お薬・ガチャ（段は受け口が引く）・メダル
       r = await call('/play/coin', tk, { t: 'medicine' }); assert.strictEqual(r.j.coin, 80);
-      assert.strictEqual((await call('/play/coin', tk, { t: 'gacha', kind: 'look' })).status, 400, '100 枚ないとガチャは引けない');
+      assert.strictEqual((await call('/play/coin', tk, { t: 'gacha', kind: 'look' })).status, 400, '300 枚ないとガチャは引けない（1 回 300）');
       // 毎日の更新：pd の gains の coin を L.coin に当てる（simulate と同じ答え）
       const P = JSON.parse(store.get(dk)).gains;
       const sim = WS.simulate(C, life.bob, [], P);

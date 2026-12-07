@@ -59,6 +59,7 @@
   .wallet { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 10px; white-space: nowrap; }
   .coin { width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; image-rendering: pixelated; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); flex: none; }
   .wallet b { font-size: 22px; }
+  .price .coin, .btns .coin { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 2px 0 1px; vertical-align: -.22em; } /* 値段は島コインの絵＋数（12/8 本人：1 回 300） */
   .machine { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
   .scene { position: relative; height: 300px; overflow: hidden; }
   .panel { background: var(--card); padding: 12px 14px 14px; }
@@ -225,10 +226,10 @@
         <div class="scene" id="mainScene"></div>
         <button class="skip" id="skip" style="display:none">とばす</button>
         <div class="panel">
-          <p class="price">島コインで引ける（1 回 300・10 連 3,000）</p>
+          <p class="price">着せ替えもインテリアも 1 回 <span class="coin"></span>300</p>
           <div class="btns">
-            <button class="one" id="b-one">1 回 300</button>
-            <button class="ten" id="b-ten">10 連 3,000</button>
+            <button class="one" id="b-one">1 回 <span class="coin"></span>300</button>
+            <button class="ten" id="b-ten">10 回 <span class="coin"></span>3,000</button>
           </div>
         </div>
       </div>
@@ -1417,9 +1418,9 @@ $('b-ten').onclick = () => { if (S.coins < PRICE10) return; SFX.prime(); S.coins
 //   段と中身は受け口が決める（data/gacha.json と同じ id：着せ替え L001…・スキン S0…・インテリア F:fid）。ここは演出と持ち物の写しだけ
 const COIN = new URLSearchParams(location.search).get('coin') === '1' && (() => { try { return parent.PLAY && parent.PLAY.coin; } catch (e) { return null; } })();
 if (COIN) {
-  const price = () => (COIN.S && COIN.S.price ? (GK === 'room' ? COIN.S.price.gachaRoom : COIN.S.price.gachaLook) : 100);
-  const yen = (n) => n.toLocaleString('ja-JP');
-  const label = () => { const p = price(); document.querySelector('.panel .price').textContent = `島コインで引ける（1 回 ${yen(p)}・10 連 ${yen(p * 10)}）`; $('b-one').textContent = `1 回 ${yen(p)}`; $('b-ten').textContent = `10 連 ${yen(p * 10)}`; };
+  const price = () => (COIN.S && COIN.S.price ? (GK === 'room' ? COIN.S.price.gachaRoom : COIN.S.price.gachaLook) : PRICE1);
+  const yen = (n) => n.toLocaleString('ja-JP'), CI = '<span class="coin"></span>';
+  const label = () => { const p = price(); document.querySelector('.panel .price').innerHTML = `${GK === 'room' ? 'インテリア' : '着せ替え'}は 1 回 ${CI}${yen(p)}`; $('b-one').innerHTML = `1 回 ${CI}${yen(p)}`; $('b-ten').innerHTML = `10 回 ${CI}${yen(p * 10)}`; };
   const sync = () => { if (COIN.S) S.coins = COIN.S.coin; label(); if (!pending || !$('over').classList.contains('on')) { $('coins').textContent = yen(S.coins); $('b-one').disabled = S.coins < price(); $('b-ten').disabled = S.coins < price() * 10; } };
   const find = (g) => (g.kind === 'room' ? FITEMS : String(g.id).startsWith('S') ? SKITEMS : ITEMS).find((p) => p.id === g.id);
   const draw = async (n) => {

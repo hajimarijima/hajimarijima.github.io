@@ -1535,7 +1535,7 @@ export const COIN_DEF = {
     library: { name: '図書館', hour: 15, sale: 0, sales: [0, 0] },
     school: { name: '学校', hour: 15, sale: 0, sales: [0, 0] },
   },
-  price: { medal: [100, 10], medicine: 10, gachaLook: 100, gachaRoom: 100 },
+  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300 },
   roulette: { min: 1, max: 100, perDay: 50 }, // 1 回に賭ける合計の枚数の幅・1 日に回せる数
   gacha: { rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, roomRate: { N: 66, R: 28, SR: 5, SSR: 1 }, skinRate: 0.18, dupBack: 20 }, // 段の確率は gacha_test.html と同じ（着せ替え・インテリア）。持っている物が出たら dupBack 枚もどす
 };
