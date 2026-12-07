@@ -35,8 +35,20 @@ function setup() {
   }
   // 名札（建物と同じ形）
   const tag = (text, lx, lz, y) => { const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = text; const o = new CSS2DObject(el); const w = GA.toWorld(lx, lz); o.position.set(w.x, y, w.z); TW.scene.add(o); return o; };
-  tag(GC.name || '野菜畑', 0, GL.FZ, 3.0);
-  tag('直売所', STAND_LOCAL.x, STAND_LOCAL.z, 3.4);
+  const fieldTag = tag(GC.name || '野菜畑', 0, GL.FZ, 3.0);
+  const standTag = tag('直売所', STAND_LOCAL.x, STAND_LOCAL.z, 3.4);
+  // 遠くから見ると「直売所」が「野菜畑」の真うしろに重なり、同じ札が 2 枚ずれて出ているように見える。重なる間は「直売所」を隠す
+  {
+    const prev = TW.scene.onBeforeRender; let n = 0;
+    TW.scene.onBeforeRender = (...a) => {
+      if (prev) prev(...a);
+      if ((n++ & 3) !== 0) return;
+      const A = fieldTag.element.getBoundingClientRect(), B = standTag.element.getBoundingClientRect();
+      const hit = A.width > 0 && B.width > 0 && A.left < B.right + 4 && B.left < A.right + 4 && A.top < B.bottom + 2 && B.top < A.bottom + 2;
+      const v = hit ? 'hidden' : '';
+      if (standTag.element.style.visibility !== v) standTag.element.style.visibility = v;
+    };
+  }
   // 畑の係：名札の上に「畑の係」
   const keys = (GC.staff || []).map((s) => s && s.key).filter(Boolean);
   for (const p of TW.people || []) {
