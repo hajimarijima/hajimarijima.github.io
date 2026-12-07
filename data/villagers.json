@@ -768,5 +768,24 @@
   "display": "soutaro5087",
   "via": "dm",
   "joinedAt": "17:54"
+ },
+ {
+  "key": "10dae0830d",
+  "igId": "4b33de7e57e4369e",
+  "name": "riho.kaneko",
+  "userHash": "c849f342738df3db",
+  "skin": 192,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "08-05",
+  "profile": {
+   "food": "にんじん"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "riho.kaneko",
+  "via": "dm",
+  "joinedAt": "18:01"
  }
 ]
