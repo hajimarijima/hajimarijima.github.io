@@ -1394,7 +1394,7 @@ const speckle = (cols, seed, extra) => canvasTex((g, n) => { const r = makeRng(s
 const GREEN = ['#6fae45', '#7dbb4f', '#5f9c3a', '#86c457', '#6aa742'], DIRT = ['#8a5a35', '#7a4e2c', '#966541', '#6f4527'], SAND = ['#ead9a2', '#e0ce90', '#f2e4b2', '#d8c486'];
 
 // ---------- 村の並び A（minade2.js の L の A をそのまま。広場のまん中が 0,0） ----------
-function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20) {
+function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, avoid = []) { // avoid：家を置かない四角（競技場・病院など。動画の単位 { x0, x1, z0, z1 }）
   const huts = [], plots = [], paths = [], deco = [];
   const road = (x0, x1, z0, z1, kind = 'dirt') => paths.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), kind });
   const HUT_GAP = HUT_FP.hw, PITCH = 2 * HUT_FP.hw + HUT_GAP;
@@ -1420,13 +1420,27 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20) {
   const ARMS = [[0, 1, d0, 3, 3], [1, 0, d0, 3, 2], [0, -1, dN, 2, 2], [-1, 0, d0, 2, 3]];
   // 住む人が 20 人より多い時は、南の通り（手前）と東の通り（右）を先へのばして家を足す。
   //   足す順：南の通りの両側 → 東の通りの南側 → 東の通りの北側（パン屋の敷地の柵より先だけ）を、広場に近い区画から
+  //   競技場・病院などの施設（avoid）にかかる区画はとばす（12/7：72 人で南と東の通りの家が競技場にめりこんでいた）。
+  //   とばした分は、北の通り（予定地のうしろ）と西の通り（レモンティー屋の敷地の柵より先）にも足す。村のまん中から MAX_D より先には置かない（海に出ない）
   const more = []; // [通りの番号, side, k]
   {
     const eastNorthOk = (k) => d0 + k * PITCH - HUT_FP.hw > lots[0].x1 + 1.5;
+    const westNorthOk = (k) => -(d0 + k * PITCH) + HUT_FP.hw < lots[1].x0 - 1.5;
+    const MAX_D = 125, M = 2;
+    const free = (ai, side, k) => {
+      const [ax, az, start] = [[0, 1, d0], [1, 0, d0], [0, -1, dN], [-1, 0, d0]][ai], px = -az, pz = ax, d = start + k * PITCH;
+      if (d + HUT_FP.hw > MAX_D) return false;
+      const cx = CX + ax * d + px * side * (HS + HUT_FP.hf), cz = CZ + az * d + pz * side * (HS + HUT_FP.hf);
+      const hx = ax ? HUT_FP.hw : Math.max(HUT_FP.hb, HUT_FP.hf), hz = ax ? Math.max(HUT_FP.hb, HUT_FP.hf) : HUT_FP.hw; // 家の向きで縦横を入れかえる（大きめに）
+      return !avoid.some((a) => cx + hx + M > a.x0 && cx - hx - M < a.x1 && cz + hz + M > a.z0 && cz - hz - M < a.z1);
+    };
     let extra = Math.max(0, want - 20);
-    for (let k = 3; extra > 0 && k < 60; k++) for (const [ai, side] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+    for (let k = 2; extra > 0 && k < 60; k++) for (const [ai, side] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1], [3, 1], [3, -1]]) {
       if (!extra) break;
+      if (k < 3 && ai !== 2) continue; // 北の通りだけ、もとの家が 2 軒なので k = 2 から
       if (ai === 1 && side === -1 && !eastNorthOk(k)) continue;
+      if (ai === 3 && side === 1 && !westNorthOk(k)) continue;
+      if (!free(ai, side, k)) continue;
       more.push([ai, side, k]); extra--;
     }
   }
@@ -1497,14 +1511,25 @@ export function buildVillage({ config, villagers, top = false }) { // top：ト�
   const BAK_FP = fpOf(makeShopModel('bakery', bakLook)), LSH_FP = fpOf(makeShopModel('lemonshop', lshLook));
   // 住む人（名札を出す人）。家は 20 軒より多ければ、人数分に足す（layoutA の more）
   const VILL = (villagers || []).filter((v) => v && (!v.hidden || v.display));
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length);
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
-  const STAD = { x: 65, z: 60 }, HOS = { x: -29, z: 29 };
+  //   競技場は 12/7 に東へ 6 ずらした（65 → 71。南の通りの東の 3 軒目の家の裏が、競技場の外の床にかかっていた）
+  const STAD = { x: 71, z: 60 }, HOS = { x: -29, z: 29 };
   // 競技場・病院・薬局・ゲームセンター・動物園・釣り場はまだテスト：config.village.extras か ?extras=1 の時だけ。rot は正面の向き（0 が南 +z）
   const EXTRAS = !!(cfg.village && cfg.village.extras) || (typeof location !== 'undefined' && /[?&]extras=1\b/.test(location.search || ''));
   //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：動物園へ行く道の北の空き地（動物園の柵と果樹園の柵の間の奥。正面は南・道を向き、入口から道へ土の小道）。
   //   動物園：西の通りの先（ゲートは東・通りの続き）。釣り場：東の通り（競技場への道）をさらに東へのばした先の岸
   const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: -71, z: -32.6, rot: 0 }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
+  // 人数が多い時に足す家は、施設とその前の道にかからない所へ（layoutA の avoid。大きさは建てた物の外わくを少し大きめに。動画の単位）
+  const AVOID = EXTRAS ? [
+    { x0: STAD.x - 55, x1: STAD.x + 55, z0: STAD.z - 56, z1: STAD.z + 38 },   // 競技場（スタンド・外壁・ゲートの床・テニスコートまで）
+    { x0: STAD.x - 4, x1: STAD.x + 4, z0: 0, z1: STAD.z - 37 },             // 東の通りから競技場のゲートへの道
+    { x0: HOS.x - 27, x1: HOS.x + 15, z0: HOS.z - 7, z1: HOS.z + 25 },       // 病院と車寄せ
+    { x0: HOS.x + 14, x1: 0, z0: 39, z1: 43.5 },                            // 南の通りから車寄せへの道
+    { x0: PHA.x - 10, x1: PHA.x + 8, z0: HOS.z + 22, z1: PHA.z + 7 },        // 薬局と、病院の前からの道
+    { x0: ZOO.x - 23, x1: ZOO.x + 25, z0: ZOO.z - 26, z1: ZOO.z + 26 },      // 動物園（ゲートの前の広場まで）
+    { x0: ARC.x - 11, x1: ARC.x + 11, z0: ARC.z - 11, z1: -4 },            // ゲームセンターと、入口から道への小道
+  ] : [];
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, AVOID);
   if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）

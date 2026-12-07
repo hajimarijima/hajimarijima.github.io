@@ -383,8 +383,10 @@ async function main() {
   // 道（広場があれば石畳、なければ土）
   const hasPlaza = world.buildings.some((b) => b.type === 'plaza');
   // 町割り（config.townPlan）の広場：石畳の丸（地面より少し上。ふちは濃い石）。住む区の家からの道は広場へ
+  //   トップの島に村の家並み（VT）を出す時は、前の町割りの丸い石畳の広場と、そのまわりの通り（homeRoads）は出さない（村の広場と道があるので。本人の希望 12/7）
+  //   （場所の計算 PLZ・HR・STREET は今までどおり。描くのだけやめる）
   const PLZ = planOn(world, config) ? plazaOf(world, config) : null;
-  if (PLZ) {
+  if (PLZ && !VT) {
     const R0 = rnd('plaza'), stones = [0xc9c1ad, 0xbdb49e, 0xd3ccb9, 0xb2a993];
     const tiles = [];
     for (let x = -PLZ.r; x <= PLZ.r; x += 0.95) for (let z = -PLZ.r; z <= PLZ.r; z += 0.95) if (Math.hypot(x, z) <= PLZ.r - 0.5) tiles.push([x, z, Math.floor(R0() * stones.length)]);
@@ -402,7 +404,7 @@ async function main() {
   const HR = PLZ ? homeRoads(world, config, (b) => footprint(b, config)) : [];
   const STREET = PLZ && streetOf(world, config);
   const homeRoadIds = new Set(HR.filter((s) => s.kind === 'home').map((s) => s.id));
-  for (const s of HR) {
+  for (const s of VT ? [] : HR) {
     const L = Math.hypot(s.x2 - s.x1, s.z2 - s.z1) + (s.kind === 'home' ? 0 : s.w * 0.5);
     const path = new THREE.Mesh(new THREE.PlaneGeometry(s.w, L), mat(0xc2b59a));
     path.rotation.x = -Math.PI / 2; path.rotation.z = Math.atan2(s.x2 - s.x1, s.z2 - s.z1);

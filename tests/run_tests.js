@@ -4108,6 +4108,7 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
       if (/^DELETE FROM dm_out/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
       if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
       if (/^DELETE FROM dm_rate/.test(sql)) return { meta: { changes: 0 } };
+      if (/^DELETE FROM dm_guide WHERE at < /.test(sql)) return { meta: { changes: 0 } }; // 1 時間に 1 回の古い記録の掃除（入居の案内。時刻しだいで走る）
       throw new Error('知らない文 ' + sql);
     } }; return st; } };
   const now = Date.now(), QT = 'q'.repeat(24); // handleDm・dmQueue は今の時刻で書く・読む
