@@ -112,6 +112,7 @@ export function makeVillageTop({ config, villagers, world }) {
   // 押すとカードが出る施設（js/facilitycard.js）：まとめる前に、場所の箱と模型の写しを取っておく
   const facilities = villageFacilities(V).map((f) => ({ ...f, model: f.model.clone(true) }));
   const houseBoxes = V.houses.map((h) => ({ box: new THREE.Box3().setFromObject(h.g), v: h.v }));
+  for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
   mergeStatic(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
@@ -133,15 +134,16 @@ export function makeVillageTop({ config, villagers, world }) {
   for (const s of rects) for (const [x, z] of [[s.x0, s.z0], [s.x1, s.z0], [s.x0, s.z1], [s.x1, s.z1]]) R = Math.max(R, Math.hypot(x - C.x, z - C.z));
   // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
   const _p = new THREE.Vector3();
-  const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d }; } return best; };
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, shops: V.shops.length, houseAt, facilities, arcade };
+  const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d, apt: h.apt }; } return best; };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, facilities, arcade };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。
 //   木は葉の広さ＋通れるすき間（家と家・競技場のあいだに 1 本だけ残って、葉が屋根や観客席に重なって見えないように）、岩は形の大きさ＋少し
 export function clearForVillage(world, VT) {
-  const keepT = (t) => !VT.covered(t.x, t.z, 3.4 * (t.size || 1) + 4.5);
-  const keepR = (r) => !VT.covered(r.x, r.z, 4);
+  const A = VT.rects.filter((s) => s.kind === 'apt'), nearApt = (x, z, m) => A.some((s) => x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m); // マンション（テスト）：高いので葉が壁にかからないよう広めに
+  const keepT = (t) => !VT.covered(t.x, t.z, 3.4 * (t.size || 1) + 4.5) && !nearApt(t.x, t.z, 3.4 * (t.size || 1) + 8);
+  const keepR = (r) => !VT.covered(r.x, r.z, 4) && !nearApt(r.x, r.z, 7);
   const nT = world.trees.length, nR = world.rocks.length;
   world.trees = world.trees.filter(keepT); world.rocks = world.rocks.filter(keepR);
   if (Array.isArray(world.bushes)) world.bushes = world.bushes.filter((b) => !VT.covered(b.x, b.z, 1.2));

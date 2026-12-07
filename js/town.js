@@ -315,7 +315,8 @@ async function main() {
     .concat((state.votes || []).filter((v) => v.kind === 'where' || v.kind === 'base').flatMap((v) => v.options.map((o) => ({ x: o.x, z: o.z, r: 3 }))))
     .concat(planOn(world, config) ? [plazaOf(world, config), hallOf(world, config), ...soonSites(world, config)].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: q.r })) : []) // 町割りの広場と集会所の場所
     .concat(gardenTop(world, config) ? [{ x: world.garden.x, z: world.garden.z, r: 8 }] : []) // 野菜畑（テスト。js/garden_town.js）と直売所
-    .concat(FS ? FS.keep : []); // 釣り場の桟橋のまわり
+    .concat(FS ? FS.keep : []) // 釣り場の桟橋のまわり
+    .concat(VT ? VT.rects.filter((s) => s.kind === 'apt').map((s) => ({ x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, r: Math.hypot(s.x1 - s.x0, s.z1 - s.z0) / 2 + 6 })) : []); // マンション（テスト）の敷地と前庭：島のふちの見た目だけの木・岩を置かない
   const terrainGen = makeTerrain({ seed: TC.seed || 'town', seaZ: world.seaZ, zone: { x0: -112, x1: 112, z0: -112, z1: world.seaZ + 2 }, keepOut, keepR: TC.clearBlocks ?? 4, islands: world.islands || null });
   // 大きな島：近くはチャンク（木・岩つき。PC 12・スマホ 9 チャンク）、その外はすべての島まで粗い 1 枚の遠景（far・木なし）。
   //   遠景の外は霧の輪でまるくぼかす。遠景は 1 回の描画なのでスマホでも軽い
@@ -2843,7 +2844,7 @@ async function main() {
         if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || fh.d < vh0.d) { closeCard(); closeChestPop(); openFacility(fh.f.kind, { config, model: fh.f.model }); return; } }
         if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
-      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => m.openVillageHouse(vh.v, config)); return; } }
+      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => (vh.apt ? m.openVillageApt(vh.apt, config) : m.openVillageHouse(vh.v, config))); return; } } // マンション（テスト）は住む人の一覧
       const ph = ray.intersectObjects(projPicks, true)[0];
       let o = ph && ph.object; while (o && !o.userData.project) o = o.parent;
       if (o) openProject(o.userData.project); else { closeCard(); closeChestPop(); }

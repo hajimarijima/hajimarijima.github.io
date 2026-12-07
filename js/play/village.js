@@ -15,6 +15,7 @@ import { tagName } from '../search.js';
 import { makeRng } from './rules.js';
 import { makeHero, tickHero, rodTip } from './hero.js';
 import { setTool } from '../character.js';
+import { makeAptA, makeAptC } from '../apartment.js';
 
 export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
@@ -1394,7 +1395,7 @@ const speckle = (cols, seed, extra) => canvasTex((g, n) => { const r = makeRng(s
 const GREEN = ['#6fae45', '#7dbb4f', '#5f9c3a', '#86c457', '#6aa742'], DIRT = ['#8a5a35', '#7a4e2c', '#966541', '#6f4527'], SAND = ['#ead9a2', '#e0ce90', '#f2e4b2', '#d8c486'];
 
 // ---------- 村の並び A（minade2.js の L の A をそのまま。広場のまん中が 0,0） ----------
-function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家と路地を置かない所（施設とその道。四角 { x0..z1 } か だ円 { ell: { cx, cz, rx, rz } }）
+function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // APT：マンションの大きさ { A, C: { x0, x1, zb, zf } }（テスト。家が置けなくなったら建てる） // keep：家と路地を置かない所（施設とその道。四角 { x0..z1 } か だ円 { ell: { cx, cz, rx, rz } }）
   const huts = [], plots = [], paths = [], deco = [];
   const road = (x0, x1, z0, z1, kind = 'dirt') => paths.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), kind });
   const HUT_GAP = HUT_FP.hw, PITCH = 2 * HUT_FP.hw + HUT_GAP;
@@ -1456,8 +1457,10 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家�
     }
   } });
   const has = (ai, side, k) => k < nBase(ai, side) || occ.has(key('m', ai, side, k)) || isShop(ai, side, k);
+  const HUT_D = 118; // マンションのある時：家はここまで。その先はマンション
   const okCand = (c) => {
     if (c.done) return false;
+    if (APT && Math.hypot(c.h.x - CX, c.h.z - CZ) > HUT_D) return false;
     if (c.t === 'm') {
       if (c.k > 0 && !has(c.ai, c.side, c.k - 1)) return false;
       const [ax, az, start] = ARMS[c.ai], d = start + c.k * PITCH + HUT_FP.hw; // 村のまん中から MAX_D より先には置かない（海に出ない）
@@ -1487,19 +1490,53 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家�
     if (best.t === 'm') occ.add(key('m', best.ai, best.side, best.k));
     else { occ.add(key('l', best.ai, best.side, best.k, best.j, best.q)); const lk = key(best.ai, best.side, best.k), t1 = best.tt + HUT_FP.hw + 0.6, L0 = laneOf.get(lk); laneOf.set(lk, { ai: best.ai, side: best.side, k: best.k, t1: Math.max(t1, L0 ? L0.t1 : 0) }); }
   }
+  // ---- マンション（テスト）：家が置けなくなったら、通りの先に 2 区画ぶん使って建てる（正面は通り）。はじめの 2 棟は A（12 部屋）、その先は C（24 部屋） ----
+  const apts = [];
+  const rectLocal = (x, z, rot, a) => { const fx = Math.sin(rot), fz = Math.cos(rot), rx = Math.cos(rot), rz = -Math.sin(rot); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const lz of [a.z0, a.z1]) for (const lx of [a.x0, a.x1]) { const wx = x + fx * lz + rx * lx, wz = z + fz * lz + rz * lx; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); } return { x0, x1, z0, z1 }; };
+  if (APT) {
+    let left = Math.max(0, want - huts.length - extraHuts.length);
+    const aptAt = (ai, side, k, fp) => { const [ax, az, start] = ARMS[ai], px = -az, pz = ax, d = start + (k + 0.5) * PITCH, t = HS + fp.zf; return { x: CX + ax * d + px * side * t, z: CZ + az * d + pz * side * t, rot: rotOf(-px * side, -pz * side), d }; };
+    while (left > 0 || apts.length < (APT.min || 0)) { // min：人が少なくても A を何棟か建てておく（空き部屋は空室のまま）
+      const type = apts.length < 2 ? 'A' : 'C', fp = APT[type], cap = type === 'A' ? 12 : 24;
+      let best = null, bd = Infinity;
+      for (let ai = 0; ai < 4; ai++) for (const side of [1, -1]) for (let k = 0; k < 40; k++) {
+        if (occ.has(key('m', ai, side, k)) || occ.has(key('m', ai, side, k + 1)) || isShop(ai, side, k) || isShop(ai, side, k + 1) || k < nBase(ai, side)) continue;
+        if (k > 0 && !has(ai, side, k - 1)) continue; // 通りの家のつづき
+        const p = aptAt(ai, side, k, fp), dd = Math.hypot(p.x - CX, p.z - CZ);
+        if (dd >= bd || p.d + PITCH > MAX_D) continue;
+        const [ax, az] = ARMS[ai], e = p.d + PITCH + 3;
+        const rr = ax ? { x0: Math.min(CX + ax * PH, CX + ax * e), x1: Math.max(CX + ax * PH, CX + ax * e), z0: CZ - RW, z1: CZ + RW } : { x0: CX - RW, x1: CX + RW, z0: Math.min(CZ + az * PH, CZ + az * e), z1: Math.max(CZ + az * PH, CZ + az * e) };
+        if (keepHit(rr, 0.3, true)) continue;
+        const r = rectLocal(p.x, p.z, p.rot, { x0: fp.x0, x1: fp.x1, z0: -fp.zb, z1: fp.zf + (HS - RW) }); // 前の庭（通りまで）も入れて
+        if (keepHit(r, 1.5) || fixed.slice(3).some((q) => ov(r, q, 1.0)) || taken.some((q) => ov(r, q, 1.0))) continue;
+        if ([...laneOf.values()].some((L2) => ov(r, laneRect(L2.ai, L2.side, L2.k, L2.t1), 0.8))) continue;
+        best = { ...p, ai, side, k, type, cap }; bd = dd;
+      }
+      if (!best) break;
+      apts.push(best); left -= best.cap;
+      occ.add(key('m', best.ai, best.side, best.k)); occ.add(key('m', best.ai, best.side, best.k + 1));
+      taken.push(rectLocal(best.x, best.z, best.rot, { x0: APT[best.type].x0, x1: APT[best.type].x1, z0: -APT[best.type].zb, z1: APT[best.type].zf }));
+      // 入口の前から通りまでの小道（はば 6）
+      const fx = Math.sin(best.rot), fz = Math.cos(best.rot), zf = APT[best.type].zf;
+      const pr = rectLocal(best.x, best.z, best.rot, { x0: -3, x1: 3, z0: zf, z1: zf + (HS - RW) + 0.2 }); road(pr.x0, pr.x1, pr.z0, pr.z1, 'door');
+      void fx; void fz;
+    }
+  }
   let zN = 0;
   ARMS.forEach(([ax, az, start, nL, nR], ai) => {
     const px = -az, pz = ax;
     const nLots = Math.max(nL, nR);
     const mine = extraHuts.filter((m) => m.t === 'm' && m.ai === ai);
-    const lastK = Math.max(nLots - 1, ...mine.map((m) => m.k));
+    const lastK = Math.max(nLots - 1, ...mine.map((m) => m.k), ...apts.filter((a) => a.ai === ai).map((a) => a.k + 1));
+    const aptMid = (k, side) => apts.some((a) => a.ai === ai && a.side === side && a.k === k); // マンションの前（2 区画のまん中）には街灯を立てない
     // 店の側の いちばん先の街灯は、店の札の前に立たないよう、店の外側（通りの先の角）へ
     const shopSide = ax ? (nL < nLots ? 1 : nR < nLots ? -1 : 0) : 0;
     // 路地の口の街灯は、路地をよけて通りの先の側の角へ
     const lampAt = (k, side, d) => { const lane = laneOf.has(key(ai, side, k)) && d === start + k * PITCH + PITCH / 2; const dd = lane ? d + LW / 2 + 0.75 : d; deco.push({ t: 'lamp', x: CX + ax * dd + px * side * (RW + 0.9), z: CZ + az * dd + pz * side * (RW + 0.9) }); };
     for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; lampAt(k, side, d); }
     // のばした所の街灯（家と家のあいだ。店の側の店のすぐ先はさっきの街灯があるので置かない）
-    for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; lampAt(k, side, start + k * PITCH + PITCH / 2); }
+    for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; if (aptMid(k, side)) continue; lampAt(k, side, start + k * PITCH + PITCH / 2); }
     const end = start + lastK * PITCH + HUT_FP.hw + 3;
     const far = az < 0 ? end + 2.5 : end;
     if (az < 0) zN = CZ - far;
@@ -1513,7 +1550,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = []) { // keep：家�
   for (const sx of [1, -1]) deco.push({ t: 'bed', x: CX + sx * (PH - 4), z: CZ + (PH - 2.2), rot: 0 });
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) deco.push({ t: 'lamp', x: CX + sx * (PH - 0.8), z: CZ + sz * (PH - 0.8) });
   for (const h of huts) doorPath(h, RW);
-  return { huts, plots, paths, deco, bak, lsh, lots, fc, lc, zN, PH, RW, HS, PITCH };
+  return { huts, apts, plots, paths, deco, bak, lsh, lots, fc, lc, zN, PH, RW, HS, PITCH };
 }
 
 // 道の高さ（動画の単位）：地面 0 ＜ 家の前の小道 0.07 ＜ 土の通り 0.10 ＜ 石畳の目地 0.125 ＜ 石畳 0.16
@@ -1525,6 +1562,36 @@ export async function openVillageHouse(v, config) {
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
   return openHomeInside({ v, look: (B.hut && B.hut.look) || HUT_LOOK });
+}
+
+// マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）
+export function openVillageApt(apt, config) {
+  const old = document.getElementById('aptcard'); if (old) old.remove();
+  const bg = document.createElement('div'); bg.id = 'aptcard';
+  bg.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:12px';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fffaf0;border-radius:16px;width:min(420px,100%);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.3);font-family:inherit';
+  const one = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  const top = apt.type === 'A' ? 3 : 7, low = apt.type === 'A' ? 1 : 2, floors = []; for (let f = top; f >= low; f--) floors.push(f); // 空き部屋も並べる（上の階から）
+  const nRooms = floors.length * 4;
+  box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:14px 16px 8px"><b style="font-size:18px;flex:1;${one}">${apt.name}</b><button id="aptclose" style="border:0;background:#eee;border-radius:10px;padding:6px 12px;font-size:15px;cursor:pointer;flex:none">とじる</button></div>
+    <div style="padding:0 16px 8px;color:#7a5a3a;font-size:13px;${one}">${top} 階建て・${nRooms} 部屋（住んでいる ${apt.res.length}・空き ${nRooms - apt.res.length}）</div>
+    <div id="aptlist" style="overflow:auto;padding:0 12px 14px"></div>`;
+  bg.appendChild(box); document.body.appendChild(bg);
+  const list = box.querySelector('#aptlist');
+  for (const fl of floors) {
+    const h = document.createElement('div'); h.textContent = fl + ' 階'; h.style.cssText = 'font-weight:700;color:#5e4026;margin:10px 4px 4px;font-size:14px'; list.appendChild(h);
+    for (let room = 1; room <= 4; room++) {
+      const r = apt.res.find((x) => x.floor === fl && x.room === room && x.v), b = document.createElement('button');
+      b.style.cssText = 'display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid #ead9bd;border-radius:10px;padding:8px 10px;margin:3px 0;font-size:15px;' + (r ? 'background:#fff;cursor:pointer' : 'background:#f6efe2;cursor:default');
+      b.innerHTML = `<span style="color:#9b6b3d;flex:none">${fl}0${room} 号室</span><span style="flex:1;${one}"></span>`;
+      b.lastChild.textContent = r ? (r.v.display || r.v.key) : '空き';
+      if (r) b.onclick = () => { bg.remove(); openVillageHouse(r.v, config); }; else b.style.color = '#a08b70';
+      list.appendChild(b);
+    }
+  }
+  const close = () => bg.remove();
+  box.querySelector('#aptclose').onclick = close; bg.onclick = (e) => { if (e.target === bg) close(); };
 }
 
 export function buildVillage({ config, villagers, top = false, keep = [] }) { // top：トップの島に出す時（遊ぶ物＝ゲーセンの入口は付けない）
@@ -1551,6 +1618,12 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   const BAK_FP = fpOf(makeShopModel('bakery', bakLook)), LSH_FP = fpOf(makeShopModel('lemonshop', lshLook));
   // 住む人（名札を出す人）。家は 20 軒より多ければ、人数分に足す（layoutA の more）
   const VILL = (villagers || []).filter((v) => v && (!v.hidden || v.display));
+  // 確かめ用：?vfake=150 で住む人を 150 人まで足す（家・マンションの並びを見る。名札は「テスト 73」など）
+  { const n = typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('vfake') || 0) : 0; for (let i = VILL.length; i < Math.min(n, 2000); i++) VILL.push({ key: 'vfake' + i, display: 'テスト ' + (i + 1), fake: true }); }
+  // マンション（テスト）：config.village.apts か ?apts=1 の時だけ。家が置けなくなった分の人が住む
+  const APTS = !!(cfg.village && cfg.village.apts) || (typeof location !== 'undefined' && /[?&]apts=1\b/.test(location.search || ''));
+  const aptFp = (g) => { const b = new THREE.Box3().setFromObject(g); return { x0: b.min.x, x1: b.max.x, zb: -b.min.z, zf: b.max.z }; };
+  const APT_FP = APTS ? { A: aptFp(makeAptA()), C: aptFp(makeAptC()), min: Math.max(0, +((cfg.village && cfg.village.aptsMin) ?? 1)) } : null; // aptsMin：人が少なくても建てておく棟数（はじめは A）
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
   //   競技場は 12/7 に東へ 6 ずらした（65 → 71。南の通りの東の 3 軒目の家の裏が、競技場の外の床にかかっていた）
   const STAD = { x: 71, z: 60 }, HOS = { x: -29, z: 29 };
@@ -1567,7 +1640,8 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
   KEEP.push(...keep); // トップの島：町の予定地（教会のシルエット・集会所からの小道。js/village_top.js）にも家・道を置かない
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP);  if (EXTRAS) {
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP, APT_FP);
+  if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
     // 東の通りの先から、競技場の北のゲート（正面）へ土の道。37.4 は競技場の中心から外壁の外の床の先まで（makeStadium の RW1 + 1.4）
@@ -1611,6 +1685,23 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     }
     houses.push({ g, x: h.x * K, z: h.z * K, rot: h.rot, v: v || null, sign });
   });
+
+  // ---- マンション（テスト）：家に入りきらなかった人が住む。1 人 1 部屋（A は 1〜3 階、C は 2〜7 階に 4 部屋ずつ） ----
+  const apts = [];
+  { let vi = L.huts.length, nA = 0, nC = 0;
+    for (const a of L.apts || []) {
+      const g = a.type === 'A' ? makeAptA() : makeAptC();
+      g.position.set(a.x, 0, a.z); g.rotation.y = a.rot; root.add(g); solidOf(g, 'apt');
+      const name = a.type === 'A' ? `もりのハイツ ${++nA}号棟` : `そらのテラス ${++nC}号棟`;
+      const res = [];
+      for (let r = 0; r < a.cap && vi < VILL.length; r++, vi++) res.push({ v: VILL[vi], floor: (a.type === 'A' ? 1 : 2) + Math.floor(r / 4), room: (r % 4) + 1 });
+      const fp = APT_FP[a.type], fx = Math.sin(a.rot), fz = Math.cos(a.rot), rx = Math.cos(a.rot), rz = -Math.sin(a.rot), lat = -4.6; // 入口の小道（はば 6）の左
+      const sign = makeSign(name, { w: 5.2, h: 0.95, postH: 1.15, bg: '#fff8e6' });
+      sign.position.set(a.x + fx * (fp.zf + 1.2) + rx * lat, 0, a.z + fz * (fp.zf + 1.2) + rz * lat); sign.rotation.y = a.rot;
+      root.add(sign); solidOf(sign, 'sign');
+      apts.push({ g, x: a.x * K, z: a.z * K, rot: a.rot, type: a.type, name, res, sign });
+    }
+  }
 
   // ---- 道（土・石畳）：InstancedMesh。床のちらつきは段と polygonOffset で防ぐ ----
   {
@@ -1858,5 +1949,5 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null } };
   if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
-  return { scene, sun, root, houses, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap, houseAt };
+  return { scene, sun, root, houses, apts, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap, houseAt };
 }
