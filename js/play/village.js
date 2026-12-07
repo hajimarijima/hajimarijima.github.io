@@ -14,7 +14,7 @@ import { makeField } from '../farm3d.js';
 import { tagName } from '../search.js';
 import { makeRng } from './rules.js';
 import { makeHero, tickHero, rodTip } from './hero.js';
-import { setTool } from '../character.js';
+import { setTool, animate } from '../character.js';
 import { buildWild } from './critters.js'; // 氷の島・野の動物・つかまえる遊び（EXTRAS の時だけ使う）
 import { buildArch } from './conquest.js'; // 占領戦の島々（EXTRAS の時だけ使う）
 
@@ -296,7 +296,8 @@ function makeBallpark(G, SR, SF, TOP, LN) {
   // 野球の時はトラックも芝にするので、ホームを西のはしへ寄せ、外野の柵を観客席の前まで広げる（塁の間 7・センター 32・両翼 16）
   const HX = -15.5, H = 4.95, R = H + 2.0, R2 = H - 0.75, RHC = 2.2, RB = 2.2, BA0 = 125 * Math.PI / 180, RP = 16.0, RC = 32.0, WT = 1.3;
   const DT = 0.06, DTw = DT / Wl; // 土の厚み（G の中・世界）
-  const DUG = { u0: -3.1, u1: 2.3, v0: 3.6, v1: 5.0, seatV: 4.45, seatY: 0.45 }; // ベンチに 6 人。1 塁・3 塁へ走る線から角を離す
+  // ダッグアウト：中心 (cu, ±cv)、ベンチにそって ±HA・奥行き ±BD。前（グラウンドの側）を phi だけ内野（マウンド）の方へ向けて斜めに置く
+  const DUG = { cu: 0.6, cv: 5.7, HA: 2.7, BD: 0.7, phi: 35 * Math.PI / 180, seatB: 0.15, seatY: 0.45 };
   const BOARD = { x: HX + RC + 2.3, w: 9.0, h: 5.1, y0: 2.2 };
   const rF = (th) => RC - (RC - RP) * (th / (Math.PI / 4)) ** 2; // 外野の柵までの長さ（ホームから・角度 th）
   const lx = (u) => (HX + u) * Wl, lz = (v) => v * Wl, ly = (y) => y * Wl;
@@ -349,15 +350,23 @@ function makeBallpark(G, SR, SF, TOP, LN) {
     srW(u - 0.2, u + 0.2, v - 0.2, v + 0.2);
   }
   // ダッグアウト（3 塁がわ＝赤・1 塁がわ＝青）：うしろと横の壁・屋根・ベンチ
+  // 組 D の中：x＝ベンチにそって（a）、z＝奥（b。3 塁がわは z を裏返す）。D を回して前を内野へ向ける
+  const dgUV = (sd, a, b) => { const c = Math.cos(DUG.phi), s = Math.sin(DUG.phi); return [DUG.cu + a * c - b * s, sd * (DUG.cv + a * s + b * c)]; };
   for (const sd of [-1, 1]) {
-    const { u0, u1, v0, v1 } = DUG, z = (v) => lz(sd * v), zr = (a, b) => [Math.min(z(a), z(b)), Math.max(z(a), z(b))];
-    const [bz0, bz1] = zr(v1 - 0.15, v1); vbox(grp, lx(u0), lx(u1), TOP, TOP + ly(2.5), bz0, bz1, 0xd8d2c4);
-    for (const [ua, ub] of [[u0 - 0.15, u0], [u1, u1 + 0.15]]) { const [a, b] = zr(v0, v1); vbox(grp, lx(ua), lx(ub), TOP, TOP + ly(2.5), a, b, 0xd8d2c4); }
-    const [rz0, rz1] = zr(v0 - 0.3, v1 + 0.05); vbox(grp, lx(u0 - 0.25), lx(u1 + 0.25), TOP + ly(2.45), TOP + ly(2.62), rz0, rz1, sd < 0 ? 0xd8383a : 0x2f6fd0);
-    const [fz0, fz1] = zr(v0 - 0.3, v0 - 0.22); vbox(grp, lx(u0 - 0.25), lx(u1 + 0.25), TOP + ly(2.2), TOP + ly(2.45), fz0, fz1, 0xf2f0ea);
-    const [cz0, cz1] = zr(v0, v1 - 0.15); vbox(grp, lx(u0), lx(u1), TOP, TOP + DT + 0.004, cz0, cz1, 0xb8b2a6); // 床（コンクリート・土と同じ高さ）
-    const [sz0, sz1] = zr(DUG.seatV - 0.2, DUG.seatV + 0.2); vbox(grp, lx(u0 + 0.2), lx(u1 - 0.2), TOP + DT, TOP + ly(DUG.seatY), sz0, sz1, 0x9b6b3d);
-    srW(u0 - 0.15, u1 + 0.15, sd * (v1 - 0.15), sd * v1); srW(u0 - 0.15, u0, sd * v0, sd * v1); srW(u1, u1 + 0.15, sd * v0, sd * v1);
+    const { HA, BD } = DUG, D = new THREE.Group(); D.position.set(lx(DUG.cu), 0, lz(sd * DUG.cv)); D.rotation.y = -sd * DUG.phi; grp.add(D);
+    const X = (a) => a * Wl, zr = (a, b) => [Math.min(sd * a, sd * b) * Wl, Math.max(sd * a, sd * b) * Wl];
+    const box = (a0, a1, b0, b1, y0, y1, hex) => { const [z0, z1] = zr(b0, b1); return vbox(D, X(a0), X(a1), y0, y1, z0, z1, hex); };
+    box(-HA, HA, BD - 0.15, BD, TOP, TOP + ly(2.5), 0xd8d2c4);                                       // うしろの壁
+    box(-HA - 0.15, -HA, -BD, BD, TOP, TOP + ly(2.5), 0xd8d2c4); box(HA, HA + 0.15, -BD, BD, TOP, TOP + ly(2.5), 0xd8d2c4); // 横の壁
+    box(-HA - 0.25, HA + 0.25, -BD - 0.3, BD + 0.05, TOP + ly(2.45), TOP + ly(2.62), sd < 0 ? 0xd8383a : 0x2f6fd0); // 屋根
+    box(-HA - 0.25, HA + 0.25, -BD - 0.3, -BD - 0.22, TOP + ly(2.2), TOP + ly(2.45), 0xf2f0ea);      // 屋根の前の帯
+    box(-HA, HA, -BD, BD - 0.15, TOP, TOP + DT + 0.004, 0xb8b2a6);                                   // 床（コンクリート・土と同じ高さ）
+    box(-HA + 0.2, HA - 0.2, DUG.seatB - 0.2, DUG.seatB + 0.2, TOP + DT, TOP + ly(DUG.seatY), 0x9b6b3d); // ベンチ
+    // 当たり：斜めの壁を短く切って箱に（世界の向きの箱）
+    const wallSeg = (a0, b0, a1, b1, th) => { const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 0.25));
+      for (let k = 0; k < n; k++) { const pa = dgUV(sd, a0 + (a1 - a0) * k / n, b0 + (b1 - b0) * k / n), pb = dgUV(sd, a0 + (a1 - a0) * (k + 1) / n, b0 + (b1 - b0) * (k + 1) / n);
+        srW(Math.min(pa[0], pb[0]) - th, Math.max(pa[0], pb[0]) + th, Math.min(pa[1], pb[1]) - th, Math.max(pa[1], pb[1]) + th); } };
+    wallSeg(-HA - 0.08, BD - 0.08, HA + 0.08, BD - 0.08, 0.08); wallSeg(-HA - 0.08, -BD, -HA - 0.08, BD, 0.08); wallSeg(HA + 0.08, -BD, HA + 0.08, BD, 0.08);
   }
   // 得点板（外野のうしろ・西＝ホームを向く）
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288;
@@ -462,14 +471,14 @@ function makeStadium(C) {
   const bb = makeBallpark(G, SR, SF, TOP, LN);
   { const tg = flatOval(bb.group, Ls, R1, R0, 0, TOP, 0x5fa646); tg.castShadow = false; } // 野球の時：トラックのところも芝。外野を観客席の前まで広げる
   let field = 'soccer';
-  const FIELD_NAME = { soccer: 'サッカー', rugby: 'ラグビー', baseball: '野球' };
-  const setField = (m) => {
+  const FIELD_NAME = { soccer: 'サッカー', rugby: 'ラグビー', baseball: '野球', track: 'トラック' }; // track：リレー・かけっこ・テニスの時（トラックと芝だけ）
+  const setField = (m, label) => {
     field = FIELD_NAME[m] ? m : 'soccer';
-    soccer.visible = field === 'soccer'; rugby.visible = field === 'rugby'; bb.group.visible = field === 'baseball'; common.visible = track.visible = field !== 'baseball';
-    // 野球の時はゴールの当たりを消し、野球の柵・ダッグアウトの当たりを入れる
-    for (const s of goalSolids) s.off = field === 'baseball';
+    soccer.visible = field === 'soccer'; rugby.visible = field === 'rugby'; bb.group.visible = field === 'baseball'; track.visible = field !== 'baseball'; common.visible = field === 'soccer' || field === 'rugby';
+    // ゴールの当たりはサッカー・ラグビーの時だけ。野球の時は野球の柵・ダッグアウトの当たりを入れる
+    for (const s of goalSolids) s.off = field !== 'soccer' && field !== 'rugby';
     for (const s of bb.solids) s.off = field !== 'baseball';
-    board.userData.setText('ライン：' + FIELD_NAME[field]); return field;
+    board.userData.setText(label || 'ライン：' + FIELD_NAME[field]); return field;
   };
   C.addPad({ h: TOP * SF, x0: C.x - (Ls + R1) * SF, x1: C.x + (Ls + R1) * SF, z0: C.z - R1 * SF, z1: C.z + R1 * SF, in: (x, z) => Math.hypot(Math.max(0, Math.abs(x - C.x) - Ls * SF), z - C.z) <= R1 * SF + 0.08 });
 
@@ -1403,6 +1412,31 @@ function makeZoo(C) {
     vbox(G, x - 0.24, x + 0.24, 4.2, 4.3, z - 0.24, z + 0.24, 0x24382c); const l = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.34), new THREE.MeshLambertMaterial({ color: 0xffe6a0, emissive: 0xffc860, emissiveIntensity: 0.55 })); l.position.set(x, 4.55, z); G.add(l);
     vbox(G, x - 0.28, x + 0.28, 4.8, 4.9, z - 0.28, z + 0.28, 0x24382c); vbox(G, x - 0.08, x + 0.08, 4.9, 5.05, z - 0.08, z + 0.08, 0x24382c); solidW(C, x - 0.3, x + 0.3, z - 0.3, z + 0.3, 'lamp'); };
   for (const s of [-1, 1]) { zbench(s * 10.0, 18.75); zbench(s * 18.3, 18.75); bin(s * 12.2, 18.8); planter(s * 13.0, 16.95); planter(s * 20.0, 16.95); lamp(s * 5.6, 18.8); lamp(s * 14.6, 18.8); lamp(s * 22.8, 18.8); }
+  // 見物のベンチ：まん中の東西の道の南のふち（ペンギン・サルの柵を背に）。北のキリン・ゾウの囲いを向く
+  for (const x of [-15.5, -9.0, 9.0, 15.5]) zbench(x, 1.8);
+  // ベンチに座って動物を見る人（座面に腰・足は地面。頭はゆっくり動物の方へ）
+  if (C.scene) {
+    const spots = [];
+    for (const x of [-15.5, -9.0, 9.0, 15.5]) for (const dx of [-0.62, 0.62]) spots.push([x + dx, 1.8]);
+    for (const [x, dx] of [[-10.0, -0.6], [10.0, 0.62], [18.3, -0.6], [-18.3, 0.62]]) spots.push([x + dx, 18.75]);
+    const sitters = spots.map(([x, z], i) => {
+      const H = makeHero({ key: 'zoovisit' + i, skin: 104 + ((i * 29) % 86), display: 'おきゃく' }), p = toW(C, x, z - 0.2);
+      H.ch.position.set(p.x * K, 0.94 * K + 0.06, p.z * K); H.ch.rotation.y = (C.rot || 0) + PI; C.scene.add(H.ch);
+      return { ch: H.ch, ph: i * 1.7 };
+    });
+    const _hp = new THREE.Vector3(), _hs = new THREE.Vector3(), PXu = 1 / 16;
+    C.anims.push((t) => {
+      for (const S of sitters) {
+        const ch = S.ch, P = ch.userData.parts; if (!P) continue;
+        animate(ch, 'sit', t + S.ph);
+        P.body.rotation.x = 0; P.head.rotation.set(0.1, Math.sin(t * 0.4 + S.ph) * 0.45, 0);
+        P.rarm.rotation.set(-0.75, 0, -0.08); P.larm.rotation.set(-0.75, 0, 0.08);
+        ch.updateMatrixWorld(true); P.rleg.getWorldPosition(_hp); P.rleg.getWorldScale(_hs);
+        const L = 12 * PXu * _hs.y, th = Math.asin(Math.max(0, Math.min(1, (_hp.y - 0.06 * K - 2 * PXu * _hs.z) / L)));
+        P.rleg.rotation.set(-PI / 2 + th, 0, -0.04); P.lleg.rotation.set(-PI / 2 + th, 0, 0.04);
+      }
+    });
+  }
   mergeStatic(G);
   C.anims.push((t) => { for (const f of tick) f(t); });
   return { group: G, animals: A, sign: sg };
@@ -1756,7 +1790,7 @@ export function buildVillage({ config, villagers }) {
   function tap(ray) {
     _rc.set(ray.origin, ray.direction);
     if (extras && extras.conquest && extras.conquest.tap) { const m = extras.conquest.tap(ray); if (m) return m; } // 占領戦の島の上の歩き
-    if (_rc.intersectObject(stadium.board, true).length) { const f = stadium.setField({ soccer: 'rugby', rugby: 'baseball' }[stadium.field] || 'soccer'); return { rugby: 'ラグビーのラインにしました', baseball: '野球の球場にしました' }[f] || 'サッカーのラインにしました'; }
+    if (_rc.intersectObject(stadium.board, true).length) { const f = stadium.setField({ soccer: 'rugby', rugby: 'baseball', baseball: 'track' }[stadium.field] || 'soccer'); return { rugby: 'ラグビーのラインにしました', baseball: '野球の球場にしました', track: 'トラックと芝だけにしました' }[f] || 'サッカーのラインにしました'; }
     return null;
   }
 
