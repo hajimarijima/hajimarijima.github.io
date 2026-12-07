@@ -594,13 +594,14 @@
   "source": "comment",
   "birthday": "02-06",
   "profile": {
-   "food": "魚"
+   "food": "し"
   },
   "skinBody": "male",
   "hidden": false,
   "display": "ren_to2014",
   "via": "dm",
-  "joinedAt": "17:01"
+  "joinedAt": "17:01",
+  "profileAt": "2026-12-06T07:26:35.000Z"
  },
  {
   "key": "18bc63b5a8",
@@ -836,11 +837,532 @@
   "source": "comment",
   "birthday": "12-27",
   "profile": {
-   "food": "にんじん"
+   "food": "パン"
   },
   "hidden": false,
   "display": "yuuna.121227",
   "via": "dm",
-  "joinedAt": "18:25"
+  "joinedAt": "18:25",
+  "profileAt": "2026-12-05T00:39:00.000Z"
+ },
+ {
+  "key": "a4b9014917",
+  "igId": "552f20fe65050ae6",
+  "name": "oskmiya",
+  "userHash": "28f24bcec74ec640",
+  "skin": 34,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "10-20",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "oskmiya",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "5ca36767ac",
+  "igId": "9404043d01dc16c0",
+  "name": "jiazi1382",
+  "userHash": "75cee7fceeb53136",
+  "skin": 178,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "06-24",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "jiazi1382",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "e3c8d33d6e",
+  "igId": "49f1e13c645a5279",
+  "name": "__7_.jini",
+  "userHash": "090f0b12e0bd34b7",
+  "skin": 130,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "10-26",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "__7_.jini",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "33be340da3",
+  "igId": "e6ecfffd1d5deff4",
+  "name": "yuna_bado",
+  "userHash": "d578f8b8a76f6c92",
+  "skin": 34,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "02-10",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "yuna_bado",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "16d009abc7",
+  "igId": "b6053a167c30031f",
+  "name": "dokinchan782",
+  "userHash": "2b9a11436513535b",
+  "skin": 147,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "09-04",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "dokinchan782",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "c2b6e35703",
+  "igId": "462070b2845b0c2b",
+  "name": "karen._717k",
+  "userHash": "aacfeea44fc63190",
+  "skin": 106,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "07-17",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "karen._717k",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "baade23f76",
+  "igId": "9e9e8987684d8a10",
+  "name": "aki86405",
+  "userHash": "aa64e0cd3ad51f94",
+  "skin": 165,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "profile": {
+   "food": "野球場が欲しい"
+  },
+  "birthday": "04-05",
+  "hidden": false,
+  "display": "aki86405",
+  "profileAt": "2026-12-04T22:55:56.000Z",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "a49992fc88",
+  "igId": "6d359c03c6fd37b9",
+  "name": "haru_3103",
+  "userHash": "4a1894865266af4e",
+  "skin": 69,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "01-03",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "haru_3103",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "a8102bd1e7",
+  "igId": "09cf6701c24ba1f2",
+  "name": "kan_sanda",
+  "userHash": "6023e0bf6745c2d8",
+  "skin": 145,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "03-20",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kan_sanda",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "1329e1b51d",
+  "igId": "e4b9a7d5a60f5ff8",
+  "name": "naoto01231",
+  "userHash": "fc280c645baee269",
+  "skin": 81,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "12-31",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "naoto01231",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "0cecc951ba",
+  "igId": "b5f1ab15bb2f112c",
+  "name": "s_m0318029",
+  "userHash": "e56b6be758e35be1",
+  "skin": 192,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "08-26",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "s_m0318029",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "b4081949a1",
+  "igId": "e30ffcd92e34bd0d",
+  "name": "jakogofan",
+  "userHash": "f7a6c02f623835cd",
+  "skin": 55,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "09-17",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "jakogofan",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "9bf6ef1f54",
+  "igId": "56514edeecd326d1",
+  "name": "momomo.08234",
+  "userHash": "c2b4a3043d5a99e6",
+  "skin": 44,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "04-20",
+  "profile": {
+   "food": "にんじん"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "momomo.08234",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "8121b986e0",
+  "igId": "5a963495bf53562e",
+  "name": "koki_20030610",
+  "userHash": "66beda3335d63847",
+  "skin": 150,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "06-10",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "koki_20030610",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "2591f94d09",
+  "igId": "e95b3852081b6c3a",
+  "name": "_3yu.96_",
+  "userHash": "caa3bc90c683713b",
+  "skin": 171,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "05-04",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "_3yu.96_",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "aaffe5cef6",
+  "igId": "1d4d9ad464fc8ed3",
+  "name": "hengtian7415",
+  "userHash": "4f2790fcef77a576",
+  "skin": 90,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "04-15",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "hengtian7415",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "8685a6472d",
+  "igId": "1ed5992a8e1129b0",
+  "name": "umi_kaito0721",
+  "userHash": "a76cbf9ad158ba32",
+  "skin": 111,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "profile": {
+   "food": "少数精鋭で生きていく"
+  },
+  "birthday": "07-21",
+  "skinBody": "male",
+  "hidden": false,
+  "display": "umi_kaito0721",
+  "profileAt": "2026-12-05T03:18:35.000Z",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "a63fa2f2b4",
+  "igId": "9bb2060deb078eec",
+  "name": "yume1228yume",
+  "userHash": "d4b5f278b54c17ec",
+  "skin": 1,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "12-28",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "yume1228yume",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "0c1cf490e3",
+  "igId": "e7ae35d10309de17",
+  "name": "boku_hiiro",
+  "userHash": "1c270385829fa500",
+  "skin": 24,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "08-07",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "boku_hiiro",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "366ebbe3f2",
+  "igId": "40a6288262dbc2f2",
+  "name": "yukonn0725",
+  "userHash": "fe63681a42630286",
+  "skin": 170,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "07-25",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "yukonn0725",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "be6205e504",
+  "igId": "1406589fdaa4c011",
+  "name": "o.kaede1102",
+  "userHash": "ad8ddba6531ca484",
+  "skin": 18,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "11-02",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "o.kaede1102",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "1d5068d0d0",
+  "igId": "42080d2790c4ed74",
+  "name": "sana.423423423",
+  "userHash": "6fd0bd6a86bb5b4d",
+  "skin": 104,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "04-23",
+  "profile": {
+   "food": "きのこ"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "sana.423423423",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "a340921f35",
+  "igId": "bb6e7f656c3b336e",
+  "name": "kotomi_.0215",
+  "userHash": "f8cbaeb54f5fb2b8",
+  "skin": 182,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "02-15",
+  "profile": {
+   "food": "たまご"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "kotomi_.0215",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "3547f7f39a",
+  "igId": "a8cad4f9bf81a2a6",
+  "name": "katuokatu1344",
+  "userHash": "0e42fc9a7a142dd5",
+  "skin": 165,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "03-16",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "katuokatu1344",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "67308a1fb7",
+  "igId": "189e21e2429f39a5",
+  "name": "yuwa.0425",
+  "userHash": "639ceca0c6384204",
+  "skin": 181,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "04-25",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "yuwa.0425",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "81c6fcfc09",
+  "igId": "81b67e0b1fec3040",
+  "name": "yuito140417",
+  "userHash": "2941b64c4d48eec0",
+  "skin": 111,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "profile": {
+   "food": "ー"
+  },
+  "birthday": "04-17",
+  "skinBody": "male",
+  "hidden": false,
+  "display": "yuito140417",
+  "profileAt": "2026-12-06T08:33:31.000Z",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "403c4788bf",
+  "igId": "0f1a27323babf953",
+  "name": "harukio80z",
+  "userHash": "992fa7f62bc9f9de",
+  "skin": 77,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "profile": {
+   "food": "魚"
+  },
+  "birthday": "07-08",
+  "hidden": false,
+  "display": "harukio80z",
+  "profileAt": "2026-12-06T09:44:08.000Z",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "b8c3598092",
+  "igId": "3eaff0960417abc8",
+  "name": "ginji10631",
+  "userHash": "e4386f4a10c5db66",
+  "skin": 95,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "profile": {
+   "food": "パン"
+  },
+  "birthday": "01-06",
+  "hidden": false,
+  "display": "ginji10631",
+  "profileAt": "2026-12-06T13:20:57.000Z",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "4bb41da2dd",
+  "igId": "f1ffdadbe69138a2",
+  "name": "iska.2514",
+  "userHash": "18bf2262bc8a3f57",
+  "skin": 48,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "05-14",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "iska.2514",
+  "joinedAt": "18:42"
+ },
+ {
+  "key": "b8afbdc33d",
+  "igId": "326c745afed7827c",
+  "name": "sora_03052009",
+  "userHash": "64b425c34b883644",
+  "skin": 140,
+  "joined": "2026-12-07",
+  "joinedDay": 1,
+  "source": "comment",
+  "birthday": "12-29",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "sora_03052009",
+  "joinedAt": "18:42"
  }
 ]
