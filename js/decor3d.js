@@ -335,6 +335,7 @@ const WIN = new THREE.MeshLambertMaterial({ color: 0xbfe3f2 });
 export function buildRoom(holder, look, list, seedBase = '') {
   const w = look.w || 4, d = look.d || 3.4;
   const floor = new THREE.Group(); floor.name = 'floor'; holder.add(floor);
+  if (look.apt) { aptRoom(holder, floor, w, d, look.apt); return placeDecor(holder, 'in', look, list, seedBase); } // マンションの部屋
   for (let x = -w / 2 + 0.25; x < w / 2; x += 0.5) part(floor, 0.49, 0.1, d, Math.round((x + 9) * 2) % 2 ? 0xb08050 : 0xa47444, x, -0.05, 0);
   if (look.log) logRoomWalls(holder, w, d); // 丸太小屋（外が丸太の家）は、中の壁も丸太
   else plainRoomWalls(holder, w, d);
@@ -378,6 +379,131 @@ function plainRoomWalls(holder, w, d) {
   part(holder, 0.14, 2.4, d + 0.2, 0xcdbb94, -w / 2 - 0.07, 1.2, 0);
   part(holder, w + 0.2, 0.16, 0.18, 0x8a5a33, 0, 0.08, -d / 2 - 0.05); part(holder, 0.18, 0.16, d + 0.2, 0x8a5a33, -w / 2 - 0.05, 0.08, 0); // はば木
   part(holder, 0.06, 0.7, 0.8, WIN, -w / 2 + 0.01, 1.45, 0.2); part(holder, 0.08, 0.08, 0.9, 0x8a5a33, -w / 2 + 0.02, 1.84, 0.2); part(holder, 0.08, 0.08, 0.9, 0x8a5a33, -w / 2 + 0.02, 1.06, 0.2); // 窓
+}
+
+// ---------- マンションの部屋（look.apt：'A' もりのハイツ・'C' そらのテラス） ----------
+//   明るい壁紙の壁（奥と左。厚み 0.16）・フローリング（板の継ぎ目つき）・左の壁に腰の高さの窓・奥の壁にベランダへの掃き出し窓（アルミの枠・2 枚の引き違い・窓の外は空）、
+//   左の手前に玄関（タイルの土間が一段低く、上がり框。壁に玄関ドア）・左の壁の上に下がり天井とダウンライト・奥の壁にエアコン・はば木・コンセント・スイッチ。
+//   家具はほかの家と同じ（置くのは placeDecor）。どれも壁の内側の面（x = -w/2・z = -d/2）にぴったり付ける（すき間・めり込みなし）
+const APT_THEME = {
+  A: { wall: 0xf3ece0, wall2: 0xe9e0d0, b1: 0xc8965c, b2: 0xbb8951, base: 0x9c6b3e, kamachi: 0xa5713f, tile: 0x6f6a63, grout: 0x4d4944, door: 0x8a5a36, curtain: [0x8fae7a, 0x7f9e6b] },
+  C: { wall: 0xeef2f6, wall2: 0xdfe6ec, b1: 0xcdb99b, b2: 0xc0ab8c, base: 0xd2d8de, kamachi: 0xb39a76, tile: 0x8d9296, grout: 0x62676b, door: 0x5d6670, curtain: [0x8fb3d2, 0x7ea2c2] },
+};
+const aptTex = {};
+function wallpaperMat(hex) {
+  const k = 'wp' + hex; if (aptTex[k]) return aptTex[k];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), base = new THREE.Color(hex), R = rnd('wp' + hex);
+  g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, 64, 64);
+  for (let x = 0; x < 64; x += 8) { g.fillStyle = '#' + base.clone().multiplyScalar(0.975).getHexString(); g.fillRect(x, 0, 1, 64); } // うすい縦の織り目
+  for (let i = 0; i < 260; i++) { g.fillStyle = '#' + base.clone().multiplyScalar(0.96 + R() * 0.06).getHexString(); g.fillRect(Math.floor(R() * 64), Math.floor(R() * 64), 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); t.colorSpace = THREE.SRGBColorSpace;
+  return (aptTex[k] = new THREE.MeshLambertMaterial({ map: t }));
+}
+// 窓の外：空（上が濃い青→下が明るい）と雲。balcony の時は下にベランダの手すり
+function skyMat(balcony) {
+  const k = balcony ? 'skyB' : 'sky'; if (aptTex[k]) return aptTex[k];
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, '#5aa7e6'); gr.addColorStop(0.7, '#a9d6f5'); gr.addColorStop(1, '#e4f3fc');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  for (const [x, y, rx, ry] of [[16, 30, 12, 5], [26, 27, 9, 6], [48, 52, 11, 4], [40, 50, 7, 5]]) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+  if (balcony) { // ベランダの床のふちと手すり（たての格子）
+    g.fillStyle = '#b9bec4'; g.fillRect(0, 118, 64, 10);
+    g.fillStyle = '#8d949b'; g.fillRect(0, 84, 64, 4); g.fillRect(0, 116, 64, 3);
+    for (let x = 2; x < 64; x += 6) g.fillRect(x, 88, 2, 28);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
+  return (aptTex[k] = new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+}
+const ALU = 0xc3c8ce, ALU_D = 0x9aa1a8;
+const glowMat = new THREE.MeshLambertMaterial({ color: 0xfff6dc, emissive: 0xffe9b0, emissiveIntensity: 0.9 });
+// 引き違いの窓：開口（a0〜a1・y0〜y1）に 2 枚。axis 'x'：奥の壁（窓は x の向きに並ぶ。壁の内側の面 z = f、外へ -z）、'z'：左の壁（内側の面 x = f、外へ -x）
+function slidingWindow(holder, axis, f, a0, a1, y0, y1, T, balcony) {
+  const P = (a, y, o, sa, sy, so, col) => (axis === 'x' ? part(holder, sa, sy, so, col, a, y, f - o) : part(holder, so, sy, sa, col, f - o, y, a));
+  const L = a1 - a0, H = y1 - y0, j = 0.05;
+  // 開口のまわりの枠（壁の厚みいっぱい：窓枠の厚み）
+  P(a0 + j / 2, y0 + H / 2, T / 2, j, H, T, ALU); P(a1 - j / 2, y0 + H / 2, T / 2, j, H, T, ALU);
+  P(a0 + L / 2, y1 - j / 2, T / 2, L - 2 * j, j, T, ALU); P(a0 + L / 2, y0 + 0.02, T / 2, L - 2 * j, 0.04, T, ALU_D); // 上の枠・下のレール
+  // 2 枚の障子（奥のレールと手前のレール。まん中で 0.1 重なる）
+  const pw = (L - 2 * j) / 2 + 0.05, ph = H - j - 0.04, py = y0 + 0.04 + ph / 2, fb = 0.045;
+  [[a0 + j + pw / 2, T * 0.68], [a1 - j - pw / 2, T * 0.32]].forEach(([c, o], i) => {
+    P(c, py + ph / 2 - fb / 2, o, pw, fb, 0.04, ALU); P(c, py - ph / 2 + fb / 2, o, pw, fb, 0.04, ALU);
+    P(c - pw / 2 + fb / 2, py, o, fb, ph - 2 * fb, 0.04, ALU); P(c + pw / 2 - fb / 2, py, o, fb, ph - 2 * fb, 0.04, ALU);
+    const gl = P(c, py, o, pw - 2 * fb, ph - 2 * fb, 0.012, skyMat(balcony)); gl.castShadow = false; gl.userData.noShadow = true;
+    P(i ? c - pw / 2 + fb + 0.03 : c + pw / 2 - fb - 0.03, py, o - 0.03, 0.03, 0.22, 0.02, ALU_D); // 引き手
+  });
+}
+function aptRoom(holder, floor, w, d, type) {
+  const C = APT_THEME[type] || APT_THEME.A, WM = wallpaperMat(C.wall), WM2 = wallpaperMat(C.wall2);
+  const H = 2.5, T = 0.16, x0 = -w / 2, z0 = -d / 2;
+  // 玄関（左の手前）：土間は一段低い（上は y = -0.08）。上がり框の分だけ床の板を短く
+  const GX = x0 + 1.0, GZ = d / 2 - 1.45, KM = 0.06;
+  // 床：下地（暗い）の上に、はば 0.49 の板。板の継ぎ目（0.012 のすき間）は列ごとにずらす
+  part(floor, w, 0.03, d, 0x4a3a2c, 0, -0.115, 0);
+  let i = 0;
+  for (let x = x0 + 0.25; x < w / 2; x += 0.5, i++) {
+    const zEnd = x < GX ? GZ : d / 2, col = i % 2 ? C.b1 : C.b2;
+    let z = z0 + ((i * 0.83) % 1.7);
+    const segs = [[z0, Math.min(z, zEnd)]];
+    for (; z < zEnd; z += 1.7) segs.push([z + 0.006, Math.min(z + 1.7, zEnd)]);
+    for (const [s0, s1] of segs) if (s1 - s0 > 0.02) part(floor, 0.49, 0.1, s1 - s0 - (s1 < zEnd ? 0.006 : 0), col, x, -0.05, (s0 + s1 - (s1 < zEnd ? 0.006 : 0)) / 2);
+  }
+  // 土間のタイル（目地は下の暗い板）と上がり框（床と同じ高さの木の縁）
+  part(holder, GX - KM - x0, 0.02, d / 2 - (GZ + KM), C.grout, (x0 + GX - KM) / 2, -0.09, (GZ + KM + d / 2) / 2);
+  { const tx0 = x0, tx1 = GX - KM, tz0 = GZ + KM, tz1 = d / 2, nx = 3, nz = 4, g = 0.014, sw = (tx1 - tx0 - g * (nx + 1)) / nx, sd = (tz1 - tz0 - g * (nz + 1)) / nz;
+    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) part(holder, sw, 0.012, sd, C.tile, tx0 + g + sw / 2 + a * (sw + g), -0.074, tz0 + g + sd / 2 + b * (sd + g)); }
+  part(holder, KM, 0.1, d / 2 - GZ, C.kamachi, GX - KM / 2, -0.05, (GZ + d / 2) / 2);
+  part(holder, GX - KM - x0, 0.1, KM, C.kamachi, (x0 + GX - KM) / 2, -0.05, GZ + KM / 2);
+  // ---- 奥の壁（掃き出し窓の開口 xa〜xb・高さ 0〜WH） ----
+  const xa = 0.3, xb = 3.3, WH = 2.15, zb = z0 - T / 2;
+  part(holder, xa - (x0 - T), H, T, WM, (x0 - T + xa) / 2, H / 2, zb);
+  part(holder, w / 2 + 0.1 - xb, H, T, WM, (xb + w / 2 + 0.1) / 2, H / 2, zb);
+  part(holder, xb - xa, H - WH, T, WM, (xa + xb) / 2, (WH + H) / 2, zb);
+  slidingWindow(holder, 'x', z0, xa, xb, 0, WH, T, true);
+  // ---- 左の壁（腰の高さの窓の開口 za〜zb・y 0.85〜2.05） ----
+  const za = -0.7, zw = 1.1, y0 = 0.85, y1 = 2.05, xl = x0 - T / 2;
+  part(holder, T, H, za - z0, WM2, xl, H / 2, (z0 + za) / 2);
+  part(holder, T, H, d / 2 + 0.1 - zw, WM2, xl, H / 2, (zw + d / 2 + 0.1) / 2);
+  part(holder, T, y0, zw - za, WM2, xl, y0 / 2, (za + zw) / 2);
+  part(holder, T, H - y1, zw - za, WM2, xl, (y1 + H) / 2, (za + zw) / 2);
+  slidingWindow(holder, 'z', x0, za, zw, y0, y1, T, false);
+  part(holder, 0.14, 0.04, zw - za + 0.16, 0xe6dccb, x0 + 0.07, y0 - 0.02, (za + zw) / 2); // 窓台（部屋の側へ出っぱる）
+  // ---- はば木（壁の下。開口・玄関はよける） ----
+  const BB = 0.09, BT = 0.025;
+  part(holder, xa - x0, BB, BT, C.base, (x0 + xa) / 2, BB / 2, z0 + BT / 2);
+  part(holder, w / 2 - xb, BB, BT, C.base, (xb + w / 2) / 2, BB / 2, z0 + BT / 2);
+  part(holder, BT, BB, GZ - (z0 + BT), C.base, x0 + BT / 2, BB / 2, (z0 + BT + GZ) / 2);
+  // ---- 玄関ドア（左の壁の土間の所。壁の面に枠と扉。レバーの取っ手） ----
+  const dz = (GZ + KM + d / 2) / 2, DW = 0.92, DH = 2.08, dy0 = -0.08;
+  part(holder, 0.06, DH + 0.08, 0.07, 0xf2f2ee, x0 + 0.03, dy0 + (DH + 0.08) / 2, dz - DW / 2 - 0.035); part(holder, 0.06, DH + 0.08, 0.07, 0xf2f2ee, x0 + 0.03, dy0 + (DH + 0.08) / 2, dz + DW / 2 + 0.035);
+  part(holder, 0.06, 0.07, DW + 0.14, 0xf2f2ee, x0 + 0.03, dy0 + DH + 0.045, dz);
+  part(holder, 0.045, DH, DW, C.door, x0 + 0.0225, dy0 + DH / 2, dz);
+  part(holder, 0.02, 0.7, DW - 0.24, S(C.door, 0.85), x0 + 0.055, dy0 + 1.45, dz); part(holder, 0.02, 0.7, DW - 0.24, S(C.door, 0.85), x0 + 0.055, dy0 + 0.6, dz); // 扉の浅い凹凸
+  part(holder, 0.05, 0.05, 0.05, ALU_D, x0 + 0.07, dy0 + 1.0, dz - DW / 2 + 0.12); part(holder, 0.035, 0.035, 0.16, ALU, x0 + 0.105, dy0 + 1.0, dz - DW / 2 + 0.18); // 取っ手
+  part(holder, 0.03, 0.03, 0.03, 0x666666, x0 + 0.06, dy0 + 1.5, dz); // のぞき穴
+  // ---- 下がり天井（左の壁の上）とダウンライト ----
+  part(holder, 0.5, 0.16, d + 0.1, 0xfbfaf7, x0 + 0.25, H - 0.08, 0.05);
+  for (const z of [-1.9, 0.2, 2.3]) {
+    part(holder, 0.22, 0.05, 0.22, 0xe6e6e2, x0 + 0.26, H - 0.185, z);
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 16), glowMat); l.position.set(x0 + 0.26, H - 0.22, z); holder.add(l);
+  }
+  // ---- エアコン（奥の壁の左寄り・上） ----
+  { const ax = -1.55, ay = 2.12, aw = 0.95, ah = 0.3, ad = 0.24;
+    part(holder, aw, ah, ad, 0xfbfbf8, ax, ay, z0 + ad / 2);
+    part(holder, aw - 0.08, 0.05, 0.03, 0xd9dcdf, ax, ay - ah / 2 + 0.06, z0 + ad + 0.005); // 吹き出しのルーバー
+    part(holder, aw - 0.04, 0.02, 0.02, 0xe8e8e4, ax, ay + ah / 2 - 0.06, z0 + ad + 0.01); // 上の吸い込み口の段
+    part(holder, 0.04, 0.02, 0.01, 0x55c27a, ax + aw / 2 - 0.1, ay - 0.02, z0 + ad + 0.01); // 運転のランプ
+    part(holder, 0.08, 0.12, 0.08, 0xf0f0ec, ax + aw / 2 + 0.06, ay - 0.06, z0 + 0.04); } // 配管カバー
+  // ---- カーテンレールとカーテン（掃き出し窓の両わき。ひだを交互の色で） ----
+  part(holder, xb - xa + 0.7, 0.04, 0.05, 0xd8d8d4, (xa + xb) / 2, WH + 0.1, z0 + 0.1);
+  for (const [s, e] of [[xa - 0.34, xa - 0.02], [xb + 0.02, xb + 0.34]]) for (let k = 0; k < 4; k++) {
+    const fw = (e - s) / 4; part(holder, fw, WH + 0.02, k % 2 ? 0.1 : 0.12, C.curtain[k % 2], s + fw * (k + 0.5), (WH + 0.02) / 2 + 0.06, z0 + 0.1);
+  }
+  // ---- コンセント・スイッチ ----
+  part(holder, 0.1, 0.13, 0.015, 0xfafafa, -2.6, 0.32, z0 + 0.0075); part(holder, 0.1, 0.13, 0.015, 0xfafafa, -0.55, 0.32, z0 + 0.0075);
+  part(holder, 0.015, 0.13, 0.09, 0xfafafa, x0 + 0.0075, 1.15, GZ - 0.25);
 }
 
 // ---------- 絵（パレットの小さな絵。模型をななめ上から描く） ----------

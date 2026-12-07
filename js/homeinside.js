@@ -23,7 +23,7 @@ export function roomListOf(v, look, decorAll, extra = null) {
 }
 
 export async function openHomeInside({ v, look, extra = null }) {
-  const name = v ? `${v.display || v.name || '村人'}の家` : '空き家';
+  const name = v ? `${v.display || v.name || '村人'}の${look.apt ? '部屋' : '家'}` : (look.apt ? '空き部屋' : '空き家'); // マンションは「〇〇の部屋」
   const decorAll = await loadDecor().catch(() => ({}));
   const list = roomListOf(v, look, decorAll, extra);
   const box = document.createElement('div');
@@ -45,7 +45,7 @@ export async function openHomeInside({ v, look, extra = null }) {
   scene.add(sun);
   const room = new THREE.Group(); scene.add(room);
   buildRoom(room, look, list, 'vhome:' + (v ? v.key : ''));
-  room.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  room.traverse((o) => { if (o.isMesh) { o.castShadow = !o.userData.noShadow; o.receiveShadow = true; } }); // 窓の外の空（ガラス）は影を落とさない
   // 住んでいる人：扉の前のマス（何も置けない所）に、扉（見ている人）の側を向いて立つ
   let ch = null;
   if (v) {

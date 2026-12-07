@@ -1736,10 +1736,12 @@ const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08
 //   まだ飾っていない人の部屋は、ベッドとチェストだけ（12/8 本人「インテリアも必要最小限、チェストとベッドだけでいい」。前は机・本だな・絵なども足していた）。自分で飾った人はその飾りのまま
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
 export const HUT_ROOM = { w: 7.6, d: 6.4 };
-export async function openVillageHouse(v, config) {
+// apt：マンションの部屋の時の棟の種類（'A' もりのハイツ・'C' そらのテラス）。部屋の広さは家と同じで、中はマンションの部屋（js/decor3d.js の aptRoom）
+export async function openVillageHouse(v, config, apt = null) {
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
-  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM } });
+  const look = apt ? { kind: 'house', w: HUT_LOOK.w, d: HUT_LOOK.d, h: HUT_LOOK.h, apt, ...HUT_ROOM } : { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM };
+  return openHomeInside({ v, look });
 }
 
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）
@@ -1764,7 +1766,7 @@ export function openVillageApt(apt, config) {
       b.style.cssText = 'display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid #ead9bd;border-radius:10px;padding:8px 10px;margin:3px 0;font-size:15px;' + (r ? 'background:#fff;cursor:pointer' : 'background:#f6efe2;cursor:default');
       b.innerHTML = `<span style="color:#9b6b3d;flex:none">${fl}0${room} 号室</span><span style="flex:1;${one}"></span>`;
       b.lastChild.textContent = r ? (r.v.display || r.v.key) : '空き';
-      if (r) b.onclick = () => { bg.remove(); openVillageHouse(r.v, config); }; else b.style.color = '#a08b70';
+      if (r) b.onclick = () => { bg.remove(); openVillageHouse(r.v, config, apt.type); }; else b.style.color = '#a08b70';
       list.appendChild(b);
     }
   }
