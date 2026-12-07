@@ -17,12 +17,14 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));</script>
+<!-- 読みこみの間に前の画面（タブの列・釣りの画面・下の欄）が一瞬出ないよう、最初は隠しておく（12/8 本人）。出すのは js/play/main.js（タイルの一覧か ?tab= の遊び） -->
+<style>.playpage .ptabs[hidden], .playpage .pstage[hidden], .playpage .pinfo[hidden] { display: none !important; }</style>
 </head>
 <body>
-<main class="wrap playpage" id="main">
+<main class="wrap playpage" id="main" hidden>
   <div class="playhead"><h1>遊ぶ</h1></div>
   <div id="whobox"></div>
-  <div class="ptabs" role="tablist" aria-label="遊び">
+  <div class="ptabs" role="tablist" aria-label="遊び" hidden>
     <button type="button" class="ptab on" role="tab" aria-selected="true" data-tab="fish" data-icon="fish">釣り</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="treasure" data-icon="gift">宝探し</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="chore" data-icon="trees">おてつだい</button>
@@ -33,13 +35,13 @@
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="bag" data-icon="backpack">持ち物</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="trade" data-icon="rotate-cw" hidden>トレード</button>
   </div>
-  <div class="pstage" id="stage">
+  <div class="pstage" id="stage" hidden>
     <div class="phud"><span class="chip" id="left" hidden></span><div class="cbar" id="cbar" hidden></div></div>
     <p class="pmsg" id="pmsg" role="status" aria-live="polite"></p>
     <button type="button" class="pact" id="act" hidden></button>
     <div class="pcard card" id="pcard" role="dialog" aria-live="polite" hidden></div>
   </div>
-  <section class="card pinfo" id="pinfo"></section>
+  <section class="card pinfo" id="pinfo" hidden></section>
   <section class="card pbag" id="bag" hidden></section>
   <section class="card pcave" id="cave" hidden></section>
   <section class="card pfarm" id="farm" hidden></section>
