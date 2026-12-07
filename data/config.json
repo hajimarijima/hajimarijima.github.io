@@ -1799,7 +1799,7 @@
     "on": true,
     "extras": true,
     "apts": true,
-    "aptsMin": 3,
+    "aptsMin": 4,
     "aptsNote": "apts が true の時、家と路地が埋まったら住む人をマンション（js/apartment.js。A：もりのハイツ 3 階・101〜304 号室、C：そらのテラス 7 階・201〜704 号室）に住ませる。aptsMin は人が少なくても建てておく棟数（はじめの 2 棟は A。空き部屋は「空き」と出る）"
   },
   "board": {

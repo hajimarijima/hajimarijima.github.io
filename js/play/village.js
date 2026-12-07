@@ -1500,8 +1500,9 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
     while (left > 0 || apts.length < (APT.min || 0)) { // min：人が少なくても A を何棟か建てておく（空き部屋は空室のまま）
       const type = apts.length < 2 ? 'A' : 'C', fp = APT[type], cap = type === 'A' ? 12 : 24;
       let best = null, bd = Infinity;
-      const ref = apts.length >= 2 ? { x: apts.reduce((a, q) => a + q.x, 0) / apts.length, z: apts.reduce((a, q) => a + q.z, 0) / apts.length } : { x: CX, z: CZ }; // A 2 棟は通りの両側に向かい合わせ、C はそのとなりから順に（建てたマンションのいちばん近く）
-      for (let ai = 0; ai < 4; ai++) for (const side of [1, -1]) for (let k = 0; k < 40; k++) {
+      // 並べ方：北の通りの先（町と遊ぶの村で同じ）。1 棟目は広場にいちばん近い所、2 棟目はその向かい。そのあとも、となり→向かいの順で 2 棟ずつ向かい合わせに（A 2 棟、その奥に C 2 棟、…）
+      const last = apts[apts.length - 1], ref = !last ? { x: CX, z: CZ } : apts.length % 2 ? { x: 2 * CX - last.x, z: last.z } : { x: CX, z: last.z }; // 奇数棟目のあとは向かい、偶数棟目のあとはそのとなり
+      for (const arms of [[2], [0, 1, 2, 3]]) { if (best) break; for (const ai of arms) for (const side of [1, -1]) for (let k = 0; k < 40; k++) { // 北の通りに置けない時だけ、ほかの通りへ
         if (occ.has(key('m', ai, side, k)) || occ.has(key('m', ai, side, k + 1)) || isShop(ai, side, k) || isShop(ai, side, k + 1) || k < nBase(ai, side)) continue;
         if (k > 0 && !has(ai, side, k - 1)) continue; // 通りの家のつづき
         const p = aptAt(ai, side, k, fp), dd = Math.hypot(p.x - ref.x, p.z - ref.z);
@@ -1513,7 +1514,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
         if (keepHit(r, 1.5) || fixed.slice(3).some((q) => ov(r, q, 1.0)) || taken.some((q) => ov(r, q, 1.0))) continue;
         if ([...laneOf.values()].some((L2) => ov(r, laneRect(L2.ai, L2.side, L2.k, L2.t1), 0.8))) continue;
         best = { ...p, ai, side, k, type, cap }; bd = dd;
-      }
+      } }
       if (!best) break;
       apts.push(best); left -= best.cap;
       occ.add(key('m', best.ai, best.side, best.k)); occ.add(key('m', best.ai, best.side, best.k + 1));

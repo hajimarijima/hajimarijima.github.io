@@ -640,7 +640,7 @@ async function main() {
   // 村（テスト）：動画の村の並び A を歩いて見る。play.html?village=1 か config.village.on が true の時だけ（js/play/village.js は その時だけ読む）
   const villageOn = new URLSearchParams(location.search).get('village') === '1'; // 本番では村タブを出さない（12/7 本人の希望で外した。確かめ用の ?village=1 だけ。ゲーセン・競技場の js は残す：トップの島から入る形にする）
   if (villageOn) {
-    V = (await import('./village.js')).buildVillage({ config, villagers: vlist });
+    V = (await import('./village.js')).buildVillage({ config, villagers: vlist }); if (window.PLAY) window.PLAY.V = V; // 確かめ用
     vmark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
     vmark.rotation.x = -Math.PI / 2; V.scene.add(vmark);
     window.PLAY.V = V; window.PLAY.villageWalk = villageWalk; // 確かめ用
