@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>見た目ガチャ</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root { --bg: #f6f1e4; --card: #fffdf6; --ink: #2f2c26; --sub: #7a7466; --red: #b8312f; --line: #e4dccb;
+    --N: #9aa3a8; --R: #3f8fd6; --SR: #a35bd6; --SSR: #f0a020; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 14px 16px 24px; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  h1 { font-size: 22px; margin: 4px 0; white-space: nowrap; }
+  .note { font-size: 13px; color: var(--sub); margin: 0 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sound { margin-left: auto; padding: 6px 10px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; color: var(--ink); }
+  .cols { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 330px minmax(0, 1fr); } .right { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  /* ?mode=gacha は引くだけ、?mode=wear は着せ替えだけ（遊ぶページのタブで分けて出す） */
+  body.m-gacha .mid, body.m-gacha .right { display: none; } body.m-gacha .cols { grid-template-columns: minmax(0, 440px); justify-content: center; }
+  body.m-gacha .page { max-width: 472px; } /* 見出し・説明・音のボタンを機械の列と同じ幅にそろえる */
+  /* 着せ替え：上にキャラ（少し小さめ）、下に選ぶ一覧。PC でもスマホでも縦に並べる */
+  body.m-wear .left, body.m-wear #sound { display: none !important; }
+  body.m-wear .cols { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin: 0 auto; gap: 10px; }
+  body.m-wear .right { grid-column: auto; min-height: 0; }
+  body.m-wear .view { height: 240px; }
+  body.m-wear .top { margin-bottom: 8px; }
+  .opts .off + .off { margin-left: 0; } /* 「ランダム」「ぜんぶはずす」を右に並べる（広い幅で離れない） */
+  .top .sg-bar { margin: 0 0 0 auto; padding: 4px 8px 4px 4px; gap: 8px; border-radius: 12px; }
+  .top .sg-btn { padding: 6px 12px; font-size: 13px; border-radius: 9px; }
+  .top .sg-tx { flex-direction: row; align-items: baseline; gap: 8px; }
+  .top .sg-rule { font-size: 13px; } .top .sg-sub { font-size: 11px; }
+  body.m-wear .slots { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  body.m-wear .grid { height: 300px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  @media (max-width: 560px) {
+    body.m-wear .view { height: 270px; }
+    body.m-wear .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body.m-wear .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  .gkind { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .gkind button { padding: 9px 4px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; font-size: 14px; font-weight: 800; color: var(--ink); white-space: nowrap; cursor: pointer; }
+  .gkind button.on { background: #2f6fa8; border-color: #2f6fa8; color: #fff; }
+  .sound { display: inline-flex; align-items: center; gap: 5px; }
+  .sound svg { width: 18px; height: 18px; flex: none; }
+  .skf { display: inline-block; width: 72px; height: 72px; background-size: 800% 800%; background-position: 14.2857% 14.2857%; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,.2); vertical-align: middle; }
+  .it .skf { display: block; margin: 0 auto; }
+  .halo .skf { width: 150px; height: 150px; animation: bob 2s ease-in-out infinite; }
+  .card .front .skf { width: 52px; height: 52px; flex: none; margin: 4px 0 6px; }
+  .set .ics .skf { width: 22px; height: 22px; }
+  .set button:disabled { opacity: .45; cursor: default; }
+  .wallet { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 10px; white-space: nowrap; }
+  .coin { width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; image-rendering: pixelated; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); flex: none; }
+  .wallet b { font-size: 22px; }
+  .machine { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+  .scene { position: relative; height: 300px; overflow: hidden; }
+  .panel { background: var(--card); padding: 12px 14px 14px; }
+  .price { font-size: 12px; color: var(--sub); margin: 0 0 8px; text-align: center; white-space: nowrap; }
+  .btns { display: flex; gap: 8px; }
+  .btns button { flex: 1; padding: 14px 4px; border: none; border-radius: 14px; font: inherit; font-weight: 800; font-size: 15px; color: #fff; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+  .btns button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+  .free { background: #2f7a4a; } .one { background: var(--red); } .ten { background: #7a3fa8; }
+  .btns button:disabled { background: #c9c2b2; cursor: default; box-shadow: none; }
+  .rates { margin-top: 12px; background: var(--card); border-radius: 14px; padding: 10px 14px; font-size: 13px; }
+  .rates summary { cursor: pointer; font-weight: 700; white-space: nowrap; }
+  .rates table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .rates td { padding: 4px 2px; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  .tag { display: inline-block; min-width: 40px; text-align: center; padding: 1px 6px; border-radius: 6px; color: #fff; font-weight: 800; font-size: 12px; }
+
+  /* ===== 3D の着せかえ ===== */
+  .view { position: relative; height: 560px; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.14); background: linear-gradient(#bfe6ff, #e9f6ff 55%, #f7f1df); touch-action: none; }
+  .view canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  .view canvas:active { cursor: grabbing; }
+  .hint { position: absolute; left: 12px; top: 10px; font-size: 12px; color: #2f4a5e; background: rgba(255,255,255,.7); padding: 4px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+  .skinbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.85); padding: 4px 6px; border-radius: 999px; white-space: nowrap; }
+  .skinbar button { width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--ink); color: #fff; font-weight: 900; cursor: pointer; }
+  .skinbar span { font-size: 13px; font-weight: 700; min-width: 86px; text-align: center; }
+  .viewbtns { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .viewbtns button { padding: 6px 10px; border-radius: 10px; border: none; background: rgba(255,255,255,.85); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; color: var(--ink); }
+
+  /* ===== 右：見た目をえらぶ ===== */
+  .right { background: var(--card); border-radius: 22px; box-shadow: 0 6px 18px rgba(0,0,0,.1); padding: 12px; display: flex; flex-direction: column; min-height: 560px; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .slots button { padding: 8px 2px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--ink); position: relative; }
+  .slots button.on { border-color: var(--red); color: var(--red); }
+  .slots button i { position: absolute; right: 5px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: #2f9a5a; }
+  .opts { display: flex; align-items: center; gap: 8px; margin: 10px 2px 8px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  @media (max-width: 420px) { .opts > span { display: none; } } /* 携帯では説明を出さず、ボタンが枠からはみ出さないように */
+  .opts label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .opts .off { margin-left: auto; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
+  .grid { flex: none; height: 330px; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; align-content: start; padding: 2px; }
+  .it { position: relative; border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 4px 4px 6px; cursor: pointer; text-align: center; }
+  .it img { width: 72px; height: 72px; display: block; margin: 0 auto; }
+  .it .nm { font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .it .rk { position: absolute; left: 5px; top: 5px; font-size: 10px; font-weight: 900; color: #fff; padding: 0 5px; border-radius: 5px; }
+  .it .cnt { position: absolute; right: 6px; top: 5px; font-size: 11px; font-weight: 800; color: var(--sub); }
+  .it.lock { background: #f7f4ec; }
+  .it.lock .cnt { color: #b0a890; }
+  .it.on { border-color: var(--red); box-shadow: 0 0 0 2px var(--red) inset; }
+  .count { font-size: 12px; color: var(--sub); margin: 8px 2px 0; white-space: nowrap; }
+
+  /* ===== 演出（全画面） ===== */
+  .over { position: fixed; inset: 0; z-index: 10; display: none; overflow: hidden; }
+  .over.on { display: block; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash .6s ease-out; }
+  @keyframes flash { 0% { opacity: 0; } 15% { opacity: .95; } 100% { opacity: 0; } }
+  .reveal { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: rgba(8,10,16,.72); user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #revealBody { position: relative; width: 100%; max-width: 560px; display: flex; justify-content: center; }
+  .reveal.on { display: flex; }
+  .one-prize { position: relative; text-align: center; color: #fff; animation: pop .55s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes pop { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+  .one-prize .rk { font-size: 20px; font-weight: 900; letter-spacing: .12em; color: var(--c); text-shadow: 0 0 12px var(--c); white-space: nowrap; }
+  .one-prize .halo { width: 210px; height: 210px; margin: 6px auto 10px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, color-mix(in srgb, var(--c) 60%, transparent), transparent 70%); }
+  .one-prize .halo img { width: 170px; height: 170px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); animation: bob 2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-8px); } }
+  .one-prize .nm { font-size: 28px; font-weight: 900; white-space: nowrap; }
+  .grid10 { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: min(540px, 100%); perspective: 600px; }
+  .card { position: relative; height: 112px; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3,1.3,.5,1); }
+  .card.flip { transform: rotateY(180deg); }
+  .card > div { position: absolute; inset: 0; border-radius: 12px; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  /* カードの裏：島の絵（ヤシの木と海と太陽）。青い枠 */
+  .card .back { background: radial-gradient(rgba(47,127,184,.16) 1.4px, transparent 1.6px) 0 0 / 9px 9px, linear-gradient(160deg, #f4fbff, #d8eefa); border: 3px solid #2f7fb8; box-shadow: inset 0 0 0 3px #f4fbff, inset 0 0 0 4px rgba(47,127,184,.45), 0 4px 10px rgba(0,0,0,.3); }
+  .card .back::before { content: ""; width: 50px; height: 50px; border-radius: 10px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20width%3D'16'%20height%3D'11'%20fill%3D'%23bfe8ff'%2F%3E%3Crect%20y%3D'11'%20width%3D'16'%20height%3D'5'%20fill%3D'%233f9fd8'%2F%3E%3Crect%20x%3D'1'%20y%3D'13'%20width%3D'3'%20height%3D'1'%20fill%3D'%238fd3ff'%2F%3E%3Crect%20x%3D'10'%20y%3D'14'%20width%3D'4'%20height%3D'1'%20fill%3D'%238fd3ff'%2F%3E%3Crect%20x%3D'11'%20y%3D'2'%20width%3D'3'%20height%3D'3'%20fill%3D'%23ffd84a'%2F%3E%3Crect%20x%3D'10'%20y%3D'3'%20width%3D'5'%20height%3D'1'%20fill%3D'%23ffd84a'%2F%3E%3Crect%20x%3D'12'%20y%3D'1'%20width%3D'1'%20height%3D'5'%20fill%3D'%23ffd84a'%2F%3E%3Crect%20x%3D'3'%20y%3D'10'%20width%3D'9'%20height%3D'2'%20fill%3D'%23f0d890'%2F%3E%3Crect%20x%3D'5'%20y%3D'9'%20width%3D'5'%20height%3D'1'%20fill%3D'%23f0d890'%2F%3E%3Crect%20x%3D'7'%20y%3D'6'%20width%3D'1'%20height%3D'3'%20fill%3D'%238a5a2a'%2F%3E%3Crect%20x%3D'8'%20y%3D'5'%20width%3D'1'%20height%3D'1'%20fill%3D'%238a5a2a'%2F%3E%3Crect%20x%3D'5'%20y%3D'4'%20width%3D'3'%20height%3D'1'%20fill%3D'%233fae4a'%2F%3E%3Crect%20x%3D'4'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%233fae4a'%2F%3E%3Crect%20x%3D'8'%20y%3D'3'%20width%3D'3'%20height%3D'1'%20fill%3D'%233fae4a'%2F%3E%3Crect%20x%3D'9'%20y%3D'4'%20width%3D'2'%20height%3D'1'%20fill%3D'%233fae4a'%2F%3E%3Crect%20x%3D'10'%20y%3D'5'%20width%3D'1'%20height%3D'1'%20fill%3D'%232f8a3a'%2F%3E%3Crect%20x%3D'6'%20y%3D'3'%20width%3D'2'%20height%3D'1'%20fill%3D'%232f8a3a'%2F%3E%3Crect%20x%3D'4'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%232f8a3a'%2F%3E%3C%2Fsvg%3E") center / cover; image-rendering: pixelated; border: 3px solid #fff; box-shadow: 0 0 0 2px #2f7fb8, 0 3px 6px rgba(0,0,0,.2); }
+  .card .back::after { content: "ISLAND"; margin-top: 6px; font-size: 9px; font-weight: 900; letter-spacing: .2em; color: #2f6fa8; }
+  .card .front { transform: rotateY(180deg); background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 2px var(--c), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); color: #fff; font-size: 11px; padding: 2px; }
+  .card .front img { width: 64px; height: 64px; }
+  .card span { display: block; max-width: 100%; white-space: nowrap; font-size: 10.5px; letter-spacing: -.02em; }
+  .card b { color: var(--c); font-size: 11px; }
+  .acts { display: flex; gap: 10px; margin-top: 22px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .acts.on { opacity: 1; pointer-events: auto; }
+  .acts button { padding: 12px 26px; border: none; border-radius: 12px; background: #fff; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; white-space: nowrap; }
+  .acts .wear { background: #ffe08a; }
+  .skip { position: absolute; right: 10px; top: 10px; z-index: 3; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.25); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+
+  /* ===== カプセルの機械 ===== */
+  .t-capsule { background: radial-gradient(circle at 50% 30%, #ffe9d6, #f3b8a0 70%, #d98a74); }
+  .t-capsule .lights { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; }
+  .t-capsule .lights i { width: 10px; height: 10px; border-radius: 50%; background: #fff6c0; box-shadow: 0 0 8px #ffd860; animation: blink 1s infinite alternate; }
+  .t-capsule .lights i:nth-child(2n) { animation-delay: .5s; }
+  @keyframes blink { to { opacity: .25; } }
+  .cap-mc { position: absolute; left: 50%; bottom: 0; width: 230px; margin-left: -115px; }
+  .cap-dome { position: relative; width: 210px; height: 170px; margin: 0 auto; border-radius: 14px 14px 6px 6px; background: linear-gradient(160deg, rgba(255,255,255,.95), rgba(200,230,255,.5) 60%, rgba(255,255,255,.8)); border: 7px solid #f4f0e6; box-shadow: inset 0 -10px 20px rgba(0,0,0,.08), 0 4px 0 #cfc6b0; overflow: hidden; }
+  .cap-dome::after { content: ""; position: absolute; left: 22px; top: 18px; width: 30px; height: 70px; border-radius: 20px; background: rgba(255,255,255,.7); transform: rotate(18deg); }
+  .cap-dome i { position: absolute; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: inset -4px -6px 0 rgba(0,0,0,.15); transform: rotate(var(--r)); transition: left .32s cubic-bezier(.3,1.5,.5,1), top .32s cubic-bezier(.3,1.5,.5,1); }
+  .cap-dome i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: rgba(255,255,255,.92); }
+  .cap-body { position: relative; height: 110px; margin-top: -4px; background: linear-gradient(#d83c36, #a8251f); border-radius: 12px 12px 6px 6px; box-shadow: inset 0 4px 0 rgba(255,255,255,.25); }
+  .cap-body .knob { position: absolute; left: 34px; top: 22px; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, #e8dcc0); border: 5px solid #7a2a1c; transition: transform .42s cubic-bezier(.45,0,.25,1.2); }
+  .cap-body .knob::before { content: ""; position: absolute; left: 50%; top: 5px; bottom: 5px; width: 12px; margin-left: -6px; background: #7a2a1c; border-radius: 6px; }
+  .cap-body .out { position: absolute; right: 26px; top: 30px; width: 70px; height: 54px; background: #3a120c; border-radius: 10px 10px 30px 30px; box-shadow: inset 0 6px 10px rgba(0,0,0,.6); }
+  .cap-body .plate { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; color: #ffe9b0; font-weight: 900; font-size: 13px; letter-spacing: .2em; }
+  .playing .cap-dome i.shake { animation: jiggle var(--d) ease-in-out 2 alternate; }
+  @keyframes jiggle { from { transform: rotate(var(--r)); } to { transform: translate(var(--jx), var(--jy)) rotate(var(--r)); } }
+  .ball { position: absolute; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: var(--c); box-shadow: inset -10px -14px 0 rgba(0,0,0,.15), 0 10px 20px rgba(0,0,0,.3); }
+  .ball::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #fff; box-shadow: inset 0 3px 0 rgba(0,0,0,.12); }
+  .ball::before { content: ""; position: absolute; left: 11px; top: 9px; width: 16px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.6); z-index: 1; }
+  .playing .ball { left: 62%; top: 78%; margin: -32px 0 0 -32px; z-index: 2; animation: roll 1.1s cubic-bezier(.3,1.4,.5,1) 1.2s both, wob .18s 2.4s 5 alternate; }
+  @keyframes roll { from { transform: translate(0, -20px) scale(.3) rotate(-40deg); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+  @keyframes wob { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+  .sets { margin-top: 12px; }
+  .sets-h { font-size: 13px; font-weight: 800; margin-bottom: 6px; white-space: nowrap; }
+  .set { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); }
+  .set .ics { display: flex; gap: 1px; }
+  .set .ics img { width: 22px; height: 22px; border-radius: 6px; background: rgba(0,0,0,.04); }
+  .set .ics img.no { opacity: .3; filter: grayscale(1); }
+  .set .tx { min-width: 0; }
+  .set .tx b { display: block; font-size: 12px; white-space: nowrap; }
+  .set .tx span { display: block; font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set button { padding: 5px 10px; border: 2px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; color: var(--ink); }
+  .set.act { border-color: var(--sc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 35%, transparent), 0 0 14px color-mix(in srgb, var(--sc) 45%, transparent); }
+  .set.act .tx span { color: var(--ink); font-weight: 700; }
+  .set.act button { background: var(--sc); border-color: var(--sc); color: #fff; }
+  /* 確定演出：上の光が虹色に流れる・中のカプセルが 1 つずつ金色に変わる（文字は出さない） */
+  .cap-dome i.gold { background: linear-gradient(150deg, #fff6b0, #f0bd28 55%, #c8901a) !important; box-shadow: inset -4px -6px 0 rgba(120,70,0,.25), 0 0 8px 2px rgba(255,216,74,.85); }
+  .cap-dome i.gold::after { background: rgba(255,250,225,.92); }
+  .kakutei .lights i { animation: rainbow .5s linear infinite; }
+  .kakutei .lights i:nth-child(2n) { animation-delay: -.25s; }
+  @keyframes rainbow { 0% { background: #ff5a5a; box-shadow: 0 0 10px #ff5a5a; } 25% { background: #ffd84a; box-shadow: 0 0 10px #ffd84a; } 50% { background: #5ad86a; box-shadow: 0 0 10px #5ad86a; } 75% { background: #5aa8ff; box-shadow: 0 0 10px #5aa8ff; } 100% { background: #d06aff; box-shadow: 0 0 10px #d06aff; } }
+  .kakutei .cap-dome { animation: kglow .5s ease-in-out infinite alternate; }
+  @keyframes kglow { from { box-shadow: inset 0 -10px 20px rgba(0,0,0,.08), 0 4px 0 #cfc6b0, 0 0 10px 2px rgba(255,216,74,.6); } to { box-shadow: inset 0 -10px 20px rgba(0,0,0,.08), 0 4px 0 #cfc6b0, 0 0 26px 10px rgba(255,216,74,.95); } }
+  .kstamp { position: absolute; left: 50%; top: 36%; z-index: 6; padding: 6px 20px; border: 4px solid #fff; border-radius: 12px; background: linear-gradient(#fff3a0, #f0b020); color: #a8251f; font-weight: 900; font-size: 30px; white-space: nowrap; box-shadow: 0 4px 0 #a8251f, 0 0 24px rgba(255,216,74,.9); animation: kpop .5s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes kpop { from { transform: translate(-50%, -50%) scale(2.4) rotate(-8deg); opacity: 0; } to { transform: translate(-50%, -50%) scale(1) rotate(-8deg); opacity: 1; } }
+  /* 匂わせ：光がちかちか・星がきらっ */
+  .nioi .lights i { background: #fff0a0; animation: blink .16s infinite alternate; }
+  .hstar { position: absolute; z-index: 4; width: 22px; height: 22px; background: #fff6b0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 6px #ffd84a); animation: twinkle .7s ease-out both; }
+  @keyframes twinkle { 0% { transform: scale(0) rotate(0); opacity: 0; } 40% { transform: scale(1.3) rotate(45deg); opacity: 1; } 100% { transform: scale(0) rotate(90deg); opacity: 0; } }
+  /* 匂わせ 2：機械がぶるぶるゆれて、光がオレンジにちかちか */
+  .nioi-shake .cap-mc { animation: nshake .45s ease-in-out 3; }
+  @keyframes nshake { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-7px) rotate(-2deg); } 40% { transform: translateX(7px) rotate(2deg); } 60% { transform: translateX(-5px) rotate(-1deg); } 80% { transform: translateX(5px) rotate(1deg); } }
+  .nioi-shake .lights i { background: #ffb04a; box-shadow: 0 0 10px #ff9a2a; animation: blink .2s infinite alternate; }
+  /* 匂わせ 3：ドームの中を流れ星が横切る */
+  .nstreak { position: absolute; z-index: 4; left: -70px; top: var(--y); width: 70px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgba(255,246,176,0), #fff6b0 70%, #fff); filter: drop-shadow(0 0 6px #ffd84a); transform: rotate(22deg); animation: nstreak .6s ease-in both; }
+  @keyframes nstreak { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 1; } 100% { translate: 300px 120px; opacity: 0; } }
+  /* 匂わせ 4：金色のあわが下からふわっと上がる */
+  .nbub { position: absolute; z-index: 4; bottom: -24px; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, rgba(255,240,160,.75) 55%, rgba(255,200,60,.35)); box-shadow: 0 0 8px rgba(255,216,74,.8); animation: nbub 1.2s ease-out both; }
+  @keyframes nbub { 0% { transform: translateY(0) scale(.4); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-200px) scale(1); opacity: 0; } }
+  /* 匂わせ 5：中のカプセルが 1 つだけ金色に光ってどくどく */
+  .cap-dome i.nglow { z-index: 3; animation: nglow .28s ease-in-out 6 alternate; }
+  @keyframes nglow { from { box-shadow: inset -4px -6px 0 rgba(0,0,0,.15), 0 0 4px 1px rgba(255,216,74,.5); } to { box-shadow: inset -4px -6px 0 rgba(0,0,0,.15), 0 0 18px 8px rgba(255,216,74,1); } }
+  .glowSR { box-shadow: 0 0 10px 3px var(--c) !important; }
+  .glowSSR { box-shadow: 0 0 16px 7px var(--c) !important; }
+  .mball { position: absolute; left: 152px; top: 206px; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: var(--c); box-shadow: inset -4px -5px 0 rgba(0,0,0,.15); z-index: 3; animation: hop 1.3s cubic-bezier(.3,.6,.6,1) both; }
+  .mball::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #fff; }
+  @keyframes hop { 0% { transform: translate(0,-10px) scale(.3) rotate(var(--r)); opacity: 0; } 12% { opacity: 1; transform: translate(10px,-34px) scale(1) rotate(calc(var(--r) + 15deg)); } 35% { transform: translate(48px,22px) rotate(calc(var(--r) + 40deg)); } 52% { transform: translate(84px,-8px) rotate(calc(var(--r) + 55deg)); } 70% { transform: translate(120px,32px) rotate(calc(var(--r) + 75deg)); } 100% { transform: translate(240px,90px) rotate(calc(var(--r) + 110deg)); opacity: 0; } }
+</style>
+<style id="nosel">*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}img,canvas,svg{-webkit-user-drag:none}</style><script>addEventListener('contextmenu',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()});addEventListener('dragstart',function(e){var t=e.target;if(t&&(t.tagName==='IMG'||t.tagName==='CANVAS'||t.tagName==='A'))e.preventDefault()});addEventListener('selectstart',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()})</script>
+</head>
+<body>
+<script>/* 開いた時から画面の形を決める（着せ替えでガチャの画面が一瞬出ないように） */ (function () { var m = new URLSearchParams(location.search).get('mode'); if (m) document.body.classList.add('m-' + m); })();</script>
+<div class="page">
+  <div class="top"><h1>ガチャ</h1><button id="sound" class="sound" aria-label="音"></button></div>
+  <script>if (document.body.classList.contains('m-wear')) document.querySelector('.top h1').textContent = '着せ替え';</script>
+  <div class="cols">
+    <section class="left">
+      <div class="gkind" id="gkind"><button data-k="look">着せ替えガチャ</button><button data-k="room">インテリアガチャ</button></div>
+      <div class="wallet"><span class="coin"></span>島コイン <b id="coins">0</b></div>
+      <div class="machine">
+        <div class="scene" id="mainScene"></div>
+        <button class="skip" id="skip" style="display:none">とばす</button>
+        <div class="panel">
+          <p class="price">島コインで引ける（1 回 300・10 連 3,000）</p>
+          <div class="btns">
+            <button class="one" id="b-one">1 回 300</button>
+            <button class="ten" id="b-ten">10 連 3,000</button>
+          </div>
+        </div>
+      </div>
+      <details class="rates"><summary id="ratesH">出る物と確率</summary><table id="rates"></table></details>
+    </section>
+    <section class="mid">
+      <div class="view" id="view">
+        <div class="hint">ドラッグで回す・ホイールで近づく</div>
+        <div class="viewbtns"><button data-v="front">前</button><button data-v="back">うしろ</button><button data-v="top">上</button><button data-v="feet">足もと</button></div>
+        <div class="skinbar"><button id="skinPrev">◀</button><span id="skinName">スキン 1</span><button id="skinNext">▶</button></div>
+      </div>
+    </section>
+    <section class="right">
+      <div class="slots" id="slots"></div>
+      <div class="opts"><span>ガチャで出た物を着られます</span><button class="off" id="randAll">ランダム</button><button class="off" id="offAll">ぜんぶはずす</button></div>
+      <div class="grid" id="grid"></div>
+      <div class="count" id="count"></div>
+      <div class="sets"><div class="sets-h">セット衣装（ぜんぶ着ると効果）</div><div id="sets"></div></div>
+    </section>
+  </div>
+</div>
+
+<div class="over" id="over">
+  <div class="flash" id="flash"></div>
+  <div class="reveal" id="reveal"><div id="revealBody"></div><div class="acts" id="acts"><button class="wear" id="wear">着てみる</button><button id="close">とじる</button></div></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { makeCharacter, setArmor } from './js/character.js';
+import { FURN, FURN_IDS, THEMES, BASE_PAL, makeFurniture } from './js/room_test_furniture.js';
+
+// ───────── 見た目（152 種類）。slot＝つける場所、kind＝形、c / c2＝色 ─────────
+const RANKS = ['N', 'R', 'SR', 'SSR'];
+const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' }; // ゲーム全体のレアリティ名にそろえる（色も 灰白・青・紫・金 で同じ）
+const RATE = { N: 72, R: 24, SR: 3.5, SSR: 0.5 }; // レアは出にくく
+const SLOTS = [['hat', '帽子'], ['glasses', 'メガネ'], ['armor', '服・鎧'], ['neck', '首まわり'], ['back', '背中'], ['hand', '手に持つ'], ['feet', 'くつ']];
+const L = (slot, r, name, kind, c, c2) => ({ slot, r, name, kind, c, c2 });
+// 服 50 種類（kind 'outfit'）。c＝本体、a＝えり・そで口、b＝もう 1 色。sl＝そで、lg＝脚、sk＝スカート（len＝長さ px・t＝段・fl＝広がり）
+const OUTFITS = [
+  ['R', 'セーラー服', { c: '#f6f6fa', a: '#2a3a7a', b: '#ffffff', col: 'sailor', bow: '#d83a4a', sl: 'short', sk: { len: 5, fl: 0.5, pl: 1, c: '#2a3a7a' } }],
+  ['R', 'メイド服', { c: '#2a2a3a', a: '#ffffff', col: 'round', ap: '#ffffff', sl: 'puff', cf: '#ffffff', sk: { len: 6, fl: 0.9, c: '#2a2a3a', fr: '#ffffff', lace: '#ffffff', ap: 1 } }],
+  ['N', 'いちごのワンピース', { c: '#ff9ab4', a: '#ffffff', col: 'round', bow: '#e83a5a', sl: 'puff', cf: '#ffffff', pr: ['straw'], sk: { len: 6, t: 2, fl: 1, cs: ['#ff9ab4', '#ffffff'], fr: '#ffffff', pr: 'straw', lace: '#ffffff' } }],
+  ['SR', 'ロリータドレス', { c: '#ffc4dc', a: '#ffffff', col: 'frill', bow: '#ff6aa4', btn: '#ffffff', sl: 'bell', cf: '#ffffff', sk: { len: 7, t: 3, fl: 1.2, cs: ['#ffc4dc', '#ffd8e8', '#ffc4dc'], fr: '#ffffff', lace: '#ffffff', bows: '#ff6aa4' } }],
+  ['N', 'パーカー', { c: '#8ccaf2', a: '#ffffff', pk: 'kanga', str: '#ffffff', zip: 1, hood: 1, sl: 'long', cf: '#6ab0e0', lg: 'pants', lc: '#3a4a6a' }],
+  ['N', 'オーバーオール', { c: '#f6ecd6', a: '#c84a3a', ov: '#4a7ac8', btn: '#e8c040', sl: 'short', lg: 'pants', lc: '#4a7ac8', lcf: '#6a98e0' }],
+  ['N', '体操服', { c: '#ffffff', a: '#3a6ad0', col: 'vneck', sl: 'short', cf: '#3a6ad0', lg: 'shorts', lc: '#2a3a8a' }],
+  ['R', 'チアガール', { c: '#e8404a', a: '#ffffff', col: 'vneck', st: '#ffffff', stn: 2, sl: 'none', sk: { len: 3.5, fl: 1, pl: 1, cs: ['#e8404a', '#ffffff'], t: 2 } }],
+  ['R', 'ゆかた', { c: '#3a4ab0', a: '#ffffff', col: 'kimono', obi: '#f0c040', b: '#e85a7a', pr: ['flower', '#ffffff'], sl: 'furi', cf: '#ffffff', sk: { len: 9.5, fl: 0.1, c: '#3a4ab0', pr: 'flower' } }],
+  ['N', 'ナース服', { c: '#ffdce8', a: '#ffffff', col: 'shirt', btn: '#ffffff', pk: 'chest', pr: ['cross', '#e83a4a'], belt: '#ffffff', sl: 'short', cf: '#ffffff', sk: { len: 5, fl: 0.4, c: '#ffdce8' } }],
+  ['N', 'お星さまパジャマ', { c: '#bfe0ff', a: '#ffffff', col: 'shirt', btn: '#ffe060', pk: 'chest', pr: ['star', '#ffe060'], sl: 'long', cf: '#ffffff', lg: 'pants', lc: '#bfe0ff', lcf: '#ffffff' }],
+  ['N', 'ハートのパジャマ', { c: '#ffe0ec', a: '#ff7aa4', col: 'round', btn: '#ff7aa4', pr: ['heart', '#ff7aa4'], sl: 'long', cf: '#ff7aa4', lg: 'pants', lc: '#ffe0ec', lcf: '#ff7aa4' }],
+  ['R', 'ベビードール', { c: '#fff2a0', a: '#ffffff', col: 'frill', bow: '#ffb040', sl: 'cap', cf: '#ffffff', sk: { len: 4.5, t: 2, fl: 1.5, cs: ['#fff2a0', '#fff8d0'], fr: '#ffffff', lace: '#ffffff' } }],
+  ['R', 'ブレザーの制服', { c: '#ffffff', a: '#2a3050', op: '#2a3050', bow: '#d03a4a', btn: '#e8c040', sl: 'long', slc: '#2a3050', cf: '#3a4060', sk: { len: 5, fl: 0.5, pl: 1, c: '#7a3040', ch: '#3a1a24' } }],
+  ['SR', 'プリンセスドレス', { c: '#a8d4ff', a: '#ffffff', col: 'frill', bow: '#ffffff', gem: '#ff6ab0', sl: 'puff', cf: '#ffffff', sk: { len: 9.5, t: 3, fl: 1.6, cs: ['#a8d4ff', '#c4e2ff', '#a8d4ff'], fr: '#ffffff', lace: '#ffffff', bows: '#ffffff' } }],
+  ['SSR', 'ウェディングドレス', { c: '#fffdf8', a: '#ffffff', col: 'frill', pearl: '#fff8f0', bow: '#fff6ea', sl: 'none', sk: { len: 10, t: 3, fl: 2, cs: ['#fffdf8', '#fff8f0', '#fffdf8'], fr: '#ffffff', lace: '#ffffff', bows: '#ffeef4' } }],
+  ['SR', '魔法少女', { c: '#ff6ab4', a: '#ffffff', col: 'sailor', b: '#ffd040', bow: ['#ffd040', 1.35], gem: '#60e0ff', belt: '#ffd040', sl: 'puff', cf: '#ffd040', sk: { len: 4.5, t: 2, fl: 1.4, cs: ['#ff6ab4', '#ffffff'], fr: '#ffd040', lace: '#ffffff' } }],
+  ['R', 'アイドル衣装', { c: '#ffffff', a: '#3ac8d4', col: 'frill', bow: '#3ac8d4', st: '#3ac8d4', stn: 1, sl: 'cap', cf: '#3ac8d4', lg: 'socks', lc: '#ffffff', lcf: '#3ac8d4', sk: { len: 4, fl: 1.2, pl: 1, cs: ['#3ac8d4'], fr: '#ffffff', t: 1 } }],
+  ['N', 'カフェの店員', { c: '#ffffff', a: '#ffffff', col: 'shirt', bow: '#2a2a2a', ap: '#6a4a2a', sl: 'long', cf: '#ffffff', lg: 'pants', lc: '#2a2a32', sk: null }],
+  ['N', 'ニットのセーター', { c: '#ecc890', a: '#d8b078', col: 'high', rib: 1, sl: 'long', cf: '#d8b078', lg: 'pants', lc: '#4a6a9a' }],
+  ['R', 'サンタさんの服', { c: '#d8302a', a: '#ffffff', fur: '#ffffff', belt: '#2a2a2a', btn: '#ffffff', sl: 'long', cf: '#ffffff', sk: { len: 4.5, fl: 1, c: '#d8302a', fr: '#ffffff' } }],
+  ['R', 'かぼちゃのドレス', { c: '#f08a20', a: '#6a3a9a', col: 'frill', pr: ['pump'], sl: 'puff', slc: '#6a3a9a', cf: '#2a2a2a', lg: 'socks', lc: '#6a3a9a', lcf: '#2a2a2a', sk: { tu: 1, cs: ['#2a2a2a', '#6a3a9a'] } }],
+  ['R', '魔女っ子ワンピース', { c: '#3a2a5a', a: '#9a6ae8', col: 'frill', bow: '#9a6ae8', pr: ['star', '#ffe060'], sl: 'bell', cf: '#9a6ae8', sk: { len: 6, t: 2, fl: 1.1, cs: ['#3a2a5a', '#4a3a7a'], fr: '#9a6ae8', pr: 'star' } }],
+  ['SR', 'チャイナドレス', { c: '#d82a3a', a: '#f0c040', col: 'high', frog: '#f0c040', pr: ['flower', '#f0c040'], sl: 'cap', cf: '#f0c040', sk: { len: 9, fl: 0.2, c: '#d82a3a', fr: '#f0c040', pr: 'flower' } }],
+  ['N', 'デニムジャケット', { c: '#5a82ba', a: '#4a6a9a', col: 'shirt', btn: '#d8d8e0', pk: 'two', sl: 'long', cf: '#4a6a9a', lg: 'pants', lc: '#2a3a5a', lcf: '#3a4a6a' }],
+  ['N', 'ボーダーTシャツ', { c: '#ffffff', a: '#2a3a7a', st: '#2a3a7a', stn: 4, sl: 'short', cf: '#2a3a7a', lg: 'shorts', lc: '#d8bc90' }],
+  ['N', 'ジャンパースカート', { c: '#f8f2e4', a: '#ffffff', col: 'round', ov: '#d86a7a', btn: '#ffffff', sl: 'puff', cf: '#ffffff', sk: { len: 5.5, fl: 0.8, c: '#d86a7a', pl: 1 } }],
+  ['N', 'テニスウェア', { c: '#ffffff', a: '#3aa85a', col: 'vneck', st: '#3aa85a', stn: 1, sl: 'none', sk: { len: 3.5, fl: 0.8, pl: 1, c: '#ffffff', fr: '#3aa85a' } }],
+  ['N', 'マリンの服', { c: '#ffffff', a: '#2a3a7a', b: '#ffffff', col: 'sailor', bow: '#e8c040', sl: 'short', cf: '#2a3a7a', lg: 'shorts', lc: '#2a3a7a' }],
+  ['N', 'ジャージ', { c: '#2a8a4a', a: '#ffffff', zip: 1, col: 'high', st: '#ffffff', stn: 1, sl: 'long', cf: '#ffffff', lg: 'pants', lc: '#2a8a4a', lst: '#ffffff' }],
+  ['R', 'ひよこのつなぎ', { c: '#ffe050', a: '#f09a30', pr: ['chick'], btn: '#f09a30', pk: 'kanga', sl: 'long', cf: '#f09a30', lg: 'pants', lc: '#ffe050', lcf: '#f09a30' }],
+  ['R', 'くまのオーバーオール', { c: '#ffffff', a: '#e86a6a', ov: '#9a6a44', pr: ['bear'], btn: '#f0c040', sl: 'short', cf: '#e86a6a', lg: 'shorts', lc: '#9a6a44' }],
+  ['N', 'フリルブラウス', { c: '#ffffff', a: '#ffffff', col: 'frill', bow: '#ff8ab4', btn: '#ffd0e0', sl: 'puff', cf: '#ffd0e0', lg: 'shorts', lc: '#e88aa4' }],
+  ['N', '水玉ワンピース', { c: '#ff7a7a', a: '#ffffff', col: 'round', dots: '#ffffff', belt: '#ffffff', sl: 'cap', cf: '#ffffff', sk: { len: 6, fl: 0.9, c: '#ff7a7a', dots: '#ffffff', lace: '#ffffff' } }],
+  ['R', '花がらワンピース', { c: '#a8e4b4', a: '#ffffff', col: 'round', pr: ['flower', '#ff8ab4'], bow: '#ff8ab4', sl: 'puff', cf: '#ffffff', sk: { len: 7, t: 2, fl: 1, cs: ['#a8e4b4', '#c4f0cc'], fr: '#ffffff', pr: 'flower' } }],
+  ['SR', 'ゴシックドレス', { c: '#1e1e28', a: '#c02a3a', col: 'frill', bow: '#c02a3a', pr: ['cross', '#c02a3a'], btn: '#c02a3a', sl: 'bell', cf: '#c02a3a', sk: { len: 7.5, t: 3, fl: 1.3, cs: ['#1e1e28', '#2a2a36', '#1e1e28'], fr: '#c02a3a', lace: '#1e1e28', bows: '#c02a3a' } }],
+  ['SR', '雪の妖精', { c: '#e4f6ff', a: '#ffffff', fur: '#ffffff', pr: ['snow', '#7ac8f0'], sl: 'puff', cf: '#ffffff', sk: { len: 5, t: 2, fl: 1.6, cs: ['#e4f6ff', '#c8ecff'], fr: '#ffffff', pr: 'snow' } }],
+  ['SSR', 'ふりそで', { c: '#e84a7a', a: '#ffffff', col: 'kimono', obi: '#f0c040', b: '#3a4ab0', pr: ['flower', '#ffe0ec'], sl: 'furi', cf: '#f0c040', sk: { len: 10, fl: 0.1, c: '#e84a7a', fr: '#f0c040', pr: 'flower' } }],
+  ['R', 'カウガール', { c: '#f4e0c0', a: '#a8642a', vest: '#a8642a', fringe: '#c8844a', belt: '#5a3a1a', bow: '#d83a3a', sl: 'short', cf: '#a8642a', sk: { len: 4, fl: 0.7, c: '#5a82ba', fr: '#4a6a9a' } }],
+  ['N', 'スクールベスト', { c: '#ffffff', a: '#ffffff', col: 'shirt', vest: '#2a3a6a', bow: '#d83a4a', btn: '#e8c040', sl: 'short', cf: '#ffffff', sk: { len: 5, fl: 0.5, pl: 1, c: '#8a8a96' } }],
+  ['N', 'レインコート', { c: '#ffd848', a: '#e8b828', col: 'shirt', btn: '#ffffff', btn2: 1, pk: 'two', sl: 'long', cf: '#e8b828', sk: { len: 6, fl: 0.4, c: '#ffd848', fr: '#e8b828' } }],
+  ['R', 'ピエロの服', { c: '#ffffff', a: '#e83a4a', col: 'frill', dots: '#3a8ae8', pom: '#e83a4a', sl: 'bell', slc: '#ffd040', cf: '#e83a4a', lg: 'pants', lc: '#3a8ae8', lcf: '#e83a4a' }],
+  ['N', 'ミントのワンピース', { c: '#a8f0dc', a: '#ffffff', col: 'round', belt: '#ffffff', backbow: '#ffffff', sl: 'cap', cf: '#ffffff', sk: { len: 6, fl: 1, c: '#a8f0dc', lace: '#ffffff' } }],
+  ['N', 'キャミとフレアスカート', { c: '#ffd0e0', a: '#ffffff', cami: '#ffd0e0', lace: '#ffffff', sl: 'none', sk: { len: 5, fl: 1.4, c: '#ffffff', fr: '#ffd0e0', lace: '#ffffff' } }],
+  ['SR', '星空のドレス', { c: '#1e2a5e', a: '#ffe060', col: 'frill', pr: ['star', '#ffe060'], gem: '#ffe060', sl: 'bell', cf: '#ffe060', sk: { len: 9.5, t: 2, fl: 1.4, cs: ['#1e2a5e', '#2a3a7a'], fr: '#ffe060', pr: 'star' } }],
+  ['N', 'パティシエ', { c: '#ffffff', a: '#ffffff', col: 'high', btn: '#e8e0d0', btn2: 1, bow: '#e85a5a', ap: '#ffffff', sl: 'long', cf: '#f0ece4', lg: 'pants', lc: '#3a3a44' }],
+  ['SR', 'リボンのドレス', { c: '#ffb4cc', a: '#ffffff', col: 'round', bow: ['#ff6aa4', 1.25], backbow: '#ff6aa4', sl: 'puff', cf: '#ff6aa4', sk: { len: 7, t: 3, fl: 1.2, cs: ['#ffb4cc', '#ffc8da', '#ffb4cc'], fr: '#ffffff', bows: '#ff6aa4', lace: '#ffffff' } }],
+  ['R', 'うさぎのエプロン', { c: '#ffe8f0', a: '#ffffff', col: 'round', ap: '#ffffff', pr: ['heart', '#ff9ab4'], sl: 'puff', cf: '#ffffff', sk: { len: 5.5, fl: 1, c: '#ff9ab4', fr: '#ffffff', ap: 1, lace: '#ffffff' } }],
+  ['SR', '天使のドレス', { c: '#fffaf0', a: '#f0c040', col: 'frill', gem: '#f0c040', sl: 'bell', cf: '#f0c040', sk: { len: 7, t: 3, fl: 1.2, cs: ['#fffaf0', '#fff4dc', '#fffaf0'], fr: '#f0c040', lace: '#ffffff' } }],
+  ['SSR', '虹色のドレス', { c: '#ffffff', a: '#ffffff', col: 'frill', bow: '#ffffff', gem: '#ff6ab0', sl: 'puff', cf: '#ffffff', sk: { len: 8, t: 6, fl: 1.3, cs: ['#e84a4a', '#f09a30', '#f0d040', '#5cc060', '#3f8fd6', '#8a5ad6'], fr: '#ffffff', lace: '#ffffff' } }],
+  // ── 男の子の服 ──
+  ['N', 'プルオーバーパーカー', { c: '#9aa0a8', a: '#ffffff', hood: 1, pk: 'kanga', str: '#ffffff', hem: '#80868e', sl: 'long', cf: '#80868e', lg: 'pants', lc: '#2a3040', lpk: 1 }],
+  ['N', 'ジップパーカー', { c: '#2a2a32', a: '#e84a4a', hood: 1, zip: 1, str: '#e84a4a', pk: 'kanga', hem: '#3a3a44', sl: 'long', cf: '#3a3a44', lg: 'pants', lc: '#5a6a8a' }],
+  ['R', 'ねこのパーカー', { c: '#f6f0e4', a: '#ff9ab4', hood: 1, pr: ['cat', '#3a3a44'], pk: 'kanga', str: '#ff9ab4', sl: 'long', cf: '#ff9ab4', lg: 'shorts', lc: '#3a3a44' }],
+  ['R', '学ラン', { c: '#1e2030', a: '#1e2030', col: 'high', btn: '#e8c040', sl: 'long', cf: '#2a2c3e', lg: 'pants', lc: '#1e2030' }],
+  ['N', 'ブレザー（男子）', { c: '#ffffff', a: '#2a3a5a', op: '#2a3a5a', tie: '#c83a3a', btn: '#e8c040', pk: 'chest', sl: 'long', slc: '#2a3a5a', cf: '#3a4a6a', lg: 'pants', lc: '#5a5a66' }],
+  ['R', 'スーツ', { c: '#ffffff', a: '#3a3e4a', op: '#3a3e4a', tie: '#3a6ad0', btn: '#2a2a2a', sl: 'long', slc: '#3a3e4a', cf: '#ffffff', lg: 'pants', lc: '#3a3e4a' }],
+  ['SR', 'タキシード', { c: '#ffffff', a: '#1a1a22', op: '#1a1a22', bow: ['#1a1a22', 0.8], btn: '#1a1a22', sl: 'long', slc: '#1a1a22', cf: '#ffffff', lg: 'pants', lc: '#1a1a22', lst: '#3a3a44', sk: { len: 4.5, fl: 0.15, c: '#1a1a22', coat: 1 } }],
+  ['R', 'スタジャン', { c: '#2a3a7a', a: '#ffffff', col: 'high', btn: '#ffffff', patch: ['bigstar', '#f0c040'], hem: '#ffffff', sl: 'long', slc: '#ffffff', cf: '#2a3a7a', lg: 'pants', lc: '#5a82ba' }],
+  ['R', 'ダウンジャケット', { c: '#e85a3a', a: '#c84a2a', quilt: 1, zip: 1, col: 'high', sl: 'long', slq: 1, cf: '#c84a2a', lg: 'pants', lc: '#2a3040' }],
+  ['SR', 'トレンチコート', { c: '#c8a870', a: '#b0905a', col: 'shirt', btn: '#5a3a1a', btn2: 1, belt: '#a88a50', epa: '#b0905a', sl: 'long', cf: '#a88a50', lg: 'pants', lc: '#3a3a44', sk: { len: 7, fl: 0.35, c: '#c8a870', coat: 1 } }],
+  ['N', '白衣', { c: '#fafafa', a: '#ffffff', col: 'shirt', btn: '#dcdce4', pk: 'chest', tie: '#3a6ad0', sl: 'long', cf: '#e8e8f0', lg: 'pants', lc: '#3a4a6a', sk: { len: 6.5, fl: 0.25, c: '#fafafa', coat: 1 } }],
+  ['SR', 'はかま', { c: '#ffffff', a: '#2a2a3a', col: 'kimono', obi: '#2a2a3a', b: '#ffffff', sl: 'long', slc: '#2a2a3a', cf: '#1e1e2a', sk: { len: 10, fl: 0.55, pl: 1, c: '#4a4a5a' } }],
+  ['R', '忍者の服', { c: '#2a2a3a', a: '#3a3a4e', col: 'kimono', obi: '#a83a3a', b: '#2a2a3a', sl: 'long', cf: '#1a1a26', lg: 'pants', lc: '#2a2a3a', lcf: '#a83a3a' }],
+  ['N', '野球のユニフォーム', { c: '#ffffff', a: '#2a3a7a', col: 'vneck', btn: '#2a3a7a', vst: '#c8d0e8', num: '#2a3a7a', belt: '#2a3a7a', sl: 'short', cf: '#2a3a7a', lg: 'pants', lc: '#ffffff', lcf: '#2a3a7a', lst: '#2a3a7a' }],
+  ['N', 'サッカーのユニフォーム', { c: '#2a8ae8', a: '#ffffff', col: 'vneck', st: '#ffffff', stn: 1, num: '#ffffff', patch: ['bigstar', '#ffffff'], sl: 'short', cf: '#ffffff', lg: 'shorts', lc: '#ffffff' }],
+  ['N', 'チェックのシャツ', { c: '#c83a3a', a: '#a82a2a', col: 'shirt', plaid: '#5a1a1a', btn: '#f0e8dc', pk: 'two', sl: 'long', cf: '#a82a2a', lg: 'pants', lc: '#4a6a9a' }],
+  ['R', '迷彩ジャケット', { c: '#6a7a4a', a: '#4a5a34', col: 'shirt', camo: ['#4a5a34', '#8a8a5a', '#3a3a2a'], pk: 'two', btn: '#3a3a2a', sl: 'long', cf: '#4a5a34', lg: 'pants', lc: '#5a5a3e', lpk: 1 }],
+  ['R', 'ダッフルコート', { c: '#3a4a6a', a: '#2e3c58', hood: 1, tog: '#e8dcb8', pk: 'two', sl: 'long', cf: '#2e3c58', lg: 'pants', lc: '#3a3a44', sk: { len: 5.5, fl: 0.3, c: '#3a4a6a', coat: 1 } }],
+  ['N', '甚平', { c: '#4a6a9a', a: '#3a5a8a', col: 'kimono', b: '#ffffff', pr: ['snow', '#c8d8f0'], sl: 'short', cf: '#3a5a8a', lg: 'shorts', lc: '#4a6a9a' }],
+  ['N', 'つなぎの作業着', { c: '#3a6ac0', a: '#2a5aa8', col: 'shirt', zip: 1, pk: 'two', belt: '#2a3a5a', sl: 'long', cf: '#2a5aa8', lg: 'pants', lc: '#3a6ac0', lpk: 1, lcf: '#2a5aa8' }],
+  ['N', 'セーターベスト', { c: '#ffffff', a: '#ffffff', col: 'shirt', vest: '#8a6a4a', tie: '#2a4a8a', sl: 'long', cf: '#ffffff', lg: 'pants', lc: '#5a5a66' }],
+  ['R', '消防士の服', { c: '#2a2a32', a: '#f0c040', col: 'high', st: '#f0e060', stn: 2, zip: 1, pk: 'two', sl: 'long', slq: 1, cf: '#f0e060', lg: 'pants', lc: '#2a2a32', lcf: '#f0e060' }],
+  ['N', 'カーディガン', { c: '#ffffff', a: '#2a6a4a', op: '#2a6a4a', btn: '#e8e0d0', rib: 1, sl: 'long', slc: '#2a6a4a', cf: '#1e5a3a', lg: 'pants', lc: '#c8b090' }],
+  ['SSR', '王子さまの服', { c: '#ffffff', a: '#f0c040', col: 'high', frog: '#f0c040', btn: '#f0c040', btn2: 1, epa: '#f0c040', gem: '#3a8ae8', belt: '#f0c040', sl: 'long', slc: '#ffffff', cf: '#f0c040', lg: 'pants', lc: '#2a3a7a', lst: '#f0c040', sk: { len: 4.5, fl: 0.3, c: '#ffffff', coat: 1, fr: '#f0c040' } }],
+  ['SR', '執事の服', { c: '#ffffff', a: '#1e1e26', vest: '#3a3a44', bow: ['#1e1e26', 0.8], btn: '#d8d8e0', sl: 'long', slc: '#1e1e26', cf: '#ffffff', lg: 'pants', lc: '#1e1e26', sk: { len: 5.5, fl: 0.15, c: '#1e1e26', coat: 1 } }],
+];
+const ITEMS = [
+  // 帽子 32
+  L('hat', 'N', '麦わら帽子', 'straw', '#e8c870', '#c0392b'), L('hat', 'N', '白い麦わら帽子', 'straw', '#f4ecd8', '#3f8fd6'),
+  L('hat', 'N', '赤いキャップ', 'cap', '#d8352c', '#ffffff'), L('hat', 'N', '青いキャップ', 'cap', '#2f6fd0', '#ffffff'),
+  L('hat', 'N', '緑のキャップ', 'cap', '#3c9a4c', '#f0e0a0'), L('hat', 'N', '黄色いキャップ', 'cap', '#f0c030', '#3a3a3a'),
+  L('hat', 'N', '赤いニット帽', 'knit', '#d8352c', '#f4f4f4'), L('hat', 'N', '青いニット帽', 'knit', '#2f5fb0', '#f0c030'),
+  L('hat', 'N', '白いニット帽', 'knit', '#f2f2f2', '#d84a4a'), L('hat', 'N', '灰色のニット帽', 'knit', '#8a8f96', '#3a3a3a'),
+  L('hat', 'N', '赤いベレー帽', 'beret', '#c0392b'), L('hat', 'N', '紺のベレー帽', 'beret', '#2a3a6a'),
+  L('hat', 'N', '赤いハチマキ', 'headband', '#e03030'), L('hat', 'N', '白いハチマキ', 'headband', '#f6f6f6'),
+  L('hat', 'R', '黒いシルクハット', 'silk', '#26262b', '#c0392b'), L('hat', 'R', '白いシルクハット', 'silk', '#f2f2f2', '#26262b'),
+  L('hat', 'R', '花かんむり', 'flowers', '#ff8ac0', '#fff070'), L('hat', 'R', '青い花かんむり', 'flowers', '#6ab0ff', '#ffffff'),
+  L('hat', 'R', 'ネコ耳', 'cat', '#3a3a3a', '#ff9ab0'), L('hat', 'R', '白いネコ耳', 'cat', '#f4f4f4', '#ff9ab0'),
+  L('hat', 'R', 'うさ耳', 'bunny', '#ffffff', '#ffb0c8'), L('hat', 'R', 'ピンクのリボン', 'ribbon', '#ff7ab0'),
+  L('hat', 'R', '赤いリボン', 'ribbon', '#d8302a'), L('hat', 'N', 'うしろのリボン', 'bribbon', '#ff7ab0'), L('hat', 'N', 'うしろの黒リボン', 'bribbon', '#2a2a2a'),L('hat', 'R', 'コック帽', 'chef', '#ffffff'),
+  L('hat', 'R', '茶色のベレー帽', 'beret', '#8a5a2a'),
+  L('hat', 'SR', '魔法使いの帽子', 'wizard', '#4a3aa8', '#f0c030'), L('hat', 'SR', '黒い魔女の帽子', 'wizard', '#2a2a2e', '#a35bd6'),
+  L('hat', 'SR', '赤い魔法使いの帽子', 'wizard', '#b8312f', '#f0c030'), L('hat', 'SR', '悪魔のツノ', 'horns', '#3a1a2a', '#d84040'),
+  L('hat', 'SR', '銀の王冠', 'crown', '#d8dde3', '#3f8fd6'),
+  L('hat', 'SSR', '金の王冠', 'crown', '#f0bd28', '#d8302a'), L('hat', 'SSR', '天使の輪', 'halo', '#ffe680'),
+  // メガネ 16
+  L('glasses', 'N', '黒いまるメガネ', 'round', '#2a2a2a'), L('glasses', 'N', '赤いまるメガネ', 'round', '#d8352c'),
+  L('glasses', 'N', '四角メガネ', 'square', '#3a3a3a'), L('glasses', 'N', '青い四角メガネ', 'square', '#2f6fd0'),
+  L('glasses', 'N', 'サングラス', 'sun', '#222226', '#1a1a22'), L('glasses', 'N', 'マスク', 'mask', '#f4f4f4'),
+  L('glasses', 'R', '金のまるメガネ', 'round', '#e0b030'), L('glasses', 'R', '茶色のサングラス', 'sun', '#6a4424', '#3a2416'),
+  L('glasses', 'R', '片メガネ', 'monocle', '#e0b030'), L('glasses', 'R', '鼻メガネ', 'party', '#2a2a2a'),
+  L('glasses', 'R', 'ピンクのマスク', 'mask', '#ffb0c8'), L('glasses', 'R', '青いゴーグル', 'goggles', '#2f6fd0', '#555a60'),
+  L('glasses', 'SR', 'ハートのメガネ', 'heart', '#ff4a7a'), L('glasses', 'SR', '星のメガネ', 'star', '#f0c030'),
+  L('glasses', 'SR', '赤いゴーグル', 'goggles', '#d8352c', '#3a3a3a'),
+  L('glasses', 'SSR', '虹のサングラス', 'rainbowSun', '#f4f4f4'),
+  // 首まわり 18
+  L('neck', 'N', '赤いマフラー', 'muffler', '#d8352c'), L('neck', 'N', '青いマフラー', 'muffler', '#2f5fb0'),
+  L('neck', 'N', '緑のマフラー', 'muffler', '#3c8a4c'), L('neck', 'N', '黄色いマフラー', 'muffler', '#f0c030'),
+  L('neck', 'N', '赤いネクタイ', 'tie', '#c0392b'), L('neck', 'N', '青いネクタイ', 'tie', '#2f5fb0'),
+  L('neck', 'N', '緑のネクタイ', 'tie', '#3c8a4c'), L('neck', 'N', '黄色いネクタイ', 'tie', '#f0c030'),
+  L('neck', 'N', 'ピンクのネクタイ', 'tie', '#ff8ac0'), L('neck', 'N', '黒いネクタイ', 'tie', '#26262b'),
+  L('neck', 'N', '黒い蝶ネクタイ', 'bowtie', '#26262b'), L('neck', 'N', '赤い蝶ネクタイ', 'bowtie', '#d8302a'),
+  L('neck', 'R', 'しましまマフラー', 'muffler', '#d8352c', '#ffffff'), L('neck', 'R', '青しまマフラー', 'muffler', '#2f6fd0', '#ffffff'),
+  L('neck', 'R', 'しまネクタイ', 'tie', '#2a3a6a', '#f0c030'), L('neck', 'R', '鈴の首輪', 'bell', '#d8352c'),
+  L('neck', 'R', '赤いバンダナ', 'bandana', '#d8352c', '#ffffff'), L('neck', 'R', '花のレイ', 'lei', '#ff8ac0', '#fff070'),
+  L('neck', 'SR', '真珠のネックレス', 'necklace', '#f6f2ea', '#ffffff'), L('neck', 'SR', '南国のレイ', 'hibiscus', '#ff4a5a', '#ff9a30'),
+  L('neck', 'SR', '金の蝶ネクタイ', 'bowtie', '#f0bd28'),
+  L('neck', 'SSR', '宝石のネックレス', 'necklace', '#f0bd28', '#3fd8d2'),
+  // 背中 18
+  L('back', 'N', '赤いマント', 'cape', '#c0392b', '#f0d080'), L('back', 'N', '青いマント', 'cape', '#2f5fb0', '#e0e0e0'),
+  L('back', 'N', '緑のマント', 'cape', '#2f7a4a', '#e8d8a0'), L('back', 'N', '茶色のリュック', 'backpack', '#8a5a2a', '#c89a55'),
+  L('back', 'N', '赤いリュック', 'backpack', '#d8352c', '#f0c030'),
+  L('back', 'R', '黒いマント', 'cape', '#26262b', '#c0392b'), L('back', 'R', '紫のマント', 'cape', '#6a3aa8', '#f0c030'),
+  L('back', 'R', '青いリュック', 'backpack', '#2f6fd0', '#f0f0f0'), L('back', 'R', 'カメの甲羅', 'shell', '#3c8a3c', '#7ac060'),
+  L('back', 'R', '黄色いチョウの羽', 'butterfly', '#f0c030', '#2a2a2a'),
+  L('back', 'SR', '騎士のマント', 'knight', '#b8312f', '#f0bd28'), L('back', 'SR', '天使の羽', 'angel', '#ffffff', '#dde3ea'),
+  L('back', 'SR', '悪魔の羽', 'bat', '#2a1a2e', '#6a2a5a'), L('back', 'SR', '青いチョウの羽', 'butterfly', '#3f8fd6', '#1a2a5a'),
+  L('back', 'SR', '妖精の羽', 'fairy', '#9fe8ff', '#ffffff'),
+  L('back', 'SSR', '竜の翼', 'bat', '#a8261f', '#f0a020'), L('back', 'SSR', '虹色のマント', 'rainbowCape', '#ffffff'),
+  L('back', 'SSR', '光の羽', 'light', '#ffe680', '#fff6c8'),
+  // 手に持つ 10
+  L('hand', 'N', '赤い風船', 'balloon', '#e83a3a'), L('hand', 'N', '青い風船', 'balloon', '#3f8fd6'),
+  L('hand', 'N', '黄色い風船', 'balloon', '#f0c030'), L('hand', 'N', 'ほうき', 'broom', '#8a5a2a', '#d8b860'),
+  L('hand', 'N', '赤いかさ', 'umbrella', '#d8352c', '#ffffff'),
+  L('hand', 'R', '花たば', 'bouquet', '#ff8ac0', '#fff070'), L('hand', 'R', '島の旗', 'flag', '#ffffff', '#d8352c'),
+  L('hand', 'R', 'ペロペロキャンディ', 'lollipop', '#ff6aa0', '#ffffff'),
+  L('hand', 'SR', '紫のかさ', 'umbrella', '#6a4ac8', '#ffe680'),
+  L('hand', 'N', 'アイスクリーム', 'icecream', '#ffb0c8', '#fff6e0'), L('hand', 'N', 'チョコアイス', 'icecream', '#7a4a2a', '#ffb0c8'),
+  L('hand', 'N', 'うちわ', 'uchiwa', '#8fd3ff', '#2f6fd0'), L('hand', 'N', '虫とりあみ', 'net', '#3f8fd6'),
+  L('hand', 'R', 'ランタン', 'lantern', '#ffd060'), L('hand', 'R', 'ひまわり', 'sunflower', '#ffd030'),
+  L('hand', 'SR', 'ちいさなくま', 'teddy0', '#b07a45', '#f0d0a0'),
+  L('hand', 'SSR', 'くまのぬいぐるみ', 'teddy', '#b07a45', '#f0d0a0'),
+  L('hand', 'SSR', '星の杖', 'wand', '#f0c030', '#fff6b0'),
+  // くつ 8
+  L('feet', 'N', '茶色のブーツ', 'boots', '#8a5a2a', '#c89a55'), L('feet', 'N', '赤いスニーカー', 'sneakers', '#d8352c', '#ffffff'),
+  L('feet', 'N', '青いスニーカー', 'sneakers', '#2f6fd0', '#ffffff'), L('feet', 'N', '下駄', 'geta', '#d8352c'),
+  L('feet', 'R', '黒いブーツ', 'boots', '#2a2a2e', '#c0392b'), L('feet', 'R', '緑のスニーカー', 'sneakers', '#3c9a4c', '#fff070'),
+  L('feet', 'R', '長ぐつ', 'rainboots', '#f0c030', '#e0a820'),
+  L('feet', 'SR', '金のくつ', 'sneakers', '#f0bd28', '#fff6c8'),
+  L('feet', 'N', 'ピンクのスニーカー', 'sneakers', '#ff8ac0', '#ffffff'), L('feet', 'N', 'サンダル', 'sandal', '#c89a55', '#3f8fd6'),
+  L('feet', 'N', 'リボンのくつ', 'pumps', '#ff8ac0', '#ffffff'), L('feet', 'R', '赤いリボンのくつ', 'pumps', '#d8302a', '#ffe680'),
+  L('feet', 'R', 'うさぎスリッパ', 'bunnySlipper', '#ffffff', '#ffb0c8'), L('feet', 'R', 'くまスリッパ', 'bearSlipper', '#a0703a', '#f0d0a0'),
+  L('feet', 'SR', 'ローラースケート', 'skates', '#ff6aa0', '#ffffff'), L('feet', 'SR', '星のくつ', 'starShoes', '#3f5fd0', '#ffe060'),
+  L('feet', 'SSR', '雲のくつ', 'cloud', '#ffffff'),
+  L('armor', 'N', '革の鎧', 'armor', '#9a6a3a', 'leather'), L('armor', 'N', 'くさりかたびら', 'armor', '#a8b0b8', 'chain'),
+  L('armor', 'R', '鉄の鎧', 'armor', '#c8d0d8', 'iron'), L('armor', 'R', '赤い騎士の鎧', 'armor', '#c0463c', 'iron'),
+  L('armor', 'SR', '黒鉄の鎧', 'armor', '#4a4e58', 'iron'), L('armor', 'SR', '金の鎧', 'armor', '#f0c040', 'gold'),
+  L('armor', 'SSR', 'ダイヤの鎧', 'armor', '#7ae8e0', 'diamond'),
+  L('armor', 'R', '魔法使いのローブ', 'armor', '#5a3a9a', 'wool'), L('armor', 'R', '狩人の服', 'armor', '#4a7a3a', 'leather'),
+  L('armor', 'SR', '天使の服', 'armor', '#f4f0e0', 'wool'), L('armor', 'N', 'アロハシャツ', 'armor', '#ff8a4a', 'wool'),
+  L('armor', 'N', '冬のコート', 'armor', '#c84a3a', 'wool'), L('armor', 'SR', '王さまの服', 'armor', '#b02a3a', 'wool'),
+  L('hat', 'R', '狩人の帽子', 'hunter', '#3c7a3c', '#7a4a2a'),
+  ...OUTFITS.map(([r, name, o]) => ({ ...L('armor', r, name, 'outfit', o.c, o.a || '#ffffff'), o })),
+];
+ITEMS.forEach((it, i) => { it.id = 'L' + String(i + 1).padStart(3, '0'); });
+// セット衣装：ぜんぶ着ると効果が出る（役職の力・島の暮らし）。足もとに魔法陣
+const SETS = [
+  { name: '魔法使い', items: ['魔法使いの帽子', '魔法使いのローブ', '紫のマント', '星の杖'], col: '#8a6ae8', fx: '魔攻+10%（魔法使い）' },
+  { name: '剣士', items: ['赤いハチマキ', '黒鉄の鎧', '黒いブーツ'], col: '#e05a48', fx: '物攻+10%（剣士）' },
+  { name: '騎士', items: ['銀の王冠', '鉄の鎧', '騎士のマント'], col: '#3a7ad8', fx: '物防+10%（騎士）' },
+  { name: '狩人', items: ['狩人の帽子', '狩人の服', '緑のマント', '緑のスニーカー'], col: '#4cb85c', fx: '素早さ+10%（弓使い）' },
+  { name: '天使', items: ['天使の輪', '天使の服', '天使の羽', '金のくつ'], col: '#f0d050', fx: '回復+10%（僧侶）' },
+  { name: '南国', items: ['麦わら帽子', 'アロハシャツ', '南国のレイ', 'サンダル'], col: '#ff8a4a', fx: '釣りで大物が出やすい' },
+  { name: '冬', items: ['白いニット帽', '冬のコート', 'しましまマフラー', '茶色のブーツ'], col: '#6ab0ff', fx: '雪の日も疲れにくい' },
+  { name: '王さま', items: ['金の王冠', '王さまの服', '宝石のネックレス', '虹色のマント'], col: '#f0bd28', fx: '島コイン+5%' },
+].map((s) => ({ ...s, ids: s.items.map((n) => (ITEMS.find((i) => i.name === n) || {}).id) }));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = { N: css('--N'), R: css('--R'), SR: css('--SR'), SSR: css('--SSR') };
+
+// ───────── 形を作る（単位はスキンの 1 マス。頭は y 0〜8・x/z ±4、胴は中心が 0 で y ±6・x ±4・z ±2、脚は y -12〜0） ─────────
+const MATS = {};
+const mat = (c, o = '') => MATS[c + o] || (MATS[c + o] = o === 'glow' ? new THREE.MeshBasicMaterial({ color: c })
+  : o === 'alpha' ? new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide })
+  : new THREE.MeshLambertMaterial({ color: c }));
+const GEO = {};
+function B(g, w, h, d, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, o = '') {
+  const k = w + ',' + h + ',' + d, m = new THREE.Mesh(GEO[k] || (GEO[k] = new THREE.BoxGeometry(w, h, d)), mat(c, o)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m;
+}
+const sub = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const s = new THREE.Group(); s.position.set(x, y, z); s.rotation.set(rx, ry, rz); g.add(s); return s; };
+function frame(g, w, h, t, c, x, y, z) { B(g, w, t, t, c, x, y + h / 2 - t / 2, z); B(g, w, t, t, c, x, y - h / 2 + t / 2, z); B(g, t, h - 2 * t, t, c, x - w / 2 + t / 2, y, z); B(g, t, h - 2 * t, t, c, x + w / 2 - t / 2, y, z); }
+// ドット絵を箱で（rows の上の行が上）。中心 (x0, y0)
+function pix(g, rows, s, cmap, x0, y0, z, d = 0.5, o = '') {
+  const H = rows.length, W = Math.max(...rows.map((r) => r.length));
+  rows.forEach((row, r) => [...row].forEach((ch, c) => { if (cmap[ch]) B(g, s, s, d, cmap[ch], x0 + (c - (W - 1) / 2) * s, y0 + ((H - 1) / 2 - r) * s, z, 0, 0, 0, o); }));
+}
+// 羽：左右対称。rows の左の列が体に近い。うしろへ少し開く
+// 上の 3 行は体から 5 列以上はなす（頭にめりこまない）。4 行目からは肩（y 5.3）より下
+function wings(g, rows, s, cmap, _ytop, o = '', d = 0.6) {
+  const ytop = 5.3 + 3 * s;
+  B(g, 3.2, 2.6, 1.3, shade(Object.values(cmap)[0], -.12), 0, 3.0, -2.9, 0, 0, 0, o);
+  for (const side of [-1, 1]) {
+    const w = sub(g, side * 1, 0, -3.4, 0, side * 0.45, 0); w.userData.flap = side;
+    rows.forEach((row, r) => [...row].forEach((ch, c) => { const lx = (c + 0.5) * s, y = ytop - r * s; if (y + s / 2 > 5.5 && 1 + Math.cos(0.45) * lx < 4.5 + s / 2 && -3.4 - Math.sin(0.45) * lx > -5.0) return; if (cmap[ch]) B(w, s, s, d, cmap[ch], side * (c + 0.5) * s, ytop - r * s, 0, 0, 0, 0, o); }));
+  }
+}
+let FIT = { t: 8.5, fe: 4.5, fm: 4.5, s: 4.5, f: 4.5, b: 4.5 }; // 頭の上・目の前・口の前・よこ：帽子の層が見えていれば 4.5/8.5、透明なら 4/8
+const temples = (g, c, y) => { const hw = FIT.s + 0.5 - 3.3; for (const s of [-1, 1]) { B(g, hw, 0.5, 0.5, c, s * (3.3 + hw / 2), y, 4.85); B(g, 0.5, 0.5, 4.9, c, s * (FIT.s + 0.25), y, 2.65); } };
+const shade = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString(); };
+const RAINBOW = ['#e84a4a', '#f09a30', '#f0d040', '#5cc060', '#3f8fd6', '#8a5ad6'];
+const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+const STAR = ['..X..', '.XXX.', 'XXXXX', '.XXX.', '.X.X.'];
+const ANGEL = ['.......WWWW.', '.....WWWWWWW', '.....WWWWWWG', 'WWWWWWWWWWG.', 'WWWWWWWWWG..', 'WWWWWWWGWG..', 'WWWWWGWGG...', '.WWWGWG.G...', '..WWGG......', '...WG.G.....', '....G.......'];
+const BAT = ['.....DD.....', '.....DLD..DD', '.....DLLDDLD', 'DDDDDDLLLLLD', 'DLLLLLLLLLLD', 'DLLLLLLLLLD.', '.DLLLLLLLD..', '..DLLDLLD...', '...DD.DD....'];
+const FLY = ['.....KKKK...', '.....KCCCKK.', '.....KCwCCCK', 'KKKKKKCCCCCK', 'KCCCCCCCCCK.', 'KCCCCCCCCK..', '.KCCwCCCK...', '..KCCCCK....', '...KCCCK....', '....KKK.....'];
+const ISLAND_FLAG = ['BBBBBBBBYY', 'BBBGGGBBYY', 'BBGGTGGBBB', 'BBBBTBBBBB', 'BBsssssBBB', 'DDDDDDDDDD'];
+// 花 1 つ（まん中 + 4 枚の花びら）。向きは +z
+function flower(g, x, y, z, col, cen, s = 0.7) { B(g, s, s, s, cen, x, y, z + 0.1); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) B(g, s, s, s * 0.8, col, x + dx * s, y + dy * s, z); }
+const KIND = {
+  // ── 帽子（頭は y 0〜8・髪の層は ±4.5・y 8.5 まで）。髪にうもれるように 2 マス下げてかぶる
+  straw: (g, { c, c2 }) => { B(g, 13, 0.8, 13, c, 0, 6.9); B(g, 13.4, 0.4, 13.4, shade(c, -.1), 0, 6.5); B(g, 9.4, 3, 9.4, c, 0, 8.7); B(g, 9.6, 1, 9.6, c2, 0, 7.8); B(g, 7.6, 0.6, 7.6, shade(c, .04), 0, 10.4); },
+  hunter: (g, { c, c2 }) => {
+    const d = shade(c, -.08);
+    B(g, 9.8, 1.6, 9.8, c, 0, 7.0); B(g, 9.9, 0.6, 9.9, c2, 0, 7.6);
+    B(g, 9.0, 1.6, 8.6, c, 0, 8.5, -0.3); B(g, 7.2, 1.4, 6.6, c, 0, 9.9, -0.9); B(g, 5.0, 1.2, 4.4, c, 0, 11.1, -1.6); B(g, 2.6, 1.0, 2.2, c, 0, 12.1, -2.4); B(g, 1.2, 0.8, 1.0, c, 0, 12.9, -3.0);
+    B(g, 9.0, 0.6, 3.0, d, 0, 6.6, 6.4); B(g, 10.4, 2.0, 0.6, d, 0, 7.4, -5.2); for (const x of [-1, 1]) B(g, 0.6, 1.8, 9.4, d, x * 5.2, 7.4, -0.3);
+    const fe = sub(g, 5.0, 7.8, -1.2, -0.6, 0, -0.15); B(fe, 0.5, 6.5, 1.5, '#e0402a', 0, 3.2, 0); B(fe, 0.55, 5.6, 0.35, '#fff0d0', 0, 3.0, 0); B(fe, 0.5, 1.4, 1.0, '#b02a1a', 0, 6.9, 0);
+  },
+  cap: (g, { c, c2 }) => { B(g, 9.6, 2.8, 9.6, c, 0, 7.8); B(g, 8, 0.8, 8, c, 0, 9.6); B(g, 9.6, 0.7, 4.5, shade(c, -.06), 0, 6.7, 6.7); B(g, 1.2, 0.6, 1.2, c2, 0, 10.2); B(g, 2.4, 1.4, 0.3, c2, 0, 7.9, 4.9); },
+  knit: (g, { c, c2 }) => { B(g, 9.8, 3.6, 9.8, c, 0, 7.8); B(g, 7.6, 1, 7.6, c, 0, 10.1); B(g, 10.2, 1.4, 10.2, c2, 0, 6.3); B(g, 2.4, 2.4, 2.4, c2, 0, 11.6); },
+  beret: (g, { c }) => { B(g, 10.2, 1.6, 10.2, c, 0.6, 7.8, -0.3, 0, 0, -0.12); B(g, 7, 1, 7, shade(c, .05), 0.4, 8.8, -0.2, 0, 0, -0.12); B(g, 1, 1.2, 1, c, 0.2, 9.6, 0); },
+  headband: (g, { c }) => { B(g, 9.6, 1.3, 9.6, c, 0, 6.6); B(g, 2, 1.6, 1, c, 0, 6.6, -5.2); B(g, 1, 3, 0.5, c, -0.9, 4.9, -5.5, 0, 0, 0.25); B(g, 1, 3, 0.5, c, 0.9, 4.9, -5.5, 0, 0, -0.25); },
+  silk: (g, { c, c2 }) => { B(g, 11.5, 0.7, 11.5, c, 0, 6.9); B(g, 9.2, 6, 9.2, c, 0, 10.2); B(g, 9.4, 1.2, 9.4, c2, 0, 7.9); },
+  flowers: (g, { c, c2 }) => {
+    const pts = [], R = FIT.s + 0.85; for (let i = -4; i <= 4; i += 1.6) pts.push([i, R], [i, -R], [R, i], [-R, i]);
+    pts.forEach(([x, z], i) => B(g, 1.7, 1.7, 1.7, [c, '#5cb85c', c2, '#5cb85c', '#ffffff'][i % 5], x, 8, z));
+  },
+  cat: (g, { c, c2 }) => { for (const s of [-1, 1]) { B(g, 3, 2.4, 1.2, c, s * 2.6, 9.7); B(g, 1.8, 1.2, 1.2, c, s * 2.9, 11.4); B(g, 0.8, 0.8, 1.2, c, s * 3.2, 12.4); B(g, 1.6, 1.6, 0.3, c2, s * 2.7, 9.9, 0.75); } },
+  bunny: (g, { c, c2 }) => { for (const s of [-1, 1]) { const e = sub(g, s * 1.8, 8.5, -0.5); B(e, 2.2, 7, 1.2, c, 0, 3.5); B(e, 1, 5.4, 0.3, c2, 0, 3.5, 0.7); } },
+  // 額の右前（見る人の右）。髪の前の面にぴったりつける
+  ribbon: (g, { c }) => { const r = sub(g, 2.3, 7.3, FIT.f + 0.45, 0, 0, -0.25); B(r, 1.1, 1.1, 1.1, shade(c, -.08), 0, 0, 0.1); for (const s of [-1, 1]) B(r, 2.0, 1.8, 0.9, c, s * 1.45, 0.1, 0, 0, 0, s * 0.3); },
+  // うしろ髪を留めるリボン（後頭部の下の方）
+  bribbon: (g, { c }) => { const r = sub(g, 0, 1.6, -(FIT.b + 0.45)); B(r, 1.2, 1.2, 1.1, shade(c, -.08), 0, 0, -0.1); for (const s of [-1, 1]) { B(r, 2.4, 2.0, 0.9, c, s * 1.7, 0.1, 0, 0, 0, s * 0.3); B(r, 0.9, 1.8, 0.5, shade(c, -.12), s * 0.6, -1.3, -0.1, 0, 0, s * 0.25); } },
+  chef: (g) => { B(g, 9.6, 2, 9.6, '#ffffff', 0, 7.3); B(g, 10.8, 4, 10.8, '#f8f8f8', 0, 10.2); for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) B(g, 4.6, 1.2, 4.6, '#ffffff', x, 12.6, z); },
+  wizard: (g, { c, c2 }) => {
+    B(g, 14, 0.7, 14, c, 0, 6.9); B(g, 9.4, 2.2, 9.4, c, 0, 8.3); B(g, 6.6, 2.2, 6.6, c, 0, 10.4, -0.4); B(g, 4.6, 2.2, 4.6, c, 0, 12.4, -1);
+    B(g, 2.6, 2, 2.6, c, 0, 14.3, -1.8); B(g, 1.4, 1.6, 1.4, c, 0, 15.9, -2.6); B(g, 9.6, 0.9, 9.6, c2, 0, 7.8);
+    pix(g, STAR, 0.5, { X: c2 }, 0, 10.5, 3.0, 0.3, 'glow');
+  },
+  horns: (g, { c, c2 }) => { for (const s of [-1, 1]) { B(g, 1.8, 2, 1.8, c, s * 3, 9.5, 1); B(g, 1.2, 1.8, 1.2, c, s * 3.5, 11.2, 0.8); B(g, 0.8, 1.4, 0.8, c2, s * 4, 12.6, 0.5); } },
+  crown: (g, { c, c2 }) => {
+    const h = 2.2, y = 8.4, W = FIT.s + 0.35;
+    B(g, 2 * W + 0.7, h, 0.7, c, 0, y, W); B(g, 2 * W + 0.7, h, 0.7, c, 0, y, -W); B(g, 0.7, h, 2 * W - 0.7, c, W, y, 0); B(g, 0.7, h, 2 * W - 0.7, c, -W, y, 0);
+    for (const x of [-4.1, 0, 4.1]) { B(g, 1.3, 1.6, 0.7, c, x, y + 1.9, W); B(g, 1.3, 1.6, 0.7, c, x, y + 1.9, -W); }
+    for (const z of [-2, 2]) { B(g, 0.7, 1.6, 1.3, c, W, y + 1.9, z); B(g, 0.7, 1.6, 1.3, c, -W, y + 1.9, z); }
+    B(g, 1.6, 1.4, 0.5, c2, 0, y, W + 0.45); for (const s of [-1, 1]) B(g, 0.5, 1, 1, c2, s * (W + 0.45), y, 0); B(g, 2 * W + 0.9, 0.4, 2 * W + 0.9, shade(c, -.12), 0, y - 1);
+  },
+  halo: (g, { c }) => { for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; B(g, 1.9, 0.7, 0.9, c, Math.cos(a) * 4.6, FIT.t + 0.35, Math.sin(a) * 4.6, 0, -a + Math.PI / 2, 0, 'glow'); } },
+  // ── メガネ（顔の前は z 4、目の高さは y 3〜4）
+  round: (g, { c }) => { for (const s of [-1, 1]) { frame(g, 3.2, 3, 0.5, c, s * 2, 3.5, 4.85); B(g, 2.2, 2, 0.1, '#cfefff', s * 2, 3.5, 4.75, 0, 0, 0, 'alpha'); } B(g, 1, 0.5, 0.5, c, 0, 4, 4.85); temples(g, c, 4.2); },
+  square: (g, { c }) => { for (const s of [-1, 1]) frame(g, 3.4, 2.4, 0.5, c, s * 2, 3.5, 4.85); B(g, 1, 0.5, 0.5, c, 0, 4.2, 4.85); temples(g, c, 4.2); },
+  sun: (g, { c, c2 }) => { for (const s of [-1, 1]) { frame(g, 3.4, 2.6, 0.5, c, s * 2, 3.5, 4.85); B(g, 2.6, 1.8, 0.3, c2, s * 2, 3.5, 4.9); B(g, 0.6, 0.6, 0.1, '#ffffff', s * 2 - 0.6, 3.9, 5.06, 0, 0, 0, 'alpha'); } B(g, 1, 0.5, 0.5, c, 0, 4.2, 4.85); temples(g, c, 4.2); },
+  rainbowSun: (g, { c }) => { for (const s of [-1, 1]) { frame(g, 3.4, 2.8, 0.5, c, s * 2, 3.5, 4.85); RAINBOW.forEach((rc, i) => B(g, 2.4, 0.3, 0.3, rc, s * 2, 4.4 - i * 0.36, 4.9, 0, 0, 0, 'glow')); } B(g, 1, 0.5, 0.5, c, 0, 4.2, 4.85); temples(g, c, 4.2); },
+  heart: (g, { c }) => { for (const s of [-1, 1]) pix(g, HEART, 0.45, { X: c }, s * 2.1, 3.4, 4.9, 0.4); B(g, 1.6, 0.5, 0.4, c, 0, 3.9, 4.9); temples(g, c, 4); },
+  star: (g, { c }) => { for (const s of [-1, 1]) pix(g, STAR, 0.62, { X: c }, s * 2.1, 3.4, 4.9, 0.4); B(g, 1.8, 0.5, 0.4, c, 0, 3.7, 4.9); temples(g, c, 4); },
+  goggles: (g, { c, c2 }) => { B(g, 2 * FIT.s + 0.8, 1.4, 2 * FIT.fe + 0.8, c2, 0, 6.6); for (const s of [-1, 1]) { B(g, 3, 2.6, 1.2, c, s * 2, 6.6, FIT.fe + 0.7); B(g, 2.2, 1.8, 0.3, '#8fd8ff', s * 2, 6.6, FIT.fe + 1.35, 0, 0, 0, 'glow'); } },
+  monocle: (g, { c }) => { frame(g, 3, 3, 0.45, c, -2, 3.5, 4.72); B(g, 2.1, 2.1, 0.1, '#cfefff', -2, 3.5, 4.6, 0, 0, 0, 'alpha'); for (let i = 0; i < 4; i++) B(g, 0.35, 0.8, 0.35, c, -3.3 - i * 0.2, 1.75 - i * 0.7, 4.68); },
+  party: (g, { c }) => { KIND.round(g, { c }); B(g, 1.6, 1.8, 1.4, '#f2b8a0', 0, 2.6, 5.3); B(g, 3.8, 0.8, 0.6, '#3a2a20', 0, 1.4, 4.95); },
+  mask: (g, { c }) => { B(g, 5.4, 2.8, 0.6, c, 0, 1.6, 4.8); B(g, 4.6, 0.3, 0.1, shade(c, -.08), 0, 1.9, 5.15); const fw = FIT.s + 0.3 - 2.6; for (const s of [-1, 1]) { B(g, fw, 0.3, 0.3, c, s * (2.6 + fw / 2), 2.4, 4.65); B(g, 0.3, 0.3, 4.6, c, s * (FIT.s + 0.15), 2.4, 2.5); } },
+  // ── 首まわり（胴の上は y 6.25・頭の髪の層は y 5.5 から上で ±4.5、腕は x 3.75 から外・y 6.25 まで）
+  // マフラー：肩の上（y 6.3〜7.7）で首をぐるっと 1 周（前・うしろ・左右）。たれは胸の前へ
+  muffler: (g, { c, c2 }) => {
+    B(g, 8.4, 1.4, 1.2, c, 0, 4.7, 2.9); B(g, 8.4, 1.4, 0.5, c, 0, 4.7, -2.5);
+    B(g, 1.8, 1.5, 1.4, shade(c, -.08), 1.6, 4.7, 3.55);
+    const t = sub(g, 1.6, 4.4, 3.3, -0.12, 0, 0); B(t, 2.2, 5.2, 0.8, c, 0, -2.6); B(t, 2.3, 0.5, 0.85, shade(c, -.12), 0, -5.0);
+    if (c2) { B(g, 8.5, 0.4, 1.25, c2, 0, 4.7, 2.9); B(g, 8.5, 0.4, 0.55, c2, 0, 4.7, -2.5); for (const y of [-1.5, -3.4]) B(t, 2.3, 0.5, 0.85, c2, 0, y); }
+  },
+  tie: (g, { c, c2 }) => { B(g, 1.4, 1.2, 0.6, c, 0, 4.8, 2.55); B(g, 1.8, 5.6, 0.4, c, 0, 1.45, 2.5); B(g, 1, 0.8, 0.4, c, 0, -1.6, 2.5); if (c2) for (const y of [0.2, 1.8, 3.2]) B(g, 1.85, 0.4, 0.45, c2, 0, y, 2.5, 0, 0, 0.4); },
+  // 蝶ネクタイ：まん中から外へ広がる
+  bowtie: (g, { c }) => { B(g, 1, 1, 0.7, shade(c, -.1), 0, 4.4, 2.6); for (const s of [-1, 1]) [[0.8, 1.0], [1.4, 1.4], [2.0, 1.8], [2.55, 2.0]].forEach(([x, h]) => B(g, 0.62, h, 0.5, c, s * x, 4.4, 2.55)); },
+  bell: (g, { c }) => { B(g, 7.4, 1, 5.4, c, 0, 4.6); B(g, 1.6, 1.6, 1.4, '#f0c030', 0, 3.4, 2.95); B(g, 1, 0.3, 0.2, '#7a5a10', 0, 3.1, 3.7); },
+  // バンダナ：首に巻いて、三角を少しななめに
+  bandana: (g, { c, c2 }) => { B(g, 7.4, 1.1, 5.4, c, 0, 4.7); const t = sub(g, 0.8, 3.2, 2.6, 0, 0, 0.32); pix(t, ['XXXXXXX', '.XwXXw.', '..XXX..', '...X...'], 0.8, { X: c, w: c2 }, 0, 0, 0, 0.4); B(g, 1.2, 1, 0.6, shade(c, -.1), -2.4, 4.6, 2.75); },
+  // ネックレス：小さめで高め（肩から胸の上へ U の字）
+  necklace: (g, { c, c2 }) => { for (let i = 0; i <= 8; i++) { const t = i / 8, x = -2.4 + 4.8 * t, y = 5.1 - 1.5 * (1 - Math.pow(2 * t - 1, 2)); B(g, 0.72, 0.72, 0.4, c, x, y, 2.45); } B(g, 0.9, 1, 0.45, c2, 0, 3.0, 2.5, 0, 0, Math.PI / 4, c2 === '#ffffff' ? '' : 'glow'); },
+  // 花のレイ：首のまわりに花をぐるっと（前は U の字、うしろは肩の線）
+  lei: (g, { c, c2 }) => {
+    const front = [[-3.2, 4.6], [-2.5, 3.8], [-1.4, 3.3], [0, 3.0], [1.4, 3.3], [2.5, 3.8], [3.2, 4.6]];
+    front.forEach(([x, y], i) => flower(g, x, y, 2.5, i % 2 ? c2 : c, '#fff6b0', 0.55));
+    for (const x of [-2.6, 0, 2.6]) flower(sub(g, x, 4.6, -2.47, 0, Math.PI, 0), 0, 0, 0, c, '#fff6b0', 0.55);
+    [[-1.9, 3.5], [0.7, 3.0], [2.0, 3.6]].forEach(([x, y]) => B(g, 0.5, 0.9, 0.3, '#4caa50', x, y - 0.6, 2.6, 0, 0, 0.5));
+  },
+  // 南国のレイ：大きなハイビスカスと葉っぱ
+  hibiscus: (g, { c, c2 }) => {
+    const big = (x, y, col) => { B(g, 0.6, 0.6, 0.7, '#ffe060', x, y, 2.85); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + Math.PI / 2; B(g, 0.9, 0.9, 0.4, col, x + Math.cos(a) * 0.75, y + Math.sin(a) * 0.75, 2.45); } };
+    [[-2.9, 4.2, c], [-1.5, 3.3, c2], [0.1, 3.0, c], [1.7, 3.3, c2], [3.0, 4.2, c]].forEach(([x, y, col]) => big(x, y, col));
+    [[-2.3, 3.8], [-0.7, 2.7], [0.9, 2.7], [2.4, 3.8]].forEach(([x, y], i) => B(g, 0.7, 1.4, 0.3, '#2f9a4c', x, y, 2.4, 0, 0, i % 2 ? -0.6 : 0.6));
+    for (const x of [-2.6, 0, 2.6]) B(g, 1.4, 1.4, 0.6, c, x, 4.6, -2.55);
+  },
+  // ── 背中（胴のうしろは z -2.25。頭は y 5.5 から上なので、体に近い所は y 5.4 まで）
+  cape: (g, { c, c2 }) => { B(g, 8.6, 1.6, 1.0, c, 0, 4.6, -2.75); const p = sub(g, 0, 5.4, -3.0, 0.1, 0, 0); B(p, 8.4, 17, 0.6, c, 0, -8.5, -0.4); B(p, 8, 16.4, 0.15, c2, 0, -8.4, -0.02); B(p, 8.4, 0.8, 0.7, shade(c, -.1), 0, -16.6, -0.4); for (const s of [-1, 1]) B(g, 1.0, 1.2, 0.5, '#f0c030', s * 3.5, 2.0, 2.5); },
+  knight: (g, { c, c2 }) => { KIND.cape(g, { c, c2: '#f6f0e0' }); const p = g.children[g.children.length - 3]; for (const s of [-1, 1]) B(p, 0.6, 17, 0.7, c2, s * 3.9, -8.5, -0.45); B(p, 8.4, 0.8, 0.75, c2, 0, -16.6, -0.45); pix(p, ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'], 0.7, { X: c2 }, 0, -6, -0.85, 0.3); },
+  rainbowCape: (g) => { B(g, 8.6, 1.6, 1.0, '#ffffff', 0, 4.6, -2.75); const p = sub(g, 0, 5.4, -3.0, 0.1, 0, 0); RAINBOW.forEach((rc, i) => B(p, 1.4, 17, 0.6, rc, -3.5 + i * 1.4, -8.5, -0.4)); B(p, 8.4, 0.8, 0.7, '#ffffff', 0, -16.6, -0.4, 0, 0, 0, 'glow'); for (const s of [-1, 1]) B(g, 1.0, 1.2, 0.5, '#f0c030', s * 3.5, 2.0, 2.5); },
+  // リュック：前のひもはネックレスと重ならないよう外側（x ±3）
+  backpack: (g, { c, c2 }) => { B(g, 7, 7.5, 3, c, 0, 0.5, -3.8); B(g, 7.2, 2.2, 3.3, c2, 0, 3.4, -3.8); B(g, 5, 3, 1, shade(c, -.06), 0, -1.4, -5.7); B(g, 1.2, 0.6, 0.3, c2, 0, -0.2, -6.25); for (const s of [-1, 1]) B(g, 1, 7.6, 0.25, c2, s * 3.2, 0.9, 2.38); },
+  // カメの甲羅：まるく盛り上がった段と、六角の模様
+  shell: (g, { c, c2 }) => {
+    B(g, 8.6, 10.8, 1.0, c2, 0, -0.3, -2.85); B(g, 8, 10.6, 1.4, c, 0, 0, -4.0); B(g, 6.4, 9, 1.2, c, 0, 0, -5.3); B(g, 4.2, 6.4, 1, c, 0, 0, -6.4);
+    const pl = shade(c, .12), ed = shade(c, -.12);
+    B(g, 3.2, 3.4, 0.3, pl, 0, 0.6, -7.0); B(g, 3.4, 3.6, 0.2, ed, 0, 0.6, -6.92); B(g, 2.6, 2, 0.3, pl, 0, -2.6, -6.95);
+    for (const s of [-1, 1]) for (const y of [2.4, -1.6]) { B(g, 2.0, 2.6, 0.3, pl, s * 2.25, y, -6.05); B(g, 2.2, 2.8, 0.2, ed, s * 2.25, y, -5.97); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; B(g, 1, 1, 0.6, c2, Math.cos(a) * 4.3, Math.sin(a) * 4.9 - 0.3, -2.6); }
+  },
+  angel: (g, { c, c2 }) => wings(g, ANGEL, 1.25, { W: c, G: c2 }, 8),
+  light: (g, { c, c2 }) => wings(g, ANGEL, 1.25, { W: c, G: c2 }, 8, 'glow'),
+  bat: (g, { c, c2 }) => wings(g, BAT, 1.3, { D: c, L: c2 }, 7.6),
+  butterfly: (g, { c, c2 }) => wings(g, FLY, 1.15, { K: c2, C: c, w: '#ffffff' }, 7.6),
+  fairy: (g, { c, c2 }) => wings(g, FLY, 1.15, { K: c2, C: c, w: '#ffffff' }, 7.6, 'alpha', 0.3),
+  // ── 手に持つ（にぎる所が 0。持ち方は HOLD：up＝上へ立てる・perp＝手から前へ）
+  balloon: (g, { c }) => { const s = sub(g); s.userData.sway = true; B(s, 0.25, 20, 0.25, '#f4f4f4', 0, 10); B(s, 5, 6, 5, c, 0, 23); B(s, 4, 1, 4, c, 0, 26.4); B(s, 1, 1, 1, shade(c, -.1), 0, 19.6); B(s, 1, 1.6, 0.3, '#ffffff', -1.1, 24.4, 2.6, 0, 0, 0, 'alpha'); },
+  broom: (g, { c, c2 }) => { B(g, 0.8, 19, 0.8, c, 0, 0.5); B(g, 4, 5, 2, c2, 0, -10.5); B(g, 4.2, 0.8, 2.2, '#b8312f', 0, -8.3); },
+  umbrella: (g, { c, c2 }) => {
+    B(g, 0.6, 30, 0.6, '#5a5a60', 0, 13); B(g, 0.6, 0.6, 1.8, '#5a5a60', 0, -2, 0.9); B(g, 0.6, 1.4, 0.6, '#5a5a60', 0, -1.5, 1.8);
+    B(g, 22, 1, 22, c, 0, 28.4); B(g, 17, 1, 17, c, 0, 29.4); B(g, 11, 1, 11, c, 0, 30.4); B(g, 5, 1, 5, c, 0, 31.3); B(g, 0.8, 1.4, 0.8, c2, 0, 32.4);
+    for (const [x, z] of [[-10.5, 0], [10.5, 0], [0, -10.5], [0, 10.5], [-7.4, -7.4], [7.4, -7.4], [-7.4, 7.4], [7.4, 7.4]]) B(g, 1.4, 0.5, 1.4, c2, x, 28.4, z);
+  },
+  // 花たば：紙で包んで、リボンを結んで、いろいろな花と葉っぱ
+  bouquet: (g, o) => { const w = sub(g); w.scale.setScalar(1.35); KIND.bouquetIn(w, o); },
+  bouquetIn: (g, { c, c2 }) => {
+    B(g, 1.6, 2, 1.6, '#3c8a3c', 0, -0.4); B(g, 2.2, 1.6, 2.2, '#f4e6cc', 0, 1.2); B(g, 3.2, 1.6, 3.2, '#f4e6cc', 0, 2.7); B(g, 4.2, 1.2, 4.2, '#efdcbc', 0, 4.0);
+    B(g, 2.4, 0.6, 2.4, '#d8302a', 0, 0.9); for (const s of [-1, 1]) B(g, 1.2, 1, 0.5, '#d8302a', s * 1.3, 0.9, 1.3, 0, 0, s * 0.4);
+    [[0, 6.2, 0, c], [-1.6, 5.6, 0.6, c2], [1.6, 5.6, 0.6, '#ffffff'], [-0.8, 5.6, -1.5, '#ffffff'], [0.9, 5.7, -1.5, c], [-1.7, 5.2, -0.8, c], [1.7, 5.2, -0.9, c2]].forEach(([x, y, z, col]) => {
+      B(g, 0.6, 0.6, 0.6, '#ffe060', x, y + 0.5, z); for (const [dx, dz] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) B(g, 0.6, 0.5, 0.6, col, x + dx, y + 0.4, z + dz);
+    });
+    for (const [x, z, r] of [[-2.2, 0.4, 0.5], [2.2, 0.2, -0.5], [0, -2.2, 0], [0.2, 2.2, 0]]) B(g, 0.5, 1.6, 0.9, '#4caa50', x, 4.9, z, 0, 0, r);
+  },
+  // 島の旗：にぎるのは柄の下。旗は島と海と太陽
+  flag: (g) => { B(g, 0.6, 18, 0.6, '#8a5a2a', 0, 8); B(g, 1, 1, 1, '#f0c030', 0, 17.5); pix(g, ISLAND_FLAG, 0.75, { B: '#8fd3ff', Y: '#ffd040', G: '#3fae4a', T: '#8a5a2a', s: '#f0d890', D: '#2f6fd0' }, -4.1, 14.3, 0, 0.3); },
+  icecream: (g, { c, c2 }) => { B(g, 1.4, 1.2, 1.4, '#d8a060', 0, 0.4); B(g, 2.0, 1.3, 2.0, '#d8a060', 0, 1.6); B(g, 2.6, 1.2, 2.6, '#e0b070', 0, 2.8); B(g, 1.2, 0.3, 2.7, '#b07a40', 0, 2.2, 0, 0, 0.6); B(g, 3.2, 2.4, 3.2, c, 0, 4.6); B(g, 2.8, 2.2, 2.8, c2, 0, 6.9); B(g, 0.8, 0.8, 0.8, '#d8302a', 0, 8.4); B(g, 0.2, 0.8, 0.2, '#3c8a3c', 0.2, 9.1); },
+  lantern: (g, { c }) => { const k = '#3a3a3a', w = sub(g); w.userData.sway = true; B(w, 3.2, 0.4, 0.4, k, 0, 0); for (const s of [-1, 1]) B(w, 0.4, 2.4, 0.4, k, s * 1.4, -1.0); B(w, 3.4, 0.6, 3.4, k, 0, -2.4); B(w, 2.4, 0.5, 2.4, k, 0, -2.0); B(w, 2.6, 3.2, 2.6, c, 0, -4.3, 0, 0, 0, 0, 'glow'); for (const x of [-1.4, 1.4]) for (const z of [-1.4, 1.4]) B(w, 0.35, 3.2, 0.35, k, x, -4.3, z); B(w, 3.4, 0.6, 3.4, k, 0, -6.2); B(w, 1.8, 0.4, 1.8, k, 0, -6.7); },
+  sunflower: (g) => { B(g, 0.5, 14, 0.5, '#3c8a3c', 0, 6); for (const s of [-1, 1]) B(g, 2.2, 0.6, 1, '#4caa50', s * 1.2, 4 + (s + 1) * 1.5, 0, 0, 0, s * 0.4); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; B(g, 1.5, 1.5, 0.6, i % 2 ? '#ffc020' : '#ffd84a', Math.cos(a) * 2.5, 14 + Math.sin(a) * 2.5, -0.1, 0, 0, a); } B(g, 3.2, 3.2, 0.8, '#6a4424', 0, 14, 0.1); B(g, 1.6, 1.6, 0.85, '#4a2c14', 0, 14, 0.15); },
+  net: (g, { c }) => { B(g, 0.5, 16.5, 0.5, '#c89a55', 0, 7.75); B(g, 4.4, 0.4, 0.4, c, 0, 16.2); B(g, 4.4, 0.4, 0.4, c, 0, 20.6); for (const s of [-1, 1]) B(g, 0.4, 4.8, 0.4, c, s * 2.2, 18.4); B(g, 4, 4, 0.12, '#ffffff', 0, 18.4, 0, 0, 0, 0, 'alpha'); B(g, 3, 3, 1.8, '#f4f4f4', 0, 18.2, -1.0, 0, 0, 0, 'alpha'); },
+  // 前の（ふつうの大きさの）くま。ゆらゆらゆれる
+  teddy0: (g, { c, c2 }) => {
+    const w = sub(g, -2.3 * 1.35, 0, 0); w.scale.setScalar(1.35); w.userData.sway = true; const k = '#2a2a2a';
+    B(w, 0.9, 4.6, 0.9, c, 2.3, -2.4); /* くまの左手を上げて持たれる */ B(w, 3.4, 2.8, 2.6, c, 0, -3.3); for (const s of [-1, 1]) { B(w, 1, 1, 0.7, c, s * 1.35, -1.55); B(w, 0.5, 0.5, 0.3, c2, s * 1.35, -1.55, 0.3); B(w, 0.4, 0.4, 0.2, k, s * 0.75, -2.9, 1.35); B(w, 1.3, 1.4, 1.5, c, s * 0.9, -8.7, 0.2); }
+    B(w, 1.3, 1.0, 0.5, c2, 0, -3.8, 1.5); B(w, 0.5, 0.35, 0.2, k, 0, -3.5, 1.8); B(w, 3.4, 3.6, 2.4, c, 0, -6.4); B(w, 2.1, 2.2, 0.2, c2, 0, -6.3, 1.25); B(w, 0.9, 2.2, 0.9, c, -2.1, -6.2); B(w, 3.5, 0.6, 2.5, '#d8302a', 0, -4.85); B(w, 1, 0.9, 0.4, '#d8302a', -0.9, -5.2, 1.35);
+  },
+  // 大きいくま（頭が小さく体が大きい）：頭のてっぺんを手でつかんで、ぶら下げて持つ。ゆらゆらゆれる
+  teddy: (g, { c, c2 }) => {
+    const w = sub(g); w.scale.setScalar(0.8); w.userData.sway = true; const k = '#2a2a2a', r = '#d8302a', d = 1.6;
+    B(w, 12, 9, 6, c, 0, -8 + d); B(w, 10, 8, 6.6, c, 0, -8 + d); B(w, 12.6, 7, 5.2, c, 0, -8 + d); B(w, 7, 6, 0.3, c2, 0, -8.6 + d, 3.3);
+    B(w, 2.6, 2.4, 2.4, c, 0, -2.3 + d); for (const s of [-1, 1]) { B(w, 0.8, 0.8, 0.6, c, s * 1.0, -0.8 + d); B(w, 0.4, 0.4, 0.2, c2, s * 1.0, -0.8 + d, 0.35); B(w, 0.35, 0.35, 0.2, k, s * 0.6, -2.0 + d, 1.25); B(w, 2.6, 2.0, 3.0, c, s * 3.2, -13.0 + d, 1.4); B(w, 1.6, 1.2, 0.2, c2, s * 3.2, -13.0 + d, 3.0); B(w, 1.6, 3.6, 1.6, c, s * 6.8, -6.6 + d); }
+    B(w, 1.0, 0.7, 0.4, c2, 0, -2.7 + d, 1.4); B(w, 0.4, 0.3, 0.2, k, 0, -2.45 + d, 1.65); B(w, 1.8, 1.1, 0.4, r, 0, -4.2 + d, 3.4); B(w, 0.6, 0.6, 0.45, shade(r, -.1), 0, -4.2 + d, 3.45);
+  },
+  uchiwa: (g, { c, c2 }) => { B(g, 0.6, 4, 0.4, '#c89a55', 0, 1.5); B(g, 4.6, 3.8, 0.3, c, 0, 5.6); B(g, 3.8, 4.6, 0.3, c, 0, 5.6); B(g, 4.6, 0.7, 0.35, c2, 0, 4.8); B(g, 3.0, 0.7, 0.35, c2, 0.4, 6.2); B(g, 0.9, 0.9, 0.4, '#ff7040', -1.2, 6.6); },
+  lollipop: (g, { c, c2 }) => { B(g, 0.5, 7, 0.5, '#ffffff', 0, 2.5); B(g, 4.4, 4.4, 1, c, 0, 8); B(g, 2.4, 2.4, 1.1, c2, 0, 8); B(g, 1, 1, 1.15, c, 0, 8); },
+  wand: (g, { c, c2 }) => { B(g, 0.6, 9, 0.6, '#6a4424', 0, 3.5); B(g, 0.8, 0.8, 0.8, c, 0, 7.8); pix(g, STAR, 0.8, { X: c }, 0, 10, 0, 0.6, 'glow'); B(g, 0.8, 0.8, 0.7, c2, 0, 10, 0, 0, 0, 0, 'glow'); },
+  // ── くつ（脚の下が y -12。ズボンの層は ±2.25）。lift：底が厚いくつは、体をその分持ち上げる
+  rainboots: (g, { c, c2 }) => { B(g, 5, 6.4, 5, c, 0, -9.1); B(g, 5.3, 1, 5.3, c2, 0, -6.2); B(g, 5, 2, 1, c, 0, -11.3, 3); B(g, 5.1, 0.5, 6.1, shade(c, -.12), 0, -12.1, 0.5); },
+  boots: (g, { c, c2 }) => {
+    const d = shade(c, -.15); B(g, 5, 4.6, 5, c, 0, -9.7); B(g, 5, 1.8, 1.2, c, 0, -11.1, 3.0); B(g, 5.1, 0.9, 1.3, d, 0, -11.55, 3.05);
+    B(g, 5.2, 0.6, 6.4, '#3a2a20', 0, -12.1, 0.6); B(g, 5.1, 1.0, 0.6, '#3a2a20', 0, -11.6, -2.95);
+    B(g, 5.6, 1.3, 5.6, c2, 0, -7.6); for (const y of [-8.6, -9.4, -10.2]) B(g, 1.8, 0.3, 0.3, '#efe6d6', 0, y, 2.65);
+  },
+  sneakers: (g, { c, c2 }) => { B(g, 5, 2.2, 5.6, c, 0, -10.95, 0.4); B(g, 5.2, 0.5, 6, '#ffffff', 0, -12.15, 0.4); B(g, 2.6, 0.3, 0.9, c2, 0, -9.75, 2.75); B(g, 0.6, 1.0, 3, c2, 2.55, -11, 0.4); B(g, 0.6, 1.0, 3, c2, -2.55, -11, 0.4); },
+  starShoes: (g, { c, c2 }) => { KIND.sneakers(g, { c, c2 }); for (const s of [-1, 1]) pix(sub(g, s * 2.75, -11, 0.4, 0, s * Math.PI / 2, 0), STAR, 0.4, { X: c2 }, 0, 0, 0, 0.2, 'glow'); },
+  // 下駄：厚い台と 2 枚の歯、赤い鼻緒
+  geta: (g, { c }) => { B(g, 5.2, 1.4, 6.6, '#b8844a', 0, -11.3, 0.4); B(g, 5.3, 0.3, 6.7, '#9a6a34', 0, -10.55, 0.4); for (const z of [-1.7, 2.3]) B(g, 5.25, 0.8, 1.1, '#7a4a20', 0, -11.6, z); B(g, 5.3, 0.6, 0.4, c, 0, -10.1, 2.5); B(g, 0.7, 0.7, 0.45, shade(c, -.1), 0, -10.1, 2.75); },
+  pumps: (g, { c, c2 }) => { B(g, 4.9, 2, 5.6, c, 0, -11.1, 0.4); B(g, 5.1, 0.5, 6, shade(c, -.2), 0, -12.05, 0.4); B(g, 0.8, 0.8, 0.5, c2, 0, -10.2, 3.05); for (const s of [-1, 1]) B(g, 1.2, 1, 0.5, c2, s * 0.9, -10.2, 3.05, 0, 0, s * 0.3); },
+  sandal: (g, { c, c2 }) => { B(g, 5, 0.9, 6.2, c, 0, -11.8, 0.4); B(g, 5.0, 0.7, 5.0, c2, 0, -10.9, 0); B(g, 5.1, 0.6, 0.5, c2, 0, -11.4, 2.55); B(g, 0.9, 0.9, 0.4, '#ffd040', 0, -10.9, 2.65); },
+  bunnySlipper: (g, { c, c2 }) => { B(g, 5.4, 2.6, 6.4, c, 0, -10.9, 0.6); for (const s of [-1, 1]) { B(g, 1, 2.6, 0.7, c, s * 1.2, -8.4, 2.4, 0, 0, -s * 0.15); B(g, 0.5, 1.8, 0.2, c2, s * 1.2, -8.4, 2.8, 0, 0, -s * 0.15); B(g, 0.5, 0.5, 0.2, '#2a2a2a', s * 1.1, -10.4, 3.85); } B(g, 0.6, 0.4, 0.2, c2, 0, -11.0, 3.85); },
+  bearSlipper: (g, { c, c2 }) => { B(g, 5.4, 2.6, 6.4, c, 0, -10.9, 0.6); for (const s of [-1, 1]) { B(g, 1.4, 1.4, 0.8, c, s * 1.7, -9.0, 2.6); B(g, 0.7, 0.7, 0.2, c2, s * 1.7, -9.0, 3.05); B(g, 0.5, 0.5, 0.2, '#2a2a2a', s * 1.1, -10.4, 3.85); } B(g, 2, 1.2, 0.3, c2, 0, -11.2, 3.85); B(g, 0.7, 0.5, 0.2, '#2a2a2a', 0, -10.9, 4.05); },
+  skates: (g, { c, c2 }) => { B(g, 5, 2.8, 5.4, c, 0, -9.0, 0.3); B(g, 5.2, 0.7, 5.6, c2, 0, -7.4, 0.3); B(g, 5.4, 0.5, 6.2, '#d8d8d8', 0, -10.6, 0.3); for (const x of [-1.3, 1.3]) for (const z of [-2.7, 2.95]) B(g, 1.2, 1.2, 0.8, '#3a3a3a', x, -11.4, z); },
+  armor: (g, { c }) => { B(g, 9.5, 9, 5.5, c, 0, 0, 0); for (const sx of [-1, 1]) B(g, 4.75, 5.6, 5.8, shade(c, -.08), sx * 6.4, 1.6, 0); B(g, 9.6, 1, 5.6, shade(c, -.25), 0, -4, 0); B(g, 3.2, 4.4, 0.4, shade(c, .15), 0, 0.8, 2.9); B(g, 1.2, 1.2, 0.3, '#3f8fe6', 0, 1.2, 3.15); },
+  cloud: (g, { c }) => { for (const [x, y, z, w] of [[0, -11.6, 0.4, 5.6], [-1.6, -12.4, 2.4, 2.6], [1.6, -12.4, 2.4, 2.6], [0, -12.38, -1.8, 3], [-2.2, -11.2, -0.8, 2.2], [2.2, -11.2, -0.8, 2.2], [0, -10.6, 3.4, 2.4]]) B(g, w, w * 0.6, w, c, x, y, z, 0, 0, 0, 'glow'); },
+};
+const ONTOP = new Set(['cat', 'bunny', 'horns']); // 頭の上にのせる物（帽子の層が透明なスキンでは、本当の頭の上まで下げる）
+const HOLD = { balloon: 'up', umbrella: 'up', broom: 'up', flag: 'perp', wand: 'perp', lollipop: 'perp', bouquet: 'perp', icecream: 'perp', lantern: 'up', sunflower: 'up', net: 'perp', teddy: 'up', teddy0: 'up', uchiwa: 'perp' };
+const LIFT = { geta: 2.8, skates: 1.6, cloud: 1.2 };
+
+// ───────── 服（kind 'outfit'）：胴・腕・脚ごとに箱を重ねる。凹凸＝えり・リボン・ボタン・ポケット・フリル・プリーツ・レース（飾りは 0.3〜0.7 手前へ出す） ─────────
+//   胴の殻は 8×12×4.3（z ±2.15：スキンの髪の層 2.25 の内側。うしろ髪・ツインテールは服の上に見える）。腕・脚の殻は胴の側へはふくらませず、外と前後へ 0.35
+//   スカートは腰（胴の y -3）から始まり、脚の付け根（-6）から下で広がる
+//   首まわりを付けた時はそれと重なる前の飾りを、背中を付けた時はうしろ側の飾りを外す。長いスカートはくつに当たる段の手前で止める
+const OZ = 2.15, SEC_D = 4.9, SK_NB = 2.4; // SEC_D＝スカートの腰の部分の奥行き。SK_NB＝背中に物を付けた時の腰のうしろ（胴の 2.15 より外）
+// 箱の重なり（px）。L＝[[x0,y0,z0,x1,y1,z1], ...]
+const hitL = (L, x0, y0, z0, x1, y1, z1) => !!L && L.some((q) => Math.min(x1, q[3]) - Math.max(x0, q[0]) > 0.05 && Math.min(y1, q[4]) - Math.max(y0, q[1]) > 0.05 && Math.min(z1, q[5]) - Math.max(z0, q[2]) > 0.05);
+// 飾りの厚み：薄い物も 0.3 くらいは手前へ（半マスの凹凸）
+const OD = (d) => (Array.isArray(d) ? d.reduce((t, x) => t + OD(x), 0) : d <= 0 ? 0 : d < 0.2 ? d + 0.12 : d + 0.2);
+const OPAT = {
+  heart: [HEART, 0.5, 'one'], star: [STAR, 0.42, 'many'], cross: [['.X.', 'XXX', '.X.'], 0.55, 'chest'],
+  flower: [['.X.', 'XYX', '.X.'], 0.42, 'many'], straw: [['.GG.', 'XXXX', 'XWXX', '.XX.'], 0.38, 'many'],
+  snow: [['X.X.X', '.XXX.', 'XXXXX', '.XXX.', 'X.X.X'], 0.34, 'many'],
+  pump: [['K...K', 'KK.KK', '.....', 'K.K.K', '.KKK.'], 0.6, 'one'], chick: [['K...K', '.....', '..O..', '.OOO.'], 0.6, 'one'],
+  bear: [['BB...BB', 'BBBBBBB', '.BKBKB.', '.BTKTB.', '..TTT..'], 0.5, 'one'],
+  cat: [['X...X', 'XX.XX', 'XXXXX', 'XKXKX', 'XXPXX', '.XXX.'], 0.55, 'one'],
+  bigstar: [STAR, 0.5, 'chest'],
+};
+const OMAP = (n, col) => ({ X: col, Y: '#ffe060', G: '#4ab04a', W: '#ffe8a0', K: '#2a1a10', O: '#f08a20', B: '#8a5a3a', T: '#ecc8a0', P: '#ff8aa4' });
+const SCAT = [[-2.4, 2.4], [1.9, 3.2], [-0.5, 0.2], [2.4, -1.6], [-2.4, -2.8], [0.7, -4.0]];
+let OG = null;
+function OB(g, w, h, d, col, x = 0, y = 0, z = 0, ...r) {
+  if (OG) { const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2; let z0 = z - d / 2, z1 = z + d / 2; const hits = OG.filter((q) => hitL([q], x0, y0, z0, x1, y1, z1));
+    if (hits.length) { if (z >= 0) z1 = Math.min(...hits.map((q) => (q[2] > z0 ? q[2] : z0))); else z0 = Math.max(...hits.map((q) => (q[5] < z1 ? q[5] : z1))); if (z1 - z0 < 0.08) return null; d = z1 - z0; z = (z0 + z1) / 2; } }
+  // 色のちがう箱と、同じ向きの面が同じ所に来たら 0.03 ずらす（ちらつき止め）。前後の面は外へ、ほかの面は内へ
+  if (g === ZG && !r.some((v) => v)) {
+    let b = [x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2];
+    for (let t = 0; t < 10; t++) { let moved = false;
+      for (const e of ZL) { if (e[6] === col) continue;
+        for (let k = 0; k < 3 && !moved; k++) { const o1 = (k + 1) % 3, o2 = (k + 2) % 3;
+          if (Math.min(b[o1 + 3], e[o1 + 3]) - Math.max(b[o1], e[o1]) <= 0.02 || Math.min(b[o2 + 3], e[o2 + 3]) - Math.max(b[o2], e[o2]) <= 0.02) continue;
+          if (Math.abs(b[k + 3] - e[k + 3]) < 0.015) { if (k === 2 && b[5] + b[2] >= 0) b[5] += 0.03; else b[k + 3] -= 0.03; moved = true; }
+          else if (Math.abs(b[k] - e[k]) < 0.015) { if (k === 2 && b[5] + b[2] < 0) b[2] -= 0.03; else b[k] += 0.03; moved = true; } }
+        if (moved) break; }
+      if (!moved) break; }
+    w = b[3] - b[0]; h = b[4] - b[1]; d = b[5] - b[2]; x = (b[0] + b[3]) / 2; y = (b[1] + b[4]) / 2; z = (b[2] + b[5]) / 2;
+    if (w < 0.05 || h < 0.05) return null;
+    ZL.push([...b, col]);
+  }
+  return B(g, w, h, d, col, x, y, z, ...r);
+}
+let ZG = null, ZL = [];
+// スカートの殻の点のうち、箱 q（世界の座標）の 0.08px 内側に入っている数
+function skirtIn(m, q) { m.updateMatrixWorld(true); const p = m.geometry.attributes.position, v = new THREE.Vector3(), e = 0.08 / 16; let n = 0;
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.x > q.min.x + e && v.x < q.max.x - e && v.y > q.min.y + e && v.y < q.max.y - e && v.z > q.min.z + e && v.z < q.max.z - e) n++; }
+  return n; }
+// 体の部品（胴など）についているスキンの箱（髪の房など）を、その部品の px で
+function skinBoxes(part, ref = part) {
+  part.updateMatrixWorld(true); ref.updateMatrixWorld(true); const inv = ref.matrixWorld.clone().invert(), r = [];
+  part.traverseVisible((m) => { if (!m.isMesh || m.userData.skirt) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); r.push([b.min.x * 16, b.min.y * 16, b.min.z * 16, b.max.x * 16, b.max.y * 16, b.max.z * 16]); });
+  return r;
+}
+function OPIX(g, rows, s, map, x, y, z, d) { if (OG && hitL(OG, x - rows[0].length * s / 2, y - rows.length * s / 2, z - d / 2, x + rows[0].length * s / 2, y + rows.length * s / 2, z + d / 2)) return; const H = rows.length, W = Math.max(...rows.map((r) => r.length)); rows.forEach((row, r) => [...row].forEach((c, i) => { if (map[c]) OB(g, s, s, d, map[c], x + (i - (W - 1) / 2) * s, y + ((H - 1) / 2 - r) * s, z); })); } // ドット絵も OB で（面をそろえない）
+const NUM10 = ['.X..XXX', 'XX..X.X', '.X..X.X', '.X..X.X', 'XXX.XXX'];
+// リボン 1 つ（結び目・左右の輪・たれ）。zb＝付ける面の z（符号が向き）
+function obow(g, x, y, zb, col, s = 1) {
+  const k = Math.sign(zb) || 1, z = (d) => zb + k * d / 2;
+  OB(g, 1.0 * s, 1.0 * s, 1.1 * s, shade(col, -0.1), x, y, z(1.1 * s));
+  for (const sd of [-1, 1]) {
+    OB(g, 1.7 * s, 1.35 * s, 0.75 * s, col, x + sd * 1.2 * s, y + 0.15 * s, z(0.75 * s), 0, 0, sd * 0.25);
+    OB(g, 0.6 * s, 1.5 * s, 0.45 * s, col, x + sd * 0.55 * s, y - 1.15 * s, z(0.45 * s), 0, 0, sd * 0.35);
+  }
+}
+function oTorso(g, o, opt) {
+  OG = opt.backB || null; ZG = g; ZL = [...(opt.skinB || []), ...(opt.backB || []), ...(opt.neckB || [])].map((b) => [...b.slice(0, 6), '#skin']); const c = o.c, a = o.a || '#ffffff', dk = shade(c, -0.08), sk = !!o.sk, W = sk ? -3.0 : -5.3, RZ = SEC_D / 2;
+  const nk = (x, y, w, h, z0, z1) => hitL(opt.neckB, x - w / 2, y - h / 2, z0, x + w / 2, y + h / 2, z1);
+  // 前（zs 1）・うしろ（zs -1）の面に貼る。lift＝下の飾りの厚み（どちらも OD で半マスほど厚く）
+  const F = (w, h, d, col, x, y, zs = 1, lift = 0, rz = 0) => { const L = OD(lift), dd = OD(d), z0 = OZ + L, z1 = z0 + dd; if ((zs < 0 && opt.noBack) || nk(x, y, w, h, zs > 0 ? z0 : -z1, zs > 0 ? z1 : -z0)) return null; return OB(g, w, h, dd, col, x, y, zs * (z0 + dd / 2), 0, 0, rz); };
+  const bow = (x, y, col, s = 1, zs = 1, lift = 0) => { const L = OD(lift); if (zs > 0 ? nk(x, y - 0.5 * s, 4.4 * s, 2.9 * s, OZ + L, OZ + L + 1.1 * s) : opt.noBack) return; obow(g, x, y, zs * (OZ + L), col, s); };
+  const pr = (key, col, pos, lift = 0) => { const [rows, s] = OPAT[key], L = OD(lift); for (const [x, y] of pos) { if (nk(x, y, rows[0].length * s, rows.length * s, OZ + L, OZ + L + 0.35)) continue; OPIX(g, rows, s, OMAP(key, col), x, y, OZ + L + 0.175, 0.35); } };
+  // スカートの時の腰まわりの輪（腰の部分 SEC_D より dd だけ前後に厚い）
+  const ring = (h, dd, col, y) => { const f = RZ + dd / 2, b = opt.noBack ? SK_NB + dd / 2 : f; return OB(g, 7.92 - dd * 0.08, h, f + b, col, 0, y, (f - b) / 2); }; // 横は胴の前の飾り（±4.0）より内。厚みで少しずつ幅を変えて、輪どうしの面もそろえない // 背中に物を付けた時はうしろへ出さない
+  OB(g, 8.06, 12.06, OZ * 2, c); // 胴の面と重ならないように左右・上下へ 0.03
+  // 上の服の凹凸（平たく見えないように）：飾りと重ならない所にだけ足す
+  //   前身頃：胸の左右に一段高い面（まん中の前立て・ボタン・ジッパー・ネクタイの 0.8 より外）
+  //   すその帯：上着のすそを一段厚く。ヨーク：背中の上の切りかえ
+  const busy = o.pk === 'chest' || o.pk === 'two' || o.cami || o.op || o.vest || o.ov || o.ap || o.patch || o.dots || o.camo || o.plaid || o.rib || o.vst || o.quilt || o.st || o.frog || o.fringe || o.tog || o.str || o.btn2 || o.col === 'sailor' || o.col === 'kimono' || (o.pr && OPAT[o.pr[0]][2] !== 'one');
+  if (!busy) for (const sd of [-1, 1]) { F(2.6, 4.0, 0.45, shade(c, 0.08), sd * 2.1, 0); F(2.6, 0.35, 0.15, shade(c, -0.14), sd * 2.1, -2.18, 1); F(0.3, 4.0, 0.15, shade(c, -0.14), sd * 3.55, 0, 1); }
+  if (!sk && !o.hem && !o.belt && !o.obi && !o.ap && !o.fur && !o.lace && !o.ov && !o.quilt) for (const zs of [1, -1]) F(8, 0.9, 0.45, shade(c, -0.09), 0, -5.5, zs); // 下のふちは -5.95（ジッパー・リブの -6.0 とそろえない）
+  if (!o.hood && o.col !== 'sailor' && !o.quilt && !o.plaid && !o.camo && !o.vest && !o.op) F(7.2, 1.4, 0.4, shade(c, 0.08), 0, 3.7, -1);
+  if (o.rib) for (let x = -3.5; x <= 3.5; x += 1) for (const zs of [1, -1]) F(0.5, 10.6, 0.14, dk, x, -0.7, zs);
+  if (o.quilt) for (const y of [3.9, 1.3, -1.3, -3.9]) for (const zs of [1, -1]) F(8, 2.1, 0.3, shade(c, 0.05), 0, y, zs); // ダウンのふくらみ（すき間がへこみに見える）
+  if (o.st) { const n = o.stn || 3; for (let i = 0; i < n; i++) for (const zs of [1, -1]) F(8, 1, 0.14, o.st, 0, (n === 1 ? -3.2 : 3.6 - i * (8 / Math.max(1, n - 1))), zs, o.quilt ? 0.3 : 0); }
+  if (o.vst) for (let x = -3.2; x <= 3.3; x += 1.6) for (const zs of [1, -1]) F(0.35, 11.4, 0.1, o.vst, x, -0.3, zs);
+  if (o.plaid) { for (const x of [-3, -1, 1, 3]) for (const zs of [1, -1]) F(0.6, 12, 0.12, o.plaid, x, 0, zs); for (const y of [4.2, 1.2, -1.8, -4.8]) for (const zs of [1, -1]) F(8, 0.6, 0.12, shade(o.plaid, 0.15), 0, y, zs, 0.12); }
+  if (o.camo) [[-2.5, 4, 2.4, 1.6], [1.6, 3.2, 2, 2.2], [-0.5, 0.6, 3, 1.4], [2.6, -1.1, 1.6, 2], [-2.8, -2.1, 1.8, 1.8], [0.4, -3.8, 2.6, 1.6], [-1.2, 2.3, 1.2, 1.2], [2.9, 1.0, 1.2, 1.0]].forEach(([x, y, w, h], i) => { for (const zs of [1, -1]) F(w, h, 0.12, o.camo[i % o.camo.length], x * zs, y, zs); });
+  if (o.dots) for (const [x, y] of [[-2.6, 3.6], [0, 4.4], [2.6, 3.6], [-1.3, 1.6], [1.3, 1.6], [-2.6, -0.4], [0, -0.4], [2.6, -0.4], [-1.3, -2.4], [1.3, -2.4], [-2.6, -4.4], [0, -4.4], [2.6, -4.4]]) for (const zs of [1, -1]) F(0.8, 0.8, 0.14, o.dots, x, y, zs);
+  if (o.pr) { const [key, col] = o.pr, [, , mode] = OPAT[key]; pr(key, col, mode === 'one' ? [[0, 0.6]] : mode === 'chest' ? [[-2, 2.4]] : SCAT.filter(([, y]) => !(sk && (o.fur || o.obi || o.belt || o.ap)) || y > -1.5), o.st ? 0.14 : 0); }
+  if (o.patch) pr(o.patch[0], o.patch[1], [[-2, 2.2]], 0);
+  if (o.num && !opt.noBack) OPIX(g, NUM10.map((r) => [...r].reverse().join('')), 0.55, { X: o.num }, 0, 1.0, -(OZ + 0.175), 0.35); // うしろの背番号（うしろから見て読める向き）
+  if (o.cami) { for (const sd of [-1, 1]) F(0.5, 4.2, 0.2, o.cami, sd * 2.2, 3.9); F(8, 0.6, 0.25, o.lace || a, 0, 1.6); for (let x = -3.5; x <= 3.5; x += 1) F(0.8, 0.5, 0.3, o.lace || a, x, 1.15); }
+  if (o.op) { for (const sd of [-1, 1]) { F(3.4, 12, 0.3, o.op, sd * 2.3, 0); F(0.9, 3.8, 0.2, shade(o.op, -0.12), sd * 1.05, 3.4, 1, 0.3); } F(8, 12, 0.3, o.op, 0, 0, -1); F(1.8, 1.4, 0.15, shade(o.op, 0.08), 2.4, -2.6, 1, 0.3); }
+  if (o.vest) { for (const sd of [-1, 1]) { F(3.2, 8.4, 0.3, o.vest, sd * 2.4, -1.8); F(2.0, 1.2, 0.3, o.vest, sd * 3.0, 3.0); F(1.2, 1.4, 0.3, o.vest, sd * 3.4, 4.3); } F(8, 12, 0.3, o.vest, 0, 0, -1); }
+  if (o.ov) { const hb = -1 - W; F(5, hb, 0.3, o.ov, 0, (-1 + W) / 2); F(2, 1.6, 0.15, shade(o.ov, -0.1), 0, -2.2, 1, 0.3); for (const sd of [-1, 1]) { F(1, 7, 0.3, o.ov, sd * 1.9, 2.5); F(1, 12, 0.3, o.ov, sd * 1.6, 0, -1); F(0.8, 0.8, 0.25, o.btn || '#e8c040', sd * 1.9, -0.4, 1, 0.3); } if (!sk) F(8, 1.2, 0.3, o.ov, 0, -5.4, -1); }
+  if (o.ap) { F(4.6, 0.7 - W, 0.25, o.ap, 0, (0.7 + W) / 2); for (let x = -2; x <= 2; x += 1) F(0.9, 0.6, x % 2 ? 0.3 : 0.4, o.ap, x, 0.9); for (const sd of [-1, 1]) F(0.9, 5.2, 0.25, o.ap, sd * 1.9, 3.4);
+    if (sk) { ring(0.9, 0.5, o.ap, -3.0); if (!opt.noBack) obow(g, 0, -2.6, -(RZ + 0.25), o.ap, 0.9); } else { F(8, 0.9, 0.3, o.ap, 0, -5.45); F(8, 0.9, 0.3, o.ap, 0, -5.45, -1); bow(0, -4.9, o.ap, 0.9, -1, 0.3); } }
+  if (o.obi) { if (sk) { ring(3.2, 0.7, o.obi, -3.4); OB(g, 8.1, 0.45, 0.3, o.b || a, 0, -3.4, RZ + 0.35 + 0.15); if (!opt.noBack) obow(g, 0, -3.2, -(RZ + 0.35), o.obi, 1.5); } else { F(8, 3.2, 0.35, o.obi, 0, -3.8); F(8, 3.2, 0.35, o.obi, 0, -3.8, -1); F(8, 0.45, 0.15, o.b || a, 0, -3.8, 1, 0.35); bow(0, -3.6, o.obi, 1.5, -1, 0.35); } }
+  if (o.belt) { if (sk) { ring(1.1, 0.5, o.belt, -3.0); OB(g, 1.5, 1.3, 0.4, '#e8c040', 0, -3.0, RZ + 0.25 + 0.2); OB(g, 0.7, 0.6, 0.2, o.belt, 0, -3.0, RZ + 0.25 + 0.5); } else { F(8, 1.1, 0.3, o.belt, 0, -5.3); F(8, 1.1, 0.3, o.belt, 0, -5.3, -1); F(1.5, 1.4, 0.2, '#e8c040', 0, -5.3, 1, 0.3); F(0.7, 0.6, 0.12, o.belt, 0, -5.3, 1, [0.3, 0.2]); } }
+  if (o.fur) { if (sk) { ring(1.4, 1.0, o.fur, -3.0); F(1.4, 7.6, 0.4, o.fur, 0, 1.6); } else { F(8, 1.4, 0.5, o.fur, 0, -5.3); F(8, 1.4, 0.5, o.fur, 0, -5.3, -1); F(1.4, 10, 0.4, o.fur, 0, 0.4); } }
+  if (o.hem && !sk) { F(8, 1.0, 0.3, o.hem, 0, -5.5); F(8, 1.0, 0.3, o.hem, 0, -5.5, -1); for (const zs of [1, -1]) F(8, 0.25, 0.1, a, 0, -5.5, zs, 0.3); }
+  if (o.backbow && !opt.noBack) { if (sk) obow(g, 0, -2.9, -(RZ + (o.belt ? 0.25 : 0)), o.backbow, 1.4); else bow(0, -4.4, o.backbow, 1.4, -1, o.belt ? 0.3 : 0); }
+  if (o.hood) { F(6.4, 3.4, 0.8, c, 0, 4.2, -1); F(5.0, 2.4, 0.5, dk, 0, 4.4, -1, 0.8); F(7.4, 0.9, 0.4, c, 0, 5.45, -1); F(3.2, 0.8, 0.3, shade(c, -0.04), 0, 5.5); } // フード（うしろにたたんだ形）
+  if (o.pk === 'chest') { F(2.0, 2.0, 0.15, dk, 2.0, 1.4, 1, o.op ? 0.3 : 0); F(2.2, 0.6, 0.25, a, 2.0, 2.3, 1, o.op ? 0.3 : 0); }
+  if (o.pk === 'two') for (const sd of [-1, 1]) { F(2.0, 2.0, 0.15, dk, sd * 2.1, 1.8, 1, o.camo || o.plaid ? 0.12 : 0); F(2.2, 0.7, 0.3, shade(c, -0.14), sd * 2.1, 2.7, 1, o.camo || o.plaid ? 0.12 : 0); F(0.5, 0.5, 0.2, o.btn || a, sd * 2.1, 2.6, 1, o.camo || o.plaid ? [0.12, 0.3] : [0.3]); }
+  if (o.pk === 'kanga') { F(5.2, 2.8, 0.25, dk, 0, -3.6); for (const sd of [-1, 1]) F(0.5, 2.0, 0.12, shade(c, -0.2), sd * 2.4, -3.4, 1, 0.25); }
+  if (o.zip) { F(0.45, 11.3, 0.15, '#d4d4dc', 0, -0.25, 1, o.pk === 'kanga' ? 0.25 : o.quilt ? 0.3 : 0); F(0.7, 1.1, 0.25, '#d4d4dc', 0, 3.6, 1, o.quilt ? [0.3, 0.15] : o.pk === 'kanga' && false ? [0.25, 0.15] : [0.15]); }
+  if (o.str) for (const sd of [-1, 1]) { F(0.3, 3.0, 0.2, o.str, sd * 0.9, 3.6); F(0.45, 0.6, 0.3, shade(o.str, -0.15), sd * 0.9, 1.9); }
+  if (o.tog) for (const y of [3.0, 0.5, -2.0]) { F(1.7, 0.55, 0.35, o.tog, 0.9, y); F(0.35, 0.9, 0.2, shade(c, -0.2), -0.5, y); } // ダッフルのトグル
+  if (o.btn && !o.ov) { const xs = o.btn2 ? [-1.5, 1.5] : [o.op ? 1.2 : o.vest ? -1.3 : 0], lift = o.op || o.vest ? 0.3 : o.fur ? 0.4 : 0.1; if (!o.op && !o.vest && !o.fur) for (const x of xs) F(1.3, 10.6, 0.1, dk, x, -0.7, 1, o.vst ? 0.1 : 0); for (const x of xs) for (let y = 3.6; y > W + 0.5; y -= 2.2) F(0.85, 0.85, 0.3, o.btn, x, y, 1, o.op || o.vest || o.fur ? lift : o.vst ? [0.1, 0.1] : [0.1]); }
+  if (o.tie) { F(1.1, 0.9, 0.5, shade(o.tie, -0.1), 0, 5.1); F(1.3, 4.4, 0.35, o.tie, 0, 2.4); F(0.8, 0.7, 0.35, o.tie, 0, -0.15); } // ネクタイ
+  if (o.frog) for (let i = 0; i < 4; i++) F(1.6, 0.45, 0.22, o.frog, 1.0 + i * 0.7, 4.4 - i * 1.4);
+  if (o.pom) for (const y of [3.4, 0.6, -2.2]) F(1.3, 1.3, 0.6, o.pom, 0, y);
+  if (o.fringe) for (let x = -3.4; x <= 3.4; x += 0.85) F(0.35, 1.7, 0.2, o.fringe, x, 1.0, 1, o.vest && Math.abs(x) > 0.8 ? 0.3 : 0);
+  if (o.lace && !sk && !o.cami) for (let x = -3.5; x <= 3.5; x += 1) F(0.9, 0.7, 0.3, o.lace, x, -5.6);
+  // えり
+  if (o.col === 'sailor') {
+    for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) { F(1.3, 1.1, 0.3, a, sd * (3.3 - i * 0.7), 5.4 - i * 0.85); F(0.35, 1.0, 0.12, o.b || '#ffffff', sd * (3.3 - i * 0.7 - 0.5), 5.4 - i * 0.85, 1, 0.3); }
+    F(7.6, 4.2, 0.3, a, 0, 3.85, -1); F(7.0, 0.4, 0.12, o.b || '#ffffff', 0, 2.3, -1, 0.3);
+    if (o.bow) { const [bc, bs] = Array.isArray(o.bow) ? o.bow : [o.bow, 1]; bow(0, 1.6, bc, bs, 1, 0); }
+  } else if (o.col === 'round') {
+    for (const sd of [-1, 1]) { F(3.0, 1.5, 0.3, a, sd * 1.7, 5.2); F(2.1, 0.6, 0.3, a, sd * 1.75, 4.15); }
+    F(7.6, 1.2, 0.3, a, 0, 5.4, -1);
+  } else if (o.col === 'frill') {
+    for (let x = -3.5; x <= 3.5; x += 1) { F(0.95, 0.9, (x + 3.5) % 2 ? 0.45 : 0.3, a, x, 5.5); F(0.95, 0.9, 0.3, a, x, 5.5, -1); }
+    for (let x = -3; x <= 3; x += 2) F(0.9, 0.6, 0.25, a, x, 4.75);
+  } else if (o.col === 'vneck') {
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) F(0.8, 0.95, 0.22, a, sd * (1.7 - i * 0.45), 5.5 - i * 0.8, 1, o.vst ? 0.1 : 0);
+    F(8, 0.8, 0.22, a, 0, 5.6, -1);
+  } else if (o.col === 'high') {
+    F(8, 1.3, 0.4, a, 0, 5.35); F(8, 1.3, 0.4, a, 0, 5.35, -1);
+  } else if (o.col === 'shirt') {
+    const L = o.plaid || o.camo ? 0.12 : 0;
+    for (const sd of [-1, 1]) { F(1.7, 1.3, 0.3, a, sd * 1.15, 5.35, 1, L); F(1.0, 0.8, 0.3, a, sd * 0.85, 4.3, 1, L); }
+    F(7.6, 1.0, 0.3, a, 0, 5.5, -1, L);
+  } else if (o.col === 'kimono') {
+    for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) F(1.1, 1.0, sd > 0 ? 0.3 : 0.22, a, sd * (2.2 - i * 0.36), 5.5 - i * 0.95);
+    F(5, 0.9, 0.25, a, 0, 5.55, -1);
+  }
+  if (o.bow && o.col !== 'sailor') { const [bc, bs] = Array.isArray(o.bow) ? o.bow : [o.bow, 1]; bow(0, o.col === 'high' ? 3.4 : 4.0, bc, bs, 1, 0); }
+  if (o.gem) { const y = o.bow ? (o.col === 'sailor' ? 1.6 : o.col === 'high' ? 3.4 : 4.0) : 2.6, s = Array.isArray(o.bow) ? o.bow[1] : 1; if (!nk(0, y, 0.8 * s, 0.8 * s, OZ, OZ + 1.6)) OB(g, 0.8 * s, 0.8 * s, 0.3, o.gem, 0, y, OZ + (o.bow ? 1.1 * s : 0) + 0.15, 0, 0, 0, 'glow'); }
+  if (o.pearl) for (let i = 0; i < 7; i++) { const x = -2.7 + i * 0.9, y = 4.7 - Math.cos((i - 3) / 3 * 1.2) * 1.2; F(0.55, 0.55, 0.4, o.pearl, x, y, 1, 0); }
+}
+// スカート（スキンのスカートを立体に）：腰（胴の y -3）〜脚の付け根（-5.9）は胴より細いこし当て、そこから下は A ラインに広がる 1 枚の殻。
+//   殻はひだ（プリーツ）の形に折った面（山と谷）で、光の当たり方で明るい面・暗い面ができる。色・柄・すその帯はドット絵（1px＝4 マス）で塗る。
+//   すそは厚み 0.4 の折り返し。箱を重ねないので面どうしが重ならない（ちらつかない）
+const SK_TS = 4, SK_TEX = {};
+// 長方形の外まわりに、ひだの山（角は山）と谷をならべる。off＝外へずらす量、pd＝谷の深さ。u は ref（基準の輪）の外まわりでの位置
+function skRing(W, Df, Db, nF, nS, pd, off, ref, pB = pd) {
+  const sides = [
+    [[-W / 2, Df], [W / 2, Df], [0, 1], nF, ref.W], [[W / 2, Df], [W / 2, -Db], [1, 0], nS, ref.Df + ref.Db],
+    [[W / 2, -Db], [-W / 2, -Db], [0, -1], nF, ref.W], [[-W / 2, -Db], [-W / 2, Df], [-1, 0], nS, ref.Df + ref.Db],
+  ];
+  const P = 2 * ref.W + 2 * (ref.Df + ref.Db), pts = []; let cum = 0;
+  sides.forEach(([a, b, n, N, len], si) => {
+    const pn = sides[(si + 3) % 4][2];
+    for (let j = 0; j < N; j++) for (const [t, inset] of [[j / N, 0], [(j + 0.72) / N, si === 2 ? pB : pd]]) {
+      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      pts.push(t === 0 ? { x: x + off * (n[0] + pn[0]), z: z + off * (n[1] + pn[1]), u: cum / P } : { x: x + n[0] * (off - inset), z: z + n[1] * (off - inset), u: (cum + t * len) / P });
+    }
+    cum += len;
+  });
+  pts.push({ ...pts[0], u: 1 });
+  return pts;
+}
+// 輪を上から順につないだ殻。v は y（top〜bot）で決める
+function skShell(g, rings, top, bot, tex) {
+  const pos = [], uv = [], H = top - bot, V = (y) => 1 - (top - y) / H;
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const A = rings[r], Bq = rings[r + 1];
+    for (let i = 0; i + 1 < A.pts.length; i++) {
+      const a0 = A.pts[i], a1 = A.pts[i + 1], b0 = Bq.pts[i], b1 = Bq.pts[i + 1];
+      for (const [p, y] of [[a0, A.y], [b0, Bq.y], [a1, A.y], [a1, A.y], [b0, Bq.y], [b1, Bq.y]]) { pos.push(p.x, y, p.z); uv.push(p.u, V(y)); }
+    }
+  }
+  { const bi = pos.findIndex((v) => !isFinite(v)); if (bi >= 0) console.error('skirtNaN', bi, JSON.stringify(rings.map((r) => [r.y, r.pts[0], r.pts[1]]))); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); m.userData.skirt = 1; g.add(m); return m;
+}
+// ドット絵の布（key ごとに 1 枚）。paint(px)：px(sx, y, w, h, col)＝前のまん中から sx・上から y（px）に塗る
+function skTex(key, P, H, paint) {
+  if (SK_TEX[key]) return SK_TEX[key];
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(P * SK_TS); cv.height = Math.max(4, Math.ceil(H * SK_TS)); const c = cv.getContext('2d');
+  const px = (s, y, w, h, col) => { c.fillStyle = col; for (const k of [-P, 0, P]) c.fillRect(Math.round((s + k) * SK_TS), Math.round(y * SK_TS), Math.max(1, Math.round(w * SK_TS)), Math.max(1, Math.round(h * SK_TS))); };
+  paint(px);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return (SK_TEX[key] = t);
+}
+function oSkirt(g, o, opt) {
+  const k = o.sk; if (!k) return; OG = opt.backB || null;
+  const cs = k.cs || [k.c || o.c], pl = !!k.pl, straight = (k.fl ?? 0.6) < 0.3 || k.coat;
+  const pd = pl ? 0.4 : straight ? 0.14 : 0.22, sp = pl ? 1.45 : straight ? 3.0 : 2.4; // ひだの深さと幅
+  const pants = o.lg === 'pants' || o.lg === 'shorts', legX = pants ? 4.35 : 4, legZ = pants ? 2.35 : 2;
+  const W0 = 2 * (legX + pd + 0.12), D0 = 2 * (legZ + pd + 0.12), fl = k.tu ? 0 : (k.fl ?? 0.6);
+  const yT = -3, yS = -6.05, Df0 = SEC_D / 2, Db0 = opt.noBack ? SK_NB : SEC_D / 2, YW = 7.8; // こし当て：横は胴（±4.03）の内側、前後は胴より 0.25 外
+  // 長さ：くつに当たるなら短く
+  let len = k.tu ? 0.6 : Math.max(1.5, k.len >= 8.5 ? k.len : Math.round(k.len * 0.72 * 2) / 2); // ひざ丈までのスカートは元の 7 割ほど（垂れて見えないように）。ゆかた・ドレスなど長い物はそのまま
+  const atB = (y, yb) => { const f = Math.max(0, Math.min(1, (yS - y) / (yS - yb))); return { W: W0 + fl * 3 * f, D: D0 + fl * 2.2 * f }; };
+  // くつがスカートの中に入るなら、その高さでのひだの谷より内側に収まること（収まらなければ短く）
+  for (; len > 1.5; len -= 0.5) { const yb0 = -6 - len, yb = yb0 - (k.lace ? 0.75 : 0) - (k.fr ? 0.15 : 0);
+    if (!(opt.shoeB || []).some((q) => { if (q[4] <= yb || q[1] >= -6) return false; const a = atB(Math.min(q[4], yS), yb0), hw = a.W / 2 - pd - 0.05, hd = a.D / 2 - pd - 0.05; return q[4] <= yb0 + 0.05 ? true : !(q[0] >= -hw && q[3] <= hw && q[2] >= -hd && q[5] <= hd); })) break; }
+  const yB = -6 - len, nF = Math.max(2, Math.round(W0 / sp)), nS = Math.max(1, Math.round(D0 / sp));
+  // 背中にマントなど：スカートのうしろはその前の面の手前で止める
+  let capeLim = Infinity; for (const q of opt.backB || []) if (q[5] < 0 && q[4] > yB - 1 && q[1] < yS && q[3] > -W0 / 2 - 2 && q[0] < W0 / 2 + 2) capeLim = Math.min(capeLim, -q[5]);
+  const at = (y) => atB(y, yB);
+  const ref = { W: W0 + fl * 1.5, Df: (D0 + fl * 1.1) / 2, Db: (D0 + fl * 1.1) / 2 }, Pref = 2 * ref.W + 2 * (ref.Df + ref.Db);
+  const R = (y, W, Df, Db, p, off, pB = p) => ({ y, pts: skRing(W, Df, Db, nF, nS, p, off, ref, pB) });
+  // 内側の面（off < 0）はひだを付けず、脚より 0.05 以上外に
+  const S = (y, p, off) => { const a = at(y), inner = off < 0, o2 = inner ? -0.1 : off, p2 = inner ? 0 : p;
+    const Db = Math.max(legZ + 0.15, Math.min(a.D / 2, capeLim - 0.05 - Math.max(0, o2))), pB = Math.max(0, Math.min(p2, Db + o2 - legZ - 0.08));
+    return R(y, a.W, a.D / 2, Db, p2, o2, pB); };
+  // 段（t）と、すその帯
+  const n = Math.max(1, Math.min(k.t || 1, Math.floor(len / 1.4) || 1)), tierH = (yS - yB) / n, hemH = k.fr ? 0 : 0.9, yH = yB + hemH;
+  const tierCol = (i) => cs[i % cs.length], last = tierCol(n - 1), lum = (h) => { const v = parseInt(String(h).slice(1), 16); return (((v >> 16) & 255) * 0.3 + ((v >> 8) & 255) * 0.59 + (v & 255) * 0.11) / 255; }, hemC = k.hem || shade(last, lum(last) < 0.3 ? 0.16 : -0.16); // 暗い色のすそは明るい帯
+  const key = ['sk', o.c, JSON.stringify(k), o.ap || '', o.pr ? o.pr.join() : '', len, opt.noBack ? 1 : 0].join('|');
+  const tex = skTex(key, Pref, yT - yB, (px) => {
+    const Y = (y) => yT - y; // 上からの px
+    px(0, 0, Pref, Y(yS), cs[0]);
+    for (let i = 0; i < n; i++) px(0, Y(yS - i * tierH), Pref, tierH + 0.3, tierCol(i));
+    px(0, Y(-3.8), Pref, 0.5, shade(cs[0], -0.12)); // 帯の下のかげ
+    px(0, Y(yS), Pref, 0.5, shade(cs[0], -0.1)); // こし当ての下（ひだの付け根）のかげ
+    for (let i = 1; i < n; i++) if (!k.fr) px(0, Y(yS - i * tierH), Pref, 0.35, shade(tierCol(i), -0.18)); // 段の切りかえ
+    if (k.ch) { for (let s = -Pref / 2 + 1.1; s < Pref / 2; s += 2.2) px(s, Y(yT), 0.35, yT - yB, k.ch); for (let y = yS - 0.75; y > yB; y -= 1.5) px(0, Y(y), Pref, 0.35, k.ch); px(0, Y(-4.5), Pref, 0.35, k.ch); }
+    if (k.dots) { let r = 0; for (let y = yS - 0.9; y > yH + 0.5; y -= 1.6, r++) for (let s = -Pref / 2 + (r % 2 ? 1.3 : 0); s < Pref / 2; s += 2.6) px(s - 0.4, Y(y) - 0.4, 0.8, 0.8, k.dots); }
+    if (k.pr && OPAT[k.pr]) { const [rows, s0] = OPAT[k.pr], s = s0 * 0.95, cmap = OMAP(k.pr, o.pr ? o.pr[1] : '#ffffff');
+      for (let i = 0; i < n; i++) { const yc = yS - (i + 0.5) * tierH; if (n > 1 && i % 2 === 0 && n !== 1) continue;
+        for (const [sx, back] of [[(i >> 1) % 2 ? 2.6 : -2.6, 0], [(i >> 1) % 2 ? -2.6 : 2.6, 1]]) { const s0x = back ? sx + Pref / 2 : sx;
+          rows.forEach((row, r) => [...row].forEach((ch, c) => { if (cmap[ch]) px(s0x + (c - row.length / 2) * s, Y(yc) + (r - rows.length / 2) * s, s, s, cmap[ch]); })); } } }
+    if (k.ap && o.ap) { const yA = yS - 0.7 * (yS - yB); px(-2.7, 0, 5.4, Y(yA), o.ap); px(-2.7, 0, 0.25, Y(yA), shade(o.ap, -0.12)); px(2.45, 0, 0.25, Y(yA), shade(o.ap, -0.12));
+      for (let x = -2.2; x <= 2.3; x += 1.1) px(x - 0.5, Y(yA), 1.0, 0.6, o.ap); }
+    if (k.coat) px(-0.15, 0, 0.3, yT - yB, shade(cs[0], -0.28));
+    if (hemH) { px(0, Y(yH), Pref, hemH + 0.3, hemC); px(0, Y(yH), Pref, 0.25, shade(hemC, 0.12)); } // すその帯（上のふちは明るく）
+  });
+  // こし当て → 広がるスカート → すその折り返し
+  const yp = pl ? 0.12 : 0.06, rings = [R(yT, YW, Df0, Db0, yp, 0), R(yS, YW, Df0, Db0, yp, 0), S(yS, pd, 0)];
+  if (k.tu) rings.length = 2; // チュチュはこし当てだけ（下はチュチュの段）
+  else if (hemH) rings.push(S(yH, pd, 0), S(yH, pd, 0.15), S(yB, pd, 0.15), S(yB, pd, -0.25));
+  else rings.push(S(yB, pd, 0), S(yB, pd, -0.25));
+  skShell(g, rings, yT, yB, tex);
+  // こし当ての上のふた（胴の中は見えないが、上からのぞいた時に穴に見えない）
+  if (!(o.belt || o.obi || o.fur || o.ov || o.ap)) OB(g, 7.9, 0.8, Df0 + 0.33 + Db0 + 0.33, shade(cs[0], -0.06), 0, -3.4, (Df0 - Db0) / 2); // 前後は胴の飾り（2.65）より外、横は胴の前の板（±4.0）より内
+  // ひだ飾り（段の下・すそ）：ひだと同じ形で外へ 0.35 ふくらんだ厚い帯
+  const frill = (yt, yb2) => { const fk = 'fr|' + k.fr + '|' + Pref; const ft = skTex(fk, Pref, 1.2, (px) => { px(0, 0, Pref, 1.2, k.fr); for (let s = -Pref / 2; s < Pref / 2; s += 0.7) px(s, 0, 0.35, 1.2, shade(k.fr, -0.07)); px(0, 0.95, Pref, 0.3, shade(k.fr, -0.12)); });
+    skShell(g, [S(yt, pd, -0.3), S(yt, pd, 0.35), S(yb2, pd, 0.5), S(yb2, pd, -0.3)], yt, yt - 1.2, ft); };
+  if (k.fr) for (let i = 0; i < n; i++) { const yb2 = i === n - 1 ? yB - 0.15 : yS - (i + 1) * tierH;
+    frill(i === n - 1 ? yB + 0.75 : yb2 + 0.45, i === n - 1 ? yB - 0.15 : yb2 - 0.45);
+    if (k.bows && i < n - 1) { const a = at(yb2), sl = Math.atan2(fl * 1.1, yS - yB); for (const x of [-a.W / 4, a.W / 4]) obow(sub(g, 0, yb2, 0, -sl, 0, 0), x, 0, a.D / 2 + 0.45, k.bows, 0.6); } }
+  // レース：すその下にさがる小さな四角（外まわりにそって）
+  if (k.lace) { const yl = k.fr ? yB - 0.15 : yB, a = at(yB), ex = k.fr ? 0.5 : 0.15, w = a.W + ex * 2, d = a.D + ex * 2; let j = 0; const dB = Math.max(legZ + 0.15, Math.min(a.D / 2, capeLim - 0.05 - ex)) + ex;
+    for (let x = -w / 2 + 0.7; x <= w / 2 - 0.6; x += 1.1, j++) for (const zs of [1, -1]) { const h = j % 2 ? 0.5 : 0.75; OB(g, 0.9, h, 0.5, k.lace, x, yl - h / 2, zs > 0 ? d / 2 - 0.3 : -(dB - 0.3)); }
+    for (let z = -d / 2 + 1.0; z <= d / 2 - 1.0; z += 1.1, j++) for (const sx of [1, -1]) { const h = j % 2 ? 0.5 : 0.75; OB(g, 0.5, h, 0.9, k.lace, sx * (w / 2 - 0.3), yl - h / 2, z); } }
+  if (k.tu) { // チュチュ：横に広い薄い段を 3 枚
+    [[11.2, 7.4], [10.4, 6.8], [9.6, 6.2]].forEach(([w, d], i) => { const y = -6 - 0.55 - i * 1.05; OB(g, w, 1.05, d, cs[i % cs.length], 0, y, 0); for (let j = 0; j < 10; j++) { const t = j / 10 * Math.PI * 2; OB(g, 0.5, 0.5, 0.2, '#ffffff', Math.cos(t) * (w / 2 - 0.8), y, Math.sin(t) * (d / 2 - 0.8) + (Math.sin(t) > 0 ? 0.1 : -0.1), 0, 0, 0, 'glow'); } });
+  }
+}
+// 面の重なり（ちらつき）を数える：向きの同じ面が同じ所（0.012px 以内）にあって重なっている箱の組。回っている箱は見ない
+window.__cpdetail = () => { window.__cpOut = []; coplanarList(); const r = window.__cpOut; window.__cpOut = null; return r; };
+function coplanarList() {
+  const bs = []; const q = new THREE.Quaternion();
+  ch.updateMatrixWorld(true);
+  ch.traverseVisible((m) => { if (!m.isMesh || !m.geometry || m.geometry.type !== 'BoxGeometry') return; m.getWorldQuaternion(q); if (Math.abs(Math.abs(q.w) - 1) > 1e-6) return; bs.push([new THREE.Box3().setFromObject(m), m]); });
+  const E = 0.012 / 16, O = 0.02 / 16, ax = ['x', 'y', 'z'], out = [];
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const [a] = bs[i], [b] = bs[j];
+    for (let k = 0; k < 3; k++) for (const s of ['min', 'max']) { if (Math.abs(a[s][ax[k]] - b[s][ax[k]]) > E) continue;
+      const o1 = ax[(k + 1) % 3], o2 = ax[(k + 2) % 3];
+      const lo1 = Math.max(a.min[o1], b.min[o1]), hi1 = Math.min(a.max[o1], b.max[o1]), lo2 = Math.max(a.min[o2], b.min[o2]), hi2 = Math.min(a.max[o2], b.max[o2]);
+      if (hi1 - lo1 <= O || hi2 - lo2 <= O) continue;
+      if (bs[i][1].material === bs[j][1].material) continue; // 同じ色どうしはちらついても見えない
+      // 重なった所のいくつかの点を面の外へ少し出して、ほかの箱の中なら見えない
+      let vis = false; for (const f1 of [0.1, 0.5, 0.9]) for (const f2 of [0.1, 0.5, 0.9]) { const p = new THREE.Vector3(); p[ax[k]] = a[s][ax[k]] + (s === 'max' ? 1 : -1) * 0.005 / 16; p[o1] = lo1 + (hi1 - lo1) * f1; p[o2] = lo2 + (hi2 - lo2) * f2; if (!bs.some(([c], x) => x !== i && x !== j && c.containsPoint(p))) vis = true; }
+      if (vis && window.__cpOut) window.__cpOut.push([bs[i][1], bs[j][1]].map((m) => { const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()).multiplyScalar(16), z = b.getSize(new THREE.Vector3()).multiplyScalar(16); let p = m.parent, d = 0; while (p && p !== ch) { d++; p = p.parent; } return m.material.color.getHexString() + ' c' + [c.x, c.y, c.z].map((v) => v.toFixed(2)) + ' s' + [z.x, z.y, z.z].map((v) => v.toFixed(2)) + ' d' + d; }).join(' | ') + ' ' + ax[k] + s);
+      if (vis) out.push(ax[k] + s + '@' + (a[s][ax[k]] * 16).toFixed(2) + ':' + bs[i][1].material.color.getHexString() + '/' + bs[j][1].material.color.getHexString()); } }
+  return out;
+}
+// そで。out＝外の向き（右手は -1）、aw＝腕の幅（3 か 4）。内側（胴の側）の面は腕と同じ
+function oArm(g, o, opt, out, aw, hold = false) {
+  OG = null; ZG = g; ZL = [...(opt.backA || []), ...(opt.neckA || []), ...(opt.skinA || [])].map((b) => [...b.slice(0, 6), '#skin']); // 腕の箱も、背中・首の物と面をそろえない
+  let t = o.sl || 'short'; if (t === 'none') return;
+  if (hold && (t === 'long' || t === 'bell' || t === 'furi')) t = 'hold';
+  const hb = (w, h, d, yTop) => hitL([...(opt.backA || []), ...(opt.neckA || [])], out * (w - aw) / 2 - w / 2, yTop - h, -d / 2, out * (w - aw) / 2 + w / 2, yTop, d / 2); // 背中・首の物（マントの肩など）に当たるふくらみはやめる
+  if (t === 'puff' && hb(aw + 1.5, 2.6, 6.0, 0)) t = 'short';
+  if (t === 'furi' && hb(aw + 1.0, 8.5, 7.0, -0.6)) t = 'long';
+  const c = o.slc || o.c, cf = o.fur || o.cf || o.a || shade(c, -0.12);
+  let si = 0; // 重ねるたびに内側の面を 0.03 ずつ奥へ（そでとそで口の内側の面がそろうとちらつく）
+  const S = (w, h, d, col, yTop) => { const ins = 0.04 + 0.03 * si++; if (d > 4.7 && hb(w, h, d, yTop)) d = 4.7 + 0.04 * si; else if (d > 4.75) d += 0.06; /* そで口の前後は胴の飾り（2.7 など）とそろえない */ return OB(g, w + ins, h, d, col, out * (w - aw - ins) / 2, yTop - h / 2, 0); }; // 内側の面は腕の面より内（ちらつかない）
+  const cuffD = (d) => (hb(aw + 0.9, 0.8, d, 0) ? 5.0 : d);
+  if (o.epa) { S(aw + 0.9, 0.8, cuffD(5.3), o.epa, 0.3); S(aw + 1.1, 0.5, cuffD(5.5), o.epa, -0.5); } // 肩章の上はそでの上（0.25）とそろえない
+  const seam = (yTop, yBot) => B(g, 0.25, yTop - yBot, 0.9, shade(c, -0.12), out * (aw / 2 + 0.35 + 0.125), (yTop + yBot) / 2, 0);
+  if (t === 'short') { seam(0.25, -3.2); S(aw + 0.35, 4.25, 4.7, c, 0.25); S(aw + 0.9, 0.8, 5.4, cf, -3.2); }
+  if (t === 'cap') { S(aw + 0.35, 2.25, 4.7, c, 0.25); S(aw + 1.1, 0.8, hb(aw + 1.1, 0.8, 5.6, -1.4) ? 5.0 : 5.6, cf, -1.4); }
+  if (t === 'puff') {
+    S(aw + 0.35, 4.0, 4.7, c, 0.25); S(aw + 1.5, 2.6, 6.0, c, 0); S(aw + 1.0, 0.8, 5.4, cf, -3.1);
+    for (const z of [-1.7, 0, 1.7]) B(g, 0.3, 2.2, 0.6, shade(c, -0.08), out * (aw / 2 + 1.5 + 0.15), -1.3, z); // ひだ
+    for (const zs of [1, -1]) for (const x of [-0.9, 0.9]) B(g, 0.6, 2.2, 0.3, shade(c, -0.08), out * 0.75 + x, -1.3, zs * 3.15);
+  }
+  if (t === 'hold') { S(aw + 0.35, 8.25, 4.7, c, 0.25); S(aw + 0.9, 1.2, 5.4, cf, -6.8); }
+  if (t === 'long' || t === 'bell' || t === 'furi') {
+    S(aw + 0.35, 11.25, 4.7, c, 0.25);
+    if (o.slq) for (const yy of [-1.4, -4.0, -6.6]) S(aw + 0.8, 1.9, 5.3, shade(c, 0.05), yy); // ダウンのそで
+    if (t === 'long') { S(aw + 0.9, 1.3, 5.4, cf, -9.7); if (!o.slq) seam(0.25, -9.7); }
+    if (t === 'bell') { S(aw + 0.9, 1.6, 5.4, c, -8.4); S(aw + 1.5, 1.5, 6.0, c, -9.8); S(aw + 1.8, 0.6, 6.3, cf, -10.8); }
+    if (t === 'furi') { S(aw + 1.0, 8.5, 7.0, c, -0.6); S(aw + 1.2, 0.6, 7.3, cf, -8.6); for (const [z, y] of [[-1.6, -3], [1.4, -5.4], [-0.6, -7.2]]) flower(sub(g, out * (aw / 2 + 1.0 + 0.05), y, z, 0, out * Math.PI / 2, 0), 0, 0, 0, (o.pr && o.pr[1]) || '#ffffff', '#ffe060', 0.45); }
+  }
+}
+// ズボン・くつした。out＝外の向き、bottom＝くつの上のふち（くつが無ければ -12）
+function oLeg(g, o, opt, out, bottom) {
+  const t = o.lg || 'none', lc = o.lc || o.c;
+  OG = null; ZG = g; ZL = []; // 脚の箱どうしも面をそろえない（OB がずらす）
+  const Lg = (w, h, d, col, yTop) => OB(g, w + 0.04, h, d, col, out * (w - 4 - 0.04) / 2, yTop - h / 2, 0);
+  if (bottom <= -11.99) bottom += 0.1; // くつが無い時は足の裏の面とそろえない
+  if (t === 'pants' && bottom < -0.5) {
+    Lg(4.35, -bottom, 4.7, lc, 0);
+    if (o.lcf && bottom < -6) Lg(4.9, 1.0, 5.4, o.lcf, bottom + 1.0);
+    OB(g, 0.25, -bottom, 0.9, o.lst || shade(lc, -0.12), out * (2.35 + 0.125), bottom / 2, 0); // 横の縫い目（lst があればその色のライン）
+    if (o.lpk) { B(g, 0.35, 2.2, 2.0, shade(lc, -0.08), out * (2.35 + 0.175), -3.2, 0); B(g, 0.45, 0.6, 2.2, shade(lc, -0.15), out * (2.35 + 0.225), -2.2, 0); } // わきのポケット
+  }
+  if (t === 'shorts') { const h = Math.min(4.5, -bottom); Lg(4.35, h, 4.7, lc, 0); Lg(4.9, 0.8, 5.4, o.lcf || shade(lc, -0.1), -h + 0.8); }
+  if (t === 'socks' && bottom < -7.5) { Lg(4.35, -7 - bottom, 4.7, lc, -7); Lg(4.9, 0.8, 5.4, o.lcf || '#ffffff', -6.7); }
+}
+KIND.outfit = (g, it) => {
+  const o = it.o, opt = {};
+  const tg = sub(g, 0, 18, 0); oTorso(tg, o, opt); oSkirt(tg, o, opt); OG = null;
+  for (const s of [-1, 1]) { oArm(sub(g, s * 6, 24, 0), o, opt, s, 4); oLeg(sub(g, s * 2, 12, 0), o, opt, s, -12); }
+};
+// ── マント（作り直し）：首のうしろのえりから下がる布。下へいくほど広がり、ひだが深くなる。外は柄つきの布、内がわは裏地の色
+const CAPE_TEX = {};
+function capeCloth(g, key, c, lin, paint, gold = '#f0c030') {
+  const dk = shade(c, -0.14);
+  B(g, 9.0, 1.3, 1.2, dk, 0, 4.75, -2.85); // えり（首のうしろの帯）
+  for (const s of [-1, 1]) { B(g, 1.3, 1.05, 0.5, gold, s * 4.05, 4.75, -3.55); B(g, 0.5, 0.5, 0.15, '#fff4c0', s * 4.05 - s * 0.2, 4.95, -3.85); } // えりの両はしの金の留め具
+  const p = sub(g, 0, 4.3, -2.95, 0.03, 0, 0); // 垂れる布（服を着ている時はここが回ってよける）
+  const L = 16.5, NF = 6, NX = NF * 4, R = 12, top = 0.6, pos = [], uv = [];
+  const ring = (r) => { const y = top - (L + top) * r / R, k = Math.max(0, -y) / L, W = 8.4 + 3.4 * k, dep = 0.12 + 0.55 * k, A = 0.15 + 0.45 * k, pts = [];
+    for (let i = 0; i <= NX; i++) { const t = i / NX, ph = i % 4, f = ph === 0 ? 0 : ph === 2 ? 1 : 0.5; pts.push([(t - 0.5) * W, y, -A * (1 - (2 * t - 1) ** 2) - dep * f, t, 1 - r / R]); }
+    return pts; };
+  let a = ring(0);
+  for (let r = 1; r <= R; r++) { const b = ring(r); for (let i = 0; i < NX; i++) for (const q of [a[i], b[i], a[i + 1], a[i + 1], b[i], b[i + 1]]) { pos.push(q[0], q[1], q[2]); uv.push(q[3], q[4]); } a = b; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  let tex = CAPE_TEX[key];
+  if (!tex) { const cv = document.createElement('canvas'); cv.width = 48; cv.height = 64; const x = cv.getContext('2d'); const px = (u, v, w, h, col) => { x.fillStyle = col; x.fillRect(u, v, w, h); };
+    px(0, 0, 48, 64, c); paint(px, 48, 64); tex = CAPE_TEX[key] = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; }
+  const out = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.BackSide })); out.userData.skirt = 1; p.add(out); // 外（うしろから見える面）
+  const inn = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: lin, side: THREE.FrontSide })); inn.userData.skirt = 1; p.add(inn); // 裏地
+  return p;
+}
+KIND.cape = (g, { c, c2 }) => capeCloth(g, 'cape' + c + c2, c, c2, (px) => { px(0, 0, 48, 2, shade(c, -0.14)); px(0, 58, 48, 6, c2); px(0, 57, 48, 1, shade(c, -0.18)); });
+KIND.knight = (g, { c, c2 }) => capeCloth(g, 'knight' + c + c2, c, '#f6f0e0', (px) => {
+  px(0, 0, 3, 64, c2); px(45, 0, 3, 64, c2); px(0, 57, 48, 7, c2); px(3, 56, 42, 1, shade(c, -0.2));
+  const em = ['..X.X..', '.XXXXX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...']; em.forEach((row, r) => [...row].forEach((ch, i) => { if (ch === 'X') px(17 + i * 2, 14 + r * 2, 2, 2, c2); }));
+  px(23, 18, 2, 6, shade(c, -0.15)); px(21, 20, 6, 2, shade(c, -0.15)); // 盾の中の十字
+});
+KIND.rainbowCape = (g) => capeCloth(g, 'rainbow', '#ffffff', '#ffffff', (px) => { RAINBOW.forEach((rc, i) => px(i * 8, 0, 8, 64, rc)); px(0, 58, 48, 6, '#ffffff'); px(0, 0, 48, 2, '#ffffff'); }, '#ffe070');
+function build(it) {
+  const g = new THREE.Group(); KIND[it.kind](g, it);
+  const w = new THREE.Group(); w.add(g); w.scale.setScalar(1 / 16); return w;
+}
+
+// ───────── 3D の画面 ─────────
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const lights = (s) => { s.add(new THREE.HemisphereLight(0xffffff, 0x9a8a70, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 1.9); d.position.set(3, 5, 4); s.add(d); const b = new THREE.DirectionalLight(0xffffff, .6); b.position.set(-3, 2, -4); s.add(b); };
+lights(scene);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
+const TY = new URLSearchParams(location.search).get('mode') === 'wear' ? 1.08 : 1.25; // 着せ替えはキャラを少し上に（下のスキンの切りかえと足もとが重ならない）
+const WEAR = TY !== 1.25;
+camera.position.set(WEAR ? 0 : 1.5, TY + 0.45, 6.2); // 着せ替えは最初は正面から（自動で回さない。ドラッグで回せる）
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, TY, 0); controls.enablePan = false; controls.enableDamping = true;
+controls.minDistance = 1.8; controls.maxDistance = 8; controls.minPolarAngle = 0.05; controls.maxPolarAngle = Math.PI - 0.05;
+controls.autoRotate = !WEAR; controls.autoRotateSpeed = 1.4;
+controls.addEventListener('start', () => { controls.autoRotate = false; });
+// 草の丸い台（上からだけ見える。下から足の裏を見る時はじゃまにならない）
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.12, 40, 1, true), mat('#7a5a3a'));
+ground.position.y = -0.06; scene.add(ground);
+const top = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), new THREE.MeshLambertMaterial({ color: '#7cc25a' }));
+top.rotation.x = -Math.PI / 2; scene.add(top);
+
+let ch = null, P = null;
+const SKIN_N = 203;
+let curSkin = '';
+function fitSkin(url) {
+  const im = new Image();
+  im.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const a = (X, Y, W, H) => { const d = x.getImageData(X, Y, W, H).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n / (W * H); };
+    FIT = { t: a(40, 0, 8, 8) > 0.5 ? 8.5 : 8, fe: a(40, 10, 8, 3) > 0.5 ? 4.5 : 4, fm: a(40, 13, 8, 3) > 0.5 ? 4.5 : 4, s: Math.min(a(32, 10, 8, 4), a(48, 10, 8, 4)) > 0.5 ? 4.5 : 4, f: a(44, 8, 4, 2) > 0.5 ? 4.5 : 4, b: a(56, 13, 8, 3) > 0.5 ? 4.5 : 4 };
+    if (url === curSkin && P) { applySlot('hat'); applySlot('glasses'); }
+  };
+  im.src = url;
+}
+function setChar() {
+  if (ch) scene.remove(ch);
+  curSkin = 'skins/skin_' + String(S.skin).padStart(3, '0') + '.png'; fitSkin(curSkin);
+  ch = makeCharacter(curSkin);
+  P = ch.userData.parts; scene.add(ch);
+  ATT = {}; SLOTS.forEach(([s]) => applySlot(s));
+  document.getElementById('skinName').textContent = 'スキン ' + (S.skin + 1);
+}
+let ATT = {};
+// 鎧：島と同じ setArmor の鎧を使い、胴の板は腕に入らない幅（8.6）へせばめる。高いくつ（すねまである）の時はすねあてを付けない
+const isOutfit = (it) => !!it && it.kind === 'outfit';
+const armorIt = () => ITEMS.find((i) => i.id === S.eq.armor);
+function shoeTop() { const fe = ITEMS.find((i) => i.id === S.eq.feet); if (!fe) return -12; const o = build(fe); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); return Math.min(0, (bb.max.y - bb.min.y) * 16 - 12); }
+// 服：胴・両腕・両脚に組み立てて付ける（首まわり・背中を付けている時は、その場所の飾りを外す）
+// 服を着る時は、スキンの頭と肌の色だけ使い、胴・腕・脚はいったん肌色の素体にする（スキンの服・重ね層は見せない）
+function faceSkinColor(img) {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'), k = (img.width || 64) / 64;
+    g.drawImage(img, 8 * k, 12 * k, 8 * k, 4 * k, 0, 0, 8, 4); // 顔の下半分（ほお・あご）
+    const d = g.getImageData(0, 0, 8, 4).data, cnt = {}; let best = null;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const [r, gg, b] = [d[i], d[i + 1], d[i + 2]]; if (r + gg + b < 150) continue; const key = (r << 16) | (gg << 8) | b; cnt[key] = (cnt[key] || 0) + 1; if (best === null || cnt[key] > cnt[best]) best = key; }
+    if (best !== null) return best;
+  } catch (e) { /* 読めない時は肌色 */ }
+  return 0xe8b896;
+}
+function nakedBody(on) {
+  for (const p of [P.torso, P.rarm, P.larm, P.rleg, P.lleg]) {
+    const b = p.children[0], ov = p.children[1]; if (!b || !b.isMesh) continue;
+    if (!b.userData.origMat) b.userData.origMat = b.material;
+    if (on) {
+      const img = b.userData.origMat.map && b.userData.origMat.map.image;
+      const set = () => { b.material = new THREE.MeshLambertMaterial({ color: faceSkinColor(P.head.children[0].material.map.image) }); };
+      if (img && img.complete !== false && img.width) set(); else if (img && img.addEventListener) { b.material = new THREE.MeshLambertMaterial({ color: 0xe8b896 }); img.addEventListener('load', () => isOutfit(armorIt()) && set(), { once: true }); }
+    } else b.material = b.userData.origMat;
+    if (ov && ov.isMesh) ov.visible = !on;
+  }
+}
+function wearOutfit(it) {
+  (ATT.armor || []).forEach((o) => o.parent && o.parent.remove(o)); ATT.armor = [];
+  setArmor(ch, null); nakedBody(isOutfit(it)); if (!isOutfit(it)) return;
+  P.torso.children[1].scale.x = 7.9 / 8.5; // スキンの胴の重ね層は左右だけ服の内側へ（腕とのすき間から見えない）。前後の髪は服の上
+  const o = it.o, opt = { noBack: !!S.eq.back, neckB: pxBoxes(S.eq.neck, 0, 0), backB: pxBoxes(S.eq.back, 0, 0), shoeB: [], skinB: [...skinBoxes(P.torso), ...skinBoxes(P.head, P.torso)] }, bottom = shoeTop();
+  if (S.eq.feet) for (const sx of [-2, 2]) { const fe = ITEMS.find((i) => i.id === S.eq.feet), t = build(fe); t.updateMatrixWorld(true); const dy = -12 - new THREE.Box3().setFromObject(t).min.y * 16; opt.shoeB.push(...pxBoxes(S.eq.feet, sx, dy - 6)); } // くつ（脚の付け根＝胴の -6）
+  const put = (part, fn) => { const g = new THREE.Group(); fn(g); const w = new THREE.Group(); w.add(g); w.scale.setScalar(1 / 16); part.add(w); ATT.armor.push(w); };
+  put(P.torso, (g) => { oTorso(g, o, opt); oSkirt(g, o, opt); });
+  for (const arm of [P.rarm, P.larm]) { const g0 = arm.children[0].geometry; if (!g0.boundingBox) g0.computeBoundingBox(); const aw = Math.round((g0.boundingBox.max.x - g0.boundingBox.min.x) * 16); const ax = arm.position.x * 16, toA = (L) => L && L.map((q) => [q[0] - ax, q[1] - 6, q[2], q[3] - ax, q[4] - 6, q[5]]); put(arm, (g) => oArm(g, o, { ...opt, backA: toA(opt.backB), neckA: toA(opt.neckB) }, Math.sign(arm.position.x) || 1, aw, arm === P.rarm && !!S.eq.hand)); }
+  for (const leg of [P.rleg, P.lleg]) put(leg, (g) => oLeg(g, o, opt, Math.sign(leg.position.x) || 1, bottom));
+}
+// 見た目 1 つの箱を、胴（または脚）の座標の px で。dx/dy＝ずらす量
+function pxBoxes(id, dx, dy) { const it = ITEMS.find((i) => i.id === id); if (!it) return null; const o = build(it); o.updateMatrixWorld(true); const r = []; o.traverse((m) => { if (!m.isMesh) return; const b = new THREE.Box3().setFromObject(m); r.push([b.min.x * 16 + dx, b.min.y * 16 + dy, b.min.z * 16, b.max.x * 16 + dx, b.max.y * 16 + dy, b.max.z * 16]); }); return r; }
+// 重なり（体の部品の外の見た目どうし）。包む・十字に通る（片方が前後を、もう片方が左右を包む）のはよい
+const wrapsXZ = (b, q) => b.min.x <= q.min.x + 0.01 / 16 && b.max.x >= q.max.x - 0.01 / 16 && b.min.z <= q.min.z + 0.01 / 16 && b.max.z >= q.max.z - 0.01 / 16;
+const crossZ = (b, q) => b.min.z <= q.min.z + 0.01 / 16 && b.max.z >= q.max.z - 0.01 / 16 && q.min.x <= b.min.x + 0.01 / 16 && q.max.x >= b.max.x - 0.01 / 16;
+// マントの布（ひだの殻）は 1 枚の箱にすると大きすぎるので、四角 1 つずつの小さい箱にする（体に沿わせられる）
+const meshBoxesF = (gs) => { const r = [], v = new THREE.Vector3(), pad = 0.2 / 16; gs.forEach((g) => g.traverse((o) => { if (!o.isMesh) return; if (!o.userData.skirt) { r.push(new THREE.Box3().setFromObject(o)); return; } o.updateMatrixWorld(true); const p = o.geometry.attributes.position; for (let i = 0; i + 5 < p.count; i += 6) { const b = new THREE.Box3(); for (let j = 0; j < 6; j++) b.expandByPoint(v.fromBufferAttribute(p, i + j).applyMatrix4(o.matrixWorld)); b.expandByScalar(pad); r.push(b); } })); return r; };
+const meshBoxes = (gs) => { const r = []; gs.forEach((g) => g.traverse((o) => o.isMesh && r.push(new THREE.Box3().setFromObject(o)))); return r; };
+function overlapN(A, Bs) { let n = 0; for (const b of A) for (const q of Bs) { const i = b.clone().intersect(q); if (i.isEmpty() || wrapsXZ(b, q) || wrapsXZ(q, b) || crossZ(b, q) || crossZ(q, b)) continue; const sz = i.getSize(new THREE.Vector3()); if (Math.min(sz.x, sz.y, sz.z) >= 0.3 / 16) n++; } return n; }
+function setArmorFit(it) {
+  P.torso.children[1].scale.x = 1; nakedBody(false);
+  if (isOutfit(it)) { wearOutfit(it); return; }
+  if (!it) { setArmor(ch, null); return; }
+  // すねあては腰（0）から、くつの上のふち（くつが無ければ足の裏 -12）まで伸ばす。胴の板は腰まで伸ばす（下の服がすき間から見えない）
+  const fe = ITEMS.find((i) => i.id === S.eq.feet); let bottom = -12;
+  if (fe) { const o = build(fe); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); bottom = Math.min(0, (bb.max.y - bb.min.y) * 16 - 12); } // くつは底を -12 にそろえて付けるので、その高さで測る
+  const look = it.c2 + it.c; setArmor(ch, bottom > -1 ? { body: look } : { body: look, legs: look });
+  for (const m of P.armor || []) {
+    const gp = m.geometry.parameters || {}, w = (gp.width || 0) * 16;
+    if (m.parent === P.torso) { if (Math.abs(w - 9.5) < 0.01) { m.scale.set(8.0 / 9.5, 10.5 / 9, 1); m.position.y = -0.75 / 16; } else if (!gp.width || w < 9) { m.scale.x = 8.1 / 8.5; m.scale.y = 12 / 12.5; } }
+    else if ((m.parent === P.rleg || m.parent === P.lleg) && Math.abs((gp.height || 0) * 16 - 6.4) < 0.01) { const h = -bottom; m.scale.y = h / 6.4; m.position.y = -h / 2 / 16; }
+  }
+}
+const ARMOR_OUT = new THREE.Vector3(1.18, 1, 1.42); // 鎧（胴 9.5×5.5・肩 5.8）の外へ出す倍率
+function applySlot(slot) {
+  (ATT[slot] || []).forEach((o) => o.parent && o.parent.remove(o)); ATT[slot] = [];
+  const it = ITEMS.find((i) => i.id === S.eq[slot]);
+  if ((slot === 'neck' || slot === 'back' || slot === 'hand') && isOutfit(armorIt())) wearOutfit(armorIt());
+  if (slot === 'armor') { setArmorFit(it); if (ATT.neck) { applySlot('neck'); applySlot('back'); } if (ATT.hand) applySlot('hand'); return; }
+  if (slot === 'hand') { P.rarm.rotation.set(it ? -0.6 : 0, 0, 0); }
+  if (slot === 'feet') { ch.position.y = 0; if (S.eq.armor) setArmorFit(ITEMS.find((i) => i.id === S.eq.armor)); }
+  if (!it) return;
+  const put = (parent, o) => { parent.add(o); ATT[slot].push(o); };
+  if (slot === 'hat' || slot === 'glasses') { const o = build(it); if (slot === 'hat' && ONTOP.has(it.kind)) o.position.y += (FIT.t - 8.5) / 16; if (slot === 'glasses' && it.kind !== 'goggles') o.position.z += ((it.kind === 'mask' ? FIT.fm : FIT.fe) - 4.5) / 16; put(P.head, o); }
+  else if (slot === 'neck' || slot === 'back') { const o = build(it); if (slot === 'back' && isOutfit(armorIt())) { const hs = o.children[0].children.filter((c) => c.isGroup && !c.userData.flap), pv = new THREE.Group(); if (!hs.length) { pv.position.set(0, 5 / 16, -2.2 / 16); o.position.set(0, -5 / 16, 2.2 / 16); hs.push(pv); } pv.add(o); put(P.torso, pv); ch.updateMatrixWorld(true); const om = meshBoxes(ATT.armor), r0 = hs.map((h) => h.rotation.x); let ok = false; for (let a = 0; a <= 0.8; a += 0.04) { hs.forEach((h, i) => { h.rotation.x = r0[i] + a; }); ch.updateMatrixWorld(true); if (!overlapN(meshBoxesF([pv]), om)) { ok = true; break; } } if (!ok) { hs.forEach((h, i) => { h.rotation.x = r0[i]; }); for (let dz = 0; dz < 3 / 16; dz += 0.1 / 16) { pv.position.z -= 0.1 / 16; ch.updateMatrixWorld(true); if (!overlapN(meshBoxesF([pv]), om)) break; } } return; } /* 回しても重なる物（甲羅など）は、まっすぐのまま後ろへずらす */ /* マントは垂れる板（肩のつけ根の sub）だけ、無ければ全体を肩を軸に */ if (S.eq.armor && !isOutfit(armorIt())) { if (slot === 'neck') { o.scale.z *= ARMOR_OUT.z; o.position.y += 0.55 / 16; } else o.scale.multiply(ARMOR_OUT); } put(P.torso, o); } // 首まわりは鎧の上のふちより上へ・前後だけ広げる（肩当てには入れない）
+  else if (slot === 'hand') { const w = new THREE.Group(); w.position.set(0, -10.5 / 16, 0); w.rotation.x = HOLD[it.kind] === 'perp' ? Math.PI / 2 : 0.6; if (it.kind === 'umbrella') w.rotation.z = -0.2; w.add(build(it)); put(P.rarm, w); if (isOutfit(armorIt())) { ch.updateMatrixWorld(true); const om = meshBoxes(ATT.armor.filter((g) => g.parent !== P.rarm)); for (let a = -0.6; a >= -1.5; a -= 0.1) { P.rarm.rotation.x = a; ch.updateMatrixWorld(true); if (!overlapN(meshBoxes([w]), om)) break; } } }
+  else if (slot === 'feet') { const fit = (o) => { o.position.y += -12 / 16 - new THREE.Box3().setFromObject(o).min.y; return o; }; put(P.rleg, fit(build(it))); put(P.lleg, fit(build(it))); } // くつの底は脚の下にそろえる（身長は変わらない）
+}
+function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  if (window.PAUSED || document.body.classList.contains('m-gacha')) return; // ガチャだけの時・タブが隠れている時は 3D を描かない（重くならないように）
+  const t = clock.getElapsedTime();
+  if (ch) { P.body.position.y = Math.sin(t * 2) * 0.006; P.larm.rotation.z = 0.04 + Math.sin(t * 2) * 0.02; if (!S.eq.hand) P.rarm.rotation.z = -0.04 - Math.sin(t * 2) * 0.02; }
+  scene.traverse((o) => { if (o.userData.flap) o.rotation.y = o.userData.flap * (0.45 + Math.sin(t * 3) * 0.22); if (o.userData.sway) { o.rotation.z = Math.sin(t * 1.3) * 0.12; o.rotation.x = Math.sin(t * 0.9) * 0.08; } });
+  if (SFXG) updFx(t);
+  controls.update(); renderer.render(scene, camera);
+});
+const VIEWS = { front: [0, 1.6, 6.2], back: [0, 1.6, -6.2], top: [0.5, 6.4, 0.8], feet: [1.8, -1.1, 3.2] };
+document.querySelector('.viewbtns').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; controls.autoRotate = false; camera.position.set(...VIEWS[b.dataset.v]); controls.target.set(0, b.dataset.v === 'feet' ? 0.4 : TY, 0); };
+
+// ───────── 小さな絵（見た目 1 つずつを 3D で撮る） ─────────
+const TR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+TR.setPixelRatio(1); TR.setSize(160, 160);
+const TS = new THREE.Scene(); lights(TS);
+const TC = new THREE.PerspectiveCamera(28, 1, 0.01, 50);
+const THUMB = {};
+function thumb(it) {
+  const o = build(it); TS.add(o); o.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()).length();
+  const dir = (it.slot === 'back' ? new THREE.Vector3(-0.6, 0.35, -1) : new THREE.Vector3(0.6, 0.3, 1)).normalize();
+  TC.position.copy(c).addScaledVector(dir, sz * 1.75); TC.lookAt(c);
+  TR.render(TS, TC); const url = TR.domElement.toDataURL(); TS.remove(o); return url;
+}
+ITEMS.forEach((it) => { THUMB[it.id] = thumb(it); });
+// 家具の絵（インテリアガチャ）：模様替えと同じ形・色で、出た時に 1 つずつ撮る
+function thumbF(fid) {
+  const d = FURN[fid], o = makeFurniture(fid, 'icon', d.tags.includes('any') ? BASE_PAL : (THEMES[d.tags[0]] && THEMES[d.tags[0]].pal) || BASE_PAL, { ww: 0.9 });
+  TS.add(o); o.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() / 2;
+  const dir = (d.place === 'wall' || d.place === 'window') ? new THREE.Vector3(0.35, 0.2, 1).normalize() : new THREE.Vector3(0.9, 0.85, 1.1).normalize();
+  TC.position.copy(c).addScaledVector(dir, r / Math.sin(14 * Math.PI / 180)); TC.lookAt(c);
+  TR.render(TS, TC); const url = TR.domElement.toDataURL(); TS.remove(o); return url;
+}
+// スキンは顔（頭の前 8×8）を大きく見せる
+const img = (it) => it.skin != null ? `<i class="skf" style="background-image:url(skins/skin_${String(it.skin).padStart(3, '0')}.png)"></i>`
+  : `<img src="${THUMB[it.id] || (THUMB[it.id] = thumbF(it.fid))}" alt="">`;
+
+// ───────── 保存（このブラウザだけ） ─────────
+const KEY = 'town.gachaLook1';
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+let S = { coins: 1000, free: '', own: {}, eq: {}, skin: 0, slot: 'hat', only: false };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+// ガチャの値段（1 回 300・10 連 3000）。ためしなので島コインを 100000 まで配る（それより多く持っていればそのまま）
+const PRICE1 = 300, PRICE10 = 3000, GIFT = 100000;
+// 本番に近く：見た目は持っている物だけ使える。最初は基本のスキン（今のスキン）だけ持っていて、ほかはガチャで出た物
+if (S.ver !== 2) { S.ver = 2; S.own = {}; S.eq = {}; S.skins = { [S.skin || 0]: 1 }; S.only = true; }
+if (!S.skins || !Object.keys(S.skins).length) S.skins = { [S.skin || 0]: 1 };
+// 家具の持ち物（模様替えのページと同じ入れ物）
+const ROOM_KEY = 'town.roomOwn2';
+const roomOwn = () => { try { return JSON.parse(localStorage.getItem(ROOM_KEY) || 'null'); } catch (e) { return null; } };
+const roomGive = (fid) => { const o = roomOwn() || {}; o[fid] = (o[fid] || 0) + 1; try { localStorage.setItem(ROOM_KEY, JSON.stringify(o)); } catch (e) { /* 入らなくてもよい */ } };
+if (!(S.coins >= GIFT)) { S.coins = GIFT; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const MODE = new URLSearchParams(location.search).get('mode'); // gacha＝引くだけ／wear＝着せ替えだけ
+if (MODE) { document.body.classList.add('m-' + MODE); if (MODE === 'wear') document.querySelector('.top h1').textContent = '着せ替え'; }
+if (MODE === 'wear') addEventListener('storage', (e) => { if (e.key === KEY) location.reload(); }); // ガチャのタブで引いたら、持ち物を読みなおす
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const $ = (id) => document.getElementById(id);
+
+// ───────── 右：見た目をえらぶ ─────────
+function renderWardrobe() {
+  $('slots').innerHTML = SLOTS.map(([k, n]) => `<button data-s="${k}" class="${k === S.slot ? 'on' : ''}">${n}${S.eq[k] ? '<i></i>' : ''}</button>`).join('');
+  const list = ITEMS.filter((i) => i.slot === S.slot && S.own[i.id]); // 持っている物だけ
+  $('grid').innerHTML = list.map((i) => `<div class="it${S.eq[S.slot] === i.id ? ' on' : ''}" data-id="${i.id}"><span class="rk" style="background:${COL[i.r]}">${i.r}</span><span class="cnt">×${S.own[i.id]}</span>${img(i)}<div class="nm">${i.name}</div></div>`).join('')
+    || '<p style="grid-column:1/-1;color:var(--sub);font-size:13px;text-align:center;white-space:nowrap">まだ持っていません（ガチャで出ます）</p>';
+  const have = ITEMS.filter((i) => S.own[i.id]).length;
+  $('count').textContent = `持っている見た目 ${have} / ${ITEMS.length}・スキン ${Object.keys(S.skins).length} / ${SKIN_N}`;
+  const worn = new Set(Object.values(S.eq).filter(Boolean));
+  $('sets').innerHTML = SETS.map((s, k) => { const act = s.ids.every((id) => worn.has(id)); const got = s.ids.filter((id) => S.own[id]).length;
+    return `<div class="set${act ? ' act' : ''}" style="--sc:${s.col}"><div class="ics">${s.ids.map((id) => `<img src="${THUMB[id]}" class="${S.own[id] ? '' : 'no'}" alt="">`).join('')}</div><div class="tx"><b>${s.name}セット ${act ? '発動中' : got + '/' + s.ids.length}</b><span>${s.fx}</span></div><button data-k="${k}"${!act && got < s.ids.length ? ' disabled' : ''}>${act ? 'ぬぐ' : '着る'}</button></div>`; }).join('');
+  setFx(SETS.find((s) => s.ids.every((id) => worn.has(id))));
+}
+$('sets').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const s = SETS[+b.dataset.k]; const act = s.ids.every((id) => Object.values(S.eq).includes(id));
+  s.ids.forEach((id) => { const it = ITEMS.find((i) => i.id === id); S.eq[it.slot] = act ? null : id; applySlot(it.slot); }); save(); renderWardrobe(); };
+// セット効果の魔法陣（足もとでゆっくり回る）と、のぼる光のつぶ
+let SFXG = null;
+// セットごとの印（魔法陣のまん中と、まわりを舞うつぶの形）
+const FXKIND = { 魔法使い: 'star', 騎士: 'spark', 狩人: 'leaf', 天使: 'feather', 南国: 'petal', 冬: 'snow', 王さま: 'coin' };
+function drawShape(g, kind, R) {
+  g.beginPath();
+  if (kind === 'star') { for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? R * 0.42 : R; const p = [Math.sin(a) * r, -Math.cos(a) * r]; i ? g.lineTo(...p) : g.moveTo(...p); } g.fill(); }
+  else if (kind === 'spark') { for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? R * 0.22 : R; const p = [Math.sin(a) * r, -Math.cos(a) * r]; i ? g.lineTo(...p) : g.moveTo(...p); } g.fill(); }
+  else if (kind === 'leaf') { g.moveTo(0, -R); g.quadraticCurveTo(R * 0.8, 0, 0, R); g.quadraticCurveTo(-R * 0.8, 0, 0, -R); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = R * 0.1; g.beginPath(); g.moveTo(0, -R * 0.8); g.lineTo(0, R * 0.8); g.stroke(); g.globalCompositeOperation = 'source-over'; }
+  else if (kind === 'feather') { g.ellipse(0, 0, R * 0.38, R, 0.3, 0, Math.PI * 2); g.fill(); }
+  else if (kind === 'petal') { for (let i = 0; i < 5; i++) { g.save(); g.rotate(i / 5 * Math.PI * 2); g.beginPath(); g.ellipse(0, -R * 0.5, R * 0.3, R * 0.5, 0, 0, Math.PI * 2); g.fill(); g.restore(); } }
+  else if (kind === 'snow') { g.lineWidth = R * 0.16; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i / 6 * Math.PI * 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -R); g.moveTo(0, -R * 0.55); g.lineTo(R * 0.25, -R * 0.78); g.moveTo(0, -R * 0.55); g.lineTo(-R * 0.25, -R * 0.78); g.stroke(); g.restore(); } }
+  else if (kind === 'coin') { g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = R * 0.14; g.beginPath(); g.arc(0, 0, R * 0.68, 0, Math.PI * 2); g.stroke(); g.globalCompositeOperation = 'source-over'; }
+}
+const fxTexCache = {};
+function shapeTex(kind, col) {
+  const key = kind + col; if (fxTexCache[key]) return fxTexCache[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.translate(32, 32);
+  g.fillStyle = col; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 8; drawShape(g, kind, 22);
+  g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.75)'; g.strokeStyle = 'rgba(255,255,255,.75)'; drawShape(g, kind, 10);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (fxTexCache[key] = t);
+}
+function circleTex(col, kind) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.translate(256, 256);
+  g.strokeStyle = col; g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 14; g.lineCap = 'round';
+  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); };
+  ring(244, 7); ring(222, 3); ring(160, 5); ring(138, 2.5); ring(70, 3);
+  for (let i = 0; i < 40; i++) { g.save(); g.rotate(i / 40 * Math.PI * 2); g.lineWidth = 3; g.beginPath(); const k = i % 4; if (k === 0) { g.moveTo(0, -238); g.lineTo(0, -228); g.moveTo(-7, -233); g.lineTo(7, -233); } else if (k === 1) { g.moveTo(-6, -228); g.lineTo(0, -238); g.lineTo(6, -228); } else if (k === 2) { g.arc(0, -233, 5, 0, Math.PI * 2); } else { g.moveTo(-6, -236); g.lineTo(6, -230); } g.stroke(); g.restore(); }
+  g.lineWidth = 3.5; for (const off of [0, Math.PI / 6]) { g.beginPath(); for (let i = 0; i <= 6; i++) { const a = off + i / 6 * Math.PI * 2 * 2; const p = [Math.sin(a) * 218, -Math.cos(a) * 218]; i ? g.lineTo(...p) : g.moveTo(...p); } g.stroke(); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; g.save(); g.translate(Math.sin(a) * 190, -Math.cos(a) * 190); g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.stroke(); drawShape(g, kind, 12); g.restore(); }
+  for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.lineWidth = 2.5; g.beginPath(); g.moveTo(-8, -150); g.lineTo(0, -142); g.lineTo(8, -150); g.stroke(); g.restore(); }
+  g.save(); g.globalAlpha = 0.9; drawShape(g, kind, 56); g.restore();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 光の柱（下が濃く、上へ消える）
+function auraTex(col) { const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, col); gr.addColorStop(0.35, col + '88'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const fxa = (o) => ({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, ...o }); // 明るい背景でも色が見えるように普通の重ね方
+function setFx(s) {
+  if (SFXG && SFXG.userData.name === (s && s.name)) return;
+  if (SFXG) { scene.remove(SFXG); SFXG = null; }
+  if (!s) return;
+  const kind = FXKIND[s.name] || 'spark';
+  SFXG = new THREE.Group(); SFXG.userData = { name: s.name, t0: clock.getElapsedTime(), parts: [] };
+  const P = (o, u) => { o.userData = u; SFXG.add(o); SFXG.userData.parts.push(o); return o; };
+  // 足もとの魔法陣（大・小が逆に回る）
+  const ctex = circleTex(s.col, kind);
+  const c1 = P(new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial(fxa({ map: ctex, side: THREE.DoubleSide }))), { kind: 'circle', spin: 0.45, base: 1 });
+  c1.rotation.x = -Math.PI / 2; c1.position.y = 0.02;
+  const c2 = P(new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial(fxa({ map: ctex, side: THREE.DoubleSide, opacity: 0.6 }))), { kind: 'circle', spin: -0.8, base: 0.5 });
+  c2.rotation.x = -Math.PI / 2; c2.position.y = 1.15;
+  // 光の柱
+  P(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.8, 2.6, 40, 1, true), new THREE.MeshBasicMaterial(fxa({ map: auraTex(s.col), side: THREE.DoubleSide, opacity: 0.4 }))), { kind: 'aura' }).position.y = 1.3;
+  // のぼる光の輪
+  for (let i = 0; i < 3; i++) { const r = P(new THREE.Mesh(new THREE.RingGeometry(0.74, 0.8, 48), new THREE.MeshBasicMaterial(fxa({ color: s.col, side: THREE.DoubleSide }))), { kind: 'ring', ph: i / 3 }); r.rotation.x = -Math.PI / 2; }
+  // まわりを舞う印（らせんにのぼる）
+  const stex = shapeTex(kind, s.col);
+  for (let i = 0; i < 26; i++) P(new THREE.Sprite(new THREE.SpriteMaterial(fxa({ map: stex, blending: kind === 'coin' || kind === 'leaf' || kind === 'petal' ? THREE.NormalBlending : THREE.AdditiveBlending }))), { kind: 'orb', a: Math.random() * Math.PI * 2, r: 0.85 + Math.random() * 0.3, sp: 0.6 + Math.random() * 0.6, ph: Math.random(), sz: 0.09 + Math.random() * 0.08 });
+  // 着た瞬間：外へ広がる輪と、はじける印
+  P(new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 64), new THREE.MeshBasicMaterial(fxa({ color: '#ffffff', side: THREE.DoubleSide }))), { kind: 'shock' }).rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, up = 1.5 + Math.random() * 2.5; P(new THREE.Sprite(new THREE.SpriteMaterial(fxa({ map: stex }))), { kind: 'pop', v: new THREE.Vector3(Math.cos(a) * 2.2, up, Math.sin(a) * 2.2), sz: 0.12 + Math.random() * 0.1 }).position.set(0, 0.6 + Math.random() * 0.8, 0); }
+  scene.add(SFXG);
+}
+function updFx(t) {
+  const u = SFXG.userData, a = t - u.t0, inK = Math.min(1, a / 0.5), e = 1 - (1 - inK) ** 3;
+  for (const o of u.parts) { const d = o.userData;
+    if (d.kind === 'circle') { o.rotation.z = t * d.spin; o.scale.setScalar(e * (d.base === 1 ? 1 : 0.5 + Math.sin(t * 1.5) * 0.04)); o.material.opacity = (d.base === 1 ? 0.85 : 0.45) + Math.sin(t * 3) * 0.12; }
+    else if (d.kind === 'aura') { o.scale.set(1, e, 1); o.material.opacity = 0.22 + Math.sin(t * 2.2) * 0.06; }
+    else if (d.kind === 'ring') { const k = (t * 0.45 + d.ph) % 1; o.position.y = k * 2.4; o.scale.setScalar(1 - k * 0.25); o.material.opacity = Math.sin(k * Math.PI) * 0.7 * e; }
+    else if (d.kind === 'orb') { const k = (t * 0.32 * d.sp + d.ph) % 1, ang = d.a + t * d.sp; o.position.set(Math.cos(ang) * d.r * (1 - k * 0.3), k * 2.6, Math.sin(ang) * d.r * (1 - k * 0.3)); o.scale.setScalar(d.sz * (0.6 + Math.sin(k * Math.PI) * 0.6)); o.material.opacity = Math.sin(k * Math.PI) * e; o.material.rotation = t * d.sp * 2; }
+    else if (d.kind === 'shock') { const k = Math.min(1, a / 0.7); o.scale.setScalar(0.3 + k * 2.4); o.material.opacity = 1 - k; o.visible = k < 1; }
+    else if (d.kind === 'pop') { const k = Math.min(1, a / 1.1); if (k < 1) { o.position.addScaledVector(d.v, 1 / 60); d.v.y -= 6 / 60; d.v.multiplyScalar(0.97); } o.scale.setScalar(d.sz * (1 - k * 0.5)); o.material.opacity = 1 - k; o.visible = k < 1; }
+  }
+}
+$('slots').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.slot = b.dataset.s; save(); renderWardrobe(); };
+$('grid').onclick = (e) => { const t = e.target.closest('.it'); if (!t) return; S.eq[S.slot] = S.eq[S.slot] === t.dataset.id ? null : t.dataset.id; applySlot(S.slot); save(); renderWardrobe(); };
+$('randAll').onclick = () => {
+  for (const [s] of SLOTS) { const list = ITEMS.filter((i) => i.slot === s && S.own[i.id]); /* 持っている物だけから選ぶ（持っていない場所ははずす） */ S.eq[s] = list.length && Math.random() < ((s === 'hat' || s === 'feet') ? 0.95 : 0.7) ? list[Math.floor(Math.random() * list.length)].id : null; }
+  const sk = Object.keys(S.skins).map(Number); S.skin = sk[Math.floor(Math.random() * sk.length)]; save(); setChar(); renderWardrobe(); // スキンも持っている物から
+};
+$('offAll').onclick = () => { S.eq = {}; SLOTS.forEach(([s]) => applySlot(s)); save(); renderWardrobe(); };
+// スキンの切りかえは持っているスキンの中だけ
+const skinStep = (d) => { const sk = Object.keys(S.skins).map(Number).sort((a, b) => a - b); const i = sk.indexOf(S.skin); S.skin = sk[((i < 0 ? 0 : i + d) + sk.length) % sk.length]; save(); setChar(); };
+$('skinPrev').onclick = () => skinStep(-1);
+$('skinNext').onclick = () => skinStep(1);
+
+// ───────── ガチャ ─────────
+const rnd = (a, b) => a + Math.random() * (b - a);
+const machineHtml = (big) => `<div class="scene t-capsule"><div class="lights">${'<i></i>'.repeat(9)}</div>
+  <div class="cap-mc"><div class="cap-dome">${capsules()}</div><div class="cap-body"><div class="knob"></div><div class="out"></div><div class="plate">ISLAND GACHA</div></div></div>
+  ${big ? '<div class="ball"></div>' : ''}</div>`;
+function capsules() {
+  const cols = ['#e85a4f', '#3f8fd6', '#f0c030', '#5cb85c', '#a35bd6', '#ff8ac0'];
+  let h = '';
+  for (let i = 0; i < 15; i++) {
+    const x = 6 + (i * 41) % 156 + rnd(-4, 4), y = 120 - Math.floor(i / 4) * 30 - (i % 2) * 10 + rnd(-3, 3);
+    h += `<i style="left:${x}px;top:${y}px;background:${cols[(i * 5) % 6]};--r:${rnd(0, 360).toFixed(0)}deg;--jx:${rnd(-3, 3).toFixed(1)}px;--jy:${rnd(-7, -2).toFixed(1)}px;--d:${rnd(.08, .14).toFixed(2)}s"></i>`;
+  }
+  return h;
+}
+const add = (parent, cls, style) => { const e = document.createElement('div'); e.className = cls; if (style) e.setAttribute('style', style); parent.appendChild(e); return e; };
+const glow = (p) => (p.r === 'SR' ? ' glowSR' : p.r === 'SSR' ? ' glowSSR' : '');
+function pickRank() { let x = Math.random() * 100; for (const r of ['SSR', 'SR', 'R', 'N']) { if (x < RATE[r]) return r; x -= RATE[r]; } return 'N'; }
+// ガチャは 2 つ：着せ替え（見た目＋スキン）とインテリア（模様替えの家具）。中身と確率がちがう
+const SKITEMS = Array.from({ length: SKIN_N }, (_, n) => ({ id: 'S' + n, skin: n, name: 'スキン ' + (n + 1), r: n % 9 === 4 ? 'SR' : 'R', slot: 'skin' }));
+const fArea = (d) => (d.size ? d.size[0] * d.size[1] : 1);
+const fRank = (id) => { const d = FURN[id]; if (/arcade|jukebox|piano|aquarium/.test(id)) return 'SSR'; if (/tv|crt|pc|radio|record|telescope|globe|clock|cuckoo|fridge|fireplace|kitchen|stove|ship|anchor|bunk/.test(id) || fArea(d) >= 4) return 'SR'; if (fArea(d) >= 2 || d.place === 'wall' || d.place === 'window' || d.place === 'rug') return 'R'; return 'N'; };
+const FITEMS = FURN_IDS.map((fid) => ({ id: 'F:' + fid, fid, name: FURN[fid].name, r: fRank(fid), slot: 'room' }));
+const GKIND = {
+  look: { name: '着せ替えガチャ', rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, pick: (r) => (Math.random() < 0.18 && SKITEMS.some((s) => s.r === r) ? SKITEMS.filter((s) => s.r === r) : ITEMS.filter((p) => p.r === r)) },
+  room: { name: 'インテリアガチャ', rate: { N: 66, R: 28, SR: 5, SSR: 1 }, pick: (r) => FITEMS.filter((p) => p.r === r) },
+};
+let GK = 'look'; try { GK = localStorage.getItem('town.gachaKind') === 'room' ? 'room' : 'look'; } catch (e) { /* なくてもよい */ }
+function pull() {
+  const K = GKIND[GK]; let x = Math.random() * 100, r = 'N';
+  for (const k of ['SSR', 'SR', 'R', 'N']) { if (x < K.rate[k]) { r = k; break; } x -= K.rate[k]; }
+  let list = K.pick(r); if (!list.length) list = K.pick('N');
+  return list[Math.floor(Math.random() * list.length)];
+}
+const gkSeg = () => document.querySelectorAll('#gkind button').forEach((b) => b.classList.toggle('on', b.dataset.k === GK));
+document.querySelectorAll('#gkind button').forEach((b) => { b.onclick = () => { if (pending && $('over').classList.contains('on')) return; GK = b.dataset.k; try { localStorage.setItem('town.gachaKind', GK); } catch (e) { /* なくてもよい */ } gkSeg(); renderTop(); }; });
+gkSeg();
+const best = (rs) => rs.reduce((a, b) => (RANKS.indexOf(b.r) > RANKS.indexOf(a.r) ? b : a));
+
+let renderTop = function () {
+  $('coins').textContent = S.coins.toLocaleString('ja-JP');
+  $('b-one').disabled = S.coins < PRICE1; $('b-ten').disabled = S.coins < PRICE10;
+  $('mainScene').innerHTML = machineHtml(false);
+  const K = GKIND[GK];
+  $('ratesH').textContent = K.name + 'で出る物と確率';
+  $('rates').innerHTML = ['SSR', 'SR', 'R', 'N'].map((r) => { const its = GK === 'room' ? FITEMS.filter((p) => p.r === r) : ITEMS.filter((p) => p.r === r), sk = GK === 'look' ? SKITEMS.filter((s) => s.r === r).length : 0;
+    return `<tr><td style="white-space:nowrap"><span class="tag" style="background:${COL[r]}">${r}</span> ${K.rate[r]}%</td><td>${its.map((p) => p.name).join('・')}${sk ? `${its.length ? '・' : ''}スキン ${sk} 種類` : ''}</td></tr>`; }).join('');
+}
+let pending = null, timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const FXSEL = 'auto', NIOI = 'rand'; // 演出はいつもおまかせ（結果に合わせて確定・匂わせが出る）
+function play(results) {
+  pending = results; save(); renderTop();
+  ['b-one', 'b-ten'].forEach((id) => { $(id).disabled = true; });
+  const top = best(results), ms = $('mainScene');
+  ms.innerHTML = machineHtml(results.length === 1);
+  const root = ms.firstElementChild;
+  root.style.setProperty('--c', COL[top.r]); root.classList.add('playing');
+  $('acts').classList.remove('on'); $('reveal').classList.remove('on'); $('skip').style.display = '';
+  // 確定演出：激レアの時だけ（7 割）。光が虹色になって「確定！」。ここから先は作った音
+  // 匂わせ：スーパーレア以上で半分ぐらい、レアでもたまに（はずれもある）。光がちかちかして星がきらっ
+  SFX.setForce(false);
+  const kakutei = FXSEL === 'kakutei' || (FXSEL === 'auto' && top.r === 'SSR' && Math.random() < 0.7);
+  const hint = FXSEL === 'hint' || (FXSEL === 'auto' && !kakutei && ((RANKS.indexOf(top.r) >= RANKS.indexOf('SR') && Math.random() < 0.5) || (top.r === 'R' && Math.random() < 0.08)));
+  const doKakutei = () => { SFX.setForce(true); root.classList.add('kakutei'); root.querySelectorAll('.cap-dome i').forEach((c, i) => later(() => c.classList.add('gold'), i * 45)); SFX.kakutei(); };
+  const KINDS = ['star', 'shake', 'streak', 'bub', 'glow'];
+  const doHint = () => {
+    const k = FXSEL === 'hint' && NIOI !== 'rand' ? NIOI : KINDS[Math.floor(Math.random() * KINDS.length)];
+    const d = root.querySelector('.cap-dome'); root.dataset.nioi = k;
+    if (k === 'star') { root.classList.add('nioi'); [0, 1, 2].forEach((i) => later(() => add(d, 'hstar', `left:${rnd(16, 170).toFixed(0)}px;top:${rnd(8, 120).toFixed(0)}px`), i * 170)); }
+    if (k === 'shake') root.classList.add('nioi-shake');
+    if (k === 'streak') { root.classList.add('nioi'); [0, 1].forEach((i) => later(() => add(d, 'nstreak', `--y:${(10 + i * 40 + rnd(0, 14)).toFixed(0)}px`), i * 260)); }
+    if (k === 'bub') { root.classList.add('nioi'); for (let i = 0; i < 7; i++) later(() => add(d, 'nbub', `left:${rnd(10, 170).toFixed(0)}px;--s:${rnd(12, 24).toFixed(0)}px`), i * 110); }
+    if (k === 'glow') { root.classList.add('nioi'); const cs = d.querySelectorAll('i'); if (cs.length) cs[Math.floor(Math.random() * cs.length)].classList.add('nglow'); }
+    SFX.hint(k);
+  };
+  const t0 = results.length === 1 ? 400 : 450;
+  if (kakutei) later(doKakutei, t0); else if (hint) later(doHint, t0);
+  if (results.length === 1) { later(() => turn(root), 150); later(() => turn(root), 650); later(() => SFX.drop(), 1250); later(() => SFX.wobble(), 2400); later(() => reveal(results), 3000); return; }
+  results.forEach((p, i) => later(() => {
+    const left = [...root.querySelectorAll('.cap-dome i')]; if (left.length > 3) left[Math.floor(Math.random() * left.length)].remove();
+    turn(root);
+    setTimeout(() => { add(root.querySelector('.cap-mc'), 'mball' + glow(p), `--c:${COL[p.r]};--r:${rnd(0, 360).toFixed(0)}deg`); SFX.drop(); setTimeout(() => SFX.bounce(), 420); setTimeout(() => SFX.bounce(.5), 640); }, 280);
+  }, 700 + i * 480));
+  later(() => reveal(results), 700 + results.length * 480 + 1300);
+}
+function reveal(results) {
+  timers.forEach(clearTimeout); timers = [];
+  $('skip').style.display = 'none'; $('over').classList.add('on');
+  const top = best(results);
+  SFX.open();
+  const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  const rv = $('reveal'), body = $('revealBody');
+  rv.style.setProperty('--c', COL[top.r]);
+  $('wear').style.display = results.length === 1 ? '' : 'none';
+  $('wear').textContent = results[0].fid ? 'お部屋で置く' : '着てみる';
+  if (results.length === 1) {
+    SFX.fanfare(top.r);
+    body.innerHTML = `<div class="one-prize"><div class="rk">${RANK[top.r]}</div><div class="halo">${img(top)}</div><div class="nm">${top.name}</div></div>`;
+    rv.classList.add('on'); later(() => $('acts').classList.add('on'), 600);
+  } else {
+    body.innerHTML = `<div class="grid10">${results.map((p) => `<div class="card" style="--c:${COL[p.r]}"><div class="back"></div><div class="front">${img(p)}<span>${p.name}</span><b>${p.r}</b></div></div>`).join('')}</div>`;
+    rv.classList.add('on');
+    // 長い名前は 1 行のまま、カードの幅に合わせて文字を小さくする（端が切れないように）
+    for (const s of body.querySelectorAll('.card span')) { const w = s.parentElement.clientWidth - 6; if (s.scrollWidth > w) s.style.fontSize = Math.max(7, 10.5 * w / s.scrollWidth).toFixed(1) + 'px'; }
+    if (top.r === 'SSR') later(() => SFX.fanfare('SSR'), 300 + results.length * 120);
+    [...body.querySelectorAll('.card')].forEach((c, i) => later(() => { c.classList.add('flip'); SFX.flip(); }, 300 + i * 120));
+    later(() => $('acts').classList.add('on'), 300 + results.length * 120 + 300);
+  }
+}
+const closeOver = () => { SFX.setForce(false); $('over').classList.remove('on'); renderTop(); renderWardrobe(); };
+$('close').onclick = closeOver;
+$('wear').onclick = () => {
+  const p = pending[0], go = (k) => { if (MODE === 'gacha') try { parent.PLAY.setTab(k); if (parent.PLAY.menu) parent.PLAY.menu.goPage(k); } catch (e) { /* 単独で開いた時はそのまま */ } };
+  if (p.fid) { closeOver(); go('room'); return; } // 家具はお部屋へ
+  if (p.skin != null) { S.skin = p.skin; save(); setChar(); } else { S.eq[p.slot] = p.id; S.slot = p.slot; applySlot(p.slot); save(); }
+  closeOver(); go('wear');
+};
+$('skip').onclick = () => reveal(pending);
+const give = (p) => { if (p.fid) roomGive(p.fid); else if (p.skin != null) S.skins[p.skin] = (S.skins[p.skin] || 0) + 1; else S.own[p.id] = (S.own[p.id] || 0) + 1; };
+$('b-one').onclick = () => { if (S.coins < PRICE1) return; SFX.prime(); S.coins -= PRICE1; const p = pull(); give(p); play([p]); };
+$('b-ten').onclick = () => { if (S.coins < PRICE10) return; SFX.prime(); S.coins -= PRICE10; const rs = []; for (let i = 0; i < 10; i++) rs.push(pull()); rs.forEach(give); play(rs); };
+// 島コインで引く（遊ぶの「ガチャ」タイルの中、?coin=1）：数えるのは受け口（parent.PLAY.coin＝js/play/coinpanel.js の coinClient）。
+//   段と中身は受け口が決める（data/gacha.json と同じ id：着せ替え L001…・スキン S0…・インテリア F:fid）。ここは演出と持ち物の写しだけ
+const COIN = new URLSearchParams(location.search).get('coin') === '1' && (() => { try { return parent.PLAY && parent.PLAY.coin; } catch (e) { return null; } })();
+if (COIN) {
+  const price = () => (COIN.S && COIN.S.price ? (GK === 'room' ? COIN.S.price.gachaRoom : COIN.S.price.gachaLook) : 100);
+  const yen = (n) => n.toLocaleString('ja-JP');
+  const label = () => { const p = price(); document.querySelector('.panel .price').textContent = `島コインで引ける（1 回 ${yen(p)}・10 連 ${yen(p * 10)}）`; $('b-one').textContent = `1 回 ${yen(p)}`; $('b-ten').textContent = `10 連 ${yen(p * 10)}`; };
+  const sync = () => { if (COIN.S) S.coins = COIN.S.coin; label(); if (!pending || !$('over').classList.contains('on')) { $('coins').textContent = yen(S.coins); $('b-one').disabled = S.coins < price(); $('b-ten').disabled = S.coins < price() * 10; } };
+  const find = (g) => (g.kind === 'room' ? FITEMS : String(g.id).startsWith('S') ? SKITEMS : ITEMS).find((p) => p.id === g.id);
+  const draw = async (n) => {
+    if (S.coins < price() * n) return; SFX.prime(); $('b-one').disabled = $('b-ten').disabled = true;
+    const rs = [];
+    try { for (let i = 0; i < n; i++) { const r = await COIN.call({ t: 'gacha', kind: GK }); const p = find(r.gacha); if (p) rs.push(p); } }
+    catch (e) { document.querySelector('.panel .price').textContent = String(e.message || e).slice(0, 20); }
+    sync(); if (!rs.length) return; rs.forEach(give); play(rs);
+  };
+  $('b-one').onclick = () => draw(1); $('b-ten').onclick = () => draw(10);
+  const rt = renderTop; renderTop = function () { rt(); sync(); };
+  COIN.subs.push(sync); if (!COIN.S) COIN.call(undefined).then(sync).catch(() => {}); sync();
+}
+
+// ───────── 音（Web Audio） ─────────
+const SFX = (() => {
+  let ac = null, on = true;
+  try { on = localStorage.getItem('town.gachaSound') !== 'off'; } catch (e) {}
+  const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === 'suspended') ac.resume(); return ac; };
+  const tone = (f, t, d, { type = 'sine', g = .2, f2 = null } = {}) => {
+    const a = ctx(); if (!a || !on) return; const t0 = a.currentTime + t;
+    const o = a.createOscillator(), v = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+    v.gain.setValueAtTime(0, t0); v.gain.linearRampToValueAtTime(g, t0 + .008); v.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+    o.connect(v).connect(a.destination); o.start(t0); o.stop(t0 + d + .02);
+  };
+  const noise = (t, d, { g = .15, f = 2000, q = 1, type = 'bandpass' } = {}) => {
+    const a = ctx(); if (!a || !on) return; const t0 = a.currentTime + t;
+    const b = a.createBuffer(1, Math.ceil(a.sampleRate * d), a.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1;
+    const s = a.createBufferSource(), fl = a.createBiquadFilter(), v = a.createGain(); s.buffer = b; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    v.gain.setValueAtTime(g, t0); v.gain.exponentialRampToValueAtTime(.0001, t0 + d); s.connect(fl).connect(v).connect(a.destination); s.start(t0);
+  };
+  const click = (t = 0, g = 1) => { noise(t, .018, { g: .22 * g, f: 4200, q: 3, type: 'highpass' }); tone(1700, t, .02, { type: 'triangle', g: .03 * g }); };
+  const rattle = (t = 0) => { for (let i = 0; i < 3; i++) noise(t + i * .06 + Math.random() * .03, .03, { g: .07, f: 2400 + Math.random() * 1200, q: 9 }); };
+  // 作った効果音（sfx/〇〇.wav）。読みこめたら鳴らして true、まだなら false（その時は合成の音）
+  const BUF = {};
+  const loadWav = (n) => { if (BUF[n] !== undefined) return; BUF[n] = null; fetch('sfx/' + n + '.wav').then((r) => r.arrayBuffer()).then((b) => { const a = ctx(); return a && a.decodeAudioData(b); }).then((d) => { if (d) BUF[n] = d; }).catch(() => {}); };
+  // ふだんは前の音（合成）。確定演出の時（force）とカード（always）は作った音
+  let mode = 'old', force = false;
+  const wav = (n, g = 1, always = false) => { if (mode === 'old' && !force && !always) return false; const a = ctx(); if (!a || !on) return true; loadWav(n); const d = BUF[n]; if (!d) return false; const s = a.createBufferSource(), v = a.createGain(); s.buffer = d; s.playbackRate.value = 0.96 + Math.random() * 0.08; v.gain.value = g; s.connect(v).connect(a.destination); s.start(); return true; };
+  const mar = (f, t, g = .14) => { tone(f, t, .45, { g }); tone(f * 4, t, .08, { g: g * .25 }); };
+  return {
+    get on() { return on; },
+    get mode() { return mode; },
+    setMode(m) { mode = m; try { localStorage.setItem('town.gachaSoundMode2', m); } catch (e) {} },
+    setForce(v) { force = v; },
+    prime() { ['karui-flip5', 'gacha-turn', 'gacha-open', 'gacha-ssr', 'gacha-ssr-c'].forEach(loadWav); },
+    kakutei() { if (!wav('gacha-ssr-c', 1, true)) [784, 1047, 1319, 1568, 2093].forEach((f, i) => mar(f, i * .06, .12)); },
+    hint(k) {
+      if (k === 'shake') { [0, .15, .3].forEach((t) => tone(90, t, .12, { type: 'square', g: .05, f2: 60 })); return; }
+      if (k === 'streak') { tone(1200, 0, .5, { g: .05, f2: 2600 }); tone(1500, .26, .5, { g: .04, f2: 3000 }); return; }
+      if (k === 'bub') { [880, 1047, 1175, 1319, 1568].forEach((f, i) => tone(f, i * .11, .14, { g: .04, f2: f * 1.5 })); return; }
+      if (k === 'glow') { [0, .28, .56].forEach((t) => tone(523, t, .22, { type: 'triangle', g: .06 })); return; }
+      [1568, 2093, 2637].forEach((f, i) => tone(f, i * .16, .35, { g: .05 }));
+    },
+    toggle() { on = !on; try { localStorage.setItem('town.gachaSound', on ? 'on' : 'off'); } catch (e) {} if (on) ctx(); return on; },
+    ratchet() { if (wav('gacha-turn')) return; for (let i = 0; i < 5; i++) click(i * .07, 1 - i * .1); rattle(.12); },
+    drop() { tone(110, 0, .14, { g: .3, f2: 70 }); noise(0, .06, { g: .12, f: 350, type: 'lowpass' }); noise(.01, .03, { g: .06, f: 2600, q: 4 }); },
+    wobble() { for (let i = 0; i < 4; i++) noise(i * .17, .025, { g: .06, f: 2600, q: 6 }); },
+    bounce(k = 1) { tone(220, 0, .08, { g: .12 * k, f2: 160 }); noise(0, .04, { g: .06 * k, f: 1200, q: 3 }); },
+    flip() { if (!wav('karui-flip5', .8, true)) noise(0, .03, { g: .07, f: 3000, q: 2 }); },
+    open() { wav('gacha-open'); },
+    fanfare(r) {
+      if (r === 'SSR' && wav('gacha-ssr')) return;
+      noise(0, .025, { g: .2, f: 3200, q: 2 }); noise(.03, .02, { g: .12, f: 2400, q: 2 });
+      const seq = { N: [784], R: [659, 988], SR: [523, 659, 784, 1047], SSR: [523, 659, 784, 1047, 1319, 1568] }[r];
+      seq.forEach((f, i) => mar(f, .08 + i * .08));
+      if (r === 'SR' || r === 'SSR') { const last = .08 + seq.length * .08; [1047, 1319, 1568].forEach((f) => tone(f, last, 1.1, { g: .035 })); }
+    },
+  };
+})();
+function turn(root) {
+  const k = root.querySelector('.knob'); if (!k) return;
+  k._a = (k._a || 0) + 180; k.style.transform = `rotate(${k._a}deg)`;
+  SFX.ratchet(); stir(root);
+}
+function stir(root) {
+  const caps = [...root.querySelectorAll('.cap-dome i')];
+  const slots = []; for (let row = 0; row < 5; row++) for (let c = 0; c < 4; c++) slots.push([6 + c * 40 + (row % 2) * 18 + rnd(-6, 6), 120 - row * 30 + rnd(-6, 6)]);
+  caps.map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).forEach((c, i) => {
+    const [x, y] = slots[i] || [rnd(6, 150), rnd(20, 120)];
+    c.style.left = Math.min(150, Math.max(4, x)).toFixed(0) + 'px'; c.style.top = y.toFixed(0) + 'px';
+    const r0 = parseFloat(c.style.getPropertyValue('--r')) || 0; c.style.setProperty('--r', (r0 + rnd(-25, 25)).toFixed(0) + 'deg');
+    c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+  });
+}
+SFX.prime();
+// 音あり・なし（lucide の volume-2 / volume-x）
+const LU = (d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const VOL_ON = LU('<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>');
+const VOL_OFF = LU('<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>');
+const soundUi = (on) => { $('sound').innerHTML = (on ? VOL_ON : VOL_OFF) + `<span>${on ? '音あり' : '音なし'}</span>`; };
+$('sound').onclick = () => soundUi(SFX.toggle());
+soundUi(SFX.on);
+
+setChar(); renderTop(); renderWardrobe();
+// 島に保存（1 日 2 回・5 分あける・同じなら保存しない・保存していないまま戻る時はきく）。着せ替えの画面だけ
+if (MODE === 'wear') import('./js/save_gate.js').then(({ saveGate }) => saveGate({ key: 'wear', what: '着せ替え', get: () => JSON.stringify({ eq: S.eq, skin: S.skin }), mount: (bar) => { if (matchMedia('(min-width: 640px)').matches) document.querySelector('.top').appendChild(bar); else document.querySelector('.cols').before(bar); } })); // PC は見出しの横に小さく（一覧が最初から見えるように）、携帯は列の上に横いっぱいで
+// 確かめる用：見た目を 1 つずつ付けて、体へのめり込み・すき間（浮いた部品）・くつの底・首まわりと背中の前後を調べる。window.__check()
+window.__wear = (eq) => { SLOTS.forEach(([sl]) => { S.eq[sl] = eq[sl] ?? null; applySlot(sl); }); controls.autoRotate = false; };
+window.__items = ITEMS;
+window.__diag = (sl) => { ch.updateMatrixWorld(true); const r = []; const A = []; ATT[sl].forEach((g) => g.traverse((o) => o.isMesh && A.push(o))); const O = []; ATT.armor.forEach((g) => g.traverse((o) => o.isMesh && O.push(o))); for (const a of A) for (const q of O) { const b = new THREE.Box3().setFromObject(a), c = new THREE.Box3().setFromObject(q); if (overlapN([b], [c])) { const f = (m) => { const gp = m.geometry.parameters; return [gp.width, gp.height, gp.depth].map((v) => +v.toFixed(2)).join('x') + '@' + [m.position.x, m.position.y, m.position.z].map((v) => +v.toFixed(2)).join(','); }; r.push(f(a) + ' / ' + f(q) + (q.parent && q.parent.parent && q.parent.parent.parent ? ' on ' + (q.parent.parent.parent === P.torso ? 'torso' : q.parent.parent.parent === P.rarm ? 'rarm' : 'other') : '')); } } return (P.rarm.rotation.x.toFixed(2)) + ' ' + r.slice(0, 6).join(' | '); };
+window.__view = (p, t) => { camera.position.set(...p); controls.target.set(...t); controls.update(); };
+window.__check = () => {
+  const px = 1 / 16, e = 0.2 * px, tol = 0.06 * px;
+  const saved = { ...S.eq }; SLOTS.forEach(([s]) => { S.eq[s] = null; applySlot(s); }); P.rarm.rotation.z = 0; P.larm.rotation.z = 0; ch.updateMatrixWorld(true); // 立ったまま揺れる分は除いて測る
+  const bodyParts = []; const addP = (n, g) => [0, 1].forEach((i) => { const m = g.children[i]; if (m && m.isMesh) bodyParts.push([n, m]); });
+  addP('head', P.head); addP('torso', P.torso); addP('rarm', P.rarm); addP('larm', P.larm); addP('rleg', P.rleg); addP('lleg', P.lleg);
+  const partSet = new Set([P.head, P.torso, P.rarm, P.larm, P.rleg, P.lleg]);
+  const base = new Set(); ch.traverse((o) => o.isMesh && base.add(o));
+  const box = (m) => new THREE.Box3().setFromObject(m);
+  const wraps = (b, q) => b.min.x <= q.min.x + 0.01 && b.max.x >= q.max.x - 0.01 && b.min.z <= q.min.z + 0.01 && b.max.z >= q.max.z - 0.01;
+  const touch = (a, b) => a.min.x <= b.max.x + tol && b.min.x <= a.max.x + tol && a.min.y <= b.max.y + tol && b.min.y <= a.max.y + tol && a.min.z <= b.max.z + tol && b.min.z <= a.max.z + tol;
+  const topOf = (o) => { while (o.parent && !partSet.has(o.parent)) o = o.parent; return o; };
+  const out = {};
+  for (const it of ITEMS) {
+    const key = it.kind === 'outfit' ? it.name : it.kind; if (out[key] !== undefined) continue;
+    S.eq[it.slot] = it.id; applySlot(it.slot); ch.updateMatrixWorld(true);
+    const hb = box(P.head.children[0]); hb.min.x -= (FIT.s - 4) * px; hb.max.x += (FIT.s - 4) * px; const zf = it.kind === 'mask' ? FIT.fm : it.kind === 'ribbon' ? FIT.f : it.slot === 'glasses' ? FIT.fe : Math.min(FIT.fe, FIT.fm); hb.min.z -= (zf - 4) * px; hb.max.z += (zf - 4) * px; hb.max.y += (FIT.t - 8) * px;
+    const pb = [...bodyParts.filter(([n]) => n !== 'head').map(([n, m]) => [n, box(m), m]), ['head', hb, null]];
+    const acc = []; ch.traverse((o) => { if (o.isMesh && !base.has(o)) acc.push([o, box(o)]); });
+    const hits = [];
+    for (const [o, b] of acc) for (const [n, q, bm] of pb) {
+      if (it.slot === 'hand' && n === 'rarm') continue;
+      if (it.kind === 'outfit' && bm === P.torso.children[1]) continue; // 服は胴の髪の層の内側に着る
+      if (o.userData.skirt) { if (n === 'torso' || !bm || !bm.visible) continue; const k = skirtIn(o, q); if (k) hits.push('めり込み ' + n + ' スカートの点 ' + k); continue; } // スカートの殻は箱でなく、点が体の箱に入るかで見る
+      const i = b.clone().intersect(q); if (i.isEmpty()) continue; const sz = i.getSize(new THREE.Vector3());
+      const d = Math.min(sz.x, sz.y, sz.z) / px; if (d < 0.3) continue;
+      if (wraps(b, q)) continue;
+      if (it.slot === 'armor' && /arm|leg/.test(n) && wraps(b, box(P[n].children[0]))) continue; // 肩当て・すねあては腕と脚を包む（胴に接する内側だけ上着の層より内）
+      if (n === 'torso' && b.min.z <= q.min.z + 0.01 && b.max.z >= q.max.z - 0.01 && b.max.x >= 3.7 * px && b.min.x <= -3.7 * px) continue;
+      if (acc.some(([o2, b2]) => o2 !== o && wraps(b2, q) && b2.min.x - e <= i.min.x && b2.max.x + e >= i.max.x && b2.min.y - e <= i.min.y && b2.max.y + e >= i.max.y && b2.min.z - e <= i.min.z && b2.max.z + e >= i.max.z)) continue;
+      const gp = o.geometry.parameters || {}, lp = o.position;
+      hits.push('めり込み ' + n + ' ' + d.toFixed(1) + ' [' + [gp.width, gp.height, gp.depth].map((v) => +(v || 0).toFixed(2)).join('x') + ' @' + [lp.x, lp.y, lp.z].map((v) => +v.toFixed(2)).join(',') + ']');
+    }
+    // 浮いた部品：部品どうし・体とつながっていない固まり
+    const groups = new Map(); for (const [o, b] of acc) { const t = topOf(o); if (!groups.has(t)) groups.set(t, []); groups.get(t).push([o, b]); }
+    for (const [, l] of groups) {
+      const nodes = [...l.map((x) => x[1]), ...pb.map((x) => x[1])], par = nodes.map((_, i) => i), f = (i) => (par[i] === i ? i : (par[i] = f(par[i])));
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (touch(nodes[i], nodes[j])) par[f(i)] = f(j);
+      const bodyRoots = new Set(pb.map((_, k) => f(l.length + k)));
+      const loose = l.filter((_, i) => !bodyRoots.has(f(i)));
+      if (it.slot === 'hand' && loose.length === 0) continue;
+      const roots = new Set(l.map((_, i) => f(i)));
+      if (it.slot === 'hand' ? roots.size > 1 : loose.length) { const [o] = (loose[0] || l[0]); const lp = o.position; hits.push('すき間 ' + (it.slot === 'hand' ? roots.size + 'つ' : loose.length + '個') + ' @' + [lp.x, lp.y, lp.z].map((v) => +v.toFixed(2)).join(',')); break; }
+    }
+    if (it.slot === 'feet') { const lo = Math.min(...acc.map(([, b]) => b.min.y)) - ch.position.y - P.body.position.y; if (Math.abs(lo) > 0.05 * px) hits.push('底 ' + (lo / px).toFixed(2)); }
+    if (hits.length) out[key] = [...new Set(hits)].slice(0, 4).join(' | ');
+    S.eq[it.slot] = null; applySlot(it.slot);
+  }
+  // 首まわり × 背中：前で背中の物が首まわりの物より前に出ていないか
+  const kinds = (sl) => [...new Map(ITEMS.filter((i) => i.slot === sl).map((i) => [i.kind, i])).values()];
+  const pairs = [];
+  for (const a of kinds('neck')) for (const b of kinds('back')) {
+    S.eq.neck = a.id; applySlot('neck'); S.eq.back = b.id; applySlot('back'); ch.updateMatrixWorld(true);
+    const N = ATT.neck.flatMap((g) => { const r = []; g.traverse((o) => o.isMesh && r.push(box(o))); return r; });
+    const Bk = ATT.back.flatMap((g) => { const r = []; g.traverse((o) => o.isMesh && r.push(box(o))); return r; });
+    let bad = 0; for (const p of N) for (const q of Bk) { const i = p.clone().intersect(q); if (i.isEmpty() || q.max.z <= 0) continue; const sz = i.getSize(new THREE.Vector3()); if (Math.min(sz.x, sz.y, sz.z) >= 0.1 * px && q.max.z > p.max.z - 0.02 * px) bad++; }
+    if (bad) pairs.push(a.kind + '×' + b.kind + ' ' + bad);
+  }
+  S.eq.neck = null; S.eq.back = null; applySlot('neck'); applySlot('back');
+  const ar = []; S.eq.armor = ITEMS.find((i) => i.slot === 'armor').id; applySlot('armor');
+  for (const sl of ['neck', 'back', 'feet', 'hand']) for (const a of kinds(sl)) {
+    S.eq[sl] = a.id; applySlot(sl); ch.updateMatrixWorld(true);
+    const Am = (P.armor || []).filter((m) => m.geometry !== P.torso.children[1].geometry).map((m) => box(m)); let bad = 0; // 防具の外に重ねたスキンの髪の層は除く（鎧なしの上着の層と同じ扱い）
+    ATT[sl].forEach((g) => g.traverse((o) => { if (!o.isMesh) return; const b = box(o); for (const q of Am) { const i = b.clone().intersect(q); if (i.isEmpty() || wraps(b, q)) continue; const sz = i.getSize(new THREE.Vector3()); if (Math.min(sz.x, sz.y, sz.z) >= 0.3 * px) bad++; } }));
+    if (bad) ar.push(sl + ':' + a.kind + ' ' + bad);
+    S.eq[sl] = null; applySlot(sl);
+  }
+  S.eq.armor = null; applySlot('armor');
+  const ow = [];
+  for (const of of ITEMS.filter(isOutfit)) {
+    S.eq.armor = of.id; applySlot('armor');
+    for (const sl of ['neck', 'back', 'feet', 'hand']) for (const a of kinds(sl)) {
+      S.eq[sl] = a.id; applySlot(sl); ch.updateMatrixWorld(true);
+      const bad = overlapN(meshBoxes(ATT[sl]), meshBoxes(sl === 'hand' ? ATT.armor.filter((g) => g.parent !== P.rarm) : ATT.armor)); // 手に持つ物は右腕の中を通る（腕と同じ扱い）
+      if (bad) ow.push(of.name + '×' + sl + ':' + a.kind + ' ' + bad);
+      S.eq[sl] = null; applySlot(sl);
+    }
+  }
+  const cp = [];
+  for (const of of ITEMS.filter(isOutfit)) for (const bk of [null, ...kinds('back').slice(0, 1)]) {
+    S.eq.back = bk && bk.id; applySlot('back'); S.eq.armor = of.id; applySlot('armor');
+    const l = coplanarList(); if (l.length) cp.push(of.name + (bk ? '+背中' : '') + ' ' + l.length + ' ' + [...new Set(l)].slice(0, 4).join(','));
+  }
+  S.eq.back = null; applySlot('back');
+  S.eq.armor = null; applySlot('armor');
+  pairs.push('--鎧--', ...(ar.length ? ar : ['なし']), '--服--', ...(ow.length ? ow : ['なし']), '--面の重なり--', ...(cp.length ? cp : ['なし']));
+  SLOTS.forEach(([s]) => { S.eq[s] = saved[s]; applySlot(s); });
+  window.__last = out;
+  return (Object.entries(out).map(([k, v]) => k + ': ' + v).join('\n') || 'なし') + '\n--首×背中--\n' + (pairs.join('\n') || 'なし');
+};
+window.__gacha = { ITEMS, S, applySlot, camera, controls, THREE, parts: () => P, char: () => ch }; // 確かめる用
+</script>
+</body>
+</html>

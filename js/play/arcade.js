@@ -1510,7 +1510,7 @@ export function openArcade(first = 'crane', opts = {}) {
   if (opts.coin) { // 島コイン（テスト。js/play/coinpanel.js。数えるのは受け口）：ミッション・お仕事・使い道の欄を遊ぶ欄の上に重ねて開く
     const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'icoin'; b.textContent = '島コイン'; $('.arc-sub').prepend(b);
     import('./coinpanel.js').then((m) => {
-      const cl = m.coinClient(opts.coin.config, opts.coin.W); let hold = 0; // hold：ルーレットの払い戻し（ボールが止まるまで数に出さない）
+      const cl = (opts.coin.shared && opts.coin.shared(m)) || m.coinClient(opts.coin.config, opts.coin.W); // shared：遊ぶページのミッション・ガチャと同じ数 let hold = 0; // hold：ルーレットの払い戻し（ボールが止まるまで数に出さない）
       icoin = api.coin = { // ルーレットは島コインで賭ける（止まる数は受け口が決める。js/play/roulette.js）
         have: () => Math.max(0, ((cl.S && cl.S.coin) || 0) - hold), get max() { return (cl.S && cl.S.roulette.max) || 100; },
         async spin(bets) { const r = await cl.call({ t: 'roulette', bets }); hold = r.spin.back; coinUi(); return r.spin; },

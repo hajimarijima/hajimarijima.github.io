@@ -554,7 +554,7 @@ async function main() {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
-    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W } : null }); window.PLAY.arcade = arc; }); return; }
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; }
     if (arc && arc.pause) arc.pause(!on);
   }
 
@@ -667,17 +667,31 @@ async function main() {
   // ミッション（テストだけ：島コインが on か ?coin=1）：前のデイリーミッションの見た目のまま、島コインの枚数を足す（js/play/coinpanel.js の renderMissions）
   const coinOn = !guest && ((config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search));
   const misEl = document.createElement('section'); misEl.className = 'card pmission'; misEl.id = 'mission'; misEl.hidden = true; (arcEl || info).after(misEl);
-  if (coinOn) { const bagTile = hub.querySelector('[data-go="bag"]'), mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = 'mission'; mt.innerHTML = `${icon('scroll-text', { size: 30 })}<span>ミッション</span>`; (bagTile || hub.querySelector('.phub').lastChild).after(mt); okTabs.push('mission'); }
+  // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）
+  const gacEl = document.createElement('section'); gacEl.className = 'card pgacha'; gacEl.id = 'gacha'; gacEl.hidden = true; misEl.after(gacEl);
+  const coinCl = () => (window.PLAY.coin ? Promise.resolve(window.PLAY.coin) : import('./coinpanel.js').then((m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)))); // ミッション・ガチャで同じ数を使う
+  const PANEL = { mission: misEl, gacha: gacEl };
+  if (coinOn) {
+    let at = hub.querySelector('[data-go="bag"]') || hub.querySelector('.phub').lastChild;
+    for (const [k, ic, t] of [['mission', 'scroll-text', 'ミッション'], ['gacha', 'dices', 'ガチャ']]) { const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = k; mt.innerHTML = `${icon(ic, { size: 30 })}<span>${t}</span>`; at.after(mt); at = mt; okTabs.push(k); }
+  }
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl]) if (e) e.hidden = true;
     arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
   function openTile(k) {
-    if (k === 'mission') { hub.hidden = true; back.hidden = false; for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true; misEl.hidden = false; import('./coinpanel.js').then((m) => m.renderMissions(misEl, { config, W })); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') + (location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '') ? '&' : '?') + 'tab=mission'); } catch (e) { /* なくてもよい */ } return; }
-    hub.hidden = true; misEl.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
+    if (PANEL[k]) {
+      hub.hidden = true; back.hidden = false; for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl]) if (e) e.hidden = true; arcShow(false); renderer.setAnimationLoop(null); PANEL[k].hidden = false;
+      if (k === 'mission') Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl }));
+      else if (!gacEl.firstChild) coinCl().then(() => { const fr = document.createElement('iframe'); fr.title = 'ガチャ'; fr.src = 'gacha_coin.html?mode=gacha&coin=1'; fr.style.cssText = 'display:block;width:100%;height:max(640px, calc(100vh - 200px));border:0;border-radius:12px;background:transparent'; gacEl.append(fr); });
+      const qs = location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '');
+      try { history.replaceState(null, '', location.pathname + qs + (qs ? '&' : '?') + 'tab=' + k); } catch (e) { /* なくてもよい */ }
+      return;
+    }
+    hub.hidden = true; misEl.hidden = true; gacEl.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
   hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用

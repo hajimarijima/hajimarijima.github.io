@@ -154,22 +154,17 @@ export function openCoinPanel(host, opts = {}) {
   };
   const draw = () => {
     if (!S) { el.innerHTML = '<p class="cp-msg">よみこみ中…</p>'; return; }
-    const d = S.day, got = new Set(d.mis || []), wk = d.work;
-    const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
+    const d = S.day, wk = d.work; // ミッションは「ミッション」タイル（renderMissions）だけに出す
     el.innerHTML =
       `<div class="cp-head"><div class="cp-top"><img src="${coinUrl || ''}" alt=""><span>島コイン</span><b>${S.coin}</b><span>枚</span><button type="button" class="cp-x">とじる</button></div>` +
       `<div class="cp-room">きょう もらえるのは あと ${d.room} 枚</div><p class="cp-msg">${msg}</p>${gotHtml()}</div>` + // 結果は上にとめて、どこを押しても見える
-      '<h3>きょうのミッション</h3>' +
-      S.missions.map((m) => `<div class="cp-row${got.has(m.id) ? ' done' : ''}"><span class="n">${m.name}</span><span class="s">${got.has(m.id) ? 'できた' : `${prog(m)}/${m.n}`}</span><span class="c">+${m.coin}</span></div>`).join('') +
       '<h3>お仕事（時給 ＋ 売れた数）</h3>' +
       Object.entries(S.jobs).map(([k, j]) => `<div class="cp-row"><span class="n">${j.name}</span><span class="s">時給 ${j.hour}・売れて +${j.sale}</span><button type="button" data-job="${k}" class="${wk && wk.job !== k ? 'off' : ''}">${wk && wk.job === k ? 'おわる' : '働く'}</button></div>`).join('') +
       '<h3>つかう</h3>' +
       `<div class="cp-row"><span class="n">ルーレット</span><span class="s">1 回 ${S.roulette.max} 枚まで・台で賭ける</span></div>` +
       `<div class="cp-row"><span class="n">メダル ${S.price.medal[1]} 枚</span><span class="c">${S.price.medal[0]}</span><button type="button" data-buy="medal">替える</button></div>` +
       `<div class="cp-row"><span class="n">お薬</span><span class="c">${S.price.medicine}</span><button type="button" data-buy="medicine">買う</button></div>` +
-      `<div class="cp-row"><span class="n">着せ替えガチャ</span><span class="c">${S.price.gachaLook}</span><button type="button" data-buy="look">引く</button></div>` +
-      `<div class="cp-row"><span class="n">インテリアガチャ</span><span class="c">${S.price.gachaRoom}</span><button type="button" data-buy="room">引く</button></div>` +
-      (S.own ? `<div class="cp-own">着せ替え ${S.own.looks.length}${tot ? '/' + tot.look : ''}・レシピ ${S.own.recipes.length}${tot ? '/' + tot.room : ''}</div>` : '');
+      `<div class="cp-row"><span class="n">ガチャ</span><span class="s">遊ぶの「ガチャ」から引く</span></div>`; // ガチャは「ガチャ」タイル（gacha_coin.html）だけ
     el.querySelector('.cp-x').onclick = () => el.remove();
     for (const b of el.querySelectorAll('[data-job]')) b.onclick = () => job(b.dataset.job);
     for (const b of el.querySelectorAll('[data-buy]')) b.onclick = () => buy(b.dataset.buy);
