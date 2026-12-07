@@ -4354,7 +4354,7 @@ t('せつめいに島の決まり（動物は柵で囲ってから・海には�
 
 // D1 のまね：DM の返事（dm_out・dm_rate・dm_sent・dm_hist）と play（kvOf の dmq:・lid: など）の文だけ
 function dmD1() {
-  const out = new Map(), rate = new Map(), sent = new Map(), hist = [], play = new Map();
+  const out = new Map(), rate = new Map(), sent = new Map(), hist = [], play = new Map(), guide = new Map();
   const ex = (sql, a) => {
     if (/^CREATE TABLE IF NOT EXISTS (dm_\w+|play) /.test(sql)) return { meta: {} };
     if (/^SELECT n FROM dm_rate WHERE h = \?1$/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null;
@@ -4363,12 +4363,16 @@ function dmD1() {
     if (/^SELECT k FROM dm_hist WHERE igsid = \?1$/.test(sql)) return { results: hist.filter((x) => x.igsid === a[0]).map((x) => ({ k: x.k })) };
     if (/^SELECT k FROM dm_hist ORDER BY at DESC LIMIT \?1$/.test(sql)) return { results: hist.map((x, i) => ({ ...x, i })).sort((x, y) => y.at - x.at || y.i - x.i).slice(0, a[0]).map((x) => ({ k: x.k })) };
     if (/^SELECT igsid, text, due, exp, at FROM dm_out WHERE due <= \?1 ORDER BY due LIMIT \?2$/.test(sql)) return { results: [...out.entries()].map(([igsid, r]) => ({ igsid, ...r })).filter((r) => r.due <= a[0]).sort((x, y) => x.due - y.due).slice(0, a[1]) };
+    if (/^INSERT INTO dm_out .*DO NOTHING$/.test(sql)) { if (out.has(a[0])) return { meta: { changes: 0 } }; out.set(a[0], { text: a[1], due: a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
+    if (/^SELECT at FROM dm_guide WHERE igsid = \?1$/.test(sql)) return guide.has(a[0]) ? { at: guide.get(a[0]) } : null;
+    if (/^SELECT COUNT\(\*\) AS n, SUM\(CASE WHEN at > \?2 THEN 1 ELSE 0 END\) AS h FROM dm_guide WHERE at > \?1$/.test(sql)) { const v = [...guide.values()].filter((t) => t > a[0]); return { n: v.length, h: v.length ? v.filter((t) => t > a[1]).length : null }; }
+    if (/^INSERT INTO dm_guide/.test(sql)) { guide.set(a[0], a[1]); return { meta: { changes: 1 } }; }
     if (/^INSERT INTO dm_out/.test(sql)) { const o = out.get(a[0]); out.set(a[0], { text: a[1], due: o ? o.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
     if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
     if (/^INSERT INTO dm_rate/.test(sql)) { rate.set(a[0], (rate.get(a[0]) || 0) + 1); return { meta: { changes: 1 } }; }
     if (/^INSERT INTO dm_sent/.test(sql)) { sent.set(a[0], a[1]); return { meta: { changes: 1 } }; }
     if (/^INSERT INTO dm_hist/.test(sql)) { hist.push({ igsid: a[0], k: a[1], at: a[2] }); return { meta: { changes: 1 } }; }
-    if (/^DELETE FROM dm_(rate|sent|hist) WHERE/.test(sql)) return { meta: { changes: 0 } };
+    if (/^DELETE FROM dm_(rate|sent|hist|guide) WHERE/.test(sql)) return { meta: { changes: 0 } };
     if (/^SELECT v, exp FROM play WHERE k = \?1$/.test(sql)) return play.get(a[0]) || null;
     if (/^SELECT k, v, exp FROM play/.test(sql)) return { results: [...play.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, ...r })) };
     if (/^INSERT INTO play/.test(sql)) { play.set(a[0], { v: a[1], exp: a[2] }); return { meta: { changes: 1 } }; }
@@ -4376,8 +4380,73 @@ function dmD1() {
   };
   const chk = (sql, x) => { if (x === undefined) throw new Error('知らない文 ' + sql); return x; };
   const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; }, first: async () => chk(sql, ex(sql, a)), all: async () => chk(sql, ex(sql, a)), run: async () => chk(sql, ex(sql, a)) }; return st; } };
-  return { db, out, rate, sent, hist, play, ex };
+  return { db, out, rate, sent, hist, play, guide, ex };
 }
+at('DM の入居の案内：「住みたい」以外の DM に「住みたいと送ってね」を返す（順番待ち・1 人 1 回・住んでいる人には送らない・1 時間 5 通まで・入居の返事を上書きしない・文は毎回ちがう・URL なし）', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetDmTable(); W._resetPlayTable(); W._resetDmConfig();
+  const X = dmD1(), sends = [], profiles = [], gh = [];
+  let cfg = { dm: { enabled: true, words: ['住みたい'] } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 });
+    if (/fields=username/.test(u)) { profiles.push(u); return new Response(JSON.stringify({ username: 'someone', is_user_follow_business: true }), { status: 200 }); }
+    if (/\/messages$/.test(u)) { sends.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); }
+    if (/api\.github\.com/.test(u)) { gh.push(u); return new Response(null, { status: 204 }); }
+    return new Response('{}', { status: 404 });
+  };
+  let rv = 0.1;
+  const env = { IG_TOKEN: 'IGtest', PLAY_DB: X.db, STORE_MODE: 'd1', SITE_ORIGIN: 'https://isle.example', _rnd: () => { rv = (rv * 7.3 + 0.17) % 1; return rv; }, _sleep: async () => {} };
+  const now = Date.now(), at = (ms = 60e3) => new Date(now - ms).toISOString();
+  const dm = (igsid, text, mid = 'm' + igsid + Math.random()) => ({ mid, igsid, text, at: at() });
+  try {
+    // ふつうの話の DM：積まない（join を動かさない・プロフィールも引かない）が、案内を順番待ちに入れる
+    assert.strictEqual(await W.handleDm(env, [dm('8001', 'こんにちは！島かわいいですね')]), 0);
+    assert.strictEqual(gh.length, 0); assert.strictEqual(profiles.length, 0);
+    const g1 = X.out.get('8001');
+    assert.ok(g1 && /「住みたい」/.test(g1.text) && !/https?:|www\./.test(g1.text), '案内の文：' + (g1 && g1.text));
+    assert.ok(g1.due >= now + 10 * 60e3 - 1000 && g1.due <= now + 40 * 60e3 + 1000, '10〜40 分あと');
+    assert.ok(Math.abs(g1.exp - (now - 60e3 + 24 * 3600e3 - 60e3)) < 2000, '相手の DM から 24 時間の中');
+    // 同じ人がまた送っても 2 通目は入れない（1 人 1 回）
+    await W.handleDm(env, [dm('8001', 'もしもし')]);
+    assert.strictEqual(X.guide.size, 1);
+    assert.strictEqual(await W.dmSendDue(env, now + 41 * 60e3), 1);
+    assert.strictEqual(sends.length, 1); assert.strictEqual(sends[0].recipient.id, '8001');
+    X.sent.clear();
+    await W.handleDm(env, [dm('8001', 'ねえねえ')]);
+    assert.ok(!X.out.has('8001'), '24 時間たっても、案内はもう送らない（1 人 1 回）');
+    // 住んでいる人（入居の返事を送ったことがある）には送らない
+    X.hist.push({ igsid: '8002', k: 'welcome:12', at: now - 86400e3 });
+    await W.handleDm(env, [dm('8002', 'ありがとう！')]);
+    assert.ok(!X.out.has('8002'), '住んでいる人');
+    // 「住みたい」の DM は今までどおり積んで join を動かす（案内はしない）・「住みたくない」は案内しない
+    assert.strictEqual(await W.handleDm({ ...env, GH_DISPATCH_TOKEN: 'gh' }, [dm('8003', '住みたいです')]), 1);
+    assert.ok(!X.out.has('8003') && gh.length === 1);
+    await W.handleDm(env, [dm('8004', 'まだ住みたくないかな')]);
+    assert.ok(!X.out.has('8004'));
+    // プロフィールの書き直し（性別 女の子）は積む（案内しない）
+    assert.strictEqual(await W.handleDm(env, [dm('8005', '性別 女の子')]), 1);
+    assert.ok(!X.out.has('8005'));
+    // 入居の返事がもう順番待ちにある人は上書きしない
+    X.out.set('8006', { text: 'ようこそ', due: now + 5 * 60e3, exp: now + 3600e3, at: now - 1000 });
+    await W.handleDm(env, [dm('8006', 'わーい')]);
+    assert.strictEqual(X.out.get('8006').text, 'ようこそ');
+    // 1 時間に 5 通まで（入居の返事の枠を残す）。文は人ごとにちがう
+    const many = ['8101', '8102', '8103', '8104', '8105', '8106', '8107'];
+    await W.handleDm(env, many.map((s) => dm(s, 'はじめまして')));
+    const queuedG = many.filter((s) => X.out.has(s));
+    assert.strictEqual(queuedG.length + 1, 5, '8001 とあわせて 1 時間 5 通まで：' + queuedG.length);
+    const texts = new Set([g1.text, ...queuedG.map((s) => X.out.get(s).text)]);
+    assert.strictEqual(texts.size, queuedG.length + 1, '同じ文をくり返さない');
+    assert.ok(W.dmVariants('guide') >= 100, '案内の文は 100 通り以上：' + W.dmVariants('guide'));
+    // config の dm.guide を false にすると止まる
+    cfg = { dm: { enabled: true, words: ['住みたい'], guide: false } }; W._resetDmConfig();
+    X.guide.clear();
+    await W.handleDm(env, [dm('8201', 'やっほー')]);
+    assert.ok(!X.out.has('8201'));
+  } finally { globalThis.fetch = realFetch; W._resetDmConfig(); W._resetPlayTable(); W._resetDmTable(); }
+});
 at('DM の返事（インスタに機械的と見られないように）：10〜40 分あと・1 人 24 時間に 1 回・1 時間 4 通・1 日 30 通・超えた分は送らない・先に送らない', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
   W._resetDmTable(); W._resetPlayTable();

@@ -29,6 +29,7 @@
 //     is_user_follow_business を引いて KV（TOWN_KV）に積み（23 時間で消える）、GitHub に ig-dm を頼む（中身は送らない）
 //   ・GET /dm/queue（Authorization: Bearer DM_QUEUE_TOKEN）：積んである DM を join.yml（tools/dm.js pull）に渡す
 //   ・POST /dm/done（同じ合言葉）：join.yml が作った返事を Send API で送り、KV から消す
+//   ・入居の言葉のない DM には「住みたい」と送ってねと案内する（1 人 1 回・住んでいる人には送らない・返事と同じ順番待ちと上限。下の 4.8)。config の dm.guide: false で止まる）
 //   Secrets：DM_QUEUE_TOKEN（自分で決めた長い合言葉。GitHub の Secrets にも同じ値）・IG_TOKEN（instagram_business_manage_messages の入ったもの）
 //   Variables（任意）：DM_SEND_ID（送る時の /{id}/messages。既定 "me"）・DM_CONFIG_URL（既定 SITE_ORIGIN + "/data/config.json"）
 //
@@ -231,12 +232,13 @@ async function dmConfig(env, nowMs = Date.now()) {
     if (r.ok) {
       const j = (await r.json()) || {}, d = j.dm || {};
       // account：町のアカウントのユーザー名（config.json の account の 1 か所。@ は外す）
-      dmCfg = { at: nowMs, v: { enabled: d.enabled === true, words: Array.isArray(d.words) && d.words.length ? d.words.map(String) : DM_WORDS, account: String(j.account || '').trim().replace(/^@+/, '') } };
+      // guide：入居の言葉のない DM に「住みたいと送ってね」と案内する（4.8)）。config の dm.guide を false にすると止まる
+      dmCfg = { at: nowMs, v: { enabled: d.enabled === true, words: Array.isArray(d.words) && d.words.length ? d.words.map(String) : DM_WORDS, account: String(j.account || '').trim().replace(/^@+/, ''), guide: d.guide !== false } };
       return dmCfg.v;
     }
     console.log('DM：config を読めませんでした', r.status);
   } catch (e) { console.log('DM：config を読めませんでした'); }
-  return dmCfg.v || { enabled: true, words: DM_WORDS };
+  return dmCfg.v || { enabled: true, words: DM_WORDS, guide: false }; // config が読めない時は案内しない
 }
 
 // 送り主の username と、町のアカウントをフォローしているか（User Profile API）。読めない時は null
@@ -266,8 +268,9 @@ async function handleDm(env, msgs) {
   const cfg = await dmConfig(env);
   if (!cfg.enabled) return 0;
   let queued = 0;
+  const others = new Map(); // 入居の言葉もプロフィールの書き直しもない DM（1 人 1 つ。いちばん新しい物）→ 4.8) の案内
   for (const m of msgs) {
-    if (!dmWordHit(m.text, cfg.words) && !dmProfileHit(m.text)) continue; // ふつうの話の DM は積まない（住んでいる人のプロフィールの書き直しは積む）
+    if (!dmWordHit(m.text, cfg.words) && !dmProfileHit(m.text)) { others.set(m.igsid, m); continue; } // ふつうの話の DM は積まない（住んでいる人のプロフィールの書き直しは積む）
     const key = 'dmq:' + (await sha256Hex(m.mid)).slice(0, 32);
     if (await kv.get(key)) continue; // Meta の送り直し
     const prof = await igProfile(env, m.igsid);
@@ -282,6 +285,11 @@ async function handleDm(env, msgs) {
   }
   if (queued) console.log('DM：積みました', queued);
   if (queued && env.GH_DISPATCH_TOKEN) await dispatch(env, [], 'dm', 'ig-dm'); // 間をあけずに頼む（積んであるので、まとめて読まれても困らない）
+  if (cfg.guide && env.PLAY_DB && others.size) {
+    let g = 0;
+    for (const m of others.values()) { try { if (await dmGuide(env, m)) g++; } catch (e) { console.log('DM：案内を順番待ちに入れられませんでした', String(e && e.message || e).slice(0, 200)); } }
+    if (g) console.log('DM：入居の案内を順番待ちに入れました', g);
+  }
   return queued;
 }
 
@@ -453,11 +461,12 @@ const DM_OUT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_out (igsid TEXT PRIMARY KEY,
 const DM_RATE_TABLE = 'CREATE TABLE IF NOT EXISTS dm_rate (h INTEGER PRIMARY KEY, n INTEGER NOT NULL)';
 const DM_SENT_TABLE = 'CREATE TABLE IF NOT EXISTS dm_sent (igsid TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID';
 const DM_HIST_TABLE = 'CREATE TABLE IF NOT EXISTS dm_hist (igsid TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL)';
+const DM_GUIDE_TABLE = 'CREATE TABLE IF NOT EXISTS dm_guide (igsid TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID'; // 4.8) 入居の案内を送った人（1 人 1 回）
 let dmTableOk = false;
 export function _resetDmTable() { dmTableOk = false; }
 async function dmTables(db) {
   if (dmTableOk) return;
-  for (const s of [DM_OUT_TABLE, DM_RATE_TABLE, DM_SENT_TABLE, DM_HIST_TABLE]) await db.prepare(s).run();
+  for (const s of [DM_OUT_TABLE, DM_RATE_TABLE, DM_SENT_TABLE, DM_HIST_TABLE, DM_GUIDE_TABLE]) await db.prepare(s).run();
   dmTableOk = true;
 }
 const dmRnd = (env) => (typeof env._rnd === 'function' ? env._rnd : () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
@@ -506,7 +515,19 @@ export const DM_BODIES = {
     'うまく読み取れませんでした。しばらくしてから「{w}」と送り直してね。',
     '受付が混み合っていたみたいです。少し時間をあけて、もう一度「{w}」と送ってください。',
   ],
+  // 4.8) 入居の言葉のない DM への案内（名前は入れない。URL も入れない）
+  guide: [
+    'はじまり島に住みたい時は、このDMに「{w}」とだけ送ってね。',
+    '島に住みたい場合は、「{w}」と一言送ってもらえれば受け付けます。',
+    '入居の受付はDMの「{w}」で行っています。よかったら送ってみてね。',
+    '「{w}」と送ってもらうと、はじまり島にあなたの家が建ちます。',
+    'はじまり島への入居は、フォローしてから「{w}」と送るだけでできます。',
+    '住んでみたくなったら、「{w}」と送ってください。島に家を用意します。',
+  ],
 };
+// 案内のあいさつ（「お待たせしました」は合わないので外す）
+export const DM_HEADS_GUIDE = ['', 'DMありがとう！', 'メッセージありがとうございます！', 'こんにちは！'];
+const headsOf = (kind) => (kind === 'guide' ? DM_HEADS_GUIDE : DM_HEADS);
 // ID の案内（最後の行の ID の前に入る。ID がある時だけ）
 export const DM_ID_GUIDES = [
   '下の ID を島のページの「ID でログイン」に入れると、自分の村人で遊べます。ID は人に教えないでね。',
@@ -532,7 +553,7 @@ export function dmVariants(kind, withId = false) {
   const b = DM_BODIES[kind];
   if (!b) return DM_HEADS.length * DM_TAILS_ASK.length;
   const tails = kind === 'welcome' || kind === 'already' ? DM_TAILS_JOIN : DM_TAILS_ASK;
-  return DM_HEADS.length * b.length * tails.length * (withId ? DM_ID_GUIDES.length : 1);
+  return headsOf(kind).length * b.length * tails.length * (withId ? DM_ID_GUIDES.length : 1);
 }
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 // 返事の文を作る。{ text, key }。key は組み合わせの印（dm_hist に残す。同じ人・直近と同じ組み合わせは avoid で外す）
@@ -545,18 +566,19 @@ export function dmCompose(it, { id = false, avoid = new Set(), rnd = Math.random
   const bodies = DM_BODIES[kind] || [String((it && it.text) || '').replace(URL_RE, '').replace(/（[^）]*リンク[^）]*）/g, '').replace(/\{\w+\}/g, '').trim()];
   const tails = kind === 'welcome' || kind === 'already' ? DM_TAILS_JOIN : DM_TAILS_ASK;
   const guides = withId ? DM_ID_GUIDES : [''];
-  const total = DM_HEADS.length * bodies.length * tails.length * guides.length;
+  const HEADS = headsOf(kind);
+  const total = HEADS.length * bodies.length * tails.length * guides.length;
   let step = 7; while (gcd(step, total) !== 1) step++;
   const start = Math.min(total - 1, Math.floor(rnd() * total));
   let pick = start;
   for (let i = 0; i < total; i++) { const j = (start + i * step) % total; if (!avoid.has((kind || 'x') + ':' + j)) { pick = j; break; } }
   let r = pick;
-  const hi = r % DM_HEADS.length; r = Math.floor(r / DM_HEADS.length);
+  const hi = r % HEADS.length; r = Math.floor(r / HEADS.length);
   const bi = r % bodies.length; r = Math.floor(r / bodies.length);
   const ti = r % tails.length; r = Math.floor(r / tails.length);
   const gi = r % guides.length;
   const body = bodies[bi].split('{n}').join(n ? n + 'さん、' : '').split('{w}').join(w);
-  let text = DM_HEADS[hi] + body + guides[gi] + tails[ti];
+  let text = HEADS[hi] + body + guides[gi] + tails[ti];
   if (withId) text += '\n\n{id:' + villager + '}';
   return { text, key: (kind || 'x') + ':' + pick };
 }
@@ -567,6 +589,37 @@ async function dmOutPut(env, to, text, nowMs) {
   const exp = (Date.parse(to.at || '') || nowMs) + 24 * 3600e3 - 60e3;
   await db.prepare('INSERT INTO dm_out (igsid, text, due, exp, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(igsid) DO UPDATE SET text = excluded.text, exp = excluded.exp, at = excluded.at')
     .bind(String(to.igsid), String(text), nowMs + dmDelayMs(dmRnd(env)), exp, nowMs).run();
+}
+// ---------- 4.8) 入居の言葉のない DM への案内（「住みたい」と送ってね） ----------
+// 入居の言葉もプロフィールの書き直しもない DM が来たら、「住みたい」と送れば入居できることを返す。返事と同じ順番待ち（dm_out・10〜40 分あと・
+// 1 時間・1 日の上限・1 人 24 時間に 1 回）に入れ、文は あいさつ×本文×しめ を毎回えらび直す（URL・名前は入れない）。ほかに：
+//   ・1 人 1 回（表 dm_guide。DM_GUIDE_KEEP の 90 日おぼえる）。入居の返事（welcome・already）を送ったことがある人（住んでいる人）には送らない
+//   ・案内は 1 時間 DM_GUIDE_HOUR 通・24 時間 DM_GUIDE_DAY 通まで。1 日の上限の残りが DM_GUIDE_ROOM 通より少ない時も送らない（入居の返事を先に）
+//   ・その人の返事がもう順番待ちにある時は入れない（入居の返事を上書きしない。あとから入居の返事が来たら、そちらに替わる）
+//   ・「住みたくない」などは案内しない。相手の DM から 23 時間を過ぎた物も入れない。config の dm.guide を false にすると止まる
+const DM_GUIDE_KEEP = 90 * 86400e3, DM_GUIDE_HOUR = 5, DM_GUIDE_DAY = 50, DM_GUIDE_ROOM = 50;
+export const DM_GUIDE_LIMITS = { keepDays: DM_GUIDE_KEEP / 86400e3, perHour: DM_GUIDE_HOUR, perDay: DM_GUIDE_DAY, room: DM_GUIDE_ROOM };
+export async function dmGuide(env, m, nowMs = Date.now()) {
+  const db = env.PLAY_DB;
+  const igsid = String((m && m.igsid) || '');
+  if (!db || !/^\d{1,30}$/.test(igsid) || DM_NOT_JOIN.test(nfkc(m.text))) return false;
+  const atMs = Date.parse(m.at || '') || nowMs;
+  if (nowMs - atMs > DM_TTL * 1000) return false;
+  await dmTables(db);
+  if (await db.prepare('SELECT at FROM dm_guide WHERE igsid = ?1').bind(igsid).first()) return false; // 1 人 1 回
+  const st = await dmState(env, igsid, nowMs);
+  if (st.hist.some((k) => /^(welcome|already):/.test(k))) return false; // 住んでいる人
+  if (st.last && nowMs - st.last < DM_PERSON_GAP) return false; // 24 時間の中で送った人
+  if (st.day >= dmLimits(env).perDay - DM_GUIDE_ROOM) return false; // 1 日の残りは入居の返事に
+  const g = await db.prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN at > ?2 THEN 1 ELSE 0 END) AS h FROM dm_guide WHERE at > ?1').bind(nowMs - 24 * 3600e3, nowMs - 3600e3).first();
+  if (((g && Number(g.n)) || 0) >= DM_GUIDE_DAY || ((g && Number(g.h)) || 0) >= DM_GUIDE_HOUR) return false;
+  const c = dmCompose({ kind: 'guide' }, { avoid: new Set([...st.hist, ...st.recent]), rnd: dmRnd(env) });
+  const r = await db.prepare('INSERT INTO dm_out (igsid, text, due, exp, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(igsid) DO NOTHING')
+    .bind(igsid, c.text, nowMs + dmDelayMs(dmRnd(env)), atMs + 24 * 3600e3 - 60e3, nowMs).run();
+  if (!r || !r.meta || r.meta.changes !== 1) return false; // その人の返事がもう順番待ちにある
+  await db.prepare('INSERT INTO dm_guide (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind(igsid, nowMs).run();
+  await db.prepare('INSERT INTO dm_hist (igsid, k, at) VALUES (?1, ?2, ?3)').bind(igsid, c.key, nowMs).run();
+  return true;
 }
 // 送る直前に {id:村人} をログイン用の ID に置きかえる（作れない時は ID の行を消す）
 async function dmFillId(env, text, nowMs) {
@@ -619,6 +672,7 @@ export async function dmSendDue(env, nowMs = Date.now()) {
     await db.prepare('DELETE FROM dm_rate WHERE h < ?1').bind(h - 48).run();
     await db.prepare('DELETE FROM dm_sent WHERE at < ?1').bind(nowMs - 2 * DM_PERSON_GAP).run();
     await db.prepare('DELETE FROM dm_hist WHERE at < ?1').bind(nowMs - 90 * 86400e3).run();
+    await db.prepare('DELETE FROM dm_guide WHERE at < ?1').bind(nowMs - DM_GUIDE_KEEP).run();
   }
   if (sent) console.log('DM：順番待ちの返事を送りました', sent);
   return sent;
