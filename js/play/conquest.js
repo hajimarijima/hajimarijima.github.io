@@ -8,6 +8,7 @@
 //   島々は村の升（A*）には入れない。島の上の歩きはここで受ける（tap）。床の高さだけ village.js の pads に足す。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { whoami } from '../mine.js';
 import { walkTo } from './hero.js';
 
@@ -37,8 +38,8 @@ const lvOfRing = (ring) => RINGS.length - ring; // 輪 0（まんなか）＝Lv.
 const KINDS = {
   slime: { name: 'スライム', hp: 1, sp: 1.0, r: 0.41, kb: 1 },
   puddle: { name: 'あおスライム', hp: 1, sp: 1.5, r: 0.41, kb: 1.2 },
-  spike: { name: 'ももスライム', hp: 3, sp: 0.85, r: 0.43, kb: 0.8 },
-  king: { name: '大スライム', hp: 4, sp: 0.65, r: 0.72, kb: 0.45, split: 2 },
+  spike: { name: 'はっぱスライム', hp: 3, sp: 0.85, r: 0.43, kb: 0.8 },
+  king: { name: 'キングスライム', hp: 4, sp: 0.65, r: 0.72, kb: 0.45, split: 2 },
   shroom: { name: 'きのこおばけ', hp: 2, sp: 0.9, r: 0.42, kb: 1 },
   crab: { name: 'カニ', hp: 3, sp: 0.75, r: 0.5, kb: 0.55, chew: 2 },
   bat: { name: 'コウモリ', hp: 1, sp: 1.3, r: 0.38, kb: 1.4, fly: 1.25 },
@@ -268,15 +269,33 @@ const eyePair = (g, y, z, gap = 0.15, h = 0.15) => { for (const sx of [-1, 1]) {
 const blush = (g, y, z, gap = 0.26) => { for (const sx of [-1, 1]) box(g, 0.09, 0.04, 0.02, 0xff9fb4, sx * gap, y, z); };
 const sph = (g, r, c, x, y, z, sx = 1, sy = 1, sz = 1, o) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), lam(c, o)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 const cone = (g, r, h, c, x, y, z, seg = 4) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-// スライムは最初の占領戦（c91ef76）の形そのまま。種類は色だけ変える（大きい王さまは紫）
-function slimeModel(col) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 9), lam(col)); body.scale.set(1, 0.78, 1); body.position.y = 0.39; body.castShadow = true; g.add(body);
-  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lam(0xffffff, { transparent: true, opacity: 0.7 })); shine.scale.set(1, 0.6, 1); shine.position.set(-0.17, 0.66, 0.12); g.add(shine);
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.1, 12), lam(new THREE.Color(col).multiplyScalar(0.86).getHex())); skirt.position.y = 0.06; g.add(skirt);
-  for (const sx of [-1, 1]) { box(g, 0.1, 0.15, 0.06, 0x2a2430, sx * 0.15, 0.46, 0.435); box(g, 0.04, 0.05, 0.02, 0xffffff, sx * 0.15 - 0.02, 0.5, 0.47); }
-  box(g, 0.12, 0.04, 0.05, 0x7a3a4a, 0, 0.33, 0.45);
-  g.userData.body = body; return g;
+// スライム：12/3 の「技 12 個えらび」（town/js/battle_mobs.js の slime・blueslime・leafslime・kingslime）と同じ形
+// 外は半とうめいの箱、中に濃い芯・四角い目と口・葉っぱ・金の王冠。角を丸めてなめらかな面＋つやで、ぷるっと見せる（前 +z に顔）
+const jelly = (c, o = {}) => new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: 0x5a5a5a, ...o });
+const rbox = (G, w, h, d, r, m, x, y, z) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 6, r), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; G.add(o); return o; };
+const SLIME_COL = { slime: 0x5ad86a, blueslime: 0x6ab0ff, leafslime: 0xa8d84a, kingslime: 0x4ac85a };
+function slimeModel(kind) {
+  const g = new THREE.Group(), col = SLIME_COL[kind], K = 0x1a1a1a, flat = (c) => new THREE.MeshBasicMaterial({ color: c });
+  rbox(g, 0.45, 0.38, 0.45, 0.12, jelly(new THREE.Color(col).multiplyScalar(0.7).getHex(), { shininess: 30 }), 0, 0.3, 0); // 中の芯
+  const body = rbox(g, 0.8, 0.7, 0.8, 0.16, jelly(col, { transparent: true, opacity: 0.74, shininess: 90, specular: 0x8a8a8a }), 0, 0.35, 0); // 外の体（下は地面 y=0 にぴったり）
+  g.userData.body = body;
+  for (const sx of [-1, 1]) { // 目（体の前の面に 0.005 だけうめる）と白い光
+    box(g, 0.1, 0.13, 0.03, flat(K), sx * 0.16, 0.42, 0.41);
+    box(g, 0.05, 0.05, 0.02, flat(0xffffff), sx * 0.16 - 0.02, 0.46, 0.43);
+  }
+  box(g, 0.18, 0.04, 0.03, flat(K), 0, 0.26, 0.41); // 口
+  if (kind === 'leafslime') { // 頭の葉っぱ
+    const lf = jelly(0x5ab83a, { shininess: 40 });
+    rbox(g, 0.06, 0.22, 0.06, 0.02, jelly(0x4a8a2a, { shininess: 20 }), 0, 0.8, 0);
+    for (const sx of [-1, 1]) { const l = rbox(g, 0.16, 0.05, 0.28, 0.02, lf, sx * 0.12, 0.9, -0.02); l.rotation.z = sx * 0.5; }
+  }
+  if (kind === 'kingslime') { // 金の王冠（体の上の平らな所に乗せる）と赤い石
+    const gd = jelly(0xf2c030, { shininess: 110, specular: 0xb89a40 });
+    rbox(g, 0.41, 0.1, 0.41, 0.02, gd, 0, 0.75, 0);
+    for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]) rbox(g, 0.064, 0.09, 0.064, 0.012, gd, x * 0.173, 0.84, z * 0.173);
+    box(g, 0.055, 0.055, 0.02, flat(0xe0304a), 0, 0.755, 0.21);
+  }
+  return g;
 }
 function shroomModel() {
   const g = new THREE.Group(), stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.5, 10), lam(0xfbf1dc)); stem.position.y = 0.45; stem.castShadow = true; g.add(stem); g.userData.body = stem;
@@ -322,10 +341,10 @@ function golemModel(boss) {
   blush(g, 0.73, 0.205, 0.15); box(g, 0.1, 0.03, 0.03, 0x5a4a40, 0, 0.7, 0.21);
   return g;
 }
-const SCALE = { slime: 0.82, puddle: 0.82, spike: 0.82, king: 1.5, shroom: 1, crab: 1, bat: 1, golem: 1, boss: 1.75 };
+const SCALE = { slime: 1.02, puddle: 1.02, spike: 1.07, king: 1.8, shroom: 1, crab: 1, bat: 1, golem: 1, boss: 1.75 };
 function makeEnemy(kind) {
-  const g = kind === 'slime' ? slimeModel(0x8fe3b0) : kind === 'puddle' ? slimeModel(0x9cc8f5) : kind === 'spike' ? slimeModel(0xf7a8c8)
-    : kind === 'king' ? slimeModel(0xc4a8f0) : kind === 'shroom' ? shroomModel() : kind === 'crab' ? crabModel() : kind === 'bat' ? batModel() : golemModel(kind === 'boss');
+  const g = kind === 'slime' ? slimeModel('slime') : kind === 'puddle' ? slimeModel('blueslime') : kind === 'spike' ? slimeModel('leafslime')
+    : kind === 'king' ? slimeModel('kingslime') : kind === 'shroom' ? shroomModel() : kind === 'crab' ? crabModel() : kind === 'bat' ? batModel() : golemModel(kind === 'boss');
   const s = SCALE[kind]; g.scale.setScalar(s); return { g, r: KINDS[kind].r, s, kind, K: KINDS[kind] };
 }
 
@@ -735,7 +754,7 @@ function startConquest(env, A) {
       if (s.dead) continue;
       const age = t - s.born; if (age < 0.35) s.g.scale.setScalar(s.s * ease(age / 0.35));
       if (s.dying != null && t >= s.dying) { s.dead = true; puff(s.x, floorAt(s.x, s.z) + s.air + 0.3 * s.s, s.z, s.g.userData.body.material.color.getHex(), 9, 2.6); scene.remove(s.g); got();
-        if (s.K.split) for (let k = 0; k < s.K.split; k++) { const a = s.yaw + PI / 2 + k * PI, x = s.x + Math.sin(a) * 0.55, z = s.z + Math.cos(a) * 0.55; if (I.ratio(x, z) < I.walkR) { const c = addEnemy('slime', x, z, t); c.yaw = s.yaw; } } // 大スライムは小さなスライムに分かれる
+        if (s.K.split) for (let k = 0; k < s.K.split; k++) { const a = s.yaw + PI / 2 + k * PI, x = s.x + Math.sin(a) * 0.55, z = s.z + Math.cos(a) * 0.55; if (I.ratio(x, z) < I.walkR) { const c = addEnemy('slime', x, z, t); c.yaw = s.yaw; } } // キングスライムは小さなスライムに分かれる
         continue; }
       if (s.fly) { // 罠ではね飛ぶ／海に落ちる
         s.vy -= 16 * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
@@ -791,7 +810,7 @@ function startConquest(env, A) {
   // 村の画面でない時は、ボタンを隠す
   setInterval(() => { const on = performance.now() - lastFrame < 500; openBtn.hidden = !on || !!G; backBtn.hidden = !on || !visit || !!G; if (!on) { panel.hidden = true; } }, 300);
   const api = { isles, plots, get G() { return G; }, get visit() { return visit; }, begin, finish, leave, intro, openMap, goVisit, tap, panel, openBtn, backBtn, save: () => save, ownOf, say, LEVELS, HUNT, COINS, get weapon() { return weapon; }, W, drawMap, check: A.check, get view() { return view; }, get t() { return nowT; },
-    dev: { placeFence: (a) => placeFence(a ?? fenceDir()), placeTrap: (a) => placeTrap(a ?? fenceDir()), showArrows: (dirs) => G && showArrows(G.I, dirs), hudPaint, setDirs: (d) => { G.dirs = d; }, addEnemy: (k, x, z) => addEnemy(k, x, z, nowT) } }; // dev：確かめ・撮影用
+    dev: { placeFence: (a) => placeFence(a ?? fenceDir()), placeTrap: (a) => placeTrap(a ?? fenceDir()), showArrows: (dirs) => G && showArrows(G.I, dirs), hudPaint, setDirs: (d) => { G.dirs = d; }, addEnemy: (k, x, z) => addEnemy(k, x, z, nowT), makeEnemy } }; // dev：確かめ・撮影用
   window.CQ = api;
   return api;
 }
