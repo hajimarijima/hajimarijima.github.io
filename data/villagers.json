@@ -1438,5 +1438,23 @@
   "hidden": false,
   "display": "riyouta3079",
   "joinedAt": "19:03"
+ },
+ {
+  "key": "5c13f99ad6",
+  "igId": "3896e93d541e3bdc",
+  "name": "suratti.ch",
+  "userHash": "5116d172159fb82f",
+  "skin": 59,
+  "joined": "2026-12-08",
+  "joinedDay": 2,
+  "source": "comment",
+  "birthday": "05-15",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "suratti.ch",
+  "via": "dm",
+  "joinedAt": "07:27"
  }
 ]

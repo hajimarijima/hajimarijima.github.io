@@ -1831,5 +1831,15 @@
    "c7f835466f"
   ],
   "title": "homeowner"
+ },
+ {
+  "day": 2,
+  "date": "2026-12-08",
+  "time": "07:27",
+  "type": "join",
+  "text": "suratti.ch が村に住むことになった。",
+  "who": [
+   "5c13f99ad6"
+  ]
  }
 ]
