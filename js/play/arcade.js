@@ -709,12 +709,12 @@ function medalGame(A) {
   rb(G, -W, W, 1.93, 1.97, -0.95, -0.72, CHROME, 0.01);
   // ボールの箱（うしろの柱の上）と、場の上まで出る透明な管
   const BALLR = 0.045;
-  const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.6, -1.13), new THREE.Vector3(0.16, 2.6, -0.93), new THREE.Vector3(0.32, 2.5, -0.82), new THREE.Vector3(0.36, 2.3, -0.78)]); // ボールは台のいちばん奥から出る（まん中のタワーの穴のふたの上には落とさない）
+  const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.62, -1.13), new THREE.Vector3(0.16, 2.63, -0.96), new THREE.Vector3(0.3, 2.61, -0.85), new THREE.Vector3(0.36, 2.56, -0.8)]); // ボールは台のいちばん奥から出る（まん中のタワーの穴のふたの上には落とさない）。管は看板（y 2.0〜2.4）より上で終わり、字に重ねない（12/8）
   {
     rb(G, -0.2, 0.2, 2.45, 2.76, -1.45, -1.12, mat(0xffe07a, { r: 0.4 }), 0.04);
     label(G, 'ボール', 0.26, 0.08, 0, 2.712, -1.118, '#e0287f', 0.2);
     const pp = new THREE.Mesh(new THREE.TubeGeometry(PIPE, 40, BALLR + 0.012, 20, false), mat(0xe8f8ff, { r: 0.05, op: 0.22 })); pp.material = pp.material.clone(); pp.material.side = THREE.DoubleSide; pp.material.depthWrite = false; G.add(pp);
-    const mouth = sh(new THREE.Mesh(new THREE.TorusGeometry(BALLR + 0.014, 0.007, 8, 24), CHROME)); mouth.rotation.x = Math.PI / 2; mouth.position.set(0, 2.38, -0.4); G.add(mouth);
+    const mouth = sh(new THREE.Mesh(new THREE.TorusGeometry(BALLR + 0.014, 0.007, 8, 24), CHROME)); mouth.rotation.x = Math.PI / 2; mouth.position.copy(PIPE.getPoint(1)); mouth.castShadow = false; G.add(mouth); // 影も看板に落とさない // 銀の輪は管の出口（前は管から離れて看板の字の前に浮いていた）
   }
   // 2 段目の押し台（赤い箱・上は銀の板。前後に動き、左右にもゆれる。うしろは壁の下へ、左右は壁の横の口へもぐる）とうしろの壁
   const PW = W + 0.08, SWAY = 0.06, MH = { z: -0.36, r: 0.22 }; // MH：押し台のまん中の大きい穴（ふたつきの払い出し口）
