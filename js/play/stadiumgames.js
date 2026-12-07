@@ -162,53 +162,41 @@ export function startStadiumGames(o) {
     if (BBF.on) y += BBF.bump(x, z);
     return y;
   }
-  // 野球のダイヤモンド（芝の西寄り。ホームから東へ u・南へ v）：塁間 4.6、マウンドは まん中
-  const BH = 3.25, HX = CX - 8.5, HZ = CZ;
+  // 野球場（village.js の makeBallpark が芝の西寄りに作る。ホームから東へ u・南へ v。世界の単位）
+  const BD = d.bb, BH = BD.h, HX = CX + BD.hx, HZ = CZ;
+  const rFb = (th) => BD.RC - (BD.RC - BD.RP) * (th / (PI / 4)) ** 2;
   const BBF = {
-    on: false, group: null, y0: 0, DT: 0.035,
-    inDirt(u, v) { return (u <= BH ? Math.abs(u - BH) + Math.abs(v) <= BH + 1.5 : Math.hypot(u - BH, v) <= BH + 1.5); },
+    on: false, y0: 0, DT: BD.DT,
+    inDirt(u, v) {
+      if (Math.hypot(u, v) <= BD.RHC) return true;
+      if (u <= BH ? Math.abs(u - BH) + Math.abs(v) <= BD.R : Math.hypot(u - BH, v) <= BD.R) return true;
+      const th = Math.atan2(v, u), r = Math.hypot(u, v);
+      return Math.abs(th) <= PI / 4 && r >= rFb(th) - BD.WT && r <= rFb(th);
+    },
     bump(x, z) {
-      const u = x - HX, v = z - HZ; if (u < -2 || u > 9 || Math.abs(v) > 5) return 0;
-      let y = this.inDirt(u, v) ? this.DT + (Math.abs(u - BH) + Math.abs(v) <= BH - 0.55 ? 0.004 : 0) : 0;
-      const dm = Math.hypot(u - BH, v); if (dm < 0.95) y += 0.14 * clamp((0.95 - dm) / 0.45, 0, 1);
+      const u = x - HX, v = z - HZ; if (u < -3 || u > BD.RC + 1 || Math.abs(v) > 10) return 0;
+      const D = BD.dug, av = Math.abs(v);
+      if (u >= D.u0 && u <= D.u1 && av >= D.v0 && av <= D.v1) return this.DT + 0.003; // ダッグアウトの床
+      let y = this.inDirt(u, v) ? this.DT : 0;
+      const dm = Math.hypot(u - BH, v); if (dm < 0.95) y += BD.moundH * clamp((0.95 - dm) / 0.45, 0, 1);
       return y;
     },
   };
   const BW = (u, v) => ({ x: HX + u, z: HZ + v });
-  function buildDiamond() {
-    const grp = new THREE.Group(), y0 = floorAt(CX, CZ), top = y0 + BBF.DT; BBF.y0 = y0;
-    const dirtTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#b57d4c'; g.fillRect(0, 0, w, h); const r = mkRng(5); for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? '#a46d3f' : '#c48d5a'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 2, 2); } });
-    dirtTex.wrapS = dirtTex.wrapT = THREE.RepeatWrapping; dirtTex.repeat.set(3, 3);
-    const flat = (shape, y, material) => { const geo = new THREE.ShapeGeometry(shape, 24); geo.rotateX(-PI / 2); const m = new THREE.Mesh(geo, material); m.position.set(HX, y, HZ); m.receiveShadow = true; grp.add(m); return m; };
-    // シェイプは (u, -v) で書く（rotateX で z = v になる）
-    const R = BH + 1.5;
-    const dirt = new THREE.Shape(); dirt.moveTo(BH - R, 0); dirt.lineTo(BH, R); dirt.absarc(BH, 0, R, PI / 2, -PI / 2, true); dirt.lineTo(BH - R, 0);
-    // 土のふち：少しだけ厚みを付けて、芝との段を見せる
-    const dg = new THREE.ExtrudeGeometry(dirt, { depth: BBF.DT, bevelEnabled: false, curveSegments: 24 }); dg.rotateX(-PI / 2);
-    const dm = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({ map: dirtTex })); dm.position.set(HX, y0, HZ); dm.receiveShadow = true; grp.add(dm);
-    const r2 = BH - 0.55, grass = new THREE.Shape(); grass.moveTo(BH - r2, 0); grass.lineTo(BH, r2); grass.lineTo(BH + r2, 0); grass.lineTo(BH, -r2); grass.lineTo(BH - r2, 0);
-    flat(grass, top + 0.004, new THREE.MeshLambertMaterial({ color: 0x63ab4a }));
-    // マウンド（土を盛る）と プレート
-    const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.95, 0.14, 28), new THREE.MeshLambertMaterial({ map: dirtTex })); mound.position.set(HX + BH, top + 0.004 + 0.07, HZ); mound.receiveShadow = true; mound.castShadow = true; grp.add(mound);
-    const rub = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.42), mat(0xffffff)); rub.position.set(HX + BH - 0.25, top + 0.004 + 0.14 + 0.015, HZ); grp.add(rub);
-    // 塁（白い袋。少し厚い）とホームベース
-    for (const [u, v] of [[BH, BH], [2 * BH, 0], [BH, -BH]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.34), mat(0xf6f4ec)); b.position.set(HX + u, top + 0.035, HZ + v); b.rotation.y = PI / 4; b.castShadow = true; b.receiveShadow = true; grp.add(b); }
-    const hp = new THREE.Shape(); hp.moveTo(-0.2, 0); hp.lineTo(0, 0.2); hp.lineTo(0.2, 0.2); hp.lineTo(0.2, -0.2); hp.lineTo(0, -0.2); hp.lineTo(-0.2, 0);
-    const hg = new THREE.ExtrudeGeometry(hp, { depth: 0.02, bevelEnabled: false }); hg.rotateX(-PI / 2); const hm = new THREE.Mesh(hg, mat(0xf6f4ec)); hm.position.set(HX, top, HZ); grp.add(hm);
-    // ファウルライン（ホームから 1 塁・3 塁の先の芝まで）とバッターボックス
-    const line = (u0, v0, u1, v1, w) => { const L = Math.hypot(u1 - u0, v1 - v0), m = new THREE.Mesh(new THREE.BoxGeometry(w, top + 0.008 - y0, L), mat(0xffffff)); m.position.set(HX + (u0 + u1) / 2, (top + 0.008 + y0) / 2, HZ + (v0 + v1) / 2); m.rotation.y = Math.atan2(u1 - u0, v1 - v0); m.receiveShadow = true; grp.add(m); };
-    for (const s of [1, -1]) line(0.3, s * 0.3, 5.5, s * 5.5, 0.07);
-    for (const s of [1, -1]) { const v0 = s * 0.45, v1 = s * 1.15; line(-0.5, v0, 0.7, v0, 0.05); line(-0.5, v1, 0.7, v1, 0.05); line(-0.5, v0, -0.5, v1, 0.05); line(0.7, v0, 0.7, v1, 0.05); }
-    grp.traverse((o) => { if (o.isMesh) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -1; } });
-    return grp;
-  }
-  // サッカー・ラグビーのライン（ゴール）の組：野球の間は かくす
-  const lineGroups = () => { const Gf = stadium.group && stadium.group.children.find((c) => c.isGroup && Math.abs(c.scale.x - d.SF) < 1e-6); return Gf ? Gf.children.filter((c) => c.isGroup) : []; };
+  // 野球の間の当たり：バックネット・外野の柵・ポール・ダッグアウトの壁・得点板（village の当たりと同じ箱。人の体の分だけ少し広げる）
+  const bbSolids = stadium.bbSolids || [];
+  const bbBlocked = (x, z) => { for (const s of bbSolids) if (x > s.x0 - 0.3 && x < s.x1 + 0.3 && z > s.z0 - 0.3 && z < s.z1 + 0.3) return true; return false; };
   const inGoal = (x, z) => { const ax = Math.abs(x - CX), az = Math.abs(z - CZ); return ax > 10.69 && ax < 13.3 && az < 2.92; };
-  const okAt = (x, z) => (ovalD(x, z) < RTw - 0.45 ? !inGoal(x, z) : walkable(x, z));
+  const okAt = (x, z) => (ovalD(x, z) < RTw - 0.45 ? (BBF.on ? !bbBlocked(x, z) : !inGoal(x, z)) : walkable(x, z));
   const gateOut = W(0, -(d.RW1 + 2.4)), gateIn = W(0, -(d.RT - 1.0)), gateMid = W(0, -(d.RW0 + 0.3));
+  // 野球の選手は西のゲート（ホームのうしろ）から出入りする。バックネットの横（u=-2.5・v=±2.6）を回る
+  const gateOutW = W(-(d.LS + d.RW1 + 2.4), 0), gateMidW = W(-(d.LS + d.RW0 + 0.3), 0), gateInW = W(-(d.LS + d.RT - 1.0), 0);
+  const bnPt = (sd, k = 1) => BW(-2.5, sd * (2.4 + 0.4 * (k % 3))); // 人ごとに少しずらして、1 点に集まらない（バックネットの端より外）
+  const westIn = (sd, k = 1) => [gateOutW, gateMidW, gateInW, BW(-4.6 + 0.4 * (k % 3), sd * (2.4 + 0.4 * (k % 3))), bnPt(sd, k)];
+  const gOff = (p, k) => ({ x: p.x - 1.0, z: p.z + ((k % 3) - 1) * 0.9 }); // ゲートの外（広い所）は 3 列に分ける。ゲートの中は 1 列
+  const westOut = (sd, k = 1) => [bnPt(sd, k), BW(-4.6 + 0.4 * (k % 3), sd * (2.4 + 0.4 * (k % 3))), gateInW, gateMidW, gateOutW, gOff(gateOutW, k)];
   // テニスコート（北東・外。西の 1 面でダブルス）：T は コートの組のまん中（動画の単位）
-  const TX = 24, TZ = -49, TCX = -8.5;
+  const TX = d.TX, TZ = d.TZ, TCX = -8.5;
   const TW = (x, z) => W(TX + x, TZ + z);
   const court = TW(TCX, 0), CHL = 6.5 * K, CSW = 2.3 * K;
 
@@ -271,6 +259,7 @@ export function startStadiumGames(o) {
   const TURN = 10;
   function drive(a, dt) {
     a.moved = 0;
+    if (a.holdUntil && G && G.t < a.holdUntil) return; // 順番待ち（帰る時に出口へ一度に集まらない）
     if (!a.path.length) { if (a.face != null) { const df = angDiff(a.yaw, a.face); a.yaw += Math.sign(df) * Math.min(Math.abs(df), TURN * dt); } return; }
     const p = a.path[0], dx = p.x - a.x, dz = p.z - a.z, dd = Math.hypot(dx, dz);
     if (dd < (a.path.length > 1 ? 0.3 : 0.06)) { a.path.shift(); if (!a.path.length) { const fn = a.onArrive; a.onArrive = null; if (fn) fn(a); } return; }
@@ -295,12 +284,18 @@ export function startStadiumGames(o) {
     if (Math.abs(rest) < 0.45) {
       const step = Math.min(dd, a.spd * dt * Math.cos(rest));
       const nx = a.x + Math.sin(a.yaw) * step, nz = a.z + Math.cos(a.yaw) * step;
+      const sx = Math.sin(a.yaw) * step, sz = Math.cos(a.yaw) * step;
       if (!blockedAt(a, nx, nz)) { a.x = nx; a.z = nz; a.moved = step; a.blockT = 0; }
+      // 角や柱に引っかかった時は、壁にそって すべる（x だけ・z だけ進む）
+      else if (Math.abs(sx) > step * 0.3 && !blockedAt(a, a.x + sx, a.z)) { a.x += sx; a.moved = Math.abs(sx); }
+      else if (Math.abs(sz) > step * 0.3 && !blockedAt(a, a.x, a.z + sz)) { a.z += sz; a.moved = Math.abs(sz); }
       else {
         a.blockT += dt;
-        if (a.blockT > 1.3 && !a.ghost) { // 詰まったら少し右へ回って よける
-          const ang = a.yaw - 1.0, wx = a.x + Math.sin(ang) * 1.1, wz = a.z + Math.cos(ang) * 1.1;
-          if (okAt(wx, wz)) a.path.unshift({ x: wx, z: wz });
+        if (a.blockT > 1.3 && !a.ghost) { // 詰まったら少し右へ回って よける（だめなら左・それもだめなら一歩さがる）
+          const free = (x, z) => okAt(x, z) && okAt((a.x + x) / 2, (a.z + z) / 2) && !actors.some((b) => b !== a && b.on && !b.seat && Math.hypot(b.x - x, b.z - z) < a.r + b.r);
+          const side = (k) => { const ang = a.yaw + k, wx = a.x + Math.sin(ang) * 1.1, wz = a.z + Math.cos(ang) * 1.1; return free(wx, wz) ? { x: wx, z: wz } : null; };
+          const w = side(a.ph > 3 ? -1.0 : 1.0) || side(a.ph > 3 ? 1.0 : -1.0) || side(PI);
+          if (w && a.path.length < 14) a.path.unshift(w);
           a.blockT = 0;
         }
       }
@@ -418,10 +413,19 @@ export function startStadiumGames(o) {
     for (const a of all) {
       a.carry = false; a.pose = 'idle'; a.rail = false; a.look = null; if (a.racket) { a.racket.parent && a.racket.parent.remove(a.racket); a.racket = null; } if (a.baton) { a.baton.parent && a.baton.parent.remove(a.baton); a.baton = null; } if (a.bat) { a.bat.parent && a.bat.parent.remove(a.bat); a.bat = null; } a.rp = null; a.crouchAt = a.reachAt = 0;
       if (!a.on) { a.leaveAt = g.t + Math.random() * 6; a.waitGate = !!a.home; continue; }
+      if (a.seat && g.sport === 'baseball' && g.players.includes(a)) a.seat = null; // ベンチの選手は立って歩いて帰る
       if (a.seat) { a.leaveAt = g.t + 0.5 + Math.random() * 10; continue; }
       const inside = ovalD(a.x, a.z) < RTw + 0.5 && g.sport !== 'tennis';
       const home = a.home;
-      if (inside) goPath(a, [gateIn, gateMid, gateOut], 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
+      if (inside && g.sport === 'baseball') { // 西のゲートから（柵をこえない）。ダッグアウトの人は前へ出てから
+        const sd = a.z > HZ ? 1 : -1, pts = [], u = a.x - HX, k = g.players.indexOf(a);
+        if (Math.abs(a.z - HZ) > DG.v0 - 0.2 && u > DG.u0 - 0.3 && u < DG.u1) pts.push(benchFront(a.team, a.role), benchApp(a.team, a.role)); // ダッグアウトから
+        else pts.push(...corner(a, sd));
+        if (u < 0.2 && Math.hypot(u, a.z - HZ) < 2.3) pts.push(netGap(sd)); // 捕手
+        if (u > 2.5) pts.push(BW(4.2, sd * 2.6));
+        a.holdUntil = g.t + (Math.hypot(u, a.z - HZ) < 6 ? 0 : 3) + k * 0.6; // 1 人ずつ順に
+        goPath(a, [...pts, ...westOut(sd, k)], 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
+      } else if (inside) goPath(a, [gateIn, gateMid, gateOut], 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
       else if (g.sport === 'tennis' && a.exitPts) goPath(a, a.exitPts, 2.4, (b) => (home ? routeTo(b, home, [], 2.4, hide) : hide(b)));
       else if (home) routeTo(a, home, [], 2.4, hide); else hide(a);
     }
@@ -949,19 +953,39 @@ export function startStadiumGames(o) {
 
   // ===== 野球（8 人ずつ。表は赤が打つ。投げる → 打つ → 走る → 守る） =====
   // 守り：0 投手 1 捕手 2 一塁 3 二塁 4 遊撃 5 三塁 6 左翼 7 右翼。打つ側は 3 塁がわのファウルの芝に座って待つ
-  const BB_POS = [[BH, 0], [-0.95, 0], [BH + 1.9, BH + 0.2], [2 * BH + 0.6, 1.9], [2 * BH + 0.6, -1.9], [BH + 1.9, -BH - 0.2], [2 * BH + 3.8, -3.2], [2 * BH + 3.8, 3.2]];
+  const OFU = 2 * BH + 6.2, OFV = 5.2; // 外野の 2 人（左翼・右翼）
+  const BB_POS = [[BH, 0], [-0.95, 0], [BH + 2.3, BH + 0.3], [2 * BH + 0.8, 2.4], [2 * BH + 0.8, -2.4], [BH + 2.3, -BH - 0.3], [OFU, -OFV], [OFU, OFV]];
   const BASE = [[0, 0], [BH, BH], [2 * BH, 0], [BH, -BH]];
   const BOX = [0.25, -0.85], COVER1 = [BH + 0.85, BH - 0.85], CONTACT = [-0.1, 0.45, 1.35];
-  const bSide = (team) => (team === 0 ? -1 : 1); // 赤は 3 塁がわ・青は 1 塁がわのファウルの芝で待つ
-  const benchW = (team, i) => BW(-2.6 + i * 1.0, bSide(team) * 5.0);
-  const benchFront = (team, i) => BW(-2.6 + i * 1.0, bSide(team) * 3.7); // 座る所へは前から（となりの人の前を横切らない）
+  const bSide = (team) => (team === 0 ? -1 : 1); // 赤は 3 塁がわ・青は 1 塁がわのダッグアウト
+  // ダッグアウト：5 人はベンチに座る（1.0 おき・腕が となりにふれない）。6〜8 人目はダッグアウトの外野がわの横に、ファウルラインと並んで立つ（1 塁・3 塁の先。線から 1.7 はなす）。
+  //   入る時は前（フィールドがわ）から まっすぐ
+  const DG = BD.dug, NSEAT = 5, seatU = (i) => DG.u0 + 0.7 + i * 1.0, STAND = [[4.6, 7.0], [5.3, 7.7], [6.0, 8.4]];
+  const benchW = (team, i) => (i < NSEAT ? BW(seatU(i), bSide(team) * DG.seatV) : BW(STAND[i - NSEAT][0], bSide(team) * STAND[i - NSEAT][1]));
+  const benchFront = (team, i) => (i < NSEAT ? BW(seatU(i), bSide(team) * (DG.v0 - 0.1)) : BW(STAND[i - NSEAT][0] + 0.5, bSide(team) * (STAND[i - NSEAT][1] - 0.5)));
+  const benchSit = (a) => { // 着いたら座る（フィールドを向く）
+    const sd = bSide(a.team), p = benchW(a.team, a.role); a.face = sd < 0 ? 0 : PI;
+    if (a.role >= NSEAT) { a.pose = 'idle'; return; }
+    a.path = []; a.seat = { x: p.x, z: p.z, y: floorY(p.x, p.z) - BBF.DT - 0.003 + DG.seatY + 0.06, yaw: a.face }; a.x = p.x; a.z = p.z; a.yaw = a.face; a.pose = 'idle';
+  };
+  // 前の点からベンチ（立つ所）までは、まっすぐ ゆっくり（よけ道を作らない）
+  const toSeat = (b) => { const p = benchW(b.team, b.role); b.ghost = true; b.noAvoid = true; goPath(b, [p], 1.6, (c) => { c.ghost = false; c.noAvoid = false; benchSit(c); }); };
+  const unseat = (a) => { if (a.seat && a.team != null) { a.seat = null; } };
+  // ダッグアウトの外 → 中：前の点から座る所へ
+  const benchApp = (team, i) => (i < NSEAT ? BW(seatU(i), bSide(team) * (DG.v0 - 0.75)) : BW(STAND[i - NSEAT][0] + 1.0, bSide(team) * (STAND[i - NSEAT][1] - 1.0))); // ダッグアウトの前のフィールド（立つ人は線の外の すぐ横）（ここから まっすぐ入る）
+  // ダッグアウトより外野がわの奥（ファウルの芝）にいる人は、まずフィールドがわへ出てから
+  const corner = (a, sd) => { const u = a.x - HX, v = (a.z - HZ) * sd; return u > DG.u1 - 0.2 && v > DG.v0 - 0.6 ? [BW(Math.max(u, DG.u1 + 1.0), sd * (DG.v0 - 1.0))] : []; };
+  const benchPts = (a) => [...corner(a, bSide(a.team)), benchApp(a.team, a.role), benchFront(a.team, a.role)]; // このあと toSeat
+  // 捕手の位置（バックネットの内がわ）への出入りは、ネットの切れ目（1 塁・3 塁がわの前）を通る
+  const netGap = (sd) => BW(0.3, sd * 2.6);
+  // ホームの前を横切って反対がわへ（バックネットがあるので、うしろは回らない）
+  const crossHome = (sd) => [BW(1.5, -sd * 1.3), BW(1.5, sd * 1.3)];
   const homeYaw = (p) => Math.atan2(HX - p.x, HZ - p.z);
   const _v3 = new THREE.Vector3();
   const handW = (a) => { a.ch.updateMatrixWorld(true); const p = a.ch.userData.parts.hand.getWorldPosition(_v3); return { x: p.x, y: p.y, z: p.z }; };
   SPORT.baseball = {
     setup(g) {
-      BBF.group = buildDiamond(); scene.add(BBF.group); BBF.on = true;
-      g.lineVis = lineGroups(); for (const lg of g.lineVis) lg.visible = false;
+      stadium.setField('baseball'); BBF.on = true; BBF.y0 = floorAt(CX, CZ);
       g.players.forEach((a, i) => { a.team = i < 8 ? 0 : 1; a.role = i % 8; setArmor(a.ch, { body: (a.role === 1 ? 'iron#' : 'leather#') + TEAM[a.team].hex }); });
       const m = baseball(); m.visible = false; scene.add(m);
       g.ball = { mesh: m, owner: null, target: null, from: null, fl: null, roll: null };
@@ -969,7 +993,7 @@ export function startStadiumGames(o) {
     },
     spot(g, a) {
       const bat = g.bb.half % 2;
-      if (a.team === bat) { const p = benchW(a.team, a.role); return { x: p.x, z: p.z, yaw: a.team === 0 ? 0 : PI, sit: true }; }
+      if (a.team === bat) { const p = benchW(a.team, a.role); return { x: p.x, z: p.z, yaw: a.team === 0 ? 0 : PI, sit: true, front: benchFront(a.team, a.role) }; }
       const [u, v] = BB_POS[a.role], p = BW(u, v); return { x: p.x, z: p.z, yaw: homeYaw(p) };
     },
     tick(g, dt, t) { baseballTick(g, dt, t); },
@@ -979,6 +1003,9 @@ export function startStadiumGames(o) {
   };
   function baseballTick(g, dt, t) {
     const S = g.bb, B = g.ball, ps = g.players;
+    // 外野のうしろの得点板（点・回・アウト）。変わった時だけ書きかえる
+    const bk = S.score.join('-') + '|' + S.half + '|' + S.outs + '|' + S.st;
+    if (stadium.setScore && bk !== S.boardKey) { S.boardKey = bk; stadium.setScore({ score: S.score, inning: SPORT.baseball.inning(g), outs: Math.min(2, S.outs), msg: S.st === 'over' ? 'ゲームセット' : 'プレイボール' }); }
     if (S.st === 'over' || !ps.every((a) => a.arrived)) return;
     const bteam = S.half % 2, fld = 1 - bteam;
     const F = (role) => ps.find((a) => a.team === fld && a.role === role);
@@ -1026,8 +1053,9 @@ export function startStadiumGames(o) {
     const runRail = (a, pts, spd, cb) => { a.path = []; a.pose = 'idle'; a.rail = true; a.running = spd > 3; a.rspd = spd; a.rp = pts.map((q) => ({ x: q.x, z: q.z })); a.rcb = cb || null; };
     const toBench = (a) => {
       a.onBase = 0; a.rail = false; const sd = bSide(a.team), v = a.z - HZ, pts = [];
-      if (v * sd < 0.3) pts.push(BW(-1.3, -sd * 1.9), BW(-2.15, 0), BW(-1.3, sd * 1.9));
-      pts.push(benchFront(a.team, a.role), benchW(a.team, a.role)); goPath(a, pts, 2.4, (b) => { b.face = sd < 0 ? 0 : PI; b.pose = 'groundsit'; });
+      if (a.x - HX < 0.2 && Math.hypot(a.x - HX, v) < 2.3) pts.push(netGap(sd));
+      else if (v * sd < 0.3 && a.x - HX < 2.5) pts.push(...crossHome(sd));
+      pts.push(...benchPts(a)); goPath(a, pts, 2.4, toSeat);
     };
     const bagW = (k) => BW(BASE[k % 4][0], BASE[k % 4][1]);
     // 塁を進む：from → to（4 ならホーム。点が入る）
@@ -1045,11 +1073,17 @@ export function startStadiumGames(o) {
       if (!B.owner && !B.fl && !B.roll && P && Math.hypot(P.x - posOf(0).x, P.z - posOf(0).z) < 0.4) hold(P);
       if (B.owner !== P) return;
       const team = ps.filter((a) => a.team === bteam);
+      if (!S.cw) S.cw = t;
+      // 1 塁へ走る線・ホームのまわりを歩いている人がいなくなってから
+      const onLane = (b) => { const u = b.x - HX, v = b.z - HZ, k = clamp((u + v) / 2, 0, BH + 0.8); return Math.hypot(u - k, v - k) < 1.3 || Math.hypot(u, v) < 2.6; };
+      if (t - S.cw < 10 && team.some((b) => !b.onBase && (b.rp || b.path.length) && onLane(b))) return;
+      S.cw = 0; // ホームの近くを歩いている人がいなくなってから
       let bt = null; for (let k = 0; k < 8 && !bt; k++) { const a = team.find((b) => b.role === (S.order[bteam] + k) % 8); if (a && !a.onBase && !a.path.length && !a.rp) { bt = a; S.order[bteam] = (a.role + 1) % 8; } }
       if (!bt) return;
       if (S.drop) { scene.remove(S.drop); S.drop = null; }
       bt.pose = 'idle'; bt.bat = bat(); bt.ch.userData.parts.hand.add(bt.bat);
-      const bx = BW(BOX[0], BOX[1]); goPath(bt, bteam === 0 ? [BW(BOX[0], -2.4), bx] : [BW(-1.3, 1.9), BW(-2.15, 0), BW(-1.3, -1.9), BW(BOX[0], -2.0), bx], 2.4, (b) => { b.face = 0; b.inBox = true; });
+      const bx = BW(BOX[0], BOX[1]), fr = (bt.seat || Math.abs(bt.z - HZ) > DG.v0 - 0.2) ? [benchFront(bt.team, bt.role), ...(bt.role >= NSEAT ? [benchApp(bt.team, bt.role), BW(3.3, bSide(bt.team) * 2.9)] : [])] : []; unseat(bt);
+      goPath(bt, bteam === 0 ? [...fr, BW(BOX[0], -2.4), bx] : [...fr, ...crossHome(-1), BW(BOX[0], -2.0), bx], 2.4, (b) => { b.face = 0; b.inBox = true; });
       S.batter = bt; S.st = 'walk'; S.until = t + 25;
       backToSpots();
     }
@@ -1100,7 +1134,6 @@ export function startStadiumGames(o) {
         if (a.bat) { a.bat.parent && a.bat.parent.remove(a.bat); a.bat = null; }
         const sp = SPORT.baseball.spot(g, a);
         a.goAt = a.team === S.half % 2 ? t : t + 2.5; a.goSp = sp;
-        if (false) goPath(a, [sp], 2.8, (b) => { b.face = sp.yaw; b.arr2 = true; if (sp.sit) b.pose = 'groundsit'; else if (b.role === 1) b.pose = 'crouch'; else b.pose = 'ready'; });
       }
       g.flash = { text: `${SPORT.baseball.inning(g)}　攻守交代`, until: g.t + 4 };
       S.st = 'changing'; S.until = t + 40;
@@ -1108,9 +1141,22 @@ export function startStadiumGames(o) {
     if (S.st === 'changing') {
       for (const a of ps) if (a.goAt && t > a.goAt) {
         const sp = a.goSp; a.goAt = 0;
-        const pts = sp.sit ? [] : []; if (sp.sit && (a.z - HZ) * bSide(a.team) < 0.3) pts.push(BW(-1.3, -bSide(a.team) * 1.9), BW(-2.15, 0), BW(-1.3, bSide(a.team) * 1.9));
-        if (sp.sit) pts.push(benchFront(a.team, a.role));
-        goPath(a, [...pts, sp], 2.8, (b) => { b.face = sp.yaw; b.arr2 = true; if (sp.sit) b.pose = 'groundsit'; else if (b.role === 1) b.pose = 'crouch'; else b.pose = 'ready'; });
+        const pts = [];
+        const u0 = a.x - HX, v0 = a.z - HZ, sd0 = v0 > 0 ? 1 : -1;
+        if (a.seat || (Math.abs(v0) > DG.v0 - 0.2 && u0 > DG.u0 - 0.3 && u0 < DG.u1)) { // ダッグアウトから出る時は前へ。守る所へは ダッグアウトの角の外を回る
+          pts.push(benchFront(a.team, a.role), benchApp(a.team, a.role));
+          if (!sp.sit && a.role !== 1) pts.push(BW(4.2, bSide(a.team) * 2.6));
+        } else if (u0 < -0.5 && !sp.sit) { // ダッグアウトの横に立っていた人：バックネットの外を回って フィールドへ
+          pts.push(BW(-2.6, sd0 * 2.9), netGap(sd0));
+          if (a.role !== 1) pts.push(BW(4.2, sd0 * 2.6));
+        } else if (!sp.sit) pts.push(...corner(a, sd0));
+        unseat(a);
+        if (u0 < 0.2 && Math.hypot(u0, v0) < 2.3) pts.push(netGap(sp.sit ? bSide(a.team) : sd0)); // 捕手の所から出る
+        else if (sp.sit && v0 * bSide(a.team) < 0.3 && u0 < 2.5 && u0 > -0.5) pts.push(...crossHome(bSide(a.team)));
+        if (sp.sit) pts.push(...corner(a, bSide(a.team)), benchApp(a.team, a.role), sp.front);
+        else if (a.role === 1) pts.push(netGap(sd0)); // 捕手の所へ入る
+        if (sp.sit) goPath(a, pts, 2.8, (b) => { b.arr2 = true; toSeat(b); });
+        else goPath(a, [...pts, sp], 2.8, (b) => { b.face = sp.yaw; b.arr2 = true; b.pose = b.role === 1 ? 'crouch' : 'ready'; });
       }
       if (ps.every((a) => a.arr2) || t > S.until) S.st = 'call';
     }
@@ -1157,8 +1203,9 @@ export function startStadiumGames(o) {
         return;
       }
       if (kind === 'si') {
-        const side = laneClear(cp.x, cp.z, BW(8.6, 4.2).x, BW(8.6, 4.2).z, [], 0.55) ? 1 : -1;
-        const L = BW(8.6, side * 4.2), of = F(side > 0 ? 7 : 6), hy = homeYaw(L), stand = { x: L.x - Math.sin(hy) * 0.6, z: L.z - Math.cos(hy) * 0.6 };
+        const SU = 2 * BH + 3.4, SV = 5.4;
+        const side = laneClear(cp.x, cp.z, BW(SU, SV).x, BW(SU, SV).z, [], 0.55) ? 1 : -1;
+        const L = BW(SU, side * SV), of = F(side > 0 ? 7 : 6), hy = homeYaw(L), stand = { x: L.x - Math.sin(hy) * 0.6, z: L.z - Math.cos(hy) * 0.6 };
         const dur = Math.hypot(L.x - cp.x, L.z - cp.z) / 8;
         goPath(of, [stand], 4.4, (b) => { b.face = homeYaw(b); });
         of.crouchAt = t + dur - 0.3;
@@ -1172,8 +1219,8 @@ export function startStadiumGames(o) {
         return;
       }
       if (kind === 'hr') {
-        const E = BW(30, (g.rnd() - 0.5) * 8);
-        B.fl = { t0: t, p0: null, to: () => ({ x: E.x, y: y0 + 3.2, z: E.z }), dur: 2.8, arc: 8, rcv: null, from: null, cb: () => { B.mesh.visible = false; } };
+        const E = BW(BD.RC + 14, (g.rnd() - 0.5) * 7); // 外野の柵と得点板をこえて、東の観客席へ
+        B.fl = { t0: t, p0: null, to: () => ({ x: E.x, y: y0 + 3.2, z: E.z }), dur: 3.0, arc: 9.5, rcv: null, from: null, cb: () => { B.mesh.visible = false; } };
         g.flash = { text: `ホームラン！　${bt.name}`, until: g.t + 5 }; cheerFans(g, t); cheerTeam(g, bteam, t);
         for (const k of [3, 2, 1]) { const r = S.bases[k]; if (r) advance(r, 4, 3.4); }
         bt.onBase = 0; advance(bt, 4, 3.4);
@@ -1199,10 +1246,12 @@ export function startStadiumGames(o) {
     for (const a of g.players) {
       const sp = SPORT[g.sport].spot(g, a);
       const yaw0 = g.sport === 'tennis' ? yawFace(a.team) : g.sport === 'relay' || g.sport === 'sprint' || g.sport === 'baseball' ? (sp.yaw ?? 0) : (a.team === 0 ? PI / 2 : -PI / 2);
-      const done = (b) => { b.arrived = true; b.face = g.sport === 'sprint' ? (b.group ? PI : 0) : yaw0; if (g.sport === 'sprint') b.pose = 'groundsit'; if (g.sport === 'relay') { b.ready = true; } if (g.sport === 'baseball') b.pose = sp.sit ? 'groundsit' : b.role === 1 ? 'crouch' : 'ready'; };
+      const done = (b) => { b.arrived = true; b.face = g.sport === 'sprint' ? (b.group ? PI : 0) : yaw0; if (g.sport === 'sprint') b.pose = 'groundsit'; if (g.sport === 'relay') { b.ready = true; } if (g.sport === 'baseball') { if (sp.sit) benchSit(b); else b.pose = b.role === 1 ? 'crouch' : 'ready'; } };
       if (instant || !a.home) { show(a, sp.x, sp.z, yaw0); done(a); if (!instant && !a.home) { /* おきゃく：はじめから中にいる */ } continue; }
       show(a, a.home.x, a.home.z);
       if (g.sport === 'tennis') routeTo(a, a.entPts[0], [...a.entPts.slice(1), sp], 2.4, done);
+      else if (g.sport === 'baseball') { const sd = sp.sit ? bSide(a.team) : (sp.z > HZ ? 1 : -1); if (sp.sit) routeTo(a, gateOutW, [...westIn(sd, a.role).slice(1), benchApp(a.team, a.role), sp.front], 2.4, (b) => { b.arrived = true; toSeat(b); });
+        else routeTo(a, gateOutW, [...westIn(sd, a.role).slice(1), ...(a.role === 1 ? [netGap(sd)] : [netGap(sd), BW(4.2, sd * 2.6)]), sp], 2.4, done); } // 守る人はバックネットの前の外を回る
       else routeTo(a, gateOut, [gateMid, gateIn, sp], 2.4, done);
     }
   }
@@ -1284,21 +1333,22 @@ export function startStadiumGames(o) {
     }
     if (g.sport === 'tennis') { for (const p of g.players) { p.path = []; if (p.team === (g.games.filter((x) => x === 0).length > g.games.filter((x) => x === 1).length ? 0 : 1)) p.cheerT = t; } g.ball.mesh.visible = false; g.rally.st = 'over'; }
     if (g.sport === 'relay') for (const p of g.players) if (p.team === g.winner) p.cheerT = t + 2;
-    if (g.sport === 'baseball') { const [a, b] = g.bb.score, w = a === b ? -1 : a > b ? 0 : 1; g.bb.st = 'over'; g.bb.tq = null; if (g.ball.fl || g.ball.roll) { g.ball.fl = g.ball.roll = null; g.ball.mesh.visible = false; } for (const p of g.players) { p.rp = null; p.rail = false; p.running = false; p.path = []; p.railWait = 0; if (p.team === w) p.cheerT = t + Math.random() * 0.6; } }
+    if (g.sport === 'baseball') { const [a, b] = g.bb.score, w = a === b ? -1 : a > b ? 0 : 1; g.bb.st = 'over';
+      if (stadium.setScore) stadium.setScore({ score: g.bb.score, inning: SPORT.baseball.inning(g), outs: 0, msg: 'ゲームセット' }); g.bb.tq = null; if (g.ball.fl || g.ball.roll) { g.ball.fl = g.ball.roll = null; g.ball.mesh.visible = false; } for (const p of g.players) { p.rp = null; p.rail = false; p.running = false; p.path = []; p.railWait = 0; p.ghost = false; p.noAvoid = false; if (p.team === w) p.cheerT = t + Math.random() * 0.6; } }
     if (g.sport === 'sprint') g.winner.cheerT = t + 2;
     cheerFans(g, t);
   }
   function cleanup(g) {
     for (const a of [...g.players, ...g.fans, ...g.visitors]) { scene.remove(a.ch); const i = actors.indexOf(a); if (i >= 0) actors.splice(i, 1); }
     if (g.ball && g.ball.mesh) g.ball.mesh.parent && g.ball.mesh.parent.remove(g.ball.mesh);
-    if (g.sport === 'baseball') { if (BBF.group) scene.remove(BBF.group); BBF.group = null; BBF.on = false; if (g.bb.drop) scene.remove(g.bb.drop); stadium.setField(stadium.field); }
+    if (g.sport === 'baseball') { BBF.on = false; if (g.bb.drop) scene.remove(g.bb.drop); stadium.setField('soccer'); if (stadium.setScore) stadium.setScore(null); }
     bar.set('');
   }
 
   const api = {
     get game() { return G; }, actors, seats, matchAt, nextMatch, SPORT_NAME, bar,
     get text() { return bar.text; },
-    court, center: { x: CX, z: CZ },
+    court, center: { x: CX, z: CZ }, okAt,
     // 確かめ用：重なり・めり込みを数える
     check() {
       const on = actors.filter((a) => a.on && !a.seat), bad = [];
