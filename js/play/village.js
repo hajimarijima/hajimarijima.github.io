@@ -1500,10 +1500,11 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
     while (left > 0 || apts.length < (APT.min || 0)) { // min：人が少なくても A を何棟か建てておく（空き部屋は空室のまま）
       const type = apts.length < 2 ? 'A' : 'C', fp = APT[type], cap = type === 'A' ? 12 : 24;
       let best = null, bd = Infinity;
+      const ref = apts.length >= 2 ? { x: apts.reduce((a, q) => a + q.x, 0) / apts.length, z: apts.reduce((a, q) => a + q.z, 0) / apts.length } : { x: CX, z: CZ }; // A 2 棟は通りの両側に向かい合わせ、C はそのとなりから順に（建てたマンションのいちばん近く）
       for (let ai = 0; ai < 4; ai++) for (const side of [1, -1]) for (let k = 0; k < 40; k++) {
         if (occ.has(key('m', ai, side, k)) || occ.has(key('m', ai, side, k + 1)) || isShop(ai, side, k) || isShop(ai, side, k + 1) || k < nBase(ai, side)) continue;
         if (k > 0 && !has(ai, side, k - 1)) continue; // 通りの家のつづき
-        const p = aptAt(ai, side, k, fp), dd = Math.hypot(p.x - CX, p.z - CZ);
+        const p = aptAt(ai, side, k, fp), dd = Math.hypot(p.x - ref.x, p.z - ref.z);
         if (dd >= bd || p.d + PITCH > MAX_D) continue;
         const [ax, az] = ARMS[ai], e = p.d + PITCH + 3;
         const rr = ax ? { x0: Math.min(CX + ax * PH, CX + ax * e), x1: Math.max(CX + ax * PH, CX + ax * e), z0: CZ - RW, z1: CZ + RW } : { x0: CX - RW, x1: CX + RW, z0: Math.min(CZ + az * PH, CZ + az * e), z1: Math.max(CZ + az * PH, CZ + az * e) };
