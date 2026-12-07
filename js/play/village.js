@@ -719,53 +719,9 @@ function makeHospital(C) {
     const fl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat(0xe8506a)); fl.position.set(0.25, 1.32, 0.18); P.add(fl);
     C.solidOf(P, 'planter');
   }
-  // 白線：救急車の止めるわく・正面の横断歩道・駐車場のわく
+  // 白線：正面の横断歩道（車はまだ島に無いので、救急車・駐車場の車・駐車わく・駐車場の札は出さない）
   const Y0 = 0.08, Y1 = 0.095;
-  lineBox(G, EX - 1.95, EX + 1.95, WZ1 + 0.3, WZ1 + 0.42, Y0, Y1); lineBox(G, EX - 1.95, EX + 1.95, WZ1 + 7.6, WZ1 + 7.72, Y0, Y1);
-  for (const s of [-1, 1]) lineBox(G, EX + s * 1.95 - 0.06, EX + s * 1.95 + 0.06, WZ1 + 0.3, WZ1 + 7.72, Y0, Y1);
   for (let k = 0; k < 4; k++) lineBox(G, 4.6 + k * 0.62, 4.9 + k * 0.62, F + 2.4, F + 4.4, Y0, Y1);
-  const PZ0 = 26.2, PZ1 = 32.0, PX0 = -9, PW = 2.75, NPK = 8;
-  for (let k = 0; k <= NPK; k++) lineBox(G, PX0 + k * PW - 0.06, PX0 + k * PW + 0.06, PZ0, PZ1, Y0, Y1);
-  lineBox(G, PX0 - 0.06, PX0 + NPK * PW + 0.06, PZ1 - 0.12, PZ1, Y0, Y1);
-  // 救急車（救急入口の前に、うしろを扉に向けて止める・南向き）
-  const amb = (x, z, yaw) => {
-    const A = new THREE.Group(); A.position.set(x, 0.08, z); A.rotation.y = yaw; G.add(A);
-    const AW = 1.35, RW2 = 0x2b2f35;
-    for (const wx of [-2.1, 2.1]) for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.42, 16), mat(0x222428)); wh.rotation.x = PI / 2; wh.position.set(wx, 0.55, s * (AW - 0.16)); wh.castShadow = true; A.add(wh); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.44, 12), mat(0xc8ccd0)); hub.rotation.x = PI / 2; hub.position.copy(wh.position); A.add(hub); }
-    vbox(A, -3.35, 3.35, 0.42, 0.78, -AW + 0.05, AW - 0.05, RW2);
-    vbox(A, -3.3, 1.0, 0.75, 3.1, -AW - 0.05, AW + 0.05, 0xf8f8f6);
-    vbox(A, 1.0, 3.3, 0.75, 1.75, -AW, AW, 0xf8f8f6);
-    vbox(A, 1.0, 2.45, 1.75, 2.7, -AW, AW, 0xf8f8f6);
-    vbox(A, 2.45, 2.52, 1.8, 2.6, -AW + 0.15, AW - 0.15, 0x2e4a60);
-    for (const s of [-1, 1]) { vbox(A, 1.2, 2.3, 1.9, 2.55, s * (AW - 0.02), s * (AW + 0.03), 0x2e4a60); vbox(A, -2.0, -0.2, 2.25, 2.75, s * (AW + 0.05) - 0.02, s * (AW + 0.05) + 0.02, 0x6f8ea4); }
-    for (const s of [-1, 1]) vbox(A, -3.33, 3.33, 1.35, 1.62, s * (AW + 0.07) - 0.03, s * (AW + 0.07) + 0.03, RED);
-    vbox(A, 3.3, 3.36, 1.35, 1.62, -AW, AW, RED); vbox(A, -3.36, -3.3, 1.35, 1.62, -AW, AW, RED);
-    for (const s of [-1, 1]) { const z = s * (AW + 0.1); vbox(A, -1.55, -0.85, 1.85, 2.15, z - 0.02, z + 0.02, RED); vbox(A, -1.35, -1.05, 1.65, 2.35, z - 0.02, z + 0.02, RED); }
-    vbox(A, 1.15, 2.25, 2.7, 2.95, -0.85, 0.85, RED).material = new THREE.MeshLambertMaterial({ color: 0xe23a3a, emissive: 0xc01818, emissiveIntensity: 0.5 });
-    for (const s of [-1, 1]) vbox(A, -3.2, -2.9, 3.1, 3.3, s * 0.95 - 0.15, s * 0.95 + 0.15, RED);
-    for (const s of [-1, 1]) vbox(A, 3.3, 3.38, 1.05, 1.3, s * 0.95 - 0.22, s * 0.95 + 0.22, 0xfff3b0);
-    vbox(A, 3.3, 3.37, 0.85, 1.0, -0.6, 0.6, 0x55595f);
-    vbox(A, -3.34, -3.3, 0.85, 3.0, -0.03, 0.03, 0x9aa0a6); for (const s of [-1, 1]) vbox(A, -3.36, -3.3, 2.1, 2.7, s * 0.6 - 0.35, s * 0.6 + 0.35, 0x2e4a60);
-    for (const s of [-1, 1]) vbox(A, 2.0, 2.3, 2.05, 2.25, s * (AW + 0.04), s * (AW + 0.2), 0x55595f);
-    C.solidOf(A, 'car');
-  };
-  amb(EX, WZ1 + 0.45 + 3.4, -PI / 2);
-  // 駐車場の車（前を建物に向けて止める）
-  const car = (x, z, yaw, col) => {
-    const K2 = new THREE.Group(); K2.position.set(x, 0.08, z); K2.rotation.y = yaw; K2.scale.setScalar(1.25); G.add(K2);
-    for (const wx of [-1.35, 1.35]) for (const s of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 16), mat(0x222428)); wh.rotation.x = PI / 2; wh.position.set(wx, 0.42, s * 0.8); wh.castShadow = true; K2.add(wh); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 10), mat(0xc8ccd0)); hub.rotation.x = PI / 2; hub.position.copy(wh.position); K2.add(hub); }
-    vbox(K2, -2.1, 2.1, 0.36, 1.05, -0.9, 0.9, col);
-    vbox(K2, -1.25, 0.85, 1.05, 1.72, -0.8, 0.8, col);
-    vbox(K2, 0.85, 0.88, 1.12, 1.62, -0.7, 0.7, 0x2e4a60); vbox(K2, -1.28, -1.25, 1.12, 1.62, -0.7, 0.7, 0x2e4a60);
-    for (const s of [-1, 1]) { vbox(K2, -1.1, 0.7, 1.12, 1.62, s * 0.8 - 0.015, s * 0.8 + 0.015, 0x2e4a60); vbox(K2, -0.28, -0.16, 1.1, 1.66, s * 0.8 - 0.03, s * 0.8 + 0.03, col); }
-    for (const s of [-1, 1]) { vbox(K2, 2.1, 2.13, 0.72, 0.9, s * 0.62 - 0.17, s * 0.62 + 0.17, 0xfff3b0); vbox(K2, -2.13, -2.1, 0.72, 0.9, s * 0.62 - 0.17, s * 0.62 + 0.17, 0xd02a2a); }
-    vbox(K2, 2.1, 2.22, 0.36, 0.55, -0.88, 0.88, 0x3a3e44); vbox(K2, -2.22, -2.1, 0.36, 0.55, -0.88, 0.88, 0x3a3e44);
-    C.solidOf(K2, 'car');
-  };
-  const CARS = [0xd8dce0, 0x2f5fb0, 0xc8402e, 0x2a2d33, 0xe8e0c8];
-  [0, 1, 3, 5, 6].forEach((k, i) => car(PX0 + (k + 0.5) * PW, (PZ0 + PZ1) / 2 + 0.15, PI / 2, CARS[i]));
-  const ps = makeSign('駐車場', { w: 3.8, h: 1.1, postH: 1.2, bg: '#1d4f9a', fg: '#ffffff', edge: '#ffffff' });
-  ps.position.set(13.2, 0.08, 23.6); ps.rotation.y = PI / 2; G.add(ps); C.solidOf(ps, 'sign');
   mergeStatic(G);
   return { group: G };
 }
@@ -1521,7 +1477,7 @@ export function buildVillage({ config, villagers }) {
   const L = layoutA(HUT_FP, BAK_FP, LSH_FP);
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
   const STAD = { x: 65, z: 60 }, HOS = { x: -29, z: 29 };
-  L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 34, kind: 'asphalt' }); // 病院の前の車寄せ・救急車の前・駐車場
+  L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
   L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
   // 東の通りの先から、競技場の北のゲート（正面）へ土の道。37.4 は競技場の中心から外壁の外の床の先まで（makeStadium の RW1 + 1.4）
   const eastEnd = Math.max(...L.paths.filter((p) => p.kind === 'dirt' && p.z0 === -L.RW && p.x0 > 0).map((p) => p.x1));
@@ -1529,12 +1485,12 @@ export function buildVillage({ config, villagers }) {
   L.paths.push({ x0: STAD.x - 3, x1: STAD.x + 3, z0: L.RW, z1: STAD.z - 37.4, kind: 'dirt' });
   // 薬局・ゲームセンター・動物園・釣り場：EXTRAS（config.village.extras か URL の ?extras=1）の時だけ。rot は正面の向き（0 が南 +z）
   const EXTRAS = !!(cfg.village && cfg.village.extras) || (typeof location !== 'undefined' && /[?&]extras=1\b/.test(location.search || ''));
-  //   薬局：病院の駐車場の南（正面は北）。ゲームセンター：病院の駐車場の西の空き地（正面は東・駐車場を向く。競技場から遠く離す）。
+  //   薬局：病院の前の南（正面は北）。ゲームセンター：動物園へ行く道の北の空き地（動物園の柵と果樹園の柵の間の奥。正面は南・道を向き、入口から道へ土の小道）。
   //   動物園：西の通りの先（ゲートは東・通りの続き）。釣り場：東の通り（競技場への道）をさらに東へのばした先の岸
-  const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: -76, z: 60, rot: Math.PI / 2 }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
+  const PHA = { x: -30, z: 74, rot: Math.PI }, ARC = { x: -71, z: -32.6, rot: 0 }, ZOO = { x: -96, z: 0, rot: Math.PI / 2 }, FISH = { x: 128, z: 0, ux: 1, uz: 0 };
   if (EXTRAS) {
-    L.paths.push({ x0: PHA.x - 3, x1: PHA.x + 3, z0: 62.5, z1: PHA.z - 5.5, kind: 'asphalt' });            // 駐車場から薬局の入口へ
-    L.paths.push({ x0: ARC.x + 5.4, x1: HOS.x - 26, z0: ARC.z - 3, z1: ARC.z + 3, kind: 'asphalt' });     // 駐車場の西の端からゲームセンターの入口へ
+    L.paths.push({ x0: PHA.x - 3, x1: PHA.x + 3, z0: HOS.z + 23.5, z1: PHA.z - 5.5, kind: 'asphalt' });    // 病院の前から薬局の入口へ
+    L.paths.push({ x0: ARC.x - 1, x1: ARC.x + 3, z0: ARC.z + 5.5, z1: -L.RW + 0.5, kind: 'dirt' });          // ゲームセンターの入口から動物園へ行く道へ（西の動物園の券売所をよける）
     { const zr = rectW({ x: ZOO.x, z: ZOO.z, rot: ZOO.rot }, -23.6, 23.6, 16.6, 19.2); L.paths.push({ ...zr, kind: 'dirt' }); } // 動物園のゲートの内の広場（ベンチ・水飲み場など）
     const westEnd = Math.min(...L.paths.filter((p) => p.kind === 'dirt' && p.z0 === -L.RW && p.x1 < 0).map((p) => p.x0));
     L.paths.push({ x0: ZOO.x + 19, x1: westEnd + 2, z0: -L.RW, z1: L.RW, kind: 'dirt' });                  // 西の通りの先から動物園のゲートへ（ゲートの中まで）
@@ -1734,6 +1690,7 @@ export function buildVillage({ config, villagers }) {
       wild = buildWild({ ...FC, H: VH, Lsea: 17, DY: 0.75, zoo: ctx(ZOO), extraWalk, pads, bridge: BRIDGE });
     }
     noTree.push(rectW(FC, -11, 11, -s - 4, 2)); // 桟橋の陸の上とベンチのまわりは木を置かない
+    noTree.push(rectW(ARC, -11, 11, -8, 10)); // ゲームセンターのまわり・入口の前は木・岩を置かない
   }
   const arch = EXTRAS ? buildArch({ scene, K, RI, pads }) : null; // 占領戦（js/play/conquest.js）：北西の海の島々（村の升には入れない。島の上の歩きは conquest の tap）
   if (anims.length) { const t0 = performance.now(); scene.onBeforeRender = () => { const t = (performance.now() - t0) / 1000; for (const f of anims) f(t); }; }
@@ -1742,7 +1699,7 @@ export function buildVillage({ config, villagers }) {
   {
     const rng = makeRng('village-rocks');
     const freeAt = (x, z, r) => shoreDist(ISLE, x, z) > SANDW + r && !solids.some((s) => x > s.x0 - r - 1.2 && x < s.x1 + r + 1.2 && z > s.z0 - r - 1.2 && z < s.z1 + r + 1.2) && onPath(x / K, z / K) === 0 && !(z < L.zN * K + 4 && Math.abs(x) < 26)
-      && !(Math.abs(x - (HOS.x - 6) * K) < 16 && z > (HOS.z + 30) * K && z < (HOS.z + 48) * K) // 病院の駐車場の前は木を置かない（正面が見えるように）
+      && !(Math.abs(x - (HOS.x - 6) * K) < 16 && z > (HOS.z + 24) * K && z < (HOS.z + 48) * K) // 病院の前（薬局への道のまわり）は木を置かない（正面が見えるように）
       && !noTree.some((q) => x > q.x0 * K - r && x < q.x1 * K + r && z > q.z0 * K - r && z < q.z1 * K + r);
     let nr = 0, nt = 0;
     for (let i = 0; i < 400 && (nr < 16 || nt < 22); i++) {
