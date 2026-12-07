@@ -599,12 +599,6 @@
     }
    ]
   },
-  "arc-crane-move.ogg": {
-   "from": [
-    "soft-servo-work-arm-connects"
-   ],
-   "recordings": []
-  },
   "arc-claw.ogg": {
    "from": [
     "door-chain-latch-slide",

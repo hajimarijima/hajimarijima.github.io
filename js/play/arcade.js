@@ -149,7 +149,7 @@ const HOLE = { x0: -1.0, x1: -0.42, z0: 0.22, z1: 0.8 }; // 景品の落とし�
 const HOME = { x: -0.71, z: 0.51 };
 const HY_TOP = 2.3, CLAMP = { x: 0.74, z: 0.54 };
 const TH_OPEN = 1.0, TH_SHUT = 0.2, L1 = 0.22, L2 = 0.16;
-const CRANE_SFX = ['arc-insert', 'arc-crane-move', 'arc-claw', 'arc-small', 'arc-miss'], MOLE_SFX = ['arc-insert', 'arc-mole-up', 'arc-piko', 'arc-small', 'arc-stop'];
+const CRANE_SFX = ['arc-claw', 'arc-small'], MOLE_SFX = ['arc-insert', 'arc-mole-up', 'arc-piko', 'arc-small', 'arc-stop'];
 function craneGame(A) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfff1d6);
   room(scene); lights(scene, 7);
@@ -218,19 +218,101 @@ function craneGame(A) {
     for (const [p, y] of [[piv, 0], [piv, -L1 / 2], [knee, 0], [knee, -L2 / 2], [knee, -L2]]) { const o = new THREE.Object3D(); o.position.y = y; p.add(o); samples.push(o); }
   }
   for (const [x, z] of [[0, 0], [0.07, 0], [-0.07, 0], [0, 0.07], [0, -0.07]]) { const o = new THREE.Object3D(); o.position.set(x, 0, z); claw.add(o); samples.push(o); }
-  // 景品
+  // 景品（ぬいぐるみ）：玉をつなげた形のかんたんな物理（重さ・回転・まさつ・はね返り）。
+  //   床・壁・落とし口の囲い・ほかのぬいぐるみに当たって、傾いたり、横に倒れたり、転がったり、積み重なったりする。底は平ら（4 つの足の点）なので立っていられる
   const prizes = [];
-  const freeAt = (x, z, skip) => Math.abs(x) <= PIT.x - 0.22 && Math.abs(z) <= PIT.z - 0.22 && !(x < HOLE.x1 + 0.25 && z > HOLE.z0 - 0.25) && prizes.every((p) => p === skip || p.state !== 'pit' || Math.hypot(p.x - x, p.z - z) >= 0.5);
-  function spot(x0, z0, skip) {
-    for (let r = 0; r < 2.4; r += 0.04) for (let i = 0, n = r ? 18 : 1; i < n; i++) { const a = (i / n) * Math.PI * 2, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (freeAt(x, z, skip)) return { x, z }; }
+  const V3 = THREE.Vector3, Q4 = THREE.Quaternion, ZERO = new V3();
+  const _a = new V3(), _b = new V3(), _n = new V3(), _r = new V3(), _t = new V3(), _q = new Q4();
+  const inHole = (x, z) => x > HOLE.x0 && x < HOLE.x1 && z > HOLE.z0 && z < HOLE.z1;
+  const freeAt = (x, z, skip, gap = 0.5) => Math.abs(x) <= PIT.x - 0.22 && Math.abs(z) <= PIT.z - 0.22 && !(x < HOLE.x1 + 0.25 && z > HOLE.z0 - 0.25) && prizes.every((p) => p === skip || p.state !== 'pit' || Math.hypot(p.X.x - x, p.X.z - z) >= gap);
+  function spot(x0, z0, skip, gap) {
+    for (let r = 0; r < 2.4; r += 0.04) for (let i = 0, n = r ? 18 : 1; i < n; i++) { const a = (i / n) * Math.PI * 2, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (freeAt(x, z, skip, gap)) return { x, z }; }
     return null;
   }
-  function addPrize(x, z, P, grow) {
-    const b = makePlush(P), s = 0.92 + Math.random() * 0.12, p = { P, ...b, s, x, z, y: FY, yaw: (Math.random() - 0.5) * 0.9, state: 'pit', grow: grow ? 0 : 1 };
-    b.g.scale.setScalar(s * (grow ? 0.01 : 1)); G.add(b.g); prizes.push(p); place(p); return p;
+  const wc = (p, pt, out) => out.copy(pt.o).applyQuaternion(p.q).add(p.X); // 玉のまん中（世界の位置）
+  function addPrize(x, z, P, y0 = 0, tilt = 0) {
+    const b = makePlush(P), s = 0.92 + Math.random() * 0.12;
+    let w3 = 0, wy = 0; for (const q of b.spheres) { const k = q.r ** 3; w3 += k; wy += q.y * k; }
+    const comY = (wy / w3) * s, fr = 0.085 * s;
+    const parts = b.spheres.map((q) => ({ o: new V3(0, q.y * s - comY, 0), r: q.r * s }));
+    const feet = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, c]) => new V3(a * fr, -comY, c * fr));
+    const q = new Q4().setFromEuler(new THREE.Euler((Math.random() - 0.5) * tilt, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * tilt));
+    const p = { P, ...b, s, comY, parts, feet, X: new V3(x, FY + comY + y0, z), q, v: new V3(), w: new V3(), kv: new V3(), state: 'pit', x, y: FY, z, still: 0 };
+    p.invM = 1 / ((w3 / 0.17 ** 3) * s ** 3); p.invI = p.invM / 0.022;
+    b.g.scale.setScalar(s); G.add(b.g); prizes.push(p); place(p); return p;
   }
-  const place = (p) => { p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.yaw; };
-  { let n = 0; for (let k = 0; k < 400 && n < 10; k++) { const x = (Math.random() * 2 - 1) * (PIT.x - 0.22), z = (Math.random() * 2 - 1) * (PIT.z - 0.22); if (freeAt(x, z)) { addPrize(x, z, PRIZES[n % PRIZES.length]); n++; } } }
+  const place = (p) => { p.g.quaternion.copy(p.q); _t.set(0, -p.comY, 0).applyQuaternion(p.q).add(p.X); p.g.position.copy(_t); p.x = _t.x; p.y = _t.y; p.z = _t.z; };
+  const velAt = (p, r, out) => (p.state === 'pit' ? out.copy(p.w).cross(r).add(p.v) : out.copy(p.kv || ZERO));
+  const applyImp = (p, r, dir, j) => { p.v.addScaledVector(dir, j * p.invM); p.w.addScaledVector(_t.copy(r).cross(dir), j * p.invI); };
+  // 1 つの当たり：p は動く体、o は相手（null＝台・つかまれている物はつめといっしょに動く）。n は相手から p への向き
+  function impulse(p, o, wp, n, pen, e, mu) {
+    const dyn2 = o && o.state === 'pit', ra = new V3().copy(wp).sub(p.X), rb = o ? new V3().copy(wp).sub(o.X) : null;
+    const corr = Math.max(0, pen - 0.0004) * 0.8;
+    if (dyn2) { p.X.addScaledVector(n, corr * 0.5); o.X.addScaledVector(n, -corr * 0.5); } else p.X.addScaledVector(n, corr);
+    if (n.y > 0.5 && !o) p.touch = true;
+    const rv = velAt(p, ra, new V3()).sub(o ? velAt(o, rb, new V3()) : ZERO), vn = rv.dot(n); if (vn >= 0) return;
+    const kA = p.invM + p.invI * _t.copy(ra).cross(n).lengthSq(), kB = dyn2 ? o.invM + o.invI * _t.copy(rb).cross(n).lengthSq() : 0;
+    const j = (-(1 + (vn < -0.35 ? e : 0)) * vn) / (kA + kB);
+    applyImp(p, ra, n, j); if (dyn2) applyImp(o, rb, n, -j);
+    const rv2 = velAt(p, ra, new V3()).sub(o ? velAt(o, rb, new V3()) : ZERO), vt = rv2.addScaledVector(n, -rv2.dot(n)), sp = vt.length();
+    if (sp > 1e-5) { vt.multiplyScalar(1 / sp); const kt = p.invM + p.invI * _t.copy(ra).cross(vt).lengthSq() + (dyn2 ? o.invM + o.invI * _t.copy(rb).cross(vt).lengthSq() : 0); const jt = Math.min(sp / kt, mu * j); applyImp(p, ra, vt, -jt); if (dyn2) applyImp(o, rb, vt, jt); }
+    if (dyn2 && Math.abs(vn) > 0.05) o.still = 0;
+  }
+  // 台との当たり：床（落とし口の上はなし）・まわりの壁・落とし口の囲い・落とし口の中の壁
+  function envContacts(p) {
+    for (const pt of p.parts) {
+      wc(p, pt, _a); const r = pt.r, hole = inHole(_a.x, _a.z);
+      if (!hole && _a.y - r < FY && _a.y > FY - 0.15) impulse(p, null, _b.set(_a.x, FY, _a.z), _n.set(0, 1, 0), FY - (_a.y - r), 0.25, 0.75);
+      if (_a.x + r > PIT.x) impulse(p, null, _b.set(PIT.x, _a.y, _a.z), _n.set(-1, 0, 0), _a.x + r - PIT.x, 0.2, 0.4);
+      if (_a.x - r < -PIT.x) impulse(p, null, _b.set(-PIT.x, _a.y, _a.z), _n.set(1, 0, 0), -PIT.x - (_a.x - r), 0.2, 0.4);
+      if (_a.z + r > PIT.z) impulse(p, null, _b.set(_a.x, _a.y, PIT.z), _n.set(0, 0, -1), _a.z + r - PIT.z, 0.2, 0.4);
+      if (_a.z - r < -PIT.z) impulse(p, null, _b.set(_a.x, _a.y, -PIT.z), _n.set(0, 0, 1), -PIT.z - (_a.z - r), 0.2, 0.4);
+      if (hole && _a.y < FY + 0.02) { // 落とし口の中：床の下にもぐらない
+        if (_a.x + r > HOLE.x1) impulse(p, null, _b.set(HOLE.x1, _a.y, _a.z), _n.set(-1, 0, 0), _a.x + r - HOLE.x1, 0.1, 0.3);
+        if (_a.z - r < HOLE.z0) impulse(p, null, _b.set(_a.x, _a.y, HOLE.z0), _n.set(0, 0, 1), HOLE.z0 - (_a.z - r), 0.1, 0.3);
+      }
+      for (const g of GUARDS) {
+        const cx = Math.max(g.x0, Math.min(g.x1, _a.x)), cy = Math.max(FY, Math.min(FY + GUARD_H + 0.025, _a.y)), cz = Math.max(g.z0, Math.min(g.z1, _a.z));
+        const dx = _a.x - cx, dy = _a.y - cy, dz = _a.z - cz, d = Math.hypot(dx, dy, dz);
+        if (d < r && d > 1e-6) impulse(p, null, _b.set(cx, cy, cz), _n.set(dx / d, dy / d, dz / d), r - d, 0.2, 0.5);
+      }
+    }
+    for (const f of p.feet) { _a.copy(f).applyQuaternion(p.q).add(p.X); if (!inHole(_a.x, _a.z) && _a.y < FY && _a.y > FY - 0.15) impulse(p, null, _b.copy(_a), _n.set(0, 1, 0), FY - _a.y, 0.1, 0.8); }
+  }
+  // ぬいぐるみどうし（つかまれている物は、つめといっしょに動いてほかを押す）
+  function pairContacts() {
+    const L = prizes.filter((p) => p.state === 'pit' || p.state === 'held');
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j]; if (A.state !== 'pit' && B.state !== 'pit') continue; if (A.X.distanceToSquared(B.X) > 0.64) continue;
+      for (const pa of A.parts) for (const pb of B.parts) {
+        const ca = wc(A, pa, new V3()), cb = wc(B, pb, new V3()), d = ca.distanceTo(cb), rr = pa.r + pb.r; if (d >= rr || d < 1e-6) continue;
+        const n = ca.clone().sub(cb).multiplyScalar(1 / d), wp = cb.clone().addScaledVector(n, pb.r);
+        if (A.state === 'pit') impulse(A, B, wp, n, rr - d, 0.15, 0.5); else impulse(B, A, wp, n.negate(), rr - d, 0.15, 0.5);
+      }
+    }
+  }
+  function stepBodies(dt) {
+    const SUB = 3, h = dt / SUB, dyn = prizes.filter((p) => p.state === 'pit');
+    for (let k = 0; k < SUB; k++) {
+      for (const p of dyn) { p.touch = false; p.v.y -= 9.8 * h; p.X.addScaledVector(p.v, h); const wl = p.w.length(); if (wl > 1e-6) { _q.setFromAxisAngle(_t.copy(p.w).multiplyScalar(1 / wl), wl * h); p.q.premultiply(_q).normalize(); } }
+      for (let it = 0; it < 2; it++) { for (const p of dyn) envContacts(p); pairContacts(); }
+      for (const p of dyn) { // 止まりかけたら止める（床の上でいつまでも転がらない）
+        if (p.touch) { p.w.multiplyScalar(0.97); if (p.v.lengthSq() < 0.0025) p.v.multiplyScalar(0.8); if (p.w.lengthSq() < 0.16) p.w.multiplyScalar(0.8); }
+        p.still = p.v.lengthSq() < 0.0009 && p.w.lengthSq() < 0.04 ? p.still + h : 0;
+      }
+    }
+    for (const p of prizes) if (p.state === 'pit' || p.state === 'held') place(p);
+  }
+  // はじめのぬいぐるみ：少しすき間をあけて、少し傾けて少し上から落とし、しばらく動かしてなじませる（寄りかかったり、倒れたりしたまま始まる）
+  //   1 こずつ上から落とすので、先に落ちた物の上に乗ったり、寄りかかったりする。3 こに 1 こは横に倒れた向きで落とす
+  { for (let n = 0; n < 13; n++) {
+      let x = 0, z = 0; for (let k = 0; k < 200; k++) { x = (Math.random() * 2 - 1) * (PIT.x - 0.22); z = (Math.random() * 2 - 1) * (PIT.z - 0.22); if (freeAt(x, z, null, n < 9 ? 0.36 : 0.12)) break; }
+      const p = addPrize(x, z, PRIZES[n % PRIZES.length], 0.45, 0.7);
+      if (n % 3 === 1) p.q.premultiply(_q.setFromAxisAngle(_t.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(), 1.45 + Math.random() * 0.3));
+      for (let k = 0; k < 14; k++) stepBodies(1 / 30);
+    }
+    for (let k = 0; k < 150; k++) stepBodies(1 / 30);
+    for (let i = prizes.length - 1; i >= 0; i--) { const p = prizes[i]; if (p.X.y < FY - 0.1 || Math.abs(p.X.x) > PIT.x || Math.abs(p.X.z) > PIT.z) { G.remove(p.g); prizes.splice(i, 1); } } }
   // つめの状態
   const C = { x: HOME.x, z: HOME.z, hy: HY_TOP, th: TH_OPEN, st: 'idle', t: 0, grab: null, win: null, slipAt: -1, input: { x: 0, z: 0 } };
   const _w = new THREE.Vector3();
@@ -239,7 +321,6 @@ function craneGame(A) {
     bar.position.z = C.z; cart.position.set(C.x, 2.44, C.z);
     const top = C.hy + 0.16, len = 2.4 - top; cable.scale.y = Math.max(0.01, len); cable.position.set(C.x, top + len / 2, C.z);
     G.updateMatrixWorld(true);
-    if (C.grab) { C.grab.x = C.x + C.grab.ox; C.grab.z = C.z + C.grab.oz; C.grab.y = C.hy + C.grab.oy; place(C.grab); }
   }
   // つめが物に当たっているか（床・落とし口の囲い・景品の玉）
   function hits(only) {
@@ -249,30 +330,39 @@ function craneGame(A) {
       if (_w.x > HOLE.x0 && _w.x < HOLE.x1 && _w.z > HOLE.z0 && _w.z < HOLE.z1 && _w.y < FY + 0.05) return 'guard';
       for (const p of prizes) {
         if (p.state !== 'pit' || p === C.grab || (only && p !== only)) continue;
-        for (const s of p.spheres) if (Math.hypot(_w.x - p.x, _w.y - (p.y + s.y * p.s), _w.z - p.z) < s.r * p.s + 0.012) return p;
+        for (const pt of p.parts) if (_w.distanceTo(wc(p, pt, _a)) < pt.r + 0.012) return p;
       }
     }
     return null;
   }
-  const near = () => { let best = null, bd = 9; for (const p of prizes) if (p.state === 'pit') { const d = Math.hypot(p.x - C.x, p.z - C.z); if (d < bd) { bd = d; best = p; } } return { p: best, d: bd }; };
+  const near = () => { let best = null, bd = 9; for (const p of prizes) if (p.state === 'pit') { const d = Math.hypot(p.X.x - C.x, p.X.z - C.z); if (d < bd) { bd = d; best = p; } } return { p: best, d: bd }; };
   function insert() {
     if (C.st !== 'idle') return;
     if (!A.spend()) { A.say('コインが足りません'); return; }
-    C.st = 'ready'; A.say('動かして「さげる」'); A.ctlUi(); sfxUnlock(); sfxPreload(CRANE_SFX); sfx('arc-insert', { vol: 0.7 });
+    C.st = 'ready'; A.say('動かして「さげる」'); A.ctlUi(); sfxUnlock(); sfxPreload(CRANE_SFX);
   }
-  function drop() { if (C.st !== 'ready') return; C.st = 'down'; C.input = { x: 0, z: 0 }; A.say('つかめるかな…'); A.ctlUi(); sfx('arc-crane-move', { vol: 0.5, rate: 0.85 }); C.mvT = 0.55; }
-  function fall(p, win) {
-    p.state = 'fall'; p.vy = 0; p.win = win;
-    // 落ちる所：あいている床（ほかの景品に重ならない所）か、落とし口のまん中（囲いに当たらない）。上の方にいる間に横へずれる
-    if (!win) { const s = spot(p.x, p.z, p); p.to = s || { x: p.x, z: p.z }; } else p.to = { x: (HOLE.x0 + HOLE.x1) / 2, z: (HOLE.z0 + HOLE.z1) / 2 };
-    p.fx = p.x; p.fz = p.z; p.y0 = p.y;
+  function drop() { if (C.st !== 'ready') return; C.st = 'down'; C.input = { x: 0, z: 0 }; A.say('つかめるかな…'); A.ctlUi(); }
+  // つかんでいた物を離す：つめの動きと、ゆれの回転をそのまま持って物理へ（落ちて、はねて、転がる）
+  function letGo(p, why) {
+    p.state = 'pit'; p.v.copy(p.kv); p.w.copy(C.sw ? C.sw.av : ZERO).add(_t.set((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.5)); p.still = 0;
+    p.watch = why; p.wt = 0; C.grab = null;
+  }
+  // つかんでいる間：つめの先（つかんだ所）からぶら下がる。動き出し・止まりでゆれ、重い方が下へ回る
+  function holdStep(dt) {
+    const p = C.grab; if (!p) return;
+    _a.set(C.x, C.hy, C.z).add(C.gpo); // つかんだ所
+    const cv = C.cpos ? _b.set(C.x, C.hy, C.z).sub(C.cpos).divideScalar(Math.max(dt, 1e-4)) : _b.set(0, 0, 0), acc = C.cvel ? new V3().copy(cv).sub(C.cvel).divideScalar(Math.max(dt, 1e-4)) : new V3();
+    C.cpos = new V3(C.x, C.hy, C.z); C.cvel = cv.clone();
+    const S2 = C.sw, Lp = 0.3; acc.clampLength(0, 6);
+    const f = new V3().copy(S2.aT).sub(S2.a).multiplyScalar(26).addScaledVector(S2.av, -3.2).add(_t.set(acc.z / Lp, 0, -acc.x / Lp));
+    S2.av.addScaledVector(f, dt); S2.a.addScaledVector(S2.av, dt); S2.a.y = 0; if (S2.a.length() > 0.9) S2.a.setLength(0.9);
+    const al = S2.a.length(); _q.set(0, 0, 0, 1); if (al > 1e-6) _q.setFromAxisAngle(_t.copy(S2.a).multiplyScalar(1 / al), al);
+    const X0 = p.X.clone(); p.X.copy(C.off0).applyQuaternion(_q).add(_a); p.q.copy(_q).multiply(C.q0);
+    p.kv.copy(p.X).sub(X0).divideScalar(Math.max(dt, 1e-4)); place(p);
   }
   function done(msg) { C.st = 'home'; A.say(msg); }
   function update(dt) {
     const sp = 0.75;
-    // モーターの音：動いている間（動かす・上げ下げ・運ぶ）
-    const moving = (C.st === 'ready' && (C.input.x || C.input.z)) || C.st === 'down' || C.st === 'up' || C.st === 'carry';
-    if (moving) { C.mvT = (C.mvT || 0) - dt; if (C.mvT <= 0) { C.mvT = 0.5; sfx('arc-crane-move', { vol: 0.4, rate: C.st === 'up' || C.st === 'down' ? 0.85 : 1 }); } } else C.mvT = 0;
     btn.material = C.st === 'ready' ? mat(0x4fd0ff, { e: 0.9, r: 0.3 }) : mat(0x4fd0ff, { e: 0.15, r: 0.3 });
     if (C.st === 'ready') {
       C.x = THREE.MathUtils.clamp(C.x + C.input.x * sp * dt, -CLAMP.x, CLAMP.x); C.z = THREE.MathUtils.clamp(C.z + C.input.z * sp * dt, -CLAMP.z, CLAMP.z);
@@ -283,7 +373,7 @@ function craneGame(A) {
         C.hy = y0; pose();
         // つめの先が頭の玉のまん中より下まで入ったら、つかめるかも
         const { p, d } = near(); let deep = false;
-        if (p && d < 0.15) { let low = 9; for (let i = 4; i < 15; i += 5) { samples[i].getWorldPosition(_w); low = Math.min(low, _w.y); } deep = low < p.y + p.head * p.s; }
+        if (p && d < 0.15) { let low = 9; for (let i = 4; i < 15; i += 5) { samples[i].getWorldPosition(_w); low = Math.min(low, _w.y); } deep = p.parts.some((pt) => { wc(p, pt, _a); return Math.hypot(_a.x - C.x, _a.z - C.z) < pt.r + 0.04 && low < _a.y; }); } // 傾いた・寝た物も、つめの下にある玉のまん中より下まで入れば
         C.cand = deep ? p : null; C.cd = d; C.st = 'close'; C.t = 0; sfx('arc-claw', { vol: 0.75 });
         C.dbg = { deep, d: +d.toFixed(3), hy: +C.hy.toFixed(3), hit: typeof h === 'string' ? h : h === p ? 'target' : 'other' }; // 確かめ用
       } else if (C.hy < FY - 0.2) { C.st = 'close'; C.t = 0; C.cand = null; sfx('arc-claw', { vol: 0.75 }); }
@@ -306,14 +396,19 @@ function craneGame(A) {
           const p = C.cand; let under = 0, hold = 0;
           for (let i = 4; i < 15; i += 5) {
             samples[i].getWorldPosition(_w); let best = null, bg = 9;
-            for (const q of p.spheres) { const cy = p.y + q.y * p.s, r = q.r * p.s, gap = Math.hypot(_w.x - p.x, _w.y - cy, _w.z - p.z) - r; if (gap < bg) { bg = gap; best = { cy, r }; } }
+            for (const pt of p.parts) { wc(p, pt, _a); const gap = _w.distanceTo(_a) - pt.r; if (gap < bg) { bg = gap; best = { cy: _a.y, r: pt.r }; } }
             if (bg < 0.07) { const hook = Math.max(0, Math.min(1, (best.cy - _w.y) / (best.r * 0.6))); if (hook > 0.15) under++; hold += (0.35 + 0.65 * hook) * (1 - Math.max(0, bg) / 0.07 * 0.5); }
             C.tips.push([+bg.toFixed(3), +((best.cy - _w.y) / best.r).toFixed(2)]);
           }
           const heavy = (p.spheres[0].r * p.s) / 0.18, jit = ((A.luck != null ? A.luck : Math.random()) - 0.5) * 0.3;
           const q = hold / 3 / heavy + 0.12 - C.cd * 1.5 + jit; C.q = +q.toFixed(2); C.under = under;
           if (q > 0.1) {
-            C.grab = p; p.state = 'held'; p.ox = p.x - C.x; p.oz = p.z - C.z; p.oy = p.y - C.hy;
+            C.grab = p; p.state = 'held'; p.kv.set(0, 0, 0);
+            // つかんだ所＝3 本のつめの先のまん中。重い方（重心）がつかんだ所の真下へ回ろうとする（つめのはさむ力が強いほど回りにくい）
+            const tp = new V3(); for (let i = 4; i < 15; i += 5) { samples[i].getWorldPosition(_w); tp.add(_w); } tp.multiplyScalar(1 / 3);
+            C.gpo = tp.clone().sub(_b.set(C.x, C.hy, C.z)); C.off0 = p.X.clone().sub(tp); C.q0 = p.q.clone(); C.cpos = null; C.cvel = null;
+            const dn = C.off0.clone().normalize(), ax = new V3().crossVectors(dn, _n.set(0, -1, 0)), ang = Math.acos(Math.max(-1, Math.min(1, dn.dot(_n)))) * Math.max(0.15, 0.75 - q);
+            C.sw = { a: new V3(), av: new V3(), aT: ax.lengthSq() > 1e-8 ? ax.normalize().multiplyScalar(ang) : new V3() };
             C.slipAt = q > 0.32 ? -1 : q > 0.2 ? 0.35 + (q - 0.2) * 4 : 0.1; C.slipH = FY + 0.3 + q * 3;
           }
         }
@@ -321,47 +416,51 @@ function craneGame(A) {
       }
     } else if (C.st === 'up') {
       C.hy = Math.min(HY_TOP, C.hy + 0.6 * dt); pose();
-      if (C.grab && C.slipAt >= 0 && C.slipAt < 0.2 && C.hy > C.slipH) { const p = C.grab; C.grab = null; fall(p, false); A.say('あっ、落ちた！'); sfx('arc-miss', { vol: 0.5 }); }
-      if (C.hy >= HY_TOP) { C.st = 'carry'; C.t = 0; if (!C.grab && !A.msgHas('落ちた')) { A.say('ざんねん…'); sfx('arc-miss', { vol: 0.5 }); } }
+      if (C.grab && C.slipAt >= 0 && C.slipAt < 0.2 && C.hy > C.slipH) { letGo(C.grab, 'slip'); A.say('あっ、落ちた！'); }
+      if (C.hy >= HY_TOP) { C.st = 'carry'; C.t = 0; if (!C.grab && !A.msgHas('落ちた')) A.say('ざんねん…'); }
     } else if (C.st === 'carry') {
       C.t += dt;
       const dx = HOME.x - C.x, dz = HOME.z - C.z, dl = Math.hypot(dx, dz), st = sp * 0.8 * dt;
       if (dl <= st) { C.x = HOME.x; C.z = HOME.z; C.st = 'release'; C.t = 0; } else { C.x += dx / dl * st; C.z += dz / dl * st; }
-      if (C.grab && C.slipAt >= 0.2 && C.t > C.slipAt * 2) { const p = C.grab; C.grab = null; const inHole = p.x > HOLE.x0 + 0.15 && p.x < HOLE.x1 - 0.15 && p.z > HOLE.z0 + 0.15 && p.z < HOLE.z1 - 0.15; fall(p, inHole); A.say(inHole ? 'ラッキー！' : 'あっ、落ちた！'); }
+      if (C.grab && C.slipAt >= 0.2 && C.t > C.slipAt * 2) { letGo(C.grab, 'slip'); A.say('あっ、落ちた！'); }
     } else if (C.st === 'release') {
       C.t += dt; C.th = Math.min(TH_OPEN, C.th + 1.6 * dt);
-      if (C.grab && C.t > 0.25) { const p = C.grab; C.grab = null; fall(p, true); }
-      if (C.t > 1.0 && !prizes.some((p) => p.state === 'fall')) { if (C.st === 'release') { C.st = 'idle'; if (!A.msgHas('取れた') && !A.msgHas('落ちた') && !A.msgHas('ざんねん')) A.say('ざんねん…'); A.ctlUi(); } }
+      if (C.grab && C.t > 0.25) letGo(C.grab, 'drop');
+      if (C.t > 1.0 && !prizes.some((p) => p.watch)) { if (C.st === 'release') { C.st = 'idle'; if (!A.msgHas('取れた') && !A.msgHas('落ちた') && !A.msgHas('ざんねん')) A.say('ざんねん…'); A.ctlUi(); } }
     } else if (C.st === 'home') { C.st = 'idle'; A.ctlUi(); }
     // つめが開くのは「落とし口の上で離す時（release）」と「つかみ損ねた時（つかんでいない up・carry）」と、遊ぶ前だけ。
     //   つかんでいる間（up・carry）は、はさんだ角度のまま閉じておく
     const holding = (C.grab && (C.st === 'up' || C.st === 'carry')) || (C.st === 'up' && C.hy < FY + 0.95); // 低い所ではまわりの景品に当たらないよう、上がりきるまで開かない
     if (C.st !== 'close' && C.st !== 'release' && !holding) C.th = Math.min(TH_OPEN, C.th + 1.6 * dt);
     pose();
-    // 落ちる景品
+    // ぬいぐるみの物理・つかんでいる物・取り出し口
+    holdStep(dt); stepBodies(dt);
     for (const p of prizes) {
-      if (p.state === 'fall') {
-        p.vy -= 7.5 * dt; p.y += p.vy * dt;
-        if (p.to) { const k = THREE.MathUtils.clamp((p.y0 - p.y) / 0.1, 0, 1), e = k * (2 - k); p.x = p.fx + (p.to.x - p.fx) * e; p.z = p.fz + (p.to.z - p.fz) * e; }
-        if (!p.win && p.y <= FY) { p.y = FY; p.state = 'pit'; p.yaw += (Math.random() - 0.5) * 0.6; if (p.to) { p.x = p.to.x; p.z = p.to.z; } }
-        if (p.win && p.y < 0.36) { win(p); }
-        place(p);
+      if (p.state === 'pit') {
+        if (inHole(p.X.x, p.X.z) && p.X.y < FY - 0.3) win(p); // 落とし口の中へ落ちた
+        else if (p.watch) { p.wt += dt; if (p.still > 0.5 || p.wt > 5) { if (p.watch === 'drop' && !A.msgHas('取れた')) A.say('ざんねん…'); p.watch = null; } }
       } else if (p.state === 'port') {
-        p.t += dt;
+        p.t += dt; const u = Math.min(1, p.t / 0.28);
+        p.g.quaternion.copy(p.q0p).slerp(p.pq, u * u); p.g.position.copy(p.pos); p.g.position.y += Math.max(0, p.drop * (1 - u * u)) + (u >= 1 ? Math.max(0, 0.025 * Math.sin((p.t - 0.28) * 18) * Math.exp(-(p.t - 0.28) * 9)) : 0);
         if (p.t > 2.6) { G.remove(p.g); p.state = 'gone'; }
       }
-      if (p.grow < 1) { p.grow = Math.min(1, p.grow + dt * 2.5); p.g.scale.setScalar(p.s * (0.01 + 0.99 * p.grow)); }
     }
     for (let i = prizes.length - 1; i >= 0; i--) if (prizes[i].state === 'gone') prizes.splice(i, 1);
   }
   function win(p) {
     // 取り出し口に出てくる（口の中に入る大きさに小さく）
-    p.state = 'port'; p.t = 0; const k = Math.min(0.66, (PY1 - PY0 - 0.04) / (p.top * p.s)); p.g.scale.setScalar(p.s * k);
-    p.x = (PX0 + PX1) / 2; p.z = 1.02 + 0.21 * p.s * k + 0.02; p.y = PY0; p.yaw = 0.15; place(p);
+    p.state = 'port'; p.t = 0; p.watch = null; const k = Math.min(0.66, (PY1 - PY0 - 0.04) / (p.top * p.s)); p.g.scale.setScalar(p.s * k);
+    // 取り出し口に落ちた向き：立ったまま傾く か 横に寝る（口の中に収まる向きだけ）。少し上から落ちて、ぽんとはねる
+    const bounds = (q) => { const mn = new V3(9, 9, 9), mx = new V3(-9, -9, -9); for (const pt of p.parts) { const c = new V3(0, (pt.o.y + p.comY) * k, 0).applyQuaternion(q), rr = pt.r * k; mn.min(c.clone().subScalar(rr)); mx.max(c.clone().addScalar(rr)); } return { mn, mx }; };
+    const side = Math.random() < 0.55, sg = Math.random() < 0.5 ? 1 : -1;
+    let pq = new Q4().setFromEuler(side ? new THREE.Euler(0.1, (Math.random() - 0.5) * 0.5, sg * (1.38 + Math.random() * 0.15)) : new THREE.Euler(0.12 + Math.random() * 0.15, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.45));
+    let B = bounds(pq); if (B.mx.x - B.mn.x > PX1 - PX0 - 0.03 || B.mx.z - B.mn.z > PZ1 - 1.05) { pq = new Q4().setFromEuler(new THREE.Euler(0.15, 0.1, 0.12)); B = bounds(pq); }
+    p.pq = pq; p.q0p = p.q.clone(); p.drop = 0.14;
+    p.pos = new V3((PX0 + PX1) / 2 - (B.mn.x + B.mx.x) / 2, PY0 + 0.002 - B.mn.y, 1.03 - B.mn.z);
     A.prize({ k: p.P.k, name: p.P.name, col: p.P.col });
     A.say(`取れた！ ${p.P.name}`); sfx('arc-small', { vol: 0.85 });
     if (C.st === 'release' || C.st === 'carry' || C.st === 'up') { /* つめはそのまま帰る */ }
-    setTimeout(() => { const s = spot((Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 0.9); if (s) addPrize(s.x, s.z, PRIZES[Math.floor(Math.random() * PRIZES.length)], true); }, 900);
+    setTimeout(() => { const s = spot((Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 0.9, null, 0.42); if (s) addPrize(s.x, s.z, PRIZES[Math.floor(Math.random() * PRIZES.length)], 0.8, 0.8); }, 900); // 新しいぬいぐるみは上から落ちてくる
   }
   pose();
   return {
@@ -528,15 +627,6 @@ function medalGame(A) {
     rb(G, s * (W + 0.05) - 0.04, s * (W + 0.05) + 0.04, FY + 0.5, FY + 1.1, FE - 0.06, FE + 0.02, CHROME, 0.015);
     rb(G, s > 0 ? W : -W - 0.1, s > 0 ? W + 0.1 : -W, FY + 0.5, FY + 0.515, -1.0, FE - 0.07, mat(0x36e2ff, { e: 1.0, r: 0.3 }), 0.006); // 壁の上の光る縁
   }
-  // 当たりのメダルの出口：左右の壁から出っ張った金の受け板（上にピンクのひさし・奥は暗い口）。メダルはここからすべり出て、押し台の上へ落ちる
-  const CHY = 1.37, CHO = 0.14, CHZ = [-0.8, -0.5], CHL = [-0.72, -0.59]; // 板の上の高さ・出っ張り・奥行き・メダルが通る 2 本の道
-  for (const s of [-1, 1]) {
-    const X = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
-    rb(G, ...X(W - CHO, W + 0.002), CHY - 0.016, CHY, CHZ[0], CHZ[1], GOLDM, 0.006);
-    for (const z of CHZ) rb(G, ...X(W - CHO, W + 0.002), CHY - 0.016, CHY + 0.06, z < -0.6 ? z - 0.014 : z, z < -0.6 ? z : z + 0.014, GOLDM, 0.005);
-    rb(G, ...X(W - CHO - 0.02, W + 0.002), CHY + 0.1, CHY + 0.122, CHZ[0] - 0.024, CHZ[1] + 0.024, mat(0xff5fb0, { r: 0.4 }), 0.008);
-    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(CHZ[1] - CHZ[0], 0.1), mat(0x1a1020, { r: 1 })); mouth.rotation.y = -s * Math.PI / 2; mouth.position.set(s * (W - 0.0015), CHY + 0.05, (CHZ[0] + CHZ[1]) / 2); G.add(mouth);
-  }
   // 払い出し口：前のふちから下へななめの板と、手前の受け皿
   //   受け皿：底・前と左右の低い壁・金のふち（上はあけておく。落ちてくるメダルが通る）
   { rb(G, -0.77, 0.77, 0.3, 0.36, FE, 1.02, CHROME, 0.02);
@@ -616,7 +706,11 @@ function medalGame(A) {
       lid.push({ g, s }); } }
   function lidPose() { const u = S.lid, dr = Math.min(1, u / 0.25) * 0.016, sl = Math.max(0, (u - 0.25) / 0.75) * (MH.r + 0.014); for (const l of lid) { l.g.position.y = -dr; l.g.position.x = l.s * sl; } }
   // 入賞口（押し台のいちばん手前のふちのまん中。いつも見える。ここに落ちたメダルで抽選）
-  const CK = { z: -0.064, hx: 0.09, hz: 0.048 };
+  // 入賞口と当たりのメダルの出口：押し台の前のまん中から手前へ出っ張った台（上は押し台と同じ高さ・下は床のメダルやボールが通れる高さ）。
+  //   上の四角い口にメダルが入ると抽選。当たりのメダルはこの口から飛び出して、出っ張りから前の床へ落ちる
+  const PRX = 0.16, PRZ = 0.16, PRB = FY + 0.095, CK = { z: 0.08, hx: 0.09, hz: 0.062 };
+  { rb(pusher, -PRX, PRX, PRB, FY + PH - 0.012, -0.002, PRZ, mat(0xe2364a, { r: 0.4 }), 0.012); rb(pusher, -PRX, PRX, FY + PH - 0.012, FY + PH, -0.002, PRZ, CHROME, 0.006);
+    rb(pusher, -PRX + 0.01, PRX - 0.01, PRB + 0.008, PRB + 0.02, PRZ - 0.002, PRZ + 0.003, mat(0xffe45a, { e: 0.6 }), 0.003); }
   { const ck = new THREE.Mesh(new THREE.PlaneGeometry(CK.hx * 2, CK.hz * 2), mat(0x3a1030, { r: 0.8 })); ck.rotation.x = -Math.PI / 2; ck.position.set(0, FY + PH + 0.0012, CK.z); pusher.add(ck);
     const fr = mat(0xff5fb0, { e: 0.35, r: 0.35 }), b = 0.012, y = FY + PH + 0.0014;
     for (const [w, d, x, z] of [[CK.hx * 2 + b * 2, b, 0, CK.z - CK.hz - b / 2], [CK.hx * 2 + b * 2, b, 0, CK.z + CK.hz + b / 2], [b, CK.hz * 2, -CK.hx - b / 2, CK.z], [b, CK.hz * 2, CK.hx + b / 2, CK.z]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), fr); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); pusher.add(p); }
@@ -631,7 +725,8 @@ function medalGame(A) {
   const ms = [], R2 = MED.r * 2;
   const P = { z: PZ0, x: 0, t: 0, v: 0, ph: 0, sw: 0 };
   const pz = () => P.z; // 押し台の前の面
-  const baseAt = (x, z) => (z < pz() && z > -0.95 ? FY + PH : FY);
+  const onPu = (x, z, y) => z < P.z || (y >= PRB - 0.004 && Math.abs(x - P.x) < PRX + MED.r * 0.3 && z < P.z + PRZ); // 押し台（と前の出っ張り）の上か
+  const baseAt = (x, z, y) => (onPu(x, z, y) && z > -0.95 ? FY + PH : FY);
   function add(x, y, z, st = 'on') { if (ms.length >= MAX) return null; const m = { x, y, z, vx: 0, vy: 0, vz: 0, st, yaw: Math.random() * 6.28, t: 0 }; ms.push(m); return m; }
   // はじめのメダル：床と押し台の上に 1 段ならべ、ところどころ 2 段目
   { const SP = R2 + 0.006, RZ = SP * 0.866; // 少しすき間をあけた六角のならび（ところどころ抜く）
@@ -650,7 +745,7 @@ function medalGame(A) {
     for (const m of ms) {
       if (m.st !== 'on') continue;
       // 押し台の上にいるメダルは、押し台といっしょに前後・左右へ動く（うしろと左右の壁でこそげて、左右へ流れる）
-      if (m.y >= FY + PH - 0.001 && m.z < P.z && (m.y < FY + PH + MED.h * 0.5 || m.tw)) { m.z += dz; m.x += dx; } // 立っている塔は、まるごと押し台に乗って動く
+      if (m.y >= FY + PH - 0.001 && onPu(m.x, m.z, m.y) && (m.y < FY + PH + MED.h * 0.5 || m.tw)) { m.z += dz; m.x += dx; } // 立っている塔は、まるごと押し台に乗って動く
       m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x += m.vx * dt; m.z += m.vz * dt; m.vx *= 0.9; m.vz *= 0.9;
     }
     ballPre(dt, dz, dx);
@@ -665,7 +760,7 @@ function medalGame(A) {
         if (m.y < FY + PH - 0.02 && m.z - MED.r < P.z + 0.005) { m.z = P.z + 0.005 + MED.r; m.vz = Math.max(m.vz, dz / Math.max(dt, 1e-4)); m.vx += (dx / Math.max(dt, 1e-4) - m.vx) * 0.5; } // 前の面にふれたメダルは、ゆれにつられて横へも流れる
         tPush(m, MED.r);
         // 支え
-        let sup = baseAt(m.x, m.z);
+        let sup = baseAt(m.x, m.z, m.y);
         if (T.top && !m.tw && m.y > T.top - 0.06 && Math.hypot(m.x - twX(), m.z - twZ()) < TW.R) sup = T.top; // 塔の中の空いた所には落ちず、塔のてっぺんに当たる
         // 前のふち：まん中がふちを越えたら、ふちの上をすべって前へ出てから落ちる（ふちの角にめりこまない）
         if (m.z > FE && m.y < FY + 0.02) { if (m.z - MED.r < FE + 0.003) { m.vz = Math.max(m.vz, 0.9); } else sup = -9; }
@@ -707,17 +802,21 @@ function medalGame(A) {
       } else if (m.st === 'drop') { // 入れたメダル：投入口からまっすぐ落ちて、押し台の上（2 段目）へ
         m.t += dt; m.vy -= 9.8 * dt; m.y += m.vy * dt;
         if (m.y < 1.66) { m.st = 'on'; m.vz = T.st === 'stand' ? 0.25 + Math.random() * 0.55 : 0.03; } // 塔が立つ間は、塔の上・中ほど・横のいろいろな所へ当たる
-      } else if (m.st === 'sh') { // 横の出口の板の上をすべって、ふちから押し台の上へ落ちる
-        m.vy -= 9.8 * dt; m.x += m.vx * dt; m.y += m.vy * dt;
-        if (Math.abs(m.x) > W - CHO && m.y < CHY + MED.h / 2) { m.y = CHY + MED.h / 2; m.vy = 0; }
-        if (m.vy < 0 && m.y < FY + PH + 0.1) { m.st = 'on'; m.vx *= 0.5; }
+      } else if (m.st === 'pop') { // 前の出っ張りの口から飛び出す当たりのメダル（落ちてきたら場のメダル）
+        m.vy -= 9.8 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x));
+        for (const o of ms) { // 飛んでいるメダルどうしも重ならない（当たったら横へよける）
+          if (o === m || o.st !== 'pop' || Math.abs(o.y - m.y) > MED.h * 2) continue;
+          const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz); if (d >= MED.r * 2 + 0.002) continue;
+          const k = (MED.r * 2 + 0.002 - d) / 2 / (d || 1), ux = d ? dx : 1, uz = d ? dz : 0; m.x += ux * k; m.z += uz * k; o.x -= ux * k; o.z -= uz * k;
+        }
+        if (m.vy < 0 && m.y < FY + PH + 0.1) { m.st = 'on'; m.vx *= 0.5; m.vz *= 0.5; }
       } else if (m.st === 'jet') { // まん中の穴から吹き出すメダル（穴の中は壁にそって上がり、落ちてきたら場のメダルになる）
         m.vy -= 9.8 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.x = Math.max(-W + MED.r, Math.min(W - MED.r, m.x)); if (m.z < WB + MED.r) { m.z = WB + MED.r; m.vz = Math.abs(m.vz) * 0.3; }
         if (m.y < FY + PH) { const hx = m.x - P.x, hz = m.z - (P.z + MH.z), d = Math.hypot(hx, hz) || 1, lim = MH.r - MED.r - 0.003; if (d > lim) { m.x = P.x + hx / d * lim; m.z = P.z + MH.z + hz / d * lim; } }
         if (m.vy < 0 && m.y < FY + PH + 0.12) { m.st = 'on'; m.vx *= 0.5; m.vz *= 0.5; }
       } else if (m.st === 'ck') { m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x = P.x + m.cx; m.z = P.z + CK.z + m.cz; if (m.y < FY + PH - 0.03) m.st = 'gone'; } // 入賞口の中へ落ちる
       // 入賞口：押し台の上の 1 段目のメダルで、まん中が口の中に入ったら落ちる
-      if (m.st === 'on' && !m.tw && Math.abs(m.y - (FY + PH)) < 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.022 && Math.abs(cz) < CK.hz - 0.012) { m.st = 'ck'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; if (!warm) lotIn(); } }
+      if (m.st === 'on' && !m.tw && !m.nk && Math.abs(m.y - (FY + PH)) < 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.022 && Math.abs(cz) < CK.hz - 0.012) { m.st = 'ck'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; if (!warm) lotIn(); } }
     }
     ballPost(dt);
     for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone') ms.splice(i, 1);
@@ -827,7 +926,7 @@ function medalGame(A) {
       if (b.st === 'pipe') { b.t += dt; if ((T.st === 'wait' || T.st === 'grow') && b.t > 0.7) b.t = 0.7; // タワーの間は管の中で待つ
         const u = Math.min(1, b.t / 0.9); PIPE.getPoint(u * u, _p); b.x = _p.x; b.y = _p.y; b.z = _p.z; if (u >= 1) { b.st = 'on'; b.vy = -0.6; b.vz = 0.1; } continue; }
       if (b.st !== 'on') continue;
-      if (b.y - BALLR >= FY + PH - 0.003 && b.z < P.z && b.y - BALLR < FY + PH + 0.01) { b.z += dz; b.x += dx; } // 押し台の上なら、いっしょに動く
+      if (b.y - BALLR >= FY + PH - 0.003 && onPu(b.x, b.z, b.y - BALLR) && b.y - BALLR < FY + PH + 0.01) { b.z += dz; b.x += dx; } // 押し台の上なら、いっしょに動く
       b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= 0.95; b.vz *= 0.95;
     }
   }
@@ -839,10 +938,10 @@ function medalGame(A) {
       b.x = Math.max(-W + BALLR, Math.min(W - BALLR, b.x));
       if (b.y < 1.9 && b.z < WB + BALLR) b.z = WB + BALLR;
       if (b.y < FY + PH && b.z - BALLR < P.z + 0.005) { b.z = P.z + 0.005 + BALLR; b.vz = Math.max(b.vz, dz / Math.max(dt, 1e-4)); }
-      const onTop = b.z < P.z && b.z > -0.95;
+      const onTop = onPu(b.x, b.z, b.y - BALLR) && b.z > -0.95;
       let base = onTop ? FY + PH : FY; if (!onTop && b.z > FE) base = -9;
       if (b.y - BALLR <= base) { b.y = base + BALLR; if (b.vy < 0) b.vy = 0; }
-      corner(b, P.z, FY + PH); corner(b, FE, FY); tPush(b, BALLR);
+      corner(b, Math.abs(b.x - P.x) < PRX && b.y - BALLR >= PRB - 0.004 ? P.z + PRZ : P.z, FY + PH); corner(b, FE, FY); tPush(b, BALLR);
       if (b.z > FE + 0.14 - BALLR - 0.004) { b.z = FE + 0.14 - BALLR - 0.004; b.vz = 0; }
       // メダルと当たる：メダル（平たい円柱）のいちばん近い点から押し出す
       for (const m of ms) {
@@ -994,7 +1093,7 @@ function medalGame(A) {
       const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
     // 当たりのメダルは上から降ってくる
     if (S.rain > 0) { S.shT -= dt; if (S.shT <= 0) { S.shT = 0.55; sfx('arc-shower', { vol: 0.55, rate: 0.95 + Math.random() * 0.1 }); }
-      S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const k = S.chI = (S.chI || 0) + 1, sd = k % 2 ? 1 : -1, m = add(sd * (W - MED.r - 0.008), CHY + MED.h / 2, CHL[(k >> 1) % 2], 'sh'); if (!m) { S.rain = 0; break; } m.vx = -sd * (0.62 + Math.random() * 1.08); /* 左右の出口から交互に、2 本の道をかわりばんこに（重ならない） */ } } else { S.rainT = 0; S.shT = 0; }
+      S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const m = add(P.x + (Math.random() - 0.5) * (CK.hx - MED.r) * 2, FY + PH - 0.014, P.z + CK.z + (Math.random() - 0.5) * 0.008, 'pop'); if (!m) { S.rain = 0; break; } m.vy = 0.85 + Math.random() * 0.5; m.vz = 0.3 + Math.random() * 0.45; m.vx = (Math.random() - 0.5) * 0.7; m.nk = true; /* 前の出っ張りの口から飛び出して、前の床へ */ } } else { S.rainT = 0; S.shT = 0; }
     party(dt);
   }
   function lotDraw() {
