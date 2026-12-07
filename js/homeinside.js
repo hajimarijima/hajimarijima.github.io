@@ -12,7 +12,7 @@ import { cleanLayout, starterRoom, inGrid } from './decor.js';
 import { loadDecor } from './homedata.js';
 
 // 家の中に置く物：その人が並べた物（なければベッドとチェスト）
-//   extra：その人がまだ飾っていない時に、ベッドとチェストに足す家具（村の小屋：机・いす・棚・ラグ・明かりなど。入らない物は置かない）
+//   extra：その人がまだ飾っていない時に、ベッドとチェストに足す家具（入らない物は置かない）。いまの村の家は足さない（ベッドとチェストだけ）
 export function roomListOf(v, look, decorAll, extra = null) {
   const mine = v && decorAll ? decorAll[v.key] : null;
   const own = mine && mine.own ? mine.own : null;

@@ -1618,7 +1618,9 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
   const keepHit = (r, m, noRoad = false) => keep.some((q) => (noRoad && q.road) ? false : q.ell ? inEll({ ...q.ell, rx: q.ell.rx + m, rz: q.ell.rz + m }, Math.min(Math.max(q.ell.cx, r.x0), r.x1), Math.min(Math.max(q.ell.cz, r.z0), r.z1)) : ov(r, q, m));
   const occ = new Set(), key = (...a) => a.join(':');
   const taken = [], laneOf = new Map(); // 置いた家の四角・路地（key → { ai, side, k, t1 }）
-  ARMS.forEach(([, , , nL, nR], ai) => { for (let k = 0; k < Math.max(nL, nR); k++) for (const side of [1, -1]) { if (k >= (side === 1 ? nL : nR)) continue; const h = hutAt(ai, k, side); huts.push(h); taken.push(rectOfHut(h)); occ.add(key('m', ai, side, k)); } });
+  // はじめの 20 軒の区画でも、町の建物・建設中の囲い（keep の site。トップの島だけ）にかかる所には建てない（その分はあとで空いた区画に足す）。区画は使った印にして、通りの先はのばせる
+  const siteHit = (r) => keep.some((q) => q.site && q.ell && inEll({ ...q.ell, rx: q.ell.rx + 0.6, rz: q.ell.rz + 0.6 }, Math.min(Math.max(q.ell.cx, r.x0), r.x1), Math.min(Math.max(q.ell.cz, r.z0), r.z1)));
+  ARMS.forEach(([, , , nL, nR], ai) => { for (let k = 0; k < Math.max(nL, nR); k++) for (const side of [1, -1]) { if (k >= (side === 1 ? nL : nR)) continue; const h = hutAt(ai, k, side); occ.add(key('m', ai, side, k)); if (siteHit(rectOfHut(h))) continue; huts.push(h); taken.push(rectOfHut(h)); } });
   const cands = [];
   ARMS.forEach((A, ai) => { for (const side of [1, -1]) {
     for (let k = nBase(ai, side); k < 60; k++) cands.push({ t: 'm', ai, side, k, h: hutAt(ai, k, side) }); // 通りを先へ（4 本とも。施設で止まった通りはそこまで）
@@ -1706,7 +1708,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
     // 店の側の いちばん先の街灯は、店の札の前に立たないよう、店の外側（通りの先の角）へ
     const shopSide = ax ? (nL < nLots ? 1 : nR < nLots ? -1 : 0) : 0;
     // 路地の口の街灯は、路地をよけて通りの先の側の角へ
-    const lampAt = (k, side, d) => { const lane = laneOf.has(key(ai, side, k)) && d === start + k * PITCH + PITCH / 2; const dd = lane ? d + LW / 2 + 0.75 : d; deco.push({ t: 'lamp', x: CX + ax * dd + px * side * (RW + 0.9), z: CZ + az * dd + pz * side * (RW + 0.9) }); };
+    const lampAt = (k, side, d) => { const lane = laneOf.has(key(ai, side, k)) && d === start + k * PITCH + PITCH / 2; const dd = lane ? d + LW / 2 + 0.75 : d; const lx = CX + ax * dd + px * side * (RW + 0.9), lz = CZ + az * dd + pz * side * (RW + 0.9); if (siteHit({ x0: lx - 1.2, x1: lx + 1.2, z0: lz - 1.2, z1: lz + 1.2 })) return; /* 建設中の囲いに街灯がかからない */ deco.push({ t: 'lamp', x: CX + ax * dd + px * side * (RW + 0.9), z: CZ + az * dd + pz * side * (RW + 0.9) }); };
     for (let k = 0; k + 1 < nLots; k++) for (const side of [1, -1]) { const d = shopSide && side === shopSide && k === nLots - 2 ? start + (nLots - 1) * PITCH + Math.max(BAK_FP.hw, LSH_FP.hw) + 1.2 : start + k * PITCH + PITCH / 2; lampAt(k, side, d); }
     // のばした所の街灯（家と家のあいだ。店の側の店のすぐ先はさっきの街灯があるので置かない）
     for (let k = nLots - 1; k < lastK; k++) for (const side of [1, -1]) { if (shopSide && side === shopSide && k === nLots - 1) continue; if (aptMid(k, side)) continue; lampAt(k, side, start + k * PITCH + PITCH / 2); }
@@ -1731,14 +1733,13 @@ const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08
 
 // 家を押した時：1 人で住む家の中（js/homeinside.js。部屋は 1 つ）。v は住む人（いなければ空き家）
 //   小屋 1 軒に 1 人なので、1 人で暮らす家として広めに（はば 7.6・奥行き 6.4＝7×6 マス）。壁の丸太などの見た目は小屋のまま。
-//   まだ飾っていない人の部屋は、ベッドとチェストに足して、机といす・本だな・絵・じゅうたん・置きランプ・観葉植物を置く（さびしく見えないように）
+//   まだ飾っていない人の部屋は、ベッドとチェストだけ（12/8 本人「インテリアも必要最小限、チェストとベッドだけでいい」。前は机・本だな・絵なども足していた）。自分で飾った人はその飾りのまま
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
 export const HUT_ROOM = { w: 7.6, d: 6.4 };
-export const HUT_FURNISH = [['shelf', 2, 0, 0], ['shelf', 3, 0, 0], ['picture', 4, 0, 0], ['desk', 5, 0, 0], ['chair', 5, 1, 2], ['lamp', 1, 1, 0], ['rug', 2, 2, 0], ['lamp', 6, 2, 0], ['plant', 0, 5, 0], ['plant', 6, 5, 0]];
 export async function openVillageHouse(v, config) {
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
-  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM }, extra: HUT_FURNISH });
+  return openHomeInside({ v, look: { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM } });
 }
 
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）

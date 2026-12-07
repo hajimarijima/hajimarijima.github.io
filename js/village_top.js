@@ -63,7 +63,7 @@ function rectCircles(s, out, extra) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push({ x: s.x0 + (i + 0.5) * cw, z: s.z0 + (j + 0.5) * cd, r, village: s.kind, ...extra });
 }
 
-export function makeVillageTop({ config, villagers, world }) {
+export function makeVillageTop({ config, villagers, world, state = null }) {
   const C = villageCenter(world);
   // 村の家・間の路地を置かない所（村の座標＝トップ − C）：池（ふちに人が立つ分も）、
   //   町の予定地（config.townPlan.soon の黒い教会と、集会所から扉の前を通って横の通りへの小道）、野菜畑と直売所（world.garden）。
@@ -83,6 +83,13 @@ export function makeVillageTop({ config, villagers, world }) {
       }
     }
   }
+  // 建設中の建物（博物館の 150 人待ち state.museum.site・投票で決まって材料を集めている state.plan.site）の足場と柵：家がかからないように空けておく
+  //   （12/8 本人のスクショ：博物館の建設中の木の枠に家が重なっていた。建設中の囲いは半径 6.4）
+  for (const s of [state && state.museum && !state.museum.open ? state.museum.site : null, state && state.plan ? state.plan.site : null]) {
+    if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) keep.push({ site: true, road: true, ell: { cx: s.x - C.x, cz: s.z - C.z, rx: 7.4, rz: 7.4 } });
+  }
+  // 町の建物（小屋はのぞく：家並みの家が住む所。js/town.js で出さない）にも家がかからないように
+  for (const b of world.buildings || []) if (b.type !== 'hut') { const L = ((config.buildings || {})[b.type] || {}).look || {}, k = L.scale || 1, r = Math.hypot(L.w || 6, L.d || 6) / 2 * k + 1; keep.push({ site: true, road: true, ell: { cx: b.x - C.x, cz: b.z - C.z, rx: r, rz: r } }); }
   if (world.garden && Array.isArray(world.garden.plots)) { // 畑の四角（tools/garden.js の inGarden：横 -6.9〜10.4・前後 ±5.5）を、まん中から 11.5 の円で
     const G = world.garden, gc = Math.cos(G.rot || 0), gs = Math.sin(G.rot || 0), lx = 1.75; // 四角のまん中（畑の向きでまわす）
     keep.push({ ell: { cx: G.x + lx * gc - C.x, cz: G.z - lx * gs - C.z, rx: 10.5, rz: 10.5 } });
@@ -110,8 +117,16 @@ export function makeVillageTop({ config, villagers, world }) {
   root.updateMatrixWorld(true);
   // 家の箱（トップの座標）と住む人。押した家の中を見る（houseAt）ため。まとめる前に測る
   // 押すとカードが出る施設（js/facilitycard.js）：まとめる前に、場所の箱と模型の写しを取っておく
-  const facilities = villageFacilities(V).map((f) => ({ ...f, model: f.model.clone(true) }));
+  //   pick：押した所が本当に施設の形に当たったかを見る写し（トップの座標に置いたまま。描かない）。箱だけだと、競技場の高い観客席・照明の箱が
+  //   となりの家の上にかぶって、家を押しても競技場のカードが出てしまう（12/8 本人「スタジアムの近くの家を触ったらスタジアムが出る」）
+  const facilities = villageFacilities(V).map((f) => {
+    f.model.updateWorldMatrix(true, false);
+    const pick = f.model.clone(true); pick.matrixAutoUpdate = false; pick.matrix.copy(f.model.matrixWorld); pick.updateMatrixWorld(true);
+    return { ...f, model: f.model.clone(true), pick };
+  });
   const houseBoxes = V.houses.map((h) => ({ box: new THREE.Box3().setFromObject(h.g), v: h.v }));
+  // 住む人ごとの家（トップの座標）：まん中・向き・半径（家の前に立つ所を決める。js/town.js の homeBOf）
+  const homes = V.houses.map((h, i) => { const b = houseBoxes[i].box; return h.v ? { key: h.v.key, x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, rot: h.rot, r: Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2 } : null; }).filter(Boolean);
   for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
   mergeStatic(root);
@@ -135,7 +150,7 @@ export function makeVillageTop({ config, villagers, world }) {
   // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
   const _p = new THREE.Vector3();
   const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d, apt: h.apt }; } return best; };
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, facilities, arcade };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, homes, facilities, arcade };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。
