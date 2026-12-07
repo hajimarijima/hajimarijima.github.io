@@ -1,9 +1,9 @@
 // 占領戦（テスト。EXTRAS の時だけ）：村の北西の海に、まんなか島 1・内の島 2・外の島 2 の 5 島が渦を巻くように並ぶ。外ほど島が大きい。
 //   1 つの島に区画（枠）がいくつもある。外の島は 10 区画、内の島は 6、まんなか島は 2。内の区画ほどコインが多い。
 //   区画は床の色とふちの色で持ち主が分かる（旗は立てない。戦いの間だけ、守る区画に旗が 1 本立つ）。
-//   区画を取るには、その区画の上で「ウェーブ」に挑戦する。今の持ち主の記録より多くのウェーブをクリアすると占領。
+//   区画を取るには、その区画の上で 30 秒の挑戦をする。30 秒で倒した数が今の持ち主の記録より多ければ占領。島にはレベルがあり、まんなかほど敵が強い。
 //   いろいろな敵（スライム数種・きのこおばけ・カニ・コウモリ・ゴーレム…）が守る旗をめざして来る。近くの敵は武器（いまは木の剣）で自動でたたいて押し返す。
-//   ウェーブの合間に「柵を置く／罠を置く／強くなる」から 1 つ選ぶ。旗まで来られたら終わり。
+//   敵は守る旗をめざして来る。旗まで来られた敵は消える（数に入らない）。
 //   挑戦は 1 人 1 日 1 回（日付で判定）。持ち主・記録・回数はこの端末の localStorage だけ（テスト。サーバーには書かない）。
 //   島々は村の升（A*）には入れない。島の上の歩きはここで受ける（tap）。床の高さだけ village.js の pads に足す。
 import * as THREE from 'three';
@@ -23,22 +23,22 @@ const ISLE_GAP = 1.6;                                 // 島どうしのすき�
 const PLOT = 2.2;                                     // 区画の広さ（1 辺。床の格子は出さない。小屋・テントで持ち主が分かる）
 // 島の形（Codex の地図の絵からはかった、頭のまん中から見たふちまでの長さ。頭の半径＝1。96 方向・x→右 z→下）と、絵の置き場所
 const SHAPES = {"frog":{"p":[1.315,1.311,1.289,1.279,1.264,1.266,1.253,1.243,1.226,1.199,1.167,1.122,1.131,1.112,1.114,1.093,1.057,1.048,1.032,1.019,1.025,1.019,1.013,1.01,1.013,1.01,1.013,1.002,1.027,1.027,1.029,1.053,1.055,1.07,1.086,1.114,1.118,1.122,1.144,1.167,1.188,1.213,1.213,1.226,1.222,1.234,1.237,1.264,1.27,1.264,1.27,1.283,1.268,1.281,1.273,1.249,1.239,1.224,1.359,1.425,1.473,1.511,1.518,1.539,1.509,1.488,1.452,1.401,1.327,1.203,1.034,1.002,1.013,1.0,1.008,1.139,1.283,1.38,1.463,1.501,1.532,1.541,1.543,1.545,1.513,1.484,1.404,1.294,1.26,1.273,1.279,1.285,1.311,1.319,1.319,1.3],"l":-1.281,"t":-1.3655,"w":2.6063,"h":2.397},"cat":{"p":[1.206,1.187,1.185,1.179,1.171,1.166,1.158,1.113,1.123,1.1,1.107,1.088,1.08,1.076,1.057,1.026,1.036,1.03,1.028,1.007,1.01,1.014,1.014,1.012,1.012,1.016,1.003,1.012,1.026,1.026,1.036,1.049,1.043,1.036,1.041,1.071,1.084,1.074,1.105,1.105,1.113,1.115,1.144,1.148,1.156,1.168,1.175,1.185,1.183,1.191,1.195,1.191,1.189,1.183,1.177,1.169,1.218,1.28,1.323,1.383,1.441,1.513,1.565,1.61,1.538,1.346,1.201,1.01,1.01,1.001,1.014,1.022,1.012,1.024,1.024,1.022,1.01,1.014,1.175,1.336,1.509,1.612,1.585,1.538,1.445,1.389,1.34,1.29,1.22,1.185,1.187,1.199,1.202,1.216,1.199,1.201],"l":-1.2005,"t":-1.3576,"w":2.4185,"h":2.3875},"pig":{"p":[1.118,1.132,1.116,1.098,1.116,1.106,1.087,1.092,1.094,1.077,1.077,1.085,1.071,1.055,1.042,1.03,1.04,1.038,1.02,1.014,1.022,1.014,1.003,1.012,1.02,1.02,1.016,1.018,1.001,1.02,1.014,1.008,1.04,1.055,1.057,1.048,1.067,1.061,1.075,1.085,1.077,1.089,1.092,1.108,1.12,1.102,1.091,1.12,1.126,1.112,1.1,1.087,1.087,1.071,1.055,1.053,1.108,1.413,1.448,1.433,1.409,1.403,1.388,1.393,1.386,1.368,1.307,1.165,1.006,1.008,1.012,1.024,1.024,1.001,1.016,1.024,1.02,1.055,1.264,1.366,1.399,1.417,1.429,1.433,1.452,1.474,1.481,1.468,1.161,1.059,1.063,1.075,1.085,1.096,1.104,1.112],"l":-1.1843,"t":-1.2391,"w":2.4195,"h":2.2709},"bear":{"p":[1.164,1.158,1.168,1.16,1.144,1.148,1.139,1.133,1.111,1.115,1.097,1.079,1.083,1.073,1.054,1.054,1.05,1.026,1.022,1.032,1.026,1.002,1.02,1.012,1.016,1.028,1.028,1.002,1.024,1.026,1.03,1.028,1.046,1.054,1.044,1.067,1.087,1.089,1.111,1.119,1.117,1.141,1.144,1.158,1.152,1.168,1.176,1.168,1.172,1.162,1.146,1.141,1.115,1.115,1.121,1.301,1.372,1.449,1.481,1.52,1.53,1.522,1.52,1.481,1.451,1.378,1.245,1.067,1.006,1.02,1.032,1.026,1.018,1.014,1.02,1.018,1.002,1.063,1.263,1.376,1.451,1.481,1.5,1.522,1.522,1.52,1.479,1.445,1.376,1.297,1.095,1.107,1.107,1.137,1.137,1.156],"l":-1.2117,"t":-1.2651,"w":2.4234,"h":2.3008},"rabbit":{"p":[1.182,1.166,1.168,1.147,1.135,1.115,1.115,1.108,1.094,1.077,1.077,1.075,1.046,1.043,1.043,1.029,1.022,1.024,1.003,1.003,1.012,1.007,1.012,1.017,1.0,1.015,1.019,1.019,1.01,1.039,1.019,1.053,1.06,1.075,1.065,1.091,1.115,1.113,1.144,1.142,1.156,1.18,1.182,1.192,1.204,1.216,1.23,1.235,1.238,1.228,1.223,1.221,1.211,1.19,1.194,1.178,1.178,1.168,1.156,1.151,1.156,1.406,1.643,1.823,1.943,2.029,2.092,2.089,1.986,0.998,1.017,1.012,1.01,1.022,1.005,1.832,2.003,2.072,2.053,1.996,1.885,1.753,1.561,1.266,1.103,1.108,1.125,1.115,1.13,1.147,1.147,1.137,1.168,1.178,1.168,1.187],"l":-1.2496,"t":-1.9908,"w":2.4561,"h":3.0198}};
-const WAVE = {
-  count: (n) => 3 + 2 * n,                            // 敵の数（大きい敵は別）
-  hp: (n) => Math.floor((n - 1) / 4),                 // 敵の固さに足す
-  speed: (n) => Math.min(1.5, 0.75 + 0.06 * n),       // 進む速さ（1 秒に何マス）。敵ごとの速さをかける
-  gap: (n) => Math.max(0.3, 1.2 - 0.07 * n),          // 出てくる間（秒）
-  king: (n) => n % 4 === 0,                           // 4 の倍数：王冠スライム（たおすと 2 つに分かれる）
-  boss: (n) => n % 5 === 0,                           // 5 の倍数：おおゴーレム
-  dirs: (n) => (n <= 2 ? 1 : n <= 5 ? 2 : 3),         // 来る向きの数
-  unlock: ['slime', 'puddle', 'shroom', 'crab', 'bat', 'spike', 'golem'], // ウェーブ n で n 番めまでの敵が出る（新しい 4 種がまざる）
+// 挑戦は 30 秒：その間に倒した数が記録。持ち主の記録より多く倒すと占領
+const HUNT = { secs: 30, ready: 2.2 };
+// 島のレベル（まんなかほど強い）：外の島 Lv.1・内の島 Lv.2・まんなか Lv.3
+//   pool 出る敵・hp 固さに足す・sp 速さ・gap 出てくる間（秒。時間がたつと少し早まる）・max 同時に出ている数・dirs 来る向きの数・big 15 秒ごろに 1 匹出る大物
+const LEVELS = {
+  1: { pool: ['slime', 'puddle', 'shroom', 'bat'], hp: 0, sp: 0.85, gap: 0.95, max: 6, dirs: 2, big: null },
+  2: { pool: ['slime', 'puddle', 'shroom', 'bat', 'crab', 'spike'], hp: 1, sp: 1.0, gap: 0.75, max: 8, dirs: 2, big: 'king' },
+  3: { pool: ['spike', 'crab', 'bat', 'shroom', 'golem', 'puddle', 'king'], hp: 1, sp: 1.15, gap: 0.6, max: 10, dirs: 3, big: 'boss' },
 };
+const lvOfRing = (ring) => RINGS.length - ring; // 輪 0（まんなか）＝Lv.3
 // 敵：hp 固さ・sp 速さ・r 当たりの広さ・kb 押されやすさ・fly 飛ぶ高さ（柵・罠・物の上を越える）・chew 柵をこわす速さ・split 分かれる数
 const KINDS = {
   slime: { name: 'スライム', hp: 1, sp: 1.0, r: 0.41, kb: 1 },
-  puddle: { name: 'みずたまりスライム', hp: 1, sp: 1.5, r: 0.46, kb: 1.2 },
-  spike: { name: 'とげスライム', hp: 3, sp: 0.85, r: 0.43, kb: 0.8 },
-  king: { name: '王冠スライム', hp: 4, sp: 0.65, r: 0.72, kb: 0.45, split: 2 },
+  puddle: { name: 'あおスライム', hp: 1, sp: 1.5, r: 0.41, kb: 1.2 },
+  spike: { name: 'ももスライム', hp: 3, sp: 0.85, r: 0.43, kb: 0.8 },
+  king: { name: '大スライム', hp: 4, sp: 0.65, r: 0.72, kb: 0.45, split: 2 },
   shroom: { name: 'きのこおばけ', hp: 2, sp: 0.9, r: 0.42, kb: 1 },
   crab: { name: 'カニ', hp: 3, sp: 0.75, r: 0.5, kb: 0.55, chew: 2 },
   bat: { name: 'コウモリ', hp: 1, sp: 1.3, r: 0.38, kb: 1.4, fly: 1.25 },
@@ -47,8 +47,8 @@ const KINDS = {
 };
 const POWER_MAX = 5;
 const NAMES = ['カイ', 'リク', 'ハナ', 'ソラ', 'ミオ', 'ケン', 'ユイ', 'アオ', 'モモ', 'レン', 'サキ', 'タク']; // テストの持ち主（CPU）
-const SAMPLE_REC = [9, 4, 1];                         // 輪ごとの見本の記録（+0〜2）
-const KEY = 'village.conquest.v3';
+const SAMPLE_REC = [7, 9, 11];                        // 輪ごとの見本の記録（30 秒で倒した数。+0〜2）
+const KEY = 'village.conquest.v4';
 const PI = Math.PI;
 const PASTEL = [0xf4a6b8, 0x9ccaf2, 0xb6e39a, 0xf6cf7a, 0xc6b0f0, 0x8fd9cf, 0xf5b38a];
 const MY_COL = 0xf2c14e, NO_COL = 0xffffff;
@@ -119,7 +119,7 @@ export function buildArch(C) {
   const gapOf = (A, B) => { let g = Infinity; for (const [P, Q] of [[A, B], [B, A]]) for (let k = 0; k < 96; k++) { const t = k / 96 * PI * 2, r = rIof(P, t) * 1.05, x = P.x + Math.cos(t) * r, z = P.z + Math.sin(t) * r; g = Math.min(g, Math.hypot(x - Q.x, z - Q.z) - rIof(Q, Math.atan2(z - Q.z, x - Q.x)) * 1.05); } return g; };
   RINGS.forEach((RG, ring) => {
     for (let j = 0; j < RG.n; j++) {
-      const I = { id: `${ring}${'abcde'[j]}`, i: isles.length, ring, j, name: RG.names[j], shape: RG.shape[j], S: SHAPES[RG.shape[j]], x: AC.x, z: AC.z, R: RG.R, seed: isles.length * 1.7 + 0.4, coins: COINS[ring], nPlots: RG.plots };
+      const I = { id: `${ring}${'abcde'[j]}`, i: isles.length, ring, j, name: RG.names[j], shape: RG.shape[j], S: SHAPES[RG.shape[j]], x: AC.x, z: AC.z, R: RG.R, seed: isles.length * 1.7 + 0.4, coins: COINS[ring], nPlots: RG.plots, lv: lvOfRing(ring) };
       if (isles.length) { const a = RG.ang[j] * PI / 180; for (let d = 3; d < 80; d += 0.1) { I.x = AC.x + Math.cos(a) * d; I.z = AC.z + Math.sin(a) * d; if (isles.every((O) => gapOf(I, O) >= ISLE_GAP)) break; } } // まんなかへ寄せられるだけ寄せる
       isles.push(I);
     }
@@ -268,33 +268,15 @@ const eyePair = (g, y, z, gap = 0.15, h = 0.15) => { for (const sx of [-1, 1]) {
 const blush = (g, y, z, gap = 0.26) => { for (const sx of [-1, 1]) box(g, 0.09, 0.04, 0.02, 0xff9fb4, sx * gap, y, z); };
 const sph = (g, r, c, x, y, z, sx = 1, sy = 1, sz = 1, o) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), lam(c, o)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
 const cone = (g, r, h, c, x, y, z, seg = 4) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), lam(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-function slimeModel(col, o = {}) {
-  const g = new THREE.Group(), dk = new THREE.Color(col).multiplyScalar(0.86).getHex();
-  if (o.flat) { // みずたまり：ひらたい体と、まわりの水の輪
-    const body = sph(g, 0.5, col, 0, 0.2, 0, 1.15, 0.42, 1.15); g.userData.body = body;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 20), lam(light(col, 0.4), { transparent: true, opacity: 0.85 })); ring.rotation.x = PI / 2; ring.position.y = 0.04; g.add(ring);
-    for (const a of [0.6, 2.4, 4.1]) sph(g, 0.06, light(col, 0.3), Math.sin(a) * 0.78, 0.05, Math.cos(a) * 0.78);
-    sph(g, 0.13, 0xffffff, -0.2, 0.36, 0.1, 1, 0.5, 1, { transparent: true, opacity: 0.7 });
-    eyePair(g, 0.29, 0.5, 0.17, 0.12); blush(g, 0.22, 0.52, 0.32); box(g, 0.1, 0.03, 0.03, 0x7a3a4a, 0, 0.2, 0.55);
-    return g;
-  }
-  const body = sph(g, 0.5, col, 0, 0.39, 0, 1, 0.78, 1); g.userData.body = body;
-  sph(g, 0.16, 0xffffff, -0.17, 0.66, 0.12, 1, 0.6, 1, { transparent: true, opacity: 0.7 });
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.1, 12), lam(dk)); skirt.position.y = 0.06; g.add(skirt);
-  eyePair(g, 0.46, 0.435); blush(g, 0.37, 0.44, 0.28); box(g, 0.12, 0.04, 0.05, 0x7a3a4a, 0, 0.33, 0.45);
-  if (o.spikes) { // とげ：体の上半分に四角すいのとげ
-    const up = new THREE.Vector3(0, 1, 0);
-    for (const [a, el] of [[0, 1.45], [0.9, 0.75], [2.5, 0.75], [3.9, 0.75], [5.3, 0.75], [1.7, 0.35], [4.6, 0.35]]) {
-      const n = new THREE.Vector3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)), p = new THREE.Vector3(n.x * 0.47, 0.39 + n.y * 0.37, n.z * 0.47);
-      if (n.z > 0.6 && el < 1) continue; // 顔の前はあける
-      const c = cone(g, 0.09, 0.24, dk, p.x, p.y, p.z); c.quaternion.setFromUnitVectors(up, n.normalize()); }
-  }
-  if (o.crown) { // 王冠：金の輪・とがり・赤い石
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.22, 0.1, 10), lam(0xf2c14e)); band.position.y = 0.79; band.castShadow = true; g.add(band);
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * PI * 2; const c = cone(g, 0.06, 0.14, 0xf6d36a, Math.sin(a) * 0.22, 0.9, Math.cos(a) * 0.22); c.rotation.y = a; }
-    box(g, 0.07, 0.07, 0.04, 0xe8506e, 0, 0.79, 0.245);
-  }
-  return g;
+// スライムは最初の占領戦（c91ef76）の形そのまま。種類は色だけ変える（大きい王さまは紫）
+function slimeModel(col) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 9), lam(col)); body.scale.set(1, 0.78, 1); body.position.y = 0.39; body.castShadow = true; g.add(body);
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lam(0xffffff, { transparent: true, opacity: 0.7 })); shine.scale.set(1, 0.6, 1); shine.position.set(-0.17, 0.66, 0.12); g.add(shine);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.5, 0.1, 12), lam(new THREE.Color(col).multiplyScalar(0.86).getHex())); skirt.position.y = 0.06; g.add(skirt);
+  for (const sx of [-1, 1]) { box(g, 0.1, 0.15, 0.06, 0x2a2430, sx * 0.15, 0.46, 0.435); box(g, 0.04, 0.05, 0.02, 0xffffff, sx * 0.15 - 0.02, 0.5, 0.47); }
+  box(g, 0.12, 0.04, 0.05, 0x7a3a4a, 0, 0.33, 0.45);
+  g.userData.body = body; return g;
 }
 function shroomModel() {
   const g = new THREE.Group(), stem = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.5, 10), lam(0xfbf1dc)); stem.position.y = 0.45; stem.castShadow = true; g.add(stem); g.userData.body = stem;
@@ -340,10 +322,10 @@ function golemModel(boss) {
   blush(g, 0.73, 0.205, 0.15); box(g, 0.1, 0.03, 0.03, 0x5a4a40, 0, 0.7, 0.21);
   return g;
 }
-const SCALE = { slime: 0.82, puddle: 0.88, spike: 0.86, king: 1.45, shroom: 1, crab: 1, bat: 1, golem: 1, boss: 1.75 };
+const SCALE = { slime: 0.82, puddle: 0.82, spike: 0.82, king: 1.5, shroom: 1, crab: 1, bat: 1, golem: 1, boss: 1.75 };
 function makeEnemy(kind) {
-  const g = kind === 'slime' ? slimeModel(0x8fe3b0) : kind === 'puddle' ? slimeModel(0x9cc8f5, { flat: true }) : kind === 'spike' ? slimeModel(0xc6a0f0, { spikes: true })
-    : kind === 'king' ? slimeModel(0xf7a8c8, { crown: true }) : kind === 'shroom' ? shroomModel() : kind === 'crab' ? crabModel() : kind === 'bat' ? batModel() : golemModel(kind === 'boss');
+  const g = kind === 'slime' ? slimeModel(0x8fe3b0) : kind === 'puddle' ? slimeModel(0x9cc8f5) : kind === 'spike' ? slimeModel(0xf7a8c8)
+    : kind === 'king' ? slimeModel(0xc4a8f0) : kind === 'shroom' ? shroomModel() : kind === 'crab' ? crabModel() : kind === 'bat' ? batModel() : golemModel(kind === 'boss');
   const s = SCALE[kind]; g.scale.setScalar(s); return { g, r: KINDS[kind].r, s, kind, K: KINDS[kind] };
 }
 
@@ -385,7 +367,7 @@ function startConquest(env, A) {
 .cq-panel .btns .mv{background:#5f9fe0}.cq-panel .btns .all{background:#cfc6b6;color:#4a3a2a;flex:0 0 auto;padding:8px 10px}.cq-panel .btns button:disabled{background:#d8d0c2;cursor:default}
 .cq-panel .ft{display:flex;gap:6px;margin-top:6px}.cq-panel .ft button{border:0;border-radius:9px;padding:5px 8px;font:800 11px/1 ${FONT};background:#e9e0cf;color:#5a4a3a;cursor:pointer}
 .cq-hud{position:absolute;left:50%;top:8px;z-index:5;transform:translateX(-50%);white-space:nowrap;font:900 15px/1 ${FONT};padding:8px 14px;border-radius:16px;background:rgba(255,255,255,.93);color:#3a2a1a;box-shadow:0 2px 8px rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;pointer-events:none}
-.cq-hud img{width:22px;height:22px}
+.cq-hud img{width:22px;height:22px}.cq-hud b.sec{display:inline-block;min-width:1.3em;text-align:right;font:900 18px/1 ${FONT};color:#3a8fd8}.cq-hud b.sec.low{color:#e8506e}
 .cq-toast{position:absolute;left:50%;top:22%;z-index:5;transform:translateX(-50%);white-space:nowrap;font:900 20px/1 ${FONT};padding:11px 20px;border-radius:20px;background:rgba(255,255,255,.95);color:#e8607e;box-shadow:0 3px 10px rgba(0,0,0,.2);pointer-events:none}
 .cq-pick{position:absolute;left:50%;bottom:12px;z-index:6;transform:translateX(-50%);background:rgba(255,252,245,.97);border-radius:16px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .cq-pick *{white-space:nowrap}.cq-pick b{font:900 14px/1.2 ${FONT};color:#3a2a1a;text-align:center}
@@ -470,7 +452,7 @@ function startConquest(env, A) {
     // 島の名前の札（1 行。島の上、頭の下のほう）。えらんだ島には「移動」のボタンを札の下に
     goBtn = null;
     const fs = Math.round((zoomed ? 15 : 12) * dpr); cx.font = `900 ${fs}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    for (const I of isles) { const t = I.name, w = cx.measureText(t).width + fs * 1.1, h = fs * 1.6, x = X(I.x), y = Y(I.z + I.rAt(PI / 2) * (zoomed ? 0.86 : 0.5)), on = sel.I === I;
+    for (const I of isles) { const t = `${I.name} Lv.${I.lv}`, w = cx.measureText(t).width + fs * 1.1, h = fs * 1.6, x = X(I.x), y = Y(I.z + I.rAt(PI / 2) * (zoomed ? 0.86 : 0.5)), on = sel.I === I;
       cx.fillStyle = on ? '#e8607e' : 'rgba(40,52,40,.82)'; rr(x - w / 2, y - h / 2, w, h, h / 2); cx.fill(); cx.lineWidth = 2 * dpr; cx.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.75)'; cx.stroke();
       cx.fillStyle = '#fff'; cx.fillText(t, x, y + dpr);
       if (on && !G) { const t2 = '移動', w2 = cx.measureText(t2).width + fs * 1.6, h2 = fs * 1.75, y2 = zoomed ? y - h / 2 - h2 / 2 - 4 * dpr : y + h / 2 + h2 / 2 + 4 * dpr;
@@ -480,13 +462,13 @@ function startConquest(env, A) {
   function rr(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   function renderInfo() {
     const n = left();
-    leftEl.textContent = n > 0 ? `きょうの挑戦：あと ${n} 回・内の区画ほどコインが多い` : 'きょうはもう挑戦しました（0:00 にもどります）';
+    leftEl.textContent = n > 0 ? `きょうの挑戦：あと ${n} 回・まんなかほど敵が強くコインが多い` : 'きょうはもう挑戦しました（0:00 にもどります）';
     const { I, P } = sel;
     if (P) { const o = ownOf(P), my = o.name === me;
-      info.innerHTML = `<div class="t">${P.I.name} ${P.no} 番・1 日 ${P.coins} 枚</div><div class="s">${o.name == null ? 'まだだれもいない区画' : `持ち主 ${my ? 'あなた' : o.name}・記録 ウェーブ ${o.rec}`}</div>`;
+      info.innerHTML = `<div class="t">${P.I.name} Lv.${P.I.lv} ${P.no} 番・1 日 ${P.coins} 枚</div><div class="s">${o.name == null ? 'まだだれもいない区画' : `持ち主 ${my ? 'あなた' : o.name}・記録 ${o.rec} 匹`}</div>`;
       btns.innerHTML = `<button type="button" class="go" ${n > 0 && !my && !G ? '' : 'disabled'}>${my ? 'あなたの区画' : '挑戦'}</button><button type="button" class="mv" ${G ? 'disabled' : ''}>移動</button><button type="button" class="all">全体</button>`;
     } else if (I) {
-      info.innerHTML = `<div class="t">${I.name}・区画 ${I.plots.length}・1 区画 1 日 ${I.coins} 枚</div><div class="s">あなたの区画 ${mine(I)}・区画を押すと持ち主と記録</div>`;
+      info.innerHTML = `<div class="t">${I.name} Lv.${I.lv}・区画 ${I.plots.length}・1 区画 1 日 ${I.coins} 枚</div><div class="s">あなたの区画 ${mine(I)}・区画を押すと持ち主と記録</div>`;
       btns.innerHTML = `<button type="button" class="mv" ${G ? 'disabled' : ''}>移動</button><button type="button" class="all">全体</button>`;
     } else {
       info.innerHTML = `<div class="t">島 ${isles.length}・区画 ${plots.length}・あなたの区画 ${mine()}</div><div class="s">島を押すと寄ります</div>`;
@@ -532,7 +514,7 @@ function startConquest(env, A) {
   function intro(P) {
     const o = ownOf(P);
     panel.hidden = true;
-    over.innerHTML = `<div class="cq-card"><canvas class="hero" width="640" height="240"></canvas><div class="in"><h2>${P.I.name} ${P.no} 番に挑戦</h2><p>${o.name == null ? 'まだだれもいない区画です' : `持ち主：${o.name}・記録 ウェーブ ${o.rec}`}</p><p>ウェーブ ${o.rec + 1} までクリアすると占領・1 日 ${P.coins} 枚</p><p>旗まで来られたら負け・近くの敵は${W.name}で自動でたたく</p><div class="row"><button type="button" class="go">はじめる</button><button type="button" class="no">やめる</button></div></div></div>`;
+    over.innerHTML = `<div class="cq-card"><canvas class="hero" width="640" height="240"></canvas><div class="in"><h2>${P.I.name} ${P.no} 番に挑戦</h2><p>${P.I.name} Lv.${P.I.lv}・${o.name == null ? 'まだだれもいない区画です' : `持ち主 ${o.name}・記録 ${o.rec} 匹`}</p><p>${HUNT.secs} 秒で ${o.rec + 1} 匹たおすと占領・1 日 ${P.coins} 枚</p><p>近くの敵は${W.name}で自動でたたく・海へ落としても 1 匹</p><div class="row"><button type="button" class="go">はじめる</button><button type="button" class="no">やめる</button></div></div></div>`;
     banner(over.querySelector('canvas.hero'), o.name == null ? 0xf4a6b8 : colOf(o.name, me), false);
     over.hidden = false;
     over.querySelector('.no').onclick = () => { over.hidden = true; };
@@ -616,8 +598,9 @@ function startConquest(env, A) {
     save.tries = { day: today(), n: triedToday() + 1 }; putSave();
     const back = visit ? visit.back : villagePos(); visit = null; backBtn.hidden = true;
     const o = ownOf(P), I = P.I;
-    G = { T: P, I, rec: o.rec, owner: o.name, wave: 0, cleared: 0, phase: 'intro', slimes: [], queue: [], fences: [], posts: [], traps: [], lv: 0, cool: 0, swing: -1, back, passed: false };
-    G.dirs = dirsFor(WAVE.dirs(1));
+    const L = LEVELS[I.lv];
+    G = { T: P, I, L, rec: o.rec, owner: o.name, kills: 0, escaped: 0, phase: 'intro', slimes: [], fences: [], posts: [], traps: [], lv: 0, cool: 0, swing: -1, back, passed: false, nextAt: 0, bigDone: !L.big };
+    G.dirs = dirsFor(L.dirs);
     openBtn.hidden = true;
     G.flag = makeFlag(P, colOf(o.name, me));
     warp(() => {
@@ -625,7 +608,7 @@ function startConquest(env, A) {
       const ux = P.u.x, uz = P.u.z; // 区画の外がわからカメラで見る（島のまん中と、敵の来るほうが入る）
       moveHero(at.x, at.z, Math.atan2(-ux, -uz), { x: ux * 6.2 + P.v.x * 1.0, y: 4.6, z: uz * 6.2 + P.v.z * 1.0 }, { x: P.x - ux * 1.2, z: P.z - uz * 1.2 });
       holdWeapon(true); showArrows(I, G.dirs);
-      hudPaint(); hud.hidden = false; say(`ウェーブ 1・${dirWords(G.dirs)}から来ます`); G.phase = 'ready'; G.readyAt = null; });
+      hudPaint(); hud.hidden = false; say(`${dirWords(G.dirs)}から来ます・${HUNT.secs} 秒`); G.phase = 'ready'; G.readyAt = null; });
   }
   // 守る旗（戦いの間だけ、守る区画のまん中に 1 本）：石の台・竿・金の玉・旗
   const flagTex = new THREE.TextureLoader().load('img/conquest/flag.jpg'); flagTex.colorSpace = THREE.SRGBColorSpace;
@@ -638,25 +621,17 @@ function startConquest(env, A) {
     const flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide, color: col })); flag.position.y = 1.76; flag.rotation.y = -PI / 2; flag.castShadow = true; g.add(flag);
     g.userData.flag = flag; g.userData.base = fg.attributes.position.array.slice(); return g;
   }
-  function hudPaint() { if (!G) return; const rest = G.queue.length + G.slimes.filter((s) => !s.dead).length;
-    hud.innerHTML = `<img src="img/conquest/slime.png" alt="">${G.I.name} ${G.T.no} 番・ウェーブ ${Math.max(1, G.wave)}・のこり ${rest}・目標 ${G.rec + 1}`; }
-  function startWave() {
-    G.wave++; G.phase = 'wave'; arrows.clear();
-    const n = G.wave, q = [], c = WAVE.count(n);
-    const pool = WAVE.unlock.slice(0, Math.min(n, WAVE.unlock.length)).slice(-4); // 新しい 4 種がまざる
-    for (let k = 0; k < c; k++) q.push({ kind: pool[(k * 3 + n) % pool.length], dir: G.dirs[k % G.dirs.length] });
-    if (WAVE.king(n)) q.splice(Math.floor(q.length / 2), 0, { kind: 'king', dir: G.dirs[0] });
-    if (WAVE.boss(n)) q.push({ kind: 'boss', dir: G.dirs[G.dirs.length - 1] });
-    G.queue = G.queueOverride ? G.queueOverride.map((k, i) => ({ kind: k, dir: G.dirs[i % G.dirs.length] })) : q; G.nextAt = 0; hudPaint();
-    G.seen = G.seen || new Set(); const nw = [...new Set(G.queue.map((x) => x.kind))].filter((k) => !G.seen.has(k)); nw.forEach((k) => G.seen.add(k));
-    return nw.length && G.wave > 1 ? `${KINDS[nw[nw.length - 1]].name}が来る！` : '';
-  }
+  const leftSec = () => (G.phase === 'hunt' ? Math.max(0, Math.ceil(HUNT.secs - (nowT - G.t0))) : HUNT.secs);
+  function hudPaint() { if (!G) return; const s = leftSec(), k = `${G.kills}/${G.rec + 1}`;
+    const html = `<img src="img/conquest/slime.png" alt="">のこり <b class="sec${s <= 5 ? ' low' : ''}">${s}</b> 秒・たおした ${k}・${G.I.name} Lv.${G.I.lv}`; if (hud.dataset.h !== html) { hud.innerHTML = html; hud.dataset.h = html; } }
+  // 30 秒のあいだ、島のレベルの敵が出つづける（同時に出ている数まで。時間がたつと少し早まる）
+  function nextKind() { const L = G.L, el = nowT - G.t0; if (!G.bigDone && el > HUNT.secs / 2) { G.bigDone = true; return L.big; } const pool = G.poolOverride || L.pool; G.ki = (G.ki || 0) + 1; return pool[(G.ki * 5 + Math.floor(Math.random() * 3)) % pool.length]; }
   function spawn(item, t) {
     const p = spawnAt(G.I, item.dir + (Math.random() - 0.5) * 0.5, KINDS[item.kind].r); addEnemy(item.kind, p.x, p.z, t);
   }
   function addEnemy(kind, x, z, t) {
-    const n = G.wave, S = makeEnemy(kind), K = S.K;
-    const s = { ...S, x, z, yaw: Math.atan2(G.T.x - x, G.T.z - z), vx: 0, vz: 0, vy: 0, y: 0, fly: false, air: K.fly || 0, hp: K.hp + WAVE.hp(n), sp: WAVE.speed(n) * K.sp, born: t, side: Math.random() < 0.5 ? 1 : -1, hitAt: -9, ph: Math.random() * 6 };
+    const L = G.L, S = makeEnemy(kind), K = S.K;
+    const s = { ...S, x, z, yaw: Math.atan2(G.T.x - x, G.T.z - z), vx: 0, vz: 0, vy: 0, y: 0, fly: false, air: K.fly || 0, hp: K.hp + L.hp, sp: L.sp * K.sp, born: t, side: Math.random() < 0.5 ? 1 : -1, hitAt: -9, ph: Math.random() * 6 };
     s.g.position.set(s.x, floorAt(s.x, s.z) + s.air, s.z); s.g.rotation.y = s.yaw; s.g.scale.setScalar(0.01); scene.add(s.g); G.slimes.push(s); return s;
   }
   // 柵（区画のまわりの弧。物の上には杭を立てない）・罠（ばね。床の段にまたがらない所）
@@ -695,32 +670,12 @@ function startConquest(env, A) {
     return false; };
   const fenceDir = () => { const p = spawnAt(G.I, G.dirs[0]); return Math.atan2(p.x - G.T.x, p.z - G.T.z); };
 
-  function openPick() {
-    G.phase = 'pick'; G.dirs = dirsFor(WAVE.dirs(G.wave + 1)); showArrows(G.I, G.dirs);
-    const w = dirWords(G.dirs), first = compass(Math.sin(G.dirs[0]), Math.cos(G.dirs[0]));
-    pick.innerHTML = `<b>ウェーブ ${G.wave} クリア！ 次は ${w} から</b>
-<button class="f" type="button" data-k="f">柵を置く（${first}）</button>
-<button class="t" type="button" data-k="t">罠を置く（${first}）</button>
-<button class="p" type="button" data-k="p" ${G.lv >= POWER_MAX ? 'disabled' : ''}>強くなる（速さ・押す力 ${G.lv}→${Math.min(POWER_MAX, G.lv + 1)}）</button>
-<button class="q" type="button" data-k="q">ここでやめる（記録 ウェーブ ${G.cleared}）</button>`;
-    pick.hidden = false;
-    pick.querySelectorAll('button').forEach((b) => { b.onclick = () => choose(b.dataset.k); });
-  }
-  function choose(k) {
-    if (!G || G.phase !== 'pick') return;
-    pick.hidden = true;
-    if (k === 'q') { finish('quit'); return; }
-    if (k === 'f') { placeFence(fenceDir()); say('柵を置きました'); }
-    else if (k === 't') { say(placeTrap(fenceDir()) ? '罠を置きました' : '罠を置く所がありません'); }
-    else { G.lv = Math.min(POWER_MAX, G.lv + 1); const H = hero(); if (H) H.speedMul = 1 + 0.12 * G.lv; say(`強くなった！（${G.lv}）`); }
-    G.phase = 'ready'; G.readyAt = null;
-  }
   function finish(why) {
-    const P = G.T, I = G.I, rec = G.cleared, win = rec > G.rec;
+    const P = G.T, I = G.I, rec = G.kills, win = rec > G.rec;
     G.phase = 'end'; hud.hidden = true; pick.hidden = true; toast.hidden = true; clearTimeout(toastT);
     if (win) { save.own[P.id] = [me, rec]; putSave(); paint(P); }
-    const title = win ? `${I.name} ${P.no} 番を占領しました！` : why === 'quit' ? 'ここでやめました' : `ウェーブ ${G.wave} で旗まで来られた…`;
-    const sub = win ? `記録 ウェーブ ${rec}・持ち主は 1 日 ${P.coins} 枚` : G.owner == null ? `ウェーブ 1 をクリアすると占領できます` : `${G.owner}さんの記録 ${G.rec} まで、あと ${G.rec + 1 - rec}`;
+    const title = win ? `${I.name} ${P.no} 番を占領しました！` : `${rec} 匹たおしました`;
+    const sub = win ? `記録 ${rec} 匹・持ち主は 1 日 ${P.coins} 枚` : G.owner == null ? `1 匹たおすと占領できます` : `${G.owner}さんの記録 ${G.rec} 匹をこえるには、あと ${G.rec + 1 - rec} 匹`;
     over.innerHTML = `<div class="cq-card"><canvas class="hero" width="640" height="240"></canvas><div class="in"><h2>${title}</h2><p>${sub}</p><p>挑戦はあしたの 0:00 から、また 1 回できます</p><div class="row"><button type="button" class="stay no">島にのこる</button><button type="button" class="go">村にもどる</button></div></div></div>`;
     banner(over.querySelector('canvas.hero'), win ? MY_COL : 0xc9c2b4, win);
     over.hidden = false;
@@ -754,12 +709,14 @@ function startConquest(env, A) {
     if (!panel.hidden && here && performance.now() % 500 < 20) drawMap();
     if (!G) return;
     const I = G.I, T = G.T;
-    if (G.phase === 'ready') { if (G.readyAt == null) G.readyAt = t; if (t - G.readyAt > 2.2) { const nw = startWave(); say(`ウェーブ ${G.wave}！${nw ? ' ' + nw : ''}`, 1600); } }
-    if (G.phase === 'wave' && G.queue.length && t >= G.nextAt) { spawn(G.queue.shift(), t); G.nextAt = t + WAVE.gap(G.wave); hudPaint(); }
+    if (G.phase === 'ready') { if (G.readyAt == null) G.readyAt = t; if (t - G.readyAt > HUNT.ready) { G.phase = 'hunt'; G.t0 = t; arrows.clear(); say('スタート！', 1200); } }
+    if (G.phase === 'hunt') { const alive = G.slimes.filter((s) => !s.dead).length;
+      if (t >= G.nextAt && alive < G.L.max) { const k = nextKind(); spawn({ kind: k, dir: G.dirs[(G.ki || 0) % G.dirs.length] }, t); if (k === G.L.big) say(`${KINDS[k].name}が来た！`, 1400); G.nextAt = t + G.L.gap * (1 - 0.3 * Math.min(1, (t - G.t0) / HUNT.secs)); }
+      hudPaint(); if (t - G.t0 >= HUNT.secs) { finish('time'); return; } }
     // たたく（近くの敵を自動で。武器ごとの振り方で）
     G.cool -= dt;
     const reach = W.reach + 0.15 * G.lv, push = W.push * (1 + 0.3 * G.lv);
-    if (G.phase === 'wave' && G.cool <= 0) {
+    if (G.phase === 'hunt' && G.cool <= 0) {
       let best = null, bd = reach; for (const s of G.slimes) { if (s.dead || s.fly) continue; const d = Math.hypot(s.x - hp.x, s.z - hp.z) - s.r * 0.5; if (d < bd) { bd = d; best = s; } }
       if (best) { G.cool = Math.max(0.3, W.cool - 0.04 * G.lv); G.swing = t; G.hitAt = t + W.dur * W.hitK; G.hitS = best; const a = Math.atan2(best.x - hp.x, best.z - hp.z); if (!H.path.length) H.turnTo = a; G.hitA = a; }
     }
@@ -771,26 +728,26 @@ function startConquest(env, A) {
     // 腕：武器ごとの振り方
     if (G.swing >= 0) { const k = (t - G.swing) / W.dur, Pp = H.ch.userData.parts; if (k >= 1) { G.swing = -1; Pp.rarm.rotation.set(0, 0, 0); } else { Pp.rarm.rotation.set(...W.swing(k)); H.ch.updateMatrixWorld(true); } }
     // 敵
-    let lose = false;
+    const got = () => { if (G.phase !== 'hunt') return; G.kills++; if (G.kills > G.rec && !G.passed) { G.passed = true; say(G.owner == null ? '占領できる！' : `${G.owner}さんの記録をこえた！`, 1600); } }; // 倒した（海へ落としたのも 1 匹）
     const crowd = G.slimes.filter((o) => !o.dead && !o.fly && !o.air);
     const bump = (s, x, z) => crowd.some((o) => o !== s && Math.hypot(x - o.x, z - o.z) < s.r + o.r && Math.hypot(x - o.x, z - o.z) < Math.hypot(s.x - o.x, s.z - o.z));
     for (const s of G.slimes) {
       if (s.dead) continue;
       const age = t - s.born; if (age < 0.35) s.g.scale.setScalar(s.s * ease(age / 0.35));
-      if (s.dying != null && t >= s.dying) { s.dead = true; puff(s.x, floorAt(s.x, s.z) + s.air + 0.3 * s.s, s.z, s.g.userData.body.material.color.getHex(), 9, 2.6); scene.remove(s.g);
-        if (s.K.split) for (let k = 0; k < s.K.split; k++) { const a = s.yaw + PI / 2 + k * PI, x = s.x + Math.sin(a) * 0.55, z = s.z + Math.cos(a) * 0.55; if (I.ratio(x, z) < I.walkR) { const c = addEnemy('slime', x, z, t); c.yaw = s.yaw; } } // 王冠スライムは小さなスライムに分かれる
+      if (s.dying != null && t >= s.dying) { s.dead = true; puff(s.x, floorAt(s.x, s.z) + s.air + 0.3 * s.s, s.z, s.g.userData.body.material.color.getHex(), 9, 2.6); scene.remove(s.g); got();
+        if (s.K.split) for (let k = 0; k < s.K.split; k++) { const a = s.yaw + PI / 2 + k * PI, x = s.x + Math.sin(a) * 0.55, z = s.z + Math.cos(a) * 0.55; if (I.ratio(x, z) < I.walkR) { const c = addEnemy('slime', x, z, t); c.yaw = s.yaw; } } // 大スライムは小さなスライムに分かれる
         continue; }
       if (s.fly) { // 罠ではね飛ぶ／海に落ちる
         s.vy -= 16 * dt; s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
         const inside = I.ratio(s.x, s.z) < 0.97, ground = inside ? floorAt(s.x, s.z) : -0.25;
-        if (s.y <= ground - (inside ? 0 : 0.6)) { if (inside && !blockedS(s, s.x, s.z, true)) { s.fly = false; s.y = 0; s.vx *= 0.3; s.vz *= 0.3; } else if (!inside) { s.dead = true; puff(s.x, -0.2, s.z, 0xbfe6ff, 8, 2); scene.remove(s.g); continue; } else s.y = ground; }
+        if (s.y <= ground - (inside ? 0 : 0.6)) { if (inside && !blockedS(s, s.x, s.z, true)) { s.fly = false; s.y = 0; s.vx *= 0.3; s.vz *= 0.3; } else if (!inside) { s.dead = true; puff(s.x, -0.2, s.z, 0xbfe6ff, 8, 2); scene.remove(s.g); got(); continue; } else s.y = ground; }
         s.g.position.set(s.x, Math.max(s.y, -3), s.z); s.g.rotation.x += dt * 8; continue;
       }
       s.g.rotation.x = 0;
       const sp2 = Math.hypot(s.vx, s.vz);
       if (sp2 > 0.08) { // 押し返されている
         const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
-        if (I.ratio(nx, nz) > 0.96) { if (s.air) { s.dead = true; puff(s.x, floorAt(s.x, s.z) + s.air, s.z, 0x9b7ad8, 8, 2); scene.remove(s.g); continue; } s.fly = true; s.y = floorAt(s.x, s.z); s.vy = 2.5; s.x = nx; s.z = nz; continue; } // ふちから海へ落ちる（飛ぶ敵は遠くへ飛んでいく）
+        if (I.ratio(nx, nz) > 0.96) { if (s.air) { s.dead = true; puff(s.x, floorAt(s.x, s.z) + s.air, s.z, 0x9b7ad8, 8, 2); scene.remove(s.g); got(); continue; } s.fly = true; s.y = floorAt(s.x, s.z); s.vy = 2.5; s.x = nx; s.z = nz; continue; } // ふちから海へ落ちる（飛ぶ敵は遠くへ飛んでいく）
         const b = blockedS(s, nx, nz, true); if (!b) { s.x = nx; s.z = nz; } else { s.vx = 0; s.vz = 0; }
         const dk = Math.exp(-5 * dt); s.vx *= dk; s.vz *= dk;
       } else {
@@ -806,8 +763,8 @@ function startConquest(env, A) {
       const dh = Math.hypot(s.x - hp.x, s.z - hp.z), minD = s.r + 0.34; if (dh < minD && dh > 1e-4) { s.x = hp.x + (s.x - hp.x) / dh * minD; s.z = hp.z + (s.z - hp.z) / dh * minD; }
       // 罠
       if (!s.air) for (const tr of G.traps) if (tr.uses > 0 && Math.hypot(s.x - tr.x, s.z - tr.z) < 0.55 + s.r * 0.4) { const a = Math.atan2(s.x - T.x, s.z - T.z); s.fly = true; s.y = floorAt(s.x, s.z); s.vy = 6.5; s.vx = Math.sin(a) * 6; s.vz = Math.cos(a) * 6; tr.uses--; tr.fireAt = t; if (tr.uses <= 0) tr.gone = t + 0.4; break; }
-      // 旗まで来たら負け
-      if (Math.hypot(s.x - T.x, s.z - T.z) < 1.0 + s.r * 0.3) lose = true;
+      // 旗まで来られたら、その敵は旗をくぐって消える（数に入らない）
+      if (Math.hypot(s.x - T.x, s.z - T.z) < 1.0 + s.r * 0.3) { s.dead = true; G.escaped++; puff(s.x, floorAt(s.x, s.z) + 0.4, s.z, 0xd8d0c2, 7, 1.8); scene.remove(s.g); say('旗まで来られた！', 900); continue; }
       // 種類ごとの動き：スライムははねる・きのこはふわふわ・カニとゴーレムはのしのし・コウモリははばたく
       const hit = t - s.hitAt < 0.2 ? 1 - (t - s.hitAt) / 0.2 : 0, u = s.g.userData, w = t + s.ph, kd = s.kind, slimey = kd === 'slime' || kd === 'puddle' || kd === 'spike' || kd === 'king';
       let y = floorAt(s.x, s.z), sq = 0; s.g.rotation.z = 0;
@@ -829,17 +786,11 @@ function startConquest(env, A) {
     for (const s of live) s.g.position.set(s.x, s.g.position.y, s.z);
     for (const tr of G.traps) { const k = t - tr.fireAt; tr.top.position.y = 0.34 + (k < 0.3 ? Math.sin((k / 0.3) * PI) * 0.35 : 0); if (tr.gone && t > tr.gone && tr.g.parent) { puff(tr.x, tr.g.position.y + 0.3, tr.z, 0xf6b26b, 7, 2); scene.remove(tr.g); } }
     G.traps = G.traps.filter((tr) => tr.g.parent);
-    if (G.phase === 'wave') {
-      hudPaint();
-      if (lose) { finish('lose'); return; }
-      if (!G.queue.length && !G.slimes.some((s) => !s.dead)) { G.cleared = G.wave; G.slimes = G.slimes.filter((s) => !s.dead);
-        if (G.cleared > G.rec && !G.passed) { G.passed = true; say(G.owner == null ? '占領できる！' : `${G.owner}さんの記録をこえた！`, 2400); }
-        openPick(); }
-    }
+    if (G.slimes.length > 40) G.slimes = G.slimes.filter((s) => !s.dead);
   });
   // 村の画面でない時は、ボタンを隠す
   setInterval(() => { const on = performance.now() - lastFrame < 500; openBtn.hidden = !on || !!G; backBtn.hidden = !on || !visit || !!G; if (!on) { panel.hidden = true; } }, 300);
-  const api = { isles, plots, get G() { return G; }, get visit() { return visit; }, begin, choose, finish, leave, intro, openMap, goVisit, tap, panel, openBtn, backBtn, save: () => save, ownOf, say, WAVE, COINS, get weapon() { return weapon; }, W, drawMap, check: A.check, get view() { return view; }, get t() { return nowT; },
+  const api = { isles, plots, get G() { return G; }, get visit() { return visit; }, begin, finish, leave, intro, openMap, goVisit, tap, panel, openBtn, backBtn, save: () => save, ownOf, say, LEVELS, HUNT, COINS, get weapon() { return weapon; }, W, drawMap, check: A.check, get view() { return view; }, get t() { return nowT; },
     dev: { placeFence: (a) => placeFence(a ?? fenceDir()), placeTrap: (a) => placeTrap(a ?? fenceDir()), showArrows: (dirs) => G && showArrows(G.I, dirs), hudPaint, setDirs: (d) => { G.dirs = d; }, addEnemy: (k, x, z) => addEnemy(k, x, z, nowT) } }; // dev：確かめ・撮影用
   window.CQ = api;
   return api;
