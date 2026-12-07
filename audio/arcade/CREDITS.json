@@ -197,10 +197,18 @@
   },
   "chest-open.ogg": {
    "from": [
+    "barn-timber-creak",
     "cupboard-door-creak",
-    "barn-timber-creak"
+    "distant-impact-through-a-floor"
    ],
    "recordings": [
+    {
+     "title": "Big door creak.wav",
+     "author": "jemburyturner",
+     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
     {
      "title": "Kitchen cupboard door creak open",
      "author": "ApeinCave",
@@ -209,13 +217,21 @@
      "verifiedOn": "2026-11-21"
     },
     {
-     "title": "Big door creak.wav",
-     "author": "jemburyturner",
-     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
+     "title": "Feet Landing On Ground",
+     "author": "elynch0901",
+     "url": "https://freesound.org/people/elynch0901/sounds/464489/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Hiking Boot Footsteps on Wooden Planks",
+     "author": "Fission9",
+     "url": "https://freesound.org/people/Fission9/sounds/521589/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
-   ]
+   ],
+   "note": "低い音を足した（重低音）"
   },
   "chest-sparkle.ogg": {
    "from": [
@@ -332,10 +348,31 @@
   },
   "chest-knock1.ogg": {
    "from": [
-    "polished-hardwood-drop-landing-and-recovery",
-    "door-chain-latch-slide"
+    "heavy-fall-onto-empty-crates",
+    "distant-impact-through-a-floor"
    ],
    "recordings": [
+    {
+     "title": "Feet Landing On Ground",
+     "author": "elynch0901",
+     "url": "https://freesound.org/people/elynch0901/sounds/464489/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "piece_of_wood_thrown_or_dropped.wav",
+     "author": "vibe_crc",
+     "url": "https://freesound.org/people/vibe_crc/sounds/59319/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Big door creak.wav",
+     "author": "jemburyturner",
+     "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
     {
      "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
      "author": "Nox_Sound",
@@ -344,33 +381,20 @@
      "verifiedOn": "2026-11-21"
     },
     {
-     "title": "Footsteps on wood floor",
-     "author": "IENBA",
-     "url": "https://freesound.org/people/IENBA/sounds/485421/",
-     "license": "CC0-1.0",
-     "verifiedOn": "2026-11-21"
-    },
-    {
-     "title": "Jump_Landing_Wood_01.wav",
-     "author": "IPaddeh",
-     "url": "https://freesound.org/people/IPaddeh/sounds/422857/",
-     "license": "CC0-1.0",
-     "verifiedOn": "2026-11-21"
-    },
-    {
-     "title": "door lock slide chain rattle.flac",
-     "author": "kyles",
-     "url": "https://freesound.org/people/kyles/sounds/453961/",
+     "title": "Hiking Boot Footsteps on Wooden Planks",
+     "author": "Fission9",
+     "url": "https://freesound.org/people/Fission9/sounds/521589/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
-   ]
+   ],
+   "note": "低い音を足した（重低音）"
   },
   "chest-knock2.ogg": {
    "from": [
     "wood-planks-drop-landing-and-recovery",
-    "boat-deck-locker-latch-drops",
-    "heavy-fall-onto-empty-crates"
+    "distant-impact-through-a-floor",
+    "boat-deck-locker-latch-drops"
    ],
    "recordings": [
     {
@@ -388,23 +412,9 @@
      "verifiedOn": "2026-11-21"
     },
     {
-     "title": "mechanism.mp3",
-     "author": "Rhulk",
-     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
-     "license": "CC0-1.0",
-     "verifiedOn": "2026-11-21"
-    },
-    {
      "title": "Feet Landing On Ground",
      "author": "elynch0901",
      "url": "https://freesound.org/people/elynch0901/sounds/464489/",
-     "license": "CC0-1.0",
-     "verifiedOn": "2026-11-21"
-    },
-    {
-     "title": "piece_of_wood_thrown_or_dropped.wav",
-     "author": "vibe_crc",
-     "url": "https://freesound.org/people/vibe_crc/sounds/59319/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     },
@@ -414,15 +424,23 @@
      "url": "https://freesound.org/people/jemburyturner/sounds/273466/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "mechanism.mp3",
+     "author": "Rhulk",
+     "url": "https://freesound.org/people/Rhulk/sounds/245462/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
     }
-   ]
+   ],
+   "note": "低い音を足した（重低音）"
   },
   "chest-knock3.ogg": {
    "from": [
     "heavy-fall-onto-empty-crates",
-    "armored-hatch-latch-dogs-engage",
-    "wood-planks-drop-landing-and-recovery",
-    "dust-fallout"
+    "distant-impact-through-a-floor",
+    "arcade-kill-confirm-padded-bass-punch",
+    "armored-hatch-latch-dogs-engage"
    ],
    "recordings": [
     {
@@ -450,6 +468,13 @@
      "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
      "author": "Nox_Sound",
      "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Hiking Boot Footsteps on Wooden Planks",
+     "author": "Fission9",
+     "url": "https://freesound.org/people/Fission9/sounds/521589/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     },
@@ -466,15 +491,9 @@
      "url": "https://freesound.org/people/Rhulk/sounds/245462/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
-    },
-    {
-     "title": "Hiking Boot Footsteps on Wooden Planks",
-     "author": "Fission9",
-     "url": "https://freesound.org/people/Fission9/sounds/521589/",
-     "license": "CC0-1.0",
-     "verifiedOn": "2026-11-21"
     }
-   ]
+   ],
+   "note": "低い音を足した（重低音）"
   },
   "chest-unlatch.ogg": {
    "from": [
@@ -515,6 +534,95 @@
      "title": "Light Metal Chain Shake",
      "author": "loganzsound",
      "url": "https://freesound.org/people/loganzsound/sounds/874471/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ],
+   "note": "前の音を少し低くして、低い音を足した"
+  },
+  "arc-piko.ogg": {
+   "from": [
+    "foam-target-direct-soft-impact",
+    "sneaker-pivot-squeak",
+    "coin-pickup-chime"
+   ],
+   "recordings": [
+    {
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "SQUEEKY SNEAKERS ON TILE",
+     "author": "klangfabrik",
+     "url": "https://freesound.org/people/klangfabrik/sounds/479138/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-mole-up.ogg": {
+   "from": [
+    "card-reveal-flips-into-focus",
+    "driver-foot-onto-rubber-pedal"
+   ],
+   "recordings": [
+    {
+     "title": "Page Flip",
+     "author": "qubodup",
+     "url": "https://freesound.org/people/qubodup/sounds/442858/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Normal click",
+     "author": "Breviceps",
+     "url": "https://freesound.org/people/Breviceps/sounds/448086/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Footsteps on wood floor",
+     "author": "IENBA",
+     "url": "https://freesound.org/people/IENBA/sounds/485421/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+     "author": "Nox_Sound",
+     "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    }
+   ]
+  },
+  "arc-crane-move.ogg": {
+   "from": [
+    "soft-servo-work-arm-connects"
+   ],
+   "recordings": []
+  },
+  "arc-claw.ogg": {
+   "from": [
+    "door-chain-latch-slide",
+    "soft-servo-work-arm-loses-power",
+    "toggle-disabled-rubber-latch"
+   ],
+   "recordings": [
+    {
+     "title": "door lock slide chain rattle.flac",
+     "author": "kyles",
+     "url": "https://freesound.org/people/kyles/sounds/453961/",
+     "license": "CC0-1.0",
+     "verifiedOn": "2026-11-21"
+    },
+    {
+     "title": "Light Switch ON / OFF",
+     "author": "FillSoko",
+     "url": "https://freesound.org/people/FillSoko/sounds/257958/",
      "license": "CC0-1.0",
      "verifiedOn": "2026-11-21"
     }
