@@ -62,7 +62,7 @@ function rectCircles(s, out, extra) {
 
 export function makeVillageTop({ config, villagers, world }) {
   const C = villageCenter(world);
-  const V = buildVillage({ config, villagers });
+  const V = buildVillage({ config, villagers, top: true });
   const root = V.root;
   V.scene.remove(root);
   // 釣り場（桟橋・小舟・釣り人）は村の島の岸に合わせて作るので、トップ（岸の位置がちがう）では森の中に浮いてしまう。トップには出さない
