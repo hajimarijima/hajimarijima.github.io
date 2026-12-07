@@ -35,7 +35,7 @@ async function main() {
   const caveOn = caveIsOpen(cave);
   let v = W.villager || { key: 'sample', display: '見本の村人', skin: 7 };
   // 性別を選ぶ（テスト。見本か ?gender=1 の時だけ。js/play/gender.js。この端末にだけ保存）：前に選んだ性別を、村人を作る前に入れる
-  const genderPick = !guest && (W.mode === 'demo' || new URLSearchParams(location.search).get('gender') === '1');
+  const genderPick = false; // 性別の行はテストでも出さない（12/7 本人がいらないと言った。本番 18150b3 と同じ）
   if (genderPick) { await loadGenderTags(); const sg = savedGender(v); if (sg) v = withGender(v, sg); }
   const L = (life && life[v.key]) || {};
   const store = makeStore(W, L), P = store.P;
