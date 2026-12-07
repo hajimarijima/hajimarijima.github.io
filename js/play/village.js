@@ -293,10 +293,11 @@ function mergeStatic(group) {
 //   1 塁がわ（青）と 3 塁がわ（赤）のダッグアウト（ベンチ 5 席）・外野のうしろの得点板（setScore で書きかえる）
 function makeBallpark(G, SR, SF, TOP, LN) {
   const Wl = 1 / (SF * K), grp = new THREE.Group(); grp.visible = false; G.add(grp);
-  const HX = -11.5, H = 4.243, R = H + 2.0, R2 = H - 0.75, RHC = 2.2, RB = 2.2, BA0 = 125 * Math.PI / 180, RP = 12.6, RC = 21.0, WT = 1.1;
+  // 野球の時はトラックも芝にするので、ホームを西のはしへ寄せ、外野の柵を観客席の前まで広げる（塁の間 7・センター 32・両翼 16）
+  const HX = -15.5, H = 4.95, R = H + 2.0, R2 = H - 0.75, RHC = 2.2, RB = 2.2, BA0 = 125 * Math.PI / 180, RP = 16.0, RC = 32.0, WT = 1.3;
   const DT = 0.06, DTw = DT / Wl; // 土の厚み（G の中・世界）
   const DUG = { u0: -3.1, u1: 2.3, v0: 3.6, v1: 5.0, seatV: 4.45, seatY: 0.45 }; // ベンチに 6 人。1 塁・3 塁へ走る線から角を離す
-  const BOARD = { x: 13.3, w: 8.0, h: 4.5, y0: 2.0 };
+  const BOARD = { x: HX + RC + 2.3, w: 9.0, h: 5.1, y0: 2.2 };
   const rF = (th) => RC - (RC - RP) * (th / (Math.PI / 4)) ** 2; // 外野の柵までの長さ（ホームから・角度 th）
   const lx = (u) => (HX + u) * Wl, lz = (v) => v * Wl, ly = (y) => y * Wl;
   const sp = (u, v) => [lx(u), -lz(v)]; // シェイプの点（rotateX で z = v になる）
@@ -338,13 +339,13 @@ function makeBallpark(G, SR, SF, TOP, LN) {
     }
   };
   { const pts = []; for (let i = 0; i <= 10; i++) { const a = BA0 + (2 * Math.PI - 2 * BA0) * i / 10; pts.push([RB * Math.cos(a), RB * Math.sin(a)]); } arcFence(pts, 0.9, 2.3, 0x2c5a3a, 0x2c5a3a, true); }
-  { const pts = []; for (let i = 0; i <= 30; i++) { const th = -Math.PI / 4 + (Math.PI / 2) * i / 30, r = rF(th); pts.push([r * Math.cos(th), r * Math.sin(th)]); } arcFence(pts, 1.25, 0, 0x2c5a3a, 0xf2c81e, false); }
+  { const pts = []; for (let i = 0; i <= 30; i++) { const th = -Math.PI / 4 + (Math.PI / 2) * i / 30, r = rF(th); pts.push([r * Math.cos(th), r * Math.sin(th)]); } arcFence(pts, 1.4, 0, 0x2c5a3a, 0xf2c81e, false); }
   // ファウルポール（黄色・フェアがわに網の旗）
   for (const s of [1, -1]) {
     const u = RP * Math.SQRT1_2, v = s * RP * Math.SQRT1_2;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(lz(0.09), lz(0.11), ly(7.5), 10), mat(0xf2c81e)); pole.position.set(lx(u), TOP + ly(3.75), lz(v)); pole.castShadow = true; grp.add(pole);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(lz(0.09), lz(0.11), ly(9.0), 10), mat(0xf2c81e)); pole.position.set(lx(u), TOP + ly(4.5), lz(v)); pole.castShadow = true; grp.add(pole);
     const fl = new THREE.Group(); fl.position.set(lx(u), TOP, lz(v)); fl.rotation.y = Math.atan2(lz(-s), lx(1) - lx(0)) + (s > 0 ? -Math.PI / 4 : Math.PI / 4); grp.add(fl);
-    netPlane(fl, lz(0.55), ly(3.2), 0.25, '#f2c81e', lz(0.33), ly(5.0), 0, 0);
+    netPlane(fl, lz(0.55), ly(3.8), 0.25, '#f2c81e', lz(0.33), ly(6.4), 0, 0);
     srW(u - 0.2, u + 0.2, v - 0.2, v + 0.2);
   }
   // ダッグアウト（3 塁がわ＝赤・1 塁がわ＝青）：うしろと横の壁・屋根・ベンチ
@@ -400,12 +401,14 @@ function makeStadium(C) {
   const Ls = STAD_DIM.Ls, R0 = STAD_DIM.R0, LW = STAD_DIM.LW, R1 = R0 + 4 * LW, TOP = 0.1, LN = [TOP + 0.02, TOP + 0.04];
   const WHITE = 0xffffff, CONC = 0xc4c0b6, BLUE = 0x2a5cc8, STEEL = 0x8a9099;
   // 床：トラック（赤茶）・芝・内側のふち石・レーンの白線・ゴールの線
-  flatOval(G, Ls, R1, R0, 0, TOP, 0xc4583c);
+  // トラックは組にまとめる（野球の時はかくして、そこまで芝にする）
+  const track = new THREE.Group(); G.add(track);
+  flatOval(track, Ls, R1, R0, 0, TOP, 0xc4583c);
   flatOval(G, Ls, R0, 0, 0, TOP, 0x5fa646);
-  flatOval(G, Ls, R0 + 0.06, R0 - 0.32, 0, 0.24, 0xe9e6de, true);
-  for (let i = 1; i <= 4; i++) flatOval(G, Ls, R0 + i * LW + 0.07, R0 + i * LW - 0.07, TOP, 0.02, WHITE);
-  lineBox(G, 5.8, 6.2, R0 + 0.06, R1 + 0.07, TOP, TOP + 0.025); // ゴールの線（南のまっすぐ）
-  for (let i = 0; i < 4; i++) lineBox(G, -6.5, -6.2, R0 + i * LW + 0.25, R0 + (i + 1) * LW - 0.25, TOP, TOP + 0.025); // スタートの線
+  flatOval(track, Ls, R0 + 0.06, R0 - 0.32, 0, 0.24, 0xe9e6de, true);
+  for (let i = 1; i <= 4; i++) flatOval(track, Ls, R0 + i * LW + 0.07, R0 + i * LW - 0.07, TOP, 0.02, WHITE);
+  lineBox(track, 5.8, 6.2, R0 + 0.06, R1 + 0.07, TOP, TOP + 0.025); // ゴールの線（南のまっすぐ）
+  for (let i = 0; i < 4; i++) lineBox(track, -6.5, -6.2, R0 + i * LW + 0.25, R0 + (i + 1) * LW - 0.25, TOP, TOP + 0.025); // スタートの線
   // 芝のしま（濃い緑を 1 本おき）
   for (let k = 0; k < 8; k++) if (k % 2) { const m = vbox(G, -16 + k * 4, -12 + k * 4, TOP, TOP + 0.02, -8, 8, 0x55983e); m.castShadow = false; }
   // ライン：外わく・まん中の線はいつも。サッカー／ラグビーで替わる所は組ごとに
@@ -457,11 +460,12 @@ function makeStadium(C) {
     goalSolids.push(SR(s > 0 ? 15.75 : -17.95, s > 0 ? 17.95 : -15.75, -GW - 0.2, GW + 0.2, 'goal'));
   }
   const bb = makeBallpark(G, SR, SF, TOP, LN);
+  { const tg = flatOval(bb.group, Ls, R1, R0, 0, TOP, 0x5fa646); tg.castShadow = false; } // 野球の時：トラックのところも芝。外野を観客席の前まで広げる
   let field = 'soccer';
   const FIELD_NAME = { soccer: 'サッカー', rugby: 'ラグビー', baseball: '野球' };
   const setField = (m) => {
     field = FIELD_NAME[m] ? m : 'soccer';
-    soccer.visible = field === 'soccer'; rugby.visible = field === 'rugby'; bb.group.visible = field === 'baseball'; common.visible = field !== 'baseball';
+    soccer.visible = field === 'soccer'; rugby.visible = field === 'rugby'; bb.group.visible = field === 'baseball'; common.visible = track.visible = field !== 'baseball';
     // 野球の時はゴールの当たりを消し、野球の柵・ダッグアウトの当たりを入れる
     for (const s of goalSolids) s.off = field === 'baseball';
     for (const s of bb.solids) s.off = field !== 'baseball';
@@ -675,7 +679,7 @@ function makeStadium(C) {
   // ラインを切りかえる看板（北のゲートの外・西寄り。押すとサッカー ⇄ ラグビー）
   const board = makeSign('ライン：サッカー', { w: 6.4, h: 1.4, postH: 1.3, bg: '#ffffff', fg: '#1d4f9a', edge: '#2a5cc8' });
   board.position.set(-7.5, 0, -(RW1 + 5.6)); board.rotation.y = PI; GS.add(board); C.solidOf(board, 'sign'); board.userData.keep = true;
-  soccer.userData.keep = rugby.userData.keep = common.userData.keep = bb.group.userData.keep = true;
+  soccer.userData.keep = rugby.userData.keep = common.userData.keep = track.userData.keep = bb.group.userData.keep = true;
   setField('soccer');
   mergeStatic(GS);
   const dims = { SF, Ls, R0, R1, LW, TOP, LS, RT, RF0, RF1, RS0, RS1, RD, RH, NR, RW0, RW1, HW, GH, GA, AISLE_X, AISLE_A, gates: gatePos, TX, TZ, bb: bb.dims };
