@@ -1871,5 +1871,246 @@
   "who": [
    "d6a6e5c442"
   ]
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "event",
+  "text": "動物は追いかけると逃げてしまう。「柵で囲ってから捕まえよう」という話になり、動物の柵（木材 60）が「何を建てる？」の候補の前に出た。",
+  "buildingType": "pen"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "fish",
+  "text": "10masuraが 53cm のタイを釣った！ 島の新記録",
+  "who": [
+   "b06beb3e97"
+  ],
+  "item": "fish_tai",
+  "cm": 53
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "find",
+  "text": "yume1228yumeが鉄鉱石を見つけた。",
+  "who": [
+   "a63fa2f2b4"
+  ],
+  "item": "iron",
+  "rock": "r-33_48"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "first",
+  "text": "momomo.08234が、たき火で木の実のパイを作った。島ではじめての木の実のパイ。",
+  "who": [
+   "9bf6ef1f54"
+  ],
+  "dish": "berry_pie"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "first",
+  "text": "katuokatu1344が、たき火で魚と麦の定食を作った。島ではじめての魚と麦の定食。",
+  "who": [
+   "3547f7f39a"
+  ],
+  "dish": "fish_set"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "fish",
+  "text": "jakogofanが 60cm のコイを釣った！ 島の新記録",
+  "who": [
+   "b4081949a1"
+  ],
+  "item": "fish_koi",
+  "cm": 60
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "first",
+  "text": "runmin0407が、海べで 95cm のマグロを釣り上げた！ 島ではじめてのマグロ",
+  "who": [
+   "2509e73e56"
+  ],
+  "item": "fish_maguro",
+  "cm": 95
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "event",
+  "text": "北の島への橋ができあがった！ 明日からは北の島でも木を切ったり岩を掘ったりでき、家も建てられる。",
+  "expansion": "north",
+  "stage": "built"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "first",
+  "text": "はじめて海に橋がかかった。町が北の島まで広がった。",
+  "expansion": "north"
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "syuu0_628が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "633726f856"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "runmin0407が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 17 匹）。",
+  "who": [
+   "2509e73e56"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "soutaro5087が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "bf4e6531b3"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "oskmiyaが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "a4b9014917"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "yuna_badoが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "jakogofanが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "b4081949a1"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "_3yu.96_が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "2591f94d09"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "yuwa.0425が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 10 匹）。",
+  "who": [
+   "67308a1fb7"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "ginji10631が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "b8c3598092"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "suratti.chが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "5c13f99ad6"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "na_x.o_が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "d775974558"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "hongyu41948が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b89760c306"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "badge",
+  "text": "higashi2635が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "d6a6e5c442"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 3,
+  "date": "2026-12-09",
+  "type": "title",
+  "text": "zhunren1107、jiazi1382、jakogofan に称号『橋の大工』がおくられた。",
+  "who": [
+   "a6d3e663b9",
+   "5ca36767ac",
+   "b4081949a1"
+  ],
+  "title": "bridge_builder"
  }
 ]

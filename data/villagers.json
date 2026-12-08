@@ -135,7 +135,8 @@
   "profileAt": "2026-12-06T10:14:51.857Z",
   "mbti": "INFJ",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "big_catch"
   ]
  },
  {
@@ -786,7 +787,10 @@
   "hidden": false,
   "display": "zhunren1107",
   "via": "dm",
-  "joinedAt": "17:24"
+  "joinedAt": "17:24",
+  "titles": [
+   "bridge_builder"
+  ]
  },
  {
   "key": "bf4e6531b3",
@@ -867,7 +871,10 @@
   "hidden": false,
   "display": "_minato._.14",
   "via": "dm",
-  "joinedAt": "18:16"
+  "joinedAt": "18:16",
+  "oreAt": "2026-12-08T09:02:42.228Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-08T09:02:42.228Z"
  },
  {
   "key": "dfd342457e",
@@ -922,7 +929,10 @@
   },
   "hidden": false,
   "display": "jiazi1382",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "bridge_builder"
+  ]
  },
  {
   "key": "e3c8d33d6e",
@@ -1098,7 +1108,8 @@
   "display": "jakogofan",
   "joinedAt": "18:42",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "bridge_builder"
   ]
  },
  {
@@ -1466,14 +1477,18 @@
   "joined": "2026-12-08",
   "joinedDay": 2,
   "source": "comment",
-  "birthday": "03-31",
+  "birthday": "04-08",
   "profile": {
-   "food": "木の実"
+   "food": "味噌汁"
   },
   "hidden": false,
   "display": "na_x.o_",
   "via": "dm",
-  "joinedAt": "08:15"
+  "joinedAt": "08:15",
+  "oreAt": "2026-12-08T01:20:57.678Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-08T01:20:57.678Z",
+  "mbti": "ENFP"
  },
  {
   "key": "b89760c306",
