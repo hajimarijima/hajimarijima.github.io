@@ -1474,5 +1474,22 @@
   "display": "na_x.o_",
   "via": "dm",
   "joinedAt": "08:15"
+ },
+ {
+  "key": "b89760c306",
+  "igId": "c237031b86b2c20a",
+  "name": "hongyu41948",
+  "userHash": "6eef61363e332c25",
+  "skin": 70,
+  "joined": "2026-12-08",
+  "joinedDay": 2,
+  "source": "comment",
+  "birthday": "10-04",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "hongyu41948",
+  "joinedAt": "11:53"
  }
 ]
