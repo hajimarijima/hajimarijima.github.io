@@ -1,5 +1,5 @@
 // オフラインでも開けるようにする。町のデータ（data/*.json）は毎日変わるので、まずネットから取り、つながらない時だけ前のを使う。
-const CACHE = 'town-v97';
+const CACHE = 'town-v98';
 const CORE = ['./', './index.html', './people.html', './villager.html', './vote.html', './history.html',
   './css/style.css', './js/common.js', './js/account.js', './js/igaccount.js', './js/session.js', './js/pages.js', './js/chestshow.js', './js/moverange.js', './js/town.js', './js/icons.js', './js/joinsheet.js', './js/menu.js', './js/islandpanel.js', './js/photomode.js', './js/mapwide.js','./js/character.js', './js/villager.js', './manifest.webmanifest', './icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
@@ -8,7 +8,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
+  // ログイン中の進捗や残高は、オフライン用のキャッシュを通さない。
+  if (req.method !== 'GET' || req.cache === 'no-store' || req.headers.has('Authorization')) return;
   const url = new URL(req.url);
   const fresh = url.origin === location.origin && (url.pathname.includes('/data/') || req.mode === 'navigate' || /\.(js|css|html)$/.test(url.pathname));
   if (fresh) {
