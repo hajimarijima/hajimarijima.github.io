@@ -675,7 +675,7 @@ async function main() {
   hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
-  const coinRelease = released && !guest ? mountCoinRelease({ back, config, W, villager: v }) : null;
+  const coinRelease = released && !guest ? mountCoinRelease({ back, config, W, villager: v, store }) : null;
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     coinRelease?.close();

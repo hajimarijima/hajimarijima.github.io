@@ -8,15 +8,20 @@ export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== '
 const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
 
 // 見本の受け口：同じ形で答える（何も保存しない）
-function demoBackend(config) {
-  const C = coinCfg(config), day = { fish: 1, chores: 3, treasure: false, arcade: 0, mis: [], coinIn: 0, spins: 0, workMin: 0, work: null };
+function demoBackend(config, readPlayDay) {
+  const C = coinCfg(config), day = { fish: 0, chores: 0, treasure: false, arcade: 0, mis: [], coinIn: 0, spins: 0, workMin: 0, work: null };
   let coin = 300, cat = null;
   const own = { looks: [], recipes: [] };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
-  for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
   const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
+    if (readPlayDay) {
+      const { fish, chores, treasure } = await readPlayDay();
+      Object.assign(day, { fish, chores, treasure });
+    }
+    if (body?.t === 'arcade') day.arcade = 1;
+    for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
     if (!body) return view();
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
@@ -38,9 +43,9 @@ function demoBackend(config) {
 }
 
 // 受け口とのやりとり（ゲーセンの台と欄で同じ数を使う）。subs は数が変わった時に呼ぶ
-export function coinClient(config, W) {
+export function coinClient(config, W, readPlayDay) {
   const demo = !W || W.mode === 'demo' || W.mode === 'guest';
-  const raw = demo ? demoBackend(config) : (body) => api(config, '/play/coin', body);
+  const raw = demo ? demoBackend(config, readPlayDay) : (body) => api(config, '/play/coin', body);
   const C = { S: null, subs: [], async call(body) { const r = await raw(body); C.S = r; for (const f of C.subs) f(r); return r; } };
   return C;
 }

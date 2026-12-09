@@ -13,12 +13,12 @@ const frames = {
   wear: 'gacha_coin.html?mode=wear',
 };
 
-export function mountCoinRelease({ back, config, W, villager }) {
+export function mountCoinRelease({ back, config, W, villager, store }) {
   const panel = document.createElement('section');
   panel.className = 'card';
   panel.hidden = true;
   back.after(panel);
-  const client = coinClient(config, W);
+  const client = coinClient(config, W, () => store.today());
   window.PLAY.coinRelease = {
     client,
     scope: W.mode === 'demo' ? 'demo' : String(villager.key),
