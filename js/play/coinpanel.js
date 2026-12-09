@@ -3,7 +3,7 @@
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
 import { esc } from '../common.js';
-import { coinCfg, coinRoom, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
+import { coinCfg, coinRoom, coinMissionRows, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
 const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
@@ -14,7 +14,7 @@ function demoBackend(config, readPlayDay) {
   let coin = 300, cat = null;
   const own = { looks: [], recipes: [] };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
-  const view = (extra = {}) => ({ coin, day: { ...day, mis: [...day.mis], room: coinRoom(config, day) }, missions: C.missions, claimable: coinMissionsDue(config, day).map(m => m.id), jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
+  const view = (extra = {}) => ({ coin, day: { ...day, mis: [...day.mis], room: coinRoom(config, day) }, missions: coinMissionRows(config, day), claimable: coinMissionsDue(config, day).map(m => m.id), jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
     if (readPlayDay) {
@@ -34,7 +34,7 @@ function demoBackend(config, readPlayDay) {
     if (body.t === 'arcade') {
       const medals = body.game === 'medal' ? C.price.medal[1] : 0;
       if (body.game !== 'crane' && body.game !== 'mole' && body.game !== 'medal') throw new Error('遊びが見つかりません');
-      pay(body.game === 'medal' ? C.price.medal[0] : 1); day.arcade = 1;
+      pay(body.game === 'medal' ? C.price.medal[0] : 1); day.arcade++;
       return view({ arcade: { game: body.game, medals } });
     }
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
@@ -148,20 +148,19 @@ export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL
   const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
   if (!cl.S) { el.innerHTML = '<p class="muted">よみこみ中…</p>'; try { await cl.call(undefined); } catch (e) { el.innerHTML = `<p class="muted">${String(e.message || e).slice(0, 30)}</p>`; return; } }
   const S = cl.S, d = S.day, got = new Set(d.mis || []), ready = new Set(S.claimable || []), ic = `<img src="${coinUrl}" alt="">`;
-  const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
-  const done = S.missions.filter((m) => got.has(m.id)).reduce((a, m) => a + m.coin, 0);
-  const total = S.missions.reduce((a, m) => a + m.coin, 0), nd = S.missions.filter((m) => got.has(m.id)).length;
+  const prog = (m) => m.progress ?? Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
+  const done = d.coinIn || 0, total = done + d.room;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   el.innerHTML = `<div class="mk-ms ms2"><div class="ms2-top"><span class="ms2-tl">${MS_ICON}<span>きょうの合計</span></span>` +
     `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
-    `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${nd}/${S.missions.length} できた</span>` +
+    `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${d.room > 0 ? `あと ${d.room} 枚` : '今日の上限に到達'}</span>` +
     `<span class="ms2-tbar"><i style="width:${pct(done, total)}%"></i></span></div>` +
     '<p class="ms2-reward" role="status"></p>' +
-    `<div class="ms2-list">${S.missions.map((m) => { const ok = got.has(m.id), n = prog(m), hard = m.coin >= 20;
+    `<div class="ms2-list">${S.missions.map((m) => { const ok = m.finished ?? got.has(m.id), n = prog(m), hard = m.coin >= 20;
       const reward = ready.has(m.id) ? `<button type="button" class="ms2-c ms2-claim" data-claim="${esc(m.id)}" aria-label="${esc(m.name)}の報酬を受け取る" ${d.room <= 0 ? 'disabled' : ''}>${ic}${Math.min(m.coin, d.room)} 枚<br>受け取る</button>` : `<b class="ms2-c" ${ok ? 'title="受け取り済み"' : ''}>${ic}${m.coin}</b>`;
-      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${esc(m.name)}</span>` +
+      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${esc(m.stat === 'arcade' && m.stage > 1 ? `ゲーセンで ${m.n} 回遊ぶ` : m.stage > 1 && m.stat === 'fish' ? `釣りを ${m.n} 回` : m.stage > 1 && m.stat === 'chores' ? `おてつだいを ${m.n} 回` : m.name)}${m.stage > 1 ? `（${m.stage}周目）` : ''}</span>` +
         `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span>${reward}</div>`; }).join('')}</div>` +
-    `<p class="muted ms2-note">達成したらタップで受け取れます（きょう あと ${d.room} 枚）</p></div>`;
+    `<p class="muted ms2-note">${d.room > 0 ? '報酬を受け取ると、次のミッションに進みます。' : '次のミッションは明日から遊べます。'}</p></div>`;
   const buttons = [...el.querySelectorAll('.ms2-claim:not(:disabled)')];
   for (const button of buttons) button.onclick = async () => {
     buttons.forEach(b => { b.disabled = true; });

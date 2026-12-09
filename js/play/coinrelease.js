@@ -1,7 +1,7 @@
 import { coinClient, mountCoinBalance, renderMissions } from './coinpanel.js';
 
 export const releaseTiles = {
-  mission: ['scroll-text', '島コイン'],
+  mission: ['scroll-text', 'ミッション'],
   gacha: ['dices', 'ガチャ'],
   room: ['armchair', 'インテリア'],
   wear: ['shirt', '着せ替え'],
