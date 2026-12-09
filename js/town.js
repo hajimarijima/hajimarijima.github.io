@@ -125,6 +125,7 @@ async function main() {
   const HD = decorOn(D.config) ? await loadHomeDecor(D) : { homes: [] };
   TM0.data = performance.now();
   const { config, state, world, life, active } = D;
+  if (config.museum?.enabled === false) world.buildings = world.buildings.filter(b => b.type !== config.museum.build);
   // 小さな島の町（world.islands）：木と岩は少ないので、遠い物も 1 本ずつぶつかる物として扱う（far の印は使わない）
   const ISLANDS = !!(world.islands && world.islands.length);
   if (ISLANDS) for (const o of [...world.trees, ...world.rocks]) delete o.far;
@@ -706,6 +707,7 @@ async function main() {
   function makeBridges() {
     const out = [];
     for (const br of world.bridges || []) {
+      if (!br.built && !config.expansion?.bridges?.[br.id]) continue;
       const ex = (state.expansion || {})[br.id];
       const prog = br.built ? 1 : ex ? Math.max(0, Math.min(1, ex.prog || 0)) : 0;
       const isl = world.islands.find((i) => i.id === br.to);
