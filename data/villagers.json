@@ -1617,5 +1617,24 @@
   "display": "kyotaro715",
   "via": "dm",
   "joinedAt": "21:47"
+ },
+ {
+  "key": "aad3902a38",
+  "igId": "f9ad4e63c167d9b8",
+  "name": "riku18811",
+  "userHash": "270ca2e331496fa5",
+  "skin": 198,
+  "joined": "2026-12-09",
+  "joinedDay": 3,
+  "source": "comment",
+  "profile": {
+   "food": "号室に"
+  },
+  "birthday": "08-11",
+  "hidden": false,
+  "display": "riku18811",
+  "via": "dm",
+  "profileAt": "2026-12-09T13:22:18.205Z",
+  "joinedAt": "22:22"
  }
 ]
