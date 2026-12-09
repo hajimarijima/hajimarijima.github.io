@@ -226,10 +226,23 @@ export function coinCfg(config) {
   const c = (config && config.coin) || {};
   return { ...COIN_DEF, ...c, price: { ...COIN_DEF.price, ...(c.price || {}) }, roulette: { ...COIN_DEF.roulette, ...(c.roulette || {}) }, gacha: { ...COIN_DEF.gacha, ...(c.gacha || {}) }, jobs: c.jobs || COIN_DEF.jobs, missions: c.missions || COIN_DEF.missions };
 }
-// その日の記録（day）の回数がとどいたミッションのうち、まだもらっていない物 [{ id, name, coin }]
+export function coinMissionRows(config, day) {
+  const claimed = new Set(day?.mis || []);
+  const dailyLimits = { fish: config?.play?.fishPerDay ?? 5, chores: config?.play?.chorePerDay ?? 5, treasure: 1 };
+  return coinCfg(config).missions.map(m => {
+    const limit = dailyLimits[m.stat] ?? Infinity;
+    let stage = 1, used = 0, id = m.id, n = Math.min(m.n, limit);
+    while (n > 0 && claimed.has(id) && used + n < limit) {
+      used += n;
+      stage++;
+      id = `${m.id}:${stage}`;
+      n = Math.min(m.stat === 'arcade' ? Math.max(3, m.n) : m.n, limit - used);
+    }
+    return { ...m, id, stage, n, progress: Math.min(n, Math.max(0, (Number(day?.[m.stat]) || 0) - used)), finished: n <= 0 || claimed.has(id) };
+  });
+}
 export function coinMissionsDue(config, day) {
-  const C = coinCfg(config), got = new Set((day && day.mis) || []);
-  return C.missions.filter((m) => !got.has(m.id) && (Number(day && day[m.stat]) || (day && day[m.stat] === true ? 1 : 0)) >= m.n);
+  return coinMissionRows(config, day).filter(m => !m.finished && m.progress >= m.n);
 }
 // きょうまだもらえる島コイン（dayMax から、きょうもらった分 day.coinIn を引く）
 export const coinRoom = (config, day) => Math.max(0, coinCfg(config).dayMax - (Number(day && day.coinIn) || 0));
