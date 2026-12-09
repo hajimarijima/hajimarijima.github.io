@@ -1580,5 +1580,24 @@
   "display": "tsumu._.sb",
   "via": "dm",
   "joinedAt": "19:33"
+ },
+ {
+  "key": "ff06b355d9",
+  "igId": "85d2ac7b1f8159b6",
+  "name": "sae951013",
+  "userHash": "b4e990788174d708",
+  "skin": 106,
+  "joined": "2026-12-09",
+  "joinedDay": 3,
+  "source": "comment",
+  "profile": {
+   "food": "あと空のテラス"
+  },
+  "birthday": "10-13",
+  "skinBody": "female",
+  "hidden": false,
+  "display": "sae951013",
+  "profileAt": "2026-12-09T11:17:21.000Z",
+  "joinedAt": "20:28"
  }
 ]
