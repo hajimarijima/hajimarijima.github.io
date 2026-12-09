@@ -1636,5 +1636,23 @@
   "via": "dm",
   "profileAt": "2026-12-09T13:22:18.205Z",
   "joinedAt": "22:22"
+ },
+ {
+  "key": "fdc4a2129c",
+  "igId": "14647a329a800ac8",
+  "name": "kaz_7p68",
+  "userHash": "b029a39ebece6d82",
+  "skin": 147,
+  "joined": "2026-12-09",
+  "joinedDay": 3,
+  "source": "comment",
+  "birthday": "09-02",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "kaz_7p68",
+  "via": "dm",
+  "joinedAt": "00:32"
  }
 ]
