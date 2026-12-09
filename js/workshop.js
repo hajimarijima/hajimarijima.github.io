@@ -228,18 +228,36 @@ export function coinCfg(config) {
 }
 export function coinMissionRows(config, day) {
   const claimed = new Set(day?.mis || []);
-  const dailyLimits = { fish: config?.play?.fishPerDay ?? 5, chores: config?.play?.chorePerDay ?? 5, treasure: 1 };
-  return coinCfg(config).missions.map(m => {
-    const limit = dailyLimits[m.stat] ?? Infinity;
-    let stage = 1, used = 0, id = m.id, n = Math.min(m.n, limit);
-    while (n > 0 && claimed.has(id) && used + n < limit) {
+  const limits = { fish: config?.play?.fishPerDay ?? 5, chores: config?.play?.chorePerDay ?? 5, treasure: 1 };
+  const progress = stat => Math.max(0, Number(day?.[stat]) || 0);
+  const rows = [];
+  for (const m of coinCfg(config).missions) {
+    const limit = limits[m.stat] ?? Infinity;
+    let stage = 1, used = 0, n = Math.min(m.n, limit);
+    while (n > 0) {
+      const id = stage === 1 ? m.id : m.id + ':' + stage;
+      const finished = claimed.has(id);
+      const current = Math.min(n, Math.max(0, progress(m.stat) - used));
+      if (!finished || used + n >= limit) rows.push({ ...m, id, stage, n, progress: current, finished });
+      if ((!finished && current < n) || used + n >= limit) break;
       used += n;
       stage++;
-      id = `${m.id}:${stage}`;
       n = Math.min(m.stat === 'arcade' ? Math.max(3, m.n) : m.n, limit - used);
     }
-    return { ...m, id, stage, n, progress: Math.min(n, Math.max(0, (Number(day?.[m.stat]) || 0) - used)), finished: n <= 0 || claimed.has(id) };
-  });
+  }
+  const bonuses = [
+    { id: 'fish-and-help', name: '釣りを 3 回、おてつだいを 2 回', stat: 'fish', needs: { fish: 3, chores: 2 }, coin: 15 },
+    { id: 'treasure-and-fish', name: '宝探しをして、釣りを 2 回', stat: 'treasure', needs: { treasure: 1, fish: 2 }, coin: 15 },
+    { id: 'help-and-treasure', name: 'おてつだいを 3 回して、宝探しをする', stat: 'chores', needs: { chores: 3, treasure: 1 }, coin: 15 },
+  ];
+  for (const m of bonuses) {
+    const tasks = Object.entries(m.needs);
+    if (!tasks.every(([stat, n]) => n <= limits[stat]) || progress(m.stat) < m.needs[m.stat]) continue;
+    const n = tasks.reduce((total, [, need]) => total + need, 0);
+    const done = tasks.reduce((total, [stat, need]) => total + Math.min(need, progress(stat)), 0);
+    rows.push({ ...m, n, progress: done, finished: claimed.has(m.id) });
+  }
+  return rows;
 }
 export function coinMissionsDue(config, day) {
   return coinMissionRows(config, day).filter(m => !m.finished && m.progress >= m.n);
