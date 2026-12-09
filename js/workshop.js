@@ -281,7 +281,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
