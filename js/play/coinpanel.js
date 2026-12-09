@@ -79,6 +79,7 @@ const MS_COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'
 const MS_CSS = `
 .pw-coin { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px 8px; border-radius: 999px; background: #fff0ce; color: #78500c; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .pw-coin img { width: 18px; height: 18px; image-rendering: pixelated; }
+.ms2-flying-coin { position: fixed; inset: 0 auto auto 0; z-index: 1000; width: 22px; height: 22px; image-rendering: pixelated; pointer-events: none; }
 .ms2-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tl bal" "big sub" "bar bar"; align-items: center; gap: 2px 10px; margin: 0 0 10px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, #fff7e3, #ffe8bf); border: 2px solid #f1d49a; }
 .ms2-tl { grid-area: tl; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
 .ms2-bal { grid-area: bal; justify-self: end; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #8a6a3a; white-space: nowrap; }
@@ -92,37 +93,37 @@ const MS_CSS = `
 .ms2-tbar { grid-area: bar; display: block; height: 8px; margin-top: 6px; border-radius: 999px; background: rgba(120, 80, 0, .12); overflow: hidden; }
 .ms2-tbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f6c34f, #f08a24); }
 .ms2-list { display: grid; gap: 6px; }
-.ms2-row { --mc: #3f9a55; --mk: #23743a; --mbg: #e3f4e7; position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr) 104px 64px; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.ms2-row { --mc: #3f9a55; --mk: #23743a; --mbg: #e3f4e7; position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(64px, 104px) 88px; grid-template-areas: "k t p c"; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); overflow: hidden; scroll-margin-block: 12px; }
+.ms2-row[data-next-mission] { outline: 2px solid var(--mc); outline-offset: -2px; }
 .ms2-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--mc); }
 .ms2-row.hard { --mc: #e8692c; --mk: #b8410f; --mbg: #fde6d8; }
-.ms2-k { justify-self: start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--mbg); color: var(--mk); white-space: nowrap; }
-.ms2-t { min-width: 0; font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ms2-p { display: grid; gap: 4px; }
+.ms2-k { grid-area: k; justify-self: start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--mbg); color: var(--mk); white-space: nowrap; }
+.ms2-t { grid-area: t; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.ms2-p { grid-area: p; display: grid; gap: 4px; min-width: 0; }
 .ms2-n { display: inline-flex; align-items: center; justify-self: end; gap: 3px; font-size: 12px; color: var(--sub); white-space: nowrap; }
 .ms2-n b { font-size: 14px; color: var(--ink); }
 .ms2-ck { color: var(--mc); }
 .ms2-pb { display: block; height: 5px; border-radius: 999px; background: #eee5d3; overflow: hidden; }
 .ms2-pb i { display: block; height: 100%; border-radius: inherit; background: var(--mc); }
-.ms2-c { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 15px; color: var(--accent-ink); white-space: nowrap; }
+.ms2-c { grid-area: c; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 15px; color: var(--accent-ink); white-space: nowrap; }
 .ms2-c img { width: 16px; height: 16px; image-rendering: pixelated; }
 .ms2-row.done { background: #f6f4ee; border-color: #e9e3d5; }
 .ms2-row.done::before { opacity: .45; }
 .ms2-row.done .ms2-t { color: var(--sub); }
 .ms2-row.done .ms2-k, .ms2-row.done .ms2-c { opacity: .6; }
 .ms2-note { margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
-.ms2-claim { justify-self: end; min-height: 35px; border: 1px solid #d88c27; border-radius: 10px; padding: 3px 6px; background: #ffda78; color: #624008; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ms2-claim { display: grid; justify-items: center; align-content: center; justify-content: center; gap: 1px; width: 100%; min-height: 44px; border: 1px solid #d88c27; border-radius: 10px; padding: 4px; background: #ffda78; color: #624008; font-size: 12px; line-height: 1.2; font-weight: 800; cursor: pointer; }
+.ms2-claim-amount { display: inline-flex; align-items: center; gap: 3px; }
 .ms2-claim img { width: 14px; height: 14px; image-rendering: pixelated; }
 .ms2-claim:disabled { opacity: .55; cursor: default; }
 .ms2-reward { margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; background: #fff0bd; color: #765019; font-size: 13px; font-weight: 800; }
 .ms2-reward:empty { display: none; }
 @media (max-width: 600px) {
   .ms2-big { font-size: 32px; }
-  .ms2-row { grid-template-columns: 74px minmax(0, 1fr) auto; grid-template-areas: "k t c" "k p c"; gap: 5px 10px; padding: 9px 10px 9px 14px; }
-  .ms2-k { grid-area: k; align-self: start; margin-top: 1px; }
-  .ms2-t { grid-area: t; }
-  .ms2-p { grid-area: p; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+  .ms2-row { grid-template-columns: auto minmax(0, 1fr) 76px; grid-template-areas: "k t c" "p p c"; gap: 5px 8px; padding: 9px 10px 9px 14px; }
+  .ms2-k { align-self: start; margin-top: 1px; }
+  .ms2-p { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
   .ms2-n { justify-self: start; }
-  .ms2-c, .ms2-claim { grid-area: c; }
 }
 `;
 const MS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>';
@@ -137,13 +138,50 @@ export function mountCoinBalance(after, client) {
   addMissionStyles();
   const balance = document.createElement('span');
   balance.className = 'pw-coin';
-  balance.innerHTML = `<img src="${COIN_URL}" alt="">島コイン <b>—</b>`;
+  balance.innerHTML = `<img src="${COIN_URL}" alt=""><b>—</b>`;
+  balance.setAttribute('role', 'group');
+  balance.setAttribute('aria-label', '島コイン残高');
   after.after(balance);
   const number = balance.querySelector('b');
   client.subs.push(({ coin }) => { number.textContent = `${coin} 枚`; });
 }
 
-export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL } = {}) {
+async function flyMissionCoins(from, target, coinUrl) {
+  if (!from || !target || !from.width || !target.getBoundingClientRect().width ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = target.getBoundingClientRect();
+  const x = from.left + from.width / 2 - 11;
+  const y = from.top + from.height / 2 - 11;
+  const endX = to.left + to.width / 2 - 11;
+  const endY = Math.max(0, to.top + to.height / 2 - 11);
+  await Promise.all([-30, 25, -17, 38, 0].map(async (offset, index) => {
+    const coin = document.createElement('img');
+    coin.className = 'ms2-flying-coin';
+    coin.src = coinUrl;
+    coin.alt = '';
+    document.body.append(coin);
+    try {
+      await coin.animate([
+        { transform: `translate(${x}px, ${y}px) scale(.75)` },
+        { transform: `translate(${(x + endX) / 2 + offset}px, ${Math.min(y, endY) + (y - endY) * .2}px) scale(1.15)`, offset: .52 },
+        { transform: `translate(${endX}px, ${endY}px) scale(.65)`, opacity: .25 },
+      ], { duration: 490, delay: index * 42, fill: 'both', easing: 'ease-out' }).finished;
+    } catch {
+      // Canceled animations still need to remove the temporary coins.
+    } finally {
+      coin.remove();
+    }
+  }));
+  if (target.isConnected) target.animate([{ transform: 'scale(1.26)' }, { transform: 'scale(1)' }], { duration: 250, easing: 'ease-out' });
+}
+
+function missionName(m) {
+  if (m.stage <= 1 || !m.stage) return m.name;
+  const name = { arcade: `ゲーセンで ${m.n} 回遊ぶ`, fish: `釣りを ${m.n} 回`, chores: `おてつだいを ${m.n} 回` }[m.stat] || m.name;
+  return `${name}（${m.stage}周目）`;
+}
+
+export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL, afterClaim } = {}) {
   addMissionStyles();
   const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
   if (!cl.S) { el.innerHTML = '<p class="muted">よみこみ中…</p>'; try { await cl.call(undefined); } catch (e) { el.innerHTML = `<p class="muted">${String(e.message || e).slice(0, 30)}</p>`; return; } }
@@ -151,14 +189,18 @@ export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL
   const prog = (m) => m.progress ?? Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
   const done = d.coinIn || 0, total = done + d.room;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const incomplete = S.missions.filter(m => !(m.finished ?? got.has(m.id)));
+  const next = afterClaim && d.room > 0 &&
+    (incomplete.find(m => m.stat === afterClaim.stat) || incomplete.find(m => ready.has(m.id)) || incomplete[0]);
+  const missions = next ? [next, ...S.missions.filter(m => m !== next)] : S.missions;
   el.innerHTML = `<div class="mk-ms ms2"><div class="ms2-top"><span class="ms2-tl">${MS_ICON}<span>きょうの合計</span></span>` +
     `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
     `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${d.room > 0 ? `あと ${d.room} 枚` : '今日の上限に到達'}</span>` +
     `<span class="ms2-tbar"><i style="width:${pct(done, total)}%"></i></span></div>` +
     '<p class="ms2-reward" role="status"></p>' +
-    `<div class="ms2-list">${S.missions.map((m) => { const ok = m.finished ?? got.has(m.id), n = prog(m), hard = m.coin >= 20;
-      const reward = ready.has(m.id) ? `<button type="button" class="ms2-c ms2-claim" data-claim="${esc(m.id)}" aria-label="${esc(m.name)}の報酬を受け取る" ${d.room <= 0 ? 'disabled' : ''}>${ic}${Math.min(m.coin, d.room)} 枚<br>受け取る</button>` : `<b class="ms2-c" ${ok ? 'title="受け取り済み"' : ''}>${ic}${m.coin}</b>`;
-      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${esc(m.stat === 'arcade' && m.stage > 1 ? `ゲーセンで ${m.n} 回遊ぶ` : m.stage > 1 && m.stat === 'fish' ? `釣りを ${m.n} 回` : m.stage > 1 && m.stat === 'chores' ? `おてつだいを ${m.n} 回` : m.name)}${m.stage > 1 ? `（${m.stage}周目）` : ''}</span>` +
+    `<div class="ms2-list">${missions.map((m) => { const ok = m.finished ?? got.has(m.id), n = prog(m), hard = m.coin >= 20, name = esc(missionName(m));
+      const reward = ready.has(m.id) ? `<button type="button" class="ms2-c ms2-claim" data-claim="${esc(m.id)}" aria-label="${name}の報酬を受け取る" ${d.room <= 0 ? 'disabled' : ''}><span class="ms2-claim-amount">${ic}${Math.min(m.coin, d.room)} 枚</span><span>受け取る</span></button>` : `<b class="ms2-c" ${ok ? 'title="受け取り済み"' : ''}>${ic}${m.coin}</b>`;
+      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"${m === next ? ' data-next-mission tabindex="-1"' : ''}><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${name}</span>` +
         `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span>${reward}</div>`; }).join('')}</div>` +
     `<p class="muted ms2-note">${d.room > 0 ? '報酬を受け取ると、次のミッションに進みます。' : '次のミッションは明日から遊べます。'}</p></div>`;
   const buttons = [...el.querySelectorAll('.ms2-claim:not(:disabled)')];
@@ -173,13 +215,21 @@ export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL
       return;
     }
     if (!el.contains(button)) return;
-    await renderMissions(el, { config, W, client: cl, coinUrl });
+    if (result.claimed) {
+      const from = button.querySelector('img').getBoundingClientRect();
+      await flyMissionCoins(from, document.querySelector('#whobox .pw-coin img'), coinUrl);
+      if (!el.contains(button)) return;
+    }
+    const claimedMission = result.claimed && S.missions.find(m => m.id === result.claimed.id);
+    await renderMissions(el, { config, W, client: cl, coinUrl, afterClaim: claimedMission });
     const notice = el.querySelector('.ms2-reward');
     if (!notice) return;
     notice.textContent = result.claimed ? `島コイン +${result.claimed.coin} 枚！` : '受け取り済みです';
-    if (result.claimed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      notice.animate([{ transform: 'translateY(5px) scale(.96)', opacity: .45 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 360, easing: 'ease-out' });
-    }
+    const nextRow = el.querySelector('[data-next-mission]');
+    if (!nextRow) return;
+    notice.textContent += ` 次のミッションは「${nextRow.querySelector('.ms2-t').textContent}」です。`;
+    nextRow.focus({ preventScroll: true });
+    nextRow.scrollIntoView({ block: 'nearest' });
   };
 }
 
