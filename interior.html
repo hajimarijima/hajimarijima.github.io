@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部屋の模様替え</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root { --bg: #f6f1e4; --card: #fffdf6; --ink: #2f2c26; --sub: #7a7466; --red: #b8312f; --line: #e4dccb; --blue: #2f6fa8; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 12px 16px 24px; }
+  h1 { font-size: 20px; margin: 2px 0 8px; white-space: nowrap; }
+  button { font: inherit; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0; }
+  .bar::-webkit-scrollbar { display: none; }
+  .bar button { flex: none; padding: 6px 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; font-weight: 700; }
+  .bar button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .acts { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 6px; margin: 8px 0 10px; }
+  .acts button { padding: 11px 4px; border: none; border-radius: 12px; font-weight: 800; font-size: 14px; background: #e8e0cc; box-shadow: 0 3px 0 rgba(0,0,0,.14); }
+  .acts button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.14); }
+  .acts .big { background: var(--red); color: #fff; font-size: 16px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+  .cols > div { min-width: 0; }
+  @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .view { position: relative; width: 100%; height: min(64vh, 560px); min-height: 280px; border-radius: 18px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.14); background: #eaf3f6; }
+  .view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .hint { position: absolute; left: 10px; top: 8px; font-size: 12px; font-weight: 700; color: #2f4a5e; background: rgba(255,255,255,.8); padding: 3px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .pick { display: grid; grid-template-columns: 34px 34px minmax(0, 1fr) 34px; /* ラベルの幅をそろえて、矢印の位置を行ごとに同じに */ align-items: center; gap: 4px; background: var(--card); border-radius: 12px; padding: 5px 6px; box-shadow: 0 2px 6px rgba(0,0,0,.07); }
+  .pick b { font-size: 12px; color: var(--sub); white-space: nowrap; padding: 0 2px; }
+  .pick span { font-size: 13px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; }
+  .pick button { height: 30px; border: none; border-radius: 8px; background: #efe8d6; font-weight: 900; font-size: 15px; }
+  .right { background: var(--card); border-radius: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.1); padding: 10px; }
+  #count { font-size: 13px; font-weight: 800; margin: 2px 2px 8px; white-space: nowrap; }
+  #cats button { padding: 4px 10px; font-size: 12px; }
+  #cats button.on { background: #c8902a; border-color: #c8902a; }
+  .grid { height: 470px; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-content: start; margin-top: 8px; padding: 1px; }
+  @media (max-width: 860px) { .grid { height: 420px; } }
+  .it { border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 3px 2px 5px; text-align: center; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .it:active { border-color: var(--red); }
+  .it { position: relative; }
+  .it .mi { position: absolute; right: 6px; top: 4px; font-size: 11px; font-weight: 800; color: #b0a890; }
+  .it.lock { background: #f7f4ec; }
+  .own { display: flex; align-items: center; gap: 8px; margin: -2px 2px 8px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .own label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .own span { margin-left: auto; }
+  .own span:first-child { margin-left: 0; }
+  @media (max-width: 420px) { .own span:first-child { display: none; } } /* 携帯では説明を出さず、数が切れないように */
+  .it img { width: 64px; height: 64px; display: block; }
+  .it .nm { font-size: 11px; font-weight: 800; white-space: nowrap; letter-spacing: -.02em; max-width: 100%; overflow: hidden; }
+  .it .sz { font-size: 10px; color: var(--sub); white-space: nowrap; max-width: 100%; overflow: hidden; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 6px; }
+  .foot small { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+  .foot button { padding: 6px 12px; border: 2px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; flex: none; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: rgba(30,30,30,.86); color: #fff; padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; opacity: 0; transition: .2s; pointer-events: none; z-index: 5; }
+  #toast.on { opacity: 1; transform: translateX(-50%); }
+  @media (max-width: 420px) {
+    .page { padding: 10px 12px 20px; }
+    h1 { font-size: 18px; }
+    .acts { grid-template-columns: 1fr 1fr 1fr; }
+    .acts .big { grid-column: 1 / -1; }
+    .acts button { font-size: 13px; padding: 10px 2px; }
+    .picks { grid-template-columns: 1fr; gap: 6px; }
+    .view { height: 300px; min-height: 0; }
+  }
+  .movebar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: none; align-items: center; justify-content: center; gap: 5px; background: rgba(255,253,246,.94); border-radius: 14px; padding: 5px 6px; box-shadow: 0 3px 10px rgba(0,0,0,.18); }
+  .movebar.on { display: flex; }
+  .movebar b { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+  .movebar button { flex: none; height: 36px; min-width: 36px; padding: 0 8px; font-size: 16px; border: none; border-radius: 9px; background: #efe8d6; font-weight: 900; font-size: 14px; }
+  .movebar .put { background: #f4d8d0; }
+  .movebar .step { background: #dfe9f2; font-size: 12px; min-width: 52px; }
+  /* 携帯：ボタンは幅に合わせて縮む（バーが白い帯・画面の外へ出ない。2 段にしない） */
+  @media (max-width: 560px) { .movebar { left: 6px; right: 6px; gap: 3px; padding: 4px; } .movebar button { flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 3px; font-size: 13px; } .movebar .step { min-width: 0; font-size: 11px; } }
+  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 6; padding: 16px; }
+  #sheet.on { display: flex; }
+  .sh { width: min(360px, 100%); background: var(--card); border-radius: 18px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .sh .top { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .sh img { width: 88px; height: 88px; background: #fff; border-radius: 14px; border: 2px solid var(--line); }
+  .sh h2 { margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; }
+  .sh small { color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .sh .lbl { font-size: 12px; font-weight: 800; color: var(--sub); margin: 12px 0 4px; }
+  #shRecipe { display: flex; flex-wrap: wrap; gap: 6px; } #shRecipe[hidden] { display: none; }
+  #shMake { grid-column: 1 / -1; }
+  #shRecipe span { background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .sh .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .sh .btns button { padding: 11px 4px; border: none; border-radius: 12px; font-weight: 800; font-size: 14px; color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.14); }
+  #shMake { background: #3a8a5a; } #shBuy { background: var(--blue); }
+  #shClose { grid-column: 1 / -1; background: #e8e0cc !important; color: var(--ink) !important; }
+  .sh .note { font-size: 11px; color: var(--sub); margin-top: 8px; white-space: nowrap; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>部屋の模様替え</h1>
+  <div class="bar" id="themes"></div>
+  <div class="acts">
+    <button id="rollAll" class="big">ぜんぶランダム</button>
+    <button id="rollFurn">家具だけ</button>
+    <button id="rollLook">壁と床だけ</button>
+    <button id="clear">空にする</button>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="view" id="view"><div class="hint" id="info"></div><div class="movebar" id="movebar"><button id="mvL" aria-label="左へ">←</button><button id="mvU" aria-label="奥へ">↑</button><button id="mvD" aria-label="手前へ">↓</button><button id="mvR" aria-label="右へ">→</button><button id="mvRot">回す</button><button id="mvStep" class="step" aria-label="動かす刻み">½マス</button><button id="mvPut" class="put">しまう</button><button id="mvX" aria-label="やめる">✕</button></div></div>
+      <div class="picks">
+        <div class="pick"><b>壁紙</b><button id="wPrev" aria-label="前の壁紙">‹</button><span id="wallName"></span><button id="wNext" aria-label="次の壁紙">›</button></div>
+        <div class="pick"><b>床</b><button id="fPrev" aria-label="前の床">‹</button><span id="floorName"></span><button id="fNext" aria-label="次の床">›</button></div>
+      </div>
+    </div>
+    <div class="right">
+      <div id="count"></div>
+      <div class="own"><span>ガチャで出た家具を置けます</span><span id="ownCount"></span></div>
+      <div class="bar" id="cats"></div>
+      <div class="grid" id="grid"></div>
+      <div class="foot"><small>押すと値段／部屋の家具は押して動かす</small><button id="undo">最後を取る</button></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="sheet"><div class="sh"><div class="top"><img id="shIcon" alt=""><div><h2 id="shName"></h2><small id="shPlace"></small></div></div><div id="shRecipe" hidden></div><div class="btns"><button id="shMake">置く</button><button id="shBuy" hidden></button><button id="shClose">とじる</button></div></div></div>
+<script type="module" src="js/play/interior.js"></script>
+</body>
+</html>
