@@ -665,7 +665,7 @@ async function main() {
   const q = new URLSearchParams(location.search).get('tab');
   const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
-  const released = !guest && !!(config.coin && config.coin.on);
+  const released = !!config.coin?.on;
   if (released) { Object.assign(TILE, releaseTiles); okTabs.push(...Object.keys(releaseTiles)); }
   Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'] });
   // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
@@ -675,7 +675,7 @@ async function main() {
   hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
-  const coinRelease = released ? mountCoinRelease({ back, config, W, villager: v }) : null;
+  const coinRelease = released && !guest ? mountCoinRelease({ back, config, W, villager: v }) : null;
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     coinRelease?.close();
@@ -700,13 +700,19 @@ async function main() {
     renderer.setAnimationLoop(stage.hidden ? null : frame);
     if (!stage.hidden) resize();
   }
-  hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
+  hub.addEventListener('click', (e) => {
+    const tile = e.target.closest('.phub-tile');
+    if (!tile) return;
+    if (guest && Object.hasOwn(releaseTiles, tile.dataset.go)) location.assign('login.html');
+    else openTile(tile.dataset.go);
+  });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
   // ゲーセンの JS は、タイルの一覧を出して手があいた時に先に読んでおく（押してからの待ちを短く。台を作るのは押してから）
   if (okTabs.includes('arcade')) { const pre = () => import('./arcade.js').catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(pre, { timeout: 4000 }); else setTimeout(pre, 2000); }
-  if (okTabs.includes(q)) openTile(q); else { setTab('fish'); showHub(); }
-  addEventListener('pageshow', (e) => { if (e.persisted && !okTabs.includes(q)) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
+  const openRequestedTile = okTabs.includes(q) && (!guest || !Object.hasOwn(releaseTiles, q));
+  if (openRequestedTile) openTile(q); else { setTab('fish'); showHub(); }
+  addEventListener('pageshow', (e) => { if (e.persisted && !openRequestedTile) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
   if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });
 }
 
