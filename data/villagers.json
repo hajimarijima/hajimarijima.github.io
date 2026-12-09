@@ -1688,5 +1688,22 @@
   "display": "1_t324",
   "via": "dm",
   "joinedAt": "01:38"
+ },
+ {
+  "key": "b1b11d77cb",
+  "igId": "901159a5c8d20beb",
+  "name": "tas._.q7u8",
+  "userHash": "d8602c6f8822fcf0",
+  "skin": 160,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "08-07",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "tas._.q7u8",
+  "joinedAt": "07:00"
  }
 ]
