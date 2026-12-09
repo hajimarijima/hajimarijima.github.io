@@ -3,7 +3,7 @@
   "market": { "on": false, "note": "トレード（掲示板・指名）。まだテスト中なので on は false（遊ぶのタブ・受け口の /play/trade・毎日の更新の入れかえを止める。見本では見られる）。始める時に true" },
   "arcade": { "on": true, "note": "遊ぶのゲーセンタブ（js/play/arcade.js）とトップの島のゲームセンターの入口。on が true の時だけタブが出る。コインは島コインができるまで端末のテストのコイン" },
   "title": "はじまり島",
-  "pages": { "hide": ["vote.html", "rank.html", "badges.html"], "loginOk": [] },
+  "pages": { "hide": ["vote.html", "museum.html", "badges.html"], "loginOk": [] },
   "pagesNote": "しまっておくページ（js/pages.js）。hide に入れたページは上のメニュー・スマホのメニュー・ほかの画面からのリンクに出さず、URL を開くと「乞うご期待！」と町へもどるボタンだけ出す（コードとデータはそのまま）。loginOk に入れたページは、ログインしている端末（js/session.js）だけ URL で今までどおり開ける（メニューには出さない。今は空＝遊ぶもだれも開けない）。釣り（fish.html）はランキング、探索（cave.html）は遊ぶと同じ扱い。もどす時は hide から消す",
   "login": { "oldLinkUntil": "2026-12-11 23:59" },
   "chest": { "show": false, "note": "町のチェストを島の画面に出すか（js/chestshow.js）。false の間は、海べのチェストの模型・名札・押せる所を置かず、押しても開かない。島のいまの欄は「あつまり具合」にして中身は出さず、年表の文の「チェスト」も外す。world.json の chest・受け口・毎日の更新の在庫はそのまま。true にすれば今までどおり出る" },
@@ -1636,7 +1636,7 @@
   },
   "museum": {
     "note": "博物館（js/museum.js・tools/museum.js・museum.html・遊ぶの「寄贈」・受け口の /play/donate）。村人が unlockVillagers 人になった日の朝の更新で、島の在庫（チェスト）の cost を使って build の建物が町割りの「みんなの区」（集会所の近く）に自動で建つ（足りなければ足りた朝）。それまでは場所に「建設中」の足場が出る。島に 1 つ。寄贈：遊ぶの「寄贈」で持ち物の中のまだない物を押すと、次の朝の更新で並ぶ。同じ物は最初の 1 人（同じ朝なら押した時刻が早い人）。寄贈したら持ち物から 1 つ減る。1 人 1 日 perDay 点まで。rooms：部屋ごとの物（まだの物は「？」のシルエット）。center：水そうのまん中に大きく置く物。全部うまると「博物館コンプリート」の行事。寄贈した数のバッジは badges.list.donor、称号は titles の donor_*",
-    "enabled": true,
+    "enabled": false,
     "unlockVillagers": 150,
     "build": "hakubutsukan",
     "cost": { "wood": 60, "stone": 40 },
@@ -2475,18 +2475,7 @@
   },
   "expansion": {
     "note": "島を広げる決まり（小さな島の町だけ。前の広い平地の町では動かない）。北の海の向こうに「北の島」があり、はじめは行けない。村人（管理者はのぞく）が villagers 人をこえた日から、チェストの木材と石を毎日 perDay まで使って橋を作る（keep の分はチェストに残す）。cost の分がそろうと橋ができあがり、次の日から村人が北の島で木を切り・岩を掘り・家を建てられる。workShare：橋ができたあと、木こりと石掘りのうち北の島へ働きに行く人の割合。crew：毎日橋を作る人数。数を変えれば早くも遅くもできる。north のほかの橋は海の島々（tools/island_layout.js の SEA_ISLES）へ：world.json の橋の from の島が開いていて、ほかの橋を作っていない時だけ、villagers・minDay がそろえば 1 つずつ作り始める。できた日に、その島に木・岩・家の区画が置かれる",
-    "bridges": {
-      "north": { "villagers": 50, "minDay": 2, "cost": { "wood": 60, "stone": 24 }, "perDay": {"wood": 60, "stone": 24}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.35, "crew": 3 },
-      "iwa": { "villagers": 200, "minDay": 4, "cost": {"wood": 150, "stone": 100}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "minami": { "villagers": 250, "minDay": 6, "cost": {"wood": 170, "stone": 110}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "kame": { "villagers": 300, "minDay": 8, "cost": {"wood": 190, "stone": 120}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "kujira": { "villagers": 350, "minDay": 10, "cost": {"wood": 210, "stone": 140}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "mori": { "villagers": 400, "minDay": 12, "cost": {"wood": 230, "stone": 150}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "umineko": { "villagers": 450, "minDay": 14, "cost": {"wood": 250, "stone": 160}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "takara": { "villagers": 500, "minDay": 16, "cost": {"wood": 270, "stone": 180}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "yuuhi": { "villagers": 570, "minDay": 18, "cost": {"wood": 290, "stone": 190}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 },
-      "hoshi": { "villagers": 680, "minDay": 20, "cost": {"wood": 320, "stone": 210}, "perDay": {"wood": 40, "stone": 25}, "keep": { "wood": 10, "stone": 5 }, "workShare": 0.3, "crew": 3 }
-    }
+    "bridges": {}
   },
   "cave": {
     "note": "洞窟と探索（決まりは js/workshop.js の「洞窟と探索」、毎日の更新は tools/cave.js、遊ぶは受け口の /play/explore）。3 つ目の島（isle：海の向こうの大きな島 far）の山の斜面に自然にできた洞窟。村人が unlockVillagers 人になった日の朝の更新で開き、それまでは遊ぶの「探索」も出さない。floors：地下 1 階からの階。ores は階ごとの鉱石の出やすさ（鉄は細い鉱脈で 1〜2 個・金とダイヤはまれに 1 個。かたまりでは出ない）。need：その階からみんなの探索度がいくつで次の階が開くか。mine：石掘りの村人のうち workShare（max 人まで）が毎日洞窟でも perMiner 回掘る（鉱石の持ち方の設定どおり、自分で持つ人は自分の鉱石袋へ、ほかはチェストへ）。progress：探索度は 1 日に 洞窟で掘った人 × perMiner ＋ 遊ぶで探索した人 × perExplorer 進む（受け口では足さず、毎日の更新がその日の記録の数から数える）。explore：遊ぶの探索。1 日 perDay 回・道を steps 回選ぶ。paths は道ごとの出来事の重み（ore 鉱石・fish 洞窟の魚（fish のある階＝地底湖だけ）・chest 宝箱・foe 魔物・none 何もない。down は 1 つ下の階の鉱石）。chest は [物, 数, 重み]。mapP：宝箱から宝の地図が出る見こみ。foes：[種類, 名前, 重み]。winP：階ごとの魔物に勝つ見こみ（役職ができるまでは運だけ）。負けるとそこで帰り、取った物は半分",
