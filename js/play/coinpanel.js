@@ -111,7 +111,7 @@ const MS_CSS = `
 .ms2-row.done::before { opacity: .45; }
 .ms2-row.done .ms2-t { color: var(--sub); }
 .ms2-row.done .ms2-k, .ms2-row.done .ms2-c { opacity: .6; }
-.ms2-note { margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
+.ms2-note { margin: 8px 0 0; font-size: 12px; }
 .ms2-claim { display: grid; justify-items: center; align-content: center; justify-content: center; gap: 1px; width: 100%; min-height: 44px; border: 1px solid #d88c27; border-radius: 10px; padding: 4px; background: #ffda78; color: #624008; font-size: 12px; line-height: 1.2; font-weight: 800; cursor: pointer; }
 .ms2-claim-amount { display: inline-flex; align-items: center; gap: 3px; }
 .ms2-claim img { width: 14px; height: 14px; image-rendering: pixelated; }
@@ -176,9 +176,8 @@ async function flyMissionCoins(from, target, coinUrl) {
 }
 
 function missionName(m) {
-  if (m.stage <= 1 || !m.stage) return m.name;
-  const name = { arcade: `ゲーセンで ${m.n} 回遊ぶ`, fish: `釣りを ${m.n} 回`, chores: `おてつだいを ${m.n} 回` }[m.stat] || m.name;
-  return `${name}（${m.stage}周目）`;
+  if (!m.stage || m.stage <= 1) return m.name;
+  return { arcade: `ゲーセンで ${m.n} 回遊ぶ`, fish: `釣りを ${m.n} 回`, chores: `おてつだいを ${m.n} 回` }[m.stat] || m.name;
 }
 
 export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL, afterClaim } = {}) {
@@ -189,10 +188,11 @@ export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL
   const prog = (m) => m.progress ?? Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
   const done = d.coinIn || 0, total = done + d.room;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-  const incomplete = S.missions.filter(m => !(m.finished ?? got.has(m.id)));
+  const incomplete = S.missions.filter(m => !(m.finished ?? got.has(m.id)) && !ready.has(m.id));
   const next = afterClaim && d.room > 0 &&
-    (incomplete.find(m => m.stat === afterClaim.stat) || incomplete.find(m => ready.has(m.id)) || incomplete[0]);
-  const missions = next ? [next, ...S.missions.filter(m => m !== next)] : S.missions;
+    (incomplete.find(m => m.stat === afterClaim.stat) || incomplete[0]);
+  const available = [...incomplete, ...S.missions.filter(m => ready.has(m.id))];
+  const missions = next ? [next, ...available.filter(m => m !== next)] : available;
   el.innerHTML = `<div class="mk-ms ms2"><div class="ms2-top"><span class="ms2-tl">${MS_ICON}<span>きょうの合計</span></span>` +
     `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
     `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${d.room > 0 ? `あと ${d.room} 枚` : '今日の上限に到達'}</span>` +
@@ -202,7 +202,7 @@ export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL
       const reward = ready.has(m.id) ? `<button type="button" class="ms2-c ms2-claim" data-claim="${esc(m.id)}" aria-label="${name}の報酬を受け取る" ${d.room <= 0 ? 'disabled' : ''}><span class="ms2-claim-amount">${ic}${Math.min(m.coin, d.room)} 枚</span><span>受け取る</span></button>` : `<b class="ms2-c" ${ok ? 'title="受け取り済み"' : ''}>${ic}${m.coin}</b>`;
       return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"${m === next ? ' data-next-mission tabindex="-1"' : ''}><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${name}</span>` +
         `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span>${reward}</div>`; }).join('')}</div>` +
-    `<p class="muted ms2-note">${d.room > 0 ? '報酬を受け取ると、次のミッションに進みます。' : '次のミッションは明日から遊べます。'}</p></div>`;
+    `<p class="muted ms2-note">${d.room > 0 ? '達成すると次のミッションが出ます。報酬はあとからも受け取れます。' : '次のミッションは明日から遊べます。'}</p></div>`;
   const buttons = [...el.querySelectorAll('.ms2-claim:not(:disabled)')];
   for (const button of buttons) button.onclick = async () => {
     buttons.forEach(b => { b.disabled = true; });
