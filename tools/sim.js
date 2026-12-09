@@ -63,10 +63,15 @@ function area(p, world) {
 }
 
 // 「どこに建てる？」の 3 つの候補。空いている区画から、海のそば・森の入口・広場の近くを 1 つずつ
-function siteOptions(world, state) {
+function connectedIsland(world, config, id) {
+  if (!config.expansion?.bridges) return true;
+  return (world.bridges || []).some(br => br.to === id && br.built && Object.hasOwn(config.expansion.bridges, br.id));
+}
+
+function siteOptions(world, state, config) {
   const used = new Set(world.buildings.map((b) => b.plot));
   // まだ橋がかかっていない島の区画は、候補に出さない
-  const openIsl = (id) => !id || IS.isOpen((world.islands || []).find((i) => i.id === id));
+  const openIsl = (id) => !id || (IS.isOpen((world.islands || []).find((i) => i.id === id)) && connectedIsland(world, config, id));
   const C = ctrOf(world);
   const r = (p) => Math.hypot(p.x - C.x, p.z - C.z);
   const free0 = world.plots.map((p, i) => ({ x: p.x, z: p.z, plot: i, island: p.island })).filter((p) => !used.has(p.plot) && openIsl(p.island));
@@ -377,7 +382,7 @@ function stepDay(S) {
       state.plan = { build: opt.build, day, site: null, leveled: 0 };
       // 「どこに建てる？」の投票を開いていない時（持ち主が飛ばした時）は、広場の近くに建てる（場所の決まりがある建物は除く）
       if ((!B(opt.build).plot || B(opt.build).plot === 'center') && !state.votes.some((x) => x.kind === 'where')) {
-        const o = siteOptions(world, state)[2];
+        const o = siteOptions(world, state, config)[2];
         const zs = zoneSite(opt.build, o || null); // 町割りの区のある建物は、その区の中（config.townPlan）
         if (zs) state.plan.site = zs;
         else if (o && !B(opt.build).plot) state.plan.site = outsidePlan(o) || { x: o.x, z: o.z, plot: o.plot, label: o.name };
@@ -454,7 +459,7 @@ function stepDay(S) {
     if (!state.plan) {
       const what = choices();
       if (what.length === 3) {
-        const sites = siteOptions(world, state);
+        const sites = siteOptions(world, state, config);
         const v1 = openVote('what', what.map((b) => ({ build: b, name: B(b).name })), BV.whatHours[0], BV.whatHours[1]);
         const later = BV.whereNextDay ? 1 : 0;
         const v2 = openVote('where', sites, BV.whereHours[0], BV.whereHours[1], later);
@@ -638,7 +643,7 @@ function stepDay(S) {
   // 橋がかかった島には、木こりと石掘りの何人か（config.expansion の workShare）が、その島の木と岩から先に選んで働きに行く
   {
     const EXB = (config.expansion && config.expansion.bridges) || {};
-    const opened = ISL ? world.islands.filter((i) => i.id !== IS.MAIN && i.open && i.open < day) : [];
+    const opened = ISL ? world.islands.filter((i) => i.id !== IS.MAIN && i.open && i.open < day && connectedIsland(world, config, i.id)) : [];
     for (const c of ctxs) {
       if (c.off || (c.job !== 'wood' && c.job !== 'stone') || !opened.length) continue;
       // 島がいくつも開いた時は、人ごと・日ごとに 1 つの島を選んでから、その島の workShare で行くか決める（島が増えても、はじまり島で働く人が残る）
