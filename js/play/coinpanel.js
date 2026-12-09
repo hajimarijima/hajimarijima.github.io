@@ -2,6 +2,7 @@
 //   数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi）。この欄は数を出して頼むだけ。
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
+import { esc } from '../common.js';
 import { coinCfg, coinRoom, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
@@ -13,16 +14,29 @@ function demoBackend(config, readPlayDay) {
   let coin = 300, cat = null;
   const own = { looks: [], recipes: [] };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
-  const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
+  const view = (extra = {}) => ({ coin, day: { ...day, mis: [...day.mis], room: coinRoom(config, day) }, missions: C.missions, claimable: coinMissionsDue(config, day).map(m => m.id), jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
     if (readPlayDay) {
       const { fish, chores, treasure } = await readPlayDay();
       Object.assign(day, { fish, chores, treasure });
     }
-    if (body?.t === 'arcade') day.arcade = 1;
-    for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
     if (!body) return view();
+    if (body.t === 'claim') {
+      if (day.mis.includes(body.id)) return view();
+      const m = coinMissionsDue(config, day).find(m => m.id === body.id);
+      if (!m) throw Object.assign(new Error('ミッションはまだ達成していません'), { code: 'mission_unfinished' });
+      const added = earn(m.coin);
+      if (!added) throw Object.assign(new Error('きょうの獲得上限です'), { code: 'coin_limit' });
+      day.mis.push(m.id);
+      return view({ claimed: { id: m.id, coin: added } });
+    }
+    if (body.t === 'arcade') {
+      const medals = body.game === 'medal' ? C.price.medal[1] : 0;
+      if (body.game !== 'crane' && body.game !== 'mole' && body.game !== 'medal') throw new Error('遊びが見つかりません');
+      pay(body.game === 'medal' ? C.price.medal[0] : 1); day.arcade = 1;
+      return view({ arcade: { game: body.game, medals } });
+    }
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
     if (body.t === 'gacha') { // 受け口と同じ：段 → その段の中から 1 つ。持っている物なら dupBack 枚もどす
@@ -46,13 +60,25 @@ function demoBackend(config, readPlayDay) {
 export function coinClient(config, W, readPlayDay) {
   const demo = !W || W.mode === 'demo' || W.mode === 'guest';
   const raw = demo ? demoBackend(config, readPlayDay) : (body) => api(config, '/play/coin', body);
-  const C = { S: null, subs: [], async call(body) { const r = await raw(body); C.S = r; for (const f of C.subs) f(r); return r; } };
+  let pending = Promise.resolve();
+  const C = { S: null, subs: [], call(body) {
+    const result = pending.then(async () => {
+      const r = await raw(body);
+      C.S = r;
+      for (const f of C.subs) f(r);
+      return r;
+    });
+    pending = result.catch(() => {});
+    return result;
+  } };
   return C;
 }
 
 const MS_COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect x='5' y='0' width='6' height='16' fill='#a86a10'/><rect x='0' y='5' width='16' height='6' fill='#a86a10'/><rect x='2' y='2' width='12' height='12' fill='#a86a10'/><rect x='1' y='3' width='14' height='10' fill='#a86a10'/><rect x='3' y='1' width='10' height='14' fill='#a86a10'/><rect x='5' y='1' width='6' height='14' fill='#f0b830'/><rect x='1' y='5' width='14' height='6' fill='#f0b830'/><rect x='3' y='2' width='10' height='12' fill='#f0b830'/><rect x='2' y='3' width='12' height='10' fill='#f0b830'/><rect x='4' y='3' width='8' height='10' fill='#ffd860'/><rect x='3' y='4' width='10' height='8' fill='#ffd860'/><rect x='4' y='2' width='3' height='1' fill='#fff2b8'/><rect x='2' y='4' width='1' height='3' fill='#fff2b8'/><rect x='8' y='7' width='1' height='4' fill='#b07818'/><rect x='5' y='11' width='6' height='1' fill='#b07818'/><rect x='6' y='5' width='2' height='1' fill='#b07818'/><rect x='5' y='6' width='2' height='1' fill='#b07818'/><rect x='9' y='5' width='2' height='1' fill='#b07818'/><rect x='10' y='6' width='1' height='1' fill='#b07818'/><rect x='8' y='6' width='1' height='1' fill='#b07818'/></svg>"; // 島コインの絵（js/play/arcade.js の COIN_SVG と同じ。ガチャのドット絵のコイン）
 // 遊ぶの「ミッション」タイルの中（テスト）：11 タイルの頃のミッション画面（wt_h12 の js/play/market.js・css/style.css の .ms2「きょうの合計」）の見た目で、島コインの枚数を出す
 const MS_CSS = `
+.pw-coin { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px 8px; border-radius: 999px; background: #fff0ce; color: #78500c; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pw-coin img { width: 18px; height: 18px; image-rendering: pixelated; }
 .ms2-top { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tl bal" "big sub" "bar bar"; align-items: center; gap: 2px 10px; margin: 0 0 10px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, #fff7e3, #ffe8bf); border: 2px solid #f1d49a; }
 .ms2-tl { grid-area: tl; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
 .ms2-bal { grid-area: bal; justify-self: end; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #8a6a3a; white-space: nowrap; }
@@ -84,6 +110,11 @@ const MS_CSS = `
 .ms2-row.done .ms2-t { color: var(--sub); }
 .ms2-row.done .ms2-k, .ms2-row.done .ms2-c { opacity: .6; }
 .ms2-note { margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
+.ms2-claim { justify-self: end; min-height: 35px; border: 1px solid #d88c27; border-radius: 10px; padding: 3px 6px; background: #ffda78; color: #624008; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ms2-claim img { width: 14px; height: 14px; image-rendering: pixelated; }
+.ms2-claim:disabled { opacity: .55; cursor: default; }
+.ms2-reward { margin: 0 0 8px; padding: 7px 10px; border-radius: 10px; background: #fff0bd; color: #765019; font-size: 13px; font-weight: 800; }
+.ms2-reward:empty { display: none; }
 @media (max-width: 600px) {
   .ms2-big { font-size: 32px; }
   .ms2-row { grid-template-columns: 74px minmax(0, 1fr) auto; grid-template-areas: "k t c" "k p c"; gap: 5px 10px; padding: 9px 10px 9px 14px; }
@@ -91,16 +122,32 @@ const MS_CSS = `
   .ms2-t { grid-area: t; }
   .ms2-p { grid-area: p; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
   .ms2-n { justify-self: start; }
-  .ms2-c { grid-area: c; }
+  .ms2-c, .ms2-claim { grid-area: c; }
 }
 `;
 const MS_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>';
 const MS_CK = '<svg class="ms2-ck" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-export async function renderMissions(el, { config, W, client, coinUrl = 'data:image/svg+xml,' + encodeURIComponent(MS_COIN_SVG) } = {}) {
+const COIN_URL = 'data:image/svg+xml,' + encodeURIComponent(MS_COIN_SVG);
+function addMissionStyles() {
   if (!document.getElementById('mk-ms-css')) { const s = document.createElement('style'); s.id = 'mk-ms-css'; s.textContent = MS_CSS; document.head.append(s); }
+}
+
+export function mountCoinBalance(after, client) {
+  if (!after) return;
+  addMissionStyles();
+  const balance = document.createElement('span');
+  balance.className = 'pw-coin';
+  balance.innerHTML = `<img src="${COIN_URL}" alt="">島コイン <b>—</b>`;
+  after.after(balance);
+  const number = balance.querySelector('b');
+  client.subs.push(({ coin }) => { number.textContent = `${coin} 枚`; });
+}
+
+export async function renderMissions(el, { config, W, client, coinUrl = COIN_URL } = {}) {
+  addMissionStyles();
   const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
   if (!cl.S) { el.innerHTML = '<p class="muted">よみこみ中…</p>'; try { await cl.call(undefined); } catch (e) { el.innerHTML = `<p class="muted">${String(e.message || e).slice(0, 30)}</p>`; return; } }
-  const S = cl.S, d = S.day, got = new Set(d.mis || []), ic = `<img src="${coinUrl}" alt="">`;
+  const S = cl.S, d = S.day, got = new Set(d.mis || []), ready = new Set(S.claimable || []), ic = `<img src="${coinUrl}" alt="">`;
   const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
   const done = S.missions.filter((m) => got.has(m.id)).reduce((a, m) => a + m.coin, 0);
   const total = S.missions.reduce((a, m) => a + m.coin, 0), nd = S.missions.filter((m) => got.has(m.id)).length;
@@ -109,10 +156,32 @@ export async function renderMissions(el, { config, W, client, coinUrl = 'data:im
     `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
     `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${nd}/${S.missions.length} できた</span>` +
     `<span class="ms2-tbar"><i style="width:${pct(done, total)}%"></i></span></div>` +
+    '<p class="ms2-reward" role="status"></p>' +
     `<div class="ms2-list">${S.missions.map((m) => { const ok = got.has(m.id), n = prog(m), hard = m.coin >= 20;
-      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${m.name}</span>` +
-        `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span><b class="ms2-c">${ic}${m.coin}</b></div>`; }).join('')}</div>` +
-    `<p class="muted ms2-note">できたら すぐもらえる（きょう あと ${d.room} 枚）</p></div>`;
+      const reward = ready.has(m.id) ? `<button type="button" class="ms2-c ms2-claim" data-claim="${esc(m.id)}" aria-label="${esc(m.name)}の報酬を受け取る" ${d.room <= 0 ? 'disabled' : ''}>${ic}${Math.min(m.coin, d.room)} 枚<br>受け取る</button>` : `<b class="ms2-c" ${ok ? 'title="受け取り済み"' : ''}>${ic}${m.coin}</b>`;
+      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${esc(m.name)}</span>` +
+        `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span>${reward}</div>`; }).join('')}</div>` +
+    `<p class="muted ms2-note">達成したらタップで受け取れます（きょう あと ${d.room} 枚）</p></div>`;
+  const buttons = [...el.querySelectorAll('.ms2-claim:not(:disabled)')];
+  for (const button of buttons) button.onclick = async () => {
+    buttons.forEach(b => { b.disabled = true; });
+    let result;
+    try { result = await cl.call({ t: 'claim', id: button.dataset.claim }); }
+    catch (error) {
+      if (!el.contains(button)) return;
+      el.querySelector('.ms2-reward').textContent = error.code === 'coin_limit' ? 'きょうの獲得上限です' : '受け取れませんでした。もう一度お試しください。';
+      buttons.forEach(b => { b.disabled = false; });
+      return;
+    }
+    if (!el.contains(button)) return;
+    await renderMissions(el, { config, W, client: cl, coinUrl });
+    const notice = el.querySelector('.ms2-reward');
+    if (!notice) return;
+    notice.textContent = result.claimed ? `島コイン +${result.claimed.coin} 枚！` : '受け取り済みです';
+    if (result.claimed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      notice.animate([{ transform: 'translateY(5px) scale(.96)', opacity: .45 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 360, easing: 'ease-out' });
+    }
+  };
 }
 
 const CSS = `

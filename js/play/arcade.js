@@ -1,6 +1,6 @@
 // ゲームセンター（遊ぶの村・テスト。EXTRAS の時だけ village.js から読む）
 //   入口に近づくと「あそぶ」が出て、押すとゲーセンの画面が開く。クレーンゲーム・もぐらたたき・メダルゲーム。
-//   島コインはまだだれも持っていない（L.coin）ので、テスト用の残高を localStorage に置く。1 回 1 枚。
+//   遊ぶ画面では島コインの共通残高を使う。単独のテスト画面の残高は localStorage に置く。
 //   点数・ランキング・取ったものも localStorage だけ（サーバー・data/ には書かない）。
 //   コインの絵はガチャのページのドット絵のコイン（video/chira/island_coin.svg と同じ）。
 import * as THREE from 'three';
@@ -354,8 +354,8 @@ function craneGame(A) {
   const near = () => { let best = null, bd = 9; for (const p of prizes) if (p.state === 'pit') { const d = Math.hypot(p.X.x - cX(), p.X.z - cZ()); if (d < bd) { bd = d; best = p; } } return { p: best, d: bd }; };
   function insert() {
     if (C.st !== 'idle') return;
-    if (!A.spend()) { A.say('コインが足りません'); return; }
-    C.st = 'ready'; A.say('動かして「さげる」'); A.ctlUi(); sfxUnlock(); sfxPreload(CRANE_SFX);
+    sfxUnlock();
+    A.spend('crane', () => { C.st = 'ready'; A.say('動かして「さげる」'); A.ctlUi(); sfxPreload(CRANE_SFX); });
   }
   function drop() { if (C.st !== 'ready') return; C.st = 'down'; C.input = { x: 0, z: 0 }; A.say('つかめるかな…'); A.ctlUi(); }
   // つかんでいた物を離す：つめの動きと、ゆれの回転をそのまま持って物理へ（落ちて、はねて、転がる）
@@ -565,7 +565,14 @@ function moleGame(A) {
   const HAM_UP = 1.15; // 振り上げた角度（0 で柄が真上・頭はいちばん上）
   const hamA = (k) => -Math.PI / 2 + k; // k = 0：柄が奥へ水平・頭の筒が上下（打った所）
   const S = { st: 'idle', left: MOLE_T, score: 0, next: 0, hamT: -1 };
-  function insert() { if (S.st !== 'idle') return; if (!A.spend()) { A.say('コインが足りません'); return; } Object.assign(S, { st: 'play', left: MOLE_T, score: 0, next: 0.4 }); A.say('出てきたらタップ！'); A.ctlUi(); sfxUnlock(); sfxPreload(MOLE_SFX); sfx('arc-insert', { vol: 0.7 }); }
+  function insert() {
+    if (S.st !== 'idle') return;
+    sfxUnlock();
+    A.spend('mole', () => {
+      Object.assign(S, { st: 'play', left: MOLE_T, score: 0, next: 0.4 });
+      A.say('出てきたらタップ！'); A.ctlUi(); sfxPreload(MOLE_SFX); sfx('arc-insert', { vol: 0.7 });
+    });
+  }
   function update(dt) {
     if (S.st === 'play') {
       S.left -= dt;
@@ -1191,7 +1198,9 @@ function medalGame(A) {
     const m = add(S.slotX, 1.76, -0.8, 'drop'); if (m) m.vy = 0;
     A.say('');
   }
-  function exchange() { if (!A.spend(EXCHANGE.coins)) { A.say('コインが足りません'); return; } A.medalAdd(EXCHANGE.medals); A.say(`メダル ${EXCHANGE.medals} 枚に替えました`); }
+  function exchange() {
+    A.spend('medal', (n) => { A.medalAdd(n); A.say(`メダル ${n} 枚に替えました`); });
+  }
   // ---------- 入賞口の抽選（スロット風・横のルーレット） ----------
   //   入賞口にメダルが入ると抽選。ジャックポット（メダル 60 枚が降る＋紙ふぶき）・小当たり（10 枚）・はずれ。抽選中に入った分は保留（4 つまで）
   //   スロット：壁の画面のリール（リーチ → 当たりの順に盛り上がる）。横のルーレット：JP・+10・はずれの帯が横に流れ、減って、まん中の線で止まる（JP の近くはじらす）
@@ -1500,11 +1509,13 @@ const TEST_ADD = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\
 export function openArcade(first = 'crane', opts = {}) {
   addCss();
   const host = opts.host || null;
+  const client = opts.coinClient || window.PLAY?.coinRelease?.client;
+  const testAdd = TEST_ADD && !client;
   const el = document.createElement('div'); el.className = host ? 'arc arc-in' : 'arc';
-  el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="島コイン（テスト）"><img src="${COIN_URL}" alt="島コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
+  el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="島コイン"><img src="${COIN_URL}" alt="島コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div><button type="button" class="arc-cam" hidden></button></div><div class="arc-ctl"></div>' +
-    `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${TEST_ADD ? '<button type="button" data-s="add">テスト +100 枚</button>' : ''}</div>`;
+    `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${testAdd ? '<button type="button" data-s="add">テスト +100 枚</button>' : ''}</div>`;
   (host || document.body).append(el);
   const $ = (s) => el.querySelector(s), view = $('.arc-view'), hudEl = $('.arc-hud'), msgEl = $('.arc-msg'), ctlEl = $('.arc-ctl');
   if (host) view.append(ctlEl); // タブの中では、釣りのボタンと同じく遊ぶ欄の下にのせる
@@ -1517,11 +1528,33 @@ export function openArcade(first = 'crane', opts = {}) {
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
   let game = null, gkey = null, pop = null;
-  const coinUi = () => { $('.arc-coin b').textContent = wallet.get(); };
+  let paying = false, retry = null;
+  const coinUi = () => { $('.arc-coin b').textContent = client ? client.S?.coin ?? '—' : wallet.get(); };
+  const refreshCoins = () => client?.call().catch(() => { if (!client.S) api.say('島コインを読み込めませんでした'); });
+  if (client) client.subs.push(coinUi);
   const przUi = () => { $('[data-s="prz"]').textContent = `取ったもの ${prizeList.get().length}`; };
   const api = {
     luck: null,
-    spend(k = 1) { const ok = wallet.spend(k); coinUi(); return ok; },
+    spend(gameName, start) {
+      if (!client) {
+        if (!wallet.spend(gameName === 'medal' ? EXCHANGE.coins : 1)) { api.say('コインが足りません'); return; }
+        coinUi(); start(gameName === 'medal' ? EXCHANGE.medals : 0);
+        return;
+      }
+      if (paying) return;
+      paying = true;
+      const order = retry?.game === gameName ? retry : { t: 'arcade', game: gameName, id: crypto.randomUUID() };
+      retry = order;
+      api.say('島コインを確認中…');
+      client.call(order).then(({ arcade }) => {
+        retry = null;
+        if (!arcade) { api.say('島コインを確認できませんでした'); return; }
+        start(arcade.medals);
+      }).catch(error => {
+        if (error.body && error.code !== 'play_conflict') retry = null;
+        api.say(error.code === 'coin_short' || error.message === '島コインが足りない' ? 'コインが足りません' : '支払いを確認できませんでした。もう一度押してください');
+      }).finally(() => { paying = false; });
+    },
     medals: () => medals.get(),
     medalAdd(k) { medals.set(medals.get() + k); },
     say(t) { msgEl.textContent = t || ''; },
@@ -1536,6 +1569,7 @@ export function openArcade(first = 'crane', opts = {}) {
   };
   function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); if (game) game.view(cam, w / Math.max(1, h)); }
   function setGame(k) {
+    if (paying) return;
     if (game && game.busy()) { api.say('いまの遊びが終わってから'); return; }
     if (game && game.leave) game.leave(); // 遊びをはなれる時の後かたづけ（ルーレットの賭けをもどす など）
     if (game) game.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -1565,7 +1599,7 @@ export function openArcade(first = 'crane', opts = {}) {
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
   el.querySelector('[data-s="rank"]').onclick = showRank;
-  if (TEST_ADD) el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
+  if (testAdd) el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
   // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1585,18 +1619,20 @@ export function openArcade(first = 'crane', opts = {}) {
   const A = { manual: false };
   let hold = false;
   renderer.setAnimationLoop(() => { if (!A.manual && !hold) frame(); });
-  A.pause = (on) => { hold = !!on; last = performance.now(); if (!on) resize(); }; // ほかのタブの間は止める
+  A.pause = (on) => { const resumed = hold && !on; hold = !!on; last = performance.now(); if (!on) resize(); if (resumed) refreshCoins(); }; // ほかのタブの間は止める
   function close() {
+    if (paying) return;
     if (game && game.busy() && !confirmClose()) return;
     if (game && game.leave) game.leave();
     renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
+    if (client) client.subs.splice(client.subs.indexOf(coinUi), 1);
     renderer.dispose(); el.remove(); if (paused) P.renderer.setAnimationLoop(P.frame);
     window.ARCADE = null; if (A.onClose) A.onClose();
   }
   const confirmClose = () => true; // 遊んでいる途中でも閉じられる（使ったコインはもどらない）
   $('.arc-x').onclick = close;
   { const b = $('.arc-snd'), show = () => { b.textContent = soundOn() ? '音 ON' : '音 OFF'; b.classList.toggle('off', !soundOn()); }; show(); b.onclick = () => { setSound(!soundOn()); sfxUnlock(); show(); }; }
-  coinUi(); przUi(); setGame(first);
+  coinUi(); przUi(); setGame(first); refreshCoins();
   // 確かめ用（撮影の台本から動かす）
   Object.assign(A, { el, api, renderer, cam, close, setGame, frame, step: (dt) => frame(dt), showPrizes, showRank, closePop });
   Object.defineProperty(A, 'game', { get: () => game });

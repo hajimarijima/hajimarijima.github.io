@@ -1,4 +1,4 @@
-import { coinClient, renderMissions } from './coinpanel.js';
+import { coinClient, mountCoinBalance, renderMissions } from './coinpanel.js';
 
 export const releaseTiles = {
   mission: ['scroll-text', '島コイン'],
@@ -13,12 +13,13 @@ const frames = {
   wear: 'gacha_coin.html?mode=wear',
 };
 
-export function mountCoinRelease({ back, config, W, villager, store }) {
+export function mountCoinRelease({ back, config, W, villager, store, who }) {
   const panel = document.createElement('section');
   panel.className = 'card';
   panel.hidden = true;
   back.after(panel);
   const client = coinClient(config, W, () => store.today());
+  mountCoinBalance(who.querySelector('.pw-t'), client);
   window.PLAY.coinRelease = {
     client,
     scope: W.mode === 'demo' ? 'demo' : String(villager.key),
@@ -27,6 +28,7 @@ export function mountCoinRelease({ back, config, W, villager, store }) {
   let navigation = 0;
   let busy = null;
   const read = () => busy || (busy = client.call(undefined).finally(() => { busy = null; }));
+  read().catch(() => {});
 
   function close() {
     navigation++;
@@ -65,5 +67,5 @@ export function mountCoinRelease({ back, config, W, villager, store }) {
     }
   }
 
-  return { open, close };
+  return { open, close, client };
 }
