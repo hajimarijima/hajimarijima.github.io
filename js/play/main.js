@@ -17,6 +17,7 @@ import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, garden
 import { makeCave } from './cave.js';
 import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
+import { releaseTiles, mountCoinRelease } from './coinrelease.js';
 import { loadGenderTags, pickedGender, withGender } from './gender.js'; // 前に選んだ性別を見た目に入れる（選ぶ欄は出さない）
 
 nav('play.html');
@@ -664,6 +665,8 @@ async function main() {
   const q = new URLSearchParams(location.search).get('tab');
   const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
+  const released = !guest && !!(config.coin && config.coin.on);
+  if (released) { Object.assign(TILE, releaseTiles); okTabs.push(...Object.keys(releaseTiles)); }
   Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'] });
   // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
   //   押すとその遊び、「遊ぶにもどる」でタイルへ。上のタブの列は出さない（?tab=〇〇 の時はその遊びを直接開く）
@@ -672,15 +675,31 @@ async function main() {
   hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
+  const coinRelease = released ? mountCoinRelease({ back, config, W, villager: v }) : null;
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
+    coinRelease?.close();
     hub.hidden = false; back.hidden = true; card.hidden = true;
     for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true;
     arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
   // 島の 3D を回すのは、その画面を出す遊び（釣り・宝探し・おてつだい など）の時だけ。ゲーセン・持ち物などの間は止めて軽くする（12/8）
-  function openTile(k) { hub.hidden = true; back.hidden = false; setTab(k); renderer.setAnimationLoop(stage.hidden ? null : frame); if (!stage.hidden) resize(); }
+  function openTile(k) {
+    if (!okTabs.includes(k)) return;
+    hub.hidden = true; back.hidden = false;
+    if (coinRelease && Object.hasOwn(releaseTiles, k)) {
+      for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl]) if (el) el.hidden = true;
+      arcShow(false);
+      renderer.setAnimationLoop(null);
+      coinRelease.open(k);
+      return;
+    }
+    coinRelease?.close();
+    setTab(k);
+    renderer.setAnimationLoop(stage.hidden ? null : frame);
+    if (!stage.hidden) resize();
+  }
   hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
