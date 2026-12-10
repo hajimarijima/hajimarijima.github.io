@@ -1723,5 +1723,23 @@
   "display": "kenichiro01019",
   "via": "dm",
   "joinedAt": "18:06"
+ },
+ {
+  "key": "7de2b30a8a",
+  "igId": "c5db94626527af32",
+  "name": "taryoudisney",
+  "userHash": "879048fd70656a8e",
+  "skin": 173,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "07-14",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "taryoudisney",
+  "via": "dm",
+  "joinedAt": "20:26"
  }
 ]
