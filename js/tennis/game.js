@@ -200,12 +200,17 @@ function makeRacket(color) {
   // えり（2 段）
   B(0.074, 0.03, 0.074, 0, -0.205, 0, fCap); B(0.064, 0.03, 0.064, 0, -0.235, 0, fShaft);
   // のど（Y）：芯＋光の当たる面取り（細い明るい角）
+  // シャフト（中心線 x=0）→ 二股に分かれて枠の下の左右へ。先は枠の管の中まで入れて、すき間を作らない。間は三角の「のどの穴」
+  const HC = -0.61, AX = 0.15, AY = 0.19, FY = -0.3, JX = 0.1, JY = HC + AY * Math.sqrt(1 - (JX / AX) ** 2);
+  B(0.052, 0.09, 0.046, 0, -0.27, 0, fShaft);
+  for (const zz of [1, -1]) B(0.012, 0.085, 0.012, 0, -0.27, zz * 0.022, fBevel);
   for (const sd of [1, -1]) {
-    const rz = sd * 0.5, cx = sd * 0.052, cy = -0.335;
-    B(0.036, 0.2, 0.044, cx, cy, 0, fShaft, rz);
-    for (const zz of [1, -1]) B(0.012, 0.19, 0.012, cx + sd * 0.012, cy, zz * 0.022, fBevel, rz);
+    const x0 = sd * 0.012, y0 = FY, x1 = sd * JX, y1 = JY, L = Math.hypot(x1 - x0, y1 - y0), rz = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
+    const ux = (x1 - x0) / L, uy = (y1 - y0) / L, ext = 0.018; // 根元はシャフトの中から、先は枠の管の中まで
+    const cx = (x0 + x1) / 2 + ux * ext / 2 - ux * 0.01, cy = (y0 + y1) / 2 + uy * ext / 2 - uy * 0.01, LL = L + ext + 0.02;
+    B(0.036, LL, 0.044, cx, cy, 0, fShaft, rz);
+    for (const zz of [1, -1]) B(0.012, LL - 0.03, 0.012, cx, cy, zz * 0.022, fBevel, rz);
   }
-  B(0.17, 0.032, 0.036, 0, -0.42, 0, fShaft); B(0.15, 0.012, 0.044, 0, -0.41, 0, fBevel);
   // 楕円の枠：外の本体（溝つき）＋表裏のふち（一段出す）＋内側の暗い縁
   const hc = -0.61, ax = 0.15, ay = 0.19, N = 32;
   const P = (t, k = 1) => [Math.sin(t) * ax * k, hc - Math.cos(t) * ay * k];
