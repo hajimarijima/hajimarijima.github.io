@@ -1741,5 +1741,23 @@
   "display": "taryoudisney",
   "via": "dm",
   "joinedAt": "20:26"
+ },
+ {
+  "key": "1011b5415d",
+  "igId": "0924030be87275eb",
+  "name": "tartiukosiki",
+  "userHash": "246ae672b79e7595",
+  "skin": 90,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "10-24",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "tartiukosiki",
+  "via": "dm",
+  "joinedAt": "20:27"
  }
 ]
