@@ -1,0 +1,217 @@
+// テニス（テスト）：きまりと球の動き。three.js も画面も使わない（node のテストでも、あとで WebRTC の相手と同じ計算をする所でも使う）。
+//   コートは z が前後（手前が自分＝ side 0 で z>0、奥が相手＝ side 1 で z<0）、x が左右、y が高さ。1 = 村人の 1/2 の背くらい（村人は 2）。
+//   球：重力・空気抵抗・スピン（上がトップスピン＝落ちる・下がバックスピン＝浮く・横回転＝曲がる）・バウンド（回転で前へ伸びる／止まる）。
+//   得点：0・15・30・40・デュース・アドバンテージ・ゲーム。GAMES_TO_WIN ゲーム先取で 1 セット。
+
+export const COURT = { halfL: 10, halfW: 4, svc: 5.4, netH: 0.9, postH: 1.06, postX: 4.9, ballR: 0.11 };
+export const PHYS = { g: 9.8, drag: 0.014, magnus: 0.05, rest: 0.68, fric: 0.7, kick: 1.3, spinDecay: 0.12 };
+export const GAMES_TO_WIN = 3;
+export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ
+export const SKILL_CHARGE = 7; // スキルがたまる秒
+export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
+
+// ラケットのスキル（ボタン 1 つ。ためてから使う）。色は軌跡の光と衝撃の輪
+export const SKILLS = {
+  smash: { name: '強打', desc: '速くて低い、まっすぐの球', color: 0xff5a2e, css: '#ff6a3d' },
+  lob: { name: 'ロブ', desc: '相手の頭の上をこえる高い球', color: 0x55c4ff, css: '#4cb8f5' },
+  drop: { name: 'ドロップ', desc: 'ネットの前にぽとっと落ちる', color: 0x5ee08a, css: '#3fcf74' },
+  spin: { name: 'スピン', desc: '曲がって、はねると横へ逃げる', color: 0xc07cff, css: '#b06cf5' },
+};
+export const SKILL_KEYS = Object.keys(SKILLS);
+
+// コンピューターの強さ：反応の遅れ（秒）・走る速さ・打ちミス（からぶり・大きくずれる）の確率・ねらいのぶれ・スキルを使う確率
+export const LEVELS = {
+  easy: { name: 'やさしい', react: 0.45, speed: 0.68, miss: 0.24, timing: 0.34, aim: 1.8, skill: 0, deep: 0.55 },
+  normal: { name: 'ふつう', react: 0.26, speed: 0.85, miss: 0.13, timing: 0.2, aim: 1.25, skill: 0.35, deep: 0.8 },
+  hard: { name: 'つよい', react: 0.12, speed: 1.0, miss: 0.06, timing: 0.1, aim: 0.75, skill: 0.7, deep: 1 },
+};
+export const LEVEL_KEYS = Object.keys(LEVELS);
+
+// 決まった種からの乱数（オンラインの時に両方で同じ結果にできる）
+export function rng(seed = 1) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+export const sideSign = (side) => (side === 0 ? 1 : -1); // その人の陣地の z の向き
+export const sideOf = (z) => (z >= 0 ? 0 : 1);
+export const netHeightAt = (x) => { const k = Math.min(1, Math.abs(x) / COURT.postX); return COURT.netH + (COURT.postH - COURT.netH) * k * k; };
+
+// ---------- 球 ----------
+export function newBall(p = { x: 0, y: 1, z: 0 }, v = { x: 0, y: 0, z: 0 }, spin = { top: 0, side: 0 }) {
+  return { p: { ...p }, v: { ...v }, spin: { ...spin }, rolling: false };
+}
+export const cloneBall = (b) => ({ p: { ...b.p }, v: { ...b.v }, spin: { ...b.spin }, rolling: b.rolling });
+
+// dt 秒すすめる。起きたこと（bounce・net）を返す。useNet=false はネットを見ない（ねらいの計算用）
+export function stepBall(b, dt, useNet = true) {
+  const ev = [];
+  const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n, r = COURT.ballR;
+  for (let i = 0; i < n; i++) {
+    const { p, v, spin } = b;
+    if (b.rolling) {
+      const sp = Math.hypot(v.x, v.z), k = Math.max(0, 1 - 2.2 * h / Math.max(0.2, sp));
+      v.x *= k; v.z *= k; v.y = 0; p.x += v.x * h; p.z += v.z * h; p.y = r; continue;
+    }
+    const sp = Math.hypot(v.x, v.y, v.z), hs = Math.hypot(v.x, v.z) || 1e-6;
+    const hx = v.x / hs, hz = v.z / hs;
+    let ax = -PHYS.drag * sp * v.x, ay = -PHYS.g - PHYS.drag * sp * v.y, az = -PHYS.drag * sp * v.z;
+    // トップスピンは下へ・バックスピンは上へ（進む速さに比べて）。横回転は進む向きの右へ曲げる（side>0 で +x 寄り…進む向きから見て）
+    ay -= PHYS.magnus * spin.top * hs;
+    ax += PHYS.magnus * spin.side * hs * -hz; az += PHYS.magnus * spin.side * hs * hx;
+    const pz = p.z;
+    v.x += ax * h; v.y += ay * h; v.z += az * h;
+    p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
+    spin.top *= 1 - PHYS.spinDecay * h; spin.side *= 1 - PHYS.spinDecay * h;
+    // ネット：z=0 をまたいだ時、その時の高さがネットの上より低ければ当たる
+    if (useNet && (pz > 0) !== (p.z > 0) && pz !== 0) {
+      const u = pz / (pz - p.z), yc = p.y - v.y * h * (1 - u), xc = p.x - v.x * h * (1 - u);
+      if (Math.abs(xc) <= COURT.postX + 0.2 && yc - r < netHeightAt(xc)) {
+        const s = pz > 0 ? 1 : -1;
+        p.z = s * (r + 0.03); v.z = -v.z * 0.12; v.x *= 0.35; v.y = Math.min(v.y * 0.3, 0.6); spin.top = 0; spin.side = 0;
+        ev.push({ type: 'net', x: xc, y: yc, z: 0 });
+      }
+    }
+    if (p.y < r && v.y < 0) {
+      p.y = r;
+      const before = { x: p.x, z: p.z };
+      v.y = -v.y * PHYS.rest;
+      // 回転でのびる・止まる（トップスピンは前へ、バックスピンは手前へ）。横回転ははねた時に横へ
+      v.x = v.x * PHYS.fric + hx * PHYS.kick * spin.top * 0.5 + -hz * PHYS.kick * spin.side * 0.5;
+      v.z = v.z * PHYS.fric + hz * PHYS.kick * spin.top * 0.5 + hx * PHYS.kick * spin.side * 0.5;
+      spin.top *= 0.4; spin.side *= 0.4;
+      if (v.y < 0.6) { v.y = 0; b.rolling = true; }
+      ev.push({ type: 'bounce', x: before.x, z: before.z, y: 0 });
+    }
+  }
+  return ev;
+}
+
+// これからの道すじ（dt ごとの点）。最初にはねた所も返す
+export function trajectory(b0, maxT = 3, dt = 1 / 60, useNet = true) {
+  const b = cloneBall(b0), pts = [];
+  let land = null, net = null, bounces = 0;
+  for (let t = 0; t < maxT; t += dt) {
+    const ev = stepBall(b, dt, useNet);
+    for (const e of ev) { if (e.type === 'bounce') { bounces++; if (!land) land = { x: e.x, z: e.z, t: t + dt }; } if (e.type === 'net' && !net) net = { ...e, t: t + dt }; }
+    pts.push({ t: t + dt, x: b.p.x, y: b.p.y, z: b.p.z, bounces });
+    if (bounces >= 2 || b.rolling) break;
+  }
+  return { pts, land, net };
+}
+export const predictLanding = (b) => trajectory(b, 4).land;
+
+// ---------- ねらった所へ打つ（空気抵抗・回転のあるまま、落ちる所が target になる速さを探す） ----------
+//   from：打った所、target：はねてほしい所 {x,z}、T：だいたいの飛ぶ時間、spin：回転、clear：ネットの上にあける高さ
+export function solveShot(from, target, T, spin = { top: 0, side: 0 }, clear = 0.25) {
+  const r = COURT.ballR;
+  let tries = 0, v = null;
+  while (tries++ < 10) {
+    v = { x: (target.x - from.x) / T, y: (r - from.y + 0.5 * PHYS.g * T * T) / T, z: (target.z - from.z) / T };
+    for (let it = 0; it < 6; it++) {
+      const tr = trajectory(newBall(from, v, spin), T * 2.5 + 1, 1 / 120, false);
+      if (!tr.land) { v.y *= 0.9; continue; }
+      const ex = target.x - tr.land.x, ez = target.z - tr.land.z, tl = tr.land.t;
+      v.x += ex / tl; v.z += ez / tl;
+      if (Math.abs(ex) + Math.abs(ez) < 0.05) break;
+    }
+    // ネットの上を通るか（コートの向こうへ打つ時だけ）
+    if ((from.z > 0) === (target.z > 0)) break;
+    const tr = trajectory(newBall(from, v, spin), T * 2.5 + 1, 1 / 120, false);
+    let ok = true;
+    for (let i = 1; i < tr.pts.length; i++) {
+      const a = tr.pts[i - 1], c = tr.pts[i];
+      if ((a.z > 0) !== (c.z > 0)) { const u = a.z / (a.z - c.z), y = a.y + (c.y - a.y) * u, x = a.x + (c.x - a.x) * u; ok = y - r >= netHeightAt(x) + clear; break; }
+    }
+    if (ok) break;
+    T *= 1.12; // 低すぎた時は少し山なりに
+  }
+  return v;
+}
+
+// 打つ時の合い方：振り始めてから当たるまでの進み（0..1）。まん中（0.5）がちょうど。
+//   早く振った（当たる時に振り終わりに近い）＝ early、遅れた（振り始めてすぐ当たる）＝ late
+export function timingOf(phase) {
+  const off = Math.max(-1, Math.min(1, (phase - 0.5) / 0.4));
+  return { off, word: off > 0.38 ? 'early' : off < -0.38 ? 'late' : 'just' };
+}
+export const TIMING_WORD = { early: 'はやい', just: 'ジャスト！', late: 'おそい' };
+
+// 打つ球を決める。side：打つ人、from：当たった所、off：合い方（-1..1）、aim：左右のねらい（-1..1、なければおまかせ）、kind：普通 or スキル名、opp：相手の位置
+export function planHit({ side, from, off = 0, aim = null, kind = 'normal', opp = null, power: pw = 1, rand = Math.random }) {
+  const s = sideSign(side), toward = -s; // 相手の陣地は z の符号が -s
+  const just = Math.abs(off) <= 0.38;
+  let power = (just ? 1.08 : 1 - 0.42 * Math.abs(off)) * pw;
+  // 左右：ねらい（スティック）があればそれ、なければ相手のいない方へ。早いと打つ人の左、遅いと右へずれる（打つ人から見て）。
+  //   打つ人の左は、手前の人（-z を向く）なら -x、奥の人（+z を向く）なら +x
+  const left = -s;
+  let tx = aim != null ? aim * 3.1 : opp ? (opp.x > 0 ? -2.4 : 2.4) : (from.x > 0 ? -2 : 2);
+  tx += left * off * 2.6 * (just ? 0.4 : 1);
+  if (!just) tx += (rand() - 0.5) * 1.2 * Math.abs(off);
+  let tz = toward * (COURT.halfL - 1.6 - (1 - Math.min(1, power)) * 3.2);
+  let T, spin = { top: 0.55, side: 0 }, clear = 0.28;
+  const dist = () => Math.hypot(tx - from.x, tz - from.z);
+  if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
+  else if (kind === 'lob') { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
+  else if (kind === 'drop') { spin = { top: -1.4, side: 0 }; tz = toward * (1.3 + rand() * 0.8); T = 1.05; clear = 0.22; }
+  else if (kind === 'spin') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.7, side: sd * 0.9 * -toward }; T = dist() / 15.5; clear = 0.45; }
+  else T = dist() / (11 + 7 * Math.min(1.1, power));
+  // 遅れ・早すぎで高く浮く／ネットに近くなる
+  if (kind === 'normal' && !just && Math.abs(off) > 0.75) clear = 0.02 + rand() * 0.3;
+  tx = Math.max(-COURT.halfW - 1.4, Math.min(COURT.halfW + 1.4, tx));
+  const v = solveShot(from, { x: tx, z: tz }, T, spin, clear);
+  return { v, spin, target: { x: tx, z: tz }, power, just };
+}
+
+// サーブ：右（デュース）か左（アドバンテージ）のサービスエリアへ。q：合い方の良さ 0..1
+export function serveBox(server, deuce) {
+  // 手前の人（-z を向く）の右は +x。デュースのサーブは自分の右から、相手の右（＝こちらから見て左）の箱へ
+  const s = sideSign(server), right = s; // 手前：右 = +x、奥：右 = -x
+  const fromX = (deuce ? 1 : -1) * right * 1.1;
+  const boxX = deuce ? -right : right; // 対角の箱の x の向き
+  return { fromX, x0: boxX > 0 ? 0 : -COURT.halfW, x1: boxX > 0 ? COURT.halfW : 0, z0: -s * COURT.svc, z1: 0 };
+}
+export function inServeBox(box, x, z) {
+  const zs = Math.min(box.z0, box.z1), ze = Math.max(box.z0, box.z1), r = COURT.ballR * 0.5;
+  return x >= box.x0 - r && x <= box.x1 + r && z >= zs - r && z <= ze + r;
+}
+export function planServe({ server, deuce, from, q = 1, rand = Math.random, kind = 'normal' }) {
+  const box = serveBox(server, deuce), s = sideSign(server);
+  const midX = (box.x0 + box.x1) / 2;
+  const err = (1 - q) * 1.6;
+  const tx = midX + (box.x1 - box.x0) * 0.32 * (rand() - 0.5) * 2 * (0.5 + 0.5 * q) + (rand() - 0.5) * err * 2;
+  const tz = -s * (COURT.svc - 0.8) + (rand() - 0.5) * err * 2.2 + -s * (q > 0.85 ? 0.3 : 0);
+  const speed = kind === 'smash' ? 26 : 15 + 7 * q;
+  const spin = { top: 0.6, side: 0 };
+  const T = Math.hypot(tx - from.x, tz - from.z) / speed;
+  const v = solveShot(from, { x: tx, z: tz }, T, spin, 0.06 + (1 - q) * 0.05 - (q < 0.45 ? 0.2 : 0));
+  return { v, spin, target: { x: tx, z: tz }, box };
+}
+
+// 打った球がコートに入ったか（はねた所で決める）
+export const inCourt = (x, z, side) => Math.abs(x) <= COURT.halfW + COURT.ballR * 0.5 && Math.abs(z) <= COURT.halfL + COURT.ballR * 0.5 && sideOf(z) === side;
+
+// ---------- 得点 ----------
+export function newScore(server = 0, gamesToWin = GAMES_TO_WIN) { return { pts: [0, 0], games: [0, 0], server, gamesToWin, winner: null, done: false }; }
+export const isDeuceCourt = (sc) => (sc.pts[0] + sc.pts[1]) % 2 === 0;
+// 1 点入れる。ゲームを取ったら game、セットを取ったら match を返す
+export function addPoint(sc, side) {
+  const o = 1 - side;
+  sc.pts[side]++;
+  const res = { game: null, match: null };
+  if (sc.pts[side] >= 4 && sc.pts[side] - sc.pts[o] >= 2) {
+    sc.games[side]++; sc.pts = [0, 0]; res.game = side; sc.server = 1 - sc.server;
+    if (sc.games[side] >= sc.gamesToWin) { sc.winner = side; sc.done = true; res.match = side; }
+  }
+  return res;
+}
+const CALL = ['0', '15', '30', '40'];
+// 表示の文字：['15','30']、デュース、アドバンテージ
+export function pointText(sc) {
+  const [a, b] = sc.pts;
+  if (a >= 3 && b >= 3) {
+    if (a === b) return { each: ['40', '40'], call: 'デュース' };
+    return a > b ? { each: ['AD', '40'], call: 'アドバンテージ' } : { each: ['40', 'AD'], call: 'アドバンテージ' };
+  }
+  return { each: [CALL[a], CALL[b]], call: a === b && a > 0 ? `${CALL[a]}オール` : '' };
+}

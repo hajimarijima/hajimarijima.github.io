@@ -5445,6 +5445,53 @@ at('管理者用の村人：受け口の /staff/put に送る・/me で本人に
   assert.ok(!me2.staff, 'ほかの人の /me には入らない');
 });
 
+at('テニス（テスト）：球の物理・ねらい・得点・コンピューター同士で試合が終わる・書き込みなし', async () => {
+  const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
+  const TR = await import(href('js/tennis/rules.js'));
+  const TM = await import(href('js/tennis/match.js'));
+  // 重力で落ちて、はねる（はねた高さは前より低い）。トップスピンは同じ速さでも早く落ちる
+  const flat = TR.trajectory(TR.newBall({ x: 0, y: 1, z: 9 }, { x: 0, y: 3, z: -14 }, { top: 0, side: 0 }), 4, 1 / 60, false);
+  const top = TR.trajectory(TR.newBall({ x: 0, y: 1, z: 9 }, { x: 0, y: 3, z: -14 }, { top: 2, side: 0 }), 4, 1 / 60, false);
+  assert.ok(flat.land && top.land && top.land.z > flat.land.z, 'トップスピンは手前に落ちる');
+  // ねらった所に落ちる（空気抵抗・回転があっても）。ネットの上を通る
+  for (const [tx, tz, sp] of [[2, -8, { top: 0.5, side: 0 }], [-3, -6, { top: 1.7, side: 0.8 }], [1, -2, { top: -1.4, side: 0 }]]) {
+    const from = { x: -1, y: 1, z: 9 }, v = TR.solveShot(from, { x: tx, z: tz }, 1.2, sp, 0.25), tr = TR.trajectory(TR.newBall(from, v, sp), 4);
+    assert.ok(tr.land && Math.abs(tr.land.x - tx) < 0.15 && Math.abs(tr.land.z - tz) < 0.15, `落ちる所 ${tx},${tz} → ${tr.land && tr.land.x.toFixed(2)},${tr.land && tr.land.z.toFixed(2)}`);
+    assert.ok(!tr.net, 'ネットに当たらない');
+  }
+  // ネットに当たる低い球
+  const low = TR.trajectory(TR.newBall({ x: 0, y: 0.4, z: 6 }, { x: 0, y: 0.5, z: -16 }), 3);
+  assert.ok(low.net, '低い球はネット');
+  // 打つ合い方：まん中がジャスト、早い・遅いで左右にずれる
+  assert.strictEqual(TR.timingOf(0.5).word, 'just'); assert.strictEqual(TR.timingOf(0.9).word, 'early'); assert.strictEqual(TR.timingOf(0.12).word, 'late');
+  const e = TR.planHit({ side: 0, from: { x: 0, y: 1, z: 9 }, off: 0.9, rand: () => 0.5 }), l = TR.planHit({ side: 0, from: { x: 0, y: 1, z: 9 }, off: -0.9, rand: () => 0.5 });
+  assert.ok(e.target.x < l.target.x && !e.just && e.power < 1, '早いと左・遅いと右、どちらも弱い');
+  // 得点：15・30・40・デュース・アドバンテージ・ゲーム、3 ゲーム先取
+  const sc = TR.newScore(0, 3);
+  for (let i = 0; i < 3; i++) { TR.addPoint(sc, 0); TR.addPoint(sc, 1); }
+  assert.strictEqual(TR.pointText(sc).call, 'デュース');
+  TR.addPoint(sc, 0); assert.deepStrictEqual(TR.pointText(sc).each, ['AD', '40']);
+  TR.addPoint(sc, 1); assert.strictEqual(TR.pointText(sc).call, 'デュース');
+  TR.addPoint(sc, 0); const g = TR.addPoint(sc, 0); assert.strictEqual(g.game, 0); assert.deepStrictEqual(sc.games, [1, 0]); assert.strictEqual(sc.server, 1, 'ゲームごとにサーブ交代');
+  // サーブの箱：手前の人のデュースサイドは、相手の左（x<0）の箱
+  const bx = TR.serveBox(0, true); assert.ok(bx.fromX > 0 && bx.x1 <= 0 && TR.inServeBox(bx, -2, -3) && !TR.inServeBox(bx, 2, -3) && !TR.inServeBox(bx, -2, -6));
+  // コンピューター同士で 1 セット終わる（入力の形は自分・ネットの相手と同じ）。打ち合いが続く
+  for (const lv of TR.LEVEL_KEYS) {
+    const M = TM.makeMatch({ seed: 11 }), A = TM.makeNpc('hard', 3), B = TM.makeNpc(lv, 5);
+    let n = 0, hits = 0;
+    while (M.phase !== 'over' && n++ < 60 * 60 * 40) { M.step(1 / 60, [A.read(M, 0), B.read(M, 1)]); hits += M.events.filter((x) => x.type === 'hit').length; }
+    assert.strictEqual(M.phase, 'over', lv + ' で試合が終わる'); assert.ok(M.score.done && M.score.games.includes(3));
+    assert.ok(hits > 30 && M.stats.rallyMax >= 3, lv + ' で打ち合いになる');
+  }
+  // 受け口・KV・D1・data/ に書かない（記録は localStorage だけ）。走る向き＝体の向き
+  const src = ['rules.js', 'match.js', 'game.js', 'sfx.js'].map((f) => fs.readFileSync(path.join(ROOT, 'js', 'tennis', f), 'utf8')).join('\n');
+  assert.ok(!/fetch\(\s*[^)]*(apiUrl|api\(|\/play\/|workers\.dev)/.test(src) && !/from '\.\.\/mine\.js'|from '\.\.\/play\/store\.js'/.test(src), '受け口・記録の仕組みを使わない');
+  assert.ok(/p\.x \+= Math\.sin\(p\.yaw\) \* sp \* dt; p\.z \+= Math\.cos\(p\.yaw\) \* sp \* dt;/.test(src), '体の向きにだけ進む（横歩き・後ろ歩きしない）');
+  const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
+  assert.ok(/const tennisOn = W\.mode === 'demo' \|\| qs\.get\('tennis'\) === '1'/.test(m), 'テニスは見本・?tennis=1 の時だけ');
+  assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) { await fn(); ok++; console.log('OK  ' + name); }
   console.log(`\nぜんぶ通りました（${ok} 件）`);

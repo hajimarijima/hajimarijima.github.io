@@ -29,6 +29,7 @@
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="treasure" data-icon="gift">宝探し</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="chore" data-icon="trees">おてつだい</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="arcade" data-icon="gamepad-2" hidden>ゲーセン</button>
+    <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="tennis" data-icon="trophy" hidden>テニス</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="village" data-icon="house" hidden>村</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="farm" data-icon="sprout" hidden>畑</button>
     <button type="button" class="ptab" role="tab" aria-selected="false" data-tab="cave" data-icon="pickaxe" hidden>探索</button>
@@ -47,6 +48,7 @@
   <section class="card pfarm" id="farm" hidden></section>
   <section class="card ptrade" id="trade" hidden></section>
   <section class="parcade" id="arcade" hidden></section>
+  <section class="ptennis" id="tennis" hidden></section><!-- テニス（テスト。js/tennis/game.js。記録は localStorage だけ） -->
 </main>
 <script type="module">import { applyIcons } from './js/icons.js'; applyIcons(document);</script>
 <script type="module" src="js/playgate.js"></script><!-- 遊ぶが開いている時だけ js/play/main.js を読みこむ（config.pages） -->

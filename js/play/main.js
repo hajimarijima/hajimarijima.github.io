@@ -543,9 +543,9 @@ async function main() {
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
     tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
-    const isBag = k === 'bag' || !!BAGPAGE[k], isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', panel = isBag || isCave || isTrade || isFarm || isArc; // 探索・トレード・畑も 3D の代わりに欄を出す
-    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; boxEl.hidden = k !== 'treasure'; if (isBag) bag.setSub(BAGPAGE[k] || 'inv'); if (k === 'treasure') boxBag.refresh(); caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc);
-    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isArc) { /* ゲーセン：arcShow がこの欄の中で動かす */ } else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
+    const isBag = k === 'bag' || !!BAGPAGE[k], isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', isTn = k === 'tennis', panel = isBag || isCave || isTrade || isFarm || isArc || isTn; // 探索・トレード・畑・テニスも 3D の代わりに欄を出す
+    stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; boxEl.hidden = k !== 'treasure'; if (isBag) bag.setSub(BAGPAGE[k] || 'inv'); if (k === 'treasure') boxBag.refresh(); caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc); if (tnEl) tnEl.hidden = !isTn; tnShow(isTn);
+    if (panel) { H.mode = 'idle'; setTool(H.ch, null); left.hidden = true; bar.hidden = true; act.hidden = true; say(''); if (isBag) bag.refresh(); else if (isArc || isTn) { /* ゲーセン・テニス：それぞれの欄の中で動かす */ } else if (isTrade) tradeUi.refresh(); else if (isFarm) farmUi.render(); else caveUi.render(); }
     else if (k === 'fish') toFishing(); else if (k === 'treasure') toTreasure(); else if (inV) toVillage(); else toChores();
     if (!panel) renderInfo();
     // 開いた遊びは URL に残さない（12/7 本人の希望：遊ぶを開いたら いつもタイルの一覧から。?tab=〇〇 を付けて開いた時だけ直接開く）
@@ -559,6 +559,16 @@ async function main() {
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
     if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coinClient: coinRelease?.client }); window.PLAY.arcade = arc; }); return; }
     if (arc && arc.pause) arc.pause(!on);
+  }
+  // テニス（テスト。js/tennis/game.js）：コンピューターと 1 セット。記録は localStorage だけ（受け口・KV・D1 に書かない・報酬なし）。はじめて開いた時に読みこむ
+  const tnEl = $('tennis'); let tn = null;
+  // テニスの欄の上を、上の見出し（固定の帯）の下にそろえる（得点板が帯に隠れない）
+  const tnTop = () => { const hd = document.querySelector('.site-head'); const hh = hd && getComputedStyle(hd).position.match(/sticky|fixed/) ? hd.getBoundingClientRect().height : 0; scrollTo({ top: Math.max(0, tnEl.getBoundingClientRect().top + scrollY - hh - 6) }); };
+  function tnShow(on) {
+    if (!tnEl) return;
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    if (on && tn && tn.pause) tnTop();
+    if (tn && tn.pause) tn.pause(!on);
   }
 
   async function renderInfo() {
@@ -658,12 +668,16 @@ async function main() {
   const qs = new URLSearchParams(location.search), arcadeOn = W.mode === 'demo' || qs.get('arcade') === '1' || qs.get('tab') === 'arcade' || !!(config.arcade && config.arcade.on);
   const arcTab = tabs.find((b) => b.dataset.tab === 'arcade');
   if (arcTab) arcTab.hidden = !arcadeOn;
+  // テニスのタブ（テスト）：見本・?tennis=1・?tab=tennis・config.tennis.on の時だけ（本番の config には入れていない）
+  const tennisOn = W.mode === 'demo' || qs.get('tennis') === '1' || qs.get('tab') === 'tennis' || !!(config.tennis && config.tennis.on);
+  const tnTab = tabs.find((b) => b.dataset.tab === 'tennis');
+  if (tnTab) tnTab.hidden = !tennisOn;
   const nTabs = 4 + (arcadeOn ? 1 : 0) + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
   document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
   const released = !!config.coin?.on;
   if (released) { Object.assign(TILE, releaseTiles); okTabs.push(...Object.keys(releaseTiles)); }
@@ -680,8 +694,8 @@ async function main() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     coinRelease?.close();
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl]) if (e) e.hidden = true;
-    arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
+    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl]) if (e) e.hidden = true;
+    arcShow(false); tnShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
   // 島の 3D を回すのは、その画面を出す遊び（釣り・宝探し・おてつだい など）の時だけ。ゲーセン・持ち物などの間は止めて軽くする（12/8）
@@ -689,8 +703,8 @@ async function main() {
     if (!okTabs.includes(k)) return;
     hub.hidden = true; back.hidden = false;
     if (coinRelease && Object.hasOwn(releaseTiles, k)) {
-      for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl]) if (el) el.hidden = true;
-      arcShow(false);
+      for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl]) if (el) el.hidden = true;
+      arcShow(false); tnShow(false);
       renderer.setAnimationLoop(null);
       coinRelease.open(k);
       return;

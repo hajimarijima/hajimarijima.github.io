@@ -1,0 +1,12 @@
+{
+ "note": "テニス（テスト）の効果音。lumina-sfx（offline）で作った音。録音の出どころはどれも CC0。拍手は js/tennis/sfx.js がその場で作る（録音なし）",
+ "files": {
+  "tn-hit.ogg": { "from": ["table-tennis-paddle-compact-strike"], "made": "pitchShift -8・size 0.75・punch 0.7・outdoor_open", "recordings": [{ "title": "Ping pong ball hit", "author": "michorvath", "url": "https://freesound.org/people/michorvath/sounds/269718/", "license": "CC0-1.0", "verifiedOn": "2026-11-21" }] },
+  "tn-smash.ogg": { "from": ["table-tennis-paddle-compact-strike"], "made": "pitchShift -11・size 0.95・punch 1・grit 0.2・outdoor_open", "recordings": [{ "title": "Ping pong ball hit", "author": "michorvath", "url": "https://freesound.org/people/michorvath/sounds/269718/", "license": "CC0-1.0", "verifiedOn": "2026-11-21" }] },
+  "tn-bounce.ogg": { "from": ["table-tennis-ball-table-bounce"], "made": "pitchShift -10・size 0.7・outdoor_open", "recordings": [{ "title": "Ping pong impact the table.WAV", "author": "14FPanskaBubik_Lukas", "url": "https://freesound.org/people/14FPanskaBubik_Lukas/sounds/418555/", "license": "CC0-1.0", "verifiedOn": "2026-11-21" }] },
+  "tn-net.ogg": { "from": ["practice-net-ball-catches-in-webbing"], "made": "outdoor_open", "recordings": [{ "title": "Fabric Flapping", "author": "IENBA", "url": "https://freesound.org/people/IENBA/sounds/701647/", "license": "CC0-1.0", "verifiedOn": "2026-11-21" }] },
+  "tn-point.ogg": { "from": ["quest-accepted-chime"], "made": "そのまま（合成の音。録音なし）", "recordings": [] },
+  "tn-just.ogg": { "from": ["coin-pickup-chime"], "made": "pitchShift +3（合成の音。録音なし）", "recordings": [] },
+  "tn-whoosh.ogg": { "from": ["soft-air-match-cut"], "made": "speed 0.45・size 0.6（合成の音。録音なし）", "recordings": [] }
+ }
+}

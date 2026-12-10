@@ -1,0 +1,655 @@
+// テニス（テスト）：3D のコート・村人・球の見た目・操作・音・得点板。試合の進みは match.js、きまりと球の動きは rules.js。
+//   記録は localStorage だけ（受け口・KV・D1 には書かない。島コインなどの報酬もない）。
+//   相手は今はコンピューター（makeNpc）。オンラインにする時は opponent をネットの相手（WebRTC の入力）に差しかえる。
+import * as THREE from 'three';
+import { makeCharacter, animate, setAccent, chibiOf } from '../character.js';
+import { skinSrc, skinSlim, skinUrl } from '../common.js';
+import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
+import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
+import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
+
+const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
+const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 入らなくても遊べる */ } };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NPC_SKIN = 41;
+
+const CSS = `
+.tn{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;background:#9fd3f2;border-radius:var(--radius,16px);touch-action:none;user-select:none;-webkit-user-select:none;font-family:${FONT};color:#1d2433;-webkit-tap-highlight-color:transparent}
+.tn canvas{display:block;width:100%;height:100%}
+.tn [hidden]{display:none!important}
+.tn *{box-sizing:border-box}
+.tn-sb{position:absolute;left:8px;top:8px;display:grid;grid-template-columns:auto auto auto;gap:0;background:rgba(18,28,48,.82);color:#fff;border-radius:10px;overflow:hidden;font-weight:800;font-size:14px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
+.tn-sb>span{padding:6px 8px;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.tn-sb .nm{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;display:block;padding-top:7px}
+.tn-sb .g{background:rgba(255,255,255,.12);min-width:26px;justify-content:center}
+.tn-sb .p{background:#f6c445;color:#1d2433;min-width:34px;justify-content:center}
+.tn-sb .sv{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d7f03a;box-shadow:0 0 0 2px rgba(215,240,58,.3);visibility:hidden;flex:none}
+.tn-sb .sv.on{visibility:visible}
+.tn-sb .row2{border-top:1px solid rgba(255,255,255,.15)}
+.tn-top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.tn-ic{height:36px;min-width:36px;padding:0 10px;border:0;border-radius:10px;background:rgba(18,28,48,.72);color:#fff;font:800 13px ${FONT};white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
+.tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:84px;max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
+.tn-call{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;opacity:0}
+.tn-call b{display:inline-block;font-size:clamp(30px,8vmin,56px);font-weight:900;color:#fff;-webkit-text-stroke:2px #1d2433;paint-order:stroke fill;text-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap;letter-spacing:.04em}
+.tn-call small{display:block;margin-top:2px;font-size:clamp(16px,4.4vmin,24px);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #1d2433;paint-order:stroke fill;white-space:nowrap}
+.tn-call.show{animation:tnCall 1.5s ease-out forwards}
+@keyframes tnCall{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.tn-pop{position:absolute;left:0;top:0;font-weight:900;font-size:18px;white-space:nowrap;pointer-events:none;color:#fff;-webkit-text-stroke:1.2px #1d2433;paint-order:stroke fill;opacity:0}
+.tn-pop.just{color:#ffd23f;font-size:21px}
+.tn-pop.show{animation:tnPop .9s ease-out forwards}
+@keyframes tnPop{0%{opacity:0;margin-top:6px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-18px}}
+.tn-ctl{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
+.tn-stick{position:absolute;left:14px;bottom:14px;width:var(--sk,132px);height:var(--sk,132px);border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);pointer-events:none}
+.tn-stick i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.tn-pad{position:absolute;left:0;bottom:0;width:52%;height:62%;pointer-events:auto}
+.tn-btns{position:absolute;right:12px;bottom:14px;width:var(--bw,190px);height:var(--bh,150px);pointer-events:none}
+.tn-hit,.tn-skill{position:absolute;border:0;border-radius:50%;font:900 18px ${FONT};white-space:nowrap;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.05;touch-action:none}
+.tn-hit{right:0;bottom:0;width:var(--hb,92px);height:var(--hb,92px);background:radial-gradient(circle at 35% 30%,#fff2a8,#f6c445 55%,#d99a1c);color:#3a2a00;box-shadow:0 4px 0 #a8730f,0 6px 12px rgba(0,0,0,.25)}
+.tn-hit:active,.tn-hit.dn{transform:translateY(3px);box-shadow:0 1px 0 #a8730f}
+.tn-skill{right:calc(var(--hb,92px) + 8px);bottom:calc(var(--hb,92px) * .45);width:var(--sb,70px);height:var(--sb,70px);background:conic-gradient(var(--sc,#b06cf5) calc(var(--k,0) * 1turn),rgba(18,28,48,.55) 0);color:#fff;font-size:14px;padding:5px}
+.tn-skill span{display:flex;align-items:center;justify-content:center;flex-direction:column;width:100%;height:100%;border-radius:50%;background:rgba(18,28,48,.86)}
+.tn-skill small{font-size:10px;font-weight:800;opacity:.85;margin-top:2px}
+.tn-skill.full span{background:var(--sc,#b06cf5);box-shadow:0 0 14px var(--sc,#b06cf5)}
+.tn-skill.armed{animation:tnArm .5s ease-in-out infinite alternate}
+@keyframes tnArm{from{transform:scale(1)}to{transform:scale(1.1)}}
+.tn-keys{position:absolute;left:10px;bottom:10px;padding:6px 10px;border-radius:10px;background:rgba(18,28,48,.7);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.tn-keys b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border-radius:5px;background:rgba(255,255,255,.2);text-align:center}
+.tn-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(14,22,40,.42);padding:10px;overflow:auto}
+.tn-card{background:#fffaf0;border-radius:18px;padding:16px 16px 14px;width:min(420px,100%);box-shadow:0 10px 30px rgba(0,0,0,.3);text-align:center}
+.tn-card h2{margin:0 0 4px;font-size:24px;font-weight:900;white-space:nowrap}
+.tn-card .sub{margin:0 0 10px;font-size:13px;color:#5a6070;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-row{margin:8px 0}
+.tn-row>p{margin:0 0 5px;font-size:12px;font-weight:800;color:#6a6f7c;text-align:left;white-space:nowrap}
+.tn-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+.tn-seg button{height:40px;border:2px solid #e3d7c0;border-radius:12px;background:#fff;font:800 15px ${FONT};color:#1d2433;white-space:nowrap;cursor:pointer;padding:0 4px}
+.tn-seg button.on{border-color:#f08a24;background:#fff1df}
+.tn-seg button i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.tn-desc{margin:5px 0 0;font-size:12px;color:#5a6070;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.tn-chk{display:flex;align-items:center;gap:8px;justify-content:flex-start;font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer}
+.tn-chk input{width:20px;height:20px;accent-color:#f08a24}
+.tn-go{margin-top:12px;width:100%;height:48px;border:0;border-radius:14px;background:#f08a24;color:#fff;font:900 18px ${FONT};white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 #b8620c}
+.tn-go.sub{background:#fff;color:#1d2433;border:2px solid #e3d7c0;box-shadow:none;margin-top:8px;height:42px;font-size:15px}
+.tn-rec{margin:8px 0 0;font-size:12px;color:#6a6f7c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-res{font-size:40px;font-weight:900;margin:2px 0 0;white-space:nowrap}
+.tn-res.win{color:#e0582a}.tn-res.lose{color:#4f6aa8}
+.tn-games{font-size:30px;font-weight:900;margin:2px 0 8px;white-space:nowrap}
+.tn-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px}
+.tn-stats div{background:#fff;border:2px solid #efe4cf;border-radius:12px;padding:6px 2px}
+.tn-stats b{display:block;font-size:20px;font-weight:900}
+.tn-stats small{font-size:11px;color:#6a6f7c;white-space:nowrap}
+.tn.short .tn-card{padding:10px 14px 10px}
+.tn.short .tn-card h2{font-size:20px}
+.tn.short .tn-row{margin:5px 0}
+.tn.short .tn-go{height:42px;margin-top:8px}
+.tn.short .tn-res{font-size:30px}.tn.short .tn-games{font-size:24px;margin-bottom:4px}
+.tn.short .tn-hint{top:8px}
+.tn.short .tn-card .sub{display:none}
+.tn.wide2 .tn-card{width:min(720px,100%)}
+.tn.wide2 .tn-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+`;
+
+// ---------- 3D の部品 ----------
+const MATS = {};
+const lam = (c, o = {}) => (MATS[c + JSON.stringify(o)] ||= new THREE.MeshLambertMaterial({ color: c, ...o }));
+function boxm(par, w, h, d, x, y, z, m, cast = true) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; par.add(o); return o; }
+function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } t.anisotropy = 4; return t; }
+
+function buildCourt(scene) {
+  const g = new THREE.Group(); scene.add(g);
+  // 芝（少しまだらに）
+  const grass = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#79c25e'; x.fillRect(0, 0, w, h); for (let i = 0; i < 380; i++) { x.fillStyle = Math.random() < 0.5 ? '#6db354' : '#86cc69'; x.fillRect(Math.random() * w | 0, Math.random() * h | 0, 4, 4); } }, [30, 30]);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshLambertMaterial({ map: grass })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+  // 外まわり（緑のハードコート）と、コート（青）
+  const flat = (w, d, c, y, x = 0, z = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lam(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; };
+  flat(19, 34, 0x3f8f72, 0.004);
+  flat(10, 20, 0x3a72b8, 0.008);
+  // ライン（少し浮かせた白い板）
+  const W = 0.08, ly = 0.012, lm = lam(0xffffff);
+  const line = (x0, z0, x1, z1) => { const w = Math.abs(x1 - x0) || W, d = Math.abs(z1 - z0) || W; const m = new THREE.Mesh(new THREE.PlaneGeometry(w + (x1 !== x0 ? W : 0), d + (z1 !== z0 ? W : 0)), lm); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, ly, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); };
+  const L = COURT.halfL, S = COURT.halfW, D = 5, V = COURT.svc;
+  for (const s of [1, -1]) { line(-D, s * L, D, s * L); line(s * D, -L, s * D, L); line(s * S, -L, s * S, L); line(-S, s * V, S, s * V); line(0, s * L, 0, s * (L - 0.3)); }
+  line(0, -V, 0, V);
+  // ネット：ポスト・網（まん中が少し下がる）・上の白いテープ・まん中のベルト
+  const net = new THREE.Group(); g.add(net);
+  for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, COURT.postH + 0.04, 12), lam(0x24493a)); p.position.set(s * (COURT.postX + 0.05), (COURT.postH + 0.04) / 2, 0); p.castShadow = true; net.add(p); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), lam(0x24493a)); cap.position.set(s * (COURT.postX + 0.05), COURT.postH + 0.05, 0); net.add(cap); }
+  const meshTex = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(25,30,30,0.85)'; x.lineWidth = 3; for (let i = 0; i <= w; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } }, [60, 6]);
+  const NX = 40, ng = new THREE.PlaneGeometry(COURT.postX * 2, 1, NX, 1), pos = ng.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), top = pos.getY(i) > 0; pos.setY(i, top ? netHeightAt(x) - 0.04 : 0.06); }
+  ng.computeVertexNormals();
+  const netMesh = new THREE.Mesh(ng, new THREE.MeshLambertMaterial({ map: meshTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }));
+  netMesh.castShadow = true; net.add(netMesh);
+  const tapePts = []; for (let i = 0; i <= NX; i++) { const x = -COURT.postX + (i / NX) * COURT.postX * 2; tapePts.push(new THREE.Vector3(x, netHeightAt(x) - 0.02, 0)); }
+  const tape = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tapePts), 40, 0.035, 6), lam(0xffffff)); tape.castShadow = true; net.add(tape);
+  boxm(net, 0.06, COURT.netH - 0.06, 0.03, 0, (COURT.netH - 0.06) / 2 + 0.02, 0, lam(0xffffff));
+  // 金網（うしろと横）
+  const fenceTex = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(40,80,60,0.9)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, h); x.moveTo(w, 0); x.lineTo(0, h); x.stroke(); }, [1, 1]);
+  const fence = (len, h, x, z, ry) => { const t = fenceTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(len / 0.5, h / 0.5); const m = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide })); m.position.set(x, h / 2, z); m.rotation.y = ry; g.add(m); boxm(g, ry ? 0.08 : len, 0.08, ry ? len : 0.08, x, h, z, lam(0x2c5a44), false); for (let i = 0; i <= Math.round(len / 3); i++) { const u = -len / 2 + (i / Math.round(len / 3)) * len; boxm(g, 0.1, h, 0.1, ry ? x : x + u, h / 2, ry ? z + u : z, lam(0x2c5a44)); } };
+  fence(19, 2.6, 0, -17, 0); fence(19, 2.6, 0, 17, 0); fence(34, 1.1, -9.5, 0, Math.PI / 2); fence(34, 1.1, 9.5, 0, Math.PI / 2);
+  // 審判の高いいす・ベンチ
+  const chair = new THREE.Group(); chair.position.set(-6.4, 0, 0); g.add(chair);
+  const wd = lam(0xb98552), wdd = lam(0x8a5d33);
+  for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) boxm(chair, 0.1, 1.8, 0.1, x, 0.9, z, wdd);
+  boxm(chair, 0.9, 0.1, 0.9, 0, 1.8, 0, wd); boxm(chair, 0.1, 0.7, 0.9, -0.42, 2.2, 0, wd); for (let i = 0; i < 4; i++) boxm(chair, 0.6, 0.06, 0.08, 0.15, 0.3 + i * 0.4, 0.4, wdd);
+  for (const z of [-2.2, 2.2]) { const b = new THREE.Group(); b.position.set(-7.4, 0, z); g.add(b); boxm(b, 0.6, 0.08, 1.8, 0, 0.5, 0, wd); boxm(b, 0.08, 0.5, 1.8, -0.28, 0.8, 0, wd); for (const zz of [-0.75, 0.75]) boxm(b, 0.5, 0.5, 0.08, 0, 0.25, zz, wdd); }
+  // まわりの木（幹と、段になった葉。外から見える所だけ）
+  const leaf = [lam(0x4f9a3c), lam(0x5fae46), lam(0x438a33)], trunk = lam(0x7a5230);
+  const trees = [[-12, -8], [-13, 3], [-12.5, 12], [12, -10], [13, 0], [12.5, 9], [-6, -21], [4, -22], [10, -20], [-9, 21], [6, 22]];
+  trees.forEach(([x, z], i) => { const t = new THREE.Group(); t.position.set(x, 0, z); g.add(t); const s = 0.9 + (i % 3) * 0.15; boxm(t, 0.5 * s, 2.2 * s, 0.5 * s, 0, 1.1 * s, 0, trunk); boxm(t, 2.6 * s, 1.3 * s, 2.6 * s, 0, 2.7 * s, 0, leaf[i % 3]); boxm(t, 1.8 * s, 1.0 * s, 1.8 * s, 0, 3.75 * s, 0, leaf[(i + 1) % 3]); boxm(t, 0.9 * s, 0.6 * s, 0.9 * s, 0, 4.5 * s, 0, leaf[(i + 2) % 3]); });
+  return { netMesh, net };
+}
+
+// ラケット：握り・のど・楕円の枠・ガット。持つ所（原点）から -y へのびる。面の向き（打つ向き）は +x
+function makeRacket(color) {
+  const r = new THREE.Group();
+  const frame = new THREE.MeshLambertMaterial({ color }), grip = lam(0x2a2a30), gut = new THREE.MeshLambertMaterial({ map: canvasTex(64, 80, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(250,250,240,0.95)'; x.lineWidth = 2; for (let i = 4; i < w; i += 7) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 4; j < h; j += 7) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } }), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; r.add(inner); // 面は inner の z（＝ r の x）
+  boxm(inner, 0.055, 0.24, 0.055, 0, -0.06, 0, grip);
+  boxm(inner, 0.065, 0.03, 0.065, 0, -0.19, 0, frame);
+  for (const s of [1, -1]) { const th = boxm(inner, 0.03, 0.17, 0.03, s * 0.045, -0.28, 0, frame); th.rotation.z = s * 0.38; }
+  const hc = -0.53, ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 28), frame); ring.scale.set(0.82, 1.05, 1); ring.position.y = hc; ring.castShadow = true; inner.add(ring);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), gut); face.scale.set(0.82, 1.05, 1); face.position.y = hc; inner.add(face);
+  const head = new THREE.Object3D(); head.position.y = hc; inner.add(head); r.userData.head = head;
+  r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return r;
+}
+
+// 球（黄緑に白い曲線）
+function makeBall() {
+  const tex = canvasTex(128, 64, (x, w, h) => { x.fillStyle = '#d4ee3a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 200; i++) { x.fillStyle = 'rgba(255,255,200,0.25)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } x.strokeStyle = '#ffffff'; x.lineWidth = 4; x.beginPath(); for (let i = 0; i <= w; i++) { const y = h / 2 + Math.sin(i / w * Math.PI * 4) * h * 0.28; i ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke(); });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(COURT.ballR, 20, 14), new THREE.MeshLambertMaterial({ map: tex, emissive: 0x2a3300 }));
+  m.castShadow = false; return m;
+}
+
+// ---------- 村人の動き（走る・構える・振る） ----------
+const SHOULDER_Y = 1.5;
+function poseFor(V, p, M, t, dt, phAt = null) {
+  const ch = V.ch, P = ch.userData.parts, R = V.racket;
+  const sw = p.swing;
+  ch.position.set(p.x, 0, p.z); ch.rotation.y = p.yaw;
+  P.rarm.rotation.order = 'YXZ'; P.larm.rotation.order = 'YXZ';
+  R.rotation.set(0, 0, 0);
+  if (sw) {
+    animate(ch, 'idle', t);
+    const ph = phAt != null ? phAt : (M.t - sw.t0) / SWING.dur;
+    const pc = sw.hit ? sw.contact : 0.5, s = ph - pc;
+    // 当たる時に球がある所（当たる前は道すじの予想・当たったら本当の所）。村人から見た向き・高さ
+    const tgt = V.contact || V.aimPt;
+    let A = sw.hand === 'back' ? 0.95 : -1.2, by = 1.1;
+    if (tgt) { const dx = tgt.x - p.x, dz = tgt.z - p.z, c = Math.cos(-p.yaw), sn = Math.sin(-p.yaw); const lx = dx * c + dz * sn, lz = -dx * sn + dz * c; A = Math.atan2(lx, lz); by = tgt.y; if (sw.hand === 'fore') A = clamp(A, -2.2, 0.3); else if (sw.hand === 'back') A = clamp(A, -0.2, 2.2); }
+    const crouch = clamp((1.0 - by) * 0.28, 0, 0.14);
+    if (sw.hand === 'over') {
+      const rx = -2.75 + s * 4.4; // 頭のうしろ → 上 → 前下
+      P.rarm.rotation.set(clamp(rx, -3.75, -0.7), -0.18, 0);
+      R.rotation.y = Math.PI / 2;
+      R.rotation.x = s < 0 ? clamp(-s * 3.2, 0, 1.25) : 0; // 振りかぶる時はラケットを背中側へたおす（ひじを曲げた形）
+      P.larm.rotation.set(s < -0.05 ? -2.6 : clamp(-2.6 + (s + 0.05) * 6, -2.6, -0.3), 0, 0.15);
+      P.body.rotation.x = clamp(s * 0.7, -0.25, 0.35);
+      P.body.rotation.y = clamp(-0.5 + s * 2.2, -0.6, 0.6);
+    } else {
+      const fore = sw.hand !== 'back', K = 5.6;
+      const Aw = fore ? A + s * K : A - s * K;
+      const pref = fore ? -0.95 : 0.3;
+      const th = clamp(Aw - pref, fore ? -1.1 : -0.5, fore ? 1.25 : 1.9);
+      const phi = clamp(Aw - th, -2.3, 0.45);
+      const e = Math.asin(clamp((SHOULDER_Y - crouch - by) / 1.25, -0.5, 0.92));
+      P.body.rotation.y = th;
+      P.rarm.rotation.set(-(Math.PI / 2 - e), phi, 0);
+      if (fore) P.larm.rotation.set(-0.9, 0, 0.45);
+      else P.larm.rotation.set(-(Math.PI / 2 - e) + 0.15, phi - 0.55, 0);
+      P.body.rotation.x = 0.1;
+    }
+    legs(P, crouch, 0.25);
+    // 当たる所へ少し踏みこむ（ラケットの面が球に届くように。当たる前後だけ）
+    const w = Math.max(0, 1 - Math.abs(s) / 0.32);
+    if (V.lean && w > 0) { ch.position.x += V.lean.x * w; ch.position.z += V.lean.z * w; }
+  } else if (M.phase === 'serve' && M.toss && p.side === M.score.server) {
+    animate(ch, 'idle', t);
+    const k = clamp((M.ball.p.y - 1.35) / 1.4, 0, 1);
+    P.larm.rotation.set(-1.2 - 1.6 * k, -0.45 * (1 - k), 0.1);
+    P.rarm.rotation.set(-1.5 - 1.8 * k, -0.25, 0); R.rotation.y = Math.PI / 2;
+    P.body.rotation.x = -0.12 * k; P.body.rotation.y = -0.45 * k;
+    legs(P, 0.06 * k, 0.2);
+  } else if (M.phase === 'serve' && M.held && p.side === M.score.server) {
+    animate(ch, 'idle', t);
+    P.larm.rotation.set(-1.0, -0.45, 0); // 球を体の前（ラケット側）に持つ
+    P.rarm.rotation.set(-0.7, 0.25, 0);
+    legs(P, 0.02, 0.15);
+  } else if (p.run > 0.04) {
+    V.runT += dt * (1.2 + p.run * 1.6);
+    animate(ch, 'walk', V.runT);
+    P.rleg.rotation.x *= 1.25; P.lleg.rotation.x *= 1.25;
+    P.body.rotation.x = 0.12 * p.run;
+    P.rarm.rotation.set(-0.75 + P.lleg.rotation.x * 0.3, 0.15, 0);
+    P.larm.rotation.x *= 1.1;
+    // 走る時は少し上下に（足が地面にめりこまない）
+    P.body.position.y = Math.abs(Math.sin(V.runT * 6.2)) * 0.05;
+  } else {
+    animate(ch, 'idle', t);
+    // 構え：ひざを少し曲げて、ラケットを体の前に。相手が打った時は小さく跳ぶ（スプリットステップ）
+    const hop = V.hopAt != null ? Math.max(0, Math.sin(clamp((t - V.hopAt) / 0.28, 0, 1) * Math.PI)) * 0.12 : 0;
+    P.rarm.rotation.set(-0.95, 0.42, 0); R.rotation.x = -0.25;
+    P.larm.rotation.set(-0.85, -0.42, 0);
+    P.body.rotation.x = 0.12;
+    legs(P, 0.07, 0.2);
+    P.body.position.y += hop;
+  }
+}
+// 体を下げた分だけ脚を前後に開く（足が地面に入らない）
+function legs(P, crouch, spread) {
+  const LL = 0.75, a = Math.max(Math.acos(clamp(1 - crouch / LL, -1, 1)), spread * 0.5);
+  P.rleg.rotation.x = a; P.lleg.rotation.x = -a;
+  P.body.position.y = -(LL - LL * Math.cos(a)) + 0.0;
+}
+
+// ---------- 開く ----------
+export function openTennis({ host, me = null, standalone = false } = {}) {
+  if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
+  const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
+  const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const meV = me || { display: 'あなた', skin: 7 };
+  const myName = String(meV.display || 'あなた').slice(0, 10);
+  const pref = lsGet('tennis.pref', { level: 'normal', skill: 'spin', assist: true });
+
+  // 3D
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  root.append(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3f2); scene.fog = new THREE.Fog(0x9fd3f2, 45, 90);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7fa060, 0.95));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 1.55); sun.position.set(7, 16, 9); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 18, bottom: -18, near: 1, far: 50 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160);
+  const court = buildCourt(scene);
+
+  // 村人（自分と相手）
+  const mkV = (v, color) => {
+    const ch = makeCharacter(skinSrc(v), { scale: 1, slim: skinSlim(v), chibi: chibiOf(v), oneHand: true });
+    if (v && v.profile && v.profile.color) setAccent(ch, v.profile.color);
+    ch.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    const racket = makeRacket(color); ch.userData.parts.hand.add(racket);
+    scene.add(ch);
+    return { ch, racket, runT: 0, hopAt: null, contact: null, aimPt: null, lean: null };
+  };
+  const npcV = { display: 'コーチ', skin: NPC_SKIN };
+  const VS = [mkV(meV, 0xe0402a), mkV(npcV, 0x2a62d8)];
+
+  // 球・影・落ちる所の印・軌跡
+  const ball = makeBall(); scene.add(ball);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(COURT.ballR * 1.3, 18), new THREE.MeshBasicMaterial({ color: 0x0b1a10, transparent: true, opacity: 0.4, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.016; scene.add(shadow);
+  const mark = new THREE.Group(); scene.add(mark);
+  const markRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.32, 32), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.9, depthWrite: false }));
+  const markDot = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.9, depthWrite: false }));
+  const markX = new THREE.Group(); for (const r of [Math.PI / 4, -Math.PI / 4]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.08), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.95, depthWrite: false })); b.rotation.z = r; markX.add(b); }
+  for (const o of [markRing, markDot, markX]) { o.rotation.x = -Math.PI / 2; o.position.y = 0.02; o.renderOrder = 3; mark.add(o); }
+  markX.rotation.set(-Math.PI / 2, 0, 0);
+  mark.visible = false;
+  // 軌跡（カメラに向けた帯。古い所ほど細く・うすく）
+  const TN = 28, trailPts = [], tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TN * 2 * 3), 3));
+  tGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TN * 2 * 3), 3));
+  { const idx = []; for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } tGeo.setIndex(idx); }
+  const trail = new THREE.Mesh(tGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  trail.frustumCulled = false; trail.renderOrder = 4; scene.add(trail);
+  let trailCol = new THREE.Color(0xffffff), trailW = 1, trailK = 0.35;
+  // 衝撃の輪（打った所・はねた所）
+  const rings = [];
+  let curT = 0; // 今のコマの時刻（輪・粒の始まり）
+  const ringGeo = new THREE.RingGeometry(0.82, 1, 48);
+  function burst(pos, { color = 0xffffff, size = 1.2, life = 0.35, flat = false, op = 0.9 } = {}) {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.position.copy(pos); if (flat) { m.rotation.x = -Math.PI / 2; m.position.y = 0.03; }
+    m.renderOrder = 5; scene.add(m); rings.push({ m, t0: curT, life, size, flat, op });
+  }
+  // 光の粒（強い球・ジャスト）
+  const sparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06), sparks = [];
+  function spark(pos, color, n = 10, sp = 3) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(pos); const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1; const v = new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - u * u), Math.abs(u) * 0.8 + 0.3, Math.sin(a) * Math.sqrt(1 - u * u)).multiplyScalar(sp * (0.5 + Math.random() * 0.6)); scene.add(m); sparks.push({ m, v, t0: curT }); } }
+
+  // ---------- 画面の部品 ----------
+  root.insertAdjacentHTML('beforeend', `
+    <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
+    <div class="tn-top"><button type="button" class="tn-ic tn-snd"></button></div>
+    <div class="tn-hint" hidden></div>
+    <div class="tn-call"><b></b><small></small></div>
+    <div class="tn-pop"></div>
+    <div class="tn-pad"></div>
+    <div class="tn-stick" hidden><i></i></div>
+    <div class="tn-btns"><button type="button" class="tn-skill"><span><b></b><small></small></span></button><button type="button" class="tn-hit">打つ</button></div>
+    <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>X</b>スキル</div>
+    <div class="tn-ov" hidden></div>`);
+  const $ = (s) => root.querySelector(s);
+  const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
+  const hitBtn = $('.tn-hit'), skillBtn = $('.tn-skill'), keysEl = $('.tn-keys'), ov = $('.tn-ov');
+  const sbNm = sb.querySelectorAll('.nm'), sbG = sb.querySelectorAll('.g'), sbP = sb.querySelectorAll('.p'), sbSv = sb.querySelectorAll('.sv');
+  sbNm[0].textContent = myName; sbNm[1].textContent = 'コーチ';
+  for (let i = 0; i < 2; i++) { sbG[i].textContent = '0'; sbP[i].textContent = '0'; }
+  stickEl.hidden = !touch; pad.hidden = !touch; keysEl.hidden = touch;
+  function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
+  sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
+  sndUi();
+
+  // ---------- 入力 ----------
+  const input = { mx: 0, mz: 0, swing: false, skill: false, keys: new Set(), stick: null };
+  const firstGesture = () => { unlock(); };
+  root.addEventListener('pointerdown', firstGesture, { passive: true });
+  const press = (e) => { e.preventDefault(); input.swing = true; hitBtn.classList.add('dn'); setTimeout(() => hitBtn.classList.remove('dn'), 120); };
+  hitBtn.addEventListener('pointerdown', press);
+  skillBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.skill = true; });
+  // バーチャルスティック：左の広い所のどこを押しても、そこが真ん中になる
+  const SK = () => stickEl.offsetWidth || 132;
+  let stickHome = null;
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); pad.setPointerCapture(e.pointerId);
+    const r = root.getBoundingClientRect();
+    input.stick = { id: e.pointerId, cx: e.clientX - r.left, cy: e.clientY - r.top, x: 0, y: 0 };
+    stickEl.style.left = (input.stick.cx - SK() / 2) + 'px'; stickEl.style.top = (input.stick.cy - SK() / 2) + 'px'; stickEl.style.bottom = 'auto';
+  });
+  pad.addEventListener('pointermove', (e) => {
+    const s = input.stick; if (!s || s.id !== e.pointerId) return;
+    const r = root.getBoundingClientRect(), R = SK() * 0.42;
+    let dx = e.clientX - r.left - s.cx, dy = e.clientY - r.top - s.cy; const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    s.x = dx / R; s.y = dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`;
+  });
+  const endStick = (e) => { const s = input.stick; if (!s || s.id !== e.pointerId) return; input.stick = null; knob.style.transform = ''; stickEl.style.left = ''; stickEl.style.top = ''; stickEl.style.bottom = ''; };
+  pad.addEventListener('pointerup', endStick); pad.addEventListener('pointercancel', endStick);
+  const KEYMAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd', A: 'l', D: 'r', W: 'u', S: 'd' };
+  const onKey = (e) => {
+    if (!running || ov.hidden === false) return;
+    const k = KEYMAP[e.key];
+    if (e.type === 'keydown') {
+      if (k) { input.keys.add(k); e.preventDefault(); }
+      if (!e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === ' ' || e.key === 'j' || e.key === 'J' || e.key === 'Enter')) { input.swing = true; e.preventDefault(); unlock(); }
+      if (!e.repeat && (e.key === 'x' || e.key === 'X' || e.key === 'k' || e.key === 'K')) { input.skill = true; e.preventDefault(); }
+    } else if (k) input.keys.delete(k);
+  };
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+  function readMe(M) {
+    if (G.autoMe) { const a = G.autoMe.read(M, 0); input.swing = false; input.skill = false; return a; } // 確かめ用：自分もコンピューターに
+    let mx = 0, mz = 0;
+    if (input.stick) { mx = input.stick.x; mz = input.stick.y; }
+    else { if (input.keys.has('l')) mx -= 1; if (input.keys.has('r')) mx += 1; if (input.keys.has('u')) mz -= 1; if (input.keys.has('d')) mz += 1; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } }
+    const aim = Math.abs(mx) > 0.3 ? clamp(mx, -1, 1) : null;
+    // おまかせ移動：スティックをさわっていない時、来る球の所へ走る（打つのは自分）
+    const p = M.players[0];
+    if (G.assist && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
+      if (M.lastHitter === 1) {
+        if (!G.plan || M.t - G.planAt > 0.25) { G.plan = interceptFor(M, 0); G.planAt = M.t; }
+        if (G.plan && !(G.plan.out && G.plan.land && Math.abs(G.plan.land.z) > COURT.halfL + 1.5)) { const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
+      } else { G.plan = null; const dx = 0 - p.x * 0.6 - p.x * 0.4, dz = COURT.halfL - 0.2 - p.z; const d = Math.hypot(dx, dz); if (d > 0.5 && M.t - M.lastHitT > 0.35) { const k = Math.min(0.8, d / 1.5); mx = dx / d * k; mz = dz / d * k; } }
+    }
+    const out = { mx, mz, swing: input.swing, skill: input.skill, aim };
+    input.swing = false; input.skill = false;
+    return out;
+  }
+
+  // ---------- 試合 ----------
+  const G = { M: null, npc: null, level: pref.level, skill: pref.skill, assist: pref.assist !== false, plan: null, planAt: 0, acc: 0, started: false };
+  let running = false, paused = false;
+  const clock = new THREE.Clock();
+  function startMatch() {
+    lsSet('tennis.pref', { level: G.level, skill: G.skill, assist: G.assist });
+    const seed = (Date.now() & 0xffff) + 1;
+    const npcSkill = SKILL_KEYS[(seed >> 3) % SKILL_KEYS.length];
+    G.M = makeMatch({ seed, firstServer: 0, skills: [G.skill, npcSkill], speedMul: [1, LEVELS[G.level].speed] });
+    G.npc = makeNpc(G.level, seed * 7 + 3); // ← オンラインの時はここをネットの相手に差しかえる
+    sbNm[1].textContent = `コーチ（${LEVELS[G.level].name}）`;
+    G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
+    ov.hidden = true; running = true; showHint(touch ? '右の「サーブ」でトス → もう一度押して打つ' : 'Z でトス → もう一度 Z で打つ', 4);
+    VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
+    setSkillUi(); scoreUi();
+  }
+
+  // ---------- 表示 ----------
+  let hintTimer = 0;
+  function showHint(t, sec = 3) { hintEl.textContent = t; hintEl.hidden = !t; hintEl.style.opacity = '1'; clearTimeout(hintTimer); if (t && sec) hintTimer = setTimeout(() => { hintEl.style.opacity = '0'; }, sec * 1000); }
+  function call(big, small = '') { callEl.querySelector('b').textContent = big; callEl.querySelector('small').textContent = small; callEl.classList.remove('show'); void callEl.offsetWidth; callEl.classList.add('show'); }
+  function scoreUi() {
+    const M = G.M; if (!M) return;
+    const pt = pointText(M.score);
+    for (let i = 0; i < 2; i++) { sbG[i].textContent = M.score.games[i]; sbP[i].textContent = pt.each[i]; sbSv[i].classList.toggle('on', M.score.server === i && !M.score.done); }
+  }
+  function setSkillUi() {
+    const M = G.M, p = M ? M.players[0] : { charge: 0, armed: false, skill: G.skill };
+    const S = SKILLS[p.skill];
+    skillBtn.style.setProperty('--sc', S.css); skillBtn.style.setProperty('--k', p.charge.toFixed(3));
+    skillBtn.classList.toggle('full', p.charge >= 1 && !p.armed); skillBtn.classList.toggle('armed', p.armed);
+    skillBtn.querySelector('b').textContent = S.name;
+    skillBtn.querySelector('small').textContent = p.armed ? '次の球' : p.charge >= 1 ? 'OK！' : 'ため中';
+  }
+  function hitLabel() {
+    const M = G.M; if (!M) return;
+    const t = M.phase === 'serve' && M.score.server === 0 ? (M.held ? 'サーブ' : '打つ') : '打つ';
+    if (hitBtn.textContent !== t) hitBtn.textContent = t;
+  }
+  const _pv = new THREE.Vector3();
+  function pop(text, cls, worldPos) {
+    _pv.copy(worldPos).project(camera);
+    const r = renderer.domElement, x = (_pv.x * 0.5 + 0.5) * r.clientWidth, y = (-_pv.y * 0.5 + 0.5) * r.clientHeight;
+    popEl.textContent = text; popEl.className = 'tn-pop ' + cls; popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    void popEl.offsetWidth; popEl.classList.add('show');
+  }
+
+  function handle(e) {
+    const M = G.M;
+    if (e.type === 'hit') {
+      const sk = e.skill ? SKILLS[e.kind] : null;
+      const pos = new THREE.Vector3(e.x, e.y, e.z), pw = Math.min(1.3, e.power || 1);
+      const strong = e.kind === 'smash' || pw > 1.05;
+      sfx(strong ? 'tn-smash' : 'tn-hit', { vol: 0.55 + 0.4 * Math.min(1, pw), rate: 0.92 + pw * 0.12 + Math.random() * 0.05, pan: e.x / 9 });
+      trailPts.length = 0;
+      if (sk) {
+        trailCol = new THREE.Color(sk.color); trailW = 1.25; trailK = 0.95;
+        burst(pos, { color: sk.color, size: 1.25, life: 0.42 }); burst(pos, { color: 0xffffff, size: 0.7, life: 0.28 });
+        burst(new THREE.Vector3(e.x, 0, e.z), { color: sk.color, size: 2.2, life: 0.55, flat: true, op: 0.7 });
+        spark(pos, sk.color, 16, 4.2); sfx('tn-whoosh', { vol: 0.8, rate: 1.15 });
+        if (e.side === 0) shake = 0.18;
+      } else {
+        trailCol = new THREE.Color(e.timing === 'just' ? 0xfff0a0 : 0xffffff); trailW = strong ? 1.5 : 1; trailK = e.timing === 'just' ? 0.6 : 0.38;
+        burst(pos, { color: e.timing === 'just' ? 0xffe36a : 0xffffff, size: e.timing === 'just' ? 1.4 : 0.9, life: 0.3, op: 0.8 });
+        if (e.timing === 'just') spark(pos, 0xffe36a, 8, 2.6);
+      }
+      if (e.side === 0) {
+        pop(e.skill ? SKILLS[e.kind].name + '！' : TIMING_WORD[e.timing], e.timing === 'just' || e.skill ? 'just' : '', new THREE.Vector3(M.players[0].x, 2.6, M.players[0].z));
+        if (e.timing === 'just') sfx('tn-just', { vol: 0.35 });
+        G.hits++;
+      }
+      // 打った人の踏みこみ（当たった所の球へラケットの面を合わせる）
+      const V = VS[e.side]; V.contact = { x: e.x, y: e.y, z: e.z };
+      VS[1 - e.side].hopAt = curT; // 相手は小さく跳んで構える
+      if (e.serve) hintEl.style.opacity = '0';
+    } else if (e.type === 'swing') {
+      const V = VS[e.side]; V.contact = null; V.lean = null;
+      // 当たりそうな時の球の所（道すじの予想）
+      const tr = M.live ? trajectory(M.ball, 0.5, 1 / 60) : { pts: [] };
+      const p = M.players[e.side]; let best = null, bd = Infinity;
+      const tc = SWING.dur * 0.5;
+      for (const q of tr.pts) { const d = Math.abs(q.t - tc) + Math.hypot(q.x - p.x, q.z - p.z) * 0.15; if (d < bd) { bd = d; best = q; } }
+      V.aimPt = best ? { x: best.x, y: best.y, z: best.z } : e.hand === 'over' ? { x: M.ball.p.x, y: M.ball.p.y + 0.3, z: M.ball.p.z } : null;
+      V.leanFor = V.aimPt;
+    } else if (e.type === 'bounce') {
+      const k = clamp((e.speed || 6) / 14, 0.15, 1);
+      sfx('tn-bounce', { vol: 0.25 + 0.6 * k, rate: 0.95 + Math.random() * 0.1, pan: e.x / 9 });
+      if (k > 0.25) burst(new THREE.Vector3(e.x, 0, e.z), { color: 0xffffff, size: 0.55, life: 0.35, flat: true, op: 0.55 });
+    } else if (e.type === 'net') {
+      sfx('tn-net', { vol: 0.9 }); netWob = 1;
+    } else if (e.type === 'arm') {
+      if (e.side === 0) { sfx('tn-whoosh', { vol: 0.5, rate: 0.85 }); setSkillUi(); showHint(`${SKILLS[M.players[0].skill].name}：次に打つ球が強くなる`, 2); }
+    } else if (e.type === 'fault') {
+      call(e.reason === 'ネット' ? 'ネット' : 'フォルト', 'セカンドサーブ'); sfx('tn-net', { vol: 0.3, rate: 1.3 });
+    } else if (e.type === 'point') {
+      const won = e.winner === 0, pt = pointText(M.score);
+      const sub = e.game != null ? (e.match != null ? '' : `ゲーム ${e.game === 0 ? myName : 'コーチ'}　${M.score.games[0]}-${M.score.games[1]}`) : pt.call || `${pt.each[0]}-${pt.each[1]}`;
+      call(e.reason, sub);
+      sfx('tn-point', { vol: won ? 0.6 : 0.35, rate: won ? 1 : 0.78 });
+      if (won || e.rally >= 4) setTimeout(() => clap(clamp(0.25 + e.rally * 0.06 + (e.game != null ? 0.3 : 0), 0.2, 0.9)), 160);
+      scoreUi();
+      if (e.match == null) setTimeout(() => { if (G.M === M && M.phase !== 'over') { scoreUi(); } }, 900);
+    } else if (e.type === 'serveReady') {
+      scoreUi(); VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; }); trailPts.length = 0;
+      if (e.server === 0 && G.hits < 2) showHint(touch ? '「サーブ」でトス → 球が上で止まる頃に「打つ」' : 'Z でトス → 球が上で止まる頃にもう一度 Z', 3.5);
+      else if (e.server === 1 && G.hits < 3) showHint(touch ? '左で走って、球が来たら「打つ」' : '矢印で走って、球が来たら Z', 3);
+    } else if (e.type === 'toss') {
+      sfx('tn-whoosh', { vol: 0.15, rate: 1.6 });
+    } else if (e.type === 'over') {
+      endScreen(e.winner);
+    }
+  }
+
+  // ---------- 始め・終わりの画面 ----------
+  const rec = () => lsGet('tennis.rec', {});
+  function recLine() { const r = rec(); return LEVEL_KEYS.map((k) => `${LEVELS[k].name} ${(r[k] && r[k].w) || 0}勝`).join('・') + ((r.rally || 0) ? `・最長ラリー ${r.rally}` : ''); }
+  function startScreen() {
+    running = false; ov.hidden = false;
+    ov.innerHTML = `<div class="tn-card"><h2>テニス</h2><p class="sub">コーチと 1 セット（${3} ゲーム先取）</p>
+      <div class="tn-cols"><div><div class="tn-row"><p>相手の強さ</p><div class="tn-seg tn-lv">${LEVEL_KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === G.level ? 'on' : ''}">${LEVELS[k].name}</button>`).join('')}</div></div>
+      <div class="tn-row"><label class="tn-chk"><input type="checkbox" class="tn-as" ${G.assist ? 'checked' : ''}>球の所へ自動で走る</label></div></div>
+      <div><div class="tn-row"><p>ラケットのスキル（ためて 1 回）</p><div class="tn-seg tn-sk">${SKILL_KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === G.skill ? 'on' : ''}"><i style="background:${SKILLS[k].css}"></i>${SKILLS[k].name}</button>`).join('')}</div><p class="tn-desc"></p></div></div></div>
+      <button type="button" class="tn-go">はじめる</button><p class="tn-rec">${esc(recLine())}</p></div>`;
+    const desc = ov.querySelector('.tn-desc'); const sd = () => { desc.textContent = SKILLS[G.skill].desc; };
+    sd();
+    ov.querySelectorAll('.tn-lv button').forEach((b) => b.addEventListener('click', () => { G.level = b.dataset.k; ov.querySelectorAll('.tn-lv button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    ov.querySelectorAll('.tn-sk button').forEach((b) => b.addEventListener('click', () => { G.skill = b.dataset.k; ov.querySelectorAll('.tn-sk button').forEach((x) => x.classList.toggle('on', x === b)); sd(); setSkillUi(); }));
+    ov.querySelector('.tn-as').addEventListener('change', (e) => { G.assist = e.target.checked; });
+    ov.querySelector('.tn-go').addEventListener('click', () => { unlock(); startMatch(); });
+    setSkillUi();
+  }
+  function endScreen(winner) {
+    const M = G.M, win = winner === 0;
+    const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r);
+    if (win) setTimeout(() => clap(0.9), 100);
+    running = false;
+    setTimeout(() => {
+      ov.hidden = false;
+      ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>
+        <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.skills[0]}</b><small>スキル</small></div></div>
+        <button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さ・スキルを変える</button><p class="tn-rec">${esc(recLine())}</p></div>`;
+      ov.querySelector('.tn-go').addEventListener('click', () => startMatch());
+      ov.querySelector('.tn-go.sub').addEventListener('click', () => startScreen());
+    }, 900);
+  }
+
+  // ---------- 大きさ・カメラ ----------
+  let W = 0, H = 0, portrait = false;
+  function resize() {
+    if (!standalone) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
+    W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
+    renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
+    root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);
+    // ボタンの大きさ（たて・よこ・PC）
+    const m = Math.min(W, H);
+    const hb = clamp(m * 0.24, 70, 104), sbz = clamp(hb * 0.76, 56, 80), sk = clamp(m * 0.34, 104, 150);
+    root.style.setProperty('--hb', hb + 'px'); root.style.setProperty('--sb', sbz + 'px'); root.style.setProperty('--sk', sk + 'px');
+    root.style.setProperty('--bw', (hb + sbz + 14) + 'px'); root.style.setProperty('--bh', (hb * 0.45 + sbz + 4) + 'px');
+  }
+  const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3();
+  let shake = 0, netWob = 0;
+  function placeCamera(dt, first) {
+    const M = G.M, px = M ? M.players[0].x : 0, pz = M ? M.players[0].z : COURT.halfL;
+    const back = Math.max(0, pz - COURT.halfL) * 0.6;
+    let pos, tgt;
+    if (portrait) { pos = new THREE.Vector3(px * 0.25, 14.5, COURT.halfL + 10.5 + back); tgt = new THREE.Vector3(px * 0.18, 0, 1.2 + back * 0.5); }
+    else if (H < 470) { pos = new THREE.Vector3(px * 0.4, 10.2, COURT.halfL + 8.6 + back); tgt = new THREE.Vector3(px * 0.3, 0, 2.4 + back * 0.5); }
+    else { pos = new THREE.Vector3(px * 0.4, 9.6, COURT.halfL + 10.2 + back); tgt = new THREE.Vector3(px * 0.3, 0, 0.8 + back * 0.5); }
+    if (first) { camPos.copy(pos); camTgt.copy(tgt); } else { const k = Math.min(1, dt * 4); camPos.lerp(pos, k); camTgt.lerp(tgt, k); }
+    camera.position.copy(camPos);
+    if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 0.8); }
+    camera.lookAt(camTgt);
+  }
+
+  // ---------- 毎コマ ----------
+  const STEP = 1 / 60, _cam = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3(), _hw = new THREE.Vector3();
+  let last = 0;
+  let simT = 0;
+  function frame() {
+    // 確かめ用：api.manualDt を入れると、時計ではなく決まった間で進む（撮影用）
+    let t, dt;
+    if (api.manualDt) { simT += api.manualDt; t = simT; dt = api.manualDt; } else { t = clock.getElapsedTime(); dt = Math.min(0.05, t - last); last = t; }
+    curT = t;
+    const M = G.M;
+    if (M && running) {
+      G.acc += dt;
+      while (G.acc >= STEP) {
+        G.acc -= STEP;
+        const inMe = readMe(M), inNpc = G.npc.read(M, 1);
+        M.step(STEP, [inMe, inNpc]);
+        for (const e of M.events) handle(e);
+      }
+      setSkillUi(); hitLabel();
+    } else if (M && M.phase === 'over') {
+      // 終わったあとも、村人は少し動く（止まった画面にしない）
+      M.step(STEP, [{}, {}]);
+    }
+    // 村人
+    if (M) for (let i = 0; i < 2; i++) {
+      const p = M.players[i], V = VS[i];
+      // 踏みこみ：ラケットの面の真ん中を、当たる球の所へ（届かない分だけ。0.45 まで）
+      if (p.swing && (V.contact || V.aimPt)) {
+        if (!V.lean || V.leanFrom !== (V.contact || V.aimPt)) {
+          const tgt = V.contact || V.aimPt; V.lean = null; poseFor(V, p, M, t, 0, p.swing.hit ? p.swing.contact : 0.5);
+          V.ch.updateMatrixWorld(true); V.racket.userData.head.getWorldPosition(_hw);
+          const dx = tgt.x - _hw.x, dz = tgt.z - _hw.z, d = Math.hypot(dx, dz), k = d > 0.45 ? 0.45 / d : 1;
+          // 当たる時の振りの角度で測る（今の角度ではなく）
+          V.lean = { x: dx * k * 0.85, z: dz * k * 0.85 }; V.leanFrom = tgt;
+        }
+      } else if (!p.swing) { V.lean = null; V.leanFrom = null; }
+      poseFor(V, p, M, t, dt);
+      // 自分の人は、名前が分かるよう少しだけ上に印（ない）。体の向きは match.js（進む向き）
+    } else for (let i = 0; i < 2; i++) { const V = VS[i]; V.ch.position.set(i ? 1.2 : -1.2, 0, i ? -COURT.halfL - 0.4 : COURT.halfL + 0.4); V.ch.rotation.y = facingYaw(i); animate(V.ch, 'idle', t); }
+    // 球と影
+    const bp = M ? M.ball.p : { x: -1.2 + 0.4, y: 1, z: COURT.halfL };
+    const showBall = !!M && !(M.phase === 'over');
+    ball.visible = showBall; shadow.visible = showBall;
+    if (M && M.held) { // 手に持っている時は、左手の先に
+      const sv = VS[M.score.server], lh = sv.ch.userData.parts.larm; sv.ch.updateMatrixWorld(true); _a.set(0, -0.72, 0.06); lh.localToWorld(_a); ball.position.copy(_a);
+    } else ball.position.set(bp.x, bp.y, bp.z);
+    if (M) { const v = M.ball.v, sp = Math.hypot(v.x, v.z); ball.rotation.x -= (v.z / COURT.ballR) * dt * 0.25; ball.rotation.z += (v.x / COURT.ballR) * dt * 0.25; void sp; }
+    shadow.position.set(ball.position.x, 0.016, ball.position.z);
+    { const h = Math.max(0, ball.position.y - COURT.ballR); shadow.material.opacity = clamp(0.45 - h * 0.08, 0.12, 0.45); shadow.scale.setScalar(1 + h * 0.18); }
+    // 落ちる所の印（打った球が最初にはねる所。入らない予想は赤い×）
+    if (M && M.pred && M.live && M.judging && M.bounces === 0) {
+      mark.visible = true; mark.position.set(M.pred.x, 0, M.pred.z);
+      const pin = M.pred.in !== false, col = pin ? 0xffe14a : 0xff4a3a;
+      markRing.material.color.setHex(col); markDot.material.color.setHex(col); markDot.visible = pin; markX.visible = !pin;
+      const left = Math.max(0, M.pred.t - M.t), s = 1 + Math.min(1.2, left * 0.9) + Math.sin(t * 12) * 0.04;
+      markRing.scale.setScalar(s); markRing.material.opacity = 0.55 + 0.4 * (1 - Math.min(1, left));
+    } else mark.visible = false;
+    // 軌跡
+    if (M && M.live && !M.held) { trailPts.unshift(ball.position.clone()); if (trailPts.length > TN) trailPts.length = TN; } else if (trailPts.length) trailPts.pop();
+    { const P = tGeo.attributes.position.array, C = tGeo.attributes.color.array; camera.getWorldPosition(_cam);
+      for (let i = 0; i < TN; i++) {
+        const q = trailPts[Math.min(i, trailPts.length - 1)] || ball.position, q2 = trailPts[Math.min(i + 1, trailPts.length - 1)] || q;
+        _a.subVectors(q, q2); if (_a.lengthSq() < 1e-8) _a.set(0, 0, 1); _b.subVectors(_cam, q); _n.crossVectors(_a, _b).normalize();
+        const u = i / (TN - 1), w = COURT.ballR * 0.9 * trailW * (1 - u), f = trailPts.length > 1 ? trailK * Math.pow(1 - u, 1.4) : 0;
+        P.set([q.x + _n.x * w, q.y + _n.y * w, q.z + _n.z * w, q.x - _n.x * w, q.y - _n.y * w, q.z - _n.z * w], i * 6);
+        C.set([trailCol.r * f, trailCol.g * f, trailCol.b * f, trailCol.r * f, trailCol.g * f, trailCol.b * f], i * 6);
+      }
+      tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true; }
+    // 輪と粒
+    for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (t - r.t0) / r.life; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); continue; } const s = 0.15 + r.size * (1 - Math.pow(1 - k, 2.2)); r.m.scale.setScalar(s); r.m.material.opacity = r.op * (1 - k); if (!r.flat) r.m.quaternion.copy(camera.quaternion); }
+    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i], k = (t - s.t0) / 0.6; if (k >= 1) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); continue; } s.v.y -= 9 * dt; s.m.position.addScaledVector(s.v, dt); s.m.material.opacity = 1 - k; }
+    // ネットのゆれ
+    if (netWob > 0) { court.netMesh.position.z = Math.sin(t * 45) * 0.06 * netWob; netWob = Math.max(0, netWob - dt * 2.2); } else court.netMesh.position.z = 0;
+    placeCamera(dt, false);
+    if (!api.noRender) renderer.render(scene, camera);
+  }
+
+  // ---------- 出す・止める ----------
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
+  if (ro) ro.observe(root); addEventListener('resize', resize);
+  resize(); placeCamera(0, true);
+  renderer.setAnimationLoop(frame);
+  startScreen();
+  const api = {
+    get M() { return G.M; }, G, VS, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
+    pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
+    destroy() { renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
+  };
+  window.TENNIS = api; // 確かめ用
+  return api;
+}

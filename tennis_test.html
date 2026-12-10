@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>テニス（テスト） | はじまり島</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+<style>html,body{margin:0;height:100%;background:#1e2a4f;overflow:hidden}#court{position:fixed;inset:0}#court .tn{border-radius:0}</style>
+</head>
+<body>
+<!-- テニス（テスト）を単体で開く画面。記録は localStorage だけ。?skin=番号 で自分の見た目を変えられる -->
+<div id="court"></div>
+<script type="module">
+import { openTennis } from './js/tennis/game.js';
+const q = new URLSearchParams(location.search);
+const skin = Number.isInteger(+q.get('skin')) && q.get('skin') !== null ? +q.get('skin') : 7;
+openTennis({ host: document.getElementById('court'), me: { display: q.get('name') || 'あなた', skin }, standalone: true });
+</script>
+</body>
+</html>
