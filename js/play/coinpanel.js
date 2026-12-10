@@ -2,6 +2,7 @@
 //   数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi）。この欄は数を出して頼むだけ。
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
+import { coinBurst } from './coinfx.js';
 import { coinCfg, coinRoom, coinMissionStep, coinMissionSlots, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
@@ -112,7 +113,9 @@ export async function renderMissions(el, { config, W, client, coinUrl = 'data:im
     `<div class="ms2-list">${slots.map(({ m, b }) => { const n = Math.max(0, Math.min(m.n, val(m.stat) - b)), hard = m.coin >= 20;
       return `<div class="ms2-row ${hard ? 'hard' : 'easy'}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${m.name}</span>` +
         `<span class="ms2-p"><span class="ms2-n"><b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span><b class="ms2-c">${ic}${m.coin}</b></div>`; }).join('')}</div>`) +
-    (over ? '' : `<p class="muted ms2-note">できたら すぐもらえて、次のミッションが出る（きょう あと ${ic}${d.room}）</p>`) + '</div>';
+    (over ? '' : `<p class="muted ms2-note">できたら次が出る（きょう あと ${ic}${d.room}）</p>`) + '</div>';
+  if (el._coinWas != null && S.coin > el._coinWas) coinBurst(el.querySelector('.ms2-bal'), S.coin - el._coinWas, coinUrl); // 受け取った時の演出
+  el._coinWas = S.coin;
 }
 
 const CSS = `
@@ -163,7 +166,7 @@ export function openCoinPanel(host, opts = {}) {
     if (!S) { el.innerHTML = '<p class="cp-msg">よみこみ中…</p>'; return; }
     const d = S.day, wk = d.work; // ミッションは「ミッション」タイル（renderMissions）だけに出す
     el.innerHTML =
-      `<div class="cp-head"><div class="cp-top"><img src="${coinUrl || ''}" alt=""><span>島コイン</span><b>${S.coin}</b><span>枚</span><button type="button" class="cp-x">とじる</button></div>` +
+      `<div class="cp-head"><div class="cp-top"><img src="${coinUrl || ''}" alt="コイン"><b>${S.coin}</b><button type="button" class="cp-x">とじる</button></div>` +
       `<div class="cp-room">きょう もらえるのは あと ${d.room} 枚</div><p class="cp-msg">${msg}</p>${gotHtml()}</div>` + // 結果は上にとめて、どこを押しても見える
       '<h3>お仕事（時給 ＋ 売れた数）</h3>' +
       Object.entries(S.jobs).map(([k, j]) => `<div class="cp-row"><span class="n">${j.name}</span><span class="s">時給 ${j.hour}・売れて +${j.sale}</span><button type="button" data-job="${k}" class="${wk && wk.job !== k ? 'off' : ''}">${wk && wk.job === k ? 'おわる' : '働く'}</button></div>`).join('') +

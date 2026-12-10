@@ -193,8 +193,8 @@ export function rouletteGame(A) {
   function place(type, n) {
     if (S.spinning) return false;
     const tot = S.bets.reduce((s, b) => s + b.amt, 0);
-    if (A.coin) { if (A.coin.have() - tot < S.amt) { A.say('島コインが足りません'); return false; } if (tot + S.amt > A.coin.max) { A.say(`1 回 ${A.coin.max} 枚まで`); return false; } }
-    else if (!A.spend(S.amt)) { A.say('島コインが足りません'); return false; }
+    if (A.coin) { if (A.coin.have() - tot < S.amt) { A.say('コインが足りません'); return false; } if (tot + S.amt > A.coin.max) { A.say(`1 回 ${A.coin.max} 枚まで`); return false; } }
+    else if (!A.spend(S.amt)) { A.say('コインが足りません'); return false; }
     const k = betKey({ type, n }), b = S.bets.find((x) => betKey(x) === k);
     if (b) b.amt += S.amt; else S.bets.push(type === 'num' ? { type, n, amt: S.amt } : { type, amt: S.amt });
     A.say(''); return true;
@@ -321,7 +321,7 @@ export function rouletteGame(A) {
     place, undo,
     leave() { closeNum(); S.numOpen = false; if (!S.spinning && S.bets.length) { if (!A.coin) A.coinAdd(S.bets.reduce((s, b) => s + b.amt, 0)); S.bets = []; } },
     key(e, down) { if (down && (e.key === ' ' || e.key === 'Enter')) { spin(); return true; } return false; },
-    hud: () => `<span>島コイン ${A.coin ? A.coin.have() : A.coins()} 枚</span>`,
+    hud: () => `<span><img src="icons/coin.svg" alt="コイン" style="width:1.1em;height:1.1em;vertical-align:-.2em;image-rendering:pixelated;margin-right:3px">${A.coin ? A.coin.have() : A.coins()}</span>`,
     start: () => A.say('賭けるところを押して「回す」'),
   };
 }
