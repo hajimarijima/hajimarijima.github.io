@@ -8,7 +8,7 @@ import { makeHero } from './hero.js';
 import { animate } from '../character.js';
 import { sfx, sfxUnlock, sfxPreload } from './arcsfx.js';
 
-const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 9, SIDE_SPAN = 66;
+const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 9, PASS_Z = 0.9, SIDE_SPAN = 66; // PASS_Z：道の物は村人の背中をこえたら消す（手前の操作ボタンの下へ流さない）
 const SFX = ['arc-insert', 'arc-tick', 'arc-miss', 'arc-stop', 'arc-small'];
 
 const M = {};
@@ -31,9 +31,12 @@ export function runnerGame(A) {
 
   // ---------- 地面：まん中の 3 本の道（砂の道・道のさかいは白い小石）・両わきの草・木のふち ----------
   const W3 = LANE * 3 + 0.5;
-  const pathTex = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#e4c690'; g.fillRect(0, 0, w, h); speck(g, w, h, 520, ['#d6b47a', '#ecd4a4', '#caa66c', '#f2dcb0']);
-    for (const x of [w / 3, (2 * w) / 3]) for (let y = 4; y < h; y += 16) { g.fillStyle = '#b89a66'; g.fillRect(x - 3, y + 1, 6, 5); g.fillStyle = '#fbf4e4'; g.fillRect(x - 3, y, 6, 4); }
+  // 3 本の道：まん中の道は少し明るい砂、さかいは 2 本の白い石の線（道のさかい ±LANE/2 にちょうど引く）
+  const pathTex = canvasTex(256, 128, (g, w, h) => {
+    const ux = (x) => (0.5 + x / W3) * w;
+    g.fillStyle = '#dcbc82'; g.fillRect(0, 0, w, h); g.fillStyle = '#ecd29e'; g.fillRect(ux(-LANE / 2), 0, ux(LANE / 2) - ux(-LANE / 2), h);
+    speck(g, w, h, 900, ['#cdab70', '#efd8a8', '#c39f62', '#f4e0b6']);
+    for (const x of [ux(-LANE / 2), ux(LANE / 2)]) for (let y = 2; y < h; y += 16) { g.fillStyle = '#9a7c4c'; g.fillRect(x - 6, y + 2, 12, 10); g.fillStyle = '#fffaf0'; g.fillRect(x - 6, y, 12, 9); }
   }, 1, 40 / 4);
   const path = new THREE.Mesh(new THREE.PlaneGeometry(W3, 80), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 }));
   path.rotation.x = -Math.PI / 2; path.position.set(0, 0.002, -30); path.receiveShadow = true; scene.add(path);
@@ -75,7 +78,7 @@ export function runnerGame(A) {
     const g = new THREE.Group();
     if (kind === 'rock') { // 大きな岩と小さな岩（どちらも下の面が地面）
       const a = shd(new THREE.Mesh(G.rock, ROCK)); a.scale.set(1.05, 0.78, 0.9); a.position.y = 0.55 * 0.78 * 0.92; a.rotation.y = Math.random() * 3; g.add(a);
-      const b = shd(new THREE.Mesh(G.rock, ROCK2)); b.scale.set(0.42, 0.34, 0.4); b.position.set(0.48, 0.55 * 0.34 * 0.92, 0.25); g.add(b);
+      const b = shd(new THREE.Mesh(G.rock, ROCK2)); b.scale.set(0.38, 0.3, 0.36); b.position.set(0.3, 0.55 * 0.3 * 0.92, 0.42); g.add(b); // 小さい岩も自分の道の中
       return { g, kind, d: 1.0, w: 0.95 };
     }
     if (kind === 'log') { // 道をふさぐ丸太（横に寝かせる。切り口は明るい年輪の色）
@@ -161,13 +164,13 @@ export function runnerGame(A) {
       }
       if (run) { o.z += S.speed * dt; o.g.position.z = o.z; }
       if (o.kind === 'coin') { o.inner.rotation.y = S.t * 3 + o.z * 0.3; o.g.position.y = (0.72 + Math.sin(S.t * 4 + o.z) * 0.06) * (o.big ? 1.45 : 1) + 0.05; }
-      if (o.z > KILL_Z) { scene.remove(o.g); objs.splice(i, 1); continue; }
+      if (o.z > PASS_Z) { scene.remove(o.g); objs.splice(i, 1); continue; }
       if (!run || Math.abs(o.x - S.x) > (o.kind === 'coin' ? (o.big ? 1.3 : 1.05) : o.w)) continue; // コインは道を移る途中でも、体にかかる所なら取る（体を突きぬけない）
       if (o.kind === 'coin') {
         if (Math.abs(o.z) < 0.6) { S.coins += o.n; sfx('arc-tick', { vol: 0.5, rate: o.big ? 0.9 : 1.15 + Math.random() * 0.1 }); A.pop(`+${o.n}`, p.set(o.x, 1.9, 0), '#ffd23a'); scene.remove(o.g); objs.splice(i, 1); }
       } else if (o.z + o.d / 2 > -0.28 && o.z - o.d / 2 < 0.28) { // 体の前の面にふれた所で当たり（中へは入れない。続けて当たった時は速さは落とさず、はじくだけ）
         if (S.t - S.hitT > 0.6) { S.hitT = S.t; S.speed = Math.max(3, S.speed * 0.4); sfx('arc-miss', { vol: 0.55 }); A.pop('ドン！', p.set(S.x, 2.3, 0), '#ff6a4a'); }
-        o.flyT = 0; o.vx = (o.x === S.x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(o.x - S.x)) * 5 + (Math.random() - 0.5); o.vy = 3.2; o.spin = (Math.random() - 0.5) * 8;
+        o.flyT = 0; o.vx = (o.x === S.x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(o.x - S.x)) * 1.2; o.vy = 3.4; // 道の上で前へはねて小さくなる（道の外へ飛ばさない） o.spin = (Math.random() - 0.5) * 8;
         o.g.position.z = Math.min(o.g.position.z, -0.3 - o.d / 2);
       }
     }
@@ -175,7 +178,7 @@ export function runnerGame(A) {
   // カメラ：村人のうしろ・少し上から奥を見る。3 本の道がたての画面でも入る遠さ
   function view(cam, aspect) {
     const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), dist = Math.max(9.5, ((W3 + 0.6) / 2) / (t * aspect) * 1.02);
-    cam.aspect = aspect; cam.position.set(0, 1.2 + dist * 0.36, dist * 0.78); cam.lookAt(0, 0.4, -dist * 0.28); // 村人が下の操作ボタンにかからない高さに来るよう、少し手前を見る cam.updateProjectionMatrix();
+    cam.aspect = aspect; cam.position.set(0, 1.2 + dist * 0.36, dist * 0.78); cam.lookAt(0, 0.2, -dist * 0.2); // 村人が下の操作ボタンにかからない高さに来るよう、少し手前を見る cam.updateProjectionMatrix();
   }
   return {
     scene, S, objs, ch, insert, end, move,
