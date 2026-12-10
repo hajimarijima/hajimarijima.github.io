@@ -116,7 +116,7 @@ export function runnerGame(A) {
     if (S.st !== 'idle') return;
     if (!A.spend()) { A.say('コインが足りません'); return; }
     reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
-    A.say('左右に動いてよけよう'); setTimeout(() => { if (S.st === 'run' && A.msgHas('よけよう')) A.say(''); }, 2200); A.ctlUi();
+    A.say('やめる時は ほかのタブへ'); setTimeout(() => { if (S.st === 'run' && A.msgHas('ほかのタブ')) A.say(''); }, 2200); A.ctlUi();
   }
   async function end() {
     if (S.st !== 'run') return;
@@ -182,13 +182,13 @@ export function runnerGame(A) {
   }
   return {
     scene, S, objs, ch, insert, end, move,
-    view, update, tap: () => {}, busy: () => S.st === 'run',
+    view, update, tap: () => {}, busy: () => false, // 12/11 本人「おわるボタンはなくす」：走っている途中でもほかの遊び・タブへ移れる。移った時（leave・pauseEnd）にそこまでを記録する
+    leave: () => { end(); }, pauseEnd: () => { end(); },
     swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx > 0 ? 1 : -1); },
     ctl(el) {
       if (S.st === 'run') {
-        el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="big sub" data-a="end">おわる</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
+        el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
         el.querySelectorAll('.pad').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(Number(b.dataset.d)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }));
-        el.querySelector('[data-a="end"]').onclick = end;
       } else { el.innerHTML = `<button type="button" class="big" data-a="ins"><img src="${A.coinUrl}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; }
     },
     key(e, down) {

@@ -1515,7 +1515,7 @@ const CSS = `
 @media (max-width:420px){.arc-ctl{gap:4px;padding:8px 4px}.arc-ctl .pad{width:40px}.arc-ctl .big{padding:0 12px;margin-left:2px}.arc-ctl .big.sub{padding:0 8px;font-size:13px;gap:3px}}
 @media (max-width:420px){.arc-tabs{gap:4px;padding:0 8px 8px}.arc-tabs button{font-size:12px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
-.arc-ctl .pad.rpad{width:72px;height:60px;font-size:26px;border-radius:16px} /* 島ダッシュの左右：親指で押しやすい大きさ */
+.arc-ctl .pad.rpad{width:calc(50% - 10px);max-width:260px;height:78px;font-size:32px;border-radius:18px} /* 島ダッシュの左右：親指で押しやすい大きさ */
 .arc-ctl .pad.rpad:first-child{margin-right:auto}.arc-ctl .pad.rpad:last-child{margin-left:auto}
 /* 12/10 本人「スマホを横向きにした時に操作ボタンを横向きに合わせる」：横向きのスマホは遊ぶ欄を画面の高さいっぱいにし、
    クレーンは矢印を左下に十字で（左手の親指）、「さげる」「1 枚で遊ぶ」を右下に（右手の親指）。見る向きのボタンは右上へ */
@@ -1678,6 +1678,9 @@ export function openArcade(first = 'crane', opts = {}) {
   renderer.domElement.addEventListener('pointermove', (e) => swipeAt(e, false));
   renderer.domElement.addEventListener('pointerup', (e) => swipeAt(e, true));
   renderer.domElement.addEventListener('pointercancel', () => { swp = null; });
+  // 島ダッシュ：ページを閉じる・ほかのアプリへ移る時も、そこまでを記録する（とりこぼさない）
+  const onHide = () => { if (document.visibilityState === 'hidden' && game && game.pauseEnd) game.pauseEnd(); };
+  document.addEventListener('visibilitychange', onHide); addEventListener('pagehide', onHide);
   const onKey = (e) => { if (game && game.key(e, e.type === 'keydown')) e.preventDefault(); };
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   const ro = new ResizeObserver(resize); ro.observe(view);
@@ -1693,11 +1696,11 @@ export function openArcade(first = 'crane', opts = {}) {
   const A = { manual: false };
   let hold = false;
   renderer.setAnimationLoop(() => { if (!A.manual && !hold && !offView) frame(); });
-  A.pause = (on) => { hold = !!on; last = performance.now(); if (!on) resize(); }; // ほかのタブの間は止める
+  A.pause = (on) => { if (on && game && game.pauseEnd) game.pauseEnd(); hold = !!on; last = performance.now(); if (!on) resize(); }; // ほかのタブの間は止める
   function close() {
     if (game && game.busy() && !confirmClose()) return;
     if (game && game.leave) game.leave();
-    renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
+    renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); document.removeEventListener('visibilitychange', onHide); removeEventListener('pagehide', onHide);
     renderer.dispose(); el.remove(); if (paused) P.renderer.setAnimationLoop(P.frame);
     window.ARCADE = null; if (A.onClose) A.onClose();
   }
