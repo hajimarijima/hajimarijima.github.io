@@ -5309,7 +5309,7 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   assert.ok(!P.loginPromptHtml({ ...cfg, account: '' }).includes('instagram.com'), 'アカウントが空なら DM の案内は出さない');
   assert.ok(/INV_ONLY\.includes\(page\) \? loginPromptHtml\(config\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8')), '遊ぶの「乞うご期待！」の下に呼びかけを出す');
   assert.ok(/\.acctnotice/.test(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8')), 'ふさいでも引っ越しの案内はかくさない');
-  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.pageOpen(cfg, p, true), 'ログインしていても開けない ' + p);
+  for (const p of ['vote.html', 'museum.html', 'badges.html']) assert.ok(!P.pageOpen(cfg, p, true), 'ログインしていても開けない ' + p);
   assert.ok(P.pageOpen({}, 'vote.html', false) && !P.pageHidden({}, 'rank.html'), '設定がなければ今までどおり全部出す');
   assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'pages.js'), 'utf8').includes('乞うご期待！'));
   const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8');
