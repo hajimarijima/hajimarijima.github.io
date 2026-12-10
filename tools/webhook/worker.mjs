@@ -747,7 +747,7 @@ const validMe = (t) => typeof t === 'string' && /^[A-Za-z0-9]{32}$/.test(t);
 // 誕生日 'MM-DD'（ありえない日は受け取らない。2/29 はよい）
 const BD_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // 見た目を変えた所（me.html の「見た目を変える」）。js/skingen.js の LOOK_PARTS と同じ値だけ通す。正しい項目だけの物を返す（{} も可）。変な形は null
-const LOOK_OK = { sk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], hs: ['short', 'fshort', 'sidepart', 'swept', 'spiky', 'curly', 'buzz', 'bald', 'bangs', 'bob', 'hime', 'semilong', 'long', 'longbangs', 'ponytail', 'twintail', 'bun', 'braid', 'braidf'], hc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], es: ['white', 'big', 'tall', 'dot', 'sleepy'], ec: [0, 1, 2, 3, 4, 5, 6, 7], br: ['normal', 'short', 'thick', 'light', 'none'], la: [0, 1], mo: ['line', 'smile', 'small', 'open', 'grin', 'tongue'], ch: ['none', 'pink', 'red', 'freckle', 'both'], fa: ['none', 'mustache', 'beard'], gl: [-1, 0, 1, 2, 3], ht: ['keep', 'none'] };
+const LOOK_OK = { sk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], hs: ['short', 'fshort', 'sidepart', 'spiky', 'curly', 'buzz', 'bald', 'bangs', 'bob', 'hime', 'semilong', 'long', 'longbangs', 'ponytail', 'twintail', 'bun', 'braid', 'braidf'], hc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], es: ['white', 'big', 'tall', 'dot', 'sleepy'], ec: [0, 1, 2, 3, 4, 5, 6, 7], br: ['normal', 'short', 'thick', 'light', 'none'], la: [0, 1], mo: ['line', 'smile', 'small', 'open', 'grin', 'tongue'], ch: ['none', 'pink', 'red', 'freckle', 'both'], fa: ['none', 'mustache', 'beard'], gl: [-1, 0, 1, 2, 3], ht: ['keep', 'none'] };
 export function cleanLook(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 20) return null;
   const out = {};

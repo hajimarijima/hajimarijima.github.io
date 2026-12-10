@@ -11,6 +11,44 @@ const TAB = { sk: '肌', hs: '髪型', hc: '髪の色', es: '目の形', ec: '�
 // 選ぶ物の見本の絵：顔だけ（髪型は頭まるごと）。どこを切り取るか
 const FACE_ONLY = new Set(['es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gl']);
 
+// 髪型の見本：3D の頭と肩を斜め前から撮った小さな絵（1 つの描き手を使い回す。同じ見た目は覚えておく）
+export const HS_PX = 96, HS_W = 168; // 1 つの絵に 2 つ：左は斜め前、右は斜めうしろ（ポニー・おだんご・三つ編みのうしろも分かる）
+let TR = null;
+const shotCache = {};
+export function headShot(S, chibi = false) {
+  const key = S.url + (chibi ? ':c' : '');
+  if (shotCache[key]) return shotCache[key];
+  return (shotCache[key] = loadImage(S.url).then((img) => {
+    if (!TR) {
+      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      r.setPixelRatio(1); r.setSize(HS_PX, HS_PX);
+      const s = new THREE.Scene();
+      s.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.35));
+      const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(-2, 4, 3); s.add(d);
+      const c = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+      TR = { r, s, c };
+    }
+    const ch = makeCharacter(S.url, { slim: S.slim, chibi });
+    const tex = new THREE.CanvasTexture(img); // 読みこみ済みの絵をすぐ使う（TextureLoader を待たない）
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+    ch.traverse((m) => { if (m.isMesh && m.material && m.material.map) { m.material = m.material.clone(); m.material.map = tex; } });
+    // 動かさない立ち姿のまま撮る（腕を振る癖の人でも頭の前に腕が来ない）
+    TR.s.add(ch);
+    const hy = chibi ? 1.25 : 1.52;
+    TR.c.position.set(0, hy + 0.32, 2.5); TR.c.lookAt(0, hy - 0.02, 0);
+    const out = document.createElement('canvas'); out.width = HS_W; out.height = HS_PX;
+    const og = out.getContext('2d');
+    for (const [i, yaw] of [[0, 0.62], [1, Math.PI - 0.7]]) {
+      ch.rotation.y = yaw; ch.updateMatrixWorld(true);
+      TR.r.render(TR.s, TR.c);
+      og.drawImage(TR.r.domElement, i * (HS_W - HS_PX), 0);
+    }
+    TR.s.remove(ch);
+    ch.traverse((m) => { if (m.isMesh) m.material.dispose(); }); tex.dispose();
+    return out;
+  }));
+}
+
 // el：入れる場所。v：自分の村人。opt0：今の見た目を変えた所。save(opt)：保存（失敗は throw）。戻り値の文がそのまま出る
 export function renderLookEdit(el, v, { opt0 = null, save } = {}) {
   const base = v.look ? { body: v.look.body, seed: v.look.seed } : { body: v.skinBody || 'none', seed: v.skin || 0 };
@@ -63,6 +101,7 @@ export function renderLookEdit(el, v, { opt0 = null, save } = {}) {
   // ---------- 選ぶ物 ----------
   const thumb = (cv, o, k) => {
     const S = lookDataUrl({ ...base, opt: o });
+    if (k === 'hs') { headShot(S, chibiOf(v)).then((img) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); }); return; } // 髪型は 3D の頭と肩を斜め前から（長さ・結び方が分かる）
     loadImage(S.url).then((img) => {
       const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height);
       if (FACE_ONLY.has(k)) { g.drawImage(img, 8, 10, 8, 6, 0, 0, cv.width, cv.height); g.drawImage(img, 40, 10, 8, 6, 0, 0, cv.width, cv.height); } // 目から口まで
@@ -73,10 +112,10 @@ export function renderLookEdit(el, v, { opt0 = null, save } = {}) {
     for (const b of el.querySelectorAll('.lk-tab')) { const on = b.dataset.k === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
     const P = LOOK_PARTS.find((p) => p.k === tab), cur = L().cur || {};
     const items = P.items.filter((it) => !(P.k === 'ht' && !cur.hasHat && it.v === 'none'));
-    opts.className = 'lk-opts' + (P.color ? ' lk-colors' : '');
+    opts.className = 'lk-opts' + (P.color ? ' lk-colors' : P.k === 'hs' ? ' lk-hair' : '');
     opts.innerHTML = (P.k === 'ht' && !cur.hasHat ? '<p class="muted lk-note">この村人のスキンには帽子がありません</p>' : '') + items.map((it) => {
       const on = cur[P.k] === it.v;
-      const pic = P.color ? `<i class="lk-sw" style="background:${it.c}"></i>` : `<canvas class="pixel lk-pic" width="${FACE_ONLY.has(P.k) ? 32 : 36}" height="${FACE_ONLY.has(P.k) ? 24 : 36}"></canvas>`;
+      const pic = P.color ? `<i class="lk-sw" style="background:${it.c}"></i>` : P.k === 'hs' ? `<canvas class="lk-pic lk-head" width="${HS_W}" height="${HS_PX}"></canvas>` : `<canvas class="pixel lk-pic" width="${FACE_ONLY.has(P.k) ? 32 : 36}" height="${FACE_ONLY.has(P.k) ? 24 : 36}"></canvas>`;
       return `<button type="button" class="lk-o${on ? ' on' : ''}" data-v="${esc(JSON.stringify(it.v))}" aria-pressed="${on}">${pic}<span>${esc(it.name)}</span></button>`;
     }).join('');
     if (!P.color) for (const b of opts.querySelectorAll('.lk-o')) thumb(b.querySelector('canvas'), { ...opt, [P.k]: JSON.parse(b.dataset.v) }, P.k);

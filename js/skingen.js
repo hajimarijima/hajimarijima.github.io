@@ -152,11 +152,18 @@ const SKIN_EDIT = [['とても明るい', '#fff0e2'], ['明るい', '#ffe2c8'], 
 const HAIR_EDIT = [['黒', '#2a2428'], ['こげ茶', '#4a3024'], ['茶', '#74492c'], ['くり色', '#8e5530'], ['明るい茶', '#a8784a'], ['金', '#d9b062'], ['赤毛', '#bb5a2a'], ['灰', '#8f9096'], ['白', '#d8d8de'], ['桃', '#e39ab8'], ['水色', '#8fcbe8'], ['紫', '#a88ad8']];
 const EYE_EDIT = [['茶', '#8a5a34'], ['こげ茶', '#6c4630'], ['青', '#3c7ad0'], ['緑', '#3c9256'], ['灰', '#7a8a9c'], ['こはく', '#c4862e'], ['紫', '#7a56b8'], ['赤', '#b8404a']];
 const GLASS_EDIT = [['黒', '#2a2a2e'], ['茶', '#7a4a2a'], ['銀', '#b0b4bc'], ['赤', '#a83a3a']];
-const HAIR_IDS = [['short', 'ショート'], ['fshort', '丸ショート'], ['sidepart', '七三'], ['swept', '流し前髪'], ['spiky', 'つんつん'], ['curly', 'くせ毛'], ['buzz', 'ぼうず'], ['bald', 'つるつる'], ['bangs', 'ぱっつん'], ['bob', 'ボブ'], ['hime', '姫カット'], ['semilong', 'セミロング'], ['long', 'ロング'], ['longbangs', 'ロング前髪'], ['ponytail', 'ポニー'], ['twintail', 'ツイン'], ['bun', 'おだんご'], ['braid', '三つ編み'], ['braidf', '前三つ編み']];
+const HAIR_IDS = [['short', 'ショート'], ['fshort', '丸ショート'], ['sidepart', '七三'],['curly', 'くせ毛'], ['spiky', 'つんつん'], ['buzz', 'ぼうず'], ['bald', 'つるつる'], ['bangs', 'ぱっつん'], ['bob', 'ボブ'], ['hime', '姫カット'], ['semilong', 'セミロング'], ['long', 'ロング'], ['longbangs', 'ロング前髪'], ['ponytail', 'ポニー'], ['twintail', 'ツイン'], ['bun', 'おだんご'], ['braid', '三つ編み'], ['braidf', '前三つ編み']];
 const VARIANT_BASE = { semilong: 'long', braid: 'long', braidf: 'long', twintail: 'ponytail', hime: 'bangs', fshort: 'short' };
+// 選んだ時だけ、短い髪どうしの違いをはっきりさせる（シードで決まる村人の見た目は変えない）。目の列（v=4）はかくさない：まん中 6 列は 3 段まで、はしの列だけ長く
+const EDIT_TWEAK = {
+  sidepart: { fr: [4, 3, 3, 1, 1, 1, 1, 3], sf: 4, bk: 5 }, // 七三：左を重く、分け目
+  spiky: { fr: [3, 1, 3, 1, 3, 1, 3, 2], sf: 2, bk: 4, tufts: true }, // つんつん：ぎざぎざを大きく
+  curly: { fr: [3, 2, 3, 2, 2, 3, 2, 3], sf: 5, bk: 7 }, // くせ毛：横とうしろにふくらみ
+  bun: { bunBig: true }, // おだんご：うしろに丸いおだんご（4×4・結び目つき）。うしろから見て分かる
+};
 function styleById(id) {
   const base = HAIR_STYLES.find((s) => s.id === (VARIANT_BASE[id] || id));
-  return VARIANT_BASE[id] ? { ...base, ...HAIR_VARIANTS[id] } : base;
+  return { ...base, ...(VARIANT_BASE[id] ? HAIR_VARIANTS[id] : {}), ...(EDIT_TWEAK[id] || {}) };
 }
 const colorItems = (L) => L.map(([name, c], v) => ({ v, name, c }));
 const nameItems = (L) => L.map(([v, name]) => ({ v, name }));
@@ -431,6 +438,11 @@ export function makeSkin(seed, body = 'none', opt = null) {
     let d = hairDepth(face, u);
     if (long) d = 8;
     const k = face === 'back' ? u : u + 11;
+    // 大きいおだんご（選んだ時だけ）：うしろの上寄りに丸く。まわりは暗く、まん中につや、下に結び目
+    if (face === 'back' && style.bunBig && u >= 2 && u <= 5 && v >= 1 && v <= 4 && !(capped && v <= 1)) {
+      const corner = (u === 2 || u === 5) && (v === 1 || v === 4);
+      if (!corner) return v === 4 ? tone(tieC, 0.95) : H(strand[u + 20] * (u === 3 && v === 2 ? 1.28 : u === 5 || v === 3 ? 0.78 : 1.02));
+    }
     // 三つ編み（うしろ）：うしろの下 3 段のまん中は編み目。胴の重ね層へ続く
     if (face === 'back' && style.braid === 'back' && (u === 3 || u === 4) && v >= 5) return braidPx(u, v);
     // 三つ編み（肩の前）：右横の前寄りの下を通って、胴の前へ

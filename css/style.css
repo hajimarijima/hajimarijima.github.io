@@ -951,6 +951,8 @@ html.pm-notags .nametag { visibility: hidden; }
 .lk-o span { white-space: nowrap; line-height: 1.1; }
 .lk-o.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .lk-pic { width: 44px; height: 44px; image-rendering: pixelated; }
+.lk-opts.lk-hair { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 340px; }
+.lk-pic.lk-head { width: 100%; max-width: 168px; height: auto; aspect-ratio: 168 / 96; image-rendering: auto; border-radius: 8px; background: linear-gradient(#e6f3fc, #f6fbff); }
 .lk-sw { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset -4px -5px 0 rgba(0,0,0,.18), inset 3px 3px 0 rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.15); }
 .lk-note { grid-column: 1 / -1; margin: 0; }
 .lk-save { display: flex; gap: 8px; margin-top: 10px; }
