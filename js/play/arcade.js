@@ -357,7 +357,7 @@ function craneGame(A) {
     if (!A.spend()) { A.say('コインが足りません'); return; }
     C.st = 'ready'; A.say('動かして「さげる」'); A.ctlUi(); sfxUnlock(); sfxPreload(CRANE_SFX);
   }
-  function drop() { if (C.st !== 'ready') return; C.st = 'down'; C.input = { x: 0, z: 0 }; A.say('つかめるかな…'); A.ctlUi(); }
+  function drop() { if (C.st !== 'ready') return; C.st = 'down'; C.shove = 0; C.shallow = false; C.input = { x: 0, z: 0 }; A.say('つかめるかな…'); A.ctlUi(); }
   // つかんでいた物を離す：つめの動きと、ゆれの回転をそのまま持って物理へ（落ちて、はねて、転がる）
   function letGo(p, why) {
     p.state = 'pit'; p.v.copy(p.kv); p.w.copy(C.sw ? C.sw.av : ZERO).add(_t.set((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.5)); p.still = 0;
@@ -388,12 +388,18 @@ function craneGame(A) {
       C.x = THREE.MathUtils.clamp(C.x + C.input.x * sp * dt, -CLAMP.x, CLAMP.x); C.z = THREE.MathUtils.clamp(C.z + C.input.z * sp * dt, -CLAMP.z, CLAMP.z);
     } else if (C.st === 'down') {
       const y0 = C.hy; C.hy -= 0.85 * dt; pose();
-      const h = hits();
+      let h = hits();
+      // 12/10 本人「クレーンがちゃんと取れるか」：ねらった景品のとなりの景品に腕が当たると、そこで止まって浅くなり、真上からでも取れなかった（寝ている景品で多い）。
+      //   となりの景品は腕で横へ押しのけて、そのまま下がる（押しのけるのは 15 cm 下がる分まで）
+      if (h && typeof h === 'object') { const t = near(); if (t.p && t.d < 0.15 && h !== t.p && (C.shove || 0) < 0.15) { _t.set(h.X.x - cX(), 0, h.X.z - cZ()); const l = _t.length() || 1; h.v.addScaledVector(_t, 0.9 / l); h.v.y = Math.max(0, h.v.y); h.still = 0; C.shove = (C.shove || 0) + (y0 - C.hy); h = null; } }
       if (h) {
         C.hy = y0; C.ox = C.pox; C.oz = C.poz; C.vx = C.vz = 0; pose();
         // つめの先が頭の玉のまん中より下まで入ったら、つかめるかも
         const { p, d } = near(); let deep = false;
-        if (p && d < 0.15) { let low = 9; for (let i = 4; i < 15; i += 5) { samples[i].getWorldPosition(_w); low = Math.min(low, _w.y); } deep = p.parts.some((pt) => { wc(p, pt, _a); return Math.hypot(_a.x - cX(), _a.z - cZ()) < pt.r + 0.04 && low < _a.y; }); } // 傾いた・寝た物も、つめの下にある玉のまん中より下まで入れば
+        if (p && d < 0.15) { let low = 9; for (let i = 4; i < 15; i += 5) { samples[i].getWorldPosition(_w); low = Math.min(low, _w.y); } deep = p.parts.some((pt) => { wc(p, pt, _a); return Math.hypot(_a.x - cX(), _a.z - cZ()) < pt.r + 0.04 && low < _a.y; });
+          // 寝ている景品：真上からつめが体に当たると、玉のまん中まで届かず「浅い」で必ず失敗していた（12/10 確かめ：寝たうさぎは 7 回とも）。
+          //   つめの先が玉の下 4 割まで入っていれば、つかめるかも（ただし持ちにくいので弱め＝shallow）
+          if (!deep && h === p && p.parts.some((pt) => { wc(p, pt, _a); return Math.hypot(_a.x - cX(), _a.z - cZ()) < pt.r + 0.04 && low < _a.y + pt.r * 0.4; })) { deep = true; C.shallow = true; } } // 傾いた・寝た物も、つめの下にある玉のまん中より下まで入れば
         C.cand = deep ? p : null; C.cd = d; C.st = 'close'; C.t = 0; sfx('arc-claw', { vol: 0.75 });
         C.dbg = { deep, d: +d.toFixed(3), hy: +C.hy.toFixed(3), hit: typeof h === 'string' ? h : h === p ? 'target' : 'other' }; // 確かめ用
       } else if (C.hy < FY - 0.2) { C.st = 'close'; C.t = 0; C.cand = null; sfx('arc-claw', { vol: 0.75 }); }
@@ -421,7 +427,7 @@ function craneGame(A) {
             C.tips.push([+bg.toFixed(3), +((best.cy - _w.y) / best.r).toFixed(2)]);
           }
           const heavy = (p.spheres[0].r * p.s) / 0.18, jit = ((A.luck != null ? A.luck : Math.random()) - 0.5) * 0.3;
-          const q = hold / 3 / heavy + 0.12 - C.cd * 1.5 + jit; C.q = +q.toFixed(2); C.under = under;
+          const q = hold / 3 / heavy + 0.12 - C.cd * 1.5 + jit - (C.shallow ? 0.12 : 0); C.q = +q.toFixed(2); C.under = under;
           if (q > 0.1) {
             C.grab = p; p.state = 'held'; p.kv.set(0, 0, 0);
             // つかんだ所＝3 本のつめの先のまん中。重い方（重心）がつかんだ所の真下へ回ろうとする（つめのはさむ力が強いほど回りにくい）
@@ -600,7 +606,7 @@ function moleGame(A) {
     if (!hit) return;
     let o = hit.object; const m = live.find((q) => { let p = o; while (p) { if (p === q.g) return true; p = p.parent; } return false; });
     if (!m) return;
-    m.st = 'hit'; m.t = 0; const pts = m.gold ? 3 : 1; S.score += pts; sfx('arc-piko', { vol: 0.9, rate: m.gold ? 1.12 : 0.96 + Math.random() * 0.08 });
+    m.st = 'hit'; m.t = 0; const pts = m.gold ? 3 : 1; S.score += pts; sfx('arc-piko', { vol: 0.35, rate: /* 12/10 本人「たたく音が大きい」0.9 → 0.35 */ m.gold ? 1.12 : 0.96 + Math.random() * 0.08 });
     // ハンマーの頭の下が、もぐらの頭のてっぺんにちょうど当たる所
     const topY = m.g.position.y + MH / 2;
     ham.position.set(m.x, topY + HAMMER.half * HS, m.z + HAMMER.headY * HS); ham.rotation.x = hamA(HAM_UP); ham.visible = true; S.hamT = 0;
@@ -1000,7 +1006,9 @@ function medalGame(A) {
         if (m.vy < 0 && m.y < FY + PH + 0.12) { m.st = 'on'; m.md = 'fly'; m.vx *= 0.5; m.vz *= 0.5; }
       } else if (m.st === 'ck') { m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x = P.x + m.cx; m.z = P.z + CK.z + m.cz; if (m.y < FY + PH - 0.03) m.st = 'gone'; } // 入賞口の中へ落ちる
       // 入賞口：押し台の上の 1 段目の平らなメダルで、まん中が口の中に入ったら落ちる
-      if (m.st === 'on' && !m.tw && !m.nk && m.md !== 'tip' && Math.abs(m.y - (FY + PH)) < 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.022 && Math.abs(cz) < CK.hz - 0.012) { m.st = 'ck'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; m.ax = m.az = 0; if (!warm) lotIn(); } }
+      //   12/10 本人「抽選の枠に入っていない時がある」：前は口より 2 cm 内側にまん中が来ないと落ちず、傾いたメダルも落ちなかった（口の上に乗ったまま見えた）。
+      //   いまは、まん中が見えている口の中なら傾いていても落とす。当たりで降ったメダル（nk）は落ちるが抽選には数えない
+      if (m.st === 'on' && !m.tw && m.y - (FY + PH) < 0.012 && m.y > FY + PH - 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.004 && Math.abs(cz) < CK.hz - 0.004) { m.st = 'ck'; m.md = 'rest'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; m.ax = m.az = 0; if (!warm && !m.nk) lotIn(); } }
     }
     ballPost(dt);
     for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone') ms.splice(i, 1);
@@ -1157,7 +1165,7 @@ function medalGame(A) {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
       if (b.st === 'on' && b.y < FY - 0.04) { b.st = 'out'; b.t = 0; b.tx = Math.max(-0.6, Math.min(0.6, b.x)); }
-      else if (b.st === 'on' && b.y - BALLR - (FY + PH) < 0.03 && b.y - BALLR > FY + PH - 0.02 && Math.abs(b.x - P.x) < CK.hx + BALLR * 0.4 && Math.abs(b.z - (P.z + CK.z)) < CK.hz + BALLR * 0.6) { b.st = 'ck'; b.cx = b.x - P.x; b.cz = b.z - (P.z + CK.z); b.vy = -0.3; if (!warm) lotIn(); } // 入賞口に入った：引っかからずに中へ落ちて、抽選へ
+      else if (b.st === 'on' && b.y - BALLR - (FY + PH) < 0.03 && b.y - BALLR > FY + PH - 0.02 && Math.abs(b.x - P.x) < CK.hx + BALLR * 0.4 && Math.abs(b.z - (P.z + CK.z)) < CK.hz + BALLR * 0.6) { b.st = 'ck'; b.cx = b.x - P.x; b.cz = b.z - (P.z + CK.z); b.vy = -0.3; if (!warm) lotIn(true); } // 入賞口に入った：引っかからずに中へ落ちて、抽選へ
       else if (b.st === 'ck') { b.vy -= 9.8 * dt; b.y += b.vy * dt; const k = Math.min(1, dt * 14), lx = CK.hx - BALLR - 0.004, lz = CK.hz - BALLR - 0.004; b.cx += (Math.max(-lx, Math.min(lx, b.cx)) - b.cx) * k; b.cz += (Math.max(-lz, Math.min(lz, b.cz)) - b.cz) * k; b.x = P.x + b.cx; b.z = P.z + CK.z + b.cz; /* ふちにかかっていたら口のまん中へ寄せながら落とす */ if (b.y < FY + PH - BALLR * 2.2) { G.remove(b.mesh); balls.splice(i, 1); } } // 口の中へ消える
       else if (b.st === 'out') { // 筒の中を落ちて受け皿へ。着いたら当たり
         b.t += dt; b.x += (b.tx - b.x) * Math.min(1, dt * 10);
@@ -1186,7 +1194,7 @@ function medalGame(A) {
   function insert() {
     if (S.cool > 0) return;
     if (A.medals() < 1) { A.say(`のこりがありません（島コイン ${EXCHANGE.coins} で ${EXCHANGE.medals} 回）`); return; }
-    A.medalAdd(-1); S.cool = 0.25; S.playT = 8; /* 左右の口は入れている間だけ動く */ sfxUnlock(); sfxPreload(ARC_SFX); sfx('arc-insert', { vol: 0.7, rate: 0.95 + Math.random() * 0.1 });
+    A.medalAdd(-1); S.cool = 0.25; sfxUnlock(); sfxPreload(ARC_SFX); sfx('arc-insert', { vol: 0.7, rate: 0.95 + Math.random() * 0.1 });
     if (--S.nextBall <= 0) { S.nextBall = 6 + Math.floor(Math.random() * 7); if (balls.length < 4) ballOut(); } // ときどきボール（赤・青・緑・まれに金）
     const m = add(S.slotX, 1.76, -0.8, 'drop'); if (m) m.vy = 0;
     A.say('');
@@ -1205,7 +1213,10 @@ function medalGame(A) {
   const L = { mode: JPM, st: null, t: 0, hold: 0, res: 'miss', reel: [0.4, 1.6, 3.2], fin: [0, 0, 0], stop: [1, 1.5, 2], done: [true, true, true], reach: false, hot: false, dirty: true, party: 0, ck: 0, rs: false, hp: 0, h0: 0, hD: 0, hT: 4, rr: false, dT: 0, tk: 0 };
   S.lotQ = []; S.rain = 0; S.rainT = 0; S.shT = 0; S.payT = -1;
   const ARC_SFX = ['arc-insert', 'arc-payout', 'arc-chucker', 'arc-tick', 'arc-reach', 'arc-miss', 'arc-small', 'arc-shower', 'arc-jackpot', 'arc-spin', 'arc-stop', 'arc-lid', 'arc-jp-hit'];
-  function lotIn() { L.ck = 0.8; sfx('arc-chucker', { vol: 0.8 }); if (L.st) { if (L.hold < 4) { L.hold++; L.dirty = true; } return; } lotStart(); }
+  // 小当たりの払い出し：左右の壁の口から交互に n 枚ポンと出す（口のランプも光る）
+  function sideOut(n) { const q = []; for (let k = 0; k < n; k++) { const s = k % 2 ? 1 : -1; q.push({ s, t: 0.15 + k * 0.14 }); } S.sideQ = (S.sideQ || []).concat(q); for (const sd of SIDE) sd.fl = 0.6; }
+  // 保留は 4 つまで（画面の玉 4 つ）。ボールが入った時は 4 つを超えても数える（前は捨てていて「入ったのに抽選されない」になった）
+  function lotIn(ball) { L.ck = 0.8; sfx('arc-chucker', { vol: 0.8 }); if (L.st) { if (L.hold < 4 || ball) { L.hold++; L.dirty = true; } return; } lotStart(); }
   function lotStart() {
     const q = S.lotQ.length ? S.lotQ.shift() : null, r = Math.random();
     L.st = 'spin'; L.t = 0; L.dirty = true; L.rs = false; A.say('入賞！ 抽選スタート');
@@ -1226,7 +1237,7 @@ function medalGame(A) {
   function lotEnd() {
     L.st = 'show'; L.t = 0; L.dirty = true;
     if (L.res === 'jp') { A.say('ジャックポット！ コインが 60 枚ふる'); S.rain += 60; L.party = 3.2; A.pop('JACKPOT!', new THREE.Vector3(0, 2.1, -0.6), '#ffd23a'); sfx('arc-jp-hit', { vol: 1 }); L.fanT = 0.45; } // きらっと当たって、そのままファンファーレへ
-    else if (L.res === 'small') { A.say('小当たり！ コインが 10 枚ふる'); S.rain += 10; A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); sfx('arc-small', { vol: 0.85 }); }
+    else if (L.res === 'small') { A.say('小当たり！ 左右から 10 枚'); sideOut(10); A.pop('+10', new THREE.Vector3(0, 2.0, -0.6), '#ff5fb0'); sfx('arc-small', { vol: 0.85 }); }
     else { A.say('はずれ… また入れてね'); sfx('arc-miss', { vol: 0.55 }); }
   }
   // 紙ふぶき（ジャックポットの時）
@@ -1282,12 +1293,9 @@ function medalGame(A) {
     // 当たりのメダルは上から降ってくる
     if (S.rain > 0) { S.shT -= dt; if (S.shT <= 0) { S.shT = 0.55; sfx('arc-shower', { vol: 0.55, rate: 0.95 + Math.random() * 0.1 }); }
       S.rainT -= dt; while (S.rain > 0 && S.rainT <= 0) { S.rainT += 0.05; S.rain--; const m = add(P.x + (Math.random() - 0.5) * (CK.hx - MED.r) * 2, FY + PH - 0.014, P.z + CK.z + (Math.random() - 0.5) * 0.008, 'pop'); if (!m) { S.rain = 0; break; } m.vy = 0.85 + Math.random() * 0.5; m.vz = 0.3 + Math.random() * 0.45; m.vx = (Math.random() - 0.5) * 0.7; m.wx = (Math.random() - 0.5) * 16; m.wz = (Math.random() - 0.5) * 16; m.nk = true; /* 前の出っ張りの口から飛び出して、前の床へ */ } } else { S.rainT = 0; S.shT = 0; }
-    // 左右の壁の口：決まった間で、交互にメダルがポンと飛び出す（1〜3 枚）
-    //   入れている間（最後に入れてから 8 秒）だけ。12/8 本人「何もしていないのに左右から出る」
-    S.playT = Math.max(0, (S.playT || 0) - dt); if (!S.playT) S.sideT = Math.max(S.sideT ?? 4, 1.5);
-    S.sideT = (S.sideT ?? 4) - (S.playT ? dt : 0); if (S.playT && S.sideT <= 0 && ms.length < MAX - 4) { S.sideT = 5 + Math.random() * 3; S.sideS = -(S.sideS || 1); const sd = S.sideS, n = 1 + Math.floor(Math.random() * 3); S.sideQ = (S.sideQ || []).concat(Array.from({ length: n }, (_, k) => ({ s: sd, t: k * 0.16 }))); SIDE[sd > 0 ? 1 : 0].fl = 0.6; }
+    // 左右の壁の口：抽選の小当たり（+10）の払い出しだけ（sideOut）。12/10 本人：何もしていない時に出るのはやめる（前は決まった間で出ていた）
     if (S.sideQ && S.sideQ.length) for (let k = S.sideQ.length - 1; k >= 0; k--) { const q = S.sideQ[k]; q.t -= dt; if (q.t > 0) continue; S.sideQ.splice(k, 1);
-      const m = add(q.s * (W + 0.005), SY - MED.h / 2, SZ + (Math.random() - 0.5) * 0.05, 'side'); if (!m) continue;
+      SIDE[q.s > 0 ? 1 : 0].fl = 0.45; const m = add(q.s * (W + 0.005), SY - MED.h / 2, SZ + (Math.random() - 0.5) * 0.05, 'side'); if (!m) continue;
       m.vx = -q.s * (0.9 + Math.random() * 0.5); m.vy = 0.45 + Math.random() * 0.35; m.vz = (Math.random() - 0.3) * 0.5; m.spin = [(Math.random() - 0.5) * 6, q.s * (6 + Math.random() * 8)];
       sfx('arc-insert', { vol: 0.6, rate: 1.25 + Math.random() * 0.1 }); }
     for (const sdm of SIDE) { sdm.fl = Math.max(0, sdm.fl - dt); sdm.lamp.material.emissiveIntensity = 0.3 + sdm.fl * 2.2; }
@@ -1462,6 +1470,18 @@ const CSS = `
 @media (max-width:420px){.arc-ctl{gap:4px;padding:8px 4px}.arc-ctl .pad{width:40px}.arc-ctl .big{padding:0 12px;margin-left:2px}.arc-ctl .big.sub{padding:0 8px;font-size:13px;gap:3px}}
 @media (max-width:420px){.arc-tabs{gap:4px;padding:0 8px 8px}.arc-tabs button{font-size:12px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
+/* 12/10 本人「スマホを横向きにした時に操作ボタンを横向きに合わせる」：横向きのスマホは遊ぶ欄を画面の高さいっぱいにし、
+   クレーンは矢印を左下に十字で（左手の親指）、「さげる」「1 枚で遊ぶ」を右下に（右手の親指）。見る向きのボタンは右上へ */
+@media (orientation:landscape) and (max-height:500px){
+.arc-in .arc-view{height:calc(100svh - 64px);min-height:0;scroll-margin-top:56px} /* 上の帯（町・年表…）の下に全部入る高さ */
+.arc-in .arc-view.g-crane .arc-ctl{top:0;bottom:0;padding:0}
+.arc-view.g-crane .arc-ctl .pad{position:absolute;width:48px;height:48px}
+.arc-view.g-crane .arc-ctl .pad[data-d="-1,0"]{left:12px;bottom:62px}
+.arc-view.g-crane .arc-ctl .pad[data-d="1,0"]{left:116px;bottom:62px}
+.arc-view.g-crane .arc-ctl .pad[data-d="0,-1"]{left:64px;bottom:112px}
+.arc-view.g-crane .arc-ctl .pad[data-d="0,1"]{left:64px;bottom:12px}
+.arc-view.g-crane .arc-ctl .big{position:absolute;right:12px;bottom:40px;height:58px;margin:0;padding:0 20px}
+.arc-in .arc-view.g-crane .arc-cam{top:8px;bottom:auto}
 .arc-sub{display:flex;gap:6px;padding:0 10px 10px}
 .arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 3px 0 #e2c49a;white-space:nowrap}.arc-sub:has(> :nth-child(4)) button{font-size:12px;padding:9px 1px}
 .arc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:86%;overflow:auto;background:#fffaf0;color:#5a3a1a;border:2px solid #ff5fb4;border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -1529,7 +1549,7 @@ export function openArcade(first = 'crane', opts = {}) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
-  let game = null, gkey = null, pop = null;
+  let game = null, gkey = null, pop = null; const kept = {};
   const coinUi = () => { $('.arc-coin b').textContent = icoin ? icoin.have() : wallet.get(); if (icoin) $('.arc-coin').title = '島コイン'; };
   const przUi = () => { $('[data-s="prz"]').textContent = `取ったもの ${prizeList.get().length}`; };
   const api = {
@@ -1555,10 +1575,12 @@ export function openArcade(first = 'crane', opts = {}) {
   function setGame(k) {
     if (game && game.busy()) { api.say('いまの遊びが終わってから'); return; }
     if (game && game.leave) game.leave(); // 遊びをはなれる時の後かたづけ（ルーレットの賭けをもどす など）
-    if (game) game.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    const G = GAMES.find((g) => g[0] === k) || GAMES[0]; gkey = G[0]; game = G[2](api);
+    // 12/10 本人「コイン落としのメダルやボールの位置を、ほかの遊びに切りかえて戻っても そのままに」：コイン落としは作り直さず取っておく
+    if (game) { if (gkey === 'medal') kept.medal = game; else game.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    const G = GAMES.find((g) => g[0] === k) || GAMES[0]; gkey = G[0]; game = (gkey === 'medal' && kept.medal) || G[2](api);
     el.querySelectorAll('.arc-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === gkey));
     view.classList.toggle('g-medal', gkey === 'medal'); // メダルは看板と抽選画面が上にあるので、ひとことは下に出す
+    view.classList.toggle('g-crane', gkey === 'crane'); // スマホ横向きの時、クレーンの矢印は左手・「さげる」は右手に分ける
     camUi(); closePop(); resize(); game.ctl(ctlEl); api.say(''); game.start();
   }
   // 見る向きの切りかえ（クレーンだけ）：正面 ⇄ 真横

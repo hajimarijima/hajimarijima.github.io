@@ -2,7 +2,7 @@
 //   数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi）。この欄は数を出して頼むだけ。
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
-import { coinCfg, coinRoom, coinMissionsDue, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
+import { coinCfg, coinRoom, coinMissionStep, coinMissionSlots, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
 const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
@@ -13,11 +13,13 @@ function demoBackend(config) {
   let coin = 300, cat = null;
   const own = { looks: [], furn: {} };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
-  for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
+  const tick = () => coinMissionStep(config, day, (m) => earn(m.coin));
+  coinMissionSlots(config, day); tick();
   const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], furn: { ...own.furn } }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
     if (!body) return view();
+    if (body.t === 'arcade') { if (!day.arcade) day.arcade = 1; const mg = tick(); return view(mg.length ? { missionsGot: mg } : {}); }
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
     if (body.t === 'gacha') { // 受け口と同じ：段 → その段の中から 1 つ。持っている物なら dupBack 枚もどす
@@ -30,7 +32,7 @@ function demoBackend(config) {
       if (dup) coin += C.gacha.dupBack; else if (kind === 'room') own.furn[it.id] = (own.furn[it.id] | 0) + 1; else own.looks.push(it.id);
       return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });
     }
-    if (body.t === 'roulette') { const t = rlBetsTotal(config, body.bets); if (!t) throw new Error('賭け方がちがう'); pay(t); const r = coinRoulette(config, body.bets, Math.random); coin += r.back; day.spins++; return view({ spin: r }); }
+    if (body.t === 'roulette') { const t = rlBetsTotal(config, body.bets); if (!t) throw new Error('賭け方がちがう'); pay(t); const r = coinRoulette(config, body.bets, Math.random); coin += r.back; day.spins++; const mg = tick(); return view({ spin: r, missionsGot: mg.length ? mg : undefined }); }
     if (body.t === 'work' && body.act === 'in') { day.work = { job: body.job, at: Date.now() - 95 * 60e3 }; return view(); } // 見本は 1 時間 35 分前に入った扱い
     if (body.t === 'work' && body.act === 'out') { const p = coinWorkPay(config, body.job, (Date.now() - day.work.at) / 60e3, day.workMin, Math.random); day.work = null; day.workMin += p.min; return view({ work: { ...p, got: earn(p.wage + p.bonus) } }); }
     return view();
@@ -78,7 +80,9 @@ const MS_CSS = `
 .ms2-row.done::before { opacity: .45; }
 .ms2-row.done .ms2-t { color: var(--sub); }
 .ms2-row.done .ms2-k, .ms2-row.done .ms2-c { opacity: .6; }
-.ms2-note { margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
+.ms2-note { display: flex; align-items: center; gap: 2px; margin: 8px 0 0; font-size: 12px; white-space: nowrap; }
+.ms2-note img { width: 14px; height: 14px; image-rendering: pixelated; }
+.ms2-over { margin: 6px 0 0; padding: 22px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); text-align: center; font-size: 16px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
 @media (max-width: 600px) {
   .ms2-big { font-size: 32px; }
   .ms2-row { grid-template-columns: 74px minmax(0, 1fr) auto; grid-template-areas: "k t c" "k p c"; gap: 5px 10px; padding: 9px 10px 9px 14px; }
@@ -95,19 +99,20 @@ export async function renderMissions(el, { config, W, client, coinUrl = 'data:im
   if (!document.getElementById('mk-ms-css')) { const s = document.createElement('style'); s.id = 'mk-ms-css'; s.textContent = MS_CSS; document.head.append(s); }
   const cl = client || el._coinClient || (el._coinClient = coinClient(config, W));
   if (!cl.S) { el.innerHTML = '<p class="muted">よみこみ中…</p>'; try { await cl.call(undefined); } catch (e) { el.innerHTML = `<p class="muted">${String(e.message || e).slice(0, 30)}</p>`; return; } }
-  const S = cl.S, d = S.day, got = new Set(d.mis || []), ic = `<img src="${coinUrl}" alt="">`;
-  const prog = (m) => Math.min(m.n, m.stat === 'treasure' ? (d.treasure ? 1 : 0) : Number(d[m.stat]) || (got.has(m.id) ? m.n : 0));
-  const done = S.missions.filter((m) => got.has(m.id)).reduce((a, m) => a + m.coin, 0);
-  const total = S.missions.reduce((a, m) => a + m.coin, 0), nd = S.missions.filter((m) => got.has(m.id)).length;
+  // 12/10 本人：ミッションはいつも 5 つ。島コインを受け取ったら、その枠に次のミッションがランダムで出る。1 日 300 枚までで、とどいたら「今日のミッションはおしまい」
+  const S = cl.S, d = S.day, ic = `<img src="${coinUrl}" alt="">`, max = (d.coinIn || 0) + (d.room || 0), over = !(d.room > 0);
+  const val = (st) => (d[st] === true ? 1 : Number(d[st]) || 0);
+  const slots = (Array.isArray(d.ms) ? d.ms : S.missions.slice(0, 5).map((m) => ({ id: m.id, b: 0 }))).map((x) => ({ m: S.missions.find((q) => q.id === x.id), b: x.b })).filter((x) => x.m);
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   el.innerHTML = `<div class="mk-ms ms2"><div class="ms2-top"><span class="ms2-tl">${MS_ICON}<span>きょうの合計</span></span>` +
     `<span class="ms2-bal">持っている${ic}<b>${S.coin}</b></span>` +
-    `<b class="ms2-big">${ic}<span>${done}</span><small>/ ${total}</small><i>島コイン</i></b><span class="ms2-sub">${nd}/${S.missions.length} できた</span>` +
-    `<span class="ms2-tbar"><i style="width:${pct(done, total)}%"></i></span></div>` +
-    `<div class="ms2-list">${S.missions.map((m) => { const ok = got.has(m.id), n = prog(m), hard = m.coin >= 20;
-      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}${ok ? ' done' : ''}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${m.name}</span>` +
-        `<span class="ms2-p"><span class="ms2-n">${ok ? MS_CK : ''}<b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span><b class="ms2-c">${ic}${m.coin}</b></div>`; }).join('')}</div>` +
-    `<p class="muted ms2-note">できたら すぐもらえる（きょう あと ${d.room} 枚）</p></div>`;
+    `<b class="ms2-big">${ic}<span>${d.coinIn || 0}</span><small>/ ${max}</small></b><span class="ms2-sub">${(d.mis || []).length} できた</span>` +
+    `<span class="ms2-tbar"><i style="width:${pct(d.coinIn || 0, max)}%"></i></span></div>` +
+    (over ? '<p class="ms2-over">今日のミッションはおしまい</p>' :
+    `<div class="ms2-list">${slots.map(({ m, b }) => { const n = Math.max(0, Math.min(m.n, val(m.stat) - b)), hard = m.coin >= 20;
+      return `<div class="ms2-row ${hard ? 'hard' : 'easy'}"><span class="ms2-k">${hard ? 'むずかしい' : 'かんたん'}</span><span class="ms2-t">${m.name}</span>` +
+        `<span class="ms2-p"><span class="ms2-n"><b>${n}</b>/${m.n}</span><span class="ms2-pb"><i style="width:${pct(n, m.n)}%"></i></span></span><b class="ms2-c">${ic}${m.coin}</b></div>`; }).join('')}</div>`) +
+    (over ? '' : `<p class="muted ms2-note">できたら すぐもらえて、次のミッションが出る（きょう あと ${ic}${d.room}）</p>`) + '</div>';
 }
 
 const CSS = `

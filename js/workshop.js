@@ -197,11 +197,17 @@ export function mkAskBad(config, ask, ctx) {
 // 数はみんな仮。持ち主が決めたら config.coin を書きかえる（ここは書かなかった時の値）
 export const COIN_DEF = {
   on: false, dayMax: 300, workMaxH: 3, workStepMin: 15,
-  missions: [
+  slots: 5, // いつも出しておくミッションの数
+  missions: [ // ここから出る（はじめの 5 つは前から）
     { id: 'fish3', name: '釣りを 3 回', stat: 'fish', n: 3, coin: 20 },
     { id: 'treasure', name: '宝探しをする', stat: 'treasure', n: 1, coin: 15 },
     { id: 'chore3', name: 'おてつだいを 3 回', stat: 'chores', n: 3, coin: 15 },
     { id: 'arcade', name: 'ゲーセンで遊ぶ', stat: 'arcade', n: 1, coin: 10 },
+    { id: 'fish5', name: '釣りを 5 回', stat: 'fish', n: 5, coin: 30 },
+    { id: 'fish1', name: '釣りを 1 回', stat: 'fish', n: 1, coin: 10 },
+    { id: 'chore1', name: 'おてつだいを 1 回', stat: 'chores', n: 1, coin: 10 },
+    { id: 'chore5', name: 'おてつだいを 5 回', stat: 'chores', n: 5, coin: 25 },
+    { id: 'spin3', name: 'ルーレットを 3 回', stat: 'spins', n: 3, coin: 15 },
   ],
   jobs: {
     lemonshop: { name: 'レモンティー屋', hour: 20, sale: 3, sales: [2, 6] },
@@ -226,10 +232,29 @@ export function coinCfg(config) {
   const c = (config && config.coin) || {};
   return { ...COIN_DEF, ...c, price: { ...COIN_DEF.price, ...(c.price || {}) }, roulette: { ...COIN_DEF.roulette, ...(c.roulette || {}) }, gacha: { ...COIN_DEF.gacha, ...(c.gacha || {}) }, jobs: c.jobs || COIN_DEF.jobs, missions: c.missions || COIN_DEF.missions };
 }
-// その日の記録（day）の回数がとどいたミッションのうち、まだもらっていない物 [{ id, name, coin }]
+// ミッション（12/10 本人）：いつも 5 つ（day.ms = [{ id, b }]。b はその枠に出た時の回数）。できて島コインを受け取ったら、その枠にすぐ次のミッションがランダムで出る（同じ物がまた出てもよい）。
+//   1 日にもらえるのは dayMax（300）枚まで。とどいたら「今日のミッションはおしまい」。はじめの 5 つは一覧の前から（見本・テストで同じになる）
+const MS_ONCE = { treasure: 1, arcade: 1 }; // 1 日 1 回しか増えない回数（もう増えない時は次に出さない）
+const msVal = (day, st) => (day && day[st] === true ? 1 : Number(day && day[st]) || 0);
+export function coinMissionSlots(config, day, rnd = Math.random) {
+  const C = coinCfg(config), pool = C.missions, n = C.slots || 5;
+  const pick = () => { const ok = pool.filter((m) => !(MS_ONCE[m.stat] && msVal(day, m.stat) >= 1)); const m = ok[Math.floor(rnd() * ok.length)] || pool[0]; return { id: m.id, b: msVal(day, m.stat) }; };
+  if (!Array.isArray(day.ms)) day.ms = pool.slice(0, n).map((m) => ({ id: m.id, b: 0 }));
+  day.ms = day.ms.filter((s) => s && pool.some((m) => m.id === s.id));
+  while (day.ms.length < n) day.ms.push(pick());
+  return pick;
+}
+// 回数がとどいた枠 [{ k, id, name, coin }]（書きかえない）
 export function coinMissionsDue(config, day) {
-  const C = coinCfg(config), got = new Set((day && day.mis) || []);
-  return C.missions.filter((m) => !got.has(m.id) && (Number(day && day[m.stat]) || (day && day[m.stat] === true ? 1 : 0)) >= m.n);
+  const C = coinCfg(config), ms = Array.isArray(day && day.ms) ? day.ms : C.missions.slice(0, C.slots || 5).map((m) => ({ id: m.id, b: 0 }));
+  if (coinRoom(config, day) <= 0) return [];
+  return ms.map((s, k) => { const m = C.missions.find((q) => q.id === s.id); return m && msVal(day, m.stat) - s.b >= m.n ? { k, id: m.id, name: m.name, coin: m.coin } : null; }).filter(Boolean);
+}
+// とどいた枠の島コインを受け取り（earn(m) がもらえた枚数を返す）、その枠に次のミッションを出す。もらった物 [{ id, name, coin }]
+export function coinMissionStep(config, day, earn, rnd = Math.random) {
+  const pick = coinMissionSlots(config, day, rnd), out = [];
+  for (const d of coinMissionsDue(config, day)) { if (coinRoom(config, day) <= 0) break; const got = earn(d); (day.mis = day.mis || []).push(d.id); out.push({ id: d.id, name: d.name, coin: got }); day.ms[d.k] = pick(); }
+  return out;
 }
 // きょうまだもらえる島コイン（dayMax から、きょうもらった分 day.coinIn を引く）
 export const coinRoom = (config, day) => Math.max(0, coinCfg(config).dayMax - (Number(day && day.coinIn) || 0));
