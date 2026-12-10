@@ -438,6 +438,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   function handle(e) {
     const M = G.M;
     if (e.type === 'hit') {
+      if (hintEl.textContent.includes('トス')) { clearTimeout(hintTimer); hintEl.hidden = true; }
       const sk = e.skill ? SKILLS[e.kind] : null;
       const pos = new THREE.Vector3(e.x, e.y, e.z), pw = Math.min(1.3, e.power || 1);
       const strong = e.kind === 'smash' || pw > 1.05;
@@ -554,7 +555,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     const back = Math.max(0, pz - COURT.halfL) * 0.6;
     let pos, tgt;
     if (portrait) { pos = new THREE.Vector3(px * 0.25, 14.5, COURT.halfL + 10.5 + back); tgt = new THREE.Vector3(px * 0.18, 0, 1.2 + back * 0.5); }
-    else if (H < 470) { pos = new THREE.Vector3(px * 0.4, 10.2, COURT.halfL + 8.6 + back); tgt = new THREE.Vector3(px * 0.3, 0, 2.4 + back * 0.5); }
+    else if (H < 470) { pos = new THREE.Vector3(px * 0.4, 17, COURT.halfL + 10.5 + back); tgt = new THREE.Vector3(px * 0.3, 0, 1.4 + back); }
     else { pos = new THREE.Vector3(px * 0.4, 9.6, COURT.halfL + 10.2 + back); tgt = new THREE.Vector3(px * 0.3, 0, 0.8 + back * 0.5); }
     if (first) { camPos.copy(pos); camTgt.copy(tgt); } else { const k = Math.min(1, dt * 4); camPos.lerp(pos, k); camTgt.lerp(tgt, k); }
     camera.position.copy(camPos);
