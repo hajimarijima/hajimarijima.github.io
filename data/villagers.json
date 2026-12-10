@@ -1921,5 +1921,23 @@
   "oreMode": "chest",
   "profileAt": "2026-12-10T14:15:23.292Z",
   "mbti": "ISFP"
+ },
+ {
+  "key": "b6be3bbb3c",
+  "igId": "5dc84fc0617c7d59",
+  "name": "matutake142",
+  "userHash": "8d4199c7de5d9067",
+  "skin": 72,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "08-24",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "matutake142",
+  "via": "dm",
+  "joinedAt": "07:53"
  }
 ]
