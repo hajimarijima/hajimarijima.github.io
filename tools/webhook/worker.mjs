@@ -1329,9 +1329,6 @@ async function homeApi(path, request, body, { kv, env, v, date, cfg, nowMs, res 
     if (!agreed) return res({ error: 'terms', version: TERMS_VER }, 403); // きまりに同意していない（版が上がった時も）
     if (!validKey(body.to) || body.to === v) return res({ error: 'to' }, 400);
     if (body.gift != null && !(typeof body.gift === 'string' && (GIFT_RE.test(body.gift) || DECOR_RE.test(body.gift)))) return res({ error: 'gift' }, 400);
-    const C = await siteChoices(env, nowMs); // 手紙も自由記入はしない（チャットと同じ一覧の言葉だけ）
-    if (!C) return res({ error: 'choices' }, 503);
-    if (!inChoice(C, 'board', body.text)) return res({ error: 'choice' }, 400);
     const c = checkLetter(body.text, cfg);
     if (!c.ok) return res({ error: c.error }, 400);
     const m = await readJ(kv, mk, { letters: [] });
@@ -1403,9 +1400,6 @@ async function boardApi(path, request, body, { kv, env, v, date, cfg, nowMs, res
     const terms = await readJ(kv, 'tm:' + v, null);
     if (!(terms && terms.version >= TERMS_VER)) return res({ error: 'terms', version: TERMS_VER }, 403);
     if (await kv.get('bdban:' + v)) return res({ error: 'banned' }, 403);
-    const C = await siteChoices(env, nowMs); // 決まったあいさつ・ひとこと（js/choices.json の board）だけ。自由記入は断る
-    if (!C) return res({ error: 'choices' }, 503);
-    if (!inChoice(C, 'board', body.text)) return res({ error: 'choice' }, 400);
     const c = checkLetter(body.text, { mail: M });
     if (!c.ok) return res({ error: c.error }, 400);
     const doc = await readJ(kv, dk, { posts: [] }); doc.posts = Array.isArray(doc.posts) ? doc.posts : [];

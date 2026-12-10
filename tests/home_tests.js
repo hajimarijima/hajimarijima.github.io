@@ -184,9 +184,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const QT = 'q'.repeat(24), env = { TOWN_KV: kv, DM_QUEUE_TOKEN: QT, SITE_ORIGIN: 'https://isle.example' };
     const realFetch = globalThis.fetch;
-    if (W._resetSiteChoices) W._resetSiteChoices();
-    const CH = require('fs').readFileSync(require('path').join(ROOT, 'js', 'choices.json'), 'utf8');
-    globalThis.fetch = async (u) => (String(u).endsWith('/data/config.json') ? new Response(JSON.stringify({ ...cfg(), mail: { perDay: 2 } }), { status: 200 }) : String(u).endsWith('/js/choices.json') ? new Response(CH, { status: 200 }) : new Response('{}', { status: 404 }));
+    globalThis.fetch = async (u) => (String(u).endsWith('/data/config.json') ? new Response(JSON.stringify({ ...cfg(), mail: { perDay: 2 } }), { status: 200 }) : new Response('{}', { status: 404 }));
     const call = async (p, tok, body) => { const r = await W.default.fetch(new Request('https://w.example' + p, { method: body === undefined ? 'GET' : 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: body === undefined ? undefined : JSON.stringify(body) }), env, { waitUntil() {} }); return { status: r.status, j: await r.json().catch(() => null), h: r.headers }; };
     try {
       const ta = await W.issueMe(env, 'alice');
@@ -197,13 +195,14 @@ module.exports = function homeTests({ t, at, ROOT }) {
       r0 = await call('/mail/agree', ta, { version: W.TERMS_VER }); assert.strictEqual(r0.status, 200); assert.ok(r0.j.terms.at);
       assert.strictEqual(JSON.parse(store.get('tm:alice')).version, W.TERMS_VER, '同意と日時と版を村人ごとに残す');
       assert.strictEqual((await call('/mail/send', ta, { to: 'alice', text: 'hi' })).j.error, 'to', '自分あてはだめ');
-      for (const bad of ['ばか', 'あ'.repeat(81), 'やあ']) assert.strictEqual((await call('/mail/send', ta, { to: 'bob', text: bad })).j.error, 'choice', '自由記入は送れない（チャットと同じ一覧の言葉だけ）：' + bad);
+      assert.strictEqual((await call('/mail/send', ta, { to: 'bob', text: 'ばか' })).j.error, 'ng');
+      assert.strictEqual((await call('/mail/send', ta, { to: 'bob', text: 'あ'.repeat(81) })).j.error, 'long');
       assert.strictEqual((await call('/mail/send', ta, { to: 'bob', text: 'やあ', gift: 'iron_sword' })).j.error, 'gift');
-      let r = await call('/mail/send', ta, { to: 'bob', text: ' おはよう ', gift: 'apple' });
-      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.letter.text, 'おはよう'); assert.strictEqual(r.j.left, 1);
+      let r = await call('/mail/send', ta, { to: 'bob', text: ' やあ ', gift: 'apple' });
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.letter.text, 'やあ'); assert.strictEqual(r.j.left, 1);
       assert.strictEqual(r.h.get('Access-Control-Allow-Origin'), 'https://isle.example');
-      assert.strictEqual((await call('/mail/send', ta, { to: 'carol', text: 'また明日', gift: 'bench' })).j.left, 0);
-      r = await call('/mail/send', ta, { to: 'carol', text: 'ばいばい' }); assert.strictEqual(r.status, 429); assert.strictEqual(r.j.error, 'limit');
+      assert.strictEqual((await call('/mail/send', ta, { to: 'carol', text: 'またね', gift: 'bench' })).j.left, 0);
+      r = await call('/mail/send', ta, { to: 'carol', text: '3 通目' }); assert.strictEqual(r.status, 429); assert.strictEqual(r.j.error, 'limit');
       r = await call('/mail/state', ta); assert.strictEqual(r.j.mail.sent.length, 2); assert.strictEqual(r.j.mail.left, 0); assert.strictEqual(r.j.decor, null);
       assert.strictEqual((await call('/me/decor', ta, { out: [['rocket', 0, 0, 0]], in: [] })).status, 400, '知らない飾り');
       assert.strictEqual((await call('/me/decor', ta, { out: [['bench', 0, 0, 9]], in: [] })).status, 400, '向きは 0〜3');
