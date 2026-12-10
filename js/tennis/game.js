@@ -45,14 +45,20 @@ const CSS = `
 .tn-stick i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .tn-pad{position:absolute;left:0;bottom:0;width:52%;height:62%;pointer-events:auto}
 .tn-btns{position:absolute;right:12px;bottom:14px;width:var(--bw,190px);height:var(--bh,150px);pointer-events:none}
-.tn-hit,.tn-skill{position:absolute;border:0;border-radius:50%;font:900 18px ${FONT};white-space:nowrap;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.05;touch-action:none}
-.tn-hit{right:0;bottom:0;width:var(--hb,92px);height:var(--hb,92px);background:radial-gradient(circle at 35% 30%,#fff2a8,#f6c445 55%,#d99a1c);color:#3a2a00;box-shadow:0 4px 0 #a8730f,0 6px 12px rgba(0,0,0,.25)}
-.tn-hit:active,.tn-hit.dn{transform:translateY(3px);box-shadow:0 1px 0 #a8730f}
-.tn-skill{right:calc(var(--hb,92px) + 8px);bottom:calc(var(--hb,92px) * .45);width:var(--sb,70px);height:var(--sb,70px);background:conic-gradient(var(--sc,#b06cf5) calc(var(--k,0) * 1turn),rgba(18,28,48,.55) 0);color:#fff;font-size:14px;padding:5px}
-.tn-skill span{display:flex;align-items:center;justify-content:center;flex-direction:column;width:100%;height:100%;border-radius:50%;background:rgba(18,28,48,.86)}
-.tn-skill small{font-size:10px;font-weight:800;opacity:.85;margin-top:2px}
-.tn-skill.full span{background:var(--sc,#b06cf5);box-shadow:0 0 14px var(--sc,#b06cf5)}
+.tn-hit,.tn-skill{position:absolute;border:0;padding:0;border-radius:50%;font:900 17px ${FONT};white-space:nowrap;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1;touch-action:none;-webkit-tap-highlight-color:transparent}
+.tn-hit{right:0;bottom:0;width:var(--hb,92px);height:var(--hb,92px);background:radial-gradient(circle at 36% 28%,#8fe08a,#3fae55 52%,#24803c);color:#fff;border:4px solid #fff7e0;box-shadow:0 5px 0 #1d6a31,0 8px 14px rgba(0,0,0,.28);text-shadow:0 2px 0 rgba(0,0,0,.28)}
+.tn-hit svg{width:52%;height:52%;margin-bottom:1px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.25))}
+.tn-hit b{font-size:calc(var(--hb,92px) * .17)}
+.tn-hit:active,.tn-hit.dn{transform:translateY(4px);box-shadow:0 1px 0 #1d6a31,0 3px 6px rgba(0,0,0,.25)}
+.tn-skill{right:calc(var(--hb,92px) + 10px);bottom:calc(var(--hb,92px) * .5);width:var(--sb,70px);height:var(--sb,70px);background:conic-gradient(var(--sc,#b06cf5) calc(var(--k,0) * 1turn),rgba(255,247,224,.5) 0);padding:5px;box-shadow:0 4px 0 rgba(0,0,0,.25),0 6px 12px rgba(0,0,0,.22);overflow:visible}
+.tn-skill span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#3b4a6b,#1c2740);color:var(--sc,#b06cf5);transition:background .2s}
+.tn-skill span svg{width:62%;height:62%}
+.tn-skill em{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tn-skill em i{font-style:normal;color:var(--sc,#b06cf5);margin-left:4px}
+.tn-skill.full span{background:radial-gradient(circle at 36% 28%,#fff,var(--sc,#b06cf5) 70%);color:#fff;box-shadow:0 0 16px var(--sc,#b06cf5)}
+.tn-skill.full em i,.tn-skill.armed em i{color:#ffe14a}
 .tn-skill.armed{animation:tnArm .5s ease-in-out infinite alternate}
+.tn-skill.armed span{background:var(--sc,#b06cf5);color:#fff}
 @keyframes tnArm{from{transform:scale(1)}to{transform:scale(1.1)}}
 .tn-keys{position:absolute;left:10px;bottom:10px;padding:6px 10px;border-radius:10px;background:rgba(18,28,48,.7);color:#fff;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
 .tn-keys b{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;border-radius:5px;background:rgba(255,255,255,.2);text-align:center}
@@ -140,16 +146,44 @@ function buildCourt(scene) {
   return { netMesh, net };
 }
 
-// ラケット：握り・のど・楕円の枠・ガット。持つ所（原点）から -y へのびる。面の向き（打つ向き）は +x
+// ボタンの絵（ラケット・特技 4 種）
+const SV = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+const ICON = {
+  racket: SV('<ellipse cx="13.5" cy="8.5" rx="6" ry="6.6" transform="rotate(35 13.5 8.5)"/><path d="M10.6 5.2l6 6.6M9.6 8.6l4.3 4.6M13.2 3.6l4.6 5" stroke-width="1.2"/><path d="M9.6 13.4L4 20.5" stroke-width="3.4"/><circle cx="20.3" cy="18.6" r="2.2" fill="#e8f86a" stroke="#e8f86a"/>'),
+  smash: SV('<path d="M13.5 2L5 13.5h6l-1.5 8.5L19 10h-6z" fill="currentColor" stroke-width="1.6"/>'),
+  lob: SV('<path d="M3 20C6 4 18 4 21 20" stroke-dasharray="2.6 2.6"/><circle cx="12" cy="6.2" r="2.6" fill="currentColor"/>'),
+  drop: SV('<path d="M3 5c8 0 12 4 13 13" stroke-dasharray="2.6 2.6"/><circle cx="16.4" cy="18.6" r="2.6" fill="currentColor"/><path d="M8 21h13" stroke-width="1.6"/>'),
+  spin: SV('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 3.5v4.2h-4.2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>'),
+};
+
+// ラケット：ドットの楕円フレーム＋網目のガット＋グリップテープ。持つ所（原点）は握りの中ほど。
+// 柄は手首で少し前へ起こす（tilt）。面の向き（打つ向き）は +x（tilt は面の中で回すので向きは変わらない）
 function makeRacket(color) {
   const r = new THREE.Group();
-  const frame = new THREE.MeshLambertMaterial({ color }), grip = lam(0x2a2a30), gut = new THREE.MeshLambertMaterial({ map: canvasTex(64, 80, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(250,250,240,0.95)'; x.lineWidth = 2; for (let i = 4; i < w; i += 7) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 4; j < h; j += 7) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } }), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
-  const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; r.add(inner); // 面は inner の z（＝ r の x）
-  boxm(inner, 0.055, 0.24, 0.055, 0, -0.06, 0, grip);
-  boxm(inner, 0.065, 0.03, 0.065, 0, -0.19, 0, frame);
-  for (const s of [1, -1]) { const th = boxm(inner, 0.03, 0.17, 0.03, s * 0.045, -0.28, 0, frame); th.rotation.z = s * 0.38; }
-  const hc = -0.53, ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 28), frame); ring.scale.set(0.82, 1.05, 1); ring.position.y = hc; ring.castShadow = true; inner.add(ring);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), gut); face.scale.set(0.82, 1.05, 1); face.position.y = hc; inner.add(face);
+  const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.62), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.45);
+  const frame = new THREE.MeshLambertMaterial({ color: c }), frameD = new THREE.MeshLambertMaterial({ color: dark }), frameL = new THREE.MeshLambertMaterial({ color: lite });
+  const px = (w, h, draw) => { const t = canvasTex(w, h, draw); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
+  const tape = new THREE.MeshLambertMaterial({ map: px(8, 16, (x, w, h) => { x.fillStyle = '#f4efe2'; x.fillRect(0, 0, w, h); x.fillStyle = '#c9c0aa'; for (let j = 0; j < h; j += 4) { x.fillRect(0, j, w, 1); x.fillRect(0, j + 1, 3, 1); } }) });
+  const cap = lam(0x30343c);
+  const gut = new THREE.MeshLambertMaterial({ map: px(32, 40, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,245,1)'; for (let i = 2; i < w; i += 4) x.fillRect(i, 0, 1, h); for (let j = 2; j < h; j += 4) x.fillRect(0, j, w, 1); x.fillStyle = 'rgba(230,80,60,1)'; x.fillRect(w / 2 - 6, h / 2 - 1, 12, 1); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.beginPath(); x.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); x.fill(); }), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  const tilt = new THREE.Group(); tilt.rotation.x = -0.95; r.add(tilt);
+  const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; tilt.add(inner); // 面は inner の xy（法線 inner z ＝ r の x）
+  // 握り（テープ巻き）・おしり・えり
+  boxm(inner, 0.062, 0.36, 0.062, 0, -0.02, 0, tape);
+  boxm(inner, 0.078, 0.035, 0.078, 0, 0.17, 0, cap);
+  boxm(inner, 0.072, 0.035, 0.072, 0, -0.215, 0, frameD);
+  // のど（Y の形）
+  for (const sd of [1, -1]) { const th = boxm(inner, 0.034, 0.2, 0.04, sd * 0.05, -0.32, 0, frame); th.rotation.z = sd * 0.5; }
+  boxm(inner, 0.16, 0.03, 0.03, 0, -0.405, 0, frameD);
+  // 楕円フレーム：小さな箱を並べる（ドットの段差が出る）
+  const hc = -0.6, ax = 0.15, ay = 0.19, N = 30;
+  for (let i = 0; i < N; i++) {
+    const t0 = (i / N) * Math.PI * 2, t1 = ((i + 1) / N) * Math.PI * 2;
+    const x0 = Math.sin(t0) * ax, y0 = hc - Math.cos(t0) * ay, x1 = Math.sin(t1) * ax, y1 = hc - Math.cos(t1) * ay;
+    const L = Math.hypot(x1 - x0, y1 - y0) + 0.012;
+    const m = boxm(inner, L, 0.036, 0.05, (x0 + x1) / 2, (y0 + y1) / 2, 0, i % 5 === 0 ? frameL : frame); m.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+  }
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(ax * 2 - 0.03, ay * 2 - 0.03), gut); face.position.y = hc; inner.add(face);
   const head = new THREE.Object3D(); head.position.y = hc; inner.add(head); r.userData.head = head;
   r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return r;
@@ -319,7 +353,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     <div class="tn-pop"></div>
     <div class="tn-pad"></div>
     <div class="tn-stick" hidden><i></i></div>
-    <div class="tn-btns"><button type="button" class="tn-skill"><span><b></b><small></small></span></button><button type="button" class="tn-hit">打つ</button></div>
+    <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button></div>
     <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>X</b>スキル</div>
     <div class="tn-ov" hidden></div>`);
   const $ = (s) => root.querySelector(s);
@@ -419,13 +453,14 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     const S = SKILLS[p.skill];
     skillBtn.style.setProperty('--sc', S.css); skillBtn.style.setProperty('--k', p.charge.toFixed(3));
     skillBtn.classList.toggle('full', p.charge >= 1 && !p.armed); skillBtn.classList.toggle('armed', p.armed);
+    const sp = skillBtn.querySelector('span'); if (sp.dataset.k !== p.skill) { sp.innerHTML = ICON[p.skill] || ''; sp.dataset.k = p.skill; }
     skillBtn.querySelector('b').textContent = S.name;
-    skillBtn.querySelector('small').textContent = p.armed ? '次の球' : p.charge >= 1 ? 'OK！' : 'ため中';
+    skillBtn.querySelector('em i').textContent = p.armed ? '次の球' : p.charge >= 1 ? 'OK！' : Math.floor(p.charge * 100) + '%';
   }
   function hitLabel() {
     const M = G.M; if (!M) return;
     const t = M.phase === 'serve' && M.score.server === 0 ? (M.held ? 'サーブ' : '打つ') : '打つ';
-    if (hitBtn.textContent !== t) hitBtn.textContent = t;
+    const hb = hitBtn.querySelector('b'); if (hb.textContent !== t) hb.textContent = t;
   }
   const _pv = new THREE.Vector3();
   function pop(text, cls, worldPos) {
