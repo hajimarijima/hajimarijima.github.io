@@ -9,8 +9,8 @@ const MOVE = [null, { spd: 0.42, every: 1.3, dart: 0, jit: 0.008 }, { spd: 0.62,
 const ZONE = 0.27, GAIN = 0.3, START = 0.3;
 
 const CSS = `
-.rf{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(14,40,60,.38);touch-action:none;user-select:none;-webkit-user-select:none}
-.rf-head{position:absolute;left:50%;top:50px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#fffaf0;color:#3a2a10;font-weight:900;font-size:15px;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.rf{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-right:16px;background:linear-gradient(90deg,rgba(14,40,60,0) 30%,rgba(14,40,60,.4));touch-action:none;user-select:none;-webkit-user-select:none}
+.rf-head{position:absolute;right:12px;top:50px;display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#fffaf0;color:#3a2a10;font-weight:900;font-size:15px;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.25)}
 .rf-head .st{color:#e8a10c;letter-spacing:-1px}
 .rf-tube{position:relative;width:52px;height:min(58%,300px);border-radius:14px;padding:6px;background:linear-gradient(90deg,#8a5a2e,#b8824c 30%,#9a6636 70%,#7a4c24);box-shadow:0 4px 0 #5a3616,0 8px 18px rgba(0,0,0,.35)}
 .rf-water{position:relative;width:100%;height:100%;border-radius:9px;overflow:hidden;background:linear-gradient(#7fd4ee,#2f8fc0 55%,#1a5f92);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),inset 0 6px 12px rgba(0,0,0,.25)}

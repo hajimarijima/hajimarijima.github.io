@@ -144,7 +144,7 @@ export function runnerGame(A) {
       S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = Math.max(12, 19 - S.speed * 0.35) + Math.random() * 4; }
       // 道を移る：横へ寄せる速さはなめらかに。向きは進む向き（前へ S.speed・横へ vx）
       const want = S.lane * LANE, dx = want - S.x; S.vx = Math.sign(dx) * Math.min(Math.abs(dx) / dt, 8.5); S.x += S.vx * dt;
-      S.yaw = Math.atan2(S.vx, -Math.max(4, S.speed));
+      S.yaw = Math.PI - Math.max(-0.22, Math.min(0.22, Math.atan2(S.vx, Math.max(4, S.speed)) * 0.5)); // 道を移る時も前を向いたまま、移る方へ少しだけ（横向きにしない）。脚と腕は走ったまま
     } else { S.vx = 0; S.yaw += (Math.PI - S.yaw) * Math.min(1, dt * 8); }
     ch.position.x = S.x; ch.rotation.y = S.yaw;
     // 走る形：歩く形を速く大きくして、少し前かがみ（ぶつかった直後はのけぞる）
@@ -186,7 +186,7 @@ export function runnerGame(A) {
     swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx > 0 ? 1 : -1); },
     ctl(el) {
       if (S.st === 'run') {
-        el.innerHTML = '<button type="button" class="pad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="big sub" data-a="end">おわる</button><button type="button" class="pad" data-d="1" aria-label="右へ">▶</button>';
+        el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="big sub" data-a="end">おわる</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
         el.querySelectorAll('.pad').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(Number(b.dataset.d)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }));
         el.querySelector('[data-a="end"]').onclick = end;
       } else { el.innerHTML = `<button type="button" class="big" data-a="ins"><img src="${A.coinUrl}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; }

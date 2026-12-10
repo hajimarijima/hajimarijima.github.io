@@ -2166,7 +2166,8 @@ export const TOOL_DEF = {
     { id: 'shovel', name: 'スコップ', icon: 'wood_shovel', mat: 'log' },
   ],
   // cost[n] は Lv(n-1) → Lv n に上げる分：島コイン・道具ごとの素材（mat）の数・ほかの素材
-  cost: [null, null, { coin: 100, mat: 10 }, { coin: 250, mat: 20, more: [['iron', 3]] }, { coin: 500, mat: 30, more: [['gold', 3]] }, { coin: 1000, mat: 40, more: [['diamond', 2]] }],
+  // 12/11 本人「要求を上げてよい。Lv5 は長く遊んだ人のご褒美」：はじめの案の 2.5 倍くらい・Lv5 は 4 倍
+  cost: [null, null, { coin: 250, mat: 25 }, { coin: 600, mat: 50, more: [['iron', 8]] }, { coin: 1500, mat: 80, more: [['gold', 8]] }, { coin: 4000, mat: 150, more: [['diamond', 6]] }],
 };
 export const toolCfg = (config) => { const c = (config && config.tools) || {}; return { ...TOOL_DEF, ...c, list: c.list || TOOL_DEF.list, cost: c.cost || TOOL_DEF.cost }; };
 export const toolLv = (L, id) => { const n = L && L.tools && L.tools[id]; return Number.isInteger(n) && n >= 1 ? n : 1; };

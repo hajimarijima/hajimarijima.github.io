@@ -1515,6 +1515,8 @@ const CSS = `
 @media (max-width:420px){.arc-ctl{gap:4px;padding:8px 4px}.arc-ctl .pad{width:40px}.arc-ctl .big{padding:0 12px;margin-left:2px}.arc-ctl .big.sub{padding:0 8px;font-size:13px;gap:3px}}
 @media (max-width:420px){.arc-tabs{gap:4px;padding:0 8px 8px}.arc-tabs button{font-size:12px}}
 .arc-ctl .big img{width:22px;height:22px;image-rendering:pixelated}
+.arc-ctl .pad.rpad{width:72px;height:60px;font-size:26px;border-radius:16px} /* 島ダッシュの左右：親指で押しやすい大きさ */
+.arc-ctl .pad.rpad:first-child{margin-right:auto}.arc-ctl .pad.rpad:last-child{margin-left:auto}
 /* 12/10 本人「スマホを横向きにした時に操作ボタンを横向きに合わせる」：横向きのスマホは遊ぶ欄を画面の高さいっぱいにし、
    クレーンは矢印を左下に十字で（左手の親指）、「さげる」「1 枚で遊ぶ」を右下に（右手の親指）。見る向きのボタンは右上へ */
 @media (orientation:landscape) and (max-height:500px){
@@ -1637,6 +1639,7 @@ export function openArcade(first = 'crane', opts = {}) {
     const G = GAMES.find((g) => g[0] === k) || GAMES[0]; gkey = G[0]; game = (gkey === 'medal' && kept.medal) || G[2](api);
     el.querySelectorAll('.arc-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === gkey));
     view.classList.toggle('g-medal', gkey === 'medal'); // メダルは看板と抽選画面が上にあるので、ひとことは下に出す
+    renderer.domElement.style.touchAction = gkey === 'runner' ? 'pan-y' : ''; // 島ダッシュ：よこのスワイプで道を移る
     view.classList.toggle('g-crane', gkey === 'crane'); // スマホ横向きの時、クレーンの矢印は左手・「さげる」は右手に分ける
     camUi(); closePop(); resize(); game.ctl(ctlEl); api.say(''); game.start();
   }
@@ -1670,7 +1673,11 @@ export function openArcade(first = 'crane', opts = {}) {
   });
   // スワイプ（島ダッシュ：左右で道を移る）
   let swp = null;
-  renderer.domElement.addEventListener('pointerup', (e) => { if (swp && game && game.swipe) game.swipe(e.clientX - swp.x, e.clientY - swp.y); swp = null; });
+  // 指が動いている間に決める（ページのたての動きで pointerup が来ないことがあるので）。島ダッシュの間はよこの指の動きをページに渡さない（touch-action: pan-y）
+  const swipeAt = (e, end) => { if (!swp || !game || !game.swipe) return; const dx = e.clientX - swp.x, dy = e.clientY - swp.y; if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.2) { game.swipe(dx, dy); swp = null; } else if (end) swp = null; };
+  renderer.domElement.addEventListener('pointermove', (e) => swipeAt(e, false));
+  renderer.domElement.addEventListener('pointerup', (e) => swipeAt(e, true));
+  renderer.domElement.addEventListener('pointercancel', () => { swp = null; });
   const onKey = (e) => { if (game && game.key(e, e.type === 'keydown')) e.preventDefault(); };
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   const ro = new ResizeObserver(resize); ro.observe(view);

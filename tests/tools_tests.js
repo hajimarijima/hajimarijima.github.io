@@ -12,13 +12,13 @@ module.exports = function toolsTests({ at, ROOT }) {
 
   at('道具：島コインと素材でレベルを上げる（足りない・二重押し・いちばん上はできない）', async () => {
     const WS = await imp('js/workshop.js');
-    const L = { slots: 6, coin: 380, inv: [{ item: 'log', n: 35 }, { item: 'iron', n: 3 }] };
-    assert.deepStrictEqual(WS.toolCost(config, 'rod', 1), { coin: 100, items: [['log', 10]] });
+    const L = { slots: 6, coin: 900, inv: [{ item: 'log', n: 80 }, { item: 'iron', n: 8 }] };
+    assert.deepStrictEqual(WS.toolCost(config, 'rod', 1), { coin: 250, items: [['log', 25]] });
     let r = WS.applyOp(config, L, { t: 'tlv', tool: 'rod', lv: 2 });
-    assert.ok(r.ok, r.why); assert.strictEqual(L.tools.rod, 2); assert.strictEqual(L.coin, 280); assert.strictEqual(WS.countOf(L.inv, 'log'), 25);
+    assert.ok(r.ok, r.why); assert.strictEqual(L.tools.rod, 2); assert.strictEqual(L.coin, 650); assert.strictEqual(WS.countOf(L.inv, 'log'), 55);
     assert.strictEqual(WS.applyOp(config, L, { t: 'tlv', tool: 'rod', lv: 2 }).ok, false, '二重押し');
     r = WS.applyOp(config, L, { t: 'tlv', tool: 'rod', lv: 3 });
-    assert.ok(r.ok, r.why); assert.strictEqual(L.tools.rod, 3); assert.strictEqual(L.coin, 30); assert.strictEqual(WS.countOf(L.inv, 'iron'), 0);
+    assert.ok(r.ok, r.why); assert.strictEqual(L.tools.rod, 3); assert.strictEqual(L.coin, 50); assert.strictEqual(WS.countOf(L.inv, 'iron'), 0);
     r = WS.applyOp(config, L, { t: 'tlv', tool: 'axe' });
     assert.ok(!r.ok && /島コイン/.test(r.why), 'コインが足りない：' + r.why);
     assert.strictEqual(WS.applyOp(config, { coin: 9999, inv: [] }, { t: 'tlv', tool: 'axe' }).ok, false, '素材が足りない');
@@ -65,10 +65,10 @@ module.exports = function toolsTests({ at, ROOT }) {
       const tok = await W.issueMe(env, 'bob', Date.parse('2026-12-01T03:00:00Z'));
       const now = Date.parse('2026-12-01T04:00:00Z');
       const call = (p, body) => W.playApi(new Request('https://w.example' + p, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), env, now);
-      // 道具：つるはしを Lv2 に（島コイン 100・石 10）
+      // 道具：つるはしを Lv2 に（島コイン 250・石 25）
       let r = await call('/shop/do', { t: 'tlv', tool: 'pick', lv: 2 });
       let j = await r.json();
-      assert.strictEqual(r.status, 200, JSON.stringify(j)); assert.strictEqual(j.tools.pick, 2); assert.strictEqual(j.coin, 500);
+      assert.strictEqual(r.status, 200, JSON.stringify(j)); assert.strictEqual(j.tools.pick, 2); assert.strictEqual(j.coin, 350);
       r = await call('/shop/do', { t: 'tlv', tool: 'axe', lv: 2 }); assert.strictEqual(r.status, 400, '木材が足りない');
       // おてつだい：石を掘ると、つるはし Lv2 で石のおまけ 1
       r = await call('/play/chore', { kind: 'rock' }); j = await r.json();
