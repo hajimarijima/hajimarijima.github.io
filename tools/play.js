@@ -27,7 +27,8 @@ function clean(j) {
   for (const [k, s] of Object.entries((j && j.settings) || {})) {
     if (!KEY.test(k) || !s) continue;
     const o = {};
-    if (['self', 'storage'].includes(s.oreMode)) { o.oreMode = s.oreMode; const t = ISO(s.oreAt) || ISO(s.at); if (t) o.oreAt = t; }
+    if (['self', 'storage'].includes(s.oreMode)) { o.oreMode = 'self'; // 倉庫（storage）はなくしたので、自分で持つ（self）にそろえる
+      const t = ISO(s.oreAt) || ISO(s.at); if (t) o.oreAt = t; }
     if (typeof s.birthday === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s.birthday)) { o.birthday = s.birthday; const t = ISO(s.birthdayAt) || ISO(s.at); if (t) o.birthdayAt = t; }
     if (typeof s.food === 'string' && require('../js/profile-fields.js').inChoices('food', s.food)) { o.food = s.food; const t = ISO(s.foodAt) || ISO(s.at); if (t) o.foodAt = t; } // 好きな食べ物
     if (typeof s.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(s.mbti)) { o.mbti = s.mbti; const t = ISO(s.mbtiAt) || ISO(s.at); if (t) o.mbtiAt = t; } // MBTI

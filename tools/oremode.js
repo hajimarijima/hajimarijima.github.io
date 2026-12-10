@@ -1,7 +1,9 @@
 'use strict';
-// 鉱石を掘った時の持ち方（v.oreMode）：'keep'（自分で持つ。ふつう）／'chest'（島の倉庫＝チェストに入れる）。
+// 鉱石を掘った時の持ち方（v.oreMode）。島の倉庫に入れる選び方（'chest'）はなくした（2026-12-11）。
+//   掘った鉱石はいつも自分の持ち物（鉱石袋）に入る。前に倉庫を選んだ人（v.oreMode が 'chest' のまま・web の 'storage'）も自分で持つ扱い。
+//   村人のデータの oreMode は書きかえずに残す（modeOf がいつも 'keep' を返す）。「鉱石 倉庫」のコメントは読まない。
 //   変え方は 2 つ。新しい方が勝つ（v.oreAt に、使った設定の時刻を残す。同じコメント・古い設定は 2 回使わない）。
-//   1) コメント「鉱石 自分」「鉱石 倉庫」「鉱石：チェスト」「鉱石は自分で持つ」（仕事の変更 tools/jobs.js と同じ読み方。「住みたい」のコメントは読まない）
+//   1) コメント「鉱石 自分」「鉱石は自分で持つ」（「鉱石 倉庫」「鉱石：チェスト」は今は読まない。仕事の変更 tools/jobs.js と同じ読み方。「住みたい」のコメントは読まない）
 //   2) web の設定（me.html → Worker /me/settings → tools/play.js pull → data/inbox/play.json の settings）。web は 'self' / 'storage' で持つ
 //   web の設定の誕生日（birthday 'MM-DD'）もここで入れる（v.profileAt より新しい時だけ。コメントで書いた誕生日と同じ扱い）
 const P = require('./people');
@@ -9,11 +11,11 @@ const P = require('./people');
 const WORDS = ['鉱石', 'こうせき', '鉱物'];
 const KEEP_W = ['自分で持つ', '自分', 'じぶん', '持つ', 'もつ', '手持ち', '持ち物'];
 const CHEST_W = ['倉庫', 'そうこ', 'チェスト', 'ちぇすと', 'みんな', '島'];
-const WEB = { self: 'keep', storage: 'chest' };
-const MODE_JA = { keep: '自分で持つ', chest: '島の倉庫に入れる' };
-const modeOf = (v) => (v && v.oreMode === 'chest' ? 'chest' : 'keep');
+const WEB = { self: 'keep', storage: 'keep' }; // 倉庫（storage）を選んでいた人も自分で持つ
+const MODE_JA = { keep: '自分で持つ', chest: '自分で持つ' };
+const modeOf = () => 'keep'; // いつも自分で持つ
 
-// 1 つのコメントから 'keep' / 'chest' を読む。なければ null
+// 1 つのコメントから 'keep' を読む。なければ（倉庫のコメントも）null
 function parseOreMode(text) {
   const t = P.norm(text);
   if (!t) return null;
@@ -23,7 +25,7 @@ function parseOreMode(text) {
     const after = t.slice(i + w.length).replace(/^\s*(?:は|を|の|:|=|→|->|ー|、)?\s*/, '').slice(0, 8);
     const hit = (list) => list.some((x) => after.startsWith(x));
     if (hit(KEEP_W)) return 'keep';
-    if (hit(CHEST_W)) return 'chest';
+    if (hit(CHEST_W)) return null; // 倉庫はなくしたので読まない
   }
   return null;
 }

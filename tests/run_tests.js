@@ -4918,25 +4918,27 @@ t('島の行事：暦の窓（年をまたぐ時も）・冬祭りの日数・�
   // 贈り物：好きな食べ物があればそれ
   assert.strictEqual(EVM.giftFor({ key: 'x', profile: { food: 'りんご' } }, { apple: {} }, P.hashStr || require('../tools/rand').hashStr), 'apple');
 });
-t('鉱石の持ち方：コメント「鉱石 自分」「鉱石 倉庫」・新しい方が勝つ・web の設定（self / storage）と誕生日', () => {
+t('鉱石の持ち方：倉庫はなくした（いつも自分で持つ）・「鉱石 倉庫」は読まない・web の storage も自分で持つ・誕生日', () => {
   const OMx = require('../tools/oremode');
-  for (const [s, m] of [['鉱石 自分', 'keep'], ['鉱石：倉庫', 'chest'], ['鉱石は自分で持つ', 'keep'], ['鉱石 チェスト', 'chest'], ['こうせき じぶん', 'keep'], ['こんにちは', null], ['倉庫 鉱石', null]]) assert.strictEqual(OMx.parseOreMode(s), m, s);
-  const S = { config: { joinWord: '住みたい' }, villagers: [{ key: 'k1', igId: P.igHash('9001'), name: 'ore_a', display: 'ore_a' }], history: [] };
+  for (const [s, m] of [['鉱石 自分', 'keep'], ['鉱石：倉庫', null], ['鉱石は自分で持つ', 'keep'], ['鉱石 チェスト', null], ['こうせき じぶん', 'keep'], ['こんにちは', null], ['倉庫 鉱石', null]]) assert.strictEqual(OMx.parseOreMode(s), m, s);
+  const S = { config: { joinWord: '住みたい' }, villagers: [{ key: 'k1', igId: P.igHash('9001'), name: 'ore_a', display: 'ore_a' }, { key: 'k2', name: 'ore_b', display: 'ore_b', oreMode: 'chest' }], history: [] };
   const c = (text, ts, id) => ({ id, text, timestamp: ts, from: { id: '9001', username: 'ore_a' } });
-  OMx.applyOreComments(S, [c('鉱石 倉庫', '2026-11-02T01:00:00Z', 'c1')], { day: 2, date: '2026-11-02' });
-  assert.strictEqual(S.villagers[0].oreMode, 'chest');
-  assert.strictEqual(OMx.applyOreComments(S, [c('鉱石 倉庫', '2026-11-02T01:00:00Z', 'c1')]).length, 0, '同じコメントは 2 回使わない');
-  // web の設定が新しければ web、古ければコメントのまま
-  OMx.applyPlaySettings(S, { k1: { oreMode: 'self', oreAt: '2026-11-01T00:00:00Z' } });
-  assert.strictEqual(S.villagers[0].oreMode, 'chest', '古い web の設定は使わない');
-  OMx.applyPlaySettings(S, { k1: { oreMode: 'self', oreAt: '2026-11-03T00:00:00Z', birthday: '03-14', birthdayAt: '2026-11-03T00:00:00Z' } }, { day: 3 });
-  assert.deepStrictEqual([S.villagers[0].oreMode, S.villagers[0].birthday], ['keep', '03-14']);
-  assert.ok(S.history.some((h) => h.kind === 'ore' && /自分で持つ/.test(h.text)));
+  assert.strictEqual(OMx.applyOreComments(S, [c('鉱石 倉庫', '2026-11-02T01:00:00Z', 'c1')], { day: 2, date: '2026-11-02' }).length, 0, '倉庫のコメントは読まない');
+  assert.ok(!S.villagers[0].oreMode);
+  // 前に倉庫を選んでいた人（データは chest のまま）も自分で持つ。データは書きかえない
+  assert.strictEqual(OMx.modeOf(S.villagers[1]), 'keep');
   assert.strictEqual(OMx.modeOf({}), 'keep', 'ふつうは自分で持つ');
-  // play.js pull の形：誕生日と時刻も残す・変な誕生日は捨てる
+  OMx.applyPlaySettings(S, { k1: { oreMode: 'storage', oreAt: '2026-11-03T00:00:00Z', birthday: '03-14', birthdayAt: '2026-11-03T00:00:00Z' } }, { day: 3 });
+  assert.deepStrictEqual([S.villagers[0].oreMode, S.villagers[0].birthday], ['keep', '03-14'], 'web の storage も自分で持つ');
+  OMx.applyPlaySettings(S, { k2: { oreMode: 'self', oreAt: '2026-11-04T00:00:00Z' } }, { day: 4 });
+  assert.strictEqual(S.villagers[1].oreMode, 'chest', '自分で持つ扱いは同じなので書きかえない');
+  assert.ok(!S.history.some((h) => h.kind === 'ore'), '年表に倉庫・持ち方の行を出さない');
+  // play.js pull の形：誕生日と時刻も残す・変な誕生日は捨てる・storage は self にそろえる
   const PLx = require('../tools/play');
-  const cl = PLx.clean({ settings: { a: { oreMode: 'self', at: '2026-11-03T00:00:00Z', birthday: '13-01' }, b: { birthday: '03-14', birthdayAt: '2026-11-03T00:00:00Z' } } });
+  const cl = PLx.clean({ settings: { a: { oreMode: 'storage', at: '2026-11-03T00:00:00Z', birthday: '13-01' }, b: { birthday: '03-14', birthdayAt: '2026-11-03T00:00:00Z' } } });
   assert.deepStrictEqual(cl.settings, { a: { oreMode: 'self', oreAt: '2026-11-03T00:00:00.000Z' }, b: { birthday: '03-14', birthdayAt: '2026-11-03T00:00:00.000Z' } });
+  // 自分の村人の画面に鉱石の選ぶ欄を出さない
+  assert.ok(!/name="ore"|倉庫に入れて/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
 });
 t('遊ぶの画面の性別：play.js が写し、oremode が新しい時だけ v.gender とスキンの体の種類を合わせる（同じ日の MBTI で捨てない）', () => {
   const PLx = require('../tools/play'), OMx = require('../tools/oremode');
@@ -4986,7 +4988,7 @@ t('sim.js：誕生日パーティ（同じ日の人はまとめて 1 回・経�
   assert.ok(vs.length >= 2 && vs.every((v) => /^\d{2}-\d{2}$/.test(v.birthday)), 'みんな誕生日がある');
   const auto = vs.find((v) => v.source !== 'comment');
   if (auto) assert.strictEqual(auto.birthday, P.autoBirthday(auto.key), 'key から決まる');
-  // 2 日目（11/21）が誕生日の人を 2 人。web の設定で 1 人目は倉庫、ほかは自分で持つ
+  // 2 日目（11/21）が誕生日の人を 2 人。web の設定で 1 人目は倉庫（なくしたので自分で持つ扱い）、ほかは自分で持つ
   vs[0].birthday = '11-21'; vs[1].birthday = '11-21';
   fs.writeFileSync(path.join(dir, 'villagers.json'), JSON.stringify(vs));
   fs.mkdirSync(path.join(dir, 'inbox'), { recursive: true });
@@ -5007,8 +5009,9 @@ t('sim.js：誕生日パーティ（同じ日の人はまとめて 1 回・経�
     assert.ok(life[v.key].xp > (life0[v.key] || { xp: 0 }).xp + 15, '経験値');
     assert.ok((life[v.key].gifts || []).some((g) => g.day === st.day), '贈り物');
   }
-  assert.strictEqual(vs[0].oreMode, 'chest'); assert.ok(!vs[1].oreMode || vs[1].oreMode === 'keep');
-  // 冬祭り（11/26〜）まで進める：行事が年表と今日の行事に出る。倉庫の人は鉱石を持たない
+  assert.strictEqual(vs[0].oreMode, 'keep'); assert.ok(!vs[1].oreMode || vs[1].oreMode === 'keep');
+  // 冬祭り（11/26〜）まで進める：行事が年表と今日の行事に出る。前に倉庫を選んだ人（データが chest のまま）も鉱石を自分で持つ
+  { const vsC = JSON.parse(fs.readFileSync(path.join(dir, 'villagers.json'), 'utf8')); vsC[0].oreMode = 'chest'; fs.writeFileSync(path.join(dir, 'villagers.json'), JSON.stringify(vsC)); }
   node('tools/sim.js', '--days', '6', '--now', '2026-11-27T12:00:00+09:00');
   const st2 = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   const hist2 = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8'));

@@ -260,7 +260,7 @@ function stepDay(S) {
     const owners = W.ownerNames(inbox, config);
     // 日記は下の ensureLife（「仕事が◯◯になったので…」）が書く
     require('./jobs').applyJobChanges(S, [...inbox.joinComments, ...(inbox.voteComments || [])], { day, date, enemies: !!(config.enemies && config.enemies.enabled), owners, diary: false });
-    // 鉱石の持ち方のコメント「鉱石 自分」「鉱石 倉庫」（tools/oremode.js）
+    // 鉱石の持ち方のコメント「鉱石 自分」（tools/oremode.js。倉庫はなくしたので、いつも自分で持つ）
     OM.applyOreComments(S, [...inbox.joinComments, ...(inbox.voteComments || [])], { day, date, owners });
   }
   // web の設定（me.html の鉱石・誕生日 → Worker → tools/play.js pull → data/inbox/play.json）。コメントと新しい方が勝つ
@@ -664,7 +664,7 @@ function stepDay(S) {
   const unloadAll = (c) => {
     const out = I.unload(c.L.inv);
     if (c.pending) { for (const [it, n] of Object.entries(c.pending)) out[it] = (out[it] || 0) + n; c.pending = null; }
-    // 鉱石を「自分で持つ」人（v.oreMode が chest でない人）：掘った鉱石はチェストに入れず、自分の鉱石袋（L.ores）へ。鍛冶屋で自分の装備に使う
+    // 鉱石はいつも自分で持つ（倉庫はなくした。前に chest を選んだ人も）：掘った鉱石はチェストに入れず、自分の鉱石袋（L.ores）へ。鍛冶屋で自分の装備に使う
     if (OM.modeOf(c.v) === 'keep') for (const it of Object.keys(out)) if (ORE_ITEMS.has(it)) { c.L.ores = c.L.ores || {}; c.L.ores[it] = (c.L.ores[it] || 0) + out[it]; delete out[it]; }
     if (Object.keys(out).length) { const val = deposit(out); for (const r of RES) c.L.contrib[r] += val[r]; }
   };

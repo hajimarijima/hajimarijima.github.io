@@ -732,7 +732,7 @@ export async function loginId(request, env, nowMs = Date.now()) {
 // もう一度 DM すると新しい印を作り、前の印は消す（別の端末でつなぎ直す時）。公開リポジトリ・GitHub には印を渡さない。
 // サイトは印を Authorization: Bearer <印> で送る：
 //   GET  /me                 … { villager, date, day: { fish, chores, treasure }, settings: { oreMode }, choreTotal, treasure: { villager } | null, limits }
-//   POST /me/settings        … { oreMode: 'self' | 'storage', birthday: 'MM-DD' }（鉱石：自分で持つ／倉庫に入れる・誕生日。片方だけでもよい）
+//   POST /me/settings        … { oreMode: 'self' | 'storage', birthday: 'MM-DD' }（誕生日など。鉱石の倉庫はなくした：前の画面が送る oreMode は受けるが、毎日の更新でどちらも自分で持つ扱い）
 //   POST /play/fish          … { item, cm } 釣れた・{ miss: true } 逃げた。1 日 fishPerDay 回まで（Worker が数える）。魚と大きさは config.fishing の範囲か確かめる
 //   POST /play/chore         … { kind: 'tree' | 'rock' | 'bush' | 'field' } 1 日 chorePerDay 回まで。みんなの合計（chore:<日付>）に 1 足す
 //   POST /play/treasure      … その日の宝箱。まだだれも見つけていなければ、いちばん乗りとして記録（trs:<日付>）
@@ -1064,6 +1064,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
+    //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
     // 好きな食べ物（food：文字だけ 10 文字まで）と MBTI（mbti：16 タイプ）も。変わっていない項目は送らなくてよい
     // 性別（gender：m 男の子・f 女の子・s ひみつ。遊ぶの画面から）も。どれを送っても KV に書くのは 1 回だけ
     const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body, hasGender = 'gender' in body;

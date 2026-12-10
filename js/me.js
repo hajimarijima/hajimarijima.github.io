@@ -1,4 +1,4 @@
-// 自分の村人（me.html）：DM で届いた専用のリンクでつながった人の、村人の姿・名前・レベル・称号・持ち物と、設定（鉱石の持ち方）。
+// 自分の村人（me.html）：DM で届いた専用のリンクでつながった人の、村人の姿・名前・レベル・称号・持ち物と、設定（誕生日・好きな食べ物・MBTI）。
 // つながっていない人には「DM で『住みたい』と送ると、あなた専用のリンクが届きます」の案内。?demo-me=1 で見本。
 import * as THREE from 'three';
 import { nav, esc, load, titleBadges, bestFishText, JOB, showError } from './common.js';
@@ -10,7 +10,6 @@ import { kitLook } from './workshop.js';
 import { skinSrc, skinSlim } from './common.js';
 import { whoami, atName, api, forget, withDemo, loginFormHtml, bindLoginForm } from './mine.js';
 import { renderReferral } from './referral.js';
-import { ORE_MODES, validOreMode } from './play/rules.js';
 import { listOf, pick } from './choices.js'; // 好きな食べ物は選ぶだけ（js/choices.json）
 
 nav('me.html');
@@ -49,9 +48,8 @@ async function run() {
     `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
     '</div></section>' +
     `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
-    `<section class="card mecard"><form id="setf"><fieldset class="me-set"><legend>鉱石（石炭・鉄・金など）を掘った時</legend>` +
-    Object.entries(ORE_MODES).map(([k, t]) => `<label class="me-opt"><input type="radio" name="ore" value="${k}"><span><b>${esc(t)}</b><small>${k === 'self' ? '自分の持ち物に入れて、自分で使う' : '島の倉庫に入れて、みんなで使う'}</small></span></label>`).join('') +
-    `</fieldset><fieldset class="me-set me-bday"><legend>誕生日</legend>` +
+    // 鉱石の持ち方（自分で持つ／倉庫）の選ぶ欄はなくした。掘った鉱石はいつも自分の持ち物に入る（tools/oremode.js）
+    `<section class="card mecard"><form id="setf"><fieldset class="me-set me-bday"><legend>誕生日</legend>` +
     `<div class="me-bdrow"><label><select id="bdm" aria-label="誕生日の月">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select><span>月</span></label>` +
     `<label><select id="bdd" aria-label="誕生日の日"></select><span>日</span></label></div>` +
     '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。コメント「誕生日 3/14」でも変えられます。</small>' +
@@ -66,9 +64,6 @@ async function run() {
     `<section class="card mecard me-out"><p class="muted">この端末で自分の村人として遊ぶのをやめる時は「この端末から出る」。もう一度遊ぶには、DM のリンクを開き直します。</p><button type="button" class="btn sub" id="out">${icon('log-out', { size: 18 })}<span>この端末から出る</span></button><span class="muted" id="outmsg"></span></section>`;
 
   // 設定
-  const cur = (W.me && W.me.settings && W.me.settings.oreMode) || (demo ? demoOre : null) || 'self';
-  const radios = [...main.querySelectorAll('input[name="ore"]')];
-  radios.forEach((r) => { r.checked = r.value === cur; });
   // 誕生日（月・日のえらぶ欄。今の誕生日：web で保存した日 → 島の村人の誕生日）
   const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   const bdm = main.querySelector('#bdm'), bdd = main.querySelector('#bdd');
@@ -91,16 +86,15 @@ async function run() {
   const pmbti = { get value() { const t = mbVal(); return t.length === 4 ? t : ''; } };
   main.querySelector('#setf').onsubmit = async (e) => {
     e.preventDefault();
-    const val = (radios.find((r) => r.checked) || {}).value, m = main.querySelector('#setmsg');
-    if (!validOreMode(val)) { m.textContent = 'どちらかを選んでね'; return; }
-    const bd = bdVal(), bdJa = `${+bdm.value}月${+bdd.value}日`;
+    const m = main.querySelector('#setmsg');
+    const bd = bdVal();
     const food = pick('food', pfood.value), mbti = pmbti.value; // 一覧の中から選んだ物だけ
-    const body = { oreMode: val, birthday: bd };
+    const body = { birthday: bd };
     if (food && food !== food0) body.food = food;
     if (mbti && mbti !== mbti0) body.mbti = mbti;
     m.textContent = '保存しています…';
     try {
-      if (demo) { demoOre = val; demoBd = bd; if (body.food) demoFood = food; if (body.mbti) demoMbti = mbti; m.textContent = '見本なので保存していません。'; return; }
+      if (demo) { demoBd = bd; if (body.food) demoFood = food; if (body.mbti) demoMbti = mbti; m.textContent = '見本なので保存していません。'; return; }
       await api(config, '/me/settings', body);
       if (body.food) food0 = food; if (body.mbti) mbti0 = mbti;
       m.textContent = '保存しました。次の日の島から使われます。';
@@ -116,7 +110,7 @@ async function run() {
   load('villagers').then((vs) => renderReferral(document.getElementById('meref'), v, vs, config)).catch((e) => console.warn('招待', e));
   if (W.me && W.me.staff) import('./playtime.js').then((m) => m.renderPlaytime(main, W)).catch((e) => console.warn('プレイ時間', e)); // 管理者だけ
 }
-let demoOre = null, demoBd = null, demoFood = null, demoMbti = null;
+let demoBd = null, demoFood = null, demoMbti = null;
 const MBTI16 = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
 
 // 村人の 3D の姿（ゆっくり回る。ドラッグで回せる）
