@@ -70,8 +70,11 @@ function bulbs(par, n, x0, x1, y, z, cols) { for (let i = 0; i < n; i++) { const
 function room(scene, w = 14, back = -3.2) {
   // 明るい木の床（板の色を少しずつ変える）・クリーム色の壁・下はパステルピンクの腰板と白い見切り
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), mat(0xd9a86c, { r: 0.7 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
-  const PL = [0xe2b27a, 0xcf9a5e, 0xdcaa70];
-  for (let i = 0; i < Math.ceil(w / 0.5); i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 12), mat(PL[i % 3], { r: 0.7 })); t.rotation.x = -Math.PI / 2; t.position.set(-w / 2 + 0.25 + i * 0.5, 0.002, 0); t.receiveShadow = true; scene.add(t); }
+  // 板は 1 枚の絵にまとめる（12/11 軽くする：前は板ごとに 28 枚。色・幅・すき間は前と同じ）
+  { const n = Math.ceil(w / 0.5), cv = document.createElement('canvas'); cv.width = n * 16; cv.height = 4; const g = cv.getContext('2d'); g.fillStyle = '#d9a86c'; g.fillRect(0, 0, cv.width, 4);
+    const PL = ['#e2b27a', '#cf9a5e', '#dcaa70']; for (let i = 0; i < n; i++) { g.fillStyle = PL[i % 3]; g.fillRect(i * 16, 0, 16 * 0.98, 4); }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(n * 0.5, 12), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); t.rotation.x = -Math.PI / 2; t.position.set(-w / 2 + n * 0.25, 0.002, 0); t.receiveShadow = true; scene.add(t); }
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 8), mat(0xfff1d6, { r: 0.9 })); wall.position.set(0, 4, back); wall.receiveShadow = true; scene.add(wall);
   const wain = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.0), mat(0xffc6dc, { r: 0.8 })); wain.position.set(0, 0.5, back + 0.004); wain.receiveShadow = true; scene.add(wain);
   rb(scene, -w / 2, w / 2, 0.98, 1.06, back, back + 0.04, mat(0xffffff, { r: 0.5 }), 0.01);
@@ -765,7 +768,7 @@ function medalGame(A) {
   else { rb(G, -BAY.x, BAY.x, FY + PH + 0.004, BAY.y0 - 0.012, -0.95, WB, BODY2, 0.01); for (const s of [-1, 1]) rb(G, s > 0 ? BAY.x : -W, s > 0 ? W : -BAY.x, FY + PH + 0.004, 1.93, -0.95, WB, BODY2, 0.01); }
   // メダル（ふちが立った金色の円盤。InstancedMesh）
   const prof = [[0, -MED.h / 2], [MED.r * 0.98, -MED.h / 2], [MED.r, -MED.h * 0.3], [MED.r, MED.h * 0.3], [MED.r * 0.98, MED.h / 2], [MED.r * 0.82, MED.h / 2], [MED.r * 0.78, MED.h * 0.3], [0, MED.h * 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
-  const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
+  const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 20), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
   inst.castShadow = true; inst.receiveShadow = true; inst.frustumCulled = false; G.add(inst);
   const ms = [], R2 = MED.r * 2;
   const P = { z: PZ0, x: 0, t: 0, v: 0, ph: 0, sw: 0 };
@@ -1294,7 +1297,7 @@ function medalGame(A) {
     } else if (L.st === 'show') { L.t += dt; L.dirty = true; if (L.t > (L.res === 'jp' ? 4.5 : 1.4)) { L.st = null; if (L.hold > 0) { L.hold--; lotStart(); } } }
     chaseLights();
     // 回っている間は毎フレーム描く
-    L.dT += dt; if (L.st === 'spin' || L.dT > 1 / 30) { L.dT = 0; L.dirty = false; lotDraw(); }
+    L.dT += dt; if (L.st === 'spin' || (L.dT > 1 / 30 && (L.dirty || L.st === 'show'))) { L.dT = 0; L.dirty = false; lotDraw(); } // 12/11 軽くする：止まっている時は描き直さない
     // まん中の穴のふた：タワーが出てくる時だけ開き、出きったら閉じる（穴はタワー専用）
     { const want = T.st === 'wait' || T.st === 'grow';
       const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
@@ -1378,8 +1381,14 @@ function medalGame(A) {
   lotDraw();
   let acc = 0, warm = true;
   // はじめに押し台を 1 往復ぶん動かしてならす（開くたびにただでメダルが出ないように）
-  for (let i = 0; i < 240; i++) physics(1 / 60);
-  warm = false;
+  // 12/11 軽くする：前にならした置き場所（arcade.pile1）があれば、それを並べて少しだけならす（スマホで開くのが 1 秒ほど速くなる）
+  const PILE_K = 'arcade.pile1', pileSig = [W, FE, WB, PH, MAX].join(',');
+  const pileIn = () => { const d = lsGet(PILE_K, null); if (!d || d.sig !== pileSig || !Array.isArray(d.m) || d.m.length < 60 || d.m.length > MAX || !d.m.every((a) => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite))) return false;
+    ms.length = 0; for (const [x, y, z, yaw, ax, az] of d.m) { const m = add(x, y, z); if (m) Object.assign(m, { yaw, ax, az }); }
+    P.ph = d.ph; P.sw = d.sw; P.z = PZ0 + (PZ1 - PZ0) * (0.5 - 0.5 * Math.cos(P.ph)); P.x = SWAY * Math.sin(P.sw); return true; };
+  const pileOut = () => { const r4 = (v) => Math.round(v * 1e4) / 1e4; lsSet(PILE_K, { sig: pileSig, ph: r4(P.ph % (Math.PI * 2)), sw: r4(P.sw % (Math.PI * 2)), m: ms.filter((m) => m.st === 'on' && !m.tw).map((m) => [r4(m.x), r4(m.y), r4(m.z), r4(m.yaw % 6.2832), r4(m.ax || 0), r4(m.az || 0)]) }); };
+  { const n = pileIn() ? 30 : 240; for (let i = 0; i < n; i++) physics(1 / 60); }
+  warm = false; pileOut();
   function update(dt) {
     S.cool = Math.max(0, S.cool - dt);
     // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
@@ -1545,7 +1554,7 @@ export function openArcade(first = 'crane', opts = {}) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.debug.checkShaderErrors = false;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // 影は frame() で 2 コマに 1 回 renderer.shadowMap.type = small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
   let game = null, gkey = null, pop = null;
@@ -1633,20 +1642,22 @@ export function openArcade(first = 'crane', opts = {}) {
   const ro = new ResizeObserver(resize); ro.observe(view);
   // 村の 3D は止めておく（重ならないし、軽くなる）
   const P = window.PLAY; const paused = !host && !!(P && P.renderer && P.frame); if (paused) P.renderer.setAnimationLoop(null); // タブの中の時は、遊ぶの方がタブで止める
-  let last = performance.now(), hudTxt = null;
+  let last = performance.now(), hudTxt = null, fno = 0, offView = false;
+  // 12/11 軽くする：遊ぶ欄が画面の外（下までスクロールした時など）にある間は描かない
+  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((es) => { const o = offView; offView = !es[es.length - 1].isIntersecting; if (o && !offView) last = performance.now(); }) : null; if (io) io.observe(view);
   function frame(dtFix) {
     const now = performance.now(), dt = dtFix || Math.min(0.05, (now - last) / 1000); last = now;
-    if (game) { game.update(dt); const h = game.hud(); if (h !== hudTxt) { hudEl.innerHTML = h; hudTxt = h; } renderer.render(game.scene, cam); }
+    if (game) { game.update(dt); const h = game.hud(); if (h !== hudTxt) { hudEl.innerHTML = h; hudTxt = h; } renderer.shadowMap.needsUpdate = dtFix != null || (fno++ & 1) === 0; renderer.render(game.scene, cam); }
   }
   const A = { manual: false };
   let hold = false;
-  renderer.setAnimationLoop(() => { if (!A.manual && !hold) frame(); });
+  renderer.setAnimationLoop(() => { if (!A.manual && !hold && !offView) frame(); });
   A.pause = (on) => { const resumed = hold && !on; hold = !!on; last = performance.now(); if (!on) resize(); if (resumed) refreshCoins(); }; // ほかのタブの間は止める
   function close() {
     if (paying) return;
     if (game && game.busy() && !confirmClose()) return;
     if (game && game.leave) game.leave();
-    renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
+    renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
     if (client) client.subs.splice(client.subs.indexOf(coinUi), 1);
     renderer.dispose(); el.remove(); if (paused) P.renderer.setAnimationLoop(P.frame);
     window.ARCADE = null; if (A.onClose) A.onClose();
