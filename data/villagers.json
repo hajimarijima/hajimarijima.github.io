@@ -1812,5 +1812,23 @@
   "display": "ko.sei.k",
   "via": "dm",
   "joinedAt": "21:52"
+ },
+ {
+  "key": "6e2a3e3e84",
+  "igId": "64ccee644b842a2f",
+  "name": "kanna70020001",
+  "userHash": "0f9c978de38e4151",
+  "skin": 142,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "profile": {
+   "food": "か"
+  },
+  "birthday": "10-01",
+  "hidden": false,
+  "display": "kanna70020001",
+  "profileAt": "2026-12-10T13:04:22.000Z",
+  "joinedAt": "22:04"
  }
 ]
