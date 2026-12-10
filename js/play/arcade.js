@@ -728,7 +728,7 @@ function medalGame(A) {
   rbox(slot, 0.13, 0.02, 0.03, 0, 1.79, -0.8, DK, 0.005);
   rb(G, -W, W, 1.93, 1.97, -0.95, -0.72, CHROME, 0.01);
   // ボールの箱（うしろの柱の上）と、場の上まで出る透明な管
-  const BALLR = 0.045, LIFT = { x: 0.76, z: -0.72, r: 0.058, y0: 1.42, y1: 1.86 }, LIFTC = { c: null };
+  const BALLR = 0.045, LIFT = { x: 0.755, z: -0.64, r: 0.078, y0: 1.4, y1: 1.86 }, LIFTC = { c: null };
   const PIPE = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2.62, -1.13), new THREE.Vector3(0.16, 2.63, -0.96), new THREE.Vector3(0.3, 2.61, -0.85), new THREE.Vector3(0.36, 2.56, -0.8)]); // ボールは台のいちばん奥から出る（まん中のタワーの穴のふたの上には落とさない）。管は看板（y 2.0〜2.4）より上で終わり、字に重ねない（12/8）
   {
     rb(G, -0.2, 0.2, 2.45, 2.76, -1.45, -1.12, mat(0xffe07a, { r: 0.4 }), 0.04);
@@ -739,7 +739,10 @@ function medalGame(A) {
       lp.push(new THREE.Vector3(LIFT.x, 1.95, LIFT.z - 0.02)); const tubeC = new THREE.CatmullRomCurve3(lp.slice()); // 見える管は、上のたなの下まで
       lp.push(new THREE.Vector3(LIFT.x - 0.05, 2.1, -0.9), new THREE.Vector3(0.21, 2.62, -1.25)); // 上はたなと看板のうしろを通って箱へ（見えない）
       LIFTC.c = new THREE.CatmullRomCurve3(lp);
-      const lt = new THREE.Mesh(new THREE.TubeGeometry(tubeC, 160, BALLR + 0.01, 14, false), mat(0xe8f8ff, { r: 0.05, op: 0.22 })); lt.material = lt.material.clone(); lt.material.side = THREE.DoubleSide; lt.material.depthWrite = false; G.add(lt);
+      // 12/11 粗：管が細くて分かりにくい → 太く、水色のふちの線（光る 2 本のレール）でらせんが見えるように。管そのものはうすいまま（中のボールが見える）
+      for (const dy of [-1, 1]) { const rp = lp.slice(0, 61).map((p) => { const q = p.clone(), dx = q.x - LIFT.x, dz = q.z - LIFT.z, l = Math.hypot(dx, dz) || 1; q.x += (dx / l) * 0.028; q.z += (dz / l) * 0.028; q.y += dy * 0.04; return q; });
+        G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp), 160, 0.007, 6, false), mat(0x5fe0ff, { r: 0.3, e: 0.9 }))); }
+      const lt = new THREE.Mesh(new THREE.TubeGeometry(tubeC, 160, BALLR + 0.016, 16, false), mat(0xd8f6ff, { r: 0.05, op: 0.28 })); lt.material = lt.material.clone(); lt.material.side = THREE.DoubleSide; lt.material.depthWrite = false; G.add(lt);
       cyl(G, 0.008, 0.008, LIFT.y1 - LIFT.y0 + 0.08, LIFT.x, (LIFT.y0 + LIFT.y1) / 2, LIFT.z, CHROME, 10); // まん中の銀の軸
       const base = cyl(G, LIFT.r + 0.06, LIFT.r + 0.03, 0.06, LIFT.x, LIFT.y0 - 0.06, LIFT.z, mat(0xffe07a, { r: 0.4 }), 24); base.castShadow = false;
       rb(G, LIFT.x + LIFT.r + 0.02, 0.9, LIFT.y0 - 0.08, LIFT.y0 - 0.04, LIFT.z - 0.03, LIFT.z + 0.03, CHROME, 0.008); } // 受け皿を壁にとめる金具
@@ -1419,7 +1422,7 @@ function medalGame(A) {
   function camGoal(k) { // [中心 x,y,z, 幅, 高さ, 向き x,y,z の y] → 9 個
     if (k === 1) { const Ht = Math.max(10, T.H || 0) * MED.h; return [T.cx || 0, FY + PH + Ht * 0.5, T.cz || PZ1 + TW.lz, Ht * 2.1, Ht * 2.6, 0, 0.38, 1, 0]; }
     if (k === 2) return [0, 1.68, -0.6, 1.7, 1.55, 0, 0.42, 1, 0]; // 抽選の寄り：上の看板の字まで入る引き方（12/8 字の上が切れていた）
-    return [0, 1.6, -0.45, 1.95, 2.1, 0, 0.55, 1, 0];
+    return [0, 1.64, -0.45, 2.12, 2.1, 0, 0.55, 1, 0]; // 12/11 粗：スマホ縦で上の「のこり」の札が看板の飾りに重なった → 少し引いて上を空ける
   }
   const CC = camGoal(0);
   function camSet() { if (camR) fitCam(camR, camA, [CC[0], CC[1], CC[2]], CC[3], CC[4], [CC[5], CC[6], CC[7]]); }
