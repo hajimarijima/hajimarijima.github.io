@@ -140,7 +140,8 @@ export async function setupMine() {
     if (demo) fresh = true;
     q.delete('me'); // 印は URL に残さない（履歴・共有・スクリーンショットに出さない）
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    if (!demo) showWelcome(null, 'リンクでのログインはおしまいです。DM で届いた ID でログインしてね。', true);
+    // 町の画面は「島に住もう！」の札（js/joinnotice.js）の上に 1 行で出す（札と重ねない）。ほかのページは小さな札で出す
+    if (!demo) { if (document.querySelector('script[src*="joinnotice"]')) { try { sessionStorage.setItem('town.oldLinkMsg', '1'); } catch (e) { showWelcome(null, OLD_LINK_MSG, true); } } else showWelcome(null, OLD_LINK_MSG, true); }
   }
   for (const a of document.querySelectorAll('a[href="play.html"], a[href="me.html"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
   const W = await whoami();
@@ -163,6 +164,7 @@ function decorateMenu(W) {
   }
 }
 // 「あなたは @○○ として島にいます」（リンクを開いた時だけ）
+const OLD_LINK_MSG = 'リンクでのログインはおしまいです。DM で届いた ID でログインしてね。';
 function showWelcome(W, err, toLogin = false) {
   const box = document.createElement('div');
   box.className = 'minewelcome'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'mw-t');

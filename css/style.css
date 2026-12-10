@@ -867,6 +867,8 @@ html.pm-notags .nametag { visibility: hidden; }
 .site-head nav a .mineface { width: 18px; height: 18px; }
 .sm-list a .mineface { width: 24px; height: 24px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #e7dcc4; }
 .minename { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+/* 前のリンクで来た人への 1 行（js/joinnotice.js の札のいちばん上） */
+.an-old { margin: 0 0 10px; padding: 6px 14px; border-radius: 999px; background: #fff1e0; color: #a0521a; font-weight: 700; font-size: 14px; white-space: nowrap; text-align: center; }
 .minewelcome { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
 .mw-back { position: absolute; inset: 0; background: rgba(20,22,34,.5); }
 .mw-card { position: relative; width: min(400px, 100%); text-align: center; padding: 22px 18px 18px; outline: 0; border-radius: 22px; }

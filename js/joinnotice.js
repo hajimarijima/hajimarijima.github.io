@@ -21,11 +21,12 @@ export function joinDue(config, st) {
   return st.seen !== jstDay(st.now);
 }
 // 中身（かたまりごとに .an-nw で折り返さない）
-export function joinHtml(config) {
+export function joinHtml(config, oldLink = false) {
   const u = igUser(config);
   if (!u) return '';
   const word = (config && config.joinWord) || '住みたい';
-  return `<div class="an-badge" aria-hidden="true">${icon('house', { size: 30 })}</div>` +
+  return (oldLink ? '<p class="an-old" role="status">前のリンクは使えません</p>' : '') + // 前の専用のリンク（?me=）で来た人へ（js/mine.js）
+    `<div class="an-badge" aria-hidden="true">${icon('house', { size: 30 })}</div>` +
     `<h2 class="an-title" id="an-title"><span class="an-nw">島に住もう！</span></h2>` +
     `<a class="an-acct" href="${esc(igProfileUrl(config))}" target="_blank" rel="noopener">${icon('instagram', { size: 22 })}<span>@${esc(u)}</span></a>` +
     `<p class="an-text"><span class="an-nw">をフォローして、</span><span class="an-nw">DM で『${esc(word)}』と送ってね。</span></p>` +
@@ -40,9 +41,12 @@ async function setup() {
   let config = null;
   try { const r = await fetch('data/config.json', { cache: 'no-cache' }); if (r.ok) config = await r.json(); } catch (e) { return; }
   const qs = new URLSearchParams(location.search);
-  if (!qs.get('joinnotice') && (qs.get('join') || qs.get('ref') || qs.get('v') || qs.get('who') || qs.has('me') || qs.has('idme'))) return; // 案内のシート・人の所へ飛ぶ時は出さない
-  const st = { ...readStore(), seen: getLS(JOIN_NOTICE_SEEN), sheetSeen: getLS('town.joinSeen') === '1', demo: qs.get('demo-me') === '1', now: Date.now(), force: qs.get('joinnotice') === '1' };
-  if (joinDue(config, st)) setTimeout(() => showCard(joinHtml(config), () => setLS(JOIN_NOTICE_SEEN, jstDay(Date.now()))), 500);
+  // 前の専用のリンク（?me=）で来た人：js/mine.js が URL から印を消して、ここに印を残す（先に読んだ時は URL で分かる）。札を必ず出して、上に 1 行の案内を足す
+  let oldLink = false; try { oldLink = sessionStorage.getItem('town.oldLinkMsg') === '1'; sessionStorage.removeItem('town.oldLinkMsg'); } catch (e) { /* なし */ }
+  if (qs.has('me') && qs.get('demo-me') !== '1') oldLink = true;
+  if (!oldLink && !qs.get('joinnotice') && (qs.get('join') || qs.get('ref') || qs.get('v') || qs.get('who') || qs.has('me') || qs.has('idme'))) return; // 案内のシート・人の所へ飛ぶ時は出さない
+  const st = { ...readStore(), seen: getLS(JOIN_NOTICE_SEEN), sheetSeen: getLS('town.joinSeen') === '1', demo: qs.get('demo-me') === '1', now: Date.now(), force: qs.get('joinnotice') === '1' || oldLink };
+  if (joinDue(config, st)) setTimeout(() => showCard(joinHtml(config, oldLink), () => setLS(JOIN_NOTICE_SEEN, jstDay(Date.now()))), 500);
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
