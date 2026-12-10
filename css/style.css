@@ -964,6 +964,11 @@ html.pm-notags .nametag { visibility: hidden; }
 .pmsg:empty, .pmsg[hidden] { display: none; }
 .pact { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 800; box-shadow: 0 4px 0 #c96a12; cursor: pointer; z-index: 3; white-space: nowrap; }
 .pact[hidden] { display: none; }
+/* レア狙いの釣り（テスト）：右上の「ふつう／レア狙い」 */
+.pmode { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 2px 8px rgba(40,60,80,.25); }
+.pmode[hidden] { display: none; }
+.pmode button { border: 0; background: none; padding: 7px 11px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 800; color: #6a5030; white-space: nowrap; cursor: pointer; }
+.pmode button.on { background: #e8a10c; color: #fff; box-shadow: 0 2px 0 #9a6400; }
 .pact:disabled { background: #cfc6b2; box-shadow: 0 4px 0 #aea48e; cursor: default; font-size: 15px; }
 .pact.hot { background: #e2442f; box-shadow: 0 4px 0 #a92e1c; animation: pactpulse .7s ease-in-out infinite; }
 @keyframes pactpulse { 50% { transform: translateX(-50%) scale(1.06); } }

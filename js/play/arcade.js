@@ -9,6 +9,8 @@ import { rouletteGame } from './roulette.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from './arcsfx.js';
 import { makeHammer, HAMMER } from './hammer3d.js';
 import { coinBurst } from './coinfx.js';
+import { runnerGame } from './runner.js'; // 島ダッシュ（テスト）
+import { coinCfg } from '../workshop.js';
 
 // 両替の割合（メダルゲーム）：島コイン coins 枚 → メダル medals 枚。ここを変えるだけで画面の表示も変わる
 export const EXCHANGE = { coins: 100, medals: 10 };
@@ -71,8 +73,11 @@ function bulbs(par, n, x0, x1, y, z, cols) { for (let i = 0; i < n; i++) { const
 function room(scene, w = 14, back = -3.2) {
   // 明るい木の床（板の色を少しずつ変える）・クリーム色の壁・下はパステルピンクの腰板と白い見切り
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), mat(0xd9a86c, { r: 0.7 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl);
-  const PL = [0xe2b27a, 0xcf9a5e, 0xdcaa70];
-  for (let i = 0; i < Math.ceil(w / 0.5); i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 12), mat(PL[i % 3], { r: 0.7 })); t.rotation.x = -Math.PI / 2; t.position.set(-w / 2 + 0.25 + i * 0.5, 0.002, 0); t.receiveShadow = true; scene.add(t); }
+  // 板は 1 枚の絵にまとめる（12/11 軽くする：前は板ごとに 28 枚。色・幅・すき間は前と同じ）
+  { const n = Math.ceil(w / 0.5), cv = document.createElement('canvas'); cv.width = n * 16; cv.height = 4; const g = cv.getContext('2d'); g.fillStyle = '#d9a86c'; g.fillRect(0, 0, cv.width, 4);
+    const PL = ['#e2b27a', '#cf9a5e', '#dcaa70']; for (let i = 0; i < n; i++) { g.fillStyle = PL[i % 3]; g.fillRect(i * 16, 0, 16 * 0.98, 4); }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(n * 0.5, 12), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7 })); t.rotation.x = -Math.PI / 2; t.position.set(-w / 2 + n * 0.25, 0.002, 0); t.receiveShadow = true; scene.add(t); }
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 8), mat(0xfff1d6, { r: 0.9 })); wall.position.set(0, 4, back); wall.receiveShadow = true; scene.add(wall);
   const wain = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.0), mat(0xffc6dc, { r: 0.8 })); wain.position.set(0, 0.5, back + 0.004); wain.receiveShadow = true; scene.add(wain);
   rb(scene, -w / 2, w / 2, 0.98, 1.06, back, back + 0.04, mat(0xffffff, { r: 0.5 }), 0.01);
@@ -784,7 +789,7 @@ function medalGame(A) {
   else { rb(G, -BAY.x, BAY.x, FY + PH + 0.004, BAY.y0 - 0.012, -0.95, WB, BODY2, 0.01); for (const s of [-1, 1]) rb(G, s > 0 ? BAY.x : -W, s > 0 ? W : -BAY.x, FY + PH + 0.004, 1.93, -0.95, WB, BODY2, 0.01); }
   // メダル（ふちが立った金色の円盤。InstancedMesh）
   const prof = [[0, -MED.h / 2], [MED.r * 0.98, -MED.h / 2], [MED.r, -MED.h * 0.3], [MED.r, MED.h * 0.3], [MED.r * 0.98, MED.h / 2], [MED.r * 0.82, MED.h / 2], [MED.r * 0.78, MED.h * 0.3], [0, MED.h * 0.3]].map(([x, y]) => new THREE.Vector2(x, y));
-  const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 28), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
+  const MAX = 420, inst = new THREE.InstancedMesh(new THREE.LatheGeometry(prof, 20), mat(0xf0b830, { r: 0.28, m: 0.65 }), MAX);
   inst.castShadow = true; inst.receiveShadow = true; inst.frustumCulled = false; G.add(inst);
   const ms = [], R2 = MED.r * 2;
   const P = { z: PZ0, x: 0, t: 0, v: 0, ph: 0, sw: 0 };
@@ -1319,7 +1324,7 @@ function medalGame(A) {
       else { if (L.down) { L.down = false; L.stage = 1; L.hp = 0; } if (L.hold > 0) { L.hold--; lotStart(); } } } }
     chaseLights();
     // 回っている間は毎フレーム描く
-    L.dT += dt; if (L.st === 'spin' || L.dT > 1 / 30) { L.dT = 0; L.dirty = false; lotDraw(); }
+    L.dT += dt; if (L.st === 'spin' || (L.dT > 1 / 30 && (L.dirty || L.st === 'show'))) { L.dT = 0; L.dirty = false; lotDraw(); } // 12/11 軽くする：止まっている時は描き直さない
     // まん中の穴のふた：タワーが出てくる時だけ開き、出きったら閉じる（穴はタワー専用）
     { const want = T.st === 'wait' || T.st === 'grow';
       const o = S.lid; S.lid = Math.max(0, Math.min(1, S.lid + (want ? 1.5 : -1.5) * dt)); if ((o === 0 && S.lid > 0) || (o === 1 && S.lid < 1)) sfx('arc-lid', { vol: 0.7 }); lidPose(); }
@@ -1403,8 +1408,14 @@ function medalGame(A) {
   lotDraw();
   let acc = 0, warm = true;
   // はじめに押し台を 1 往復ぶん動かしてならす（開くたびにただでメダルが出ないように）
-  for (let i = 0; i < 240; i++) physics(1 / 60);
-  warm = false;
+  // 12/11 軽くする：前にならした置き場所（arcade.pile1）があれば、それを並べて少しだけならす（スマホで開くのが 1 秒ほど速くなる）
+  const PILE_K = 'arcade.pile1', pileSig = [W, FE, WB, PH, MAX].join(',');
+  const pileIn = () => { const d = lsGet(PILE_K, null); if (!d || d.sig !== pileSig || !Array.isArray(d.m) || d.m.length < 60 || d.m.length > MAX || !d.m.every((a) => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite))) return false;
+    ms.length = 0; for (const [x, y, z, yaw, ax, az] of d.m) { const m = add(x, y, z); if (m) Object.assign(m, { yaw, ax, az }); }
+    P.ph = d.ph; P.sw = d.sw; P.z = PZ0 + (PZ1 - PZ0) * (0.5 - 0.5 * Math.cos(P.ph)); P.x = SWAY * Math.sin(P.sw); return true; };
+  const pileOut = () => { const r4 = (v) => Math.round(v * 1e4) / 1e4; lsSet(PILE_K, { sig: pileSig, ph: r4(P.ph % (Math.PI * 2)), sw: r4(P.sw % (Math.PI * 2)), m: ms.filter((m) => m.st === 'on' && !m.tw).map((m) => [r4(m.x), r4(m.y), r4(m.z), r4(m.yaw % 6.2832), r4(m.ax || 0), r4(m.az || 0)]) }); };
+  { const n = pileIn() ? 30 : 240; for (let i = 0; i < n; i++) physics(1 / 60); }
+  warm = false; pileOut();
   function update(dt) {
     S.cool = Math.max(0, S.cool - dt);
     // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
@@ -1469,6 +1480,7 @@ const CSS = `
 .arc-snd{height:38px;padding:0 12px;margin-right:8px;border-radius:999px;background:#fff;color:#e0287f;font-weight:900;font-size:14px;white-space:nowrap;box-shadow:0 3px 0 #d8b98a}.arc-snd.off{color:#9a8aa0}
 .arc-tabs{display:flex;gap:6px;padding:0 10px 8px}
 .arc-tabs button{flex:1;min-width:0;padding:9px 2px;background:#fff;color:#a0607a;font-weight:800;box-shadow:0 3px 0 #e2c49a}
+@media (max-width:600px){.arc-tabs:has(> :nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}} /* 5 つの時、せまい画面は 3 つ・2 つの 2 段（字を切らない） */
 .arc-tabs button.on{background:#ff5fb4;color:#fff;box-shadow:0 3px 0 #a0206a}
 .arc-view{position:relative;flex:1;min-height:0;overflow:hidden}
 .arc-view canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
@@ -1545,8 +1557,8 @@ function thumb(P) {
   } catch (e) { return COIN_URL; }
 }
 
-const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'コイン落とし', medalGame], ['roulette', 'ルーレット', rouletteGame]];
-const RANK_NAME = { mole: 'もぐらたたき' };
+const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'コイン落とし', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
+const RANK_NAME = { mole: 'もぐらたたき', runner: '島ダッシュ' }, RANK_UNIT = { mole: '点', runner: 'm' };
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
 const TEST_ADD = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' || /[?&]test=1\b/.test(location.search || ''));
@@ -1573,13 +1585,17 @@ export function openArcade(first = 'crane', opts = {}) {
         async spin(bets) { const r = await cl.call({ t: 'roulette', bets }); rhold = r.spin.back; coinUi(); return r.spin; },
         done() { rhold = 0; coinUi(); },
         async plays() { await cl.call({ t: 'medal' }); coinUi(); return true; }, // コイン落としの回数（受け口の price.medal）
+        async runner(run) { const r = await cl.call({ t: 'runner', ...run }); coinUi(); return r.runner; }, // 島ダッシュ：取ったコインをまとめて 1 回
       };
       cl.subs.push(() => coinUi()); cl.call().catch(() => {});
       b.onclick = () => { A.coinPanel = m.openCoinPanel(view, { ...opts.coin, client: cl, coinUrl: COIN_URL }); };
     });
   }
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // 軽くする（本番と同じ）：スマホは描く細かさを 1.5 倍まで・影はやわらかくしない PCF・シェーダーのエラー確かめは切る。影は frame() で 2 コマに 1 回
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = false;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   view.prepend(renderer.domElement);
   const cam = new THREE.PerspectiveCamera(36, 1, 0.05, 60);
   let game = null, gkey = null, pop = null; const kept = {};
@@ -1593,6 +1609,13 @@ export function openArcade(first = 'crane', opts = {}) {
     medalAdd(k) { medals.set(medals.get() + k); },
     coins: () => (icoin ? icoin.have() : wallet.get()),
     coinAdd(k) { wallet.add(k); coinUi(); },
+    rank: addRank, coinUrl: COIN_URL,
+    // 島ダッシュ：取ったコインを島コインに（受け口が 1 回・1 日の上限で数える。島コインのテストでない時は、この端末のテストのコインに同じ上限で）
+    async payRun(run) {
+      if (icoin) { const r = await icoin.runner(run); return r ? r.got : 0; }
+      const R = coinCfg(null).runner, d = new Date().toDateString(), o = lsGet('arcade.runDay', {}), used = o.d === d ? o.n | 0 : 0;
+      const got = Math.max(0, Math.min(run.coins, R.perRun, R.perDay - used)); lsSet('arcade.runDay', { d, n: used + got }); if (got) wallet.add(got); coinUi(); return got;
+    },
     async payPlays(n) { if (icoin) return icoin.plays(); const ok = wallet.spend(n); coinUi(); return ok; },
     say(t) { msgEl.textContent = t || ''; },
     msgHas: (w) => msgEl.textContent.includes(w),
@@ -1631,7 +1654,7 @@ export function openArcade(first = 'crane', opts = {}) {
   }
   function showRank() {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-    showPop('<h3>ランキング（この端末）</h3>' + ['mole'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
+    showPop('<h3>ランキング（この端末）</h3>' + ['mole', 'runner'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} ${RANK_UNIT[g]}</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
       `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>` +
       `<p class="muted" style="margin:10px 0 4px">コイン落とし</p><div class="row"><span>のこり ${medals.get()} 回</span></div>`);
   }
@@ -1642,27 +1665,32 @@ export function openArcade(first = 'crane', opts = {}) {
   // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (pop || !game) return; const r = renderer.domElement.getBoundingClientRect();
+    if (pop || !game) return; const r = renderer.domElement.getBoundingClientRect(); swp = { x: e.clientX, y: e.clientY };
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rc.setFromCamera(ndc, cam); game.tap(rc.ray);
   });
+  // スワイプ（島ダッシュ：左右で道を移る）
+  let swp = null;
+  renderer.domElement.addEventListener('pointerup', (e) => { if (swp && game && game.swipe) game.swipe(e.clientX - swp.x, e.clientY - swp.y); swp = null; });
   const onKey = (e) => { if (game && game.key(e, e.type === 'keydown')) e.preventDefault(); };
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   const ro = new ResizeObserver(resize); ro.observe(view);
   // 村の 3D は止めておく（重ならないし、軽くなる）
   const P = window.PLAY; const paused = !host && !!(P && P.renderer && P.frame); if (paused) P.renderer.setAnimationLoop(null); // タブの中の時は、遊ぶの方がタブで止める
-  let last = performance.now(), hudTxt = null;
+  let last = performance.now(), hudTxt = null, fno = 0, offView = false;
+  // 12/11 軽くする：遊ぶ欄が画面の外（下までスクロールした時など）にある間は描かない
+  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((es) => { const o = offView; offView = !es[es.length - 1].isIntersecting; if (o && !offView) last = performance.now(); }) : null; if (io) io.observe(view);
   function frame(dtFix) {
     const now = performance.now(), dt = dtFix || Math.min(0.05, (now - last) / 1000); last = now;
-    if (game) { game.update(dt); const h = game.hud(); if (h !== hudTxt) { hudEl.innerHTML = h; hudTxt = h; } renderer.render(game.scene, cam); }
+    if (game) { game.update(dt); const h = game.hud(); if (h !== hudTxt) { hudEl.innerHTML = h; hudTxt = h; } renderer.shadowMap.needsUpdate = dtFix != null || (fno++ & 1) === 0; renderer.render(game.scene, cam); }
   }
   const A = { manual: false };
   let hold = false;
-  renderer.setAnimationLoop(() => { if (!A.manual && !hold) frame(); });
+  renderer.setAnimationLoop(() => { if (!A.manual && !hold && !offView) frame(); });
   A.pause = (on) => { hold = !!on; last = performance.now(); if (!on) resize(); }; // ほかのタブの間は止める
   function close() {
     if (game && game.busy() && !confirmClose()) return;
     if (game && game.leave) game.leave();
-    renderer.setAnimationLoop(null); ro.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
+    renderer.setAnimationLoop(null); ro.disconnect(); if (io) io.disconnect(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
     renderer.dispose(); el.remove(); if (paused) P.renderer.setAnimationLoop(P.frame);
     window.ARCADE = null; if (A.onClose) A.onClose();
   }

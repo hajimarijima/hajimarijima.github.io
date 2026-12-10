@@ -13,7 +13,7 @@ import { makeStore } from './store.js';
 import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, leftWord, msToReset, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
 import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
-import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg } from '../workshop.js';
+import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg, toolFx } from '../workshop.js';
 import { makeCave } from './cave.js';
 import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
@@ -77,7 +77,7 @@ async function main() {
   const REACH = { tree: reachOf(H, 'chop', CHORES.tree.tool), rock: reachOf(H, 'dig', CHORES.rock.tool), bush: reachOf(H, 'gather', CHORES.bush.tool), field: reachOf(H, 'water', CHORES.field.tool) };
   REACH.field = { ...REACH.field, front: Math.min(REACH.field.front, 0.35) }; // じょうろの口は畑の上へ出す（低い畑なので体だけ外にいればよい）
   const HALF = { tree: 0.5, rock: 0.5, bush: 0.63, field: 1.1 }; // 畑は枠の外まで // しげみは実の粒が面から出ている分まで
-  window.PLAY = { S, H, REACH, camera, controls, renderer }; // 確かめ用
+  window.PLAY = { S, H, REACH, camera, controls, renderer, v }; // v：ゲーセンの島ダッシュで自分のスキンを使う // 確かめ用
   const rodKind = 'rod:' + ((/^(stone|iron|gold|diamond)_fishing_rod$/.exec(((L.inv || []).find((s) => s && /fishing_rod$/.test(s.item)) || {}).item || '') || [])[1] || 'wood');
 
   // 浮きと糸
@@ -92,6 +92,12 @@ async function main() {
   line.visible = false; S.scene.add(line);
   const alert = document.createElement('div'); alert.className = 'pbite'; alert.textContent = '！'; alert.hidden = true; stage.append(alert);
   const tag = document.createElement('div'); tag.className = 'nametag ptag'; tag.textContent = v.display; stage.append(tag);
+  // レア狙いの釣り（テスト。見本・?rare=1・?coin=1・config.play.rare の時だけ）：右上で「ふつう／レア狙い」を切りかえる
+  const rareOk = !guest && (W.mode === 'demo' || /[?&](rare|coin)=1\b/.test(location.search) || !!(config.play && config.play.rare));
+  const modeEl = document.createElement('div'); modeEl.className = 'pmode'; modeEl.hidden = true;
+  modeEl.innerHTML = '<button type="button" data-m="0" class="on">ふつう</button><button type="button" data-m="1">レア狙い</button>'; stage.append(modeEl);
+  modeEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || F.state !== 'ready') return; F.rare = b.dataset.m === '1'; modeEl.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); fishUi(); });
+  let toolsNow = {}; // 道具のレベル（テスト。持ち物の受け口の答えの tools）
 
   // 宝箱（きょうの場所。地面の中にうまっていて、掘り出すまで見えない）
   const chest = S.placeChest(store.date);
@@ -131,8 +137,8 @@ async function main() {
     left.textContent = leftText('fish'); left.hidden = guest; bar.hidden = true;
     const n = leftOf(day, P, 'fish');
     if (guest) { act.hidden = true; say('見本の村人が釣りをしています'); return; }
-    act.hidden = false;
-    if (F.state === 'ready') { act.disabled = n <= 0; act.innerHTML = n > 0 ? `${icon('fish', { size: 22 })}<span>竿を振る</span>` : '<span>きょうはおしまい（また明日）</span>'; say(n > 0 ? '「竿を振る」で浮きを投げます。浮きが沈んだらすぐ「引く！」' : ''); }
+    act.hidden = F.state === 'reel'; modeEl.hidden = !rareOk || F.state !== 'ready' || n <= 0;
+    if (F.state === 'ready') { act.disabled = n <= 0; act.innerHTML = n > 0 ? `${icon('fish', { size: 22 })}<span>${F.rare ? 'レアを狙う' : '竿を振る'}</span>` : '<span>きょうはおしまい（また明日）</span>'; say(n > 0 ? (F.rare ? '沈んだら「引く！」→ わくで魚を追う' : '「竿を振る」で浮きを投げます。浮きが沈んだらすぐ「引く！」') : ''); }
     else if (F.state === 'wait' || F.state === 'bite') { act.disabled = false; act.innerHTML = `<span>引く！</span>`; act.classList.add('hot'); }
     else { act.disabled = true; }
     if (F.state !== 'wait' && F.state !== 'bite') act.classList.remove('hot');
@@ -140,11 +146,27 @@ async function main() {
   function cast() {
     if (F.state !== 'ready' || leftOf(day, P, 'fish') <= 0) return;
     F.state = 'windup'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'windup', k: 0 }; say(''); fishUi();
+    F.peek = null; if (F.rare) store.rarePeek().then((r) => { F.peek = r.rare; F.rodLv = r.rod; }).catch((e) => say(e.message)); // どの魚かは受け口が先に決める
   }
   async function hook() {
     if (F.state !== 'wait' && F.state !== 'bite') return;
-    const now = clock.getElapsedTime();
-    finish(judgeHook(now, F.biteAt, P.biteWindow));
+    const now = clock.getElapsedTime(), res = judgeHook(now, F.biteAt, P.biteWindow);
+    if (F.rare && res === 'hit' && F.peek) { startReel(); return; }
+    finish(res);
+  }
+  // レア狙い：引き合い（js/play/rarefish.js）。満タンで釣れる・空で逃げる
+  function startReel() {
+    F.state = 'reel'; alert.hidden = true; say(''); fishUi();
+    const pk = F.peek;
+    import('./rarefish.js').then((m) => { F.reel = window.PLAY.reel = m.openReel({ host: stage, fish: { item: pk.item, star: pk.star, name: (items[pk.item] || {}).name || pk.item }, rodLv: F.rodLv || 1, config, onDone: finishRare }); });
+  }
+  async function finishRare(ok) {
+    const pk = F.peek; F.reel = null; F.peek = null;
+    F.state = 'hook'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'hook', k: 0 }; fishUi();
+    F.got = ok ? { item: pk.item, cm: pk.cm, kind: 'fish', big: false, star: pk.star } : null; F.res = ok ? 'hit' : 'escape';
+    try { day = await store.useRare(ok); } catch (e) { say(e.message); }
+    left.textContent = leftText('fish');
+    renderInfo();
   }
   async function finish(res) {
     F.state = 'hook'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'hook', k: 0 }; alert.hidden = true; fishUi();
@@ -170,6 +192,9 @@ async function main() {
       if (sink > 0 && F.state === 'wait') { F.state = 'bite'; alert.hidden = false; say('今だ！'); }
       bob.position.set(F.land.x, WATER_Y + Math.sin(t * 2.2) * 0.03 - sink * 0.2, F.land.z);
       if (t >= F.biteAt + P.biteWindow + 0.05) finish('late');
+    } else if (F.state === 'reel') { // 引き合いの間：浮きは水の中で暴れ、村人は竿を立てて引く
+      H.rod = { phase: 'hook', k: 0.3 + 0.12 * Math.sin(t * 7) };
+      bob.position.set(F.land.x + Math.sin(t * 9) * 0.1, WATER_Y - 0.14 + Math.sin(t * 13) * 0.04, F.land.z + Math.cos(t * 7) * 0.08);
     } else if (F.state === 'hook') {
       H.rod.k = Math.min(1, k / 0.45);
       const u = Math.min(1, k / 0.6), tip = rodTip(H);
@@ -189,12 +214,12 @@ async function main() {
     const g = F.got;
     const back = () => { H.mode = 'rod'; H.ch.userData.showFish = null; H.rod = { phase: 'ready', k: 0 }; F.state = 'turn'; fishUi(); faceTo(H, S.fishSpot.yaw, () => { F.state = 'ready'; fishUi(); }); };
     onCardClose = back;
-    if (!g) { showCard(`<div class="pc-miss">${icon('waves', { size: 40 })}<h3>${F.res === 'early' ? '早すぎた！' : 'おそかった…'}</h3><p>魚に逃げられました。${F.res === 'early' ? '浮きが沈んでから引こう。' : '浮きが沈んだら、すぐ引こう。'}</p><p class="muted">${leftText('fish')}</p><button type="button" class="btn pc-ok">もう一度</button></div>`); return; }
+    if (!g) { showCard(`<div class="pc-miss">${icon('waves', { size: 40 })}<h3>${F.res === 'early' ? '早すぎた！' : F.res === 'escape' ? '逃げられた…' : 'おそかった…'}</h3><p>魚に逃げられました。${F.res === 'early' ? '浮きが沈んでから引こう。' : F.res === 'escape' ? 'わくを魚に重ねて、ゲージをためよう。' : '浮きが沈んだら、すぐ引こう。'}</p><p class="muted">${leftText('fish')}</p><button type="button" class="btn pc-ok">もう一度</button></div>`); return; }
     const nm = (items[g.item] || {}).name || g.item;
     const best = g.kind === 'fish' && L.fishBest && L.fishBest[g.item] && g.cm > L.fishBest[g.item][0];
     showCard(`<div class="pc-fish"><div class="pc-img"><img class="pixel" src="icons/${esc(g.item)}.png" alt="" width="64" height="64"></div>` +
       `<h3>${esc(nm)}${g.kind === 'fish' ? ` <b class="pc-cm">${g.cm}cm</b>` : ''}</h3>` +
-      `<p class="pc-tags">${g.kind === 'fish' ? `<span class="tag">${esc(sizeWord(g.item, g.cm, config))}</span>` : `<span class="tag">${g.kind === 'treasure' ? '宝物' : '落とし物'}</span>`}${g.big ? '<span class="tag hot">大物！</span>' : ''}${best ? '<span class="tag hot">自己ベスト</span>' : ''}</p>` +
+      `<p class="pc-tags">${g.kind === 'fish' ? `<span class="tag">${esc(sizeWord(g.item, g.cm, config))}</span>` : `<span class="tag">${g.kind === 'treasure' ? '宝物' : '落とし物'}</span>`}${g.star ? `<span class="tag hot">レア ${'★'.repeat(g.star)}</span>` : ''}${g.big ? '<span class="tag hot">大物！</span>' : ''}${best ? '<span class="tag hot">自己ベスト</span>' : ''}</p>` +
       legendLine() +
       `<p class="muted">${W.mode === 'live' ? '記録しました。' : W.mode === 'demo' ? '見本なので記録しません。' : ''}${leftText('fish')}</p><button type="button" class="btn pc-ok">つづける</button></div>`);
   }
@@ -222,6 +247,7 @@ async function main() {
   const T = { found: !!day.treasure, busy: false, near: false, nextBeep: 0, d: 99 };
   const det = makeDetector(); det.visible = false; S.scene.add(det);
   const beeper = makeBeeper();
+  const digR = () => DETECT.dig * toolFx(config, 'shovel', toolsNow.shovel || 1).dig; // スコップのレベル（テスト）で掘れる所が広くなる
   const DIG_R = reachOf(H, 'dig', 'shovel:iron'); // シャベルを振り下ろした時に、いちばん前へ出る所
   // タップした所の印（地面の上の小さな輪。少しずつ消える）
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
@@ -396,9 +422,9 @@ async function main() {
     }
     const f = T.flashAt != null ? Math.max(0, 1 - (t - T.flashAt) / 0.09) : 0;
     det.userData.flash = f;
-    lampEl.style.opacity = 0.25 + 0.75 * f; lampEl.dataset.lv = d <= DETECT.dig ? '3' : d <= 4 ? '2' : d <= 8 ? '1' : '0';
+    lampEl.style.opacity = 0.25 + 0.75 * f; lampEl.dataset.lv = d <= digR() ? '3' : d <= 4 ? '2' : d <= 8 ? '1' : '0';
     wordEl.textContent = detectWord(d);
-    const near = d <= DETECT.dig && !walking && !T.busy;
+    const near = d <= digR() && !walking && !T.busy;
     if (near !== T.near) {
       T.near = near; act.hidden = !near; act.disabled = false;
       if (near) { act.innerHTML = `${icon('shovel', { size: 22 })}<span>掘る</span>`; act.classList.add('hot'); say('この下に何かある！「掘る」を押そう'); }
@@ -439,7 +465,8 @@ async function main() {
         if (kind === 'field') setWet(o, 1); else pop(CH.item, o);
         if (kind === 'bush') { const bs = o.g.userData.berries.children.filter((b) => b.visible); bs.slice(0, 3).forEach((b) => { b.visible = false; }); }
         left.textContent = leftText('chore'); choreBar();
-        say(`${CH.verb}！ ${kind === 'field' ? '' : CH.name + ' +1　'}${leftText('chore')}${store.last && store.last.box ? '　きょうのおてつだいをぜんぶしたので、宝箱を 1 つもらった！' : ''}`);
+        const bn = store.last && store.last.bonus; // 道具のレベル（テスト）のおまけ
+        say(`${CH.verb}！ ${kind === 'field' ? (bn ? `小麦 +${bn[1]}　` : '') : `${CH.name} +${1 + (bn ? bn[1] : 0)}　`}${leftText('chore')}${store.last && store.last.box ? '　きょうのおてつだいをぜんぶしたので、宝箱を 1 つもらった！' : ''}`);
         C.busy = false; renderInfo();
       }, 2200);
     }));
@@ -609,7 +636,7 @@ async function main() {
   renderer.setAnimationLoop(frame);
   Object.assign(window.PLAY, { frame, F, T, C, S, H, dig, walkHere, doChore, setTab, cast, hook, chest, det, beeper }); // 確かめ用
   // 防具のくらし「歩く速さ」を自分の村人に効かせる（持ち物が変わったら合わせなおす）
-  const gearSpeed = (s) => { H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
+  const gearSpeed = (s) => { if (s && s.tools) toolsNow = s.tools; H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
   const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
   window.PLAY.bag = bag; // 確かめ用
   if (!guest) store.shop().then(gearSpeed).catch(() => {});
@@ -670,28 +697,33 @@ async function main() {
   // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）
   const gacEl = document.createElement('section'); gacEl.className = 'card pgacha'; gacEl.id = 'gacha'; gacEl.hidden = true; misEl.after(gacEl);
   const coinCl = () => (window.PLAY.coin ? Promise.resolve(window.PLAY.coin) : import('./coinpanel.js').then((m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)))); // ミッション・ガチャで同じ数を使う
-  const PANEL = { mission: misEl, gacha: gacEl };
-  if (coinOn) {
+  // 道具（テスト。見本か島コインのテストの時だけ）：持ち物とは別の欄。レベル上げに島コインと素材（js/play/tools.js）
+  const toolEl = document.createElement('section'); toolEl.className = 'card ptools'; toolEl.id = 'tools'; toolEl.hidden = true; gacEl.after(toolEl);
+  const toolsOn = !guest && (coinOn || W.mode === 'demo');
+  let toolsUi = null;
+  const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl };
+  if (coinOn || toolsOn) {
     let at = hub.querySelector('[data-go="bag"]') || hub.querySelector('.phub').lastChild;
-    for (const [k, ic, t] of [['mission', 'scroll-text', 'ミッション'], ['gacha', 'dices', 'ガチャ']]) { const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = k; mt.innerHTML = `${icon(ic, { size: 30 })}<span>${t}</span>`; at.after(mt); at = mt; okTabs.push(k); }
+    for (const [k, ic, t] of [...(toolsOn ? [['tools', 'hammer', '道具']] : []), ...(coinOn ? [['mission', 'scroll-text', 'ミッション'], ['gacha', 'dices', 'ガチャ']] : [])]) { const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = k; mt.innerHTML = `${icon(ic, { size: 30 })}<span>${t}</span>`; at.after(mt); at = mt; okTabs.push(k); }
   }
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl, toolEl]) if (e) e.hidden = true;
     arcShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
   function openTile(k) {
     if (PANEL[k]) {
-      hub.hidden = true; back.hidden = false; for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl]) if (e) e.hidden = true; arcShow(false); renderer.setAnimationLoop(null); PANEL[k].hidden = false;
-      if (k === 'mission') Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl }));
+      hub.hidden = true; back.hidden = false; for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl, toolEl]) if (e) e.hidden = true; arcShow(false); renderer.setAnimationLoop(null); PANEL[k].hidden = false;
+      if (k === 'tools') import('./tools.js').then((m) => { toolsUi = toolsUi || m.makeTools({ root: toolEl, store, config, onChange: (st) => gearSpeed(st) }); window.PLAY.tools = toolsUi; toolsUi.refresh(); });
+      else if (k === 'mission') Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl }));
       else if (!gacEl.firstChild) coinCl().then(() => { const fr = document.createElement('iframe'); fr.title = 'ガチャ'; fr.src = 'gacha_coin.html?mode=gacha&coin=1'; fr.style.cssText = 'display:block;width:100%;height:max(640px, calc(100vh - 200px));border:0;border-radius:12px;background:transparent'; gacEl.append(fr); });
       const qs = location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '');
       try { history.replaceState(null, '', location.pathname + qs + (qs ? '&' : '?') + 'tab=' + k); } catch (e) { /* なくてもよい */ }
       return;
     }
-    hub.hidden = true; misEl.hidden = true; gacEl.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
+    hub.hidden = true; misEl.hidden = true; gacEl.hidden = true; toolEl.hidden = true; back.hidden = false; renderer.setAnimationLoop(frame); setTab(k); if (!stage.hidden) resize(); }
   hub.addEventListener('click', (e) => { const b = e.target.closest('.phub-tile'); if (b) openTile(b.dataset.go); });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用

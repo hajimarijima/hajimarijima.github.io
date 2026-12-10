@@ -3,7 +3,7 @@
 //   見本（?demo-me=1）とつながっていない時は、その場だけ（同じ決まり js/workshop.js で数え、どこにも送らない）。
 import { api } from '../mine.js';
 import { coinBurst } from './coinfx.js';
-import { coinCfg, coinRoom, coinMissionStep, coinMissionSlots, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal } from '../workshop.js';
+import { coinCfg, coinRoom, coinMissionStep, coinMissionSlots, coinWorkPay, coinRoulette, coinGachaRank, coinGachaPick, rlBetsTotal, coinRunnerCheck, coinRunnerRoom } from '../workshop.js';
 
 export const coinOn = (config) => !!coinCfg(config).on || (typeof location !== 'undefined' && /[?&]coin=1\b/.test(location.search || ''));
 const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
@@ -21,6 +21,11 @@ function demoBackend(config) {
   return async (body) => {
     if (!body) return view();
     if (body.t === 'arcade') { if (!day.arcade) day.arcade = 1; const mg = tick(); return view(mg.length ? { missionsGot: mg } : {}); }
+    if (body.t === 'runner') { // 島ダッシュ：受け口と同じ決まり（1 回・1 日の上限と dayMax）
+      const ck = coinRunnerCheck(config, body); if (!ck.ok) throw new Error(ck.why);
+      const got = earn(Math.min(ck.want, coinRunnerRoom(config, day))); day.runCoin = (day.runCoin || 0) + got; if (!day.arcade) day.arcade = 1; const mg = tick();
+      return view({ runner: { got, room: coinRunnerRoom(config, day) }, ...(mg.length ? { missionsGot: mg } : {}) });
+    }
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
     if (body.t === 'gacha') { // 受け口と同じ：段 → その段の中から 1 つ。持っている物なら dupBack 枚もどす
