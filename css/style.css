@@ -937,6 +937,27 @@ html.pm-notags .nametag { visibility: hidden; }
 .me-out p { margin: 0; }
 .me-out .btn { gap: 6px; }
 @media (max-width: 520px) { .meprof { grid-template-columns: 1fr; } .me-view { height: 230px; } }
+/* 見た目を変える（js/lookedit.js）：広い画面は左に 3D・右に選ぶ物。スマホは上に 3D */
+.lookedit { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.lk-view { height: 340px; border-radius: 14px; background: linear-gradient(#dff0fb, #f4fbff 70%); touch-action: pan-y; cursor: grab; overflow: hidden; }
+.lk-view canvas { display: block; }
+.lk-cam { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.lk-b, .lk-tab { min-height: 40px; padding: 0 2px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.lk-b.on, .lk-tab.on { border-color: var(--accent); background: var(--accent-soft); }
+.lk-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.lk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 10px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.lk-opts.lk-colors { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.lk-o { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 6px 2px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.lk-o span { white-space: nowrap; line-height: 1.1; }
+.lk-o.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.lk-pic { width: 44px; height: 44px; image-rendering: pixelated; }
+.lk-sw { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset -4px -5px 0 rgba(0,0,0,.18), inset 3px 3px 0 rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.15); }
+.lk-note { grid-column: 1 / -1; margin: 0; }
+.lk-save { display: flex; gap: 8px; margin-top: 10px; }
+.lk-save .btn, .lk-save .savebtn { flex: 1; min-height: 44px; }
+.lk-msg { min-height: 1.2em; margin: 6px 0 0; }
+@media (max-width: 640px) { .lookedit { grid-template-columns: minmax(0, 1fr); } .lk-view { height: 300px; } .lk-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 370px) { .lk-b, .lk-tab { font-size: 12px; } }
 
 .playhead { display: flex; align-items: baseline; gap: 10px; }
 .pwho { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }

@@ -145,9 +145,48 @@ function hairVariant(s, body, seed) {
   return k ? { ...s, ...HAIR_VARIANTS[k] } : s;
 }
 
-// seed：数（0 以上の整数）か文字列。body：'none' / 'male' / 'female'
-export function makeSkin(seed, body = 'none') {
+// ---------- 見た目を変える（自分の村人のページ）：肌・髪型・髪の色・目・まゆ・口・ほっぺ・ひげ・めがね ----------
+// 服はシードのまま（着せ替えで変える）。体の形・身長は変えない。絵はスキンの中だけ（頭の箱と重ね層）なので、髪が浮く・埋まることはない。
+// opt は { sk, hs, hc, es, ec, br, la, mo, ch, fa, gl, ht }。書いていない項目はシードで決まった見た目のまま
+const SKIN_EDIT = [['とても明るい', '#fff0e2'], ['明るい', '#ffe2c8'], ['うすだいだい', '#f6cfae'], ['小麦', '#ebbd97'], ['はちみつ', '#dca77c'], ['きつね', '#c68c62'], ['くるみ', '#a8714b'], ['ココア', '#86553a'], ['こげ茶', '#64402c'], ['とても濃い', '#4c3024']];
+const HAIR_EDIT = [['黒', '#2a2428'], ['こげ茶', '#4a3024'], ['茶', '#74492c'], ['くり色', '#8e5530'], ['明るい茶', '#a8784a'], ['金', '#d9b062'], ['赤毛', '#bb5a2a'], ['灰', '#8f9096'], ['白', '#d8d8de'], ['桃', '#e39ab8'], ['水色', '#8fcbe8'], ['紫', '#a88ad8']];
+const EYE_EDIT = [['茶', '#8a5a34'], ['こげ茶', '#6c4630'], ['青', '#3c7ad0'], ['緑', '#3c9256'], ['灰', '#7a8a9c'], ['こはく', '#c4862e'], ['紫', '#7a56b8'], ['赤', '#b8404a']];
+const GLASS_EDIT = [['黒', '#2a2a2e'], ['茶', '#7a4a2a'], ['銀', '#b0b4bc'], ['赤', '#a83a3a']];
+const HAIR_IDS = [['short', 'ショート'], ['fshort', '丸ショート'], ['sidepart', '七三'], ['swept', '流し前髪'], ['spiky', 'つんつん'], ['curly', 'くせ毛'], ['buzz', 'ぼうず'], ['bald', 'つるつる'], ['bangs', 'ぱっつん'], ['bob', 'ボブ'], ['hime', '姫カット'], ['semilong', 'セミロング'], ['long', 'ロング'], ['longbangs', 'ロング前髪'], ['ponytail', 'ポニー'], ['twintail', 'ツイン'], ['bun', 'おだんご'], ['braid', '三つ編み'], ['braidf', '前三つ編み']];
+const VARIANT_BASE = { semilong: 'long', braid: 'long', braidf: 'long', twintail: 'ponytail', hime: 'bangs', fshort: 'short' };
+function styleById(id) {
+  const base = HAIR_STYLES.find((s) => s.id === (VARIANT_BASE[id] || id));
+  return VARIANT_BASE[id] ? { ...base, ...HAIR_VARIANTS[id] } : base;
+}
+const colorItems = (L) => L.map(([name, c], v) => ({ v, name, c }));
+const nameItems = (L) => L.map(([v, name]) => ({ v, name }));
+export const LOOK_PARTS = [
+  { k: 'sk', label: '肌', color: true, items: colorItems(SKIN_EDIT) },
+  { k: 'hs', label: '髪型', items: nameItems(HAIR_IDS) },
+  { k: 'hc', label: '髪の色', color: true, items: colorItems(HAIR_EDIT) },
+  { k: 'es', label: '目の形', items: nameItems([['white', 'ふつう'], ['big', 'まるい'], ['tall', 'たて長'], ['dot', 'てん'], ['sleepy', 'ねむそう']]) },
+  { k: 'ec', label: '目の色', color: true, items: colorItems(EYE_EDIT) },
+  { k: 'br', label: 'まゆ', items: nameItems([['normal', 'ふつう'], ['short', 'みじかい'], ['thick', 'こい'], ['light', 'うすい'], ['none', 'なし']]) },
+  { k: 'la', label: 'まつ毛', items: nameItems([[0, 'なし'], [1, 'あり']]) },
+  { k: 'mo', label: '口', items: nameItems([['line', 'ふつう'], ['smile', 'にっこり'], ['small', '小さい'], ['open', 'あーん'], ['grin', 'にかっ'], ['tongue', 'てへ']]) },
+  { k: 'ch', label: 'ほっぺ', items: nameItems([['none', 'なし'], ['pink', 'ピンク'], ['red', '赤め'], ['freckle', 'そばかす'], ['both', '両方']]) },
+  { k: 'fa', label: 'ひげ', items: nameItems([['none', 'なし'], ['mustache', '口ひげ'], ['beard', 'あごひげ']]) },
+  { k: 'gl', label: 'めがね', items: [{ v: -1, name: 'なし' }].concat(colorItems(GLASS_EDIT)) },
+  { k: 'ht', label: 'スキンの帽子', items: nameItems([['keep', 'そのまま'], ['none', 'はずす']]) },
+];
+// 送られた値を確かめて、正しい項目だけ残す（受け口 tools/webhook/worker.mjs・tools/play.js も同じ決まり）。何もなければ null
+export function cleanLookOpt(o) {
+  if (!o || typeof o !== 'object') return null;
+  const out = {};
+  for (const p of LOOK_PARTS) if (p.k in o && p.items.some((it) => it.v === o[p.k])) out[p.k] = o[p.k];
+  return Object.keys(out).length ? out : null;
+}
+export const lookOptKey = (o) => { const c = cleanLookOpt(o); return c ? LOOK_PARTS.filter((p) => p.k in c).map((p) => p.k + '=' + c[p.k]).join(',') : ''; };
+
+// seed：数（0 以上の整数）か文字列。body：'none' / 'male' / 'female'。opt：見た目を変えた所（上の LOOK_PARTS）
+export function makeSkin(seed, body = 'none', opt = null) {
   if (!BODIES.includes(body)) body = 'none';
+  const X = cleanLookOpt(opt) || {}; // 乱数はいつもと同じ順に引いてから置きかえる（服などほかの見た目は変わらない）
   const bi = BODIES.indexOf(body);
   const R = makeRng('town-skin-' + body + '-' + seed);
   const S = new Canvas('s' + body + seed);
@@ -155,15 +194,18 @@ export function makeSkin(seed, body = 'none') {
   const female = body === 'female', male = body === 'male';
   const slim = female; // 女性は細い腕（3px）
 
-  const skin = R.pick(SKIN_TONES);
+  let skin = R.pick(SKIN_TONES);
+  if (X.sk != null) skin = hex(SKIN_EDIT[X.sk][1]);
   const hairDef0 = R.weighted(HAIR.map((h) => [h, h.w]));
   const baseStyle = R.weighted(HAIR_STYLES.map((s) => [s, s.w[bi]]));
-  const style = hairVariant(baseStyle, body, seed); // 女性・長い髪の人は、セミロング・三つ編み・ツインテール・姫カット・女の子のショートにもなる（乱数は使わない＝ほかの見た目は変わらない）
+  const style = X.hs ? styleById(X.hs) : hairVariant(baseStyle, body, seed); // 女性・長い髪の人は、セミロング・三つ編み・ツインテール・姫カット・女の子のショートにもなる（乱数は使わない＝ほかの見た目は変わらない）
   // 若い女の子に白・灰の髪はおばあさんに見えるので、薄い金・薄い桃・薄い水色・薄い紫（色味のはっきりした明るい色）に置きかえる（番号で決まる）
   const girlish = female || (body === 'none' && GIRLISH.includes(style.id));
-  const hairDef = girlish && (hairDef0.name === '白' || hairDef0.name === '灰') ? YOUNG_HAIR[hashStr('haircol:' + body + ':' + seed) % YOUNG_HAIR.length] : hairDef0;
+  let hairDef = girlish && (hairDef0.name === '白' || hairDef0.name === '灰') ? YOUNG_HAIR[hashStr('haircol:' + body + ':' + seed) % YOUNG_HAIR.length] : hairDef0;
+  if (X.hc != null) hairDef = { name: HAIR_EDIT[X.hc][0], c: hex(HAIR_EDIT[X.hc][1]) };
   const hair = hairDef.c;
-  const eye = R.pick(EYES);
+  let eye = R.pick(EYES);
+  if (X.ec != null) eye = hex(EYE_EDIT[X.ec][1]);
   traits.push('体: ' + BODY_LABEL[body]);
   traits.push('髪: ' + style.name + '・' + hairDef.name);
   const strand = Array.from({ length: 32 }, () => R.range(0.9, 1.08)); // 列ごとの髪の色むら（毛の束）
@@ -195,18 +237,30 @@ export function makeSkin(seed, body = 'none') {
   if (!dress) traits.push((bottom === 'skirt' ? 'スカート' : bottom === 'shorts' ? '半ズボン' : 'ズボン') + ': ' + (bottom === 'skirt' ? skirtDef.name : pants.name));
 
   // 顔
-  const eyeStyle = R.weighted(female ? [['white', 3], ['big', 5], ['dot', 1]] : [['white', 5], ['big', 3], ['dot', 2]]);
-  const mouth = R.weighted([['line', 4], ['smile', 3], ['small', 2], ['open', 1]]);
-  const blush = R.chance(female ? 0.5 : 0.25);
-  const freckles = R.chance(0.1);
-  const lashes = female && R.chance(0.8);
-  const facial = male && (style.bald || style.buzz || R.chance(0.25)) ? R.weighted([['none', 2], ['mustache', 1], ['beard', 1.2]]) : body === 'none' && R.chance(0.06) ? 'mustache' : 'none';
+  let eyeStyle = R.weighted(female ? [['white', 3], ['big', 5], ['dot', 1]] : [['white', 5], ['big', 3], ['dot', 2]]);
+  let mouth = R.weighted([['line', 4], ['smile', 3], ['small', 2], ['open', 1]]);
+  let blush = R.chance(female ? 0.5 : 0.25);
+  let freckles = R.chance(0.1);
+  let lashes = female && R.chance(0.8);
+  // 「male && (...)」の中の R.chance は、男性で髪が短くない時だけ引く（もとの順のまま。置きかえる髪型でなく、シードの髪型で決める）
+  const style0 = hairVariant(baseStyle, body, seed);
+  let facial = male && (style0.bald || style0.buzz || R.chance(0.25)) ? R.weighted([['none', 2], ['mustache', 1], ['beard', 1.2]]) : body === 'none' && R.chance(0.06) ? 'mustache' : 'none';
+  if (X.es) eyeStyle = X.es;
+  if (X.mo) mouth = X.mo;
+  if (X.ch) { blush = X.ch === 'pink' || X.ch === 'red' || X.ch === 'both'; freckles = X.ch === 'freckle' || X.ch === 'both'; }
+  if (X.la != null) lashes = X.la === 1;
+  if (X.fa) facial = X.fa;
+  const brow = X.br || 'normal';
+  const blushC = X.ch === 'red' ? [222, 84, 84] : [236, 120, 120];
 
   // 小物（重ねる層）
-  const hat = R.weighted(female ? [['none', 10], ['beanie', 2], ['straw', 1.5], ['headband', 2.5], ['bandana', 1], ['flower', 2.5], ['ribbon', 2.5]] : male ? [['none', 10], ['cap', 3], ['beanie', 2], ['straw', 1.5], ['headband', 1], ['bandana', 1.5]] : [['none', 10], ['cap', 2], ['beanie', 2], ['straw', 1.5], ['headband', 1.5], ['bandana', 1.2], ['flower', 1]]);
+  let hat = R.weighted(female ? [['none', 10], ['beanie', 2], ['straw', 1.5], ['headband', 2.5], ['bandana', 1], ['flower', 2.5], ['ribbon', 2.5]] : male ? [['none', 10], ['cap', 3], ['beanie', 2], ['straw', 1.5], ['headband', 1], ['bandana', 1.5]] : [['none', 10], ['cap', 2], ['beanie', 2], ['straw', 1.5], ['headband', 1.5], ['bandana', 1.2], ['flower', 1]]);
   const hatColor = R.chance(0.5) ? hex(R.pick(O.acc)) : R.pick(O.top).c;
-  const glasses = R.chance(0.15);
-  const glassColor = R.pick([hex('#2a2a2e'), hex('#7a4a2a'), hex('#b0b4bc'), hex('#a83a3a')]);
+  let glasses = R.chance(0.15);
+  let glassColor = R.pick([hex('#2a2a2e'), hex('#7a4a2a'), hex('#b0b4bc'), hex('#a83a3a')]);
+  const hat0 = hat, glasses0 = glasses;
+  if (X.ht === 'none') hat = 'none';
+  if (X.gl != null) { glasses = X.gl >= 0; if (glasses) glassColor = hex(GLASS_EDIT[X.gl][1]); }
   const watch = R.chance(0.12);
   const hatName = { none: '', cap: '帽子', beanie: 'ニット帽', straw: '麦わら帽子', headband: 'ヘアバンド', bandana: 'バンダナ', flower: '花かざり', ribbon: 'リボン' }[hat];
   const extras = [hatName, glasses ? 'めがね' : '', apron ? 'エプロン' : '', scarf ? 'マフラー' : '', watch ? 'うで時計' : ''].filter(Boolean);
@@ -261,9 +315,16 @@ export function makeSkin(seed, body = 'none') {
         // 目は 2 マス：白目（または明るい瞳のつや）＋色のある瞳。黒 1 色にはしない
         if (eyeStyle === 'white') { if (u === 1 || u === 6) return [244, 244, 246]; if (u === 2 || u === 5) return tone(eye, 1.05); }
         else if (eyeStyle === 'big') { if (u === 1 || u === 6) return mix(tone(eye, 1.3), [255, 255, 255], 0.3); if (u === 2 || u === 5) return tone(eye, 0.95); }
+        else if (eyeStyle === 'tall') { if (u === 1 || u === 6) return [246, 246, 248]; if (u === 2 || u === 5) return mix(tone(eye, 1.25), [255, 255, 255], 0.15); } // たて長：上は白目とつや、下の段に濃い瞳
+        else if (eyeStyle === 'sleepy') { if (u === 1 || u === 2 || u === 5 || u === 6) return tone(mix(hairDark, eye, 0.35), (u === 2 || u === 5) ? 0.85 : 1); } // ねむそう：閉じかけの線
         else if (u === 2 || u === 5) return tone(eye, 0.85);
       }
-      if (v === 3 && (u === 1 || u === 2 || u === 5 || u === 6)) return darkGirl ? tone(mix(hairDark, skin, 0.35), 1.05) : eyeStyle === 'big' || lashes ? hairDark : tone(mix(hairDark, skin, style.bald ? 0.5 : 0.15), 1);
+      if (eyeStyle === 'tall' && v === 5) { if (u === 2 || u === 5) return tone(eye, 0.8); if (u === 1 || u === 6) return tone(eye, 1.0); }
+      if (v === 3 && (u === 1 || u === 2 || u === 5 || u === 6) && brow !== 'none' && !(brow === 'short' && (u === 1 || u === 6))) {
+        if (brow === 'thick') return tone(hairDark, darkGirl ? 0.95 : 0.8);
+        if (brow === 'light') return tone(mix(hairDark, skin, 0.55), 1);
+        return darkGirl ? tone(mix(hairDark, skin, 0.35), 1.05) : eyeStyle === 'big' || lashes ? hairDark : tone(mix(hairDark, skin, style.bald ? 0.5 : 0.15), 1);
+      }
       if (lashes && v === 4 && (u === 0 || u === 7) && d <= 4) return tone(hairDark, 0.9); // まつ毛（目じり）
       if (facial === 'mustache' && v === 5 && u >= 2 && u <= 5) return tone(hair, 0.85);
       if (facial === 'beard' && v >= 6 && !(v === 6 && (u === 3 || u === 4))) return { c: tone(hair, 0.85 + (v === 7 ? -0.1 : 0)), amp: 0.06 };
@@ -275,7 +336,9 @@ export function makeSkin(seed, body = 'none') {
       if (mouth === 'small' && v === 6 && u === 4) return lip;
       if (mouth === 'smile') { if (v === 6 && u >= 3 && u <= 4) return lip; if (v === 5 && (u === 2 || u === 5) && facial === 'none') return mix(lip, skin, 0.4); }
       if (mouth === 'open' && v === 6 && (u === 3 || u === 4)) return u === 3 ? [110, 40, 46] : [150, 60, 64];
-      if (blush && v === 5 && (u === 1 || u === 6)) c = mix(skin, [236, 120, 120], 0.35);
+      if (mouth === 'grin' && v === 6 && u >= 2 && u <= 5) return u === 2 || u === 5 ? lip : [240, 238, 232]; // 歯を見せる
+      if (mouth === 'tongue') { if (v === 6 && (u === 3 || u === 4)) return lip; if (v === 7 && u === 4) return [222, 108, 120]; } // ぺろっと舌
+      if (blush && v === 5 && (u === 1 || u === 6)) c = mix(skin, blushC, 0.35);
       if (freckles && v === 5 && (u === 1 || u === 2 || u === 5 || u === 6) && ((u + seedNum) % 2 === 0)) f *= 0.84;
       if (v === 7) f *= 0.94;
       if (u === 0 || u === 7) f *= 0.95;
@@ -583,7 +646,12 @@ export function makeSkin(seed, body = 'none') {
 
   // bottom・dress・hat・facial は、見た目が男性・女性のどちらに見えるかの仕分け（tools/skin_gender.js）に使う
   // style はもとの髪型（男性・女性っぽさの仕分けはこれで決める）、hair は描いた髪型
-  return { px: S.px, traits, style: baseStyle.id, hair: style.id, slim, body, seed, bottom, dress, hat, facial };
+  // cur：今の見た目が LOOK_PARTS のどれか（見た目を変える画面で、今の物に印を付ける。表にない色は null）
+  const hexOf = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+  const idx = (L, c) => { const i = L.findIndex(([, h]) => h === hexOf(c)); return i < 0 ? null : i; };
+  const hairKey = X.hs || (style === baseStyle ? baseStyle.id : Object.keys(HAIR_VARIANTS).find((k) => style.name === HAIR_VARIANTS[k].name) || style.id);
+  const cur = { sk: idx(SKIN_EDIT, skin), hs: hairKey, hc: idx(HAIR_EDIT, hair), es: eyeStyle, ec: idx(EYE_EDIT, eye), br: brow, la: lashes ? 1 : 0, mo: mouth, ch: blush && freckles ? 'both' : blush ? (X.ch === 'red' ? 'red' : 'pink') : freckles ? 'freckle' : 'none', fa: facial, gl: glasses ? idx(GLASS_EDIT, glassColor) : -1, ht: hat === 'none' && hat0 !== 'none' ? 'none' : 'keep', hasHat: hat0 !== 'none', hasGlasses: glasses0 };
+  return { px: S.px, traits, style: baseStyle.id, hair: style.id, slim, body, seed, bottom, dress, hat, facial, cur };
 }
 // プロフィールに入れる値（"female:12345"）を読む。だめなら null
 export function parseLook(s) {

@@ -33,6 +33,7 @@ function clean(j) {
     if (typeof s.food === 'string' && require('../js/profile-fields.js').inChoices('food', s.food)) { o.food = s.food; const t = ISO(s.foodAt) || ISO(s.at); if (t) o.foodAt = t; } // 好きな食べ物
     if (typeof s.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(s.mbti)) { o.mbti = s.mbti; const t = ISO(s.mbtiAt) || ISO(s.at); if (t) o.mbtiAt = t; } // MBTI
     if (['m', 'f', 's'].includes(s.gender)) { o.gender = s.gender; const t = ISO(s.genderAt) || ISO(s.at); if (t) o.genderAt = t; } // 性別（遊ぶの画面）
+    if (s.look && typeof s.look === 'object' && !Array.isArray(s.look)) { const t = ISO(s.lookAt) || ISO(s.at); if (t) { o.look = s.look; o.lookAt = t; } } // 見た目を変えた所（値は tools/oremode.js が js/skingen.js の決まりで確かめる）
     if (Object.keys(o).length) out.settings[k] = o;
   }
   for (const [d, m] of Object.entries((j && j.days) || {})) {

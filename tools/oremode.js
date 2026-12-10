@@ -59,7 +59,7 @@ function applyOreComments(S, comments, { day = 0, date = '', owners = [] } = {})
 
 // play.json の settings（{ 村人の key: { oreMode: 'self'|'storage', oreAt|at, birthday, birthdayAt|at } }）を村人に入れる
 function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
-  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [] };
+  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [], look: [] };
   for (const [k, s] of Object.entries(settings || {})) {
     const v = (S.villagers || []).find((x) => x.key === k);
     if (!v || v.left || !s) continue;
@@ -93,8 +93,20 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
       if (ch) out.gender.push(v);
       if (!v.profileAt || Date.parse(v.profileAt) < gT) v.profileAt = new Date(gT).toISOString();
     }
+    // 見た目を変えた所（自分の村人のページの「見た目を変える」）。服・体の種類・シードは今のまま、opt だけ入れる。{} はもとの見た目に戻す
+    //   細かい値の決まりは js/skingen.js の cleanLookOpt（表にない値は絵を作る時に捨てる）。ここでは形だけ見る
+    const lkT = Date.parse(s.lookAt || s.at);
+    if (s.look && typeof s.look === 'object' && Number.isFinite(lkT) && !(v.lookAt && Date.parse(v.lookAt) >= lkT)) {
+      const opt = {};
+      for (const [k, x] of Object.entries(s.look)) if (LOOK_KEYS.includes(k) && ((typeof x === 'string' && /^[a-z]{1,10}$/.test(x)) || (Number.isInteger(x) && x >= -1 && x <= 11))) opt[k] = x;
+      const base = v.look || { body: v.skinBody || 'none', seed: v.skin || 0 };
+      const nw = { body: base.body, seed: base.seed, ...(Object.keys(opt).length ? { opt } : {}) };
+      if (JSON.stringify(v.look || null) !== JSON.stringify(nw) && (v.look || nw.opt)) { v.look = nw; out.look.push(v); }
+      v.lookAt = new Date(lkT).toISOString();
+    }
   }
   return out;
 }
+const LOOK_KEYS = ['sk', 'hs', 'hc', 'es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gl', 'ht'];
 
 module.exports = { parseOreMode, applyOreComments, applyPlaySettings, modeOf, MODE_JA, WEB };

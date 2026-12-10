@@ -4931,6 +4931,35 @@ t('遊ぶの画面の性別：play.js が写し、oremode が新しい時だけ 
   OMx.applyPlaySettings(s2, { b: { gender: 's', at: '2026-12-06T00:00:00Z' } });
   assert.deepStrictEqual([s2.villagers[0].gender, s2.villagers[0].skinBody], ['s', undefined], 'ひみつ・見た目を選んだ人はスキンを変えない');
 });
+t('見た目を変える：web の look は v.look.opt に入る（体の種類・シードはそのまま）・古い設定は使わない・{} でもとに戻る・服の絵は変わらない', () => {
+  const PLx = require('../tools/play'), OMx = require('../tools/oremode');
+  const cl = PLx.clean({ settings: { a: { look: { hs: 'bob', hc: 3 }, lookAt: '2026-12-10T01:00:00Z' } } });
+  assert.deepStrictEqual(cl.settings.a, { look: { hs: 'bob', hc: 3 }, lookAt: '2026-12-10T01:00:00.000Z' });
+  const S = { villagers: [{ key: 'a', skin: 9, skinBody: 'female' }] };
+  const out = OMx.applyPlaySettings(S, { a: { look: { hs: 'bob', hc: 3, bad: 'x', sk: 99 }, lookAt: '2026-12-10T01:00:00Z' } });
+  assert.deepStrictEqual(S.villagers[0].look, { body: 'female', seed: 9, opt: { hs: 'bob', hc: 3 } });
+  assert.strictEqual(out.look.length, 1);
+  OMx.applyPlaySettings(S, { a: { look: { hs: 'long' }, lookAt: '2026-12-09T00:00:00Z' } });
+  assert.strictEqual(S.villagers[0].look.opt.hs, 'bob', '古い設定は使わない');
+  OMx.applyPlaySettings(S, { a: { look: {}, lookAt: '2026-12-11T00:00:00Z' } });
+  assert.deepStrictEqual(S.villagers[0].look, { body: 'female', seed: 9 }, '{} でもとに戻る');
+  const out2 = execFileSync(process.execPath, ['--input-type=module', '-e', `import { makeSkin, cleanLookOpt, LOOK_PARTS } from ${JSON.stringify(require('url').pathToFileURL(path.join(ROOT, 'js/skingen.js')).href)};
+    import { cleanLook } from ${JSON.stringify(require('url').pathToFileURL(path.join(ROOT, 'tools/webhook/worker.mjs')).href)};
+    const a = makeSkin(42, 'female'), b = makeSkin(42, 'female', { hs: 'bob', hc: 3, sk: 0, es: 'tall', mo: 'grin' });
+    const head = (i) => { const x = (i / 4) % 64, y = Math.floor(i / 4 / 64); return y < 16; };
+    let body = 0, face = 0; for (let i = 0; i < a.px.length; i++) { if (a.px[i] !== b.px[i] && head(i)) face++; }
+    const c = makeSkin(42, 'female', { mo: 'grin', es: 'tall', ec: 2, br: 'thick' }); for (let i = 0; i < a.px.length; i++) if (a.px[i] !== c.px[i] && !head(i)) body++;
+    const sameWorker = LOOK_PARTS.every((p) => p.items.every((it) => cleanLook({ [p.k]: it.v }) && cleanLook({ [p.k]: it.v })[p.k] === it.v));
+    console.log(JSON.stringify({ face, body, bad: cleanLookOpt({ hs: 'x', sk: 1 }), w: cleanLook({ hs: 'x' }), sameWorker, cur: b.cur.hs, nHair: LOOK_PARTS[1].items.length }));`], { encoding: 'utf8' });
+  const r = JSON.parse(out2.trim().split('\n').pop());
+  assert.ok(r.face > 0, '顔は変わる');
+  assert.strictEqual(r.body, 0, '顔だけ変えた時、服・体の絵は 1 点も変わらない');
+  assert.deepStrictEqual(r.bad, { sk: 1 }, '表にない値は捨てる');
+  assert.strictEqual(r.w, null, '受け口は変な値を断る');
+  assert.ok(r.sameWorker, '受け口の表と js/skingen.js の表が同じ');
+  assert.strictEqual(r.cur, 'bob');
+  assert.ok(r.nHair >= 10);
+});
 t('鍛冶屋：鉱石を自分で持つ人の装備は、本人の鉱石を先に使う（チェストの分は残る）', () => {
   const SMx = loadEsm('smithing.js'), CRx = require('../tools/craft');
   const cfg = liveCfg();

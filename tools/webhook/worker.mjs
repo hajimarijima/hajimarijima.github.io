@@ -746,6 +746,14 @@ const validKey = (k) => typeof k === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(k)
 const validMe = (t) => typeof t === 'string' && /^[A-Za-z0-9]{32}$/.test(t);
 // 誕生日 'MM-DD'（ありえない日は受け取らない。2/29 はよい）
 const BD_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+// 見た目を変えた所（me.html の「見た目を変える」）。js/skingen.js の LOOK_PARTS と同じ値だけ通す。正しい項目だけの物を返す（{} も可）。変な形は null
+const LOOK_OK = { sk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], hs: ['short', 'fshort', 'sidepart', 'swept', 'spiky', 'curly', 'buzz', 'bald', 'bangs', 'bob', 'hime', 'semilong', 'long', 'longbangs', 'ponytail', 'twintail', 'bun', 'braid', 'braidf'], hc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], es: ['white', 'big', 'tall', 'dot', 'sleepy'], ec: [0, 1, 2, 3, 4, 5, 6, 7], br: ['normal', 'short', 'thick', 'light', 'none'], la: [0, 1], mo: ['line', 'smile', 'small', 'open', 'grin', 'tongue'], ch: ['none', 'pink', 'red', 'freckle', 'both'], fa: ['none', 'mustache', 'beard'], gl: [-1, 0, 1, 2, 3], ht: ['keep', 'none'] };
+export function cleanLook(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 20) return null;
+  const out = {};
+  for (const [k, ok] of Object.entries(LOOK_OK)) if (k in o) { if (!ok.includes(o[k])) return null; out[k] = o[k]; }
+  return out;
+}
 export const validBirthday = (s) => { const m = typeof s === 'string' && /^(\d{2})-(\d{2})$/.exec(s); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= BD_DAYS[+m[1] - 1]; };
 export const jstDate = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 export function newMeToken() { return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => ME_CHARS[b % ME_CHARS.length]).join(''); }
@@ -1069,8 +1077,11 @@ async function playCore(request, env, nowMs = Date.now()) {
     //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
     // 好きな食べ物（food：文字だけ 10 文字まで）と MBTI（mbti：16 タイプ）も。変わっていない項目は送らなくてよい
     // 性別（gender：m 男の子・f 女の子・s ひみつ。遊ぶの画面から）も。どれを送っても KV に書くのは 1 回だけ
-    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body, hasGender = 'gender' in body;
-    if (!hasOre && !hasBd && !hasFood && !hasMbti && !hasGender) return res({ error: 'nothing to save' }, 400);
+    // 見た目（look：{ sk, hs, hc, … }。js/skingen.js の LOOK_PARTS と同じ値だけ。{} はもとの見た目に戻す）も
+    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body, hasGender = 'gender' in body, hasLook = 'look' in body;
+    if (!hasOre && !hasBd && !hasFood && !hasMbti && !hasGender && !hasLook) return res({ error: 'nothing to save' }, 400);
+    const look = hasLook ? cleanLook(body.look) : null;
+    if (hasLook && !look) return res({ error: 'bad look' }, 400);
     if (hasGender && !['m', 'f', 's'].includes(body.gender)) return res({ error: 'bad gender' }, 400);
     if (hasOre && !['self', 'storage'].includes(body.oreMode)) return res({ error: 'bad oreMode' }, 400);
     if (hasBd && !validBirthday(body.birthday)) return res({ error: 'bad birthday' }, 400);
@@ -1082,13 +1093,14 @@ async function playCore(request, env, nowMs = Date.now()) {
     if (hasMbti && !(typeof body.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(body.mbti))) return res({ error: 'bad mbti' }, 400);
     const nowIso = new Date(nowMs).toISOString();
     const s0 = await readJ(kv, 'set:' + v, {});
-    if ((!hasOre || s0.oreMode === body.oreMode) && (!hasBd || s0.birthday === body.birthday) && (!hasFood || s0.food === body.food) && (!hasMbti || s0.mbti === body.mbti) && (!hasGender || s0.gender === body.gender)) return res({ settings: s0 }); // 同じ値なら書かない
+    if ((!hasOre || s0.oreMode === body.oreMode) && (!hasBd || s0.birthday === body.birthday) && (!hasFood || s0.food === body.food) && (!hasMbti || s0.mbti === body.mbti) && (!hasGender || s0.gender === body.gender) && (!hasLook || JSON.stringify(s0.look || {}) === JSON.stringify(look))) return res({ settings: s0 }); // 同じ値なら書かない
     const s = { ...s0, at: nowIso };
     if (hasOre) { s.oreMode = body.oreMode; s.oreAt = nowIso; }
     if (hasBd) { s.birthday = body.birthday; s.birthdayAt = nowIso; }
     if (hasFood) { s.food = body.food; s.foodAt = nowIso; }
     if (hasMbti) { s.mbti = body.mbti; s.mbtiAt = nowIso; }
     if (hasGender) { s.gender = body.gender; s.genderAt = nowIso; }
+    if (hasLook) { s.look = look; s.lookAt = nowIso; }
     await kv.put('set:' + v, JSON.stringify(s));
     return res({ settings: s });
   }

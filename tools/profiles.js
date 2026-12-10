@@ -47,7 +47,7 @@ function applyProfiles(villagers, pubDocs, privDocs, fields, { day = null, start
           if ((v.lookRerolls || 0) >= 1 || nw.body === cur.body) { report.rejected.push({ key, field: f.id, reason: '見た目の引き直しは、体の種類を変えた時に 1 回だけです' }); continue; }
           v.lookRerolls = (v.lookRerolls || 0) + 1;
         }
-        v.look = { body: nw.body, seed: nw.seed };
+        v.look = { body: nw.body, seed: nw.seed, ...(v.look && v.look.opt ? { opt: v.look.opt } : {}) }; // 見た目を変えた所（opt）は残す
       }
       else if (f.type === 'shape') { v.body = ok[f.id]; prof[f.id] = ok[f.id]; } // 体型：いつでも変えられる（引き直しの回数とは別）
       else if (f.id === 'startTool') {

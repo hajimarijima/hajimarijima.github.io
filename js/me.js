@@ -11,6 +11,7 @@ import { skinSrc, skinSlim } from './common.js';
 import { whoami, atName, api, forget, withDemo, loginFormHtml, bindLoginForm } from './mine.js';
 import { renderReferral } from './referral.js';
 import { listOf, pick } from './choices.js'; // 好きな食べ物は選ぶだけ（js/choices.json）
+import { renderLookEdit } from './lookedit.js';
 
 nav('me.html');
 const main = document.getElementById('main');
@@ -47,6 +48,7 @@ async function run() {
     (fish ? `<div class="me-row"><span class="me-k">釣り</span><span>${esc(fish.replace('いちばんの大物：', ''))}</span></div>` : '') +
     `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
     '</div></section>' +
+    `<h2 class="me-h">${icon('circle-user', { size: 20 })}<span>見た目を変える</span></h2><section class="card mecard lookedit" id="melook"></section>` +
     `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
     // 鉱石の持ち方（自分で持つ／倉庫）の選ぶ欄はなくした。掘った鉱石はいつも自分の持ち物に入る（tools/oremode.js）
     `<section class="card mecard"><form id="setf"><fieldset class="me-set me-bday"><legend>誕生日</legend>` +
@@ -107,10 +109,21 @@ async function run() {
     forget(); location.replace('me.html');
   };
   viewer(document.getElementById('meview'), v, L, config);
+  // 見た目を変える（js/lookedit.js）。今の値：web で保存した見た目（島に入る前でも）→ 島の村人の見た目
+  const SL = (W.me && W.me.settings) || {};
+  const webNewer = SL.look && !(v.lookAt && Date.parse(v.lookAt) >= Date.parse(SL.lookAt || SL.at || 0));
+  renderLookEdit(document.getElementById('melook'), v, {
+    opt0: demo ? demoLook : webNewer ? SL.look : v.look && v.look.opt,
+    save: async (o) => {
+      if (demo) { demoLook = o; return '見本なので保存していません。'; }
+      await api(config, '/me/settings', { look: o });
+      return '保存しました。次の日の島から、この見た目になります。';
+    },
+  });
   load('villagers').then((vs) => renderReferral(document.getElementById('meref'), v, vs, config)).catch((e) => console.warn('招待', e));
   if (W.me && W.me.staff) import('./playtime.js').then((m) => m.renderPlaytime(main, W)).catch((e) => console.warn('プレイ時間', e)); // 管理者だけ
 }
-let demoBd = null, demoFood = null, demoMbti = null;
+let demoBd = null, demoFood = null, demoMbti = null, demoLook = null;
 const MBTI16 = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
 
 // 村人の 3D の姿（ゆっくり回る。ドラッグで回せる）
