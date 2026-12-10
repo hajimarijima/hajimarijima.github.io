@@ -1708,12 +1708,11 @@ export function applyOp(config, L, op, store = null) {
     }
     L.coin = mkHave(L, null, MK_COIN) + coin;
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).join('・') + `（島コイン ${coin}）`;
-  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアのレシピ（L.recipes。持っていると模様替えでその家具を置ける）。受け口の /play/coin だけが積む
-    const id = String(op.item || ''), key = op.kind === 'room' ? 'recipes' : op.kind === 'look' ? 'looks' : null;
-    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'recipes') !== id.startsWith('F:')) return fail('形がちがう');
-    const have = Array.isArray(L[key]) ? L[key] : [];
-    if (!have.includes(id)) L[key] = [...have, id];
-    text = `${key === 'recipes' ? 'インテリアのレシピ' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
+  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアの家具（L.furn = { 'F:id': 個数 }。12/10 本人「当たった家具をそのまま渡す」：レシピにせず、そのまま部屋に置ける）。受け口の /play/coin だけが積む
+    const id = String(op.item || ''), key = op.kind === 'room' ? 'furn' : op.kind === 'look' ? 'looks' : null;
+    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'furn') !== id.startsWith('F:')) return fail('形がちがう');
+    if (key === 'furn') { const f = L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? { ...L.furn } : {}; f[id] = (f[id] | 0) + 1; L.furn = f; } else { const have = Array.isArray(L[key]) ? L[key] : []; if (!have.includes(id)) L[key] = [...have, id]; }
+    text = `${key === 'furn' ? '家具' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
   } else if (op.t === 'coin') { // 島コインが増える・減る（受け口の /play/coin だけが積む。減る時は足りるか確かめる）
     const n = op.n;
     if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 100000 || !COIN_SRC[op.src]) return fail('形がちがう');
@@ -2171,7 +2170,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   if (!C.on) return res({ error: '島コインはまだ準備中です' }, 403);
   const view = async (extra = {}) => { // own：集めた着せ替えとインテリアのレシピ
     const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, P.ops).L;
-    return res({ coin: mkHave(L, null, MK_COIN), own: { looks: Array.isArray(L.looks) ? L.looks : [], recipes: Array.isArray(L.recipes) ? L.recipes : [] }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
+    return res({ coin: mkHave(L, null, MK_COIN), own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
   };
   if (request.method === 'GET') return view();
   const save = () => kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
@@ -2211,7 +2210,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const rnd = wsRnd(env), rank = coinGachaRank(cfg, rnd, kind), it = coinGachaPick(cfg, cat, kind, rank, rnd) || coinGachaPick(cfg, cat, kind, 'N', rnd); // 段と品はここで決める
     if (!it) return res({ error: 'ガチャの準備中です' }, 503);
     const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, [...P.ops, ...(day.gains || []).filter((g) => g && !P.ops.some((o) => o.id === g.id))]).L;
-    const dup = (Array.isArray(L[kind === 'room' ? 'recipes' : 'looks']) ? L[kind === 'room' ? 'recipes' : 'looks'] : []).includes(it.id);
+    const dup = kind === 'look' && (Array.isArray(L.looks) ? L.looks : []).includes(it.id); // 家具は何個でも持てる（同じ物が出てもそのまま渡す）
     if (dup) dayCoin(day, C.gacha.dupBack, 'gacha', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 持っている物：島コインを少しもどす（1 日の上限に数えない）
     else (day.gains = day.gains || []).push({ id: rid(), t: 'own', kind, item: it.id, name: it.name, at: new Date(nowMs).toISOString() }); // 持ち物に入れるのは毎日の更新（その日の記録といっしょに書くので書き込みは増えない）
     await save(); return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });

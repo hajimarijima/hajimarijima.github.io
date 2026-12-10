@@ -11,10 +11,10 @@ const RANK = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェ�
 function demoBackend(config) {
   const C = coinCfg(config), day = { fish: 1, chores: 3, treasure: false, arcade: 0, mis: [], coinIn: 0, spins: 0, workMin: 0, work: null };
   let coin = 300, cat = null;
-  const own = { looks: [], recipes: [] };
+  const own = { looks: [], furn: {} };
   const earn = (n) => { const k = Math.min(n, coinRoom(config, day)); day.coinIn += k; coin += k; return k; };
   for (const m of coinMissionsDue(config, day)) { day.mis.push(m.id); earn(m.coin); }
-  const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], recipes: [...own.recipes] }, ...extra });
+  const view = (extra = {}) => ({ coin, day: { ...day, room: coinRoom(config, day) }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, own: { looks: [...own.looks], furn: { ...own.furn } }, ...extra });
   const pay = (n) => { if (coin < n) throw new Error('島コインが足りない'); coin -= n; };
   return async (body) => {
     if (!body) return view();
@@ -26,8 +26,8 @@ function demoBackend(config) {
       const it = coinGachaPick(config, cat, kind, coinGachaRank(config, Math.random, kind), Math.random);
       if (!it) throw new Error('ガチャの中身がない');
       pay(kind === 'room' ? C.price.gachaRoom : C.price.gachaLook);
-      const L = kind === 'room' ? own.recipes : own.looks, dup = L.includes(it.id);
-      if (dup) coin += C.gacha.dupBack; else L.push(it.id);
+      const dup = kind === 'look' && own.looks.includes(it.id); // 家具は何個でも（そのまま渡す）
+      if (dup) coin += C.gacha.dupBack; else if (kind === 'room') own.furn[it.id] = (own.furn[it.id] | 0) + 1; else own.looks.push(it.id);
       return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });
     }
     if (body.t === 'roulette') { const t = rlBetsTotal(config, body.bets); if (!t) throw new Error('賭け方がちがう'); pay(t); const r = coinRoulette(config, body.bets, Math.random); coin += r.back; day.spins++; return view({ spin: r }); }
@@ -143,6 +143,8 @@ export function openCoinPanel(host, opts = {}) {
   const el = document.createElement('div'); el.className = 'cp'; host.append(el);
   const cl = opts.client || coinClient(config, W), call = (body) => cl.call(body);
   let S = null, msg = '', got = null, tot = null;
+  // インテリアは当たった家具をそのまま持ち物（模様替えの家具の入れ物 town.roomOwn2）へ。すぐ部屋に置ける（12/10 本人：レシピにしない）
+  const furnGive = (id) => { try { const k = 'town.roomOwn2', fid = String(id).replace(/^F:/, ''), o = JSON.parse(localStorage.getItem(k) || 'null') || {}; o[fid] = (o[fid] || 0) + 1; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* 入らなくてもよい（受け口の L.furn が本当の持ち物） */ } };
   fetch('data/gacha.json').then((r) => r.json()).then((c) => { tot = { look: (c.look || []).length, room: (c.room || []).length }; if (S) draw(); }).catch(() => {});
   const say = (t) => { msg = t; got = null; const m = el.querySelector('.cp-msg'); if (m) m.textContent = t; const g = el.querySelector('.cp-got'); if (g) g.remove(); };
   // ガチャで出た物：絵（img/gacha/<id>.png。インテリアは F:fid → F_fid.png）・段・名前・持っていたか
@@ -150,7 +152,7 @@ export function openCoinPanel(host, opts = {}) {
     if (!got) return '';
     const src = 'img/gacha/' + String(got.id).replace(':', '_') + '.png';
     return `<div class="cp-got r-${got.rank}"><img src="${src}" alt=""><span class="cp-gr">${RANK[got.rank] || got.rank}</span><b>${got.name}</b>` +
-      `<small>${got.dup ? `持っている・${got.back} 枚もどった` : got.kind === 'room' ? 'レシピを おぼえた' : 'NEW'}</small></div>`;
+      `<small>${got.dup ? `持っている・${got.back} 枚もどった` : got.kind === 'room' ? 'お部屋に置ける' : 'NEW'}</small></div>`;
   };
   const draw = () => {
     if (!S) { el.innerHTML = '<p class="cp-msg">よみこみ中…</p>'; return; }
@@ -178,7 +180,7 @@ export function openCoinPanel(host, opts = {}) {
   const buy = (what) => {
     got = null;
     if (what === 'medicine') run({ t: 'medicine' }, () => { msg = 'お薬を買いました'; });
-    else run({ t: 'gacha', kind: what }, (r) => { msg = `${RANK[r.gacha.rank]}が出た！`; got = r.gacha; });
+    else run({ t: 'gacha', kind: what }, (r) => { msg = `${RANK[r.gacha.rank]}が出た！`; got = r.gacha; if (got.kind === 'room') furnGive(got.id); });
   };
   draw(); run(undefined);
   return { el, close: () => el.remove(), state: () => S };

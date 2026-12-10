@@ -425,16 +425,17 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       assert.strictEqual(sim.L.coin, 80); assert.ok(sim.results.every((x) => x.ok));
       assert.strictEqual(WS.applyOp(C, { coin: 5, inv: [] }, { t: 'coin', n: -10, src: 'gacha' }).ok, false, '足りない時は減らない');
       assert.strictEqual(WS.applyOp(C, { coin: 5, inv: [] }, { t: 'coin', n: 10, src: 'hack' }).ok, false, '知らない src は通さない');
-      // ガチャ：品も受け口が data/gacha.json から選ぶ。出た物は own として積み、毎日の更新で L.looks / L.recipes に入る。持っている物はコインを少しもどす
-      C.coin.price = { gachaLook: 30, gachaRoom: 30 }; W._resetSiteConfig();
+      // ガチャ：品も受け口が data/gacha.json から選ぶ。出た物は own として積み、毎日の更新で L.looks / L.furn（家具はそのまま個数で）に入る。持っている着せ替えはコインを少しもどす
+      C.coin.price = { gachaLook: 30, gachaRoom: 5 }; W._resetSiteConfig();
       const GC = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gacha.json'), 'utf8')), firstN = GC.look.find((x) => x[2] === 'N' && x[3] !== 'skin');
       rv = [0, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'look' }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
       assert.deepStrictEqual([r.j.gacha.id, r.j.gacha.rank, r.j.gacha.dup, r.j.coin], [firstN[0], 'N', false, 50]);
       rv = [0, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'look' }); assert.deepStrictEqual([r.j.gacha.dup, r.j.gacha.back, r.j.coin], [true, 20, 40], '持っている物は 20 枚もどる');
-      rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.ok(r.j.gacha.id.startsWith('F:') && r.j.gacha.rank === 'SSR', 'インテリアはレシピ');
+      rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.ok(r.j.gacha.id.startsWith('F:') && r.j.gacha.rank === 'SSR', 'インテリアは家具');
+      const fid = r.j.gacha.id; rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.deepStrictEqual([r.j.gacha.id, r.j.gacha.dup, r.j.gacha.back], [fid, false, 0], '同じ家具でももどさず、そのまま渡す');
       const sim2 = WS.simulate(C, life.bob, [], JSON.parse(store.get(dk)).gains);
-      assert.ok(sim2.results.every((x) => x.ok)); assert.deepStrictEqual([sim2.L.looks, sim2.L.recipes, sim2.L.coin], [[firstN[0]], [r.j.gacha.id], 10]);
-      assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'room', item: 'L001' }).ok, false, 'レシピは家具だけ');
+      assert.ok(sim2.results.every((x) => x.ok)); assert.deepStrictEqual([sim2.L.looks, sim2.L.furn, sim2.L.coin], [[firstN[0]], { [fid]: 2 }, 30]);
+      assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'room', item: 'L001' }).ok, false, 'インテリアは家具だけ');
       assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'look', item: '../x' }).ok, false, '知らない形は通さない');
       assert.ok(GC.look.length > 100 && GC.room.length > 50 && GC.look.every((x) => /^(L\d{3}|S\d{1,3})$/.test(x[0])) && GC.room.every((x) => /^F:[a-z0-9_]{1,40}$/.test(x[0])), '一覧の id');
       // ガチャの段の確率（合計 100）

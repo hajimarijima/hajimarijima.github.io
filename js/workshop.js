@@ -391,12 +391,11 @@ export function applyOp(config, L, op, store = null) {
     }
     L.coin = mkHave(L, null, MK_COIN) + coin;
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).join('・') + `（島コイン ${coin}）`;
-  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアのレシピ（L.recipes。持っていると模様替えでその家具を置ける）。受け口の /play/coin だけが積む
-    const id = String(op.item || ''), key = op.kind === 'room' ? 'recipes' : op.kind === 'look' ? 'looks' : null;
-    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'recipes') !== id.startsWith('F:')) return fail('形がちがう');
-    const have = Array.isArray(L[key]) ? L[key] : [];
-    if (!have.includes(id)) L[key] = [...have, id];
-    text = `${key === 'recipes' ? 'インテリアのレシピ' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
+  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアの家具（L.furn = { 'F:id': 個数 }。12/10 本人「当たった家具をそのまま渡す」：レシピにせず、そのまま部屋に置ける）。受け口の /play/coin だけが積む
+    const id = String(op.item || ''), key = op.kind === 'room' ? 'furn' : op.kind === 'look' ? 'looks' : null;
+    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'furn') !== id.startsWith('F:')) return fail('形がちがう');
+    if (key === 'furn') { const f = L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? { ...L.furn } : {}; f[id] = (f[id] | 0) + 1; L.furn = f; } else { const have = Array.isArray(L[key]) ? L[key] : []; if (!have.includes(id)) L[key] = [...have, id]; }
+    text = `${key === 'furn' ? '家具' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
   } else if (op.t === 'coin') { // 島コインが増える・減る（受け口の /play/coin だけが積む。減る時は足りるか確かめる）
     const n = op.n;
     if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 100000 || !COIN_SRC[op.src]) return fail('形がちがう');
