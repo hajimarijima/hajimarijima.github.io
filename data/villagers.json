@@ -1794,5 +1794,23 @@
   "display": "haniwatapo",
   "via": "dm",
   "joinedAt": "21:31"
+ },
+ {
+  "key": "cd1584496f",
+  "igId": "871110225e4133b0",
+  "name": "ko.sei.k",
+  "userHash": "79943e1d86bd378e",
+  "skin": 48,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "08-28",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "ko.sei.k",
+  "via": "dm",
+  "joinedAt": "21:52"
  }
 ]
