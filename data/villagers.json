@@ -1705,5 +1705,23 @@
   "hidden": false,
   "display": "tas._.q7u8",
   "joinedAt": "07:00"
+ },
+ {
+  "key": "72af788d15",
+  "igId": "30e9f2f70306eeb8",
+  "name": "kenichiro01019",
+  "userHash": "6d782e6543993ab6",
+  "skin": 41,
+  "joined": "2026-12-10",
+  "joinedDay": 4,
+  "source": "comment",
+  "birthday": "10-19",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kenichiro01019",
+  "via": "dm",
+  "joinedAt": "18:06"
  }
 ]
