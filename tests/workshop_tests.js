@@ -338,7 +338,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       // 釣りで石
       const fk = cfg().fishing.seaFish[0][0];
       rv = [0.99, 0.001, 0.2, 0.2, 0.9, 0.3];
-      r = await call('/play/fish', tk, { item: fk, cm: cfg().fishing.sizes[fk].min }); assert.ok(r.j.stone && W.stoneOk(cfg(), r.j.stone), '釣りでストーン');
+      r = await call('/play/fish', tk, { item: fk, cm: cfg().fishing.sizes[fk].min }); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.stone, null, '釣りではストーンは出ない');
       const res = await W.default.fetch(new Request('https://w.example/play/pull?days=1', { headers: { Authorization: 'Bearer ' + 'q'.repeat(24) } }), env, {});
       const pj = await res.json(), d = Object.keys(pj.shop)[0], ops = pj.shop[d].amy;
       assert.deepStrictEqual(ops.map((o) => o.t), ['armor', 'socket', 'reroll', 'open', 'gain']);
@@ -350,7 +350,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       WSK.stepWorkshop(Sx, { day: 3, date: d, play: c, hist: () => {}, now: Date.now() });
       const g = Sx.life.amy.kit;
       assert.ok(Object.values(Sx.workshop.results).every((x) => x.ok), JSON.stringify(Sx.workshop.results));
-      assert.strictEqual(g.armor.length, 1); assert.strictEqual(g.stones.length, 2); assert.strictEqual(g.shards, 10);
+      assert.strictEqual(g.armor.length, 1); assert.strictEqual(g.stones.length, 1); assert.strictEqual(g.shards, 10);
       assert.match(Sx.life.amy.diary[0].text, /金のかんむりを作った（穴 3 個）/);
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });

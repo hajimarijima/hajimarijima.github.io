@@ -1112,7 +1112,7 @@ async function playCore(request, env, nowMs = Date.now()) {
       const rnd = wsRnd(env), st = await wsStats(kv, env, v, nowMs, cfg);
       legend = rollLegend(cfg, 'fish', rnd, gearBoost(st, 'fish')); // 激レア（ここで決める。画面は決めない。くらしの「釣りで良い物」で少し出やすい）
       if (legend) (day.legend = day.legend || []).push(legend);
-      stone = wsStone(cfg, st, 'fish', rnd); // まれにストーン
+      // 12/10 本人「釣りで石（ストーン）が釣れるのはやめる」：釣りではストーンを出さない（宝探しは今のまま）
     }
     if (!miss) dayGain(day, [[body.item, 1], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）。その日の記録といっしょに 1 回で書く
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
