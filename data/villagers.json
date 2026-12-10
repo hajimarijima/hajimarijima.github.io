@@ -418,7 +418,9 @@
   "mbti": "INFP",
   "gender": "f",
   "skinBody": "female",
-  "titles": []
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "4ff6713749",
@@ -970,9 +972,7 @@
   "hidden": false,
   "display": "yuna_bado",
   "joinedAt": "18:42",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "16d009abc7",
@@ -1272,7 +1272,10 @@
   },
   "hidden": false,
   "display": "o.kaede1102",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "1d5068d0d0",
@@ -1343,7 +1346,9 @@
   "hidden": false,
   "display": "yuwa.0425",
   "joinedAt": "18:42",
-  "titles": []
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "81c6fcfc09",
@@ -1640,14 +1645,17 @@
   "joinedDay": 3,
   "source": "comment",
   "profile": {
-   "food": "号室に"
+   "food": "ギョーザ"
   },
-  "birthday": "08-11",
+  "birthday": "12-25",
   "hidden": false,
   "display": "riku18811",
   "via": "dm",
-  "profileAt": "2026-12-09T13:22:18.205Z",
-  "joinedAt": "22:22"
+  "profileAt": "2026-12-09T22:24:55.270Z",
+  "joinedAt": "22:22",
+  "oreAt": "2026-12-09T22:24:55.270Z",
+  "oreMode": "keep",
+  "mbti": "ENFP"
  },
  {
   "key": "fdc4a2129c",
@@ -1740,7 +1748,10 @@
   "hidden": false,
   "display": "taryoudisney",
   "via": "dm",
-  "joinedAt": "20:26"
+  "joinedAt": "20:26",
+  "oreAt": "2026-12-10T12:25:27.218Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-10T12:25:27.218Z"
  },
  {
   "key": "1011b5415d",
@@ -1769,13 +1780,17 @@
   "joined": "2026-12-10",
   "joinedDay": 4,
   "source": "comment",
-  "birthday": "11-18",
+  "birthday": "08-15",
   "profile": {
-   "food": "木の実"
+   "food": "お菓子"
   },
   "hidden": false,
   "display": "hayahaya.6767",
-  "joinedAt": "20:51"
+  "joinedAt": "20:51",
+  "oreAt": "2026-12-10T12:35:35.056Z",
+  "oreMode": "keep",
+  "profileAt": "2026-12-10T12:35:35.056Z",
+  "mbti": "ENFJ"
  },
  {
   "key": "e877f564a3",
@@ -1894,13 +1909,17 @@
   "joined": "2026-12-10",
   "joinedDay": 4,
   "source": "comment",
-  "birthday": "05-25",
+  "birthday": "07-18",
   "profile": {
    "food": "たまご"
   },
   "hidden": false,
   "display": "hi7t.a2525",
   "via": "dm",
-  "joinedAt": "22:35"
+  "joinedAt": "22:35",
+  "oreAt": "2026-12-10T14:15:23.292Z",
+  "oreMode": "chest",
+  "profileAt": "2026-12-10T14:15:23.292Z",
+  "mbti": "ISFP"
  }
 ]
