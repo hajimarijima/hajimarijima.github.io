@@ -73,7 +73,7 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
     }
     // 好きな食べ物・MBTI（自分の村人のページの設定）。コメントで書いた方が新しければそちらを使う（profileAt で比べる。誕生日と同じ）
     const foodT = Date.parse(s.foodAt || s.at);
-    if (typeof s.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(s.food) && !require('../js/profile-fields.js').badWord(s.food) && Number.isFinite(foodT) && !(p0 > foodT)) {
+    if (typeof s.food === 'string' && require('../js/profile-fields.js').inChoices('food', s.food) && Number.isFinite(foodT) && !(p0 > foodT)) {
       if (!v.profile || v.profile.food !== s.food) { v.profile = { ...(v.profile || {}), food: s.food }; out.food.push(v); }
       if (!v.profileAt || Date.parse(v.profileAt) < foodT) v.profileAt = new Date(foodT).toISOString();
     }

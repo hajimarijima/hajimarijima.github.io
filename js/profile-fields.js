@@ -18,6 +18,13 @@
     if (max) t = Array.from(t).slice(0, max).join('');
     return t;
   }
+  // 選ぶ言葉（js/choices.json。好きな食べ物・趣味・ひとこと）。node は require、ブラウザは setChoices で入れる。
+  // 一覧のある項目は、種類が text でも一覧の中の言葉だけ（自由記入はしない）
+  let CH = null;
+  if (typeof module !== 'undefined' && module.exports) { try { CH = require('./choices.json'); } catch (e) { CH = null; } }
+  const setChoices = (c) => { CH = c || null; };
+  const choiceList = (id) => (CH && Array.isArray(CH[id]) ? CH[id] : null);
+  const inChoices = (id, s) => { const l = choiceList(id); return !!l && typeof s === 'string' && l.includes(s.trim()); };
   const DAYS = [0, 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   function check(field, raw) {
     if (raw === undefined || raw === null || raw === '') return { value: null };
@@ -25,6 +32,7 @@
     switch (f.type) {
       case 'select': return (f.options || []).includes(raw) ? { value: raw } : { error: '選べる中から選んでください' };
       case 'text': {
+        if (choiceList(f.id)) return inChoices(f.id, raw) ? { value: String(raw).trim() } : { error: '選べる中から選んでください' };
         const t = cleanText(raw, f.max || 30);
         if (!t) return { value: null };
         if (/https?:|www\.|@/i.test(t)) return { error: 'リンクや @ は書けません' };
@@ -88,6 +96,6 @@
     if (!t) return null;
     return FAV_COLORS.find((c) => c.words.some((w) => fold(w) === t)) || null;
   }
-  const api = { FAV_COLORS, colorOf, badWord, cleanText, check, validate, publicOnly, privateOnly, parseLookValue, rerollAllowed };
+  const api = { setChoices, choiceList, inChoices, FAV_COLORS, colorOf, badWord, cleanText, check, validate, publicOnly, privateOnly, parseLookValue, rerollAllowed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ProfileFields = api;
 })(typeof self !== 'undefined' ? self : this);

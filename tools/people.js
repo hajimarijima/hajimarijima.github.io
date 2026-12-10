@@ -243,12 +243,13 @@ function parseFood(text) {
   if (m) {
     const w = m[1].replace(/(です|だよ|かな|が好き|がすき|大好き|だいすき)+$/, '');
     const k = knownFood(w);
-    if (k) return k;
     if (!PF) PF = require('../js/profile-fields.js');
-    if (w && Array.from(w).length <= 10 && /^[\p{L}ー・々]+$/u.test(w) && !PF.badWord(w)) return w;
-    return null;
+    if (k) return PF.inChoices('food', k) ? k : null;
+    return w && PF.inChoices('food', w) ? w : null; // 自由記入はしない：選ぶ一覧（js/choices.json の food）にある言葉だけ
   }
-  return knownFood(t);
+  const k = knownFood(t);
+  if (!PF) PF = require('../js/profile-fields.js');
+  return k && PF.inChoices('food', k) ? k : null;
 }
 
 // ---------- 1 つのコメントにまとめて書いたプロフィール ----------
@@ -324,7 +325,7 @@ function looseFood(t, { word = null, startTools = null } = {}) {
   const w = rest[0];
   if (Array.from(w).length > 10 || !/^[\p{L}ー・々]+$/u.test(w) || NOT_FOOD.test(w)) return null;
   if (!PF) PF = require('../js/profile-fields.js');
-  return PF.badWord(w) ? null : w;
+  return PF.inChoices('food', w) ? w : null; // 選ぶ一覧（js/choices.json の food）にある言葉だけ
 }
 // 住んでいる人の、あとからのプロフィールのコメント（「誕生日 12/11」「MBTI ENFP」「好きな食べ物 りんご」）。
 // 「住みたい」のコメントは registrationsFrom で読むので、ここでは読まない。1 人ずつ、値ごとに最後のコメントが勝つ

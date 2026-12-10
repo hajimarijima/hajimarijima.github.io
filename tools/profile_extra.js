@@ -65,12 +65,13 @@ function splitExtras(text) {
     if (h.kind === 'message') {
       used = seg.length;
       const v = okText(seg, HITO_MAX);
-      if (v) out.message = v; else if (seg.trim()) out.messageNg = true;
+      const c = pickChoice('message', v);
+      if (c) out.message = c; else if (seg.trim()) out.messageNg = true; // 選ぶ一覧（js/choices.json の message）にある文だけ
     } else {
       const w = (seg.match(/^[^\s、,，。！!？?]+/) || [''])[0];
       used = w.length;
       if (h.kind === 'gender') { const g = genderValue(w); if (g) out.gender = g; }
-      else if (h.kind === 'hobby') { const v = w && okText(w, HOBBY_MAX); if (v) out.hobby = v; else if (w) out.hobbyNg = true; }
+      else if (h.kind === 'hobby') { const v = pickChoice('hobby', w && okText(w, HOBBY_MAX)); if (v) out.hobby = v; else if (w) out.hobbyNg = true; } // 一覧（js/choices.json の hobby）にある物だけ
       else if (h.kind === 'color') {
         const c = PF.colorOf(w);
         if (!c) return; // 色の名前でない「色」は、ほかの文の一部として残す
@@ -84,6 +85,12 @@ function splitExtras(text) {
   out.rest = (rest + t.slice(at)).replace(/\s+/g, ' ').trim();
   return out;
 }
+// 選ぶ一覧（js/choices.json の message・hobby）の言葉にそろえる。最後の「！」「。」などは見ない。一覧にない文は null（自由記入は入れない）
+function pickChoice(kind, v) {
+  if (!v) return null;
+  const l = PF.choiceList(kind) || [], k = String(v).replace(/[!！。.、〜~ー]+$/, '').trim();
+  return l.find((c) => c === v || c.replace(/[!！。.、〜~]+$/, '') === k) || null;
+}
 const hasExtras = (s) => !!(s.gender || s.message || s.hobby || s.color);
 
-module.exports = { splitExtras, hasExtras, genderValue, okText, HITO_MAX, HOBBY_MAX };
+module.exports = { pickChoice, splitExtras, hasExtras, genderValue, okText, HITO_MAX, HOBBY_MAX };

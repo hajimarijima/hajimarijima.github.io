@@ -11,6 +11,7 @@ import { skinSrc, skinSlim } from './common.js';
 import { whoami, atName, api, forget, withDemo, loginFormHtml, bindLoginForm } from './mine.js';
 import { renderReferral } from './referral.js';
 import { ORE_MODES, validOreMode } from './play/rules.js';
+import { listOf, pick } from './choices.js'; // 好きな食べ物は選ぶだけ（js/choices.json）
 
 nav('me.html');
 const main = document.getElementById('main');
@@ -55,9 +56,9 @@ async function run() {
     `<label><select id="bdd" aria-label="誕生日の日"></select><span>日</span></label></div>` +
     '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。コメント「誕生日 3/14」でも変えられます。</small>' +
     `</fieldset><fieldset class="me-set me-bday"><legend>好きな食べ物・MBTI</legend>` +
-    `<div class="me-bdrow"><label class="me-food"><span>食べ物</span><input id="pfood" type="text" maxlength="10" placeholder="りんご" autocomplete="off"></label>` +
+    `<div class="me-bdrow"><label class="me-food"><span>食べ物</span><select id="pfood" aria-label="好きな食べ物"><option value="">えらぶ</option>${listOf('food').map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>` +
     `</div><div class="me-mbti"><span class="me-mbk">MBTI</span><div class="mbgrid" role="group" aria-label="MBTI">${['E', 'N', 'T', 'J', 'I', 'S', 'F', 'P'].map((c, i) => `<label class="mbbtn"><input type="radio" name="mb${i % 4}" value="${c}"><span>${c}</span></label>`).join('')}</div><b class="mbnow" id="mbnow"></b></div>` +
-    '<small class="muted">村人のカードに出ます。食べ物は 10 文字まで。</small>' +
+    '<small class="muted">村人のカードに出ます。食べ物は一覧から選びます。</small>' +
     `</fieldset><div class="me-save"><button type="submit" class="savebtn">保存</button><span class="muted" id="setmsg" role="status"></span></div>` +
     '<p class="muted">保存した設定は、次の日の島の暮らしから使われます。</p></form></section>' +
     `<h2 class="me-h">${icon('user-plus', { size: 20 })}<span>友だちを招待</span></h2><section class="card mecard refcard" id="meref"></section>` + // 招待リンクは本人のここだけ（js/referral.js）
@@ -79,7 +80,7 @@ async function run() {
   // 好きな食べ物・MBTI（今の値：web で保存した値 → 島の村人の値）。変えた時だけ送る（コメントで変えた値を上書きしないため）
   const S0 = (W.me && W.me.settings) || {};
   const pfood = main.querySelector('#pfood'), mbnow = main.querySelector('#mbnow');
-  let food0 = (demo && demoFood) || S0.food || (v.profile && v.profile.food) || '', mbti0 = (demo && demoMbti) || S0.mbti || (MBTI16.includes(v.mbti) ? v.mbti : '');
+  let food0 = pick('food', (demo && demoFood) || S0.food || (v.profile && v.profile.food) || ''), mbti0 = (demo && demoMbti) || S0.mbti || (MBTI16.includes(v.mbti) ? v.mbti : '');
   pfood.value = food0;
   // MBTI：E/I・N/S・T/F・J/P の 4 列から 1 つずつ（横 4 つ × 2 行のボタン）
   const mbRadios = [...main.querySelectorAll('.mbgrid input')];
@@ -93,12 +94,7 @@ async function run() {
     const val = (radios.find((r) => r.checked) || {}).value, m = main.querySelector('#setmsg');
     if (!validOreMode(val)) { m.textContent = 'どちらかを選んでね'; return; }
     const bd = bdVal(), bdJa = `${+bdm.value}月${+bdd.value}日`;
-    const food = pfood.value.trim(), mbti = pmbti.value;
-    if (food && !/^[\p{L}ー・々]{1,10}$/u.test(food)) { m.textContent = '食べ物は文字だけで 10 文字まで'; return; }
-    if (food && food !== food0) { // よくない言葉（性的な言葉・悪口）は弾く（js/profile-fields.js。島の更新でも同じく確かめる）
-      try { await import('./profile-fields.js'); } catch (err) { /* 読めない時は島の更新で確かめる */ }
-      if (self.ProfileFields && self.ProfileFields.badWord(food)) { m.textContent = 'その言葉は使えません'; return; }
-    }
+    const food = pick('food', pfood.value), mbti = pmbti.value; // 一覧の中から選んだ物だけ
     const body = { oreMode: val, birthday: bd };
     if (food && food !== food0) body.food = food;
     if (mbti && mbti !== mbti0) body.mbti = mbti;

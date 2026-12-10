@@ -2,6 +2,8 @@
 //   本人が書く物：性別・ひとこと・趣味・好きな色（tools/profile_extra.js がコメント・DM から読む）
 //   記録から出す物：仲のよい人（data/social.json の pairs。town.js の pairScore と同じ点）・住んで何日目・誕生日まで・星座・今日の気分・宝物
 
+import { pick } from './choices.js';
+
 // 好きな色（js/profile-fields.js の FAV_COLORS と同じ 13 色。テストで同じか確かめる）
 export const FAV_COLORS = [
   ['赤', '#d9443f'], ['オレンジ', '#ee8a2a'], ['黄色', '#e9bf1f'], ['黄緑', '#86bf35'], ['緑', '#2f9a50'], ['水色', '#3fb4de'], ['青', '#2f6fd6'],
@@ -30,9 +32,10 @@ export const favInk = (hex) => (hex && lum(hex) > 0.45 ? '#2a2a2a' : '#ffffff');
 // 性別のラベル。本人が書いた人だけ（v.gender。名前から決めたスキンの体の種類は使わない）
 export const GENDER_LABEL = { f: '女の子', m: '男の子', s: 'ひみつ' };
 export const genderText = (v) => (v && GENDER_LABEL[v.gender]) || '';
-// ひとこと・趣味（プロフィールの項目 message・hobby）
-export const hitokoto = (v) => (v && v.profile && typeof v.profile.message === 'string' ? v.profile.message.trim() : '');
-export const hobbyText = (v) => (v && v.profile && typeof v.profile.hobby === 'string' ? v.profile.hobby.trim() : '');
+// ひとこと・趣味・好きな食べ物（プロフィールの項目 message・hobby・food）。選ぶ一覧（js/choices.json）にある物だけ出す（前に自由に書かれた文は出さない）
+export const hitokoto = (v) => pick('message', v && v.profile && v.profile.message);
+export const hobbyText = (v) => pick('hobby', v && v.profile && v.profile.hobby);
+export const foodText = (v) => pick('food', v && v.profile && v.profile.food);
 
 // 星座（誕生日「MM-DD」から）
 const ZODIAC = [[1, 20, 'やぎ座'], [2, 19, 'みずがめ座'], [3, 21, 'うお座'], [4, 20, 'おひつじ座'], [5, 21, 'おうし座'], [6, 22, 'ふたご座'], [7, 23, 'かに座'], [8, 23, 'しし座'], [9, 23, 'おとめ座'], [10, 24, 'てんびん座'], [11, 23, 'さそり座'], [12, 22, 'いて座'], [13, 0, 'やぎ座']];

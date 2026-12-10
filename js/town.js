@@ -19,7 +19,7 @@ import { chestOn, chestText } from './chestshow.js';
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
 import { pageHidden } from './pages.js'; // しまっておくページ（投票のページなど。config.pages）
 import { makeSky, jstHour, parseTime, phaseName } from './daynight.js';
-import { favColor, favEdge, favInk, genderText, hitokoto, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
+import { favColor, favEdge, favInk, genderText, hitokoto, foodText, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
 import { hourOf, hourText, isNight } from './hours.js';
 import { staminaCfg, staminaAt, isTired, staminaWord } from './stamina.js';
 import { tagName, igUrl, searchVillagers, findExact } from './search.js';
@@ -2147,7 +2147,7 @@ async function main() {
     const a = c.A.v.key, b = c.B.v.key, close = closeOf(D.social.pairs, a, b, base && base.kind);
     c.g = greet ? greetOf(close, curHour, hash([a, b].sort().join('|') + ':' + curHour)) : null;
     if (c.g) c.A.greetKind = c.B.greetKind = c.g.kind;
-    const extra = moreLines({ a, b, jobA: (life[a] || {}).job, jobB: (life[b] || {}).job, foodA: (c.A.v.profile || {}).food, foodB: (c.B.v.profile || {}).food,
+    const extra = moreLines({ a, b, jobA: (life[a] || {}).job, jobB: (life[b] || {}).job, foodA: foodText(c.A.v), foodB: foodText(c.B.v),
       hour: curHour, weather: state.weather, today: state.today, close, round: c.round || 0, last: base && base.lines.length ? (base.lines[base.lines.length - 1][0] === a ? 0 : 1) : null }, base ? 2 : 3);
     c.all = [...(base ? base.lines.filter(([w]) => byKey[w]).map(([w, s]) => [byKey[w], s]) : []), ...extra.map(([w, s]) => [w ? c.B : c.A, s])];
   }

@@ -805,6 +805,17 @@ async function siteConfig(env, nowMs = Date.now()) {
   return siteCfg.v || {};
 }
 const limitsOf = (cfg) => ({ ...PLAY_DEF, ...((cfg && cfg.play) || {}) });
+// 選ぶ言葉（サイトの js/choices.json。好きな食べ物 food・チャット board など）。自由記入は受け付けず、この一覧の中の言葉だけ。5 分おぼえておく
+//   読めない時（前に読んだ物もない時）は null：食べ物・チャットは 503 choices で断る（一覧なしに自由な文を通さない）
+let siteCh = { at: 0, v: null };
+export function _resetSiteChoices() { siteCh = { at: 0, v: null }; }
+async function siteChoices(env, nowMs = Date.now()) {
+  if (siteCh.v && nowMs - siteCh.at < 5 * 60e3) return siteCh.v;
+  const url = env.CHOICES_URL || (env.SITE_ORIGIN || DEFAULT_SITE).replace(/\/+$/, '') + '/js/choices.json';
+  try { const r = await fetch(url, { cf: { cacheTtl: 300 } }); if (r.ok) { const j = await r.json(); if (j && typeof j === 'object') { siteCh = { at: nowMs, v: j }; return j; } } } catch (e) { /* 下へ */ }
+  return siteCh.v || null;
+}
+export const inChoice = (C, kind, s) => !!(C && Array.isArray(C[kind]) && typeof s === 'string' && C[kind].includes(s.trim()));
 // 釣れた物が config.fishing の決まりの中か（種類は海・夜の海・夜・宝・ごみのどれか、大きさは min〜bigMax）
 export function fishOk(cfg, item, cm) {
   const FC = (cfg && cfg.fishing) || {}, H = (cfg && cfg.hours) || {};
@@ -1014,8 +1025,8 @@ async function playCore(request, env, nowMs = Date.now()) {
   const res = (o, s = 200) => cors(env, jsonRes(o, s));
   if (path.startsWith('/shop/') || path.startsWith('/box/')) return shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env }); // 工房（8)）
   if (path.startsWith('/visit/')) return visitApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 遊びに行く（7)）
-  if (path.startsWith('/board/')) return boardApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 掲示板（6.5)）
-  if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
+  if (path.startsWith('/board/')) return boardApi(path, request, body, { kv, env, v, date, cfg, nowMs, res }); // 掲示板（6.5)）
+  if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, env, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
   // 最後にログインした時（サイトを専用のリンクの印つきで開くと /me が呼ばれる）。書き込みを減らすため 30 分に 1 回だけ書く
   //   GET /play/seen?k=村人 … 管理者用の村人（staff）だけ。{ at: ISO か null }（村人のページに管理者だけ出す）
   if (path === '/play/seen' && request.method === 'GET') {
@@ -1060,7 +1071,11 @@ async function playCore(request, env, nowMs = Date.now()) {
     if (hasGender && !['m', 'f', 's'].includes(body.gender)) return res({ error: 'bad gender' }, 400);
     if (hasOre && !['self', 'storage'].includes(body.oreMode)) return res({ error: 'bad oreMode' }, 400);
     if (hasBd && !validBirthday(body.birthday)) return res({ error: 'bad birthday' }, 400);
-    if (hasFood && !(typeof body.food === 'string' && /^[\p{L}ー・々]{1,10}$/u.test(body.food))) return res({ error: 'bad food' }, 400);
+    if (hasFood) { // 好きな食べ物は一覧（js/choices.json の food）から選んだ物だけ
+      const C = await siteChoices(env, nowMs);
+      if (!C) return res({ error: 'choices' }, 503);
+      if (!inChoice(C, 'food', body.food)) return res({ error: 'bad food' }, 400);
+    }
     if (hasMbti && !(typeof body.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(body.mbti))) return res({ error: 'bad mbti' }, 400);
     const nowIso = new Date(nowMs).toISOString();
     const s0 = await readJ(kv, 'set:' + v, {});
@@ -1282,7 +1297,7 @@ export function checkLetter(raw, cfg) {
 }
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => ME_CHARS[b % ME_CHARS.length]).join('');
 const layoutOk = (list) => Array.isArray(list) && list.length <= 40 && list.every((e) => Array.isArray(e) && e.length === 4 && DECOR_RE.test(e[0]) && [1, 2].every((i) => Number.isInteger(e[i]) && e[i] >= 0 && e[i] <= 12) && Number.isInteger(e[3]) && e[3] >= 0 && e[3] <= 3);
-async function homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }) {
+async function homeApi(path, request, body, { kv, env, v, date, cfg, nowMs, res }) {
   const M = { ...MAIL_DEF, ...((cfg && cfg.mail) || {}) };
   const mk = `ml:${date}:${v}`;
   const terms = await readJ(kv, 'tm:' + v, null), agreed = !!(terms && terms.version >= TERMS_VER);
@@ -1314,6 +1329,9 @@ async function homeApi(path, request, body, { kv, v, date, cfg, nowMs, res }) {
     if (!agreed) return res({ error: 'terms', version: TERMS_VER }, 403); // きまりに同意していない（版が上がった時も）
     if (!validKey(body.to) || body.to === v) return res({ error: 'to' }, 400);
     if (body.gift != null && !(typeof body.gift === 'string' && (GIFT_RE.test(body.gift) || DECOR_RE.test(body.gift)))) return res({ error: 'gift' }, 400);
+    const C = await siteChoices(env, nowMs); // 手紙も自由記入はしない（チャットと同じ一覧の言葉だけ）
+    if (!C) return res({ error: 'choices' }, 503);
+    if (!inChoice(C, 'board', body.text)) return res({ error: 'choice' }, 400);
     const c = checkLetter(body.text, cfg);
     if (!c.ok) return res({ error: c.error }, 400);
     const m = await readJ(kv, mk, { letters: [] });
@@ -1371,7 +1389,7 @@ async function boardRead(kv, nowMs, cfg, staff) {
   }
   return out;
 }
-async function boardApi(path, request, body, { kv, v, date, cfg, nowMs, res }) {
+async function boardApi(path, request, body, { kv, env, v, date, cfg, nowMs, res }) {
   const B = boardCfgW(cfg), M = { ...MAIL_DEF, ...((cfg && cfg.mail) || {}), maxLen: B.maxLen };
   const staff = !!(await readJ(kv, 'staff:' + v, null)), dk = 'bd:' + date, ttl = (B.days + 1) * 86400;
   if (path === '/board/state' && request.method === 'GET') {
@@ -1385,6 +1403,9 @@ async function boardApi(path, request, body, { kv, v, date, cfg, nowMs, res }) {
     const terms = await readJ(kv, 'tm:' + v, null);
     if (!(terms && terms.version >= TERMS_VER)) return res({ error: 'terms', version: TERMS_VER }, 403);
     if (await kv.get('bdban:' + v)) return res({ error: 'banned' }, 403);
+    const C = await siteChoices(env, nowMs); // 決まったあいさつ・ひとこと（js/choices.json の board）だけ。自由記入は断る
+    if (!C) return res({ error: 'choices' }, 503);
+    if (!inChoice(C, 'board', body.text)) return res({ error: 'choice' }, 400);
     const c = checkLetter(body.text, { mail: M });
     if (!c.ok) return res({ error: c.error }, 400);
     const doc = await readJ(kv, dk, { posts: [] }); doc.posts = Array.isArray(doc.posts) ? doc.posts : [];

@@ -54,7 +54,7 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   assert.ok(!/チェスト<i class="bg-tx">へ<\/i>/.test(b) && !/class="bg-tabs"/.test(b), '持ち物の中のボタン列（チェストへ・作る…）は出さない');
   assert.ok(/boxBag\.setSub\('box'\)/.test(m), '宝箱は宝探しの中');
   assert.ok(/<span>遊ぶにもどる<\/span>/.test(m) && /back\.addEventListener\('click', showHub\)/.test(m), 'もどるでタイル');
-  assert.ok(/if \(okTabs\.includes\(q\)\) openTile\(q\); else \{ setTab\('fish'\); showHub\(\); \}/.test(m), '?tab= の時は直接その遊び（?tab=arcade でゲーセン）');
+  assert.ok(/const openRequestedTile = okTabs\.includes\(q\)[^;\n]*;\s*if \(openRequestedTile\) openTile\(q\); else \{ setTab\('fish'\); showHub\(\); \}/.test(m), '?tab= の時は直接その遊び（?tab=arcade でゲーセン）');
 });
 t('A/B/C の読み取り', () => {
   const cases = { 'A': 'A', 'c': 'C', 'Ｂがいい': 'B', 'b案': 'B', 'I like A': 'A', 'Aで！': 'A', 'ａ': 'A', 'BとCで迷う': null, 'ABC': null, 'かわいい': null, 'CAFE': null, '断然C': 'C' };
@@ -445,7 +445,11 @@ t('プロフィールの項目：確かめ・悪い言葉・文字数', () => {
   assert.strictEqual(r.ok.birthday, '05-02');
   assert.strictEqual(r.ok.color, '#aabbcc');
   assert.ok(r.errors.hobby, 'URL はだめ');
-  assert.strictEqual(Array.from(r.ok.message).length, 40, '上限で切る');
+  assert.ok(r.errors.message, 'ひとことは選ぶ一覧（js/choices.json）の文だけ');
+  assert.strictEqual(r.ok.food, 'カレー', '一覧の食べ物は通る');
+  const fr = PF.validate(FIELDS, { food: '市長になりたい', hobby: '釣り', message: 'よろしくね' });
+  assert.ok(fr.errors.food, '一覧にない食べ物（自由記入）はだめ');
+  assert.strictEqual(fr.ok.hobby, '釣り'); assert.strictEqual(fr.ok.message, 'よろしくね');
   const bad = PF.validate(FIELDS, { mbti: 'ABCD', birthday: '2-30', wantJob: '勇者', color: 'red' });
   assert.deepStrictEqual(Object.keys(bad.errors).sort(), ['birthday', 'color', 'mbti', 'wantJob']);
 });

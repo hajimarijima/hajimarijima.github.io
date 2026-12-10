@@ -14,20 +14,21 @@ module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }
 
   t('名札つきの性別・ひとこと・趣味・好きな色を読む（禁止語は通さない・ほかの読み取りとまざらない）', () => {
     const s = X.splitExtras('住みたい 性別 ひみつ 趣味 釣り 色 みずいろ ひとこと よろしくね！');
-    assert.deepStrictEqual([s.rest, s.gender, s.hobby, s.color, s.message], ['住みたい', 's', '釣り', '#3fb4de', 'よろしくね!']);
+    assert.deepStrictEqual([s.rest, s.gender, s.hobby, s.color, s.message], ['住みたい', 's', '釣り', '#3fb4de', 'よろしくね']);
     for (const [w, g] of [['男', 'm'], ['男性', 'm'], ['男の子', 'm'], ['女', 'f'], ['女性', 'f'], ['おんなのこ', 'f'], ['秘密', 's'], ['ないしょ', 's']]) assert.strictEqual(X.splitExtras('性別 ' + w).gender, g, w);
     assert.ok(!X.splitExtras('ひとこと しね').message, '禁止語（プロフィール）');
     assert.ok(!X.splitExtras('ひとこと うぜえ').message, '禁止語（手紙のきまり）');
     assert.ok(!X.splitExtras('ひとこと https://x.com を見て').message, 'URL');
     assert.ok(!X.splitExtras('趣味 ばか').hobby);
-    assert.strictEqual(Array.from(X.splitExtras('ひとこと ' + 'あ'.repeat(40)).message).length, 20, '20 字まで');
+    assert.ok(!X.splitExtras('ひとこと ' + 'あ'.repeat(40)).message, '一覧（js/choices.json）にない文は入れない');
+    assert.ok(!X.splitExtras('ひとこと 市長になりたい').message && !X.splitExtras('趣味 市長').hobby, '自由記入は入れない');
     // 色は決まった名前だけ。揺れも受け付ける。「青空」や名札なしの「水色」は読まない
     for (const [w, n] of [['ブルー', '青'], ['あお', '青'], ['ライトブルー', '水色'], ['桃色', 'ピンク'], ['ネイビー', '紺'], ['ホワイト', '白'], ['きみどり', '黄緑']]) assert.strictEqual(PF.colorOf(w).name, n, w);
     assert.strictEqual(X.splitExtras('好きな色は青です').color, PF.colorOf('青').hex);
     assert.ok(!X.splitExtras('色 青空').color && !X.splitExtras('住みたい 水色').color);
     // ひとことの中の日付・色は、ほかの値にしない
     const m = X.splitExtras('住みたい ピッケル 12/11 カレー ひとこと 12/25が誕生日 色は水色');
-    assert.deepStrictEqual([m.rest, m.message, m.color], ['住みたい ピッケル 12/11 カレー', '12/25が誕生日 色は水色', undefined]);
+    assert.deepStrictEqual([m.rest, m.message, m.color], ['住みたい ピッケル 12/11 カレー', undefined, undefined]);
   });
 
   t('コメントで性別・ひとこと・趣味・好きな色を入れ、あとから変える（道具・食べ物は今までどおり）', () => {
@@ -40,9 +41,9 @@ module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }
     const v = vs[0];
     assert.deepStrictEqual([v.startTool, v.gender, v.birthday, v.profile.food, v.profile.hobby, v.profile.color, v.profile.message], ['pickaxe', 'f', '12-11', 'カレー', '釣り', PF.colorOf('ピンク').hex, 'よろしくね']);
     // 住んだあと：「性別 男」「ひとこと …」「趣味 …」「色 …」で変わる。禁止語のひとことは変えない。趣味の「釣り」で道具は変わらない
-    const c2 = [...c1, cm('性別 男', '2026-11-02T00:00:00Z'), cm('ひとこと 釣りが好きです', '2026-11-02T01:00:00Z'), cm('色 ブルー', '2026-11-02T02:00:00Z'), cm('ひとこと くたばれ', '2026-11-02T03:00:00Z')];
+    const c2 = [...c1, cm('性別 男', '2026-11-02T00:00:00Z'), cm('ひとこと 釣りが大好き', '2026-11-02T01:00:00Z'), cm('色 ブルー', '2026-11-02T02:00:00Z'), cm('ひとこと くたばれ', '2026-11-02T03:00:00Z')];
     assert.ok(P.applyCommentProfiles(vs, c2, o));
-    assert.deepStrictEqual([v.gender, v.profile.message, v.profile.color, v.startTool], ['m', '釣りが好きです', PF.colorOf('青').hex, 'pickaxe']);
+    assert.deepStrictEqual([v.gender, v.profile.message, v.profile.color, v.startTool], ['m', '釣りが大好き', PF.colorOf('青').hex, 'pickaxe']);
     P.applyCommentProfiles(vs, [...c2, cm('性別 ひみつ', '2026-11-03T00:00:00Z')], o);
     assert.strictEqual(v.gender, 's');
     assert.strictEqual(P.fitGenderSkin(v), false, 'ひみつの人はスキンを変えない');
@@ -54,8 +55,8 @@ module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }
     const config = { ...cfg, dm: { ...(cfg.dm || {}), enabled: true, readOptions: true } };
     const S = { villagers: [] };
     P.upsertVillager(S.villagers, { igId: '91', username: 'dm_card', joined: 'x', joinedDay: 1, source: 'comment' }, new Set());
-    const r = D.dmJoins(S, [{ id: 'm1', igsid: '91', username: 'dm_card', text: '性別 女の子', at: '2026-11-05T00:00:00Z' }, { id: 'm2', igsid: '91', username: 'dm_card', text: 'ひとこと よろしく', at: '2026-11-05T00:01:00Z' }], { config, hidden: new Set(), date: 'x', day: 3 });
-    assert.deepStrictEqual([S.villagers[0].gender, S.villagers[0].profile.message, r.registered.length, r.replies[0].kind, r.replies[0].text], ['f', 'よろしく', 0, 'profile', null]);
+    const r = D.dmJoins(S, [{ id: 'm1', igsid: '91', username: 'dm_card', text: '性別 女の子', at: '2026-11-05T00:00:00Z' }, { id: 'm2', igsid: '91', username: 'dm_card', text: 'ひとこと よろしくね', at: '2026-11-05T00:01:00Z' }], { config, hidden: new Set(), date: 'x', day: 3 });
+    assert.deepStrictEqual([S.villagers[0].gender, S.villagers[0].profile.message, r.registered.length, r.replies[0].kind, r.replies[0].text], ['f', 'よろしくね', 0, 'profile', null]);
     // 住んでいない人の同じ DM は、だれも住ませず消すだけ
     const r2 = D.dmJoins(S, [{ id: 'm3', igsid: '92', username: 'nobody', text: '性別 男', at: '2026-11-05T00:00:00Z' }], { config, hidden: new Set(), date: 'x', day: 3 });
     assert.deepStrictEqual([r2.registered.length, r2.replies[0].kind, S.villagers.length], [0, 'ignore', 1]);

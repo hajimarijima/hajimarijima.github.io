@@ -6,8 +6,9 @@ import { kitLook } from './workshop.js';
 import { initAuth } from './auth.js';
 import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
-import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
+import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { heldOf } from './invslots.js';
+import { listOf, inChoices } from './choices.js'; // 好きな食べ物・趣味・ひとことは選ぶだけ（js/choices.json）
 import { badgeCount } from './combat.js';
 import { renderReferral } from './referral.js';
 import { whoami } from './mine.js';
@@ -79,7 +80,7 @@ async function main() {
     ...(genderText(v) ? [['性別', genderText(v)]] : []),
     ...(hitokoto(v) ? [['ひとこと', `「${hitokoto(v)}」`]] : []),
     // 誕生日・好きな食べ物（「住みたい 誕生日3月14日 りんご」で書いた値。書いていない人は島が決めた値）。プロフィールの欄を出す時はそちらに出る
-    ...(ps && !ps.hidden ? [] : [...(v.birthday ? [['誕生日', `${mdText(v.birthday)}（${zodiac(v.birthday)}・${birthdayRest(v.birthday)}）`]] : []), ...(v.profile && v.profile.food ? [['好きな食べ物', v.profile.food]] : []), ...(mbtiText(v, D.config) ? [['MBTI', mbtiText(v, D.config).replace('MBTI：', '')]] : [])]),
+    ...(ps && !ps.hidden ? [] : [...(v.birthday ? [['誕生日', `${mdText(v.birthday)}（${zodiac(v.birthday)}・${birthdayRest(v.birthday)}）`]] : []), ...(foodText(v) ? [['好きな食べ物', foodText(v)]] : []), ...(mbtiText(v, D.config) ? [['MBTI', mbtiText(v, D.config).replace('MBTI：', '')]] : [])]),
     ...(fc ? [['好きな色', `<span class="favchip" style="margin:0"><i style="background:${fc}"></i>${esc(colorName(fc) || '好きな色')}</span>`, true]] : []),
     ...(hobbyText(v) ? [['趣味', hobbyText(v)]] : []),
     ...(tr ? [['宝物', `<span class="treasure${tr.legend ? ' legend' : ''}">${tr.legend ? '★' : ''}${esc(tr.name)}</span>`, true]] : []),
@@ -215,7 +216,7 @@ function showValue(f, val) {
 }
 function renderProfileView(v, config) {
   const vals = profileValues(v);
-  const rows = (config.profileFields || []).filter((f) => f.public && f.type !== 'skin' && vals[f.id] !== undefined && vals[f.id] !== '');
+  const rows = (config.profileFields || []).filter((f) => f.public && f.type !== 'skin' && vals[f.id] !== undefined && vals[f.id] !== '' && (!listOf(f.id).length || inChoices(f.id, vals[f.id])));
   document.getElementById('profview').innerHTML = rows.length ? rows.map((f) => `<dt>${esc(f.label)}</dt><dd>${showValue(f, vals[f.id])}</dd>`).join('') : '<dt>プロフィール</dt><dd>まだ登録されていません。</dd>';
 }
 // Google ログインで自分の村人を書きかえる
@@ -265,8 +266,9 @@ function renderAuth(v, config, ctx = {}) {
   initAuth(v.key, render).catch((e) => { box.innerHTML = '<p class="err">ログインの準備でつまずきました：' + esc(e.message) + '</p>'; });
 }
 // 項目の定義から入力欄を作る
-function buildForm(form, fields, vals, onSave, locked = new Set(), { lookUsed = 0 } = {}) {
+function buildForm(form, fields0, vals, onSave, locked = new Set(), { lookUsed = 0 } = {}) {
   const PFm = window.ProfileFields;
+  const fields = fields0.map((f) => (listOf(f.id).length && f.type === 'text' ? { ...f, type: 'select', options: listOf(f.id) } : f)); // 自由記入の欄は作らない
   form.innerHTML = fields.map((f) => {
     const id = 'f_' + f.id, val = vals[f.id] ?? '';
     let input;
