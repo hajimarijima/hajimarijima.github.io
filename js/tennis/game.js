@@ -158,32 +158,67 @@ const ICON = {
 
 // ラケット：ドットの楕円フレーム＋網目のガット＋グリップテープ。持つ所（原点）は握りの中ほど。
 // 柄は手首で少し前へ起こす（tilt）。面の向き（打つ向き）は +x（tilt は面の中で回すので向きは変わらない）
+// 立体感：面ごとに明るさを変える（上・光の側は明るく、下・内側は暗く）。枠は表裏に一段のふち・外側に溝・内側は暗い。ガットは枠より奥で網目に影
 function makeRacket(color) {
   const r = new THREE.Group();
-  const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.62), lite = c.clone().lerp(new THREE.Color(0xffffff), 0.45);
-  const frame = new THREE.MeshLambertMaterial({ color: c }), frameD = new THREE.MeshLambertMaterial({ color: dark }), frameL = new THREE.MeshLambertMaterial({ color: lite });
+  const C0 = new THREE.Color(color), W = new THREE.Color(0xffffff);
   const px = (w, h, draw) => { const t = canvasTex(w, h, draw); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
-  const tape = new THREE.MeshLambertMaterial({ map: px(8, 16, (x, w, h) => { x.fillStyle = '#f4efe2'; x.fillRect(0, 0, w, h); x.fillStyle = '#c9c0aa'; for (let j = 0; j < h; j += 4) { x.fillRect(0, j, w, 1); x.fillRect(0, j + 1, 3, 1); } }) });
-  const cap = lam(0x30343c);
-  const gut = new THREE.MeshLambertMaterial({ map: px(32, 40, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,245,1)'; for (let i = 2; i < w; i += 4) x.fillRect(i, 0, 1, h); for (let j = 2; j < h; j += 4) x.fillRect(0, j, w, 1); x.fillStyle = 'rgba(230,80,60,1)'; x.fillRect(w / 2 - 6, h / 2 - 1, 12, 1); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.beginPath(); x.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); x.fill(); }), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  const mat = (c, k, map) => new THREE.MeshLambertMaterial({ color: (k >= 1 ? c.clone().lerp(W, k - 1) : c.clone().multiplyScalar(k)), map: map || null });
+  // 箱の 6 面（+x, -x, +y, -y, +z, -z）の明るさ
+  const shade = (c, k, map) => k.map((v, i) => mat(c, v, map && map[i]));
+  // 枠の外側の面：まん中に溝（暗い線）、上下のふちは明るい
+  const groove = px(4, 8, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#d8d8d8'; x.fillRect(0, 1, w, 2); x.fillRect(0, 5, w, 2); x.fillStyle = '#5a5a5a'; x.fillRect(0, 3, w, 2); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, 1); x.fillStyle = '#9a9a9a'; x.fillRect(0, 7, w, 1); });
+  // 枠の表・裏：外のふちが明るく、内へ向かって暗く
+  const faceT = px(4, 8, (x, w, h) => { const c = ['#ffffff', '#f0f0f0', '#e2e2e2', '#d4d4d4', '#c8c8c8', '#bcbcbc', '#a8a8a8', '#8c8c8c']; c.forEach((v, j) => { x.fillStyle = v; x.fillRect(0, h - 1 - j, w, 1); }); });
+  const fOuter = shade(C0, [0.9, 0.9, 0.55, 1.12, 1, 0.8], [null, null, null, groove, faceT, faceT]);
+  const fRim = shade(C0, [1.15, 1.15, 0.9, 1.25, 1.22, 1.05]);
+  const fRimL = shade(C0, [1.45, 1.45, 1.2, 1.5, 1.5, 1.3]);
+  const fIn = shade(C0, [0.5, 0.5, 0.42, 0.5, 0.55, 0.48]);
+  const fShaft = shade(C0, [1.2, 0.62, 1.3, 0.5, 1.02, 0.78]);
+  const fBevel = shade(C0, [1.45, 1.1, 1.5, 0.9, 1.4, 1.2]);
+  const tapeTex = px(8, 8, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#e6e2d6'; x.fillRect(0, 4, w, 3); x.fillStyle = '#a49c88'; x.fillRect(0, 7, w, 1); x.fillStyle = '#fffdf6'; x.fillRect(0, 0, w, 1); x.fillStyle = '#c9c1ac'; x.fillRect(1, 2, 2, 1); x.fillRect(5, 5, 2, 1); });
+  const TP = new THREE.Color(0xf4efe2), fTape = shade(TP, [1, 0.8, 1.05, 0.55, 0.95, 0.72], Array(6).fill(tapeTex)), fCore = shade(new THREE.Color(0x8a8270), [1, 0.8, 1, 0.6, 1, 0.8]);
+  const CAP = new THREE.Color(0x353a44), fCap = shade(CAP, [1.3, 0.75, 1.6, 0.6, 1.2, 0.8]), fCapL = shade(CAP, [1.7, 1.1, 1.9, 0.9, 1.6, 1.2]);
+  const gut = new THREE.MeshLambertMaterial({ map: px(48, 60, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    for (let i = 2; i < w; i += 4) { x.fillStyle = '#6c6a60'; x.fillRect(i + 1, 0, 1, h); }
+    for (let j = 2; j < h; j += 4) { x.fillStyle = '#6c6a60'; x.fillRect(0, j + 1, w, 1); }
+    for (let i = 2; i < w; i += 4) { x.fillStyle = '#fbfaf0'; x.fillRect(i, 0, 1, h); }
+    for (let j = 2; j < h; j += 4) { x.fillStyle = '#e9e6d6'; x.fillRect(0, j, w, 1); for (let i = 2; i < w; i += 8) { x.fillStyle = '#fffff8'; x.fillRect(i + ((j / 4) % 2 ? 4 : 0), j, 1, 1); } }
+    x.fillStyle = '#d8402e'; x.fillRect(w / 2 - 8, h / 2 - 2, 16, 1);
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.beginPath(); x.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); x.fill();
+    x.globalCompositeOperation = 'source-atop'; x.strokeStyle = 'rgba(40,36,30,0.85)'; x.lineWidth = 5; x.beginPath(); x.ellipse(w / 2, h / 2 + 1, w / 2, h / 2, 0, 0, Math.PI * 2); x.stroke();
+  }), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   const tilt = new THREE.Group(); tilt.rotation.x = -0.95; r.add(tilt);
   const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; tilt.add(inner); // 面は inner の xy（法線 inner z ＝ r の x）
-  // 握り（テープ巻き）・おしり・えり
-  boxm(inner, 0.062, 0.36, 0.062, 0, -0.02, 0, tape);
-  boxm(inner, 0.078, 0.035, 0.078, 0, 0.17, 0, cap);
-  boxm(inner, 0.072, 0.035, 0.072, 0, -0.215, 0, frameD);
-  // のど（Y の形）
-  for (const sd of [1, -1]) { const th = boxm(inner, 0.034, 0.2, 0.04, sd * 0.05, -0.32, 0, frame); th.rotation.z = sd * 0.5; }
-  boxm(inner, 0.16, 0.03, 0.03, 0, -0.405, 0, frameD);
-  // 楕円フレーム：小さな箱を並べる（ドットの段差が出る）
-  const hc = -0.6, ax = 0.15, ay = 0.19, N = 30;
-  for (let i = 0; i < N; i++) {
-    const t0 = (i / N) * Math.PI * 2, t1 = ((i + 1) / N) * Math.PI * 2;
-    const x0 = Math.sin(t0) * ax, y0 = hc - Math.cos(t0) * ay, x1 = Math.sin(t1) * ax, y1 = hc - Math.cos(t1) * ay;
-    const L = Math.hypot(x1 - x0, y1 - y0) + 0.012;
-    const m = boxm(inner, L, 0.036, 0.05, (x0 + x1) / 2, (y0 + y1) / 2, 0, i % 5 === 0 ? frameL : frame); m.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+  const B = (w, h, d, x, y, z, m, rz = 0) => { const o = boxm(inner, w, h, d, x, y, z, m); o.rotation.z = rz; return o; };
+  // 握り：芯の上にテープを少しずつ傾けて重ね巻き（段々）
+  B(0.054, 0.34, 0.054, 0, -0.02, 0, fCore);
+  for (let i = 0; i < 8; i++) B(0.066, 0.046, 0.066, 0, 0.13 - i * 0.04, 0, fTape, (i % 2 ? 1 : -1) * 0.07);
+  // おしりのキャップ（2 段で出っぱる）
+  B(0.084, 0.03, 0.084, 0, 0.165, 0, fCap); B(0.064, 0.022, 0.064, 0, 0.19, 0, fCapL);
+  // えり（2 段）
+  B(0.074, 0.03, 0.074, 0, -0.205, 0, fCap); B(0.064, 0.03, 0.064, 0, -0.235, 0, fShaft);
+  // のど（Y）：芯＋光の当たる面取り（細い明るい角）
+  for (const sd of [1, -1]) {
+    const rz = sd * 0.5, cx = sd * 0.052, cy = -0.335;
+    B(0.036, 0.2, 0.044, cx, cy, 0, fShaft, rz);
+    for (const zz of [1, -1]) B(0.012, 0.19, 0.012, cx + sd * 0.012, cy, zz * 0.022, fBevel, rz);
   }
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(ax * 2 - 0.03, ay * 2 - 0.03), gut); face.position.y = hc; inner.add(face);
+  B(0.17, 0.032, 0.036, 0, -0.42, 0, fShaft); B(0.15, 0.012, 0.044, 0, -0.41, 0, fBevel);
+  // 楕円の枠：外の本体（溝つき）＋表裏のふち（一段出す）＋内側の暗い縁
+  const hc = -0.61, ax = 0.15, ay = 0.19, N = 32;
+  const P = (t, k = 1) => [Math.sin(t) * ax * k, hc - Math.cos(t) * ay * k];
+  for (let i = 0; i < N; i++) {
+    const t0 = (i / N) * Math.PI * 2, t1 = ((i + 1) / N) * Math.PI * 2, tm = (t0 + t1) / 2;
+    const seg = (k, h, d, z, m) => { const [x0, y0] = P(t0, k), [x1, y1] = P(t1, k), [xm, ym] = P(tm, k); const L = Math.hypot(x1 - x0, y1 - y0) + 0.012; return B(L, h, d, xm, ym, z, m, Math.atan2(y1 - y0, x1 - x0)); };
+    seg(1, 0.04, 0.05, 0, fOuter);
+    const rim = i % 8 === 0 ? fRimL : fRim;
+    for (const zz of [1, -1]) seg(1.03, 0.022, 0.012, zz * 0.029, rim);
+    seg(0.9, 0.018, 0.034, 0, fIn);
+  }
+  // ガット：枠より一段奥（表裏 2 枚を少しずらして網目に厚み）
+  for (const zz of [0.004, -0.004]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(ax * 2 * 0.86, ay * 2 * 0.88), gut); face.position.set(0, hc, zz); inner.add(face); }
   const head = new THREE.Object3D(); head.position.y = hc; inner.add(head); r.userData.head = head;
   r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return r;
@@ -682,7 +717,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   renderer.setAnimationLoop(frame);
   startScreen();
   const api = {
-    get M() { return G.M; }, G, VS, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
+    get M() { return G.M; }, G, VS, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
     destroy() { renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
   };
