@@ -24,7 +24,7 @@ module.exports = function boardTests({ at, ROOT }) {
     assert.ok(!fs.existsSync(path.join(ROOT, 'js', 'mailpage.js')));
     const h = fs.readFileSync(path.join(ROOT, 'mail.html'), 'utf8');
     assert.ok(/location\.replace\('index\.html'/.test(h) && /noindex/.test(h) && !/mailpage/.test(h));
-    for (const f of ['js/mepost.js', 'js/homepage.js', 'terms.html', 'tos.html', 'js/boardfeed.js']) assert.ok(!/mail\.html/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + '：掲示板のページへのリンクはない');
+    for (const f of ['js/homepage.js', 'terms.html', 'tos.html', 'js/boardfeed.js']) assert.ok(!/mail\.html/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + '：掲示板のページへのリンクはない');
     // 利用規約のページ（サービスの内容・禁止すること・書きこみの扱い・停止・免責・問い合わせ）。個人の名前やメールは書かない
     const tos = fs.readFileSync(path.join(ROOT, 'tos.html'), 'utf8');
     for (const s of ['<title>利用規約', 'サービスの内容', '禁止事項', '卑猥な内容', '投稿の取り扱い', '14 日', 'アカウントの停止', '免責', 'Instagram の DM']) assert.ok(tos.includes(s), 'tos.html：' + s);

@@ -129,6 +129,3 @@ export const leftWord = (n) => `きょう あと ${n} 回`;
 // 次の 0:00（日本時間）までのミリ秒（回数が戻る時）
 export const msToReset = (ms = Date.now()) => { const j = ms + 9 * 3600e3; return 86400e3 - (((j % 86400e3) + 86400e3) % 86400e3); };
 
-// 鉱石の持ち方（プロフィールの oreMode）。倉庫はなくした（画面に選ぶ欄はない）。前の端末が送る値を受けるため、値の形だけ残す（storage も自分で持つ扱い）
-export const ORE_MODES = { self: '自分で持つ', storage: '倉庫に入れる' };
-export const validOreMode = (m) => Object.prototype.hasOwnProperty.call(ORE_MODES, m);

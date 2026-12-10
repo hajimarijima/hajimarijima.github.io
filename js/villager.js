@@ -3,7 +3,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeCharacter, animate, setTool, setAccent, setArmor, chibiOf } from './character.js';
 import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
-import { initAuth } from './auth.js';
 import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
@@ -219,52 +218,6 @@ function renderProfileView(v, config) {
   const rows = (config.profileFields || []).filter((f) => f.public && f.type !== 'skin' && vals[f.id] !== undefined && vals[f.id] !== '' && (!listOf(f.id).length || inChoices(f.id, vals[f.id])));
   document.getElementById('profview').innerHTML = rows.length ? rows.map((f) => `<dt>${esc(f.label)}</dt><dd>${showValue(f, vals[f.id])}</dd>`).join('') : '<dt>プロフィール</dt><dd>まだ登録されていません。</dd>';
 }
-// Google ログインで自分の村人を書きかえる
-function renderAuth(v, config, ctx = {}) {
-  const box = document.getElementById('authbox'), form = document.getElementById('profedit');
-  const fields = config.profileFields || [];
-  const word = (config.firebase && config.firebase.linkWord) || 'つなぐ';
-  const invite = new URLSearchParams(location.search).get('invite');
-  let inviteTried = false;
-  const render = (A) => {
-    form.hidden = true;
-    if (A.mode === 'off') { box.innerHTML = '<button type="button" class="gbtn" disabled>Google でログイン（準備中）</button><p class="muted">ログインで書きかえる仕組みは準備中です。今は下の「コメントで送る」を使ってください。</p>'; return; }
-    const tag = A.mode === 'demo' ? '<span class="demo">見本の画面（保存しません）</span>' : '';
-    if (!A.user) { box.innerHTML = tag + (invite ? '<p><b>DM の招待リンクで開きました。</b>Google でログインすると、そのままこの村人とつながります（コードは要りません）。</p>' : '') + '<button type="button" class="gbtn" id="gin">Google でログイン</button><p class="muted">ログインすると、自分の村人のプロフィールを書きかえられます。メールアドレスは保存しません。</p>'; box.querySelector('#gin').onclick = () => A.signIn(); return; }
-    const out = '<button type="button" class="linkbtn" id="gout">ログアウト</button>';
-    if (A.linked && A.linked !== v.key) { box.innerHTML = tag + `<p>あなたは<a href="villager.html?k=${encodeURIComponent(A.linked)}">別の村人</a>とつながっています。そのページで書きかえられます。</p>` + out; box.querySelector('#gout').onclick = () => A.signOut(); return; }
-    if (!A.linked && invite && !inviteTried) {
-      inviteTried = true;
-      box.innerHTML = tag + '<p>招待リンクで、この村人とつないでいます…</p>';
-      A.useInvite(invite).then(() => render(A)).catch((e) => { box.innerHTML = tag + '<p class="err">' + esc(e.message) + '</p><p class="muted">招待リンクを付けずにこのページを開き直すと、予備の「つなぐ」コードの方法でつなげます。</p>'; });
-      return;
-    }
-    if (!A.linked) {
-      const text = `${word} ${A.code || '----'}`;
-      box.innerHTML = tag + `<p><b>あと一歩：</b>あなたがどの村人か確かめるため、この文を<b>インスタの登録投稿にコメント</b>してください。次の毎日の更新でつながります（一度だけ使えるコードです）。</p><div class="profout"><code>${esc(text)}</code><button type="button" id="ccopy">コピー</button></div><p class="muted" id="cmsg"></p>` + out;
-      box.querySelector('#ccopy').onclick = async () => { try { await navigator.clipboard.writeText(text); box.querySelector('#cmsg').textContent = 'コピーしました。'; } catch { box.querySelector('#cmsg').textContent = '長押しでコピーしてください。'; } };
-      box.querySelector('#gout').onclick = () => A.signOut(); return;
-    }
-    box.innerHTML = tag + '<p>この村人とつながっています。下で書きかえて「保存」を押すと、次の毎日の更新で町に反映されます。</p>' + out;
-    box.querySelector('#gout').onclick = () => A.signOut();
-    const cur = startOpt(config, v.startTool || (ctx.L && ctx.L.startTool));
-    const vals0 = { look: (v.skinBody || 'none') + ':' + v.skin + ':' + (v.lookRerolls || 0),...profileValues(v), ...(cur ? { startTool: cur.label } : {}) };
-    const locked = new Set(fields.filter((f) => f.once === 'joinDay' && startLocked(v, ctx.day)).map((f) => f.id));
-    // 見た目の引き直しを使った回数：村人の記録（毎日の更新）と、保存したプロフィールの大きい方（開き直しても戻らない）
-    Promise.resolve(A.load ? A.load(v.key) : {}).catch(() => ({})).then((saved) => {
-      const sv = window.ProfileFields.parseLookValue(saved && saved.look);
-      const lookUsed = Math.max(v.lookRerolls || 0, sv ? sv.used : 0);
-      if (sv && sv.used) vals0.look = saved.look; // 保存した見た目（まだ町に反映されていなくても）
-      buildForm(form, fields, vals0, async (vals) => {
-        for (const id of locked) delete vals[id];
-        const r = await A.save(v.key, window.ProfileFields.publicOnly(fields, vals), window.ProfileFields.privateOnly(fields, vals));
-        return r === 'demo' ? '見本なので保存していません（本番では Firestore に保存されます）。' : '保存しました。次の更新で町に反映されます。';
-      }, locked, { lookUsed });
-      form.hidden = false;
-    });
-  };
-  initAuth(v.key, render).catch((e) => { box.innerHTML = '<p class="err">ログインの準備でつまずきました：' + esc(e.message) + '</p>'; });
-}
 // 項目の定義から入力欄を作る
 function buildForm(form, fields0, vals, onSave, locked = new Set(), { lookUsed = 0 } = {}) {
   const PFm = window.ProfileFields;
@@ -324,9 +277,7 @@ function buildForm(form, fields0, vals, onSave, locked = new Set(), { lookUsed =
 
 function renderProfile(v, config, ctx) {
   renderProfileView(v, config);
-  // Google ログイン（js/auth.js）は今は使わない（自分の村人は DM の招待リンク。js/mine.js・me.html）。config.firebase.enabled が true の時だけ
-  if (config.firebase && config.firebase.enabled === true) renderAuth(v, config, ctx);
-  else { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた ID で「<a href="login.html">ID でログイン</a>」すると、「自分の村人」のページでできます。</p>'; }
+  { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた ID で「<a href="login.html">ID でログイン</a>」すると、「自分の村人」のページでできます。</p>'; }
   const word = config.profileWord || 'プロフ';
   const sm = document.getElementById('pmbti'), mo = document.getElementById('pmonth'), da = document.getElementById('pday');
   sm.innerHTML = '<option value="">えらぶ</option>' + MBTI.map((m) => `<option>${m}</option>`).join('');

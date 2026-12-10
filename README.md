@@ -26,7 +26,6 @@ GitHub Pages（`○○.github.io`）にこのフォルダの中身をそのま�
 | `js/mobs.js` | 夜に来る敵（ゾンビ・スケルトン・クモ）の自作の箱型模型 |
 | `tools/init.js` | 本番の 0 日目（木と岩だけ・村人 0・建物 0・道 0）に戻す |
 | `tools/invites.js` | DM で送る招待リンクの印（7 日・1 回だけ）を作る部品 |
-| `tools/firestore_sync.js` | Google ログインのつなぎ・招待リンク・プロフィールを Firestore から反映 |
 | `relations.html` | 町の相関図 |
 | `tools/gen_skins.js` | スキン 200 枚を作る |
 | `tools/instagram.js` | インスタ公式 API からフォロワー数とコメントを読む |
@@ -140,7 +139,6 @@ node tools/init.js --keep-villagers
 ## 動画（インスタのリール）
 
 ```
-node tools/video_days.js      # 0〜2 日目を見本で動かして video/days.json に記録
 node tools/render_video.js    # video/town_reel.mp4 と、30MB 未満の video/town_reel_軽量.mp4 を作る
 ```
 
@@ -309,10 +307,9 @@ node tools/hide.js ユーザー名
 
 **外すと毎朝自動で動くこと**（上から順に）
 1. **インスタを読む**（`tools/instagram.js`）：フォロワー数と、参加の投稿・投票の投稿のコメントを読み、`data/inbox/instagram.json` に書く。DM で招待リンクを送る部分は、今は `DM_READY = false` なので送らない。
-2. **Firestore を同期する**（`tools/firestore_sync.js`）：Google ログインのつなぎ（uid と村人の ID だけ）と、本人が書いたプロフィール・見た目を取り込む。`FIREBASE_SERVICE_ACCOUNT` が空なら何もせずに終わる。
-3. **住む人の受付**（`tools/join.js`）：「住みたい」の人をその場で町に迎える。
-4. **町を 1 日進める**（`tools/sim.js --gate`）：投票の集計・仕事・建物・関係・夜の敵など。0 日目のあいだは、始める時（`startAt` を過ぎた・`start` を選んだ）だけ進む。
-5. **結果をコミットして push する**：`data/` の json と日記のファイル（`data/diary/`）。GitHub Pages を使っていれば、サイトもそのまま新しい日になる。
+2. **住む人の受付**（`tools/join.js`）：「住みたい」の人をその場で町に迎える。
+3. **町を 1 日進める**（`tools/sim.js --gate`）：投票の集計・仕事・建物・関係・夜の敵など。0 日目のあいだは、始める時（`startAt` を過ぎた・`start` を選んだ）だけ進む。
+4. **結果をコミットして push する**：`data/` の json と日記のファイル（`data/diary/`）。GitHub Pages を使っていれば、サイトもそのまま新しい日になる。
 
 15 分ごとの `join.yml` は、インスタを読む → 住む人の受付（その場で入居）→ 変わったファイル（村人・暮らし・日記・歴史・関係・地図）をコミット、だけをします。日は進めません。
 
@@ -327,50 +324,12 @@ node tools/hide.js ユーザー名
 | `IG_USER_ID` | インスタのプロのアカウントの ID | 同上 |
 | `IG_JOIN_MEDIA` | 「住みたい」を集める投稿の ID（カンマ区切りで複数可）。`config.json` の `joinPostUrl` があればそちらが先。どちらも最近の投稿（`joinScanPosts`）に足して読む | 最近の投稿だけ読む |
 | `IG_VOTE_MEDIA` | 今の投票の投稿の ID。`config.json` の `votePostUrl` があればそちらが先 | いちばん新しい投稿で数える |
-| `FIREBASE_SERVICE_ACCOUNT` | Firebase のサービスアカウントの鍵の JSON（Google ログインを使う時だけ） | Firestore の同期をとばす |
 
 `GITHUB_TOKEN`（コミットと push に使う）は GitHub が自動で用意するので、入れなくてよいです（`permissions: contents: write` で許してあります）。
 
-## Google ログイン（プロフィールを自分で書きかえる）
+## プロフィール
 
-村人ページの「プロフィール」で、Google でログインした本人だけが自分の村人のプロフィールを書きかえられます。Firebase Authentication と Firestore の無料枠で動きます。`js/firebase-config.js` が空のあいだは、ボタンが「Google でログイン（準備中）」になるだけで、サイトはそのまま動きます。
-
-**保存するもの**：Google アカウントの `uid` と、結びつけた村人の key だけ。メールアドレスや名前は読みこまず、保存も公開もしません。
-
-### つなぎ方 1（主）：DM の招待リンク
-
-Instagram のログイン API は、プロの（ビジネス・クリエイターの）アカウントしか使えません。普通の人に Instagram でログインしてもらって名前を受け取ることはできず、Google ログインからインスタの名前を知ることもできません。そこで、コメントした人に DM でリンクを送ります。
-
-1. 「住みたい」とコメントする。
-2. 毎日の処理で村人になったあと、`tools/firestore_sync.js` がその人専用の招待の印（20 字・7 日で切れる・1 回だけ）を Firestore の `invites` に作り、Instagram の **Private Replies**（コメントした人に 1 回だけ DM を送れる仕組み）でリンク（`villager.html?k=村人&invite=印`）を送る。
-3. リンクを開いて Google でログインすると、コードを打たずにそのまま村人とつながる（使った印は毎日の処理が消す）。
-
-要るもの・注意：
-- 権限 `instagram_manage_comments` と `instagram_manage_messages`。どちらも **Meta のアプリ審査** が要ります。
-- Private Replies は、コメントから 7 日以内に、1 つのコメントへ 1 回だけ送れます。
-- `config.json` の `siteUrl` に公開したサイトの URL を入れる（リンクに使う）。
-- いまは `tools/instagram.js` の `sendPrivateReply` は形だけで、本物の API にはつないでいません（`DM_READY = false`）。審査が済んだら `DM_READY` を `true` にし、中の fetch の行を戻してください。
-- DM を送れない時や、審査が済むまでの間は、下の「つなぐ」コードの方法を使います。
-- 処理は毎日の更新に入っています。DM を早く届けたい時は、daily を数分おきに動かす別のワークフローを足してもよいです（村人になるのは 15 分ごとの受付 `join.js` が動いた時です）。
-
-### つなぎ方 2（予備）：「つなぐ」コード
-
-1. 村人ページで「Google でログイン」を押す。
-2. 一度だけ使える短いコード（例「つなぐ 7K3Q」）が出るので、コピーして **インスタの「住みたい」の投稿にコメント** する。
-3. 次の毎日の処理で、コメントした人の `from.id` が参加の登録をした人と同じかを確かめ、その Google アカウントと村人を結びつける（コードは消す）。
-4. それからは、ログインすると入力欄が出て「保存」できる。次の毎日の処理で町に反映される。
-
-ほかの人のコードをコメントしても、コメントした本人の村人に結びつくだけなので、他人の村人は乗っ取れません。1 つの村人に結びつくのは最後の 1 人だけです。
-
-### 用意（最初に 1 回）
-
-1. https://console.firebase.google.com/ でプロジェクトを作る（Google アナリティクスは不要）。
-2. 「Authentication」→「ログイン方法」で **Google** を有効にする。「設定」→「承認済みドメイン」に GitHub Pages のドメイン（`ユーザー名.github.io`）を足す。
-3. 「Firestore Database」を作る（本番モード、場所は `asia-northeast1` など）。
-4. 「ルール」に、このリポジトリの `firestore.rules` の中身を貼って公開する（または `npx firebase-tools deploy --only firestore:rules`）。
-5. 「プロジェクトの設定」→「マイアプリ」でウェブアプリを足し、出てきた `apiKey` / `authDomain` / `projectId` / `appId` を `js/firebase-config.js` に入れる。これらは公開されても大丈夫な値です（守りはルールで行います）。
-6. 「プロジェクトの設定」→「サービス アカウント」→「新しい秘密鍵を生成」で JSON をダウンロードし、**中身をそのまま** GitHub の Secrets に `FIREBASE_SERVICE_ACCOUNT` という名前で入れる。ファイルはリポジトリに入れず、入れたら手元からも消す。
-7. Actions の daily を手で動かすと、`tools/firestore_sync.js` が「つなぐ」コメントを処理し、プロフィールを `data/villagers.json` に入れる。手元で試すなら `FIREBASE_SERVICE_ACCOUNT='（JSON）' node tools/firestore_sync.js --dry`（書きこまずに結果だけ出す）。
+Google ログイン（Firebase・`js/auth.js`・`firestore.rules`・`tools/firestore_sync.js`）はなくしました（2026-12-11）。自分の村人の設定は、DM で届く ID で `login.html` からログインして「自分の村人」（`me.html`）でします。
 
 ### プロフィールの項目（`data/config.json` の `profileFields`）
 
@@ -385,8 +344,6 @@ Instagram のログイン API は、プロの（ビジネス・クリエイタ�
 | `max` | 文字の上限（`text`） |
 
 自由に書ける欄は、悪い言葉・リンク・@ を弾き（`js/profile-fields.js`）、ページに出す前に必ずエスケープします。毎日の処理でも同じ確かめをもう一度してから反映します。
-
-**項目を足したり変えたりしたら、`firestore.rules` の `profiles` の `hasOnly([...])` と各項目の確かめも合わせて直してください。**（公開しない項目は `private` の `hasOnly` に足す）
 
 ### 予備：コメントで送る
 

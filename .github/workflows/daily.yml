@@ -51,12 +51,6 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_JOIN_MEDIA: ${{ secrets.IG_JOIN_MEDIA }}
           IG_VOTE_MEDIA: ${{ secrets.IG_VOTE_MEDIA }}
-      - name: Google ログインのつなぎとプロフィールを読む
-        # FIREBASE_SERVICE_ACCOUNT が空なら何もしないで終わる
-        run: node tools/firestore_sync.js
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          TOWN_SALT: ${{ secrets.TOWN_SALT }}
       - name: 住む人の受付（すぐ町に迎える）
         run: node tools/join.js
         env:

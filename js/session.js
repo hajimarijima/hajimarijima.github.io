@@ -38,7 +38,7 @@ export function readStore(get = lsGet, search = curSearch(), set = lsSet) {
   let urlTok = null, urlId = null;
   try { const q = new URLSearchParams(search || ''); urlTok = q.get('me'); urlId = q.get('idme'); } catch (e) { urlTok = null; }
   if (validToken(urlId)) id = urlId;
-  const old = validToken(urlTok) ? urlTok : stored;
+  const old = stored; // URL の ?me=（前のリンク）ではログインしない（端末に覚えている印だけ使う）
   return { id: validToken(id) ? id : null, old: validToken(old) ? old : null, byId: byId || validToken(id) };
 }
 // 今使う印（ID の印 → 期限内なら前のリンクの印 → なし）

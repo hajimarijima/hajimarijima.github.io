@@ -24,7 +24,7 @@
 .mf-cnt.over { color: #d8302c; font-weight: 700; }
 .mf-msg { min-height: 1.4em; margin: 0; }
 .mf-note { margin: 0; line-height: 1.6; }
-.mailpage .me-h, .homepage .me-h, .mepost .me-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.mailpage .me-h, .homepage .me-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
 
 /* 家を飾る */
 .hnote { margin: 0 0 10px; }
@@ -95,9 +95,6 @@
 .lrep:disabled { text-decoration: none; cursor: default; }
 
 /* 自分の村人の郵便受け（me.html） */
-.mepost .letters { margin-bottom: 10px; }
-.mepost .me-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.mepost .btn { gap: 6px; }
 
 /* 村人のページ */
 .vhome .hview { height: 240px; }

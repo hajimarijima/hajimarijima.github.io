@@ -477,30 +477,6 @@ t('プロフィールの反映：悪い値は弾き、メールなど知らな�
   assert.strictEqual(vs[1].profile, undefined);
 });
 
-const INV = require('../tools/invites');
-t('招待リンク：7 日で切れる・使ったら片付け・送る相手は 7 日以内のコメントで未送信の人', () => {
-  const now = Date.parse('2026-11-10T00:00:00Z');
-  const inv = INV.newInvite('vkey', now);
-  assert.ok(INV.validToken(inv.token) && inv.token.length === 20);
-  assert.notStrictEqual(INV.newInvite('vkey', now).token, inv.token);
-  assert.ok(!INV.isExpired(inv, now + 6.9 * 86400000));
-  assert.ok(INV.isExpired(inv, now + 7 * 86400000));
-  assert.ok(INV.shouldDelete({ ...inv, usedBy: 'uid1' }, now));
-  assert.ok(!INV.shouldDelete(inv, now));
-  assert.strictEqual(INV.inviteUrl('https://x.github.io/town', 'vkey', 'T0KEN'), 'https://x.github.io/town/villager.html?k=vkey&invite=T0KEN');
-  const vs = [{ key: 'a', igId: P.igHash('1') }, { key: 'b', igId: P.igHash('2') }, { key: 'c', igId: P.igHash('3') }, { key: 'd', igId: P.igHash('4') }];
-  const cm = [
-    { id: 'k1', text: '参加したい', timestamp: '2026-11-09T00:00:00Z', from: { id: '1' } },
-    { id: 'k1b', text: '参加します', timestamp: '2026-11-09T05:00:00Z', from: { id: '1' } },
-    { id: 'k2', text: '参加したい', timestamp: '2026-11-01T00:00:00Z', from: { id: '2' } }, // 7 日より前
-    { id: 'k3', text: '参加', timestamp: '2026-11-09T00:00:00Z', from: { id: '3' } },      // もう送った
-    { id: 'k4', text: '参加したい', timestamp: '2026-11-09T00:00:00Z', from: { id: '4' } }, // もうつながっている
-    { id: 'k5', text: '参加したい', timestamp: '2026-11-09T00:00:00Z', from: { id: '9' } }, // まだ村人でない
-    { id: 'k6', text: '参加したい', timestamp: '2026-11-09T00:00:00Z' },                     // from.id なし
-  ];
-  const p = INV.pendingInvites(cm, vs, { [P.igHash('3')]: { at: 'x' } }, new Set(['d']), now);
-  assert.deepStrictEqual(p, [{ commentId: 'k1', igHash: P.igHash('1'), villager: 'a' }]);
-});
 t('本番の 0 日目：村人 0・建物 0 で、コメントがなくても何日進めても壊れない', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-empty-'));
   fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
@@ -2984,9 +2960,9 @@ at('インスタのアカウント：config.json の account の 1 か所から�
   // ID でログインした印は、前の印があってもいつでもログイン中・案内は出さない
   assert.strictEqual(SS.sessionToken(cfg, stId, before), B); assert.strictEqual(SS.sessionToken(cfg, stId, after), B); assert.strictEqual(SS.sessionKind(cfg, stId, after), 'id');
   assert.strictEqual(SS.sessionToken(cfg, stNone, before), null);
-  // URL の ?me= は前のリンク、?idme= は ID の印（ホーム画面のアプリ）
+  // URL の ?me=（前のリンク）ではログインしない。?idme= は ID の印（ホーム画面のアプリ）
   assert.strictEqual(SS.sessionToken(cfg, SS.readStore(store({}), '?me=' + A), after), null);
-  assert.strictEqual(SS.sessionToken(cfg, SS.readStore(store({}), '?me=' + A), before), A);
+  assert.strictEqual(SS.sessionToken(cfg, SS.readStore(store({}), '?me=' + A), before), null, 'URL の ?me= ではログインしない（前のリンクはなくした）');
   assert.strictEqual(SS.sessionKind(cfg, SS.readStore(store({}), '?idme=' + B), after), 'id');
   // 前の版で ID ログインした端末（town.loginById）：town.me の印を town.idme に写す
   const wrote = {}; const stMig = SS.readStore(store({ 'town.me': A, 'town.loginById': '1' }), '', (k, v) => { wrote[k] = v; });
@@ -4644,7 +4620,7 @@ at('DM の返事の文：どの種類も 100 通り以上・同じ人と直近�
   const lh = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), lj = fs.readFileSync(path.join(ROOT, 'js', 'login.js'), 'utf8');
   assert.ok(/js\/login\.js/.test(lh) && /loginFormHtml\(\)/.test(lj) && /bindLoginForm\(/.test(lj));
   assert.ok(/a\.setAttribute\('href', 'login\.html'\)/.test(ms), 'つながっていない時の「自分の村人」は login.html へ');
-  assert.ok(/q\.get\('me'\)/.test(ms) && /saveOldToken\(tok\)/.test(ms) && /oldLinkOk\(config\)/.test(ms), '?me= の印は前のリンクとして覚える（期限まではログイン）');
+  assert.ok(/q\.get\('me'\)/.test(ms) && !/saveOldToken\(tok\)/.test(ms) && /ID でログインしてね/.test(ms), '?me= のリンクではログインせず、ID でログインする案内を出す');
   assert.ok(/href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')) && /loginFormHtml\(\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
   assert.ok(/'\/login\/id'/.test(ws));
   // サイトの loginWithId：形がちがうと送らない・429 は待ってね・合えば印を返す（ここでは送るところだけ見る）
@@ -4697,7 +4673,6 @@ at('遊ぶ：釣りの決まりが sim と同じ（大きさ・釣れる物の�
   }
   assert.strictEqual(R.jstDate(Date.UTC(2026, 0, 1, 15, 0)), '2026-01-02', '日の変わり目は日本時間');
   assert.strictEqual(R.leftOf({ fish: 2 }, R.PLAY_DEFAULTS, 'fish'), 3);
-  assert.ok(R.validOreMode('self') && R.validOreMode('storage') && !R.validOreMode('toString'));
 });
 at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱のいちばん乗り・pull', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);

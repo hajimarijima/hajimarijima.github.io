@@ -135,16 +135,12 @@ export async function setupMine() {
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   }
   if (tok !== null) {
-    const demo = isDemo(); // 見本（?demo-me=1&me=x）は覚えずに「あなたは…」だけ出す
-    // 前の専用のリンク（?me=）の印は town.me に覚える（消さずに残す。js/session.js）。期限をすぎていたらログインにはならない
-    const config = demo ? null : await load('config').catch(() => ({}));
+    // 前の専用のリンク（?me=）でのログインはなくした。開いた人には ID でログインする案内を出す（端末に覚えている印は js/session.js で今までどおり）
+    const demo = isDemo(); // 見本（?demo-me=1&me=x）は「あなたは…」だけ出す
     if (demo) fresh = true;
-    else if (validToken(tok)) { fresh = saveOldToken(tok); cur = null; oldEnded = !oldLinkOk(config); }
     q.delete('me'); // 印は URL に残さない（履歴・共有・スクリーンショットに出さない）
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    if (demo) { /* 下で出す */ } else if (!validToken(tok)) showWelcome(null, 'このリンクは形がちがいます。DM で届いたリンクをそのまま開いてください。');
-    else if (oldEnded) { fresh = false; showWelcome(null, `このリンクでのログインは${oldUntilText(config) || '前の島'}でおしまいです。DM で届いた ID でログインしてね。`, true); }
-    else if (!fresh) showWelcome(null, 'この端末では印を覚えられませんでした（プライベートブラウズでは覚えられないことがあります）。');
+    if (!demo) showWelcome(null, 'リンクでのログインはおしまいです。DM で届いた ID でログインしてね。', true);
   }
   for (const a of document.querySelectorAll('a[href="play.html"], a[href="me.html"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
   const W = await whoami();
