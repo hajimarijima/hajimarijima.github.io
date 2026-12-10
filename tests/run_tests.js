@@ -28,7 +28,11 @@ const TOWN_DIR = (() => {
   return last ? path.join(A, last) : d;
 })();
 // 新しいアカウントで始めた直後は votePostUrl が空。テストでは liveCfg() と同じく、投票の投稿の URL を貼った後として試す
-const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false').replace(/("votePostUrl"\s*:\s*)""/, '$1"https://www.instagram.com/p/TEST/"');
+// 本番で止めた橋（expansion.bridges を空に）と博物館（museum.enabled を false に）も、仕組みのテストは止める前の形で試す（54d368d で止めた。tests/expansion_bridges.json）
+const OLD_BRIDGES = JSON.stringify(JSON.parse(read0(path.join(__dirname, 'expansion_bridges.json'), 'utf8')).bridges);
+const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false').replace(/("votePostUrl"\s*:\s*)""/, '$1"https://www.instagram.com/p/TEST/"')
+  .replace(/("bridges"\s*:\s*)\{\s*\}/, (m, a) => a + OLD_BRIDGES)
+  .replace(/("museum"\s*:\s*\{\s*"note"\s*:\s*"(?:[^"\\]|\\.)*",\s*"enabled"\s*:\s*)false/, '$1true');
 fs.readFileSync = (p, ...a) => { const r = read0(p, ...a); return isLive(p) && typeof r === 'string' ? unpause(r) : r; };
 fs.copyFileSync = (src, dst, ...a) => (isLive(src) ? fs.writeFileSync(dst, unpause(read0(LIVE_CFG, 'utf8'))) : copy0(src, dst, ...a));
 // 本番の config.json を読む。拠点の投票（needPost）は、投票の投稿の URL を貼った後として試す
@@ -5235,8 +5239,8 @@ require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
 t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {
   const P = require('../js/pages.js'), cfg = liveCfg();
-  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p);
-  for (const p of ['index.html', 'history.html', 'people.html', 'me.html', 'play.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
+  for (const p of ['vote.html', 'museum.html', 'badges.html']) assert.ok(P.pageHidden(cfg, p), 'メニューに出さない ' + p); // ランキングは出した・博物館はしまった（54d368d）
+  for (const p of ['index.html', 'history.html', 'people.html', 'me.html', 'play.html', 'rank.html']) assert.ok(!P.pageHidden(cfg, p) && P.pageOpen(cfg, p, false), '出す ' + p);
   assert.ok(P.pageOpen(cfg, 'play.html', true) && P.pageOpen(cfg, 'play.html', false), '本番でも遊ぶはだれでも開ける（ログインしていなくても）');
   assert.ok(P.pageOpen({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, 'play.html', true), 'loginOk に入れればログインした端末だけ開ける（もどす時）');
   // 遊ぶのページ：開けない間は遊びの JS（js/play/main.js）を読みこまない
@@ -5251,7 +5255,7 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   assert.strictEqual(P.playMode({ pages: { hide: ['play.html'], loginOk: ['play.html'] } }, true), 'full', 'loginOk に入れればログインした端末は今までどおり遊べる');
   assert.strictEqual(P.playMode({}, false), 'full', '設定がなければ今までどおり');
   assert.ok(!P.pageHidden(cfg, 'play.html'), '遊ぶはメニューに出す');
-  for (const p of ['vote.html', 'rank.html', 'badges.html']) assert.ok(!P.invOnly(cfg, p, true), '持ち物だけは遊ぶだけ ' + p);
+  for (const p of ['vote.html', 'museum.html', 'badges.html']) assert.ok(!P.invOnly(cfg, p, true), '持ち物だけは遊ぶだけ ' + p);
   assert.ok(/mode === 'inv'\) import\('\.\/play\/invonly\.js'\)/.test(pg) && !/three/.test(pg.replace(/^\/\/.*$/gm, '')),'持ち物だけの時は invonly.js（遊びの main.js・three.js は読みこまない）');
   const inv = fs.readFileSync(path.join(ROOT, 'js', 'play', 'invonly.js'), 'utf8');
   assert.ok(!/from 'three'|main\.js|scene\.js|hero\.js|cave\.js|farm\.js|trade\.js/.test(inv.replace(/^\/\/.*$/gm, '')), '持ち物だけは遊び・3D の JS を読みこまない');

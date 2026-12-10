@@ -1673,6 +1673,129 @@ export function mkAskBad(config, ask, ctx) {
   return null;
 }
 
+// ---------- 島コイン（config.coin。数えるのは受け口の /play/coin。画面は数を出すだけ。L.coin に入れるのは毎日の更新） ----------
+// もらう：ミッション（その日の遊びの回数がとどいたら 1 回ずつ）・お店や施設の仕事（時給 × 働いた時間 ＋ 売れた数 × sale）。1 日にもらえるのは dayMax 枚まで
+// 使う：ルーレット（かけた分を出して、当たれば倍）・メダル（price.medal = [島コイン, メダル]）・お薬・ガチャ（着せ替え・インテリア）
+// 数はみんな仮。持ち主が決めたら config.coin を書きかえる（ここは書かなかった時の値）
+export const COIN_DEF = {
+  on: false, dayMax: 300, workMaxH: 3, workStepMin: 15,
+  missions: [
+    { id: 'fish3', name: '釣りを 3 回', stat: 'fish', n: 3, coin: 20 },
+    { id: 'treasure', name: '宝探しをする', stat: 'treasure', n: 1, coin: 15 },
+    { id: 'chore3', name: 'おてつだいを 3 回', stat: 'chores', n: 3, coin: 15 },
+    { id: 'arcade', name: 'ゲーセンで遊ぶ', stat: 'arcade', n: 1, coin: 10 },
+  ],
+  jobs: {
+    lemonshop: { name: 'レモンティー屋', hour: 20, sale: 3, sales: [2, 6] },
+    bakery: { name: 'パン屋', hour: 20, sale: 3, sales: [2, 6] },
+    hospital: { name: '病院', hour: 30, sale: 5, sales: [0, 3] },
+    pharmacy: { name: '薬局', hour: 25, sale: 2, sales: [1, 5] },
+    arcade: { name: 'ゲームセンター', hour: 20, sale: 1, sales: [3, 10] },
+    stadium: { name: '競技場', hour: 20, sale: 2, sales: [1, 6] },
+    zoo: { name: '動物園', hour: 20, sale: 2, sales: [1, 6] },
+    fishspot: { name: '釣り場', hour: 15, sale: 2, sales: [1, 5] },
+    shop: { name: '店', hour: 20, sale: 2, sales: [2, 6] },
+    inn: { name: '宿屋', hour: 20, sale: 4, sales: [0, 3] },
+    onsen: { name: '温泉', hour: 20, sale: 2, sales: [1, 5] },
+    library: { name: '図書館', hour: 15, sale: 0, sales: [0, 0] },
+    school: { name: '学校', hour: 15, sale: 0, sales: [0, 0] },
+  },
+  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300 },
+  roulette: { min: 1, max: 100, perDay: 50 }, // 1 回に賭ける合計の枚数の幅・1 日に回せる数
+  gacha: { rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, roomRate: { N: 66, R: 28, SR: 5, SSR: 1 }, skinRate: 0.18, dupBack: 20 }, // 段の確率は gacha_test.html と同じ（着せ替え・インテリア）。持っている物が出たら dupBack 枚もどす
+};
+export function coinCfg(config) {
+  const c = (config && config.coin) || {};
+  return { ...COIN_DEF, ...c, price: { ...COIN_DEF.price, ...(c.price || {}) }, roulette: { ...COIN_DEF.roulette, ...(c.roulette || {}) }, gacha: { ...COIN_DEF.gacha, ...(c.gacha || {}) }, jobs: c.jobs || COIN_DEF.jobs, missions: c.missions || COIN_DEF.missions };
+}
+export function coinMissionRows(config, day) {
+  const claimed = new Set(day?.mis || []);
+  const limits = { fish: config?.play?.fishPerDay ?? 5, chores: config?.play?.chorePerDay ?? 5, treasure: 1 };
+  const progress = stat => Math.max(0, Number(day?.[stat]) || 0);
+  const rows = [];
+  for (const m of coinCfg(config).missions) {
+    const limit = limits[m.stat] ?? Infinity;
+    let stage = 1, used = 0, n = Math.min(m.n, limit);
+    while (n > 0) {
+      const id = stage === 1 ? m.id : m.id + ':' + stage;
+      const finished = claimed.has(id);
+      const current = Math.min(n, Math.max(0, progress(m.stat) - used));
+      if (!finished || used + n >= limit) rows.push({ ...m, id, stage, n, progress: current, finished });
+      if ((!finished && current < n) || used + n >= limit) break;
+      used += n;
+      stage++;
+      n = Math.min(m.stat === 'arcade' ? Math.max(3, m.n) : m.n, limit - used);
+    }
+  }
+  const bonuses = [
+    { id: 'fish-and-help', name: '釣りを 3 回、おてつだいを 2 回', stat: 'fish', needs: { fish: 3, chores: 2 }, coin: 15 },
+    { id: 'treasure-and-fish', name: '宝探しをして、釣りを 2 回', stat: 'treasure', needs: { treasure: 1, fish: 2 }, coin: 15 },
+    { id: 'help-and-treasure', name: 'おてつだいを 3 回して、宝探しをする', stat: 'chores', needs: { chores: 3, treasure: 1 }, coin: 15 },
+  ];
+  for (const m of bonuses) {
+    const tasks = Object.entries(m.needs);
+    if (!tasks.every(([stat, n]) => n <= limits[stat]) || progress(m.stat) < m.needs[m.stat]) continue;
+    const n = tasks.reduce((total, [, need]) => total + need, 0);
+    const done = tasks.reduce((total, [stat, need]) => total + Math.min(need, progress(stat)), 0);
+    rows.push({ ...m, n, progress: done, finished: claimed.has(m.id) });
+  }
+  return rows;
+}
+export function coinMissionsDue(config, day) {
+  return coinMissionRows(config, day).filter(m => !m.finished && m.progress >= m.n);
+}
+// きょうまだもらえる島コイン（dayMax から、きょうもらった分 day.coinIn を引く）
+export const coinRoom = (config, day) => Math.max(0, coinCfg(config).dayMax - (Number(day && day.coinIn) || 0));
+// 働いた分：分（min）を workStepMin ごとに切り捨て、1 日 workMaxH 時間まで。売れた数は 1 時間ごとに sales の間（rnd で決める）
+export function coinWorkPay(config, job, min, doneMin, rnd) {
+  const C = coinCfg(config), J = C.jobs[job];
+  if (!J) return null;
+  const step = Math.max(1, C.workStepMin), left = Math.max(0, C.workMaxH * 60 - (doneMin || 0));
+  const m = Math.min(left, Math.floor(Math.max(0, min) / step) * step);
+  const [a, b] = Array.isArray(J.sales) ? J.sales : [0, 0];
+  let sold = 0; const hours = m / 60;
+  for (let h = 0; h < Math.ceil(hours); h++) { const part = Math.min(1, hours - h); sold += Math.round((a + Math.floor(rnd() * (b - a + 1))) * part); }
+  return { min: m, sold, wage: Math.round(J.hour * hours), bonus: sold * (J.sale || 0) };
+}
+// ガチャ：段（N・R・SR・SSR）を rate で引く
+export function coinGachaRank(config, rnd, kind = 'look') {
+  const G = coinCfg(config).gacha, R = kind === 'room' ? G.roomRate : G.rate, ks = Object.keys(R); let sum = 0; for (const k of ks) sum += R[k];
+  let r = rnd() * sum; for (const k of ks) { r -= R[k]; if (r < 0) return k; } return ks[ks.length - 1];
+}
+// ルーレット（ゲーセンの台と同じ決まり。js/play/roulette.js）：赤／黒・偶数／奇数・1〜18／19〜36 は 2 倍、数字 1 つは 36 倍。0 は数字だけ
+export const RL_RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+export const RL_TYPES = ['red', 'black', 'even', 'odd', 'low', 'high', 'num'];
+export function rlWins(bet, n) {
+  const k = bet.type, a = bet.amt;
+  if (k === 'num') return n === bet.n ? a * 36 : 0;
+  if (n === 0) return 0;
+  const red = RL_RED.includes(n), ok = k === 'red' ? red : k === 'black' ? !red : k === 'even' ? n % 2 === 0 : k === 'odd' ? n % 2 === 1 : k === 'low' ? n <= 18 : n >= 19;
+  return ok ? a * 2 : 0;
+}
+// 賭け [{ type, n?, amt }] が正しければ合計の枚数、だめなら 0
+export function rlBetsTotal(config, bets) {
+  const R = coinCfg(config).roulette;
+  if (!Array.isArray(bets) || !bets.length || bets.length > 40) return 0;
+  let t = 0;
+  for (const b of bets) { if (!b || !RL_TYPES.includes(b.type) || !Number.isInteger(b.amt) || b.amt < 1 || (b.type === 'num' && !(Number.isInteger(b.n) && b.n >= 0 && b.n <= 36))) return 0; t += b.amt; }
+  return t >= R.min && t <= R.max ? t : 0;
+}
+// 回す：0〜36 を rnd で 1 つ。back は払い戻し（賭けた分もふくむ）
+export function coinRoulette(config, bets, rnd) {
+  const n = Math.min(36, Math.floor(rnd() * 37));
+  return { n, back: bets.reduce((s, b) => s + rlWins(b, n), 0) };
+}
+// その段の中から 1 つ（cat は data/gacha.json：look / room は [id, 名前, 段, 場所]）。着せ替えは skinRate の割合でスキン（その段にあれば）
+export function coinGachaPick(config, cat, kind, rank, rnd) {
+  const all = ((cat && cat[kind]) || []).filter((x) => Array.isArray(x) && x[2] === rank);
+  let list = all;
+  if (kind === 'look') { const skins = all.filter((x) => x[3] === 'skin'), rest = all.filter((x) => x[3] !== 'skin'); list = skins.length && rnd() < coinCfg(config).gacha.skinRate ? skins : rest.length ? rest : skins; }
+  if (!list.length) return null;
+  const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
+  return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
+}
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター' };
+
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
 //     { t: 'gain', items, src } 遊ぶで手に入れた物（受け口が、釣れた時・宝を掘った時・おてつだいをぜんぶした時に積む）。頼みと同じ列に時刻の順で並ぶ
@@ -1781,6 +1904,19 @@ export function applyOp(config, L, op, store = null) {
     }
     L.coin = mkHave(L, null, MK_COIN) + coin;
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).join('・') + `（島コイン ${coin}）`;
+  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアのレシピ（L.recipes。持っていると模様替えでその家具を置ける）。受け口の /play/coin だけが積む
+    const id = String(op.item || ''), key = op.kind === 'room' ? 'recipes' : op.kind === 'look' ? 'looks' : null;
+    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'recipes') !== id.startsWith('F:')) return fail('形がちがう');
+    const have = Array.isArray(L[key]) ? L[key] : [];
+    if (!have.includes(id)) L[key] = [...have, id];
+    text = `${key === 'recipes' ? 'インテリアのレシピ' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
+  } else if (op.t === 'coin') { // 島コインが増える・減る（受け口の /play/coin だけが積む。減る時は足りるか確かめる）
+    const n = op.n;
+    if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 100000 || !COIN_SRC[op.src]) return fail('形がちがう');
+    const have = mkHave(L, null, MK_COIN);
+    if (n < 0 && have < -n) return fail('島コインが足りない');
+    L.coin = have + n;
+    text = `${COIN_SRC[op.src]}（島コイン ${n > 0 ? '+' : ''}${n}）`;
   } else return fail('形がちがう');
   L.inv = inv;
   if (gear) L.kit = gear;

@@ -1,0 +1,185 @@
+{
+  "note": "テスト用：本番では橋を止めた（data/config.json の expansion.bridges を空にした 54d368d）が、橋の仕組みのテストは止める前の数で試す（tests/run_tests.js の unpause）",
+  "bridges": {
+    "north": {
+      "villagers": 50,
+      "minDay": 2,
+      "cost": {
+        "wood": 60,
+        "stone": 24
+      },
+      "perDay": {
+        "wood": 60,
+        "stone": 24
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.35,
+      "crew": 3
+    },
+    "iwa": {
+      "villagers": 200,
+      "minDay": 4,
+      "cost": {
+        "wood": 150,
+        "stone": 100
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "minami": {
+      "villagers": 250,
+      "minDay": 6,
+      "cost": {
+        "wood": 170,
+        "stone": 110
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "kame": {
+      "villagers": 300,
+      "minDay": 8,
+      "cost": {
+        "wood": 190,
+        "stone": 120
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "kujira": {
+      "villagers": 350,
+      "minDay": 10,
+      "cost": {
+        "wood": 210,
+        "stone": 140
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "mori": {
+      "villagers": 400,
+      "minDay": 12,
+      "cost": {
+        "wood": 230,
+        "stone": 150
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "umineko": {
+      "villagers": 450,
+      "minDay": 14,
+      "cost": {
+        "wood": 250,
+        "stone": 160
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "takara": {
+      "villagers": 500,
+      "minDay": 16,
+      "cost": {
+        "wood": 270,
+        "stone": 180
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "yuuhi": {
+      "villagers": 570,
+      "minDay": 18,
+      "cost": {
+        "wood": 290,
+        "stone": 190
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    },
+    "hoshi": {
+      "villagers": 680,
+      "minDay": 20,
+      "cost": {
+        "wood": 320,
+        "stone": 210
+      },
+      "perDay": {
+        "wood": 40,
+        "stone": 25
+      },
+      "keep": {
+        "wood": 10,
+        "stone": 5
+      },
+      "workShare": 0.3,
+      "crew": 3
+    }
+  }
+}
