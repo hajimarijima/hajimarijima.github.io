@@ -435,6 +435,6 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const S = Object.values(out.stat); assert.strictEqual(S.length, 4);
     assert.ok(S.every((s) => ['d', 'b', 'h', 't'].every((k) => Number.isFinite(s[k]))), '4 つの数');
     assert.ok(S.some((s) => s.t > 0) && S.some((s) => s.d > 0), '受けた・攻撃');
-    const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes("['b', '守り'") && cl.includes('dgc-mvp'), '切りかえタブと MVP');
+    const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes('dg-tbl dgc-tbl') && cl.includes('<small>受けた</small>') && cl.includes('dgc-mvp') && !cl.includes('dgc-stabs'), '前の戦いの表と同じ形（1 行に 4 つ・タブなし）と MVP');
   });
 };

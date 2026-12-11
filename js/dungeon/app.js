@@ -664,6 +664,6 @@ function viewEnd() {
   $('#dgagain').addEventListener('click', () => { endRun(); run = null; ls.set(KEY, null); render(); });
 }
 
-CL.init({ root, ic, icon, spr, hydrate, sheet, roleBadge, hpBar, esc, ls, getRun: () => run, setRun: (v) => { run = v; }, save: () => (run ? save() : ls.set(KEY, null)), render, battle, startStrong: () => { viewStart(); hydrate(); } });
+CL.init({ root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, hpBar, esc, ls, getRun: () => run, setRun: (v) => { run = v; }, save: () => (run ? save() : ls.set(KEY, null)), render, battle, startStrong: () => { viewStart(); hydrate(); } });
 render();
 window.DUNGEON = { get run() { return run; }, set run(v) { run = v; }, get stage() { return stage; }, G, render, battle, openUnit: (uid) => openUnit(memberOf(uid)), save: () => save() }; // 確かめ用
