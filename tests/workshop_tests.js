@@ -183,7 +183,8 @@ module.exports = function workshopTests({ at, t, ROOT }) {
         r = await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'send', items: [['fish_aji', 1]] }, { t: 'send', items: [['fish_aji', 99]] }] }); assert.strictEqual(r.status, 400, '1 つでもだめなら何も積まない');
         r = await call('/shop/state', tk); assert.strictEqual(r.j.left, before - 1); assert.strictEqual(r.j.inv.find((s) => s && s.item === 'fish_aji').n, aji - 2);
         assert.strictEqual((await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'batch', ops: [] }] })).status, 400);
-        assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 5 })).status, 403, '冒険のかけらは管理者だけ'); }
+        assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 5 })).status, 403, '冒険のかけらは管理者だけ');
+        assert.ok(/sf\.results[^\n]*seen\.add\(id\)/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '管理者用の村人の当てた分は二重に足さない'); }
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });
 

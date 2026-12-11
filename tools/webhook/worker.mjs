@@ -2869,6 +2869,7 @@ async function wsPending(kv, env, v, nowMs) {
   const sf = life[v] ? null : await readJ(kv, 'staff:' + v, null); // 管理者用の村人は公開の life.json にいない（/staff/put）
   const L0 = life[v] && typeof life[v] === 'object' ? life[v] : sf && sf.life && typeof sf.life === 'object' ? sf.life : { inv: [], slots: 3 };
   const seen = new Set(Array.isArray(ws.seen) ? ws.seen : []), ops = [];
+  if (sf && sf.results && typeof sf.results === 'object') for (const id of Object.keys(sf.results)) seen.add(id); // 管理者用の村人：暮らしに当てた分（二重に足さない）
   for (let i = 2; i >= 0; i--) {
     const d = jstDate(nowMs - i * 86400e3);
     const fg = (await gdRead(kv, gdKey(d, v))).gains.filter((g) => g && g.who === v && g.op).map((g) => g.op); // 野菜畑の収穫（自分のキー gd:<日付>:<村人>）

@@ -147,11 +147,12 @@ function quitRun() {
 let tab = 'gear';
 export function viewPrep(t) {
   if (t) tab = t;
+  if (!['gear', 'sk', 'emb', 'stone'].includes(tab)) tab = 'gear'; // 道具・素材は遊ぶ画面の持ち物で見る
   const k = myJob();
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>じゅんび・${JOB[k].name} Lv${myLv(k)}</small></div>
     ${['gear', 'sk', 'emb', 'stone'].includes(tab) ? heroHtml(k) : ''}
-    <div class="dgc-tabs dgc-tabs7" role="tablist">${[['gear', '装備'], ['sk', '技'], ['emb', '紋章'], ['stone', 'ストーン'], ['tool', '道具'], ['mat', '素材']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="dgc-tabs dgc-tabs7" role="tablist">${[['gear', '装備'], ['sk', '技'], ['emb', '紋章'], ['stone', 'ストーン']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="dgc-body" id="dgcbody"></div>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
@@ -255,10 +256,12 @@ const EMB_COST = { 1: { b_fang: 3, b_wing: 2 }, 2: { b_slime: 3, b_sand: 2 } }; 
 const embStar = (x) => Math.max(1, Math.min(3, ((ls().get(EMBSTAR, {}) || {})[x]) | 0));
 const bossMatTop = () => { const bag = ls().get(BAG, {}) || {}; return BOSS_MATS.filter((m) => (bag[m] || 0) > 0).sort((a, b) => bag[b] - bag[a])[0] || null; };
 let sfxM = null; const sfxSoft = () => { (sfxM ||= import('../play/arcsfx.js').catch(() => null)).then((m) => { try { m && m.sfx('chest-sparkle', { vol: 0.3 }); } catch (e) { /* 音なし */ } }); };
+// 材料：素材のアイコン（枠の真ん中）× 持っている数 / いる数。足りない物は赤
+const matNeed = (c, bag) => `<span class="dgc-need">${Object.entries(c).map(([m, n]) => `<span class="dgc-nd${(bag[m] || 0) >= n ? '' : ' no'}" title="${F.DROP[m].name}"><i>${dIc(m, 16)}</i><b>${bag[m] || 0}/${n}</b></span>`).join('')}</span>`;
 function embUpHtml(x) {
   const s = embStar(x), c = EMB_COST[s], bag = ls().get(BAG, {}) || {}, ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n);
-  return `<div class="dgc-embup"><p><span class="dgc-star">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</span><span>${s > 1 ? `攻撃・回復 +${(s - 1) * 5}%` : '★ごとに 攻撃・回復 +5%'}</span></p>`
-    + (c ? `<p class="dgc-embc2">${Object.entries(c).map(([m, n]) => `<span>${dIc(m, 14)}${F.DROP[m].name.replace('の', '')}<b>${bag[m] || 0}/${n}</b></span>`).join('')}<button type="button" class="dg-btn" id="dgcembup"${ok ? '' : ' disabled'}>★を上げる</button></p>` : '<p class="dgc-hint">★はいちばん上</p>') + '</div>';
+  return `<h3 class="dgc-h dgc-embuph">${lic('arrow-big-up', 'e0a020', 16)}<span>付けている紋章の★を上げる</span></h3><div class="dgc-embup"><p><span class="dgc-star">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</span><span>${s > 1 ? `攻撃・回復 +${(s - 1) * 5}%` : '★ごとに 攻撃・回復 +5%'}</span></p>`
+    + (c ? `<p class="dgc-embc2">${matNeed(c, bag)}<button type="button" class="dg-btn" id="dgcembup"${ok ? '' : ' disabled'}>★を上げる</button></p>` : '<p class="dgc-hint">★はいちばん上</p>') + '</div>';
 }
 // 装備：着る（レイドのセット・島の防具と道具）／作る（レイドの装備・島の道具と防具）／交換（交換所）／熟練度。ストーンは別のタブ
 //   島の物は遊ぶ（play.html）と同じ部品（js/play/bag.js）をここで開く。bag の「装備」画面を 着る と ストーン に分けて見せる（data-sec）
@@ -295,7 +298,7 @@ function forgeHtml(bag) {
   return `<h3 class="dgc-h">${lic('hammer', 'c87a3a', 16)}<span>素材で冒険の装備を作る</span></h3><ul class="dgc-fg">${Object.entries(K.FORGE).map(([fk, F0]) => {
     const l = fg[fk] | 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n);
     return `<li class="${l ? 'have' : ''}"><span class="dgc-fgi">${lic(F0.icon[0], F0.icon[1], 22)}</span><span class="dgc-fgt"><b>${forgeName(fk, Math.max(1, c ? l + 1 : l), k)}</b><small>${F0.part}・${F0.d[Math.min(1, c ? l : l - 1)]}${l && c ? `（今 ${F0.d[l - 1].replace(/^\S+ /, '')}）` : ''}</small>
-      <small class="dgc-fgc">${c ? Object.entries(c).map(([m, n]) => `<span class="${(bag[m] || 0) >= n ? '' : 'no'}">${dIc(m, 12)}${bag[m] || 0}/${n}</span>`).join('') : '<span>いちばん上まで作った</span>'}</small></span>
+      ${c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}</span>
       ${c ? `<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強くする' : '作る'}</button>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`}</li>`;
   }).join('')}</ul>`;
 }
@@ -850,6 +853,9 @@ function addStyle() {
 .dgc-fgi{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f6efe2}.dgc-fgt{display:grid;gap:1px;min-width:0;flex:1 1 auto}.dgc-fgt b{font-size:14px;white-space:nowrap}.dgc-fgt small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dgc-fgc{display:flex;gap:6px}.dgc-fgc span{display:inline-flex;align-items:center;gap:2px}.dgc-fgc span.no{color:#c04030}.dgc-fg .dg-btn{flex:none;width:auto!important;min-height:0!important;height:auto!important;padding:6px 10px!important;font-size:13px;white-space:nowrap}.dgc-fgok{flex:none;font-style:normal}
 .dgc-mimg{width:46px;height:46px;display:grid;place-items:center;overflow:hidden;align-self:flex-start;order:-1;margin:-2px 0 0 -2px}.dgc-mspr{width:46px;height:46px;object-fit:contain}
+.dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
+.dgc-embuph{margin-top:12px!important}
 .dgc-shd{display:grid;gap:6px;margin:0 0 8px;padding:10px;border-radius:14px;background:linear-gradient(#f4f9ff,#e4f0ff);border:2px solid #b8d4f4;box-shadow:0 3px 0 #a8c4e4}
 .dgc-shd1{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-weight:800}.dgc-shd1 b{margin-left:auto;font-size:20px}
 .dgc-shd2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dgc-shd2 .dg-btn{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:14px;padding:8px 4px;min-width:0}
