@@ -67,7 +67,7 @@ export function moreLines(ctx, count = 2) {
   if (ctx.close) for (const p of CLOSE_T) pool.push([0, p]);
   if (ctx.foodB) pool.push([0, ['好きな食べ物ってある？', ctx.foodB + 'が好きだよ']]);
   if (ctx.foodA) pool.push([1, ['好きな食べ物ってある？', ctx.foodA + 'が好きだよ']]);
-  if ((t.built || []).length) pool.push([0, ['新しい建物ができたね', '中を見に行こうよ']]);
+  // 「新しい建物ができたね」は言わない（12/12 本人「〇〇が建った、はいらない」）
   if ((t.birthdays || []).length) pool.push([1, ['今日は誕生日の人がいるね', 'みんなでお祝いしよう']]);
   for (const [w, who] of [[0, ctx.a], [1, ctx.b]]) if ((t.crafted || []).some((c) => c && c.who === who)) pool.push([w, ['新しい道具を作ったんだ', '見せて見せて！']]);
   const out = [], used = new Set();

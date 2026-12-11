@@ -3316,12 +3316,11 @@ function renderPanel(D) {
   const sn = startNote(state, config); // 0 日目（町が始まる前）の案内
   document.getElementById('dayline').textContent = sn || fmtDate(state.date); // 日目は下のチップに出すので、見出しは日付だけ
   const t = state.today || { jobs: {}, built: [] };
-  const builtNames = (t.built || []).map((id) => { const b = world.buildings.find((x) => x.id === id); return b && b.type !== 'hut' ? config.buildings[b.type].name : ''; }).filter(Boolean); // 小屋は「〇〇ができた」を出さない
   // 最近のできごと：0 日目の案内は上の見出し（dayline）に出しているので重ねない。年表のいちばん新しい話の行を 3 つまでと、年表へのリンク
   const latest = latestLinesHtml(config, history, D.villagers, 3);
   document.getElementById('today').innerHTML =
     (sn ? '' : `<li>木を切った人 ${(t.jobs || {}).wood || 0} 人・岩を掘った人 ${(t.jobs || {}).stone || 0} 人・食べ物を集めた人 ${(t.jobs || {}).food || 0} 人</li>`) +
-    (builtNames.length ? `<li>${esc(builtNames.join('、'))}ができた</li>` : '') + latest +
+    latest + // 「〇〇ができた」の行は出さない（12/12 本人「〇〇が建った、はいらない」）
     (latest ? '<li class="more"><a href="?tab=timeline" data-goto="timeline">年表で続きを見る</a></li>' : '<li class="muted">まだできごとはありません。</li>');
   const plan = state.plan;
   const nextEl = document.getElementById('next');

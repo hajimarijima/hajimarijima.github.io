@@ -290,17 +290,9 @@ export async function startTownEvents({ VT, world, villagers }) {
   T.facilities = T.facilities || [];
   for (const P of out) { const box = new THREE.Box3().setFromObject(P.g); T.facilities.push({ kind: 'ev_' + P.id, box, model: P.g, pick: P.g, open: () => openEvCard(P.id) }); }
 
-  // ---------- 出来事を順に見せる ----------
+  // ---------- 出来事（12/12 本人「〇〇が建った・誰々が〇〇を建てたいと言っていた、はいらない」：ひとりでには見せない。確かめ用の T.events.play(i) だけ） ----------
   const evs = eventsOn(today, villagers);
   const busy = new Set(), actors = [];
-  let evIx = 0;
-  const startNext = () => {
-    for (let k = 0; k < evs.length; k++) {
-      const e = evs[(evIx + k) % evs.length], P = out.find((p) => p.id === e.bid);
-      if (!P || busy.has(P.id)) continue;
-      evIx = (evIx + k + 1) % evs.length; play(e, P); return;
-    }
-  };
   // 歩く道：通りの筋（その建物の側）を歩いて来て → 建物の前の筋 → 立つ所。帰りは逆
   const lane = (P) => (P.row === 'n' ? -LANE : LANE);
   function pathOf(P, off, dir) {
@@ -327,12 +319,11 @@ export async function startTownEvents({ VT, world, villagers }) {
   const SPEED = 2.6, STAY = 13;
   const face = (ch, yaw, dt) => { let d = yaw - ch.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); ch.rotation.y += Math.sign(d) * Math.min(Math.abs(d), dt * 6); return Math.abs(d) < 0.05; };
   const P_face = (P) => P.ry + (FACE_IN.has(P.id) ? Math.PI : 0); // 模型の正面（+z）が外向き：世界の向き＝ry
-  let last = performance.now(), clock = 0, nextAt = 1.5;
+  let last = performance.now(), clock = 0;
   const tick = () => {
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
     for (const P of out) if (P.g.userData.update) P.g.userData.update(clock);
     for (const R of riders) ridePose(R.h, R.kind, clock);
-    if (clock > nextAt) { nextAt = clock + 7; if (actors.length < 3) startNext(); }
     for (let i = actors.length - 1; i >= 0; i--) {
       const Q = actors[i]; Q.t += dt;
       let done = true;
@@ -379,10 +370,9 @@ export async function startTownEvents({ VT, world, villagers }) {
     // 遊園地の入園：島コインを 50 枚（受け口の /play/coin に { t: 'park' }。その日 1 回）。払うまで乗り物の景色は鍵
     let payRow = null;
     if (id === 'park') { payRow = addRow('入園', `${PARK_PRICE} 島コイン`, 'coin'); lines.push(payRow); payRow.parentNode.classList.add('tev-payrow'); }
-    lines.push(addRow('案', S.by ? `${S.by} さん（いいね ${S.likes}）` : B.wish));
+    // 「誰の案か」「〇〇になりました」などの出来事の記録は出さない（12/12 本人「いらない」）
     lines.push(addRow(S.headTitle, S.head ? `${S.head} さん` : '募集中'));
     lines.push(addRow('中のようす', INSIDE[id] || '', 'in'));
-    for (const e of S.log.slice(0, 8)) lines.push(addRow(e.md, e.text, e.kind === 'act' ? 'log' : 'up'));
     document.body.append(box);
     for (const s of lines) fitLine(s);
     const view = box.querySelector('.tev-view');
