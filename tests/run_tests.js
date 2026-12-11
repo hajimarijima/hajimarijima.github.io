@@ -5726,6 +5726,9 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     assert.strictEqual(g.j.peer.sdp, 'v=0ans', 'answer が届く');
     assert.ok(ins <= 4 && calls - 1 <= 5, `1 試合の書き込みは 4 回・呼び出しは 5 回（書き込み ${ins}・呼び出し ${calls - 1}）`);
     assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: 'x'.repeat(32) })).s, 410, 'ちがう印');
+    { const rb = await call('/tennis/make', tA, { mode: 'friend', seat: 'hb' }), jb = await call('/tennis/join', tB, { code: rb.j.code, seat: 'gb' });
+      const big = await call('/tennis/sync', null, { proto: 2, code: rb.j.code, side: 1, gv: jb.j.gv, tok: jb.j.tok, seat: 'gb', sdp: 'v=0' + 'x'.repeat(40000) }); assert.ok(big.s === 413 && big.j.error === 'big', '大きすぎる合図は黙って捨てずに断る（相手が待ち続けない）');
+      const ok2 = await call('/tennis/sync', null, { proto: 2, code: rb.j.code, side: 1, gv: jb.j.gv, tok: jb.j.tok, seat: 'gb', sdp: 'v=0' + 'x'.repeat(20000) }); assert.ok(ok2.s === 200 && JSON.parse(rows.get('tn:' + rb.j.code).v).o.length > 20000, '中継の候補が多い合図（2 万字）も通る'); }
     { const t3 = Date.now(), o3 = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0, wait: 25000 }); assert.ok(o3.s === 409 && o3.j.error === 'reload' && Date.now() - t3 < 900 && mk.j.proto === 2 && jn.j.proto === 2, '前の合図の形（古い画面）はすぐ「読み込み直して」で断る（待ち続けない）'); }
     assert.ok(rows.get('tn:' + c).exp - (now + 400) <= 3600e3 && ![...rows.keys()].some((k) => /^tn:\w{5}:[01]$/.test(k)), '部屋は 1 行・1 時間で消える');
     await call('/tennis/leave', null, { code: c, side: 0, tok: mk.j.tok }, now + 600);
@@ -5753,7 +5756,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       const mkT = async (t, e = tenv) => (await W.tennisApi(new Request('https://w.example/tennis/make', { method: 'POST', headers: { Authorization: 'Bearer ' + tA, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'friend' }) }), e, t)).json();
       const clear = () => { W._resetTurnUsage(); rows.delete('tnturn'); };
       clear(); let ti = await mkT(now + 900);
-      assert.ok(ti.turn === true && ttlSeen === 600 && ti.refreshMs === 480000 && !JSON.stringify(ti).includes(':53') && !/SECRET|CFTOK/.test(JSON.stringify(ti)) && JSON.stringify(ti).includes('turns:'), 'TURN の資格は 10 分（8 分ごとに出し直す・53 番なし・鍵は出さない）');
+      assert.ok(ti.turn === true && ttlSeen === 600 && ti.refreshMs === 480000 && !JSON.stringify(ti).includes(':53') && !/SECRET|CFTOK/.test(JSON.stringify(ti)) && JSON.stringify(ti).includes('turns:') && ti.ice.reduce((s, x) => s + x.urls.filter((u) => /^turns?:/.test(u)).length, 0) === 2, 'TURN の資格は 10 分（中継は UDP 3478 と TLS 443 の 2 つだけ）（8 分ごとに出し直す・53 番なし・鍵は出さない）');
       await mkT(now + 60e3); assert.strictEqual(gq, 1, '集計を読むのは 5 分に 1 回まで');
       W._resetTurnUsage(); await mkT(now + 120e3); assert.strictEqual(gq, 1, '5 分の内なら D1 に置いた分を使う（ほかの isolate でも読み直さない）');
       clear(); gb = 900; ti = await mkT(now + 400e3); assert.ok(!ti.turn && ti.turnMsg === '今月は中継が混んでいます' && del === 0, '900 GB で新しい資格を出さない');

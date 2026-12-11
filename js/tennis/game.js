@@ -801,7 +801,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       ? `<h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p>`
       : `<h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p>`);
   }
-  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: '相手がやめました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: '相手がやめました', big: '合図が大きすぎました（ネットの数が多い）', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
   function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;
@@ -878,7 +878,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     S.tick(dt);
     G.dbgT = (G.dbgT || 0) + dt;
     if (G.dbgT > 0.5) { G.dbgT = 0; dbgEl.textContent = `往復 ${Math.round(S.rtt * 1000)}ms・${T.kind || '?'}・届く ${Math.round(S.gap() * 1000)}ms`; } // 管理者だけ（対戦は管理者だけ）
-    if (Date.now() - T.heard > PEER_LOST_MS) netEnd('あいての通信がとぎれました');
+    if (Date.now() - T.heard > PEER_LOST_MS) netEnd(T.recvN ? 'あいての通信がとぎれました' : `つながったが相手から届かない（${T.kind || '?'}）`); // つながった直後から 1 通も来ない時は、そう 1 行で
   }
 
   // ---------- 大きさ・カメラ ----------

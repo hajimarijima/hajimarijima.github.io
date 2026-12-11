@@ -2968,7 +2968,7 @@ async function pullShop(kv, dates, out, each) {
 // 1 試合の書き込み：make 1（部屋）＋ offer 2（部屋・きょうの数）＋ answer 1 ＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer ＝ 約 5
 // 1 人 1 日 TENNIS.perPerson 試合まで（日本の日付。コンピューター戦は数えない）。1 日の試合の数は、書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
 // 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）
-export const TENNIS = { ttl: 3600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, proto: 2, perPerson: 5, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
+export const TENNIS = { ttl: 3600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 32000, proto: 2, perPerson: 5, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
 // 中継（Cloudflare Realtime TURN）の上限：資格は 10 分・今月の送り出しが 900 GB で新しい資格を出さない・950 GB で TURN キーを消す（もう作らない）
 //   送り出し量は Cloudflare の GraphQL（callsTurnUsageAdaptiveGroups の sum.egressBytes）から。請求の区切りが分からないので、直近 31 日分を多めに数える
 //   secret：TURN_KEY_ID・TURN_KEY_API_TOKEN（資格を出す）・CF_API_TOKEN（Account Analytics Read と Realtime/Calls の編集）・CF_ACCOUNT_ID。どれかが無い・集計が読めない時は中継を出さない
@@ -3024,7 +3024,7 @@ async function tnIce(env, kv, nowMs) {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: TN_TURN.credTtl }) });
     if (!r.ok) return stun();
     const j = await r.json();
-    const ice = (Array.isArray(j && j.iceServers) ? j.iceServers : [j && j.iceServers]).filter((x) => x && x.urls).map((x) => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => typeof u === 'string' && !/:53(\?|$)/.test(u)) })).filter((x) => x.urls.length); // 53 番は止められやすく、つなぐのが遅くなるので使わない
+    const ice = (Array.isArray(j && j.iceServers) ? j.iceServers : [j && j.iceServers]).filter((x) => x && x.urls).map((x) => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => typeof u === 'string' && (/^stun:/.test(u) ? !/:53(\?|$)/.test(u) : /^turn:[^?]*:3478\?transport=udp$/.test(u) || /^turns:[^?]*:443\?transport=tcp$/.test(u))) })).filter((x) => x.urls.length); // 中継は UDP 3478 と TLS 443 の 2 つだけ（候補が増えると合図が大きく・集めるのが遅くなる。53 番は使わない）
     const turn = ice.some((x) => x.urls.some((u) => /^turns?:/.test(u)));
     return ice.length ? { ice, turn, ...(turn ? { refreshMs: TN_TURN.refreshMs } : {}) } : stun();
   } catch (e) { return stun(); }
@@ -3063,6 +3063,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     if (!room || !room.key || tok !== (await tnSide(room, side, gv))) return res({ error: 'gone' }, 410);
     if (path === '/tennis/leave') { room.bye = (room.bye || 0) | (1 << side); await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 60 }); return res({ ok: true }); }
     if (path === '/tennis/ice') return res({ ...(await tnIce(env, kv, nowMs)) }); // 試合中の資格の出し直し（書かない。tnturn は 5 分に 1 回まで）
+    if (typeof body.sdp === 'string' && body.sdp.length > TENNIS.sigMax) return res({ error: 'big' }, 413); // 大きすぎる合図は黙って捨てずに断る（捨てると相手が待ち続ける）
     const sdp = typeof body.sdp === 'string' && body.sdp.length <= TENNIS.sigMax ? body.sdp : null;
     if (side === 1) { // ゲスト：offer を置いた人が席を取る（join では書かない）。きょうの試合の数もここで（部屋と一緒に）書く
       const seat = tnSeat(body.seat);
