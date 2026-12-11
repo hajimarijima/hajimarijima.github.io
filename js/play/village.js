@@ -659,7 +659,7 @@ function makeStadium(C) {
   { const gs = new THREE.Group(); gs.position.set(0, 0, -(RWm + 0.97)); gs.rotation.y = PI; GS.add(gs); wallSign(gs, 'みんなの競技場', 8.6, 1.9, { bg: '#1d3f8a', fg: '#ffffff', edge: '#f2c81e', frame: 0x1d3f8a }, 0, 8.85, 0); }
 
   // テニスコート 2 面（競技場の外・北東。柵で囲う。南のまん中と西に入口）。村の中での場所は前のまま（競技場の中心が東南へずれた分を戻す）
-  const TX = 89 - C.x, TZ = 11 - C.z;
+  const TX = 96.5 - C.x, TZ = 11 - C.z; // 12/12：北のゲートの道（競技場のまん中から ±3）にコートの西の端がかぶっていたので、東へ 7.5 ずらした
   {
     const T =new THREE.Group(); T.position.set(TX, 0, TZ); GS.add(T);
     const FX = 17, FZ = 5;

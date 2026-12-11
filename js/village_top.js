@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildVillage, VS } from './play/village.js';
 import { villageFacilities } from './facilitycard.js';
-import { arcadeSpot } from './arcadedoor.js';
+import { arcadeSpot, tennisSpot } from './arcadedoor.js';
 import { planOn, hallOf, streetOf } from './townplan.js';
 
 const K = 1 / VS;
@@ -135,6 +135,7 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   const homes = V.houses.map((h, i) => (h.v ? homeOf(houseBoxes[i].box, h.rot, h.v.key) : null)).filter(Boolean);
   for (const a of V.apts || []) { const box = new THREE.Box3().setFromObject(a.g); for (const q of a.res) if (q.v) homes.push(homeOf(box, a.rot, q.v.key, true)); }
   for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
+  const tennis = tennisSpot(V); // テニスコート：押すと遊ぶのテニスタブへ（管理者だけ。js/town.js）
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
   // 競技場の試合（ためし・管理者だけ。js/stadiumtop.js）に渡す物：村の道さがし・床の高さ・家（遊びの単位。トップ＝ C ＋ 遊びの単位 × VS）
   const games = V.stadium && V.info.layout.stadium ? { stadium: V.stadium, houses: V.houses, findPath: V.findPath, nearestWalkable: V.nearestWalkable, walkable: V.walkable, floorAt: V.floorAt, padAt: V.padAt, K: V.K, STAD: { x: V.info.layout.stadium.x / V.K, z: V.info.layout.stadium.z / V.K }, box: new THREE.Box3().setFromObject(V.stadium.group), flat: FLAT } : null;
@@ -159,7 +160,7 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
   const _p = new THREE.Vector3();
   const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d, apt: h.apt }; } return best; };
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, homes, facilities, arcade, games };
+  return { tennis, root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, homes, facilities, arcade, games };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。
