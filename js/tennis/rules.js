@@ -8,7 +8,7 @@ export const PHYS = { g: 9.8, drag: 0.014, magnus: 0.05, rest: 0.68, fric: 0.7, 
 export const GAMES_TO_WIN = 3;
 export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ（コンピューター）
 // 人が打つ時はゆるく：当たる間を広く・届く遠さを長く・ずれの割りを大きく（ジャストの幅が広い）。コンピューターの強さは変えない
-export const EASY = { win0: 0.06, win1: 0.96, reach: 2.05, reachHigh: 3.35, div: 0.48, just: 0.45 }; // 振る時間・当たる間・届く遠さ・体の太さ
+export const EASY = { win0: 0.08, win1: 0.94, reach: 1.95, reachHigh: 3.25, div: 0.44, just: 0.42 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
 export const SKILL_CHARGE = 7; // スキルがたまる秒
 export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
 
@@ -141,7 +141,7 @@ export function timingOf(phase, easy = false) {
 export const TIMING_WORD = { early: 'はやい', just: 'ジャスト！', late: 'おそい' };
 // 当たりの良さ（打った後に球の近くへ出す文字）。良いほど速い球になる
 export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' };
-export function gradeOf(off) { const a = Math.abs(off); return a <= 0.22 ? 'perfect' : a <= 0.48 ? 'good' : a <= 0.78 ? 'ok' : 'miss'; }
+export function gradeOf(off) { const a = Math.abs(off); return a <= 0.18 ? 'perfect' : a <= 0.42 ? 'good' : a <= 0.74 ? 'ok' : 'miss'; }
 export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
 // 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
 export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン' };
