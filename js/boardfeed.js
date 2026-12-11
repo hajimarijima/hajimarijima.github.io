@@ -10,6 +10,7 @@ import { load, esc } from './common.js';
 import { apiBase, isDemo, whoami, api } from './mine.js';
 import { demoPosts, boardCfg, checkPost, BOARD_ERR, postTime } from './board.js';
 import { TERMS_VERSION } from './terms.js';
+import { icon } from './icons.js'; // 右上の × （Lucide の形）
 
 // チャット欄に出す一言（ていねいな言葉。わけは受け口・js/board.js と同じ印）
 const ERR = { empty: '本文を入力してください', long: '100 字以内で入力してください', lines: '改行は使えません', url: 'URL・連絡先・電話番号は投稿できません', ng: '不適切な表現が含まれています', limit: '本日の投稿数の上限に達しました', wait: '連続投稿は 30 秒あけてください', banned: '現在、投稿が制限されています', full: '本日の掲示板は上限に達しました', terms: '利用規約への同意が必要です', gone: 'すでに削除された投稿です', self: 'ご自身の投稿は通報できません', forbidden: 'この操作はできません' };
@@ -45,7 +46,9 @@ html.photo-on .bfeed, .map:has(.vcard:not([hidden])) .bfeed { display: none; }
 html.fs-on .bfeed { bottom: calc(10px + env(safe-area-inset-bottom)); left: calc(10px + env(safe-area-inset-left)); }
 .bfeed-pop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.45); }
 .bfeed-pop > div { width: min(420px, 100%); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 16px 18px; border-radius: 14px; background: #fffdf7; color: #2a2a2a; box-shadow: 0 8px 30px rgba(0,0,0,.3); font-size: 14px; line-height: 1.6; }
-.bfeed-pop h2 { margin: 0 0 8px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfeed-pop h2 { margin: 0 0 8px; padding-right: 36px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfeed-pop .bfp-x { position: sticky; top: 0; float: right; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: -6px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: #f1ebde; color: #4a4338; cursor: pointer; }
+.bfeed-pop .bfp-x:hover { background: #e7dfcf; }
 .bfeed-pop h2 small { margin-left: 8px; font-size: 12px; font-weight: 400; color: #8a8174; }
 .bfeed-pop ul { margin: 0 0 10px; padding-left: 1.2em; }
 .bfeed-pop li { margin: 2px 0; }
@@ -63,10 +66,13 @@ html.fs-on .bfeed { bottom: calc(10px + env(safe-area-inset-bottom)); left: calc
 .bfeed-pop .bfp-hist li { margin: 0; border-top: 1px solid #efe6d6; }
 .bfeed-pop .bfp-hist li:first-child { border-top: 0; }
 .bfeed-pop .bfp-hist button { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 40px; box-sizing: border-box; padding: 6px 4px; border: 0; background: none; color: #2a2a2a; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
+.bfeed-pop .bfp-hist button > * { white-space: nowrap; }
 .bfeed-pop .bfp-hist button.hit { background: #fdf1e2; }
 .bfeed-pop .bfp-hist b { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: #b4551c; }
 .bfeed-pop .bfp-hist b.adm { color: #7a4fb0; }
-.bfeed-pop .bfp-hist span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bfeed-pop .bfp-hist button { flex-wrap: wrap; row-gap: 2px; } /* 1 行目に名前と時刻、2 行目から全文 */
+.bfeed-pop .bfp-hist button > small { margin-left: auto; }
+.bfeed-pop .bfp-hist button > span { order: 3; flex: 1 0 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; } /* 一覧でも全文を折り返して出す */
 .bfeed-pop .bfp-hist small { flex: none; color: #8a8174; font-size: 12px; }
 .bfeed-pop .bfp-none { color: #8a8174; }
 `;
@@ -96,10 +102,14 @@ function popup(html, buttons) {
   return new Promise((res) => {
     const el = document.createElement('div'); el.className = 'bfeed-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     const cls = (b) => [b.go ? 'go' : '', b.warn ? 'warn' : ''].filter(Boolean).join(' ');
-    el.innerHTML = `<div>${html}<div class="bfp-btns">${buttons.map((b, i) => b.href ? `<a href="${b.href}" class="${cls(b)}">${esc(b.label)}</a>` : `<button type="button" data-i="${i}" class="${cls(b)}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    // 閉じるは右上の × だけ（下の「閉じる」ボタンは出さない）
+    buttons = buttons.filter((b) => !(b.value === null && !b.href && b.label === '閉じる'));
+    const row = buttons.length ? `<div class="bfp-btns">${buttons.map((b, i) => b.href ? `<a href="${b.href}" class="${cls(b)}">${esc(b.label)}</a>` : `<button type="button" data-i="${i}" class="${cls(b)}">${esc(b.label)}</button>`).join('')}</div>` : '';
+    el.innerHTML = `<div><button type="button" class="bfp-x" aria-label="閉じる" title="閉じる">${icon('x', { size: 20 })}</button>${html}${row}</div>`;
     const done = (v) => { el.remove(); document.removeEventListener('keydown', onKey, true); res(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
     el.addEventListener('click', (e) => {
+      if (e.target.closest('.bfp-x')) { done(null); return; } // 右上の ×
       const h = e.target.closest('button[data-pid]'); if (h) { done({ pid: h.dataset.pid }); return; } // 一覧の 1 件
       const b = e.target.closest('button[data-i]'); if (b) done(buttons[Number(b.dataset.i)].value); else if (e.target === el) done(null);
     });
