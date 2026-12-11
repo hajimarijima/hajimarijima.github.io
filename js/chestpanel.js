@@ -116,7 +116,7 @@ export function makeChestPanel({ state, config, life = {}, hour = () => 12 }) {
       const left = S && !S.demo ? S.left : null, out = left === 0;
       const label = busy ? '送っています…' : out ? 'きょうの回数はおしまい' : !total ? '入れる物を選んでね' : sure ? '本当に入れる（もどせません）' : `${kinds} 種類 ${total} 個を入れる`;
       el.innerHTML = `<div class="cpn">${head('チェストに入れる', who.name + ' の持ち物')}<div class="cpn-b">${msgP}` +
-        `<p class="cpn-note">${who.demo ? '見本です（保存しません）' : `きょう あと ${left ?? 0} 回たのめる`}・入れた物はもどせません</p>` +
+        `<p class="cpn-note">${who.demo ? '見本です（保存しません）・' : !left ? 'きょうはここまで（0:00 で戻ります）・' : left <= 5 ? `きょう あと ${left} 回 変えられます・` : ''}入れた物はもどせません</p>` +
         (list.length ? `<ul class="pl">${list.map(([k, n]) => { const p = pick[k] || 0; return `<li class="${p ? 'on' : ''}">${img(k)}<span class="nm"><b>${esc(nm(k))}</b><small>持っている ${n} 個</small></span>` +
           `<span class="st"><button type="button" data-act="minus" data-k="${esc(k)}" aria-label="${esc(nm(k))}を 1 個へらす"${p ? '' : ' disabled'}>−</button><output>${p}</output><button type="button" data-act="plus" data-k="${esc(k)}" aria-label="${esc(nm(k))}を 1 個ふやす"${p < n ? '' : ' disabled'}>＋</button><button type="button" class="all" data-act="all" data-k="${esc(k)}"${p < n ? '' : ' disabled'}>全部</button></span></li>`; }).join('')}</ul>`
           : `<p class="muted">${S ? '入れられる物を持っていません（道具は入れられません）。' : '読みこんでいます…'}</p>`) +

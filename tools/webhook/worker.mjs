@@ -2827,7 +2827,7 @@ const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
 //   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
 const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
   src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
-const wsAsked = (m) => (m.ops || []).filter((o) => o && o.t !== 'gain' && !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t)).length; // トレードは別に数える（8.5)） // きょう頼んだ数（もらった物は数えない）
+const wsAsked = (m) => { const seen = new Set(); return (m.ops || []).filter((o) => o && o.t !== 'gain' && !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length; }; // まとめて保存（o.b が同じ）は 1 回と数える // トレードは別に数える（8.5)） // きょう頼んだ数（もらった物は数えない）
 const wsFree = (m) => (m.ops || []).filter((o) => o && WS_FREE.includes(o.t)).length;
 // 今の防具の合計（くらしのモッドを遊びに効かせる）。読めなければ何もつけていない時と同じ
 async function wsStats(kv, env, v, nowMs, cfg) {
@@ -2854,29 +2854,50 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   let op;
   if (path === '/shop/do') {
-    const t = body.t;
-    if (t === 'send' || t === 'sell') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) }; // sell：直売所（野菜畑）で野菜を島コインに
-    else if (t === 'craft') op = { t, recipe: String(body.recipe || '').slice(0, 40) };
-    else if (t === 'tlv') op = { t, tool: String(body.tool || '').slice(0, 12), ...(Number.isInteger(body.lv) ? { lv: body.lv } : {}) }; // 道具のレベル（テスト）：島コインと素材は applyOp が確かめる
-    else if (t === 'trade') {
-      op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };
-      // 「どれでも」で出す物（{ 物: 数 }）。正しいかは applyOp が確かめる
-      if (body.pick && typeof body.pick === 'object' && !Array.isArray(body.pick)) op.pick = Object.fromEntries(Object.entries(body.pick).slice(0, 30).map(([k, m]) => [String(k).slice(0, 40), m]));
-    }
-    else if (GEAR_OPS.includes(t)) { // 防具とストーン：穴の数・新しいモッドはここで決める（画面が送った物は使わない）
-      const s40 = (x) => String(x == null ? '' : x).slice(0, 40);
-      if (t === 'armor') op = { t, part: s40(body.part), mat: s40(body.mat), holes: rollHoles(cfg, wsRnd(env)), aid: rid() };
-      else if (t === 'wear' || t === 'scrap') op = { t, armor: s40(body.armor) };
-      else if (t === 'socket') op = { t, armor: s40(body.armor), hole: body.hole, stone: s40(body.stone) };
-      else if (t === 'unsocket') op = { t, armor: s40(body.armor), hole: body.hole };
-      else if (t === 'crush') op = { t, stone: s40(body.stone) };
-      else {
-        const lock = body.lock ? s40(body.lock) : null, F = gearOf(sim.L), s = [...F.stones, ...F.armor.flatMap((a) => a.st.filter(Boolean))].find((x) => x.id === String(body.stone));
-        if (!s) return res({ error: 'cannot', why: 'ないストーン' }, 400);
-        op = { t, stone: s.id, mods: rerollMods(cfg, s, lock, wsRnd(env)) };
-        if (lock) op.lock = lock;
+    // 1 つの頼みを受け口の形にする（画面が送った穴の数・モッドは使わない）。できない時は Response を返す
+    const mk = (body) => {
+      let op;
+      const t = body.t;
+      if (t === 'send' || t === 'sell') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) }; // sell：直売所（野菜畑）で野菜を島コインに
+      else if (t === 'craft') op = { t, recipe: String(body.recipe || '').slice(0, 40) };
+      else if (t === 'tlv') op = { t, tool: String(body.tool || '').slice(0, 12), ...(Number.isInteger(body.lv) ? { lv: body.lv } : {}) }; // 道具のレベル（テスト）：島コインと素材は applyOp が確かめる
+      else if (t === 'trade') {
+        op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };
+        // 「どれでも」で出す物（{ 物: 数 }）。正しいかは applyOp が確かめる
+        if (body.pick && typeof body.pick === 'object' && !Array.isArray(body.pick)) op.pick = Object.fromEntries(Object.entries(body.pick).slice(0, 30).map(([k, m]) => [String(k).slice(0, 40), m]));
       }
-    } else return res({ error: 'bad op' }, 400);
+      else if (GEAR_OPS.includes(t)) { // 防具とストーン：穴の数・新しいモッドはここで決める（画面が送った物は使わない）
+        const s40 = (x) => String(x == null ? '' : x).slice(0, 40);
+        if (t === 'armor') op = { t, part: s40(body.part), mat: s40(body.mat), holes: rollHoles(cfg, wsRnd(env)), aid: rid() };
+        else if (t === 'wear' || t === 'scrap') op = { t, armor: s40(body.armor) };
+        else if (t === 'socket') op = { t, armor: s40(body.armor), hole: body.hole, stone: s40(body.stone) };
+        else if (t === 'unsocket') op = { t, armor: s40(body.armor), hole: body.hole };
+        else if (t === 'crush') op = { t, stone: s40(body.stone) };
+        else {
+          const lock = body.lock ? s40(body.lock) : null, F = gearOf(sim.L), s = [...F.stones, ...F.armor.flatMap((a) => a.st.filter(Boolean))].find((x) => x.id === String(body.stone));
+          if (!s) return res({ error: 'cannot', why: 'ないストーン' }, 400);
+          op = { t, stone: s.id, mods: rerollMods(cfg, s, lock, wsRnd(env)) };
+          if (lock) op.lock = lock;
+        }
+      } else return res({ error: 'bad op' }, 400);
+      return op;
+    };
+    if (body.t === 'batch') { // ためた変更をまとめて 1 回で：ぜんぶできる時だけ積む（1 つでもだめなら何もしない）。回数は 1 回分
+      const list = Array.isArray(body.ops) ? body.ops.slice(0, 12) : [];
+      if (!list.length || list.some((x) => !x || typeof x !== 'object' || x.t === 'batch')) return res({ error: 'bad op' }, 400);
+      const ops = [];
+      for (const x of list) { const o = mk(x); if (o instanceof Response) return o; ops.push(o); }
+      const nFree = ops.filter((o) => WS_FREE.includes(o.t)).length, asked = ops.some((o) => !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t));
+      if ((asked && wsAsked(today) >= W.perDay) || (nFree && wsFree(today) + nFree > WS_FREE_MAX)) return res({ error: 'limit', left: 0 }, 429);
+      const L = { ...sim.L, inv: sim.L.inv.map((s) => (s ? { ...s } : null)) }, rs = [];
+      for (const o of ops) { const r = applyOp(cfg, L, o, null); if (!r.ok) return res({ error: 'cannot', why: r.why }, 400); rs.push(r); }
+      const bid = rid(), at = new Date(nowMs).toISOString();
+      ops.forEach((o, i) => { o.id = rid(); o.at = at; o.b = bid; today.ops.push(o); P.ops.push(o); sim.results.push({ id: o.id, ...rs[i] }); });
+      await kv.put(k, JSON.stringify(today), { expirationTtl: DAY_TTL });
+      sim.L = L;
+      return res({ op: ops[ops.length - 1], text: rs.map((r) => r.text).filter(Boolean).join('・'), ...view() });
+    }
+    op = mk(body); if (op instanceof Response) return op;
   } else if (path === '/box/open') {
     const rnd = wsRnd(env), stt = gearStats(cfg, sim.L.kit);
     let g = rollBox(cfg, rnd);

@@ -21,7 +21,7 @@ export function init(ctx) { C = ctx; addStyle(); }
 const $ = (s) => C.root.querySelector(s);
 const ls = () => C.ls;
 // 画面の高さいっぱい：見出しの帯の下から画面の下まで。中の一覧だけが動く（下に余白を作らない）
-function fit() { const s = C.root.querySelector('.dgc'); if (!s) return; s.style.height = Math.max(360, Math.floor(innerHeight - (s.getBoundingClientRect().top + scrollY) - 10)) + 'px'; }
+function fit() { const s = C.root.querySelector('.dgc'); if (!s) return; s.style.height = Math.max(360, Math.floor(innerHeight - (s.getBoundingClientRect().top + scrollY) - 10 - (document.body.classList.contains('bsv-on') ? 72 : 0))) + 'px'; } // 未保存の帯（持ち物）が出ている時は、その分あける
 function done() { C.hydrate(); fit(); fitNames(); }
 addEventListener('resize', () => fit());
 const qs = new URLSearchParams(location.search);
@@ -243,7 +243,7 @@ function tabGear(body) {
   if (gearSub === 'make') {
     // 手に入れた素材は持っている数だけここに出る（並べかえる持ち物の画面は作らない）。レイドの装備はレイドのモードの各ボスのところで作る
     const bag = ls().get(BAG, {}) || {};
-    box.innerHTML = `<p class="dgc-own">${['stone', 'shard', 'hiden'].map((k) => `<span>${dIc(k)}${F.DROP[k].name}<b>${bag[k] || 0}</b></span>`).join('')}</p>${bagBox()}`;
+    box.innerHTML = `<p class="dgc-own"><em>かけら</em>${[['stone', 'ストーン'], ['shard', '紋章'], ['hiden', '秘伝']].map(([k, n]) => `<span>${dIc(k)}${n}<b>${bag[k] || 0}</b></span>`).join('')}</p>${bagBox()}`;
     return mountBag(box.querySelector('.dgc-bag'), 'craft');
   }
   box.innerHTML = bagBox(); mountBag(box.firstChild, gearSub);
@@ -766,7 +766,7 @@ function addStyle() {
 .dgc-bag.wear [data-sec=stone],.dgc-bag.wear [data-sec=tool].dgc-nw,.dgc-bag.wear [data-sec=tool] li:not([data-w]),.dgc-bag.tool [data-w],.dgc-bag.stone [data-sec=wear],.dgc-bag.stone [data-sec=tool],.dgc-bag.tool [data-sec]:not([data-sec=tool]){display:none}
 .dgc-worn{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}.dgc-worn li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden}.dgc-worn i{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.08)}.dgc-worn small{margin-left:auto;opacity:.7}
 .dgc-mat{list-style:none;margin:0;padding:0;display:grid;gap:4px}.dgc-mat li{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;font-size:14px}.dgc-mat b{margin-left:auto;font-size:16px}.dgc-mat small{font-size:11px;opacity:.65;min-width:4.6em;text-align:right}.dgc-mat li.zero{opacity:.5}.dgc-bag .bg-slots{display:none}.dgc-bag .bg-body>h3{display:flex;width:100%} /* 持ち物を並べる枠はダンジョンでは出さない */
-.dgc-own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 6px}.dgc-own span{display:flex;align-items:center;gap:3px;font-size:12px;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden}.dgc-own b{margin-left:auto}
+.dgc-own{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:4px;margin:0 0 6px}.dgc-own em{font-style:normal;font-weight:800;font-size:12px;white-space:nowrap}.dgc-own span{display:flex;align-items:center;gap:3px;font-size:12px;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden}.dgc-own b{margin-left:auto}
 .dgc-bset{margin-top:6px;padding-top:6px;border-top:2px dashed color-mix(in srgb,var(--sc) 40%,transparent)}.dgc-sth{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.dgc-sth span{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--sc);color:#fff}.dgc-sth small{margin-left:auto;opacity:.7}
 .dgc-left{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;white-space:nowrap}.dgc-left b{color:#e0a020;font-size:17px}.dgc-left.none b{color:#999}
 .dgc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);z-index:3;list-style:none;margin:0;padding:10px 14px;display:grid;gap:6px;min-width:min(260px,72vw);max-width:86%;border-radius:18px;background:rgba(18,28,58,.72);opacity:0;transition:opacity .25s}.dgc-pop.on{opacity:1}

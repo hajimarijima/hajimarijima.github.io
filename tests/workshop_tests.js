@@ -177,6 +177,12 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       W._resetSiteFiles();
       r = await call('/shop/state', tk);
       assert.strictEqual(r.j.ops.length, 0);
+      { r = await call('/shop/state', tk); const before = r.j.left, aji = (r.j.inv.find((s) => s && s.item === 'fish_aji') || { n: 0 }).n; assert.ok(aji >= 2);
+        r = await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'send', items: [['fish_aji', 1]] }, { t: 'send', items: [['fish_aji', 1]] }] }); assert.strictEqual(r.status, 200, r.j && r.j.why);
+        assert.strictEqual(r.j.left, before - 1, 'まとめて保存は 1 回と数える'); assert.strictEqual(r.j.ops.filter((o) => o.b).length, 2, 'まとめた 2 つは同じ印');
+        r = await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'send', items: [['fish_aji', 1]] }, { t: 'send', items: [['fish_aji', 99]] }] }); assert.strictEqual(r.status, 400, '1 つでもだめなら何も積まない');
+        r = await call('/shop/state', tk); assert.strictEqual(r.j.left, before - 1); assert.strictEqual(r.j.inv.find((s) => s && s.item === 'fish_aji').n, aji - 2);
+        assert.strictEqual((await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'batch', ops: [] }] })).status, 400); }
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });
 

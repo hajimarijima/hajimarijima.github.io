@@ -1591,3 +1591,35 @@ html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor:
 /* 上の行にコインを出している時は、ゲーセンの見出し・ミッションの「持っている」のコインは出さない（同じ数が 2 つ並ばない） */
 html.has-pcoin .arc-in .arc-coin, html.has-pcoin .playpage .ms2-bal { display: none; }
 @media (max-width: 380px) { .playpage .phub-tile { font-size: 12px; } } /* 360 幅：「おてつだい」「ミッション」をタイルの中に余白をとって 1 行 */
+
+/* 持ち物：未保存の変更をためて 1 回で保存（js/play/bag.js の savePop・bar） */
+.bsv-back { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(30,24,14,.45); animation: bsvFade .18s ease-out; }
+.bsv-back.out { animation: bsvFade .18s ease-in reverse forwards; }
+.bsv-card { width: min(400px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 16px 14px; border-radius: 22px; background: linear-gradient(#fffdf6, #fff3d8); border: 3px solid #f2c467; box-shadow: 0 6px 0 #d89a2a, 0 14px 28px rgba(60,40,10,.35), inset 0 2px 0 #fff; animation: bsvPop .32s cubic-bezier(.3,1.5,.5,1); }
+.bsv-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; white-space: nowrap; }
+.bsv-head b { font-size: 18px; color: #5a3a10; }
+.bsv-hic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 12px; color: #fff; background: linear-gradient(#ffcf3f, #f29a1a); box-shadow: 0 3px 0 #b86a10, inset 0 2px 0 rgba(255,255,255,.5); }
+.bsv-list { list-style: none; margin: 0 0 10px; padding: 0 0 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 40vh; overflow: auto; }
+.bsv-list li { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 14px; background: #fff; border: 2px solid #f4dfb0; box-shadow: 0 3px 0 #ecd29a; white-space: nowrap; animation: bsvIn .3s ease-out both; }
+.bsv-list li b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; color: #4a3a20; }
+.bsv-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: linear-gradient(#f6efe0, #e8dcc2); box-shadow: inset 0 -2px 0 rgba(0,0,0,.08), inset 0 2px 0 #fff; }
+.bsv-ic img { image-rendering: pixelated; }
+.bsv-none { display: grid; place-items: center; color: #a89878; font-style: normal; }
+.bsv-ar { display: grid; place-items: center; flex: none; color: #e0901a; font-style: normal; }
+.bsv-ask, .bsv-ask2 { margin: 0; text-align: center; white-space: nowrap; font-weight: 800; color: #5a3a10; font-size: 14px; }
+.bsv-ask2 { margin-top: 2px; font-weight: 700; font-size: 12px; color: #8a6a3a; }
+.bsv-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.bsv-btns button { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 11px 6px 12px; border-radius: 14px; font: inherit; font-weight: 900; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.bsv-more { border: 2px solid #e8cf98; background: #fff; color: #7a5a20; box-shadow: 0 4px 0 #e0c27a; }
+.bsv-save { border: 2px solid #3a9a4a; background: linear-gradient(#6ad27a, #3aae4e); color: #fff; box-shadow: 0 4px 0 #2a7a38; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.bsv-save:disabled { background: linear-gradient(#c8c2b8, #a8a298); border-color: #98928a; box-shadow: 0 4px 0 #7a746c; cursor: default; }
+.bsv-btns button:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+.bsv-bar { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 65; width: min(420px, calc(100% - 20px)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 18px; background: linear-gradient(#3a4a7a, #26305a); color: #fff; box-shadow: 0 5px 0 #161c3a, 0 10px 22px rgba(0,0,0,.3); white-space: nowrap; animation: bsvUp .3s cubic-bezier(.3,1.4,.5,1); }
+.bsv-bar span { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.bsv-bar b { font-size: 14px; }
+.bsv-bar button { display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 14px; border-radius: 12px; border: 2px solid #3a9a4a; background: linear-gradient(#6ad27a, #3aae4e); color: #fff; font: inherit; font-weight: 900; font-size: 14px; box-shadow: 0 3px 0 #2a7a38; cursor: pointer; }
+body.bsv-on { padding-bottom: 72px; }
+@keyframes bsvFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsvPop { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes bsvIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes bsvUp { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }

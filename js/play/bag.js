@@ -6,6 +6,11 @@ import { icon } from '../icons.js';
 import { wsCfg, wsTool, wsName, isLegend, invCounts, craftUse, recipeLock, badgeNext, applyOp, boxTiers, groupCount, groupItems, groupAuto, WS_GROUPS, WS_TIER_ORDER, TIER_LOOK, pct,
   gearCfg, gearOf, gearStats, armorName, armorIcon, armorCost, armorDef, stoneIcon, modText, modRange, GEAR_PARTS, GEAR_MATS, GEAR_FAM, GEAR_MODS, GEAR_LIVE } from '../workshop.js';
 
+// ためて 1 回で保存できる変更（結果が決まっている物だけ。穴の数・モッドが受け口で決まる「防具を作る」「振り直す」はその場で、ためた分と一緒に送る）
+const QK = ['wear', 'socket', 'unsocket', 'scrap', 'crush', 'craft'];
+const PEND = { q: [], save: null }; // 未保存の変更（ページに 1 つ。冒険のタブを変えて持ち物を作り直しても残る）
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (PEND.q.length) { e.preventDefault(); e.returnValue = '保存していない変更があります'; } });
+let sfxP = null; const soft = (n, v = 0.35) => { (sfxP ||= import('./arcsfx.js').catch(() => null)).then((m) => { try { m && m.sfx(n, { vol: v }); } catch (e) { /* 音なし */ } }); };
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
 const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるはし', shovel: 'シャベル', hoe: 'くわ', sword: '剣' };
 
@@ -21,10 +26,71 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   const GC = gearCfg(config), gear = () => gearOf(S || {});
   const FAM_IC = { atk: 'swords', def: 'heart', life: 'sprout' };
 
+  let base = null; // 受け口から来た形（S は、そこへ未保存の変更を当てた形）
   async function refresh() {
-    try { S = await store.shop(); } catch (e) { S = null; msg = e.message; }
-    render();
+    try { base = await store.shop(); S = withQ(); } catch (e) { S = null; msg = e.message; }
+    render(); bar();
   }
+  function withQ() {
+    if (!base || !PEND.q.length) return base;
+    const T = { ...L, inv: base.inv.map((s) => (s ? { ...s } : null)), slots: base.slots, kit: base.kit ? JSON.parse(JSON.stringify(base.kit)) : null, tools: base.tools || {} };
+    PEND.q = PEND.q.filter((q) => applyOp(config, T, q.op, null).ok); // 当てられなくなった変更は捨てる
+    return { ...base, inv: T.inv, kit: T.kit };
+  }
+  // 変更の 1 行：前 → 後 のアイコンと、何をするか
+  function qLine(kind, op) {
+    const G = gear(), A = (id) => G.armor.find((x) => x.id === id), aImg = (a) => img(armorIcon(a.part, a.mat), 30), aNm = (a) => armorName(config, a.part, a.mat), none = `<i class="bsv-none">${icon('circle-minus', { size: 18 })}</i>`;
+    if (kind === 'wear') { const a = A(op.armor), cur = A(G.on[a.part]); return cur && cur.id === a.id ? [aImg(a), none, `${aNm(a)}を外す`] : [cur ? aImg(cur) : none, aImg(a), `${aNm(a)}を着る`]; }
+    if (kind === 'socket') { const a = A(op.armor), s = G.stones.find((x) => x.id === op.stone); return [stImg(s, 30), aImg(a), `${aNm(a)}の穴 ${op.hole + 1} に${stName(s)}`]; }
+    if (kind === 'unsocket') { const a = A(op.armor), s = a.st[op.hole]; return [aImg(a), stImg(s, 30), `${aNm(a)}から${stName(s)}を外す`]; }
+    if (kind === 'scrap') { const a = A(op.armor); return [aImg(a), `<i class="bsv-none">${icon('trash-2', { size: 18 })}</i>`, `${aNm(a)}を手放す`]; }
+    if (kind === 'crush') { const s = G.stones.find((x) => x.id === op.stone); return [stImg(s, 30), img('stone_shard', 30), `${stName(s)}を砕く（かけら ${crushGot(s)}）`]; }
+    return [`<i class="bsv-none">${icon('hammer', { size: 18 })}</i>`, img(op.recipe, 30), `${nm(op.recipe)}を作る`];
+  }
+  // 画面の下の帯「未保存の変更 N 件・保存する」
+  function bar() {
+    let el = document.querySelector('.bsv-bar');
+    const was = document.body.classList.contains('bsv-on');
+    if (!PEND.q.length || guest || viewOnly) { if (el) el.remove(); document.body.classList.remove('bsv-on'); if (was) dispatchEvent(new Event('resize')); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'bsv-bar'; document.body.append(el); }
+    el.innerHTML = `<span>${icon('pencil', { size: 16 })}<b>未保存の変更 ${PEND.q.length} 件</b></span><button type="button">${icon('save', { size: 16 })}保存する</button>`;
+    el.querySelector('button').onclick = () => PEND.save && PEND.save();
+    document.body.classList.add('bsv-on'); if (!was) dispatchEvent(new Event('resize')); // 画面の高さを合わせ直す（冒険のパネルなど）
+  }
+  // 確かめのポップアップ：きょうの残り・ためた変更・「ほかも変える」／「これで保存」
+  function savePop() {
+    document.querySelector('.bsv-back')?.remove();
+    const left = S ? (S.left ?? 0) : 0, m = document.createElement('div');
+    m.className = 'bsv-back'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = `<div class="bsv-card"><p class="bsv-head"><span class="bsv-hic">${icon(left ? 'save' : 'moon', { size: 20 })}</span><b>${left ? `きょう あと ${left} 回 変えられます` : 'きょうはここまで（0:00 で戻ります）'}</b></p>`
+      + `<ul class="bsv-list">${PEND.q.map((q) => `<li><span class="bsv-ic">${q.line[0]}</span><i class="bsv-ar">${icon('arrow-right', { size: 16 })}</i><span class="bsv-ic">${q.line[1]}</span><b>${esc(q.line[2])}</b></li>`).join('')}</ul>`
+      + `<p class="bsv-ask">ほかに変えるものはありませんか？</p><p class="bsv-ask2">まとめて 1 回で保存できます</p>`
+      + `<div class="bsv-btns"><button type="button" class="bsv-more">${icon('plus', { size: 16 })}ほかも変える</button><button type="button" class="bsv-save"${left ? '' : ' disabled'}>${icon('check', { size: 16 })}これで保存</button></div></div>`;
+    const close = () => { m.classList.add('out'); setTimeout(() => m.remove(), 180); };
+    m.querySelector('.bsv-more').onclick = close;
+    m.addEventListener('click', (e) => { if (e.target === m) close(); });
+    m.querySelector('.bsv-save').onclick = () => { if (!left) return; close(); save([]); };
+    document.body.append(m); soft('arc-piko', 0.25);
+    m.querySelectorAll('.bsv-list b').forEach((e) => { const w = e.clientWidth; if (w && e.scrollWidth > w) e.style.fontSize = Math.max(10, (parseFloat(getComputedStyle(e).fontSize) * w) / e.scrollWidth).toFixed(1) + 'px'; }); // 長い名前は 1 行のまま小さく
+  }
+  // ためた変更（と、いま押した 1 つ）をまとめて 1 回で送る
+  async function save(more, kind = null) {
+    const ops = [...PEND.q.map((q) => q.op), ...more];
+    if (!ops.length) return;
+    busy = true; msg = '保存しています…'; render();
+    try {
+      const j = await store.shopDo(ops.length === 1 ? ops[0] : { t: 'batch', ops });
+      PEND.q = []; base = j; S = j; pick = {};
+      const T = { send: `${j.text}をチェストへ送りました。`, craft: `${j.text}を作りました！`, trade: `${j.text}と交換しました。`, armor: `${j.text}を作りました！ 穴は ${j.op && j.op.holes} 個。「防具」でストーンをはめられます。`, scrap: `${j.text}を手放しました。`, crush: `ストーンを砕いて、${j.text}になりました。`, reroll: 'モッドを振り直しました！', rerollLock: 'モッドを振り直しました！' };
+      msg = (kind && T[kind]) || `${ops.length} 件の変更を保存しました。`;
+      if (kind === 'reroll' || kind === 'rerollLock') { gflash = gsel; glock = null; }
+      if (!S.demo) msg += '（島に入るのは次の毎日の更新）';
+      soft('chest-sparkle', 0.3);
+    } catch (e) { msg = e.message; }
+    busy = false; render(); bar(); if (onChange) onChange();
+    if (gflash) spinMods();
+  }
+  PEND.save = () => savePop();
   const counts = () => invCounts(S ? S.inv : []);
   const tryOp = (op) => { if (!S) return { ok: false, why: '読みこみ中' }; const T = { ...L, inv: S.inv.map((s) => (s ? { ...s } : null)), slots: S.slots, kit: S.kit || null }; return applyOp(config, T, op, null); };
 
@@ -35,7 +101,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const pend = (S.ops || []).filter((o) => o.ok);
     if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
     const showSlots = sub === 'inv' || sub === 'craft' || (sub === 'trade' && !EXNEW); // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
-    root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : `きょう あと ${S.left} 回たのめる`}</small></h2>` +
+    root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : S.left <= 0 ? 'きょうはここまで（0:00 で戻ります）' : S.left <= 5 ? `きょう あと ${S.left} 回 変えられます` : ''}</small></h2>` +
       (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
@@ -280,6 +346,19 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   const itemsHtml = (list) => `<ul class="bm-items">${list.map(([k, n]) => `<li class="${rcls(k).trim()}">${img(k, 28)}<span>${esc(nm(k))}</span><b>×${n}</b></li>`).join('')}</ul>`;
   async function act(kind, id) {
     if (busy || guest || viewOnly) return;
+    if (QK.includes(kind)) {
+      let op = null;
+      if (kind === 'wear' || kind === 'scrap') op = { t: kind, armor: id };
+      else if (kind === 'socket') op = { t: 'socket', ...id };
+      else if (kind === 'unsocket') { const a = gear().armor.find((x) => x.st.some((s) => s && s.id === gsel)); if (a) op = { t: 'unsocket', armor: a.id, hole: a.st.findIndex((s) => s && s.id === gsel) }; }
+      else if (kind === 'crush') { if (gear().stones.some((x) => x.id === gsel)) op = { t: 'crush', stone: gsel }; }
+      else if (kind === 'craft' && sel) op = { t: 'craft', recipe: sel };
+      if (!op) return;
+      const r = tryOp(op); if (!r.ok) { msg = r.why; render(); return; }
+      PEND.q.push({ op, kind, line: qLine(kind, op) }); S = withQ();
+      if (kind === 'socket' || kind === 'crush' || kind === 'scrap' || kind === 'unsocket') gsel = null;
+      msg = ''; render(); bar(); savePop(); return;
+    }
     let op, ok;
     if (kind === 'send') {
       const items = Object.entries(pick).filter(([, n]) => n > 0).map(([k, n]) => [k, n]);
@@ -322,10 +401,11 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
       op = { t: 'reroll', stone: gsel }; if (L2) op.lock = L2;
     }
     if (!ok) return;
+    if (PEND.q.length) return save([op], kind); // ためた変更があれば一緒に 1 回で
     busy = true; msg = '送っています…'; render();
     try {
       const j = await store.shopDo(op);
-      S = j; pick = {};
+      S = j; base = j; pick = {};
       const T = { send: `${j.text}をチェストへ送りました。`, craft: `${j.text}を作りました！`, trade: `${j.text}と交換しました。`, armor: `${j.text}を作りました！ 穴は ${j.op && j.op.holes} 個。「防具」でストーンをはめられます。`, wear: `${j.text}をつけました。`, scrap: `${j.text}を手放しました。`, socket: 'ストーンをはめました。', unsocket: 'ストーンを外しました。', crush: `ストーンを砕いて、${j.text}になりました。`, reroll: 'モッドを振り直しました！', rerollLock: 'モッドを振り直しました！' };
       msg = T[kind] || j.text;
       if (kind === 'socket' || kind === 'crush' || kind === 'scrap') gsel = null;

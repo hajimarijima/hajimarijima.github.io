@@ -30,7 +30,7 @@ function memStore(config, P, mode, L) {
   if (mode === 'demo' && L0.coin == null) L0.coin = 1500; // 見本：道具のレベル上げを試せる島コイン（その場だけ）
   const cur = () => simulate(config, L0, gains, ops).L;
   let rareNow = null; // レア狙い：今の回の魚（受け口と同じく、何度見ても同じ）
-  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, tools: s.L.tools || {}, coin: mkHave(s.L, null, MK_COIN), ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t)).length), perDay: wsCfg(config).perDay, demo: true }; };
+  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, tools: s.L.tools || {}, coin: mkHave(s.L, null, MK_COIN), ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ((seen) => ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length)(new Set())), perDay: wsCfg(config).perDay, demo: true }; };
   const force = (k) => (typeof window !== 'undefined' ? window[k] : undefined);
   const stoneDrop = (src) => { const f = force('__stoneForce'); const st = gearStats(config, cur().kit); return f || Math.random() < gearCfg(config).drop[src] * gearBoost(st, 'u_find') ? rollStone(config, Math.random, nid()) : null; };
   // 受け口と同じく、穴の数・新しいモッドはここで決める（見本だけ window.__holesForce で穴の数を決められる）
@@ -101,7 +101,10 @@ function memStore(config, P, mode, L) {
       return { ...(await st.farm()), acts: r.acts, gains: r.gains };
     },
     async shop() { return view(); },
-    async shopDo(op) { return push(op); },
+    async shopDo(op) { // { t: 'batch', ops } はぜんぶできる時だけ積む（回数は 1 回分）
+      if (op && op.t === 'batch') { const keep = ops.length, bid = 'b' + ++n; try { let j; for (const o of op.ops) { j = push(o); ops[ops.length - 1].b = bid; } return { ...j, ...view() }; } catch (e) { ops.length = keep; throw e; } }
+      return push(op);
+    },
     // トレード（見本は、この端末の中だけ。本番は受け口の /play/trade）
     async trade(b, board = []) {
       const op = b.do === 'post' ? { t: 'mpost', pid: nid(), give: b.give, want: b.want, ...(b.to ? { to: b.to } : {}) } : { t: b.do === 'take' ? 'mtake' : 'mcancel', pid: b.pid };
