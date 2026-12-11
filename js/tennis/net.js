@@ -199,7 +199,9 @@ export function makeLink(post) {
     try { const j = await post('/tennis/ice', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv }); if (j && j.turn && Array.isArray(j.ice) && pc && pc.signalingState !== 'closed') { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: j.ice }); L.ice = j.ice; return true; } } catch (e) { /* 次の回に */ }
     return false;
   };
-  L.started = () => post('/tennis/start', { proto: PROTO, code: L.code, side: L.side, tok: L.tok }).catch(() => {}); // 試合が始まった（受け口で 1 日の数を 1 回だけ数える）
+  L.result = (b) => Promise.resolve(post('/tennis/result', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv, ...b })).catch(() => null); // 試合の結果（ランキング）
+  L.rpup = (z, meta) => Promise.resolve(post('/tennis/rpup', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv, z, meta })).catch(() => null); // 上位 3 人の記録を預ける
+  L.started = () => Promise.resolve(post('/tennis/start', { proto: PROTO, code: L.code, side: L.side, tok: L.tok })).catch(() => null); // 試合が始まった（受け口で 2 人のスタミナを 1 回だけ減らす）
   L.stop = () => { L.alive = false; }; // つながった：受け口はもう使わない（部屋は 10 分で消える）
   return L;
 }
@@ -313,8 +315,12 @@ export function localPost() {
       if (r.g) return { error: 'full' };
       return join(b.code, r);
     }
-    if (path === '/tennis/lobby') { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^tnlocal:[A-Z0-9]{5}$/.test(k)) { const x = get(k.slice(P.length)); if (x && !x.g && !x.bye && t - x.at < 600e3) n++; } } return { waiting: n }; }
+    if (path === '/tennis/lobby') { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^tnlocal:[A-Z0-9]{5}$/.test(k)) { const x = get(k.slice(P.length)); if (x && !x.g && !x.bye && t - x.at < 600e3) n++; } } return { waiting: n, st: 5, max: 5, next: 0 }; }
     if (path === '/tennis/start') return { ok: true };
+    if (path === '/tennis/result') return b.side === 0 ? { rc: 'local' } : { ok: true, rated: true, d: 16, up: [false, false] }; // 端末だけで確かめる時のランキング
+    if (path === '/tennis/rpup') return { ok: true, parts: 1 };
+    if (path === '/tennis/rank') return { top: [{ rk: 1, nm: 'いちばんの人のながい名前', r: 1100, g: 9, w: 8 }, { rk: 2, nm: 'admin', r: 1040, g: 5, w: 3 }, { rk: 3, nm: 'むらびと', r: 1016, g: 2, w: 1 }, { rk: 4, nm: 'さんかく', r: 984, g: 3, w: 1 }], me: { rk: 2, nm: 'admin', r: 1040, g: 5, w: 3 }, n: 4, staff: true };
+    if (path === '/tennis/rp') return { error: 'none' };
     if (path === '/tennis/ice') return { ice: [], turn: false };
     if (b.proto !== PROTO) return { error: 'reload' };
     let r = get(b.code);

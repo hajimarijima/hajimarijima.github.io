@@ -2961,21 +2961,50 @@ async function pullShop(kv, dates, out, each) {
 //   POST /tennis/ice   { code, side, tok, gv }             … 中継（TURN）の資格の出し直し（試合中 8 分ごと。資格の期限は 10 分）。書かない
 //   POST /tennis/leave { code, side, tok, gv }             … 抜ける・キャンセル（相手に伝わる）
 // キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。1 時間で消える）・tnq（ランダムで待っている部屋。3 分）
-//   tnday:<日付>（{ n: きょう始まった試合の数, u: { 村人: 試合の数 } }。つながって試合が始まった時に 1 回書く。つながらなかった試みは数えない）
-//   tnplus:<日付>:<村人>（その日に足す試合の数。島コインで買う口。まだだれも書かない）
+//   tnst（スタミナ。全員で 1 行：{ d: 日付, n: きょう始まった試合の数, u: { 村人: [残り, 最後に数えた時刻] } }。つながって試合が始まった時に 1 回だけ書く。
+//         回復（6 時間で 1・最大 5）は読む時に計算して、回復のためには書かない。満タンに戻った人は次に書く時に消す。島コインで買う口は、残りを 5 より多く書く）
 //   tnturn（TURN の今月の送り出し量。5 分に 1 回まで読む）・tnturn:off（950 GB で TURN キーを消した印。消えない）
 //   印（tok）は部屋の秘密（key）から作る（sha256。ゲストは村人も入れる）。ゲストの分は書かずに渡せる
 // 1 試合の書き込み：make 1（部屋）＋ offer 1 ＋ answer 1 ＋ start 1（きょうの数。つながって試合が始まった時）＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer・start ＝ 約 6
 //   POST /tennis/start { code, side: 0, tok } … つながって試合が始まった（ホストから）。POST /tennis/lobby … いま待っている部屋の数（読むだけ・30 秒置く）
-// 1 人 1 日 TENNIS.perPerson 試合まで（日本の日付。コンピューター戦は数えない）。1 日の試合の数は、書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
-// 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）
+// 1 人はスタミナ制（TN_ST：最大 5・6 時間ごとに 1 回復＝1 日に最大 4 回復。コンピューター戦は数えない）。1 日の試合の数は、書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
+// ランキング（Elo 風）：tnrank（全員で 1 行：{ u: { 村人: [点, 試合, 勝ち] }, pd: { 日付: { 'a|b': その日の同じ 2 人の数えた試合 } }, done: [数えた部屋] }）
+//   試合が終わったら、ホストが結果を送る → 受け口は書かずに「受け取りの印（rc）」だけ返す → ホストは試合の線でゲストへ → ゲストが自分の見た結果＋印を送る。
+//   2 人の結果が合った時だけ、2 人分の点を 1 回で書く（1 試合の書き込みは start と合わせて 2 回）。同じ 2 人は 1 日 TN_RANK.pairPerDay 試合まで点が動く（連戦で稼げない）
+//   上位 3 人の見返し：その試合で 3 位以内なら、その人の記録を tnrp:<村人>:<0..3> に預ける（1 人 1 試合・上書き。4 位以下になったら消す）。見られるのは管理者（staff）だけ
+//   POST /tennis/result { code, side, tok, gv, w, g, p, rc } … w・g・p はホストから見た向き。POST /tennis/rank … 順位（ログインした人。1 分覚える）
+//   POST /tennis/rpup { code, side, tok, gv, z } … 上位 3 人の記録を預ける。POST /tennis/rp { v } … 預けた記録（管理者だけ）
 export const TENNIS = { ttl: 3600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 32000, proto: 2, perPerson: 5, makePerHour: 20, lobbyCache: 30e3, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
 // 中継（Cloudflare Realtime TURN）の上限：資格は 10 分・今月の送り出しが 900 GB で新しい資格を出さない・950 GB で TURN キーを消す（もう作らない）
 //   送り出し量は Cloudflare の GraphQL（callsTurnUsageAdaptiveGroups の sum.egressBytes）から。請求の区切りが分からないので、直近 31 日分を多めに数える
 //   secret：TURN_KEY_ID・TURN_KEY_API_TOKEN（資格を出す）・CF_API_TOKEN（Account Analytics Read と Realtime/Calls の編集）・CF_ACCOUNT_ID。どれかが無い・集計が読めない時は中継を出さない
+export const TN_ST = { max: 5, everyMs: 6 * 3600e3, bonusMax: 50 };
+// 今のスタミナ（読む時に計算・書かない）。e＝[残り, 最後に数えた時刻]。ずれ・いじり対策：時刻はすべて受け口の時計。未来の時刻は今として扱う（回復しない側）
+export function tnStamina(e, nowMs) {
+  let s = Array.isArray(e) ? Math.floor(Number(e[0])) : TN_ST.max, t = Array.isArray(e) ? Number(e[1]) : nowMs;
+  if (!Number.isFinite(s)) s = TN_ST.max;
+  s = Math.max(0, Math.min(TN_ST.max + TN_ST.bonusMax, s));
+  if (!Number.isFinite(t) || t > nowMs) t = nowMs;
+  if (s >= TN_ST.max) return { s, t: nowMs, next: 0 };
+  const k = Math.floor((nowMs - t) / TN_ST.everyMs), s2 = Math.min(TN_ST.max, s + k);
+  if (s2 >= TN_ST.max) return { s: s2, t: nowMs, next: 0 };
+  const t2 = t + k * TN_ST.everyMs;
+  return { s: s2, t: t2, next: t2 + TN_ST.everyMs - nowMs };
+}
+const tnStRow = (x, nowMs) => { const d = jstDate(nowMs), o = x && typeof x === 'object' ? x : {}; return { d, n: o.d === d ? Number(o.n) || 0 : 0, u: o.u && typeof o.u === 'object' && !Array.isArray(o.u) ? o.u : {} }; };
 export const TN_TURN = { credTtl: 600, refreshMs: 480e3, stopGB: 900, killGB: 950, readEvery: 300e3, msg: '今月は中継が混んでいます' };
 // きょう始められる試合の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
 export const tnRoomLimit = (writes, made) => Math.max(0, Math.min(Math.floor(TENNIS.callShare / TENNIS.callsPerRoom), made + Math.floor((PLAY_WRITE_MAX_D1 - TENNIS.writeReserve - writes) / TENNIS.writesPerRoom)));
+export const TN_RANK = { start: 1000, k: 32, pairPerDay: 3, keepDone: 80, cache: 60e3, top: 10, rpKeep: 3, rpMax: 1200e3, rpChunk: 400e3, rpParts: 3 };
+export function tnElo(ra, rb, sa, k = TN_RANK.k) { return Math.round(k * (sa - 1 / (1 + Math.pow(10, (rb - ra) / 400)))); }
+const tnRankRow = (x) => { const o = x && typeof x === 'object' ? x : {}; return { u: o.u && typeof o.u === 'object' && !Array.isArray(o.u) ? o.u : {}, pd: o.pd && typeof o.pd === 'object' ? o.pd : {}, done: Array.isArray(o.done) ? o.done : [] }; };
+const tnOrder = (rk) => Object.entries(rk.u).sort((a, b) => (b[1][0] - a[1][0]) || (b[1][2] - a[1][2]) || (a[0] < b[0] ? -1 : 1)).map(([v]) => v);
+const tnHash = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+// 名前は受け口が持つ村人の表から（本人が送った名前は使わない）。管理者は admin
+const tnNames = async (env, nowMs) => { const vs = await siteFile(env, 'villagers', nowMs).catch(() => null), m = {}; for (const x of Array.isArray(vs) ? vs : []) if (x && x.key) m[x.key] = String(x.display || x.name || '').slice(0, 12); return (v) => (v === '_winter0203' ? 'admin' : m[v] || 'むらびと'); };
+// 結果のつじつま：ゲーム 0〜3・ポイント 0〜20。勝ちは 3 ゲーム取った方か、時間切れの時に多い方
+const tnScoreOk = (w, g, p) => (w === 0 || w === 1) && [g, p].every((a) => Array.isArray(a) && a.length === 2 && a.every((n) => Number.isInteger(n) && n >= 0)) && g.every((n) => n <= 3) && p.every((n) => n <= 20) && (g[w] === 3 ? g[1 - w] < 3 : g[1 - w] < 3 && ((g[w] - g[1 - w]) || (p[w] - p[1 - w])) > 0);
+let tnRankMem = null;
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 let tnU = { at: -1e15, gb: null };
 export function _resetTurnUsage() { tnU = { at: -1e15, gb: null }; }
@@ -3037,19 +3066,18 @@ const tnTok = () => [...tnRand(16)].map((x) => x.toString(16).padStart(2, '0')).
 const tnSide = async (room, side, gv = '') => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(room.key + ':' + side + (side === 1 ? ':' + gv : ''))))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
 const tnSeat = (s) => (typeof s === 'string' ? s.replace(/[^0-9a-z]/gi, '').slice(0, 24) : '');
 const tnLook = (l) => { if (!l || typeof l !== 'object') return null; const s = JSON.stringify(l); return s.length <= 400 ? JSON.parse(s) : null; };
+// 4 位以下になった人の預けた記録を消す（読んでから。無ければ書かない）
+async function tnRpDrop(kv, v) { const m = await readJ(kv, `tnrp:${v}:0`, null); if (!m) return; for (let i = 0; i < Math.min(TN_RANK.rpParts, Number(m.n) || 1); i++) await kv.delete(`tnrp:${v}:${i}`); }
 // 部屋（tn:<code>）をまとめて読む（D1 を 1 回。書かない）。待っている部屋：だれも入っていない・抜けていない・ホストがまだ待っている長さの内
 let tnLobby = { at: 0, n: 0 };
 const tnStarted = new Set();
-export function _resetTennisMem() { tnLobby = { at: 0, n: 0 }; tnStarted.clear(); }
+export function _resetTennisMem() { tnLobby = { at: 0, n: 0 }; tnStarted.clear(); tnRankMem = null; }
 async function tnRooms(env, nowMs) {
   if (!env.PLAY_DB) return [];
   const r = await env.PLAY_DB.prepare('SELECT k, v, exp FROM play WHERE k >= ?1 AND k < ?2').bind('tn:', 'tn;').all();
   return ((r && r.results) || []).filter((x) => /^tn:[A-Z0-9]{5}$/.test(x.k) && x.v != null && (x.exp == null || x.exp > nowMs)).map((x) => { try { return JSON.parse(x.v); } catch (e) { return null; } }).filter((x) => x && x.key);
 }
 const tnWaiting = (r, nowMs) => !r.g && !r.bye && nowMs - (r.at || 0) < (r.kind === 'random' ? TENNIS.qTtl * 1000 : 600e3);
-const tnDay = (x) => (x && typeof x === 'object' ? { n: Number(x.n) || 0, u: x.u && typeof x.u === 'object' ? x.u : {} } : { n: Number(x) || 0, u: {} });
-// その人がきょう遊べる試合の数（5 ＋ 島コインで足した分。足す口 tnplus はまだだれも書かない）
-async function tnDailyMax(kv, v, date) { return TENNIS.perPerson + Math.max(0, Math.min(50, Number(await readJ(kv, `tnplus:${date}:${v}`, 0)) || 0)); }
 export async function tennisApi(request, env, nowMs = Date.now()) {
   const res = (o, s = 200) => cors(env, jsonRes(o, s));
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
@@ -3064,8 +3092,7 @@ export async function tennisApi(request, env, nowMs = Date.now()) {
 }
 async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) {
   const rk = (c) => 'tn:' + c, ttl = { expirationTtl: TENNIS.ttl };
-  const dk = 'tnday:' + jstDate(nowMs);
-  if (path === '/tennis/sync' || path === '/tennis/leave' || path === '/tennis/ice' || path === '/tennis/start') {
+  if (path === '/tennis/sync' || path === '/tennis/leave' || path === '/tennis/ice' || path === '/tennis/start' || path === '/tennis/result' || path === '/tennis/rpup') {
     const { code, side, tok } = body;
     if (path !== '/tennis/leave' && body.proto !== TENNIS.proto) return res({ error: 'reload' }, 409); // 画面が古い（前の合図の形）：待ち続けないよう、すぐ断る
     if (!tnOkCode(code) || (side !== 0 && side !== 1) || typeof tok !== 'string') return res({ error: 'bad' }, 400);
@@ -3074,13 +3101,55 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     if (!room || !room.key || tok !== (await tnSide(room, side, gv))) return res({ error: 'gone' }, 410);
     if (path === '/tennis/leave') { room.bye = (room.bye || 0) | (1 << side); await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 60 }); return res({ ok: true }); }
     if (path === '/tennis/ice') return res({ ...(await tnIce(env, kv, nowMs)) });
-    if (path === '/tennis/start') { // つながって試合が始まった（ホストから 1 回）：きょうの試合の数を 2 人分数える。書くのはこの 1 回だけ（同じ部屋は 1 回まで）
+    if (path === '/tennis/result') { // 試合の結果（ホスト → 印だけ。ゲスト → 2 人の結果が合えば点を書く）
+      if (!room.o || !room.a || !room.g || !room.g.v) return res({ error: 'bad' }, 400);
+      if (nowMs - room.at < 60e3) return res({ error: 'short' }, 400); // 部屋を作って 1 分たたない結果は数えない
+      const w = body.w, g = body.g, p = body.p;
+      if (!tnScoreOk(w, g, p)) return res({ error: 'bad score' }, 400);
+      const rc = await tnHash(room.key + ':res:' + w + ':' + g.join('-') + ':' + p.join('-'));
+      if (side === 0) return res({ rc }); // ホスト：書かない
+      if (body.rc !== rc) return res({ error: 'mismatch' }, 409); // ホストの結果とゲストの結果が合わない（どちらかがいじった・ずれた）→ 点は動かさない
+      const H = room.host, Gv = room.g.v;
+      if (H === Gv) return res({ ok: true, rated: false, why: 'self' }); // 同じ人どうし（管理者の 2 つのタブ）は点にしない
+      const rk = tnRankRow(await readJ(kv, 'tnrank', null));
+      if (rk.done.includes(code)) return res({ ok: true, rated: false, why: 'dup' });
+      const d = jstDate(nowMs), pk = [H, Gv].sort().join('|'); if (!rk.pd[d]) rk.pd = { [d]: {} }; // 前の日の分は消す
+      const pn = Number(rk.pd[d][pk]) || 0, before = tnOrder(rk).slice(0, TN_RANK.rpKeep);
+      rk.done.push(code); if (rk.done.length > TN_RANK.keepDone) rk.done.splice(0, rk.done.length - TN_RANK.keepDone);
+      const ent = (v) => { const e = rk.u[v] || [TN_RANK.start, 0, 0]; return [Number(e[0]) || TN_RANK.start, Number(e[1]) || 0, Number(e[2]) || 0]; };
+      const eh = ent(H), eg = ent(Gv);
+      let dh = 0;
+      if (pn < TN_RANK.pairPerDay) { rk.pd[d][pk] = pn + 1; dh = tnElo(eh[0], eg[0], w === 0 ? 1 : 0); } // 同じ 2 人は 1 日 3 試合まで点が動く
+      rk.u[H] = [eh[0] + dh, eh[1] + 1, eh[2] + (w === 0 ? 1 : 0)]; rk.u[Gv] = [eg[0] - dh, eg[1] + 1, eg[2] + (w === 1 ? 1 : 0)];
+      const after = tnOrder(rk).slice(0, TN_RANK.rpKeep);
+      await kv.put('tnrank', JSON.stringify(rk)); // 2 人分を 1 回で
+      for (const v of before) if (!after.includes(v)) await tnRpDrop(kv, v); // 4 位以下になった人の預けた記録は消す
+      tnRankMem = null;
+      return res({ ok: true, rated: pn < TN_RANK.pairPerDay, d: dh, up: [after.includes(H), after.includes(Gv)] });
+    }
+    if (path === '/tennis/rpup') { // 上位 3 人の記録を預ける（結果を数えた部屋・いま 3 位以内の人だけ。1 人 1 試合・上書き）
+      const v = side === 0 ? room.host : room.g && room.g.v;
+      const z = typeof body.z === 'string' ? body.z : '';
+      if (!v || !z || z.length > TN_RANK.rpMax || !/^[A-Za-z0-9+/=]+$/.test(z)) return res({ error: 'bad' }, 400);
+      const rk = tnRankRow(await readJ(kv, 'tnrank', null));
+      if (!rk.done.includes(code) || !tnOrder(rk).slice(0, TN_RANK.rpKeep).includes(v)) return res({ error: 'not top' }, 403);
+      const ms = JSON.stringify(body.meta && typeof body.meta === 'object' ? body.meta : null), meta = ms.length <= 2000 ? JSON.parse(ms) : null;
+      const n = Math.ceil(z.length / TN_RANK.rpChunk); if (n > TN_RANK.rpParts) return res({ error: 'big' }, 413);
+      const old = await readJ(kv, `tnrp:${v}:0`, null);
+      for (let i = 0; i < n; i++) await kv.put(`tnrp:${v}:${i}`, JSON.stringify(i ? { z: z.slice(i * TN_RANK.rpChunk, (i + 1) * TN_RANK.rpChunk) } : { at: nowMs, n, meta, z: z.slice(0, TN_RANK.rpChunk) })); // D1 の 1 行は 2 MB まで。余裕をみて 40 万字ずつに分ける
+      for (let i = n; old && i < (Number(old.n) || 1); i++) await kv.delete(`tnrp:${v}:${i}`);
+      tnRankMem = null;
+      return res({ ok: true, parts: n });
+    }
+    if (path === '/tennis/start') { // つながって試合が始まった（ホストから 1 回）：2 人のスタミナを 1 ずつ減らす。書くのはこの 1 回だけ（同じ部屋は 1 回まで）
       if (side !== 0 || !room.o || !room.a || !room.g) return res({ error: 'bad' }, 400);
       if (tnStarted.has(code)) return res({ ok: true });
+      const st = tnStRow(await readJ(kv, 'tnst', null), nowMs), who = [...new Set([room.host, room.g.v].filter(Boolean))], cur = who.map((w) => tnStamina(st.u[w], nowMs));
+      if (cur.some((c) => c.s < 1)) return res({ error: 'daily' }, 429); // 部屋をいくつも同時に作って、残り 1 で何試合も始めるのを止める（始める時にもう一度見る）
       tnStarted.add(code); if (tnStarted.size > 500) tnStarted.clear();
-      const day = tnDay(await readJ(kv, dk, null));
-      day.n++; for (const who of new Set([room.host, room.g.v].filter(Boolean))) day.u[who] = (Number(day.u[who]) || 0) + 1;
-      await kv.put(dk, JSON.stringify(day), { expirationTtl: 2 * 86400 });
+      for (const [w, e] of Object.entries(st.u)) if (!who.includes(w) && tnStamina(e, nowMs).s >= TN_ST.max) delete st.u[w]; // 満タンに戻った人は消す（行を小さく）
+      st.n++; who.forEach((w, i) => { const c = cur[i]; st.u[w] = [c.s - 1, c.s >= TN_ST.max ? nowMs : c.t]; }); // 満タンから減った時は、そこから 6 時間を数える
+      await kv.put('tnst', JSON.stringify(st), { expirationTtl: 2 * 86400 }); // 2 日だれも遊ばなければ消える（全員満タン）
       return res({ ok: true });
     } // 試合中の資格の出し直し（書かない。tnturn は 5 分に 1 回まで）
     if (typeof body.sdp === 'string' && body.sdp.length > TENNIS.sigMax) return res({ error: 'big' }, 413); // 大きすぎる合図は黙って捨てずに断る（捨てると相手が待ち続ける）
@@ -3105,16 +3174,34 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     }
     return res({ now: nowMs, peer: pr });
   }
-  if (path !== '/tennis/make' && path !== '/tennis/join' && path !== '/tennis/lobby') return res({ error: 'not found' }, 404);
+  if (path !== '/tennis/make' && path !== '/tennis/join' && path !== '/tennis/lobby' && path !== '/tennis/rank' && path !== '/tennis/rp') return res({ error: 'not found' }, 404);
   const v = await whoIs(request, env);
   if (!v) return res({ error: 'unknown link' }, 401);
-  if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403); // 今は管理者だけ
-  if (path === '/tennis/lobby') { // いま相手を待っている部屋の数（読むだけ。受け口のメモリに 30 秒置く）
-    if (!(tnLobby.at && nowMs - tnLobby.at < TENNIS.lobbyCache)) tnLobby = { at: nowMs, n: (await tnRooms(env, nowMs)).filter((r) => tnWaiting(r, nowMs)).length };
-    return res({ waiting: tnLobby.n });
+  const staff = !!(await readJ(kv, 'staff:' + v, null));
+  if (path === '/tennis/rank') { // 順位はログインした人ならだれでも（1 分覚える）。預けた記録の「見る」は管理者だけに出す
+    if (!tnRankMem || nowMs - tnRankMem.at >= TN_RANK.cache) {
+      const rk = tnRankRow(await readJ(kv, 'tnrank', null)), order = tnOrder(rk), rp = {};
+      for (const x of order.slice(0, TN_RANK.rpKeep)) { const m = await readJ(kv, `tnrp:${x}:0`, null); if (m && m.z) rp[x] = m.at || 1; }
+      tnRankMem = { at: nowMs, rk, order, rp, nm: await tnNames(env, nowMs) };
+    }
+    const { rk, order, rp, nm } = tnRankMem, row = (x, i) => { const e = rk.u[x]; return { rk: i + 1, nm: nm(x), r: e[0], g: e[1], w: e[2], ...(staff && rp[x] ? { rp: x } : {}) }; };
+    const mi = order.indexOf(v);
+    return res({ top: order.slice(0, TN_RANK.top).map(row), me: mi >= 0 ? row(v, mi) : { rk: 0, nm: '', r: TN_RANK.start, g: 0, w: 0 }, n: order.length, staff });
   }
-  const day = tnDay(await readJ(kv, dk, null));
-  if ((Number(day.u[v]) || 0) >= (await tnDailyMax(kv, v, jstDate(nowMs)))) return res({ error: 'daily', max: TENNIS.perPerson }, 429); // 1 人 1 日 5 試合まで
+  if (!staff) return res({ error: 'forbidden' }, 403); // ここから先（対戦・預けた記録）は管理者だけ
+  if (path === '/tennis/rp') { // 上位 3 人の預けた記録（管理者だけ）
+    const who = typeof body.v === 'string' ? body.v.slice(0, 80) : '';
+    const m = who && (await readJ(kv, `tnrp:${who}:0`, null));
+    if (!m || !m.z) return res({ error: 'none' }, 404);
+    let z = m.z; for (let i = 1; i < (Number(m.n) || 1) && i < TN_RANK.rpParts; i++) { const q = await readJ(kv, `tnrp:${who}:${i}`, null); if (!q || !q.z) return res({ error: 'none' }, 404); z += q.z; }
+    return res({ at: m.at, nm: (await tnNames(env, nowMs))(who), meta: m.meta || null, z });
+  }
+  const day = tnStRow(await readJ(kv, 'tnst', null), nowMs), me = tnStamina(day.u[v], nowMs);
+  if (path === '/tennis/lobby') { // いま相手を待っている部屋の数（読むだけ。受け口のメモリに 30 秒置く）と、自分のスタミナ（読んで計算するだけ）
+    if (!(tnLobby.at && nowMs - tnLobby.at < TENNIS.lobbyCache)) tnLobby = { at: nowMs, n: (await tnRooms(env, nowMs)).filter((r) => tnWaiting(r, nowMs)).length };
+    return res({ waiting: tnLobby.n, st: me.s, max: TN_ST.max, next: me.next });
+  }
+  if (me.s < 1) return res({ error: 'daily', next: me.next }, 429); // スタミナ切れ（6 時間で 1 回復）
   const look = tnLook(body.look);
   const seat = tnSeat(body.seat); // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
   const selfRoom = (hv, hs) => hv === v && (!seat || !hs || hs === seat);

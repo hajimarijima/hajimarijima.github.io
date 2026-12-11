@@ -7,6 +7,7 @@ import { skinSrc, skinSlim, skinUrl } from '../common.js';
 import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
+import { makeRecorder, replayState, saveReplay, listReplays, loadReplay, packReplay, unpackReplay, RP_HZ, RP_KEEP } from './replay.js';
 import { makeLink, localPost, normCode, okCode, CODE_LEN, peerSync, makeVis, connectRtc, lagParam, PEER_LOST_MS, MATCH_MS, matchMs, timeLeader } from './net.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
@@ -34,6 +35,24 @@ const CSS = `
 .tn-dbg{position:absolute;right:8px;top:var(--dbgTop,52px);font-size:11px;line-height:14px;padding:1px 6px;border-radius:6px;background:rgba(18,28,48,.6);color:#fff;white-space:nowrap;pointer-events:none;font-weight:700}
 .tn-clk{position:absolute;left:8px;top:var(--clkTop,60px);font-size:12px;line-height:16px;padding:1px 7px;border-radius:6px;background:rgba(18,28,48,.72);color:#fff;white-space:nowrap;pointer-events:none;font-weight:800}
 .tn-clk.hot{background:#d8452e;color:#fff}
+.tn-rp{position:absolute;left:8px;right:8px;bottom:10px;padding:8px;border-radius:12px;background:rgba(18,28,48,.84);color:#fff;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.tn-rp input{display:block;width:100%;margin:0 0 6px;accent-color:#f6c445}
+.tn-rp .row{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tn-rp button{flex:none;height:36px;padding:0 10px;border:0;border-radius:9px;background:#f6c445;color:#1d2433;font:800 14px ${FONT};white-space:nowrap;cursor:pointer}
+.tn-rp button.bk{background:#fff}
+.tn-rp .t{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden}
+.tn.tn-replay .tn-stick,.tn.tn-replay .tn-btns,.tn.tn-replay .tn-keys,.tn.tn-replay .tn-pad,.tn.tn-replay .tn-rpad{display:none!important}
+.tn-rpl .tn-go{height:40px;margin-top:6px;font-size:14px}
+.tn-two{display:flex;gap:8px}
+.tn-two .tn-go{flex:1;min-width:0}
+.tn-rkl{max-height:min(44vh,370px);overflow:auto;margin-top:6px}
+.tn-rkr{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:9px;background:#f4ecdc;margin-top:5px;font-size:14px;white-space:nowrap}
+.tn-rkr.top{background:#ffe9a8}
+.tn-rkr b{flex:none;width:24px;text-align:center}
+.tn-rkr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.tn-rkr i{flex:none;font-style:normal;font-weight:800}
+.tn-rkv{flex:none;height:26px;padding:0 10px;border:0;border-radius:7px;background:#3a72b8;color:#fff;font:800 12px ${FONT};white-space:nowrap;cursor:pointer}
+.tn-rec.tn-rkme{font-weight:700;color:#2f4a37}
 .tn-ic svg{width:20px;height:20px}
 .tn.tn-max{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:9999;border-radius:0!important}
 .tn:fullscreen{width:100vw!important;height:100vh!important;border-radius:0!important}
@@ -118,6 +137,8 @@ html.tn-lock,html.tn-lock body{-webkit-user-select:none;user-select:none;-webkit
 .tn-err{min-height:1.3em;margin:6px 0 0;font-size:12px;font-weight:800;color:#d04a2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tn-card h2.sm{font-size:20px}
 .tn-rec{margin:8px 0 0;font-size:12px;color:#6a6f7c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-rec.tn-st{font-weight:700;color:#2f4a37}
+.tn-rec.tn-st.none{color:#c0392b}
 .tn-res{font-size:40px;font-weight:900;margin:2px 0 0;white-space:nowrap}
 .tn-res.win{color:#e0582a}.tn-res.lose{color:#4f6aa8}
 .tn-games{font-size:30px;font-weight:900;margin:2px 0 8px;white-space:nowrap}
@@ -468,6 +489,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     <div class="tn-stick" hidden><i></i></div>
     <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button><div class="tn-swhint" hidden>スワイプでロブ・スピン</div><div class="tn-swipe" hidden><i></i><b></b></div></div>
     <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン</div>
+    <div class="tn-rp" hidden><input type="range" min="0" max="1000" value="0" aria-label="見返す場所"><div class="row"><button type="button" class="pl">一時停止</button><button type="button" class="sp">速さ ×1</button><span class="t">0:00 / 0:00</span><button type="button" class="bk">もどる</button></div></div>
     <div class="tn-ov" hidden></div>`);
   const $ = (s) => root.querySelector(s);
   const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
@@ -479,7 +501,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   stickEl.hidden = !touch; pad.hidden = !touch; rpad.hidden = !touch; keysEl.hidden = touch;
   if (touch) { hitBtn.style.pointerEvents = 'none'; btnsEl.classList.add('idle'); } // タッチ：右半分のどこを押しても、指の所に「打つ」が出る（右下のボタンは薄い目印）
   if (NO_SKILL) skillBtn.hidden = true;
-  const quitBtn = $('.tn-quit'), dbgEl = $('.tn-dbg'), clkEl = $('.tn-clk');
+  const quitBtn = $('.tn-quit'), dbgEl = $('.tn-dbg'), clkEl = $('.tn-clk'), rpEl = $('.tn-rp'), rpRange = rpEl.querySelector('input');
   let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
@@ -737,13 +759,13 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const M = G.M, win = winner === 0;
     const L = G.online;
     if (!L) { const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r); } // 友だちとの対戦は記録しない
-    else setTimeout(() => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } }, 3000); // 終わったら少しして切る（最後の点を相手に届けてから）
-    if (L) clkEl.hidden = true;
+    else setTimeout(() => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } }, 8000); // 終わったら少しして切る（最後の点と、ランキングの印のやりとりのあと）
+    if (L) { clkEl.hidden = true; dbgEl.hidden = true; rankAfter(G.lastL, L, win, saveRec(win ? 'かち' : 'まけ')); }
     if (win) setTimeout(() => clap(0.9), 100);
     running = false;
     setTimeout(() => {
       ov.hidden = false;
-      ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>${L && G.endNote ? `<p class="tn-rec">${esc(G.endNote)}・ポイント ${pointText(M.score).each.join('-')}</p>` : ''}
+      ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>${L ? `<p class="tn-rec tn-rkd">${esc(G.rkText || '')}</p>` : ''}${L && G.endNote ? `<p class="tn-rec">${esc(G.endNote)}・ポイント ${pointText(M.score).each.join('-')}</p>` : ''}
         <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.smash[0]}</b><small>スマッシュ</small></div></div>
         ${L ? '<button type="button" class="tn-go">メニューへ</button>' : `<button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さを変える</button><p class="tn-rec">${esc(recLine())}</p>`}</div>`;
       if (L) { quitBtn.hidden = true; ov.querySelector('.tn-go').addEventListener('click', () => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } startScreen(); }); return; }
@@ -763,25 +785,128 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
-      ${noteHtml()}<p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
+      <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">見返す</button></div>
+      ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
     wireNote(); lobbyCount();
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
+    ov.querySelector('.tn-m-rp').addEventListener('click', () => replayScreen());
+    ov.querySelector('.tn-m-rk').addEventListener('click', () => rankScreen());
   }
-  const NET_ERR = { daily: 'きょうはここまで（あした 5 試合）', many: '部屋を作りすぎました（1 時間あけてね）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  // ---------- 見返す（リプレイ）：この端末の IndexedDB だけ（受け口・D1 には送らない）。直近 RP_KEEP 試合 ----------
+  function saveRec(res) {
+    const R = G.rec; G.rec = null;
+    if (!R || R.frames() < RP_HZ * 5) return null; // 5 秒より短いのは残さない
+    const last = R.sc[R.sc.length - 1], r = R.finish({ at: Date.now(), res, g: last ? last.g : [0, 0], look: G.recLook || null });
+    saveReplay(r).catch(() => {});
+    return r;
+  }
+  // ---------- ランキング：ホストは結果を送って「受け取りの印」をもらい、試合の線でゲストへ。ゲストは自分の見た結果＋印を送る（2 人の結果が合えば受け口が点を書く） ----------
+  function hostView(win) { const S = G.M.score, host = G.isHost; return { w: host ? (win ? 0 : 1) : (win ? 1 : 0), g: host ? [...S.games] : [S.games[1], S.games[0]], p: host ? [...S.pts] : [S.pts[1], S.pts[0]] }; }
+  function rkShow(t) { G.rkText = t; const el = ov.querySelector('.tn-rkd'); if (el) el.textContent = t; }
+  const rkLine = (j, mine) => (!j || !j.ok ? '' : !j.rated ? (j.why === 'self' ? '' : '同じ相手は 1 日 3 試合まで点が動きます') : `ランキングの点 ${mine >= 0 ? '+' : ''}${mine}`);
+  async function rkUp(L, r) { const z = r && (await packReplay(r).catch(() => null)); if (z) await L.rpup(z, null); }
+  async function rankAfter(L, T, win, r) {
+    G.rkText = ''; G.rkRec = r; G.rkWin = win;
+    if (L && L.side === 1 && G.rkPend) { const m = G.rkPend; G.rkPend = null; onRank(L, T, m); } // 印が先に届いていた
+    if (!L || !T || !L.result || L.side !== 0) return; // ゲストは印を待つ
+    const v = hostView(win), j = await L.result(v);
+    if (j && j.rc) T.send({ k: 'rc', rc: j.rc }, true);
+  }
+  async function onRank(L, T, m) {
+    if (m.k === 'rc' && L.side === 1 && typeof m.rc === 'string' && G.rkWin == null) { G.rkPend = m; return; } // まだ自分の画面で試合が終わっていない
+    if (m.k === 'rc' && L.side === 1 && typeof m.rc === 'string') {
+      const j = await L.result({ ...hostView(G.rkWin), rc: m.rc });
+      rkShow(rkLine(j, j && typeof j.d === 'number' ? -j.d : 0));
+      try { T.send({ k: 'rk', j: j && j.ok ? { ok: 1, rated: j.rated, why: j.why, d: j.d, up: !!(j.up && j.up[0]) } : null }, true); } catch (e) { /* もう閉じた */ }
+      if (j && j.up && j.up[1]) rkUp(L, G.rkRec);
+    } else if (m.k === 'rk' && L.side === 0 && m.j) {
+      rkShow(rkLine(m.j, Number(m.j.d) || 0));
+      if (m.j.up) rkUp(L, G.rkRec);
+    }
+  }
+  async function rankScreen() {
+    running = false; ov.hidden = false; quitBtn.hidden = true;
+    ov.innerHTML = `<div class="tn-card"><h2>ランキング</h2><p class="sub">オンライン対戦の点（強い相手に勝つほど上がる）</p><div class="tn-rkl"><p class="tn-rec">読みこみ中…</p></div><p class="tn-rec tn-rkme"></p><button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
+    const j = await post('/tennis/rank', {}).catch(() => null), box = ov.querySelector('.tn-rkl'), me = ov.querySelector('.tn-rkme'); if (!box) return;
+    if (!j || !Array.isArray(j.top)) { box.innerHTML = '<p class="tn-rec">読めませんでした</p>'; return; }
+    box.innerHTML = j.top.length ? j.top.map((x) => `<div class="tn-rkr${x.rk <= 3 ? ' top' : ''}"><b>${x.rk}</b><span>${esc(x.nm)}</span><i>${x.r}</i>${x.rp ? `<button type="button" class="tn-rkv" data-v="${esc(x.rp)}" data-nm="${esc(x.nm)}">見る</button>` : ''}</div>`).join('') : '<p class="tn-rec">まだだれもいません</p>';
+    me.textContent = j.me && j.me.rk ? `あなた ${j.me.rk} 位・${j.me.r} 点（${j.me.w} 勝 ${j.me.g - j.me.w} 敗）` : 'あなたは まだ対戦していません';
+    box.querySelectorAll('.tn-rkv').forEach((b) => b.addEventListener('click', async () => { // 上位 3 人の見返し（管理者だけ。受け口も管理者の印でしか返さない）
+      b.disabled = true; b.textContent = '…';
+      const q = await post('/tennis/rp', { v: b.dataset.v }).catch(() => null), r = q && q.z ? await unpackReplay(q.z).catch(() => null) : null;
+      if (!r) { b.disabled = false; b.textContent = '見る'; return; }
+      playReplay(null, r, q.nm || b.dataset.nm, 'rank');
+    }));
+  }
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const rpLabel = (m) => { const d = new Date(m.at); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　${m.res || '途中まで'} ${(m.g || [0, 0]).join('-')}（${mmss(m.dur || 0)}）`; };
+  async function replayScreen() {
+    running = false; ov.hidden = false; quitBtn.hidden = true;
+    ov.innerHTML = `<div class="tn-card"><h2>見返す</h2><p class="sub">この端末に残した、さいきんの ${RP_KEEP} 試合</p><div class="tn-rpl"><p class="tn-rec">読みこみ中…</p></div><button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
+    const list = await listReplays(), box = ov.querySelector('.tn-rpl'); if (!box) return;
+    if (!list.length) { box.innerHTML = '<p class="tn-rec">まだありません（オンライン対戦のあとに残ります）</p>'; return; }
+    box.innerHTML = list.map((m) => `<button type="button" class="tn-go alt tn-rpi" data-id="${esc(m.id)}">${esc(rpLabel(m))}</button>`).join('');
+    box.querySelectorAll('.tn-rpi').forEach((b) => b.addEventListener('click', () => playReplay(b.dataset.id)));
+  }
+  async function playReplay(id, rObj = null, who = '', back = 'list') {
+    const r = rObj || (await loadReplay(id)); if (!r || !r.d || !r.d.length) return back === 'rank' ? rankScreen() : replayScreen();
+    sbNm[0].textContent = who || myName;
+    const pl = r.look || {};
+    setOpp({ display: 'あいて', skin: Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl.look, skinBody: pl.skinBody, body: pl.body, profile: pl.color ? { color: pl.color } : undefined }, 0x2a62d8); G.oppOnline = true;
+    oppName = 'あいて'; sbNm[1].textContent = oppName;
+    running = false; ov.hidden = true; quitBtn.hidden = true; dbgEl.hidden = true; clkEl.hidden = true; trailPts.length = 0;
+    VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
+    G.replay = { r, t: 0, speed: 1, paused: false, sc: -1, shown: -1, drag: false, back };
+    root.classList.add('tn-replay'); rpEl.hidden = false; rpUi(); rpTick(0); resize();
+  }
+  function rpUi() { const P = G.replay; if (!P) return; rpEl.querySelector('.pl').textContent = P.paused ? (P.t >= P.r.dur ? 'もう一度' : '再生') : '一時停止'; rpEl.querySelector('.sp').textContent = `速さ ×${P.speed}`; rpEl.querySelector('.t').textContent = `${mmss(P.t)} / ${mmss(P.r.dur)}`; }
+  function rpTick(dt) {
+    const P = G.replay; if (!P) return;
+    if (!P.paused && !P.drag) P.t = Math.min(P.r.dur, P.t + dt * P.speed);
+    const M = replayState(P.r, P.t); if (!M) return;
+    G.M = M;
+    if (M.scIdx !== P.sc) { P.sc = M.scIdx; scoreUi(); }
+    if (P.t >= P.r.dur && !P.paused) { P.paused = true; rpUi(); }
+    const s = Math.floor(P.t); if (s !== P.shown) { P.shown = s; rpUi(); }
+    if (!P.drag) rpRange.value = String(Math.round((P.t / Math.max(0.001, P.r.dur)) * 1000));
+  }
+  rpEl.querySelector('.pl').addEventListener('click', () => { const P = G.replay; if (!P) return; if (P.paused && P.t >= P.r.dur) { P.t = 0; trailPts.length = 0; } P.paused = !P.paused; rpUi(); });
+  rpEl.querySelector('.sp').addEventListener('click', () => { const P = G.replay; if (!P) return; P.speed = P.speed === 1 ? 2 : P.speed === 2 ? 4 : 1; rpUi(); });
+  rpEl.querySelector('.bk').addEventListener('click', () => { const bk = G.replay && G.replay.back; G.replay = null; G.M = null; sbNm[0].textContent = myName; root.classList.remove('tn-replay'); rpEl.hidden = true; trailPts.length = 0; resize(); if (bk === 'rank') rankScreen(); else replayScreen(); });
+  rpRange.addEventListener('input', () => { const P = G.replay; if (!P) return; P.drag = true; P.t = (Number(rpRange.value) / 1000) * P.r.dur; trailPts.length = 0; rpUi(); });
+  rpRange.addEventListener('change', () => { const P = G.replay; if (P) P.drag = false; });
+  const NET_ERR = { daily: 'スタミナ切れ（6 時間で 1 回復）', many: '部屋を作りすぎました（1 時間あけてね）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
   // 対戦を始める前の 2 行：ほかのタブ・アプリに移ると切れる／全画面がおすすめ（押すと全画面。右上のボタンと同じ）
   function noteHtml() { return '<p class="tn-note">ほかのタブやアプリに移ると通信が切れます</p>' + (isBig() ? '' : '<p class="tn-note"><button type="button" class="tn-note-big">全画面がおすすめです（ここか右上のボタン）</button></p>'); }
   function wireNote() { const b = ov.querySelector('.tn-note-big'); if (b) b.addEventListener('click', () => { bigBtn.click(); b.parentNode.remove(); }); }
-  // いま相手を待っている部屋の数（受け口でまとめて数える。読むだけ。メニューを開いた時と 30 秒ごと）
-  let lobbyT = 0;
+  // いま相手を待っている部屋の数と自分のスタミナ（受け口で数える・計算する。読むだけ。メニューを開いた時と 30 秒ごと。回復までの時計は 1 秒ごとに手元で進める）
+  let lobbyT = 0, stT = 0;
+  const hms = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
   function lobbyCount() {
-    clearInterval(lobbyT);
-    const upd = async () => {
-      const el = ov.querySelector('.tn-lobby'); if (!el || ov.hidden) { clearInterval(lobbyT); return; }
-      try { const j = await post('/tennis/lobby', {}); if (j && Number.isInteger(j.waiting)) el.textContent = `いま待っている部屋 ${j.waiting}`; else el.textContent = ''; } catch (e) { el.textContent = ''; }
+    clearInterval(lobbyT); clearInterval(stT);
+    let st = null;
+    const show = () => {
+      const se = ov.querySelector('.tn-st'); if (!se || ov.hidden) { clearInterval(stT); return; }
+      if (!st) { se.textContent = ''; return; }
+      const left = st.next ? st.next - (performance.now() - st.at) : 0;
+      if (st.next && left <= 0) { st = null; upd(); return; } // 回復した：受け口の計算で読み直す
+      se.textContent = st.s >= st.max ? `対戦 のこり ${st.s}/${st.max}（満タン）` : `対戦 のこり ${st.s}/${st.max}・次の回復まで ${hms(left)}`;
+      se.classList.toggle('none', st.s < 1);
     };
-    upd(); lobbyT = setInterval(upd, 30000);
+    const upd = async () => {
+      const el = ov.querySelector('.tn-lobby'); if (!el || ov.hidden) { clearInterval(lobbyT); clearInterval(stT); return; }
+      try {
+        const j = await post('/tennis/lobby', {});
+        el.textContent = j && Number.isInteger(j.waiting) ? `いま待っている部屋 ${j.waiting}` : '';
+        st = j && Number.isInteger(j.st) ? { s: j.st, max: j.max || 5, next: Number(j.next) || 0, at: performance.now() } : null;
+      } catch (e) { el.textContent = ''; st = null; }
+      show();
+    };
+    upd(); lobbyT = setInterval(upd, 30000); stT = setInterval(show, 1000);
   }
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
@@ -790,7 +915,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <p class="tn-or">コードを入れて入る</p>
       <div class="tn-cin"><input class="tn-code-in" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${'・'.repeat(CODE_LEN)}" aria-label="フレンドコード" value="${esc(code)}"><button type="button" class="tn-go tn-jn">入る</button></div>
       <p class="tn-err">${esc(err)}</p>
-      ${noteHtml()}<p class="tn-rec tn-lobby">いま待っている部屋 …</p>
+      ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p>
       <button type="button" class="tn-go sub tn-back">もどる</button></div>`;
     wireNote(); lobbyCount();
     const inp = ov.querySelector('.tn-code-in'), jn = ov.querySelector('.tn-jn');
@@ -866,12 +991,14 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], online: true }); // 部屋を作った人からサーブ
     G.sync = peerSync(G.M, T.send); // 打つ側が決める（自分の操作は自分の画面ですぐ）
     G.npc = { read: () => ({}) };
+    G.rec = makeRecorder(); G.recLook = pl;
     G.tEnd = performance.now() + matchMs(); G.tSd = false; G.tOver = false; G.tClk = 0; G.endNote = ''; clkEl.textContent = ''; clkEl.classList.remove('hot'); clkEl.hidden = false; // 8 分の時計（ホストが正。ゲストはホストの残りに合わせる）
     if (host) T.send({ k: 'clk', l: Math.round(G.tEnd - performance.now()) }, true);
-    if (host) L.started(); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
+    if (host) L.started().then((j) => { if (j && j.error === 'daily' && G.online === T) netEnd('スタミナが足りません（6 時間で 1 回復）'); }); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
     clearInterval(G.iceT); G.iceT = L.turn && L.refreshMs ? setInterval(() => { if (G.online === T) L.refreshIce(T.pc); }, L.refreshMs) : 0; // 中継の資格（10 分）を 8 分ごとに出し直す
     dbgEl.hidden = false; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
-    T.onMsg = (m) => G.inbox.push(m);
+    G.lastL = L; G.rkWin = null; G.rkPend = null; G.rkText = '';
+    T.onMsg = (m) => { if (m && (m.k === 'rc' || m.k === 'rk')) { onRank(L, T, m); return; } G.inbox.push(m); }; // ランキングの印は、試合が終わったあとにも届く
     T.onClose = (why) => { if (G.online === T && !(G.M && G.M.phase === 'over')) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; quitBtn.hidden = false;
@@ -883,7 +1010,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   addEventListener('pagehide', () => { if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); });
   function netEnd(text) {
     const T = G.online; if (!T) return;
-    clearInterval(G.iceT); G.iceT = 0;
+    clearInterval(G.iceT); G.iceT = 0; saveRec('');
     G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; clkEl.hidden = true; resize();
     ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
@@ -973,6 +1100,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     let t, dt;
     if (api.manualDt) { simT += api.manualDt; t = simT; dt = api.manualDt; } else { t = clock.getElapsedTime(); dt = Math.min(0.05, t - last); last = t; }
     curT = t;
+    if (G.replay) rpTick(dt);
     const M = G.M;
     if (M && running) {
       const S = G.online ? G.sync : null;
@@ -986,6 +1114,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
         for (const e of M.events) handle(e);
       }
       if (G.online) netStep(dt);
+      if (G.rec && G.online) G.rec.sample(M); // 見返し用に端末へ記録（20 回／秒）
       setSkillUi(); hitLabel();
     } else if (M && M.phase === 'over') {
       // 終わったあとも、村人は少し動く（止まった画面にしない）
