@@ -204,7 +204,7 @@ export function runnerGame(A) {
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(ev, () => { if (bigBtn) bigRe(); });
   function insert() {
     if (S.st !== 'idle') return;
-    if (!A.spend()) { A.say('コインが足りません'); return; }
+    // 12/11 本人「コインなしで遊べるように」：ゲーセンのコインは使わない（もらえる島コインは受け口の 1 回・1 日の上限のまま）
     resHide(); S.res = null; reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
     A.say(HINT); setTimeout(() => { if (A.msgHas(HINT)) A.say(''); }, 2000); A.ctlUi();
   }
@@ -212,8 +212,9 @@ export function runnerGame(A) {
     if (S.st !== 'run') return;
     S.st = 'idle'; S.speed = 0; A.ctlUi(); sfx('arc-stop', { vol: 0.8 });
     const dist = Math.floor(S.dist), run = { dist, sec: Math.max(0.1, Math.round(S.sec * 10) / 10), coins: Math.floor(dist / M_PER_COIN) }; // 島コインは距離から（受け口の決まりはそのまま）
-    A.rank('runner', dist);
-    const sc = score(), best0 = bestGet(), newBest = sc > best0; if (newBest) { try { localStorage.setItem(BEST_KEY, String(sc)); } catch (e) { /* 入らなくても遊べる */ } best = sc; }
+    const sc = score();
+    A.rank('runnerPt', sc); A.best('runner', sc); // ランキングは画面と同じ点（距離＋時計×20＋星×50）。この端末は runnerPt（前の m の記録とまぜない）
+    const best0 = bestGet(), newBest = sc > best0; if (newBest) { try { localStorage.setItem(BEST_KEY, String(sc)); } catch (e) { /* 入らなくても遊べる */ } best = sc; }
     S.res = { score: sc, dist, clocks: S.clocks, stars: S.stars, best: Math.max(sc, best0), newBest, got: null };
     A.say(''); if (show) resShow();
     try { const got = await A.payRun(run); if (S.res) { S.res.got = got; if (show && resEl) resShow(); } if (got > 0) sfx('arc-small', { vol: 0.6 }); }
@@ -302,7 +303,7 @@ export function runnerGame(A) {
         if (TOUCH) { el.innerHTML = ''; return; } // スマホはスワイプだけ
         el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
         el.querySelectorAll('.pad').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(Number(b.dataset.d)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }));
-      } else { el.innerHTML = `<button type="button" class="big" data-a="ins"><img src="${A.coinUrl}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; }
+      } else { el.innerHTML = '<button type="button" class="big" data-a="ins">遊ぶ</button>'; el.querySelector('.big').onclick = insert; }
     },
     key(e, down) {
       if (!down) return ['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key);

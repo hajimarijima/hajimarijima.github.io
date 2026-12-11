@@ -61,7 +61,7 @@
 <script type="module">
 import { loadAll, load, nav, esc, villagerUrl, showError, emptyNote } from './js/common.js';
 import { icon } from './js/icons.js';
-import { whoami } from './js/mine.js';
+import { whoami, api, apiBase } from './js/mine.js';
 nav('rank.html');
 const TOP = 10; // 何位まで並べるか
 
@@ -161,8 +161,38 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
   const refN = {};
   for (const v of D.villagers) if (v.referredBy && !v.left) refN[v.referredBy] = (refN[v.referredBy] || 0) + 1;
   const count = (get, unit, sub) => () => ({ body: listHtml(ranked(people.map((v) => [v.key, get(v), sub ? sub(v) : 0])), { val: (r) => `${num(r.val)}<small>${unit}</small>` }, 'まだ記録がありません。') });
-  // シマコイン：life.json の coin（毎日の更新が L.coin に入れた数）。受け口に /play/coin-ranking の口はないので読みに行かない（12/11 本人「読み込まれない」の直し）
-  const coinRank = count((v) => Math.max(0, Math.floor(Number(life(v.key).coin) || 0)), '枚');
+  // シマコイン：life.json の coin（毎晩の更新が L.coin に入れた数）。受け口に /play/coin-ranking の口はないので読みに行かない（12/11 本人「読み込まれない」の直し）
+  //   12/11 本人「急に取れなくなった」：島コインを本番に出した日は、もらった分がまだ受け口の中だけ（life.json に入るのは毎晩 0 時すぎの更新）で、だれも並ばなかった。
+  //   → だれもいない時はそう書く。つながっている人には、自分のいまの数（受け口の GET /play/coin。読むだけで書かない）を下に出す
+  const coinOf = (k) => Math.max(0, Math.floor(Number(life(k).coin) || 0));
+  const coinRank = async () => {
+    const rows = ranked(people.map((v) => [v.key, coinOf(v.key), 0]));
+    let body = listHtml(rows, { val: (r) => `${num(r.val)}<small>枚</small>` }, '毎晩 0 時すぎの更新でここに並びます。');
+    if (me && ME.mode === 'live') {
+      const j = await api(D.config, '/play/coin').catch(() => null);
+      if (j && Number.isFinite(Number(j.coin))) body += `<ol class="rk-list"><li class="me mine-sep"><span class="rk-no">-</span><span class="rk-who"><span class="l1">${who(me)}${you(me)}</span><span class="l2">いまの数（ランキングは毎晩 0 時すぎに更新）</span></span><span class="rk-val">${num(j.coin)}<small>枚</small></span></li></ol>`;
+    }
+    return { body };
+  };
+
+  // ゲーセンのみんなのランキング（受け口の GET /play/arcade/top?game=台。だれでも読める・60 秒キャッシュ）。st は管理者（admin と出す）
+  //   島ダッシュは画面と同じ点（距離＋時計×20＋星×50）。受け口に runner の口がまだない時は「準備中」
+  const arcRank = (game, unit, emptyText) => async () => {
+    const base = apiBase(D.config);
+    const r = base ? await fetch(base + '/play/arcade/top?game=' + game).catch(() => null) : null;
+    if (r && r.status === 400) return { body: '<ol class="rk-list"><li class="empty">このランキングは準備中です。</li></ol>' };
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!j || !Array.isArray(j.top)) throw new Error('読めない');
+    let prev = null, no = 0;
+    const rows = j.top.filter((x) => x && x.s > 0).map((x, i) => { if (x.s !== prev) { no = i + 1; prev = x.s; } return { key: x.st ? null : x.v, st: !!x.st, val: x.s, no }; });
+    const meStaff = !!(ME && ME.me && ME.me.staff);
+    const line = (x, cls = '') => `<li class="${(x.st ? meStaff : x.key && x.key === me) ? 'me ' : ''}${cls}">${noCell(x.no)}<span class="rk-who"><span class="l1">${x.st ? 'admin' : who(x.key)}${x.st ? (meStaff ? you(me) : '') : you(x.key)}</span></span><span class="rk-val">${num(x.val)}<small>${unit}</small></span></li>`;
+    if (!rows.length) return { body: `<ol class="rk-list"><li class="empty">${emptyText}</li></ol>` };
+    let h = rows.slice(0, TOP).map((x) => line(x)).join('');
+    const mi = rows.findIndex((x) => (x.st ? meStaff : x.key && x.key === me));
+    if (me && mi >= TOP) h += line(rows[mi], 'mine-sep');
+    return { body: `<ol class="rk-list">${h}</ol>` };
+  };
 
   // 種類：[id, タブの名前, アイコン, 見出し, 説明（1 行）, 作る関数, 出すか]
   const KINDS = [
@@ -174,6 +204,8 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     ['stone', '石掘り', 'pickaxe', '石掘り', '岩を掘って集めた数', count((v) => (life(v.key).gathered || {}).stone || 0, '個'), true],
     ['food', '食べもの', 'apple', '食べもの係', '畑・木の実などで集めた食べもの', count((v) => (life(v.key).gathered || {}).food || 0, '個'), true],
     ['build', '大工', 'hammer', '大工', '建てるのを手伝った建物の数', count((v) => (life(v.key).built || []).length, '軒'), false], // 12/10 本人「大工は不要」で出さない
+    ['mole', 'もぐらたたき', 'hammer', 'もぐらたたき', 'ゲーセンの 1 回の点の最高', arcRank('mole', '点', 'まだだれも遊んでいません。'), !!apiBase(D.config)],
+    ['runner', '島ダッシュ', 'footprints', '島ダッシュ', '1 回の点の最高（距離＋時計×20＋星×50）', arcRank('runner', '点', 'まだだれも走っていません。'), !!apiBase(D.config)],
     ['play', '遊ぶ', 'gamepad-2', '遊ぶ', `この ${kept} 日に遊ぶで手に入れた回数`, count((v) => playN[v.key] || 0, '回'), true],
     ['ref', '招待', 'user-plus', '招待', '招待のリンクから島に住んだ人の数', count((v) => refN[v.key] || 0, '人'), Object.keys(refN).length > 0],
   ].filter((k) => k[6]);
@@ -188,6 +220,7 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     if (location.hash.slice(1) !== K[0]) history.replaceState(null, '', '#' + K[0]);
     const heading = `<h2 class="rk-head">${icon(K[2], { size: 20 })}${K[3]}</h2><p class="muted rk-note">${K[4]}</p>`;
     extra.replaceChildren();
+    if (['mole', 'runner'].includes(K[0])) panel.innerHTML = heading + '<p role="status">読み込み中…</p>'; // 受け口から読む表
     try {
       const out = await K[5]();
       if (opened !== view) return;

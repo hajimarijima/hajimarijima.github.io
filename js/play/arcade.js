@@ -45,13 +45,16 @@ const prizeN = { get: () => { const n = lsGet('arcade.prizeN', null); return Num
 //   自分の最高記録を上げた時だけ送る（この端末で送った最高は arcade.sent。受け口も同じか低い記録は書かない）。
 //   受け口にまだ口がない・つながっていない時は送らない。「みんな」タブは「準備中」
 export const ARC_RANK = { crane: { name: 'クレーン', unit: 'こ', max: 10000 }, mole: { name: 'もぐらたたき', short: 'もぐら', unit: '点', max: 300 }, medal: { name: 'メダルゲーム', short: 'メダル', unit: '枚', max: 100000 }, roulette: { name: 'ルーレット', unit: '枚', max: 100000 } };
-const ARC_NOTE = { crane: '取った数', mole: '1 回の点の最高', medal: '持ったメダルの最高', roulette: '1 回の当たりの最高' };
-const ARC_ORDER = ['mole', 'crane', 'medal', 'roulette'];
-let rankDep = null, arcOff = false; const arcTimer = {}, arcTopMemo = {};
+// 受け口の ARCADE_GAMES にまだない台（島ダッシュ：画面と同じ点＝距離＋時計×20＋星×50）。受け口に口を足すまで「みんな」は準備中・送っても 400 なのでその台だけ止める。足したら ARC_RANK へ移す
+const ARC_SOON = { runner: { name: '島ダッシュ', short: 'ダッシュ', unit: '点', max: 20000 } };
+const ARC_ALL = { ...ARC_RANK, ...ARC_SOON };
+const ARC_NOTE = { crane: '取った数', mole: '1 回の点の最高', medal: '持ったメダルの最高', roulette: '1 回の当たりの最高', runner: '1 回の点の最高' };
+const ARC_ORDER = ['mole', 'runner', 'crane', 'medal', 'roulette'];
+let rankDep = null; const arcOff = {}; const arcTimer = {}, arcTopMemo = {};
 const rankDeps = () => (rankDep ||= Promise.all([import('../mine.js'), import('../common.js')]).then(async ([Mi, Co]) => ({ Mi, Co, config: await Co.load('config').catch(() => ({})) })).catch(() => null));
 export function arcReport(game, score) {
-  const g = ARC_RANK[game];
-  if (arcOff || !g || !Number.isInteger(score) || score <= 0 || score > g.max || score <= (lsGet('arcade.sent', {})[game] || 0)) return;
+  const g = ARC_ALL[game];
+  if (arcOff[game] || !g || !Number.isInteger(score) || score <= 0 || score > g.max || score <= (lsGet('arcade.sent', {})[game] || 0)) return;
   clearTimeout(arcTimer[game]); arcTimer[game] = setTimeout(() => arcSend(game, score), 2500); // メダルは何度も増えるので、落ち着いてから 1 回
 }
 async function arcSend(game, score) {
@@ -60,7 +63,7 @@ async function arcSend(game, score) {
   try {
     const j = await d.Mi.api(d.config, '/play/arcade/score', { game, score });
     const s = lsGet('arcade.sent', {}); s[game] = Math.max(s[game] || 0, Number(j.best) || 0); lsSet('arcade.sent', s); delete arcTopMemo[game];
-  } catch (e) { arcOff = true; } // 口がまだない（古い受け口）・きょうの上限：この画面では送らない
+  } catch (e) { arcOff[game] = true; } // 口がまだない（古い受け口・島ダッシュ）・きょうの上限：この画面ではその台は送らない（ほかの台は送る）
 }
 // 上位の表（null＝準備中）。同じ台は 60 秒この画面で覚える
 async function arcTop(game) {
@@ -76,7 +79,7 @@ async function arcTop(game) {
 // 見本（?demo-me=1）：村人の名前で 14 人。自分は 12 位
 async function arcDemo(game, d) {
   const vs = (await d.Co.load('villagers').catch(() => [])).filter((x) => x && !x.gone), me = (await d.Mi.whoami().catch(() => null))?.villager;
-  const others = vs.filter((x) => !me || x.key !== me.key), mx = { mole: 120, crane: 40, medal: 2400, roulette: 720 }[game];
+  const others = vs.filter((x) => !me || x.key !== me.key), mx = { mole: 120, crane: 40, medal: 2400, roulette: 720, runner: 900 }[game];
   const top = others.slice(0, 13).map((x, i) => ({ v: x.key, s: Math.max(1, Math.round(mx * (1 - i * 0.065))) }));
   top.splice(1, 0, { v: null, s: Math.round(mx * 0.97), st: 1 }); if (me) top.splice(11, 0, { v: me.key, s: Math.max(1, Math.round(mx * 0.3)) });
   return { game, top, keep: 100 };
@@ -1580,7 +1583,7 @@ const CSS = `
 .arc-rk-hd{display:flex;align-items:center;gap:10px;margin:0 0 8px}.arc-rk-hd h3{margin:0}.arc-rk-hd .arc-rk-tabs{flex:1;margin:0}
 .arc-rk-tabs,.arc-rk-games{display:flex;gap:6px;margin:0 0 8px}
 .arc-rk-tabs button,.arc-rk-games button{flex:1;min-width:0;padding:7px 2px;background:#fff;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 0 #e2c49a}
-.arc-rk-tabs button{font-size:14px}.arc-rk-games button{font-size:12px;padding:6px 1px}
+.arc-rk-tabs button{font-size:14px}.arc-rk-games button{font-size:12px;padding:6px 1px}.arc-rk-games{gap:4px;flex-wrap:wrap}.arc-rk-games button{flex:1 1 auto;min-width:auto;padding:6px 4px;overflow:visible;text-overflow:clip}.arc-pop{z-index:20}
 .arc-rk-tabs button.on,.arc-rk-games button.on{background:#ff5fb4;color:#fff;box-shadow:0 2px 0 #c23d86}
 .arc-pop .arc-rk-row{padding:2px}.arc-pop:has(.arc-rk-hd) .close{margin-top:6px;padding:6px 26px}.arc-pop .arc-rk-row b{min-width:3.4em;white-space:nowrap}
 .arc-pop .arc-rk-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1651,7 +1654,7 @@ function thumb(P) {
 
 const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダルゲーム', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
 const GICON = { crane: icon('claw-machine', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: icon('coins', { size: 30 }), roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
-const RANK_NAME = { mole: 'もぐらたたき', runner: '島ダッシュ' }, RANK_UNIT = { mole: '点', runner: 'm' };
+const RANK_NAME = { mole: 'もぐらたたき', runnerPt: '島ダッシュ' }, RANK_UNIT = { mole: '点', runnerPt: '点' }; // 島ダッシュは点（前の m の記録 runner は出さない）
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
 const TEST_ADD = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:'); // 本番では出さない（管理者は opts.staff で出す）
@@ -1752,10 +1755,10 @@ export function openArcade(first = 'crane', opts = {}) {
   // ランキング：「みんな」（受け口の上位 10 人・台ごと）と「この端末」
   let rkTab = 'all', rkGame = 'mole', rkNo = 0;
   function showRank(tab = rkTab, g = rkGame) {
-    rkTab = tab; rkGame = ARC_RANK[g] ? g : 'mole';
+    rkTab = tab; rkGame = ARC_ALL[g] ? g : 'mole';
     const tabs = `<div class="arc-rk-tabs">${[['all', 'みんな'], ['dev', 'この端末']].map(([k, n]) => `<button type="button" data-rt="${k}"${k === rkTab ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
     if (rkTab === 'dev') { showPop('<div class="arc-rk-hd"><h3>ランキング</h3>' + tabs + '</div>' + devRank()); bindRk(); return; }
-    const games = `<div class="arc-rk-games">${ARC_ORDER.map((k) => `<button type="button" data-rg="${k}"${k === rkGame ? ' class="on"' : ''}>${ARC_RANK[k].short || ARC_RANK[k].name}</button>`).join('')}</div>`;
+    const games = `<div class="arc-rk-games">${ARC_ORDER.map((k) => `<button type="button" data-rg="${k}"${k === rkGame ? ' class="on"' : ''}>${ARC_ALL[k].short || ARC_ALL[k].name}</button>`).join('')}</div>`;
     showPop('<div class="arc-rk-hd"><h3>ランキング</h3>' + tabs + '</div>' + games + '<div class="arc-rk-body"><div class="row muted">読み込み中…</div></div>'); bindRk();
     const no = ++rkNo, game = rkGame;
     Promise.all([arcTop(game), rankDeps()]).then(async ([j, d]) => {
@@ -1766,7 +1769,7 @@ export function openArcade(first = 'crane', opts = {}) {
       const W = d ? await d.Mi.whoami().catch(() => null) : null, me = W && W.villager, meStaff = !!(W && W.me && W.me.staff);
       const nameOf = (r) => (r.st ? 'admin' : (by[r.v] || {}).display || (me && r.v === me.key ? me.display : '') || '島の人');
       const isMe = (r) => !!me && (r.st ? meStaff : r.v === me.key);
-      const U = ARC_RANK[game].unit, row = (r, i, cls = '') => `<div class="row arc-rk-row${cls}"><b>${i + 1} 位</b><span class="nm">${esc(nameOf(r))}</span><span class="sc">${r.s} ${U}</span></div>`;
+      const U = ARC_ALL[game].unit, row = (r, i, cls = '') => `<div class="row arc-rk-row${cls}"><b>${i + 1} 位</b><span class="nm">${esc(nameOf(r))}</span><span class="sc">${r.s} ${U}</span></div>`;
       const top = j.top.slice(0, 10), mi = j.top.findIndex(isMe);
       let html = top.length ? top.map((r, i) => row(r, i, isMe(r) ? ' arc-rk-you' : '')).join('') : '<div class="row muted">まだだれもいません</div>';
       if (me && mi >= 10) html += row(j.top[mi], mi, ' arc-rk-me');
@@ -1780,7 +1783,7 @@ export function openArcade(first = 'crane', opts = {}) {
   }
   function devRank() {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-    return ['mole', 'runner'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} ${RANK_UNIT[g]}</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
+    return ['mole', 'runnerPt'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} ${RANK_UNIT[g]}</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
       `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeN.get()} こ</span></div>` +
       `<p class="muted" style="margin:10px 0 4px">メダルゲーム</p><div class="row"><span>のこり ${medals.get()} 回</span></div>`;
   }
