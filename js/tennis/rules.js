@@ -11,6 +11,9 @@ export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh:
 export const EASY = { win0: 0.08, win1: 0.94, reach: 1.95, reachHigh: 3.25, div: 0.44, just: 0.42 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
 export const SKILL_CHARGE = 7; // スキルがたまる秒
 export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
+// とびつき：届く遠さの少し外（extra まで）でも、振れば飛びついて打てる（返る球はゆるい）。slide 秒すべって、recover 秒は動けない
+//   low：この高さまで低い球も打てる（はねた直後のすくい上げ）。pickY より低い球は「すくい」（返る球は少しゆるい）
+export const DIVE = { extra: 1.0, slide: 0.26, recover: 0.42, low: 0.04, pickY: 0.12 }; // pickY：今まで低すぎて打てなかった高さだけ「すくい」
 
 // ラケットのスキル（ボタン 1 つ。ためてから使う）。色は軌跡の光と衝撃の輪
 export const SKILLS = {
@@ -144,7 +147,7 @@ export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' 
 export function gradeOf(off) { const a = Math.abs(off); return a <= 0.18 ? 'perfect' : a <= 0.42 ? 'good' : a <= 0.74 ? 'ok' : 'miss'; }
 export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
 // 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
-export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン', smash: 'スマッシュ' };
+export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン', smash: 'スマッシュ', dive: 'とびつき', pick: 'すくい' };
 
 // 打つ球を決める。side：打つ人、from：当たった所、off：合い方（-1..1）、aim：左右のねらい（-1..1、なければおまかせ）、kind：普通 or スキル名、opp：相手の位置
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -168,10 +171,13 @@ export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth =
   else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (4.2 + rand() * 1.4 + (grade === 'perfect' ? 0.6 : 0)); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い
   else if (kind === 'top') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.45, side: sd * 0.6 * -toward }; T = dist() / (14.5 + 3 * Math.min(1.1, power)); clear = 0.5; } // 曲がってすとんと落ちる
   else if (kind === 'drop') { spin = { top: -1.4, side: 0 }; tz = toward * (1.3 + rand() * 0.8); T = 1.05; clear = 0.22; }
+  else if (kind === 'dive') { tx = (rand() - 0.5) * 1.6; tz = toward * (COURT.halfL - 5.2 + rand() * 1.0); spin = { top: 0.2, side: 0 }; T = 1.45 + rand() * 0.15; clear = 1.3; power = 0.6; } // とびつき：まん中へ高くふわっと（相手が返しやすい・打ちこまれやすい）
+  else if (kind === 'pick') { tx = tx * 0.6; tz = toward * (COURT.halfL - 3.6 + rand() * 1.2); spin = { top: 0.35, side: 0 }; T = dist() / 11.5; clear = 0.55; power = Math.min(power, 0.85); } // すくい：低い所から持ち上げる（少しゆるい）
   else if (kind === 'spin') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.7, side: sd * 0.9 * -toward }; T = dist() / 15.5; clear = 0.45; }
   else T = dist() / (11 + 7 * Math.min(1.1, power));
   // 遅れ・早すぎで高く浮く／ネットに近くなる
   if (kind === 'normal' && !just && Math.abs(off) > 0.75) clear = 0.02 + rand() * 0.3;
+  if (kind === 'dive') depth = null; // とびつきはねらえない
   // ② 前後のねらい（スティックを前＝深く、後ろ＝浅く）。速さは変えない（時間を道のりに合わせる）
   if (depth != null && kind !== 'drop') {
     const d0 = dist(), az = Math.abs(tz);

@@ -3,7 +3,7 @@
 //     { mx, mz（走りたい向き。長さ 0..1）, swing（振る。押した時だけ true）, skill（スキルをためた分で使う）, aim（左右のねらい -1..1 か null）, skillKind（コンピューターだけ） }
 //   オンライン（WebRTC・js/tennis/net.js）：部屋を作った人（ホスト）がふつうの試合（online なし）を回して球・点を決める。
 //   相手（ゲスト）は view: true の試合を回す：自分の動き・トス・打った球は先に見せて（先読み）、点・相手の打球・ずれはホストから届いた物で直す。
-import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, newBall, cloneBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, sideSign, sideOf, rng, PHYS } from './rules.js';
+import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, DIVE, newBall, cloneBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, sideSign, sideOf, rng, PHYS } from './rules.js';
 
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -27,7 +27,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   };
   const emit = (e) => { M.events.push({ ...e, t: M.t }); };
   const mine = () => !view && (!online || M.lastHitter === 1); // この端末で判定してよいか（ゲストの画面はしない）
-  const predict = () => { const tr = trajectory(M.ball, 4); M.pred = tr.land ? { x: tr.land.x, z: tr.land.z, t: M.t + tr.land.t } : null; if (M.pred) { const side = 1 - M.lastHitter; M.pred.in = M.serving ? inServeBox(serveBox(M.score.server, isDeuceCourt(M.score)), M.pred.x, M.pred.z) : inCourt(M.pred.x, M.pred.z, side); } };
+  const predict = () => { const tr = trajectory(M.ball, 4); M.pred = tr.land ? { x: tr.land.x, z: tr.land.z, t: M.t + tr.land.t } : null; }; // 落ちる所の予想だけ（イン／アウトは、はねた時に決めて出す）
 
   // サーブの位置へ
   function servePos() {
@@ -71,7 +71,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   // 打てるか：相手が打った球が自分の陣地にあって、まだ 2 回はねていない。サーブはワンバウンドしてから
   const canHit = (p) => M.live && M.judging && M.lastHitter === 1 - p.side && sideOf(M.ball.p.z) === p.side && M.bounces < 2 && !(M.serving && M.bounces === 0) && !M.netTouched;
 
-  function doHit(p, phase, inp) {
+  function doHit(p, phase, inp, dive = false) {
     const sw = p.swing, b = M.ball, tm = timingOf(phase, p.easy);
     let kind = 'normal', skill = false;
     // 打ち方：スキル ＞ 高い球の強打 ＞ スワイプ（lob・slice・top）＞ ふつう
@@ -81,6 +81,12 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     else if (b.p.y > 2.3 && shot !== 'lob') kind = 'smash'; // 高い球は上から打ちおろす（ロブのスワイプなら高く返す）
     else if (shot === 'lob' || shot === 'slice') kind = shot;
     else if (shot === 'topL' || shot === 'topR') { kind = 'top'; const left = -sideSign(p.side); if (aim == null) aim = (shot === 'topL' ? left : -left) * 0.8; } // スティックを倒していればその向き
+    if (dive) { kind = 'dive'; skill = false; } // 届くか届かないかの球：飛びついて、まん中へゆるく返す
+    else if (!skill && b.p.y < DIVE.pickY && kind !== 'lob') kind = 'pick'; // はねた直後・落ちる直前の低い球：すくい上げる（少しゆるい）
+    if (dive) { // 球の方へすべりこむ（打ったあと少し動けない）
+      const dx = b.p.x - p.x, dz = b.p.z - p.z, d = Math.hypot(dx, dz) || 1, go = Math.max(0, d - (p.easy ? EASY : SWING).reach * 0.6);
+      p.slide = { vx: dx / d * go / DIVE.slide, vz: dz / d * go / DIVE.slide, t: DIVE.slide }; p.recover = DIVE.slide + DIVE.recover;
+    }
     const opp = M.players[1 - p.side];
     const from = { ...b.p };
     const depth = inp && inp.depth != null ? inp.depth : null;
@@ -115,6 +121,16 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   }
 
   function movePlayer(p, mx, mz, dt) {
+    if (p.recover > 0) {
+      p.recover -= dt;
+      if (p.slide && p.slide.t > 0) { const h = Math.min(dt, p.slide.t); p.slide.t -= h; p.x += p.slide.vx * h; p.z += p.slide.vz * h; p.run = 1; }
+      else p.run = 0;
+      const s = sideSign(p.side);
+      p.x = clamp(p.x, -COURT.halfW - 3.6, COURT.halfW + 3.6);
+      p.z = s > 0 ? clamp(p.z, 0.7, COURT.halfL + 4.5) : clamp(p.z, -COURT.halfL - 4.5, -0.7);
+      return;
+    }
+    p.slide = null;
     let m = Math.hypot(mx, mz);
     const serving = p.swing && p.swing.type === 'serve';
     const isServer = M.phase === 'serve' && p.side === M.score.server;
@@ -190,9 +206,11 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
         }
       } else if (!sw.hit && ph >= (p.easy ? EASY : SWING).win0 && ph <= (p.easy ? EASY : SWING).win1 && canHit(p)) {
         const b = M.ball.p, d = Math.hypot(b.x - p.x, b.z - p.z);
-        const W = p.easy ? EASY : SWING, inReach = d <= W.reach && b.y > 0.12 && b.y < W.reachHigh;
+        const W = p.easy ? EASY : SWING, inReach = d <= W.reach && b.y > DIVE.low && b.y < W.reachHigh;
+        const canDive = !inReach && d <= W.reach + DIVE.extra && b.y > DIVE.low && b.y < 2.2; // 少し遠い：とびつき
         if (inReach && (d > sw.prevD + 1e-4 || ph >= W.win1 - 0.02 || d < SWING.body + 0.3)) doHit(p, ph, inputs[i]);
-        sw.prevD = inReach ? d : Infinity;
+        else if (canDive && (d > sw.prevDD + 1e-4 || ph >= W.win1 - 0.02)) doHit(p, ph, inputs[i], true);
+        sw.prevD = inReach ? d : Infinity; sw.prevDD = canDive ? d : Infinity;
       }
       if (ph >= 1) p.swing = null;
     });
@@ -333,6 +351,15 @@ export function interceptFor(M, side) {
     if (late <= 0) { pick = q; stand = c.st; break; }
     if (late < bestLate) { bestLate = late; best = { q, st: c.st }; }
   }
+  // 打ちやすい高さに間に合わない：着地点の少し前（落ちる直前・はねた直後の低い所）で、間に合ういちばん早い所
+  if (!pick) for (let i = 1; i < tr.pts.length; i++) {
+    const q = tr.pts[i];
+    if (sideOf(q.z) !== side || Math.abs(q.z) > COURT.halfL + 4.2) continue;
+    const low = (q.bounces === 1 && q.y > 0.1 && q.y <= 0.68) || (q.bounces === 0 && !M.serving && q.y > 0.15 && q.y < 0.9);
+    if (!low) continue;
+    const c = standOf(q);
+    if (c.d / sp + 0.12 - q.t <= 0) { pick = q; stand = c.st; break; }
+  }
   if (!pick && best) { pick = best.q; stand = best.st; }
   if (!pick) { pick = apex || tr.pts.find((q) => q.bounces === 1) || tr.pts[tr.pts.length - 1]; if (!pick) return null; stand = standOf(pick).st; }
   const land = tr.land, out = land ? !inCourt(land.x, land.z, side) && !M.serving : false;
@@ -377,7 +404,7 @@ export function makeNpc(levelKey = 'normal', seed = 7) {
       if (!st.plan || M.t - st.planAt > 0.2 || M.bounces !== st.planB) { st.plan = interceptFor(M, side); st.planAt = M.t; st.planB = M.bounces; }
       const pl = st.plan;
       if (pl) {
-        if (st.letGo == null) st.letGo = pl.out && pl.land && (Math.abs(pl.land.x) > COURT.halfW + 0.5 || Math.abs(pl.land.z) > COURT.halfL + 0.5) && rand() < (levelKey === 'hard' ? 0.9 : levelKey === 'normal' ? 0.5 : 0.1);
+        if (st.letGo == null) st.letGo = false; // アウトかどうかは、はねるまで分からない（先に見送って、ばらさない）
         if (!st.letGo) {
           go(pl.stand.x, pl.stand.z);
           const tHit = pl.t - (M.t - st.planAt);

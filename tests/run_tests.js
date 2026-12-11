@@ -5636,6 +5636,17 @@ at('テニスの対戦（ためし）：ホストが試合を回し、ゲスト�
   assert.ok(maxStep < 1.5, 'ゲストの画面の球は 1 コマで大きく飛ばない（ワープしない）：' + maxStep.toFixed(2));
   assert.ok(Math.abs(G.t - H.t) < 0.4, 'ゲストの時計はホストより少し先（片道ぶん）');
   assert.ok(bytes / (f / 60) < 12000, '1 秒に送る量は少ない（両方で 12KB まで）：' + Math.round(bytes / (f / 60)));
+  // とびつき（届く遠さの少し外）・すくい（はねた直後の低い球）：返る球はゆるい。イン／アウトは、はねるまで出さない
+  const TR = await import(href('js/tennis/rules.js'));
+  assert.ok(TR.DIVE.extra > 0.5 && TR.DIVE.low < 0.12 && TR.SHOTS.dive && TR.SHOTS.pick, 'とびつき・すくいがある');
+  const dv = TR.planHit({ side: 0, from: { x: 3.5, y: 0.8, z: 8 }, kind: 'dive', skill: false, rand: () => 0.5 }), nm = TR.planHit({ side: 0, from: { x: 3.5, y: 0.8, z: 8 }, kind: 'normal', skill: false, rand: () => 0.5 });
+  assert.ok(Math.hypot(dv.v.x, dv.v.z) < Math.hypot(nm.v.x, nm.v.z) * 0.8 && Math.abs(dv.target.x) < 1 && Math.abs(dv.target.z) < 6, 'とびつきの球はゆるく、まん中・浅めへ');
+  { const D = TM.makeMatch({ seed: 2, firstServer: 1, easy: [true, true] }), nd = TM.makeNpc('hard', 3); let dives = 0;
+    for (let k = 0; k < 60 * 60 * 3 && D.phase !== 'over'; k++) { const me = D.players[0], b = D.ball.p; const near = D.live && D.lastHitter === 1 && Math.hypot(b.x - me.x, b.z - me.z) < 3.2 && !me.swing;
+      D.step(1 / 60, [{ swing: near }, nd.read(D, 1)]); for (const e of D.events) if (e.type === 'hit' && e.kind === 'dive') dives++; }
+    assert.ok(dives > 0, '少し遠い球は振れば飛びついて打てる'); }
+  const ms = fs.readFileSync(path.join(ROOT, 'js/tennis/match.js'), 'utf8'), gs2 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8');
+  assert.ok(!/M\.pred\.in\b/.test(ms + gs2) && /markX\.visible = false/.test(gs2) && /st\.letGo = false/.test(ms) && !/G\.plan\.out/.test(gs2), '落ちる前の印・相手の見送り・自分の自動走りでアウトをばらさない');
   // 受け口：管理者だけ・コード・ランダム・取りこぼさない・ちがう印は通さない・点数は書かない
   const W = await import(href('tools/webhook/worker.mjs'));
   W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable();
@@ -5678,6 +5689,7 @@ at('テニスの対戦（ためし）：ホストが試合を回し、ゲスト�
     assert.ok(g.j.msgs.some((m) => m.k === 'sig' && m.sdp.length > 3000) && Date.now() - t1 < 900, '届いている合図はすぐ受け取れる');
     const t2 = Date.now(); g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 1, wait: 1200 }, now + 800);
     assert.ok(!g.j.msgs.length && Date.now() - t2 >= 900, '無ければ少し待ってから返る');
+    { const ns = fs.readFileSync(path.join(ROOT, 'js/tennis/net.js'), 'utf8'); assert.ok(/L\.stop\(\);\s*T\.heard = Date\.now\(\);/.test(ns) && !/sessionStorage\.getItem\('tn\.seat'\)/.test(ns), 'つながった時から便りを数える（待っていた分で切らない）・席はページごと（複製したタブも別の席）'); }
     assert.ok(/waitMax: 25e3/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '待つのは 25 秒まで');
     // TURN の鍵（secret）があれば、Cloudflare の TURN の資格を返す（53 番は外す）。鍵は返事に出さない
     globalThis.fetch = async (u, o) => (String(u).includes('/turn/keys/KID/credentials/generate-ice-servers') && o.headers.Authorization === 'Bearer SECRET' ? new Response(JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }), { status: 201 }) : new Response('{}', { status: 404 }));

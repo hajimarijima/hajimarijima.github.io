@@ -14,6 +14,7 @@ export const SNAP_HZ = 30; // ホスト → ゲストの snapshot・ゲスト �
 export const PEER_LOST_MS = 4000; // データチャネルで便りがこれより長く無いと「とぎれた」
 export const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }]; // 受け口から ICE が来ない時
 
+const SEAT = Array.from({ length: 12 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join(''); // このページの席
 export const okCode = (c) => typeof c === 'string' && c.length === CODE_LEN && [...c].every((ch) => CODE_CHARS.includes(ch));
 export function normCode(s) { return [...String(s || '').toUpperCase()].filter((ch) => CODE_CHARS.includes(ch)).join('').slice(0, CODE_LEN); }
 
@@ -207,8 +208,8 @@ export function makeVis() {
 // post(path, body) → Promise<json>（play/main.js・tennis_test.html が mine.js の api で作って渡す）
 export function makeLink(post) {
   const L = { code: null, side: 0, tok: null, mode: null, peerLook: null, ice: STUN, turn: false, seq: 0, ack: 0, alive: false, peer: null };
-  // 席 ID：タブごと（sessionStorage）。管理者が同じアカウントの 2 タブ・2 台で対戦できるように受け口へ送る
-  const seat = (() => { try { let s = sessionStorage.getItem('tn.seat'); if (!s) { s = Array.from({ length: 12 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join(''); sessionStorage.setItem('tn.seat', s); } return s; } catch (e) { return ''; } })();
+  // 席 ID：ページを開くごと（タブを複製すると sessionStorage も写されて同じ席になるので、保存しない）。管理者が同じアカウントの 2 タブ・2 台で対戦できるように受け口へ送る
+  const seat = SEAT;
   // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
   const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); return j; };
   const took = (j, mode) => { Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null, ice: Array.isArray(j.ice) && j.ice.length ? j.ice : STUN, turn: !!j.turn, alive: true }); return j; };
@@ -308,6 +309,7 @@ export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
     clearTimeout(to);
   } catch (e) { try { pc.close(); } catch (er) { /* もう閉じた */ } throw e; }
   L.stop();
+  T.heard = Date.now(); // つながった時から数える（ホストが相手を長く待っていても、始めてすぐ「とぎれた」にしない）
   try { const st = await pc.getStats(); st.forEach((s) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') { const lc = st.get(s.localCandidateId), rc = st.get(s.remoteCandidateId); if ((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay')) T.relay = true; } }); } catch (e) { /* 分からなくてもよい */ }
   return T;
 }

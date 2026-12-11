@@ -573,7 +573,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (G.assist && !G.online && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
       if (M.lastHitter === 1) {
         if (!G.plan || M.t - G.planAt > 0.25) { G.plan = interceptFor(M, 0); G.planAt = M.t; }
-        if (G.plan && !(G.plan.out && G.plan.land && Math.abs(G.plan.land.z) > COURT.halfL + 1.5)) { const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
+        if (G.plan) { // アウトかどうかは、はねるまで分からない（先に止まって、ばらさない） const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
       } else { G.plan = null; const dx = 0 - p.x * 0.6 - p.x * 0.4, dz = COURT.halfL - 0.2 - p.z; const d = Math.hypot(dx, dz); if (d > 0.5 && M.t - M.lastHitT > 0.35) { const k = Math.min(0.8, d / 1.5); mx = dx / d * k; mz = dz / d * k; } }
     }
     // B（スピン）は走っている向き、なければ相手のいない方へ
@@ -948,8 +948,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     // 落ちる所の印（打った球が最初にはねる所。入らない予想は赤い×）
     if (M && M.pred && M.live && M.judging && M.bounces === 0) {
       mark.visible = true; mark.position.set(M.pred.x, 0, M.pred.z);
-      const pin = M.pred.in !== false, col = pin ? 0xffe14a : 0xff4a3a;
-      markRing.material.color.setHex(col); markDot.material.color.setHex(col); markDot.visible = pin; markX.visible = !pin;
+      const col = 0xffe14a; // イン／アウトは、はねた時に（落ちる前の印では分からない）
+      markRing.material.color.setHex(col); markDot.material.color.setHex(col); markDot.visible = true; markX.visible = false;
       const left = Math.max(0, M.pred.t - M.t), s = 1 + Math.min(1.2, left * 0.9) + Math.sin(t * 12) * 0.04;
       markRing.scale.setScalar(s); markRing.material.opacity = 0.55 + 0.4 * (1 - Math.min(1, left));
     } else mark.visible = false;
