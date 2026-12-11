@@ -10,7 +10,7 @@ import { makeHero } from './hero.js';
 import { animate } from '../character.js';
 import { sfx, sfxUnlock, sfxPreload } from './arcsfx.js';
 
-const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 9, PASS_Z = 0.9, SIDE_SPAN = 66; // PASS_Z：道の物は村人の背中をこえたら消す（手前の操作ボタンの下へ流さない）
+const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 14, PASS_Z = 0.9, SIDE_SPAN = 66; // PASS_Z：道の物は村人の背中をこえたら消す（手前の操作ボタンの下へ流さない）
 const SFX = ['arc-insert', 'arc-tick', 'arc-miss', 'arc-stop', 'arc-small'];
 
 const M = {};
@@ -21,11 +21,12 @@ function canvasTex(w, h, draw, rx, ry) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const speck = (g, w, h, n, cols, s = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), s, s); } };
+// ゆるい色むら（大きくぼかした丸。細かい粒は遠くでチカチカするので使わない。12/11 本人「酔いそう」）
+const blotch = (g, w, h, n, col, a) => { for (let i = 0; i < n; i++) { const x = Math.random() * w, y = Math.random() * h, r = (0.2 + Math.random() * 0.25) * w; for (const dy of [-h, 0, h]) for (const dx of [-w, 0, w]) { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h); } } };
 
 export function runnerGame(A) {
   const scene = new THREE.Scene(); const SKY = 0xbfe6f7;
-  scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 22, 50);
+  scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 30, 82); // カメラが遠めなので霧も遠く
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7a9a58, 1.35));
   const sun = new THREE.DirectionalLight(0xfff2dc, 2.3); sun.position.set(5, 11, 6); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -12, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
@@ -37,16 +38,16 @@ export function runnerGame(A) {
   const pathTex = canvasTex(256, 128, (g, w, h) => {
     const ux = (x) => (0.5 + x / W3) * w;
     g.fillStyle = '#dcbc82'; g.fillRect(0, 0, w, h); g.fillStyle = '#ecd29e'; g.fillRect(ux(-LANE / 2), 0, ux(LANE / 2) - ux(-LANE / 2), h);
-    speck(g, w, h, 500, ['#d6b67c', '#e6cd9c', '#d0ad72', '#ead4a8']); // 12/11 本人「床と点線が流れて酔う」：点線はやめ、粒も目立たない色に
-  }, 1, 40 / 4);
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(W3, 80), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 }));
-  path.rotation.x = -Math.PI / 2; path.position.set(0, 0.002, -30); path.receiveShadow = true; scene.add(path);
-  const grassTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6cbf4a'; g.fillRect(0, 0, w, h); speck(g, w, h, 700, ['#5aab3c', '#7fd05a', '#4f9a36', '#8bd866'], 3); }, 12, 26);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2; grass.position.set(0, 0, -30); grass.receiveShadow = true; scene.add(grass);
+    blotch(g, w, h, 5, '160,120,60', 0.08); blotch(g, w, h, 4, '255,240,210', 0.1); // 12/11 本人「酔う」：点線・粒はやめ、ほぼ無地＋ゆるい色むら
+  }, 1, 110 / 32);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(W3, 110), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 }));
+  path.rotation.x = -Math.PI / 2; path.position.set(0, 0.002, -40); path.receiveShadow = true; scene.add(path);
+  const grassTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6cbf4a'; g.fillRect(0, 0, w, h); blotch(g, w, h, 5, '60,130,40', 0.12); blotch(g, w, h, 4, '150,220,110', 0.1); }, 4, 8);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(80, 110), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0, 0, -40); grass.receiveShadow = true; scene.add(grass);
   for (const s of [-1, 1]) { // 道のふちの丸太（道に沿って長い。地面の上に半分出す）
-    const c = shd(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 80, 10), mat(0x9a6a3c)));
-    c.rotation.x = Math.PI / 2; c.position.set(s * (W3 / 2 + 0.1), 0.06, -30); scene.add(c);
+    const c = shd(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 110, 10), mat(0x9a6a3c)));
+    c.rotation.x = Math.PI / 2; c.position.set(s * (W3 / 2 + 0.1), 0.06, -40); scene.add(c);
   }
   // 両わきの木・しげみ・花（流れて手前で消えたら奥へもどす）
   const LEAF = [mat(0x3f9a3a, { f: 1 }), mat(0x58b346, { f: 1 }), mat(0x2f7f34, { f: 1 })], TRUNK = mat(0x8a5a32, { r: 0.9 });
@@ -65,10 +66,10 @@ export function runnerGame(A) {
   }
   // 道の両わきの柵の杭（等間隔で流れて、速さの感じを出す。床の模様はゆっくり）
   const POST = mat(0xa86e38, { r: 0.8 }), postG = new THREE.BoxGeometry(0.14, 0.7, 0.14), capG = new THREE.ConeGeometry(0.1, 0.12, 4);
-  for (let i = 0; i < 22; i++) for (const s of [-1, 1]) {
+  for (let i = 0; i < 11; i++) for (const s of [-1, 1]) { // 間を広く（6 m おき）：細かく流れてチカチカしないように
     const g = new THREE.Group(), p = shd(new THREE.Mesh(postG, POST)); p.position.y = 0.35; g.add(p);
     const c = shd(new THREE.Mesh(capG, POST)); c.position.y = 0.76; c.rotation.y = Math.PI / 4; g.add(c);
-    g.position.set(s * (W3 / 2 + 0.55), 0, -i * (SIDE_SPAN / 22) + 6); scene.add(g); side.push(g);
+    g.position.set(s * (W3 / 2 + 0.55), 0, -i * (SIDE_SPAN / 11) + 6); scene.add(g); side.push(g);
   }
 
   // ---------- 自分の村人 ----------
@@ -142,7 +143,10 @@ export function runnerGame(A) {
   const S = { st: 'idle', dist: 0, sec: 0, left: TIME, coins: 0, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, res: null };
   const score = () => Math.floor(S.dist) + S.coins * COIN_PT;
   const bestGet = () => { try { const n = Number(localStorage.getItem(BEST_KEY)); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; } catch (e) { return 0; } };
-  const target = () => Math.min(15, 8 + S.dist / 160);
+  // 速さ：時間がたつほど少しずつ上がる（30 秒で約 1.8 倍、時計でのびた分も上がり続けて 2 倍まで。12/11 本人「どんどん早く」）。
+  //   いちばん速くても 1 秒 16 m（受け口の maxSpeed と同じ。島コインの決まりはそのまま）
+  const BASE = 8, MULT_MAX = 2, mult = () => Math.min(MULT_MAX, 1 + (0.8 * S.sec) / TIME);
+  const target = () => BASE * mult();
   function reset() { clearObjs(); Object.assign(S, { dist: 0, sec: 0, left: TIME, coins: 0, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9 }); ch.position.x = 0; for (let z = -26; z > SPAWN_Z; z -= 17) spawnRow(z); S.nextRow = 17; }
   reset();
   // 結果の札（走り終わり）：上の札のすぐ下に出す（横向きでも画面に入る高さ）。次に遊ぶ・ほかへ移ると消える
@@ -186,9 +190,9 @@ export function runnerGame(A) {
       if (S.left <= 0) { S.left = 0; end(); return; } // 30 秒（時計の分を足して）でおしまい
       S.speed += (target() - S.speed) * Math.min(1, dt * (S.t - S.hitT < 0.25 ? 0 : 1.3)); // ぶつかった直後は落ちたまま、すぐ元の速さへもどる
       const go = S.speed * dt; S.dist += go;
-      pathTex.offset.y += (go / 4) * 0.3; grassTex.offset.y += (go / 80) * 26 * 0.3; // 床の模様はゆっくり（酔わないように。速さは横の木・柵で出す）
+      pathTex.offset.y += (go / 32) * 0.5; grassTex.offset.y += (go / 110) * 8 * 0.5; // 床の模様はゆっくり（酔わないように。速さは横の木・柵で出す）
       for (const g of side) { g.position.z += go; if (g.position.z > KILL_Z) g.position.z -= SIDE_SPAN; }
-      S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = Math.max(12, 19 - S.speed * 0.35) + Math.random() * 4; }
+      S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = 11 + S.speed * 0.55 + Math.random() * 3; } // 速いほど列の間（m）を広く：よける時間が短くなりすぎないように
       // 道を移る：横へ寄せる速さはなめらかに。向きは進む向き（前へ S.speed・横へ vx）
       const want = S.lane * LANE, dx = want - S.x; S.vx = Math.sign(dx) * Math.min(Math.abs(dx) / dt, 8.5); S.x += S.vx * dt;
       S.yaw = Math.PI - Math.max(-0.22, Math.min(0.22, Math.atan2(S.vx, Math.max(4, S.speed)) * 0.5)); // 道を移る時も前を向いたまま、移る方へ少しだけ（横向きにしない）。脚と腕は走ったまま
@@ -230,9 +234,16 @@ export function runnerGame(A) {
     }
   }
   // カメラ：村人のうしろ・少し上から奥を見る。3 本の道がたての画面でも入る遠さ
+  // 12/11 本人「酔いそう」：高く・後ろ・遠めから、地平線を画面の上 1/3 にいつも固定（向きは毎回同じ・ゆらさない）。
+  //   視野角はゲーセンのカメラの 36 度のまま（50 度より狭い）。村人は画面の下から 3 割ほどの所（操作ボタンにかからない）
   function view(cam, aspect) {
-    const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), dist = Math.max(9.5, ((W3 + 0.6) / 2) / (t * aspect) * 1.02);
-    cam.aspect = aspect; cam.position.set(0, 1.2 + dist * 0.36, dist * 0.78); cam.lookAt(0, 0.2, -dist * 0.2); // 村人が下の操作ボタンにかからない高さに来るよう、少し手前を見る cam.updateProjectionMatrix();
+    const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), D = Math.max(10, ((W3 + 1.2) / 2) / (t * aspect));
+    // 地平線（霧で地面が消える所）が上から 1/3：まん中から 1/6 上。村人（胸）は縦の画面でまん中から 0.2 下、横の画面（下が切れやすい）は少し上
+    const k = aspect > 1.2 ? -0.05 : 0.4; let pitch = Math.atan(t / 3), a = 0;
+    for (let i = 0; i < 3; i++) { a = pitch + Math.atan(t * k); pitch = Math.atan(t / 3) + Math.atan((0.9 + D * Math.sin(a)) / 80); }
+    a = pitch + Math.atan(t * k);
+    cam.aspect = aspect; cam.position.set(0, 0.9 + D * Math.sin(a), D * Math.cos(a));
+    cam.far = Math.max(cam.far, 95); cam.lookAt(0, cam.position.y - Math.tan(pitch) * 40, cam.position.z - 40); cam.updateProjectionMatrix();
   }
   return {
     scene, S, objs, ch, insert, end, move,
@@ -252,7 +263,7 @@ export function runnerGame(A) {
       if ((e.key === ' ' || e.key === 'Enter') && S.st === 'idle') { insert(); return true; }
       return false;
     },
-    hud: () => (S.st === 'run' ? `<span>のこり ${Math.ceil(S.left)} 秒</span><span>${score()} 点</span>` : bestGet() ? `<span>ベスト ${bestGet()} 点</span>` : ''),
+    hud: () => (S.st === 'run' ? `<span>のこり ${Math.ceil(S.left)} 秒</span><span>${score()} 点</span><span>速さ ×${(Math.floor(mult() * 10) / 10).toFixed(1)}</span>` : bestGet() ? `<span>ベスト ${bestGet()} 点</span>` : ''),
     start: () => A.say('30 秒 よけて走る・コインを取る'),
   };
 }
