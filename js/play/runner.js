@@ -74,7 +74,12 @@ export function runnerGame(A) {
   // ---------- 自分の村人 ----------
   const v = (typeof window !== 'undefined' && window.PLAY && window.PLAY.v) || { key: 'sample', skin: 7 };
   const hero = makeHero(v), ch = hero.ch; scene.add(ch); ch.position.set(0, 0, 0); ch.rotation.y = Math.PI;
-  ch.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  // 12/11 粗：スキンの上着の層（半とうめいの点がある）が透けて、胴と腕がにじんだ箱に見えた → 切り抜きだけにして不透明に（この画面の村人だけ）
+  ch.traverse((o) => {
+    if (!o.isMesh) return; o.castShadow = true;
+    const fix = (m) => { if (!m || !m.transparent) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; c.depthWrite = true; c.alphaTest = Math.max(0.5, m.alphaTest || 0); return c; };
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+  });
 
   // ---------- 障害物とコイン ----------
   const ROCK = mat(0x8f8b84, { f: 1, r: 0.95 }), ROCK2 = mat(0x76726c, { f: 1, r: 0.95 }), BARK = mat(0x8a5a32, { r: 0.9 }), RING = mat(0xe0b878, { r: 0.8 }), WOOD = mat(0xc8894a, { r: 0.75 }), WOOD2 = mat(0xa86e38, { r: 0.8 });
@@ -193,7 +198,8 @@ export function runnerGame(A) {
     if (run) {
       animate(ch, 'walk', S.t * (0.9 + S.speed / 9));
       const P = ch.userData.parts, back = Math.max(0, 1 - (S.t - S.hitT) / 0.45);
-      P.rleg.rotation.x *= 1.6; P.lleg.rotation.x *= 1.6; P.rarm.rotation.x = P.rarm.rotation.x * 1.5 - 0.35; P.larm.rotation.x = P.larm.rotation.x * 1.5 - 0.35;
+      P.rleg.rotation.x *= 1.6; P.lleg.rotation.x *= 1.6; P.rarm.rotation.x = P.rarm.rotation.x * 1.7 - 0.2; P.larm.rotation.x = P.larm.rotation.x * 1.7 - 0.2;
+      P.rarm.rotation.z = -0.2; P.larm.rotation.z = 0.2; // 12/11 粗：うしろから見ると腕が胴にかくれて振りが見えない → 少し外へ開いて振る（胴にめり込まない向き）
       P.body.rotation.x = 0.16 - back * 0.4; P.body.position.y += 0.03;
     } else animate(ch, 'idle', S.t);
     // 物を流す・当たり
