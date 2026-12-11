@@ -328,7 +328,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.strictEqual(F.newClimb('t3', me, mates).floor, 1, '次は 1 階から');
     const app = rd('js/dungeon/app.js'), cl = rd('js/dungeon/climb.js');
     assert.ok(app.includes('CL.viewModes()') && app.includes('FL.fighters(run)') && app.includes('CL.after(res)'), '入口はモードえらび・戦いは app.js の battle() を使い回す');
-    assert.ok(["m: 'climb'", "m: 'boss'", "m: 'raid'", "m: 'dojo'", "name: '修行'", "name: 'レイド'"].every((x) => cl.includes(x)) && !cl.includes("'強化'") && !cl.includes('レイドと戦う'), 'モードは 通常・ボス・レイド・修行 の 4 つ（「強化」「レイドと戦う」はやめた）');
+    assert.ok(["m: 'climb'", "m: 'tower'", "m: 'boss'", "m: 'raid'", "name: '百階の塔'", "name: 'レイド'"].every((x) => cl.includes(x)) && !cl.includes("m: 'dojo'") && !cl.includes("'修行'") && !cl.includes("'強化'") && !cl.includes('レイドと戦う'), 'モードは 通常・百階の塔・ボス・レイド の 4 つ（修行はなくした）');
     assert.ok(cl.includes('.dgc-home .dgc-modes{flex:1 1 auto;min-height:0;overflow:auto;grid-template-columns:1fr 1fr'), 'モードは 2 行 × 2 列');
     assert.ok(app.includes('CL.atHome()') && cl.includes('つづきから') && cl.includes("SLOTS = 'town.dg.slots'") && !cl.includes('をやめて、'), 'モードは別々に進む（途中は端末に置く・やめるか聞かない）');
   });
@@ -408,7 +408,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
       for (const k of ks) { const js = K4.EMB[k].job ? [K4.EMB[k].job] : ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex']; assert.ok(js.some((j) => run1(j, k) !== base[j]), K4.EMB[k].name + ' は戦いで効く'); }
       assert.ok(K4.embHave('j_sw1', { job: 'sword', lv: 10 }) && !K4.embHave('j_sw1', { job: 'knight', lv: 30 }) && !K4.embHave('e_nushi', {}) && K4.embHave('e_nushi', { got: ['e_nushi'] }) && K4.embHave('r_fish', { rec: { fished: 100 } }), '手に入れ方');
       assert.ok(F.DROP.emb_e_nushi && K4.BOSS_EMB.boss === 'e_nushi' && K4.BOSS_EMB_P <= 0.15, 'ボスの紋章は宝箱からまれに'); }
-    assert.ok(fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('dgShard') && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes("'town.dg.embstar'") && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('MAT_PTS = 8'), '冒険のかけらを遊ぶへ・大ボスの素材は技と紋章の★に');
+    assert.ok(fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('dgShard') && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes("'town.dg.embstar'") && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('modeCard') && !fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('MAT_PTS') && !fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('town.dg.mast'), '冒険のかけらを遊ぶへ・大ボスの素材は紋章の★と装備作りだけ（技の★はなくした）');
     const bm = rd('js/dungeon/bossmodels.js'), st = rd('js/dungeon/stage3d.js'), sp = rd('js/dungeon/sprites.js');
     assert.ok(bm.includes('function angelBoss()') && bm.includes('function makeEye()') && bm.includes('makeMob(THREE, kind)'), '天使・魔眼・battle_mobs の模型');
     assert.ok(st.includes("kind === 'boss3'") && sp.includes("look.kind === 'boss3'"), '戦いとカードの絵で出る');
@@ -458,15 +458,40 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(S.some((s) => s.t > 0) && S.some((s) => s.d > 0), '受けた・攻撃');
     const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes('dg-tbl dgc-tbl') && cl.includes('<small>受けた</small>') && cl.includes('dgc-mvp') && !cl.includes('dgc-stabs'), '前の戦いの表と同じ形（1 行に 4 つ・タブなし）と MVP');
   });
-  at('ダンジョン：修行は道場（かかしに技を当てて★を上げる）・呼び出しの技・紋章の条件・技の数字のグリッド・装備はダンジョンの中で開く', async () => {
+  at('冒険：百階の塔（1 人から・仲間えらび・3 択・パッシブと技の相性・100 階で踏破）と 通常は終わりなく続く', async () => {
+    const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js'), T = await imp('js/dungeon/tower.js'), S20 = await imp('js/dungeon/skills20.js');
+    const tagEq = (job, tag) => S20.TREE[job].filter((s) => T.skillTags(s).includes(tag)).slice(0, 2);
+    const run = F.newClimb('tw', { key: 'sword', who: '自分' }, [], { mode: 'tower' });
+    assert.strictEqual(run.team.length, 1, '1 人から'); assert.strictEqual(run.team[0].lv, T.TW_LV0);
+    run.floor = T.TW_ALLY_AT[0]; const o = T.rollPick(run); assert.strictEqual(o.length, 3); assert.ok(o.every((x) => x.type === 'ally'), '仲間えらび');
+    T.takePick(run, o[0]); assert.strictEqual(run.team.length, 2, '仲間が増える');
+    run.floor = 4; const u = T.rollPick(run); assert.strictEqual(u.length, 3); assert.ok(u.some((x) => x.type === 'ps') && u.some((x) => x.type === 'learn'), '技とパッシブの 3 択');
+    const ps = u.find((x) => x.type === 'ps'); T.takePick(run, ps); assert.ok(run.team.find((m) => m.uid === ps.uid).ps.includes(ps.p), 'パッシブを足す');
+    assert.ok(Object.keys(T.PASSIVE).length >= 18);
+    for (const P of Object.values(T.PASSIVE)) assert.ok([P.name, P.when, P.d].every((s) => s && s.length <= 16), P.name + ' は 1 行ずつ');
+    // パッシブはどれも戦いで効く（相性の技を持った時も）
+    const fight = (job, eq, ps) => { const r = F.newClimb('p', { key: job }, [], { mode: 'tower' }); const m = r.team[0]; m.lv = 20; if (eq) m.eq = eq; m.ps = ps; r.team.push(T.towerMember('cleric', 1, 'u2')); r.floor = 25; const { a, e } = F.fighters(r); return JSON.stringify(G.simulate(a, e, { seed: 3 }).events); };
+    for (const [p, P] of Object.entries(T.PASSIVE)) {
+      const eff = T.TW_JOBS.some((job) => [null, P.tag ? tagEq(job, P.tag) : null].some((eq) => (eq === null || eq.length) && fight(job, eq, []) !== fight(job, eq, [p])));
+      assert.ok(eff, P.name + ' は戦いで効く');
+    }
+    // 相性：型が合う技を持つと 1.5 倍
+    assert.strictEqual(T.comboOf({ eq: ['hx_poison'] }, 'p_venom'), T.COMBO); assert.strictEqual(T.comboOf({ eq: [] }, 'p_venom'), 1);
+    const sw = (eq, ps) => { const r = F.newClimb('c', { key: 'hex' }, [], { mode: 'tower' }); r.team[0].eq = eq; r.team[0].ps = ps; const { a } = F.fighters(r); return a[0]; };
+    assert.ok(sw(['hx_poison'], ['p_venom']).poisonMul > sw(['cweak'], ['p_venom']).poisonMul, '相性の技で強くなる');
+    // 100 階で踏破・通常は 100 階のあとも続く
+    const fake = () => ({ win: true, fighters: [], events: [] });
+    run.floor = 100; F.applyClimb(run, fake()); assert.strictEqual(run.phase, 'clear', '塔は 100 階で踏破');
+    const c = F.newClimb('cl', { key: 'sword', lv: 10, who: '自分' }, [], {}); c.floor = 100; F.applyClimb(c, fake()); assert.notStrictEqual(c.phase, 'clear', '通常は終わらない'); F.nextFloor(c); assert.strictEqual(c.floor, 101); assert.strictEqual(F.bossOf(125), F.bossOf(25));
+    const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes('viewTowerPick') && cl.includes('dgc-t2') && !cl.includes('相性◎'), '3 択のカード（名前・いつ・何が起きる）。相性は出さない');
+  });
+  at('ダンジョン：技の★はなくした・呼び出しの技・紋章の条件・技の数字のグリッド・装備はダンジョンの中で開く', async () => {
     const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js'), K = await imp('js/dungeon/kit.js'), T = await imp('js/dungeon/skills20.js');
-    // 道場：かかし 3 体・決まった回数で終わり・倒しきれない
-    const run = F.newClimb('dj', { key: 'mage', lv: 50, who: '自分', eq: ['mg_fam', 'mg_nova'], up: { mg_nova: 2 } }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'sword', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }], { mode: 'dojo' });
-    assert.strictEqual(run.mode, 'dojo'); assert.deepStrictEqual(F.foesOf(run).map((x) => x.key), ['kakashi', 'kakashi', 'kakashi']);
-    assert.strictEqual(run.team[0].up.mg_nova, 2, '技の★を持ちこむ');
-    const { a, e } = F.fighters(run); const r = G.simulate(a, e, { seed: 5 });
-    assert.strictEqual(r.events.filter((x) => x.t === 'turn' && x.u.startsWith('a')).length, G.DOJO_ACTS, '仲間が 24 回動いたら終わり');
-    assert.ok(r.fighters.filter((f) => f.side === 'e').some((f) => f.hp > 0), 'かかしは倒しきれない');
+    // 技の★はなくした：前に★が上がっていても、戦いは★なしの強さ
+    const run = F.newClimb('dj', { key: 'mage', lv: 50, who: '自分', eq: ['mg_fam', 'mg_nova'], up: { mg_nova: 2 } }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'sword', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }], {});
+    run.floor = 25; const { a, e } = F.fighters(run); const r = G.simulate(a, e, { seed: 5 });
+    const run0 = F.newClimb('dj', { key: 'mage', lv: 50, who: '自分', eq: ['mg_fam', 'mg_nova'] }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'sword', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }], {});
+    run0.floor = 25; const f0 = F.fighters(run0); assert.strictEqual(JSON.stringify(G.simulate(f0.a, f0.e, { seed: 5 }).events), JSON.stringify(r.events), '★の分は入れない');
     assert.ok(r.events.some((x) => x.t === 'hit' && x.pet), '呼び出した仲間も攻撃する');
     // 各役職に 呼び出し・回復・弱体 がそろう
     for (const k of G.STARTERS) { const S = T.TREE[k].map((s) => G.SKILLS[s]); assert.ok(S.some((x) => x.pet), k + ' 呼び出し'); assert.ok(S.some((x) => x.heal || x.drain), k + ' 回復'); assert.ok(S.some((x) => (x.st || []).some(([s]) => ['atkdown', 'defdown', 'slow', 'stun', 'poison'].includes(s))), k + ' 弱体'); }

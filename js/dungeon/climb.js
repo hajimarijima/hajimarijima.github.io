@@ -1,10 +1,10 @@
-// ダンジョンのはじめの画面（つづきから・はじめる・モード 4 つ）と「じゅんび」（役職・技・紋章・装備）、通常・ボス・レイド・修行（道場）の画面。
+// ダンジョンのはじめの画面（つづきから・はじめる・モード 4 つ）と「じゅんび」（役職・技・紋章・装備）、通常・百階の塔・ボス・レイド（）の画面。
 //   決まりは js/dungeon/floors.js（階・敵・ドロップ）・skills20.js（技 24）・kit.js（紋章・レイドの装備・役職 Lv）。
 //   戦いの画面は js/dungeon/app.js の battle() をそのまま使う（app.js が init で部品を渡す）。
-//   モード：通常（1 階から 100 階まで。自分＋ほかのプレイヤー 3 人）・ボス（25 階ごとの大ボス）・レイド（業火・雪鬼・大蛇・魔眼・天使）・修行（道場のかかしで技をみがく）
+//   モード：通常（終わりなく続く。自分＋ほかのプレイヤー 3 人）・百階の塔（1 人から。tower.js）・ボス（25 階ごとの大ボス）・レイド（業火・雪鬼・大蛇・魔眼・天使）・修行（道場のかかしで技をみがく）
 //   モードは別々に進む：今のモードの途中は town.dg.slots に置いておき、もどるとそこから（やめるか聞かない）。受け口には書かない
 //   残す所：役職＝town.myjob・役職 Lv＝town.jobtest の JL（経験は town.dg.xp）・技の枠＝town.dg.eq・紋章＝town.dg.emb1（役職ごとに 1 つ）
-//          技の★（修行の稽古）＝town.dg.mast・道場の記録＝town.dg.dojo
+//          百階の塔＝tower.js（その回だけの仲間・技・パッシブ）
 //          レイドの装備と鍵＝town.jt.eye・town.jt.angel・town.jt.wear（job_test.html と同じ）
 //   じゅんび＝装備（着ている・作る・交換。防具の穴を押してストーンをはめる）／技／紋章／ストーン（持っている石・効果・振り直し）／道具（道具と熟練度）／素材。役職は最初に選んだら変えない（上の自分のカードに出すだけ）（持っている数の一覧。持ち物を並べる画面は作らない）。島の物は遊ぶ（play.html）と同じ部品（js/play/bag.js）をここで開く
 //   レイドのモード＝ボスをえらぶ／鍵／ごほうび
@@ -13,9 +13,10 @@ import * as G from './rules.js';
 import * as F from './floors.js';
 import * as K from './kit.js';
 import { TREE, lvReq, learned, recSkills } from './skills20.js';
+import * as T from './tower.js';
 import { JOB, JOB_KEYS } from '../jobs/data.js';
 
-const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots', MAST = 'town.dg.mast', DOJO = 'town.dg.dojo';
+const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots';
 let C = null; // app.js からの部品 { root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, ls, getRun, setRun, save, render, battle, esc }
 export function init(ctx) { C = ctx; addStyle(); }
 const $ = (s) => C.root.querySelector(s);
@@ -56,12 +57,7 @@ const embCtx = (k = myJob()) => { const b = best(); let rl = 0; try { rl = Math.
 const embOwn = (x, k = myJob()) => K.embHave(x, embCtx(k));
 const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && (!K.EMB[x].job || K.EMB[x].job === k) && embOwn(x, k) ? x : K.recEmb(ROLE[k], top); };
 const setEmb = (k, x) => { const o = ls().get(EMB, {}) || {}; o[k] = x; ls().set(EMB, o); };
-// 技の★：修行（道場）で技を使うと稽古の数がたまり、★2・3・4 になる（どのモードでも効く）
-const MAST_T = [8, 24, 50];
-const mastOf = (k) => (ls().get(MAST, {}) || {})[k] || {};
-const starOf = (n) => 1 + MAST_T.filter((t) => n >= t).length;
-const upOf = (k) => Object.fromEntries(Object.entries(mastOf(k)).map(([s, n]) => [s, starOf(n) - 1]).filter(([, u]) => u > 0));
-const nextT = (n) => MAST_T.find((t) => n < t) || null;
+// 技の★はなくした（どの技も★なしの強さ。前に上がっていた★も戦いには入れない）
 // レイドの装備（job_test.html と同じ所）
 const rsGet = (k) => { const R = K.RAIDSET[k]; let o = null; try { o = JSON.parse(localStorage.getItem(R.key)); } catch (e) { /* なし */ } o = o || {}; return { keys: o.keys == null ? 1 : o.keys, m: { ...Object.fromEntries(Object.keys(R.mats).map((x) => [x, 0])), ...(o.m || {}) }, arm: Array.isArray(o.arm) ? o.arm : [], ...Object.fromEntries(Object.entries(o).filter(([x]) => !['keys', 'm', 'arm'].includes(x))) }; };
 const rsSet = (k, o) => { try { localStorage.setItem(K.RAIDSET[k].key, JSON.stringify(o)); } catch (e) { /* 残せなくても遊べる */ } };
@@ -78,21 +74,21 @@ const bossCount = () => { const d = jstDay(), o = ls().get(BOSSDAY, {}) || {}; l
 
 // ---------- モード（4 つ。別々に進む） ----------
 const MODES = [
-  { m: 'climb', ic: ['arrow-big-up', 'e0a020'], name: '通常', d: '1→100階を上る' },
-  { m: 'boss', ic: ['skull', 'e05a48'], name: 'ボス', d: '大ボス・鍵のボス' },
-  { m: 'raid', ic: ['swords', '9a4ee0'], name: 'レイド', d: 'みんなで 1 体をけずる' },
-  { m: 'dojo', ic: ['hammer', '3a7ad8'], name: '修行', d: '道場で技をみがく' },
+  { m: 'climb', ic: ['arrow-big-down', '2f6fd0'], art: 'b50', name: '通常', d: '終わりなく深くもぐる' },
+  { m: 'tower', ic: ['arrow-big-up', 'd99a16'], art: 'b100', name: '百階の塔', d: '1 人から仲間と力を集める' },
+  { m: 'boss', ic: ['skull', 'd8483a'], art: 'boss', name: 'ボス', d: '大ボス・鍵のボス' },
+  { m: 'raid', ic: ['swords', '8a44d8'], art: null, name: 'レイド', d: 'みんなで 1 体をけずる' },
 ];
 const modeOf = (run) => (!run ? null : run.mode || null);
 const slotsGet = () => ls().get(SLOTS, {}) || {};
 const slotsSet = (o) => ls().set(SLOTS, o);
-const ok = (r) => !!(r && r.mode && r.v === 1 && r.team && ((r.phase !== 'over' && r.phase !== 'clear') || r.chest === 1)); // 開けていない大ボスの宝箱も「つづき」
+const ok = (r) => !!(r && r.mode && r.mode !== 'dojo' && r.v === 1 && r.team && ((r.phase !== 'over' && r.phase !== 'clear') || r.chest === 1)); // 開けていない大ボスの宝箱も「つづき」
 function progressOf(m) { if (m === 'raid') return null; const cur = C.getRun(); if (modeOf(cur) === m && ok(cur)) return cur; const r = slotsGet()[m]; return ok(r) ? r : null; }
 function runLabel(run) {
   if (!run) return '';
   const m = modeOf(run);
   if (m === 'boss') return run.chest === 1 ? 'ボス・宝箱を開ける' : run.raid ? 'ボス・' + G.ENEMIES[run.raid].name : 'ボス・' + run.floor + '階の大ボス';
-  if (m === 'dojo') return '修行・道場';
+  if (m === 'tower') return '百階の塔・' + run.floor + '階';
   return '通常・' + run.floor + '階';
 }
 // 今の挑戦を置いておく（モードを変える時）。前の版の挑戦（mode なし）は残さない
@@ -111,7 +107,7 @@ function startMode(m) {
   const o = slotsGet(), r = o[m];
   if (ok(r)) { delete o[m]; slotsSet(o); C.setRun(r); C.save(); leaveHome(); return C.render(); }
   if (m === 'boss') return viewBossPick();
-  if (m === 'dojo') return viewDojo();
+  if (m === 'tower') return viewTowerStart();
   viewParty('climb', 1);
 }
 let prepOnce = !!qs.get('prep'); // ?prep=job：はじめに じゅんび（役職えらびの知らせから）
@@ -134,16 +130,27 @@ export function viewModes() {
       <button type="button" class="dg-btn dgc-play" id="dgcplay">${C.icon(last ? 'rotate-cw' : 'swords', { size: 22 })}<span><b>${last ? 'つづきから' : 'はじめる'}</b><small>${last ? runLabel(last) : '通常・1階から'}</small></span></button>
     </div>
     <h3 class="dgc-h">モードをえらぶ</h3>
-    <ul class="dgc-modes">${MODES.map((M) => { const p = progressOf(M.m); return `<li><button type="button" class="dgc-mode" data-m="${M.m}" style="--mc:#${M.ic[1]}">${M.m === 'boss' || M.m === 'raid' ? `<span class="dgc-mi dgc-mimg">${C.spr('e', M.m === 'boss' ? 'boss' : raidState().key, 'dgc-mspr')}</span>` : `<i class="dgc-mi">${lic(M.ic[0], M.ic[1], 26)}</i>`}<b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p ? ' on' : ''}">${M.m === 'raid' ? raidTag() : p ? 'つづき・' + (M.m === 'climb' ? p.floor + '階' : M.m === 'dojo' ? '稽古' : p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : 'はじめる'}</em></button></li>`; }).join('')}</ul>
+    <ul class="dgc-modes">${MODES.map((M) => modeCard(M, b)).join('')}</ul>
   </section>`;
   $('#dgcme').addEventListener('click', () => viewPrep());
   $('#dgcplay').addEventListener('click', () => startMode(last ? modeOf(last) : 'climb'));
   C.root.querySelectorAll('.dgc-mode').forEach((x) => x.addEventListener('click', () => startMode(x.dataset.m)));
   done();
 }
+// モードのカード：大きな絵（左上）・名前・1 行の説明・進み具合。後ろにモードの色と魔法陣
+const CIRCLE = '<svg class="dgc-mc" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="47" stroke-width="1.2"/><circle r="41.5" stroke-width="5" stroke-dasharray="1 2.2 3 1.4 .6 2.6" opacity=".75"/><circle r="36" stroke-width=".8"/><path d="M0-36L31.2 18H-31.2Z M0 36L-31.2-18H31.2Z" stroke-width=".9"/><circle r="18" stroke-width="1"/><circle r="11" stroke-width="3" stroke-dasharray=".8 1.6"/></g></svg>';
+function modeCard(M, b) {
+  const p = progressOf(M.m), R = M.m === 'raid' ? raidState() : null;
+  const art = C.spr(M.m === 'tower' && !p ? 'a' : 'e', M.m === 'raid' ? R.key : M.m === 'tower' && !p ? myJob() : M.art, 'dgc-mspr');
+  const prog = M.m === 'raid' ? (R.down ? '討伐ずみ' : R.left > 0 ? `<i class="dgc-live"></i>開催中・あと ${R.left} 回` : 'きょうはおしまい')
+    : M.m === 'climb' ? (p ? `つづき・${p.floor}階` : `最高 ${b.top || 0}階`)
+    : M.m === 'tower' ? (p ? `つづき・${p.floor}階・${p.team.length}人` : `最高 ${b.ttop || 0}階・踏破 ${b.clears || 0}回`)
+    : p ? 'つづき・' + (p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : `きょう あと ${bossLeft()} 体`;
+  return `<li><button type="button" class="dgc-mode m-${M.m}" data-m="${M.m}" style="--mc:#${M.ic[1]}">${CIRCLE}<span class="dgc-mi">${art}</span><span class="dgc-mt"><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p || (R && !R.down && R.left > 0) ? ' on' : ''}">${prog}</em></span></button></li>`;
+}
 function quitRun() {
   const run = C.getRun();
-  if (run && run.mode && !run.counted && run.mode !== 'dojo') { if (run.phase !== 'clear') run.phase = 'over'; record(run); }
+  if (run && run.mode && !run.counted) { if (run.phase !== 'clear') run.phase = 'over'; record(run); }
   C.setRun(null); C.save(); viewModes();
 }
 
@@ -200,7 +207,7 @@ const row = (attr, icn, name, d, right, cls = '') => `<li><button type="button" 
 // 技の数字（★と Lv を入れた今の強さ）：威力・回復・盾・呼び出し。どれも無い技は効く状態の名前
 const TGT = { one: '敵1体', weak: '弱った敵', strong: '強い敵', all: '敵全体', self: '自分', ally: '仲間1人', other: '仲間1人', allies: '味方全員', dead: '倒れた仲間' };
 function skillNums(k, s) {
-  const S = G.SKILLS[s], lv = G.skillLv({ up: upOf(k) }, s), f = G.makeFighter({ key: k, lv: myLv(k), eq: [] }, 'a', 0);
+  const S = G.SKILLS[s], lv = G.skillLv({ up: {} }, s), f = G.makeFighter({ key: k, lv: myLv(k), eq: [] }, 'a', 0);
   const n = G.skillNum(s, lv, f), out = [];
   if (S.heal) out.push(['heart', '4cb85c', '回復' + n]);
   else if (S.pow) out.push(['swords', 'e05a48', '威力' + n + (S.hits ? '×' + S.hits : '')]);
@@ -213,7 +220,7 @@ function skillNums(k, s) {
 }
 let skSel = null;
 function tabSkill(body, k) {
-  const lv = myLv(k), eq = myEq(k), tree = TREE[k], have = learned(k, lv), M = mastOf(k);
+  const lv = myLv(k), eq = myEq(k), tree = TREE[k], have = learned(k, lv);
   const locked = tree.filter((s) => !have.includes(s)), show = locked.slice(0, 3);
   if (!skSel || !tree.includes(skSel)) skSel = eq[0];
   const card = (s, lock) => {
@@ -221,18 +228,16 @@ function tabSkill(body, k) {
     return `<li><button type="button" class="dgc-skc${n >= 0 ? ' on' : ''}${lock ? ' lock' : ''}${skSel === s ? ' sel' : ''}" data-s="${s}">
       <span class="dgc-sk1">${n >= 0 ? `<i class="dgc-no">${n + 1}</i>` : ''}${lock ? lic('lock', '888', 14) : C.ic(S.icon, 16)}<b>${S.name}</b></span>
       <span class="dgc-sk2">${lock ? `<span>Lv${lvReq(k, s)}で</span>` : N.out.slice(0, 1).map(([ic, c, t]) => `<span>${lic(ic, c, 12)}${t}</span>`).join('')}</span>
-      <span class="dgc-sk3">${lock ? '' : `<span>${S.cd ? '待ち' + S.cd : 'いつでも'}</span><span class="dgc-star">${'★'.repeat(N.lv)}</span>`}</span>
+      <span class="dgc-sk3">${lock ? '' : `<span>${S.cd ? '待ち' + S.cd : 'いつでも'}</span>`}</span>
     </button></li>`;
   };
-  const S0 = G.SKILLS[skSel], N0 = skillNums(k, skSel), have0 = have.includes(skSel), pts = M[skSel] || 0, nt = nextT(pts);
+  const S0 = G.SKILLS[skSel], N0 = skillNums(k, skSel), have0 = have.includes(skSel);
   body.innerHTML = `<div class="dgc-bar1"><span>持っていく技 <b>${eq.length}/${G.SLOTS}</b></span><button type="button" class="dg-btn sub dgc-rec" id="dgcrec">${lic('star', 'e0a020', 16)}おすすめ</button></div>
     <div class="dgc-skd"><p class="dgc-skd1">${C.ic(S0.icon, 18)}<b>${S0.name}</b><small>${TGT[S0.target] || ''}・${S0.cd ? '待ち' + S0.cd : 'いつでも'}</small></p>
       <p class="dgc-skd2">${N0.out.map(([ic, c, t]) => `<span>${lic(ic, c, 13)}${t}</span>`).join('')}<span class="dgc-skdd">${S0.d}</span></p>
-      <p class="dgc-skd3">${have0 ? `<span class="dgc-star">${'★'.repeat(N0.lv)}${'☆'.repeat(G.SKILL_MAX - N0.lv)}</span><span>${nt ? `稽古 ${pts}/${nt}（修行で上がる）` : '★はいちばん上'}</span>` : `<span>Lv${lvReq(k, skSel)}で覚える</span>`}</p>
-      ${have0 && nt ? (() => { const bm = bossMatTop(); return `<p class="dgc-matup"><button type="button" class="dg-btn sub" id="dgcmat"${bm ? '' : ' disabled'}>${bm ? dIc(bm, 16) : lic('skull', '888', 16)}<span>${bm ? `${F.DROP[bm].name} 1 で稽古 +${MAT_PTS}` : '大ボスの素材で稽古（持っていない）'}</span></button></p>`; })() : ''}</div>
+      ${have0 ? '' : `<p class="dgc-skd3"><span>Lv${lvReq(k, skSel)}で覚える</span></p>`}</div>
     <ul class="dgc-skg">${have.map((s) => card(s, false)).join('')}${show.map((s) => card(s, true)).join('')}</ul>
     ${locked.length > show.length ? `<p class="dgc-hint">ほかに ${locked.length - show.length} こ（Lv を上げると出る）</p>` : ''}`;
-  $('#dgcmat')?.addEventListener('click', () => { const bm = bossMatTop(); if (!bm) return; const bag = ls().get(BAG, {}) || {}; bag[bm]--; ls().set(BAG, bag); const all = ls().get(MAST, {}) || {}; all[k] = all[k] || {}; all[k][skSel] = (all[k][skSel] || 0) + MAT_PTS; ls().set(MAST, all); sfxSoft(); viewPrep('sk'); });
   body.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
     const s = b.dataset.s, was = skSel === s; skSel = s;
     if (have.includes(s) && (was || !myEq(k).includes(s))) { let e = myEq(k).slice(); if (e.includes(s)) { if (e.length > 1) e = e.filter((x) => x !== s); } else { e.push(s); if (e.length > G.SLOTS) e.shift(); } setEq(k, e); }
@@ -273,8 +278,8 @@ async function loadIslandRec() {
   } catch (e) { islandRec = { fished: 0 }; }
   return islandRec;
 }
-// 大ボスの素材の使い道：技の稽古（1 つで +MAT_PTS）と、紋章の★（★2・★3。★ごとに 攻撃・回復 +5%）
-const MAT_PTS = 8, BOSS_MATS = ['b_fang', 'b_wing', 'b_slime', 'b_sand'], EMBSTAR = 'town.dg.embstar';
+// 大ボスの素材の使い道：紋章の★（★2・★3。★ごとに 攻撃・回復 +5%）と装備作りの 2 つだけ
+const BOSS_MATS = ['b_fang', 'b_wing', 'b_slime', 'b_sand'], EMBSTAR = 'town.dg.embstar';
 const EMB_COST = { 1: { b_fang: 3, b_wing: 2 }, 2: { b_slime: 3, b_sand: 2 } }; // 今の★ → 次へ上げる材料
 const embStar = (x) => Math.max(1, Math.min(3, ((ls().get(EMBSTAR, {}) || {})[x]) | 0));
 const bossMatTop = () => { const bag = ls().get(BAG, {}) || {}; return BOSS_MATS.filter((m) => (bag[m] || 0) > 0).sort((a, b) => bag[b] - bag[a])[0] || null; };
@@ -511,50 +516,44 @@ function viewRaid() {
   done();
 }
 
-// ---------- 修行（道場）：かかし 3 体に技を当てる稽古。仲間が合わせて 24 回動いたら終わり ----------
-//   点＝与えたダメージ＋防いだ量＋回復。自分の技は使った回数だけ稽古がたまり、★が上がる（どのモードでも強くなる）
-const RANKS = [[0, '入門'], [500, '十級'], [900, '五級'], [1400, '初段'], [2000, '二段'], [2800, '三段'], [3800, '師範']];
-const rankOf = (sc) => RANKS.filter(([t]) => sc >= t).pop()[1];
-function viewDojo() {
-  const k = myJob(), D = ls().get(DOJO, {}) || {}, b = (D.best || {})[k] || 0, eq = myEq(k), M = mastOf(k);
-  C.root.innerHTML = `<section class="dg-panel dgc">
-    <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>修行・道場</small></div>
-    <div class="dgc-dojo"><span class="dgc-art">${C.spr('e', 'kakashi', 'dgc-spr')}</span><span class="dgc-tx"><b>かかしに技を当てる稽古</b><small>仲間が24回動くまで・点で段が上がる</small></span></div>
-    <p class="dgc-rank"><span>${JOB[k].name}の段 <b>${rankOf(b)}</b></span><span>最高 <b>${b.toLocaleString()}</b>点</span></p>
-    <h3 class="dgc-h">持っていく技の★（使うと稽古がたまる）</h3>
-    <ul class="dgc-list dgc-body">${eq.map((s) => { const S = G.SKILLS[s], n = M[s] || 0, nt = nextT(n), st = starOf(n); return `<li><div class="dgc-row">${C.ic(S.icon, 22)}<span class="dgc-tx"><b>${S.name}</b><small class="dgc-mbar"><i style="width:${nt ? Math.round((n / nt) * 100) : 100}%"></i></small></span><em><span class="dgc-star">${'★'.repeat(st)}</span>${nt ? `${n}/${nt}` : '最高'}</em></div></li>`; }).join('')}</ul>
-    <button type="button" class="dg-btn" id="dgcgo">${lic('hammer', 'ffffff', 18)}<span>稽古をはじめる</span></button>
+// ---------- 百階の塔：役職を 1 人えらんで 1 階から。のぼりながら 3 択で仲間・技・パッシブ・Lv を足す（その回だけ） ----------
+let twSel = null;
+function viewTowerStart() {
+  twSel = twSel || myJob();
+  const b = best();
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-tws">
+    <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>百階の塔・最高 ${b.ttop || 0}階</small></div>
+    <p class="dgc-big">はじめの 1 人をえらぶ</p>
+    <ul class="dgc-jobs">${T.TW_JOBS.map((k) => `<li><button type="button" class="${k === twSel ? 'on' : ''}" data-k="${k}"><span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span><b>${JOB[k].name}</b></button></li>`).join('')}</ul>
+    <ul class="dgc-twrule"><li>${lic('swords', '3a7ad8', 16)}<span>のぼりながら仲間が増える（4 人まで）</span></li><li>${lic('sparkles', 'e0a020', 16)}<span>毎階 3 つから 1 つ：技・パッシブ・Lv</span></li><li>${lic('skull', 'e05a48', 16)}<span>25 階ごとに大ボス・負けたら 1 階から</span></li></ul>
+    <button type="button" class="dg-btn" id="dgcgo">${C.icon('swords', { size: 18 })}<span>${JOB[twSel].name}で塔へ</span></button>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
-  $('#dgcgo').addEventListener('click', () => viewParty('dojo', 1));
+  C.root.querySelectorAll('.dgc-jobs [data-k]').forEach((x) => x.addEventListener('click', () => { twSel = x.dataset.k; sfxSoft(); viewTowerStart(); }));
+  $('#dgcgo').addEventListener('click', () => { const run = F.newClimb(Date.now().toString(36), { key: twSel, who: '自分' }, [], { mode: 'tower' }); leaveHome(); C.setRun(run); C.save(); C.battle(); });
   done();
 }
-export function dojoAfter(res) {
-  const run = C.getRun(), k = myJob();
-  const stat = {}; let score = 0;
-  run.team.filter((m) => m.hp == null || m.hp > 0).forEach((m, i) => { const f = res.fighters.find((x) => x.id === 'a' + i); if (!f) return; const s = { d: f.stats.dealt, b: f.stats.blocked, h: f.stats.healed, t: f.stats.taken || 0 }; stat[m.uid] = s; score += s.d + s.b + s.h; });
-  const eq = myEq(k), use = {};
-  for (const e of res.events) if (e.t === 'skill' && e.u === 'a0' && eq.includes(e.k)) use[e.k] = (use[e.k] || 0) + 1; // a0 が自分（いちばん前）
-  const all = ls().get(MAST, {}) || {}, M = all[k] || {}, gains = [];
-  for (const s of eq) { const n0 = M[s] || 0, n1 = n0 + (use[s] || 0); M[s] = n1; gains.push({ s, n0, n1, up: starOf(n1) > starOf(n0) }); }
-  all[k] = M; ls().set(MAST, all);
-  const D = ls().get(DOJO, {}) || {}; D.best = D.best || {}; const b0 = D.best[k] || 0; D.best[k] = Math.max(b0, score); ls().set(DOJO, D);
-  gainXp(k, 2);
-  run.phase = 'dojoend'; run.dojo = { score, b0, gains }; run.last = { floor: 1, stat, dealt: {}, drop: {} };
-  C.save(); C.render();
+// 3 択のカード：名前・いつ・何が起きる（1 行ずつ）
+function twCard(run, o) {
+  const m = o.uid && run.team.find((x) => x.uid === o.uid);
+  const who = m && run.team.length > 1 ? `<i class="dgc-who">${C.roleBadge(m.key, 12)}${C.esc(m.who)}</i>` : '';
+  if (o.type === 'ally') return { ic: C.spr('a', o.key, 'dgc-tspr'), name: JOB[o.key].name, when: '仲間になる', d: `Lv${o.lv}・${G.ALLIES[o.key].job || ''}`, who: '' };
+  if (o.type === 'ps') { const P = T.PASSIVE[o.p], [n, c] = P.icon.split('#'); return { ic: lic(n, c, 24), name: P.name, when: P.when, d: P.d, who, tag: 'パッシブ' }; }
+  if (o.type === 'learn') { const S = G.SKILLS[o.sk]; return { ic: C.ic(S.icon, 24), name: S.name, when: o.out ? G.SKILLS[o.out].name + 'と入れかえ' : '技の空きに入れる', d: S.d, who, tag: '技' }; }
+  return { ic: lic('star', 'e0a020', 24), name: `Lv +${o.n}`, when: 'すぐ', d: 'HP・攻撃・速さが上がる', who, tag: 'Lv' };
 }
-function viewDojoEnd(run) {
-  const R = run.dojo, k = myJob(), nb = R.score > R.b0;
-  C.root.innerHTML = `<section class="dg-panel dgc dgc-res win">
-    <div class="dgc-top"><b>${lic('hammer', '3a7ad8', 18)}<span>稽古おわり</span></b><small>${JOB[k].name}の段 ${rankOf(Math.max(R.score, R.b0))}</small></div>
-    <p class="dgc-score"><b>${R.score.toLocaleString()}</b><span>点</span>${nb ? '<i class="dgc-mvp">最高</i>' : `<small>最高 ${R.b0.toLocaleString()}</small>`}</p>
-    <div class="dgc-statw" id="dgcstat">${statHtml(run, run.last.stat)}</div>
-    <h3 class="dgc-h">技の稽古</h3>
-    <ul class="dgc-gain">${R.gains.map((g) => { const S = G.SKILLS[g.s], nt = nextT(g.n1); return `<li>${C.ic(S.icon, 16)}<b>${S.name}</b><span>+${g.n1 - g.n0}</span><span class="dgc-star">${'★'.repeat(starOf(g.n1))}</span>${g.up ? '<i class="dgc-mvp">★UP</i>' : `<small>${nt ? g.n1 + '/' + nt : '最高'}</small>`}</li>`; }).join('')}</ul>
-    <div class="dgc-2b"><button type="button" class="dg-btn sub" id="dgchome">はじめの画面</button><button type="button" class="dg-btn" id="dgcagain">もう一度</button></div>
+function viewTowerPick(run) {
+  if (!run.offer) { run.offer = T.rollPick(run); C.save(); }
+  let sel = -1;
+  const ally = run.offer[0] && run.offer[0].type === 'ally';
+  C.root.innerHTML = `<section class="dg-panel dgc">
+    <div class="dgc-top"><b>${C.icon('check', { size: 18 })}<span>${run.floor}階 クリア</span></b><small>${ally ? '仲間を 1 人' : '3 つから 1 つ'}</small></div>
+    <ul class="dgc-tw">${run.offer.map((o, i) => { const c = twCard(run, o); return `<li><button type="button" data-i="${i}"><span class="dgc-tic">${c.ic}</span><span class="dgc-ttx"><span class="dgc-t1">${c.tag ? `<i class="dgc-tg">${c.tag}</i>` : ''}<b>${c.name}</b>${c.who}</span><span class="dgc-t2"><em>${c.when}</em></span><span class="dgc-t3">${c.d}</span></span></button></li>`; }).join('')}</ul>
+    ${teamList(run)}
+    <button type="button" class="dg-btn" id="dgctake" disabled>えらんで ${run.floor + 1}階へ</button>
   </section>`;
-  $('#dgchome').addEventListener('click', () => { C.setRun(null); C.save(); viewModes(); });
-  $('#dgcagain').addEventListener('click', () => { C.setRun(null); C.save(); viewParty('dojo', 1); });
+  C.root.querySelectorAll('.dgc-tw button').forEach((b) => b.addEventListener('click', () => { sel = +b.dataset.i; C.root.querySelectorAll('.dgc-tw button').forEach((x) => x.classList.toggle('on', x === b)); $('#dgctake').disabled = false; sfxSoft(); }));
+  $('#dgctake').addEventListener('click', () => { if (sel < 0) return; T.takePick(run, run.offer[sel]); F.nextFloor(run); C.save(); C.battle(); });
   done();
 }
 
@@ -575,7 +574,7 @@ async function viewParty(mode, floor, raid = null) {
   let pick = (ls().get(MATES, []) || []).filter((id) => list.some((v) => v.id === id)).slice(0, 3);
   for (const v of list) { if (pick.length >= 3) break; if (!pick.includes(v.id)) pick.push(v.id); }
   const k = myJob(), lv = myLv(k);
-  const title = mode === 'dojo' ? '修行・道場' : mode === 'boss' ? (raid ? G.ENEMIES[raid].name : floor + '階の大ボス') : '1階から';
+  const title = mode === 'boss' ? (raid ? G.ENEMIES[raid].name : floor + '階の大ボス') : '1階から';
   const draw = () => {
     const sel = pick.map((id) => list.find((v) => v.id === id));
     C.root.innerHTML = `<section class="dg-panel dgc">
@@ -586,16 +585,16 @@ async function viewParty(mode, floor, raid = null) {
       </div>
       <p class="dgc-hint">押して入れる・外す（仲間も Lv${lv}）</p>
       <ul class="dgc-cand">${list.map((v) => `<li><button type="button" class="${pick.includes(v.id) ? 'on' : ''}" data-v="${v.id}">${C.roleBadge(v.key, 14)}<b>${C.esc(v.who)}</b><span>${JOB[v.key].name}</span><i>${pick.includes(v.id) ? '入っている' : '入れる'}</i></button></li>`).join('')}</ul>
-      <button type="button" class="dg-btn" id="dgcgo"${pick.length === 3 ? '' : ' disabled'}>${C.icon('swords', { size: 18 })}<span>${raid && F.RAIDS[raid].key ? '鍵を使って出発' : mode === 'dojo' ? 'この 4 人で稽古' : 'この 4 人で出発'}</span></button>
+      <button type="button" class="dg-btn" id="dgcgo"${pick.length === 3 ? '' : ' disabled'}>${C.icon('swords', { size: 18 })}<span>${raid && F.RAIDS[raid].key ? '鍵を使って出発' : 'この 4 人で出発'}</span></button>
     </section>`;
-    $('#dgcback').addEventListener('click', () => (mode === 'dojo' ? viewDojo() : mode === 'boss' ? viewBossPick(raid ? 'raid' : 'boss') : viewModes()));
+    $('#dgcback').addEventListener('click', () => (mode === 'boss' ? viewBossPick(raid ? 'raid' : 'boss') : viewModes()));
     const flip = (id) => { if (pick.includes(id)) pick = pick.filter((x) => x !== id); else if (pick.length < 3) pick.push(id); draw(); };
     C.root.querySelectorAll('[data-v],[data-x]').forEach((b) => b.addEventListener('click', () => flip(b.dataset.v || b.dataset.x)));
     $('#dgcgo').addEventListener('click', () => {
       const kk = raid && F.RAIDS[raid].key;
       if (kk && !qs.has('dgall')) { const o = rsGet(kk); if (o.keys < 1) return viewBossPick('raid'); o.keys--; rsSet(kk, o); } // 鍵は入る時に 1 つ使う
       ls().set(MATES, pick);
-      const me = { key: k, lv, eq: myEq(k), who: '自分', up: upOf(k) }; // 技の★（修行の稽古）
+      const me = { key: k, lv, eq: myEq(k), who: '自分' };
       const mates = pick.map((id) => { const v = list.find((x) => x.id === id); return { id: v.id, who: v.who, key: v.key, lv }; });
       const run = F.newClimb(Date.now().toString(36), me, mates, { mode, floor, raid, kit: myKit() });
       leaveHome(); C.setRun(run); C.save(); C.battle();
@@ -609,20 +608,20 @@ const dropIc = (k) => { const [n, c] = F.DROP[k].icon.split('#'); return lic(n, 
 // ---------- 通常・ボスの挑戦の中 ----------
 // 上の帯：今の階・恵みの数・次の大ボス
 export function topBar(run) {
-  const nb = Math.min(F.FLOOR_MAX, Math.ceil(run.floor / F.BOSS_EVERY) * F.BOSS_EVERY);
-  return `<div class="dgc-top"><b>${C.icon('flag', { size: 18 })}<span>${run.floor}階</span></b><small>${run.mode === 'dojo' ? '修行・24 回動くまで' : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : `恵み ${run.bless.length}・大ボス ${nb}階`}</small></div>`;
+  const nb = Math.ceil(run.floor / F.BOSS_EVERY) * F.BOSS_EVERY;
+  return `<div class="dgc-top"><b>${C.icon('flag', { size: 18 })}<span>${run.floor}階</span></b><small>${run.mode === 'tower' ? `百階の塔・${run.team.length}人・大ボス ${nb}階` : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : `恵み ${run.bless.length}・大ボス ${nb}階`}</small></div>`;
 }
 export function view(run) {
   if (run.phase === 'next') return viewFloor(run, true);
   if (run.phase === 'bless') return viewBless(run);
   if (run.phase === 'over' || run.phase === 'clear') return viewEnd(run);
-  if (run.phase === 'dojoend') return viewDojoEnd(run);
+  if (run.phase === 'tpick') return viewTowerPick(run);
   viewReady(run);
 }
 // 読みなおした時など：今の階から再開（自動では始めない）
 function viewReady(run) {
   C.root.innerHTML = `<section class="dg-panel dgc">${topBar(run)}
-    <p class="dgc-big">${run.mode === 'dojo' ? '道場で稽古' : run.raid ? G.ENEMIES[run.raid].name : F.floorType(run.floor) === 'boss' ? '大ボスの階' : run.floor + '階へ'}</p>
+    <p class="dgc-big">${run.raid ? G.ENEMIES[run.raid].name : F.floorType(run.floor) === 'boss' ? '大ボスの階' : run.floor + '階へ'}</p>
     <div class="dg-foes dgc-foes">${F.foesOf(run).filter((e) => !e.reserve).map((e) => `<button type="button" class="dg-foe" data-k="${e.key}" data-lv="${e.lv}"><span class="dg-art e">${C.spr('e', e.key)}</span><b>${G.ENEMIES[e.key].name}</b><small>Lv${e.lv}</small></button>`).join('')}</div>
     ${teamList(run)}
     <button type="button" class="dg-btn" id="dgcgo">${C.icon('swords', { size: 18 })}<span>たたかう</span></button>
@@ -633,7 +632,7 @@ function viewReady(run) {
   C.root.querySelectorAll('.dgc-team li[data-uid]').forEach((b) => b.addEventListener('click', () => { const m = run.team.find((x) => x.uid === b.dataset.uid); if (m) C.hydrate(C.sheet(`<div class="dg-shead">${C.spr('a', m.key, 'dg-sspr')}<div><h2>${C.esc(m.who)}</h2><p>${G.ALLIES[m.key].name} Lv${m.lv}</p></div></div>${C.unitHtml(m, 'a')}`)); }));
   $('#dgcgo').addEventListener('click', () => C.battle());
   $('#dgchome').addEventListener('click', goHome);
-  $('#dgcquit').addEventListener('click', () => { if (run.mode === 'dojo') return quitRun(); if (confirm('この挑戦をやめますか？（次は 1 階から）')) { run.phase = 'over'; record(run); C.save(); C.render(); } });
+  $('#dgcquit').addEventListener('click', () => { if (confirm('この挑戦をやめますか？（次は 1 階から）')) { run.phase = 'over'; record(run); C.save(); C.render(); } });
   done();
 }
 function teamList(run) {
@@ -700,7 +699,7 @@ function viewEnd(run) {
   const src = run.tot || Object.fromEntries(Object.entries(run.dmg || {}).map(([k, n]) => [k, { d: n }]));
   const drops = Object.entries(run.drops || {});
   C.root.innerHTML = `<section class="dg-panel dgc dgc-res ${clear ? 'win' : 'lose'}">
-    <div class="dgc-top"><b>${C.icon(clear ? 'crown' : 'flag', { size: 18 })}<span>${clear ? (boss ? (run.raid ? 'レイドに勝った' : '大ボスをたおした') : '100階 踏破！') : boss ? '負けてしまった' : `${run.floor}階で力つきた`}</span></b><small>${boss || clear ? '' : '次は 1 階から'}</small></div>
+    <div class="dgc-top"><b>${C.icon(clear ? 'crown' : 'flag', { size: 18 })}<span>${clear ? (boss ? (run.raid ? 'レイドに勝った' : '大ボスをたおした') : '百階の塔 踏破！') : boss ? '負けてしまった' : `${run.floor}階で力つきた`}</span></b><small>${boss || clear ? '' : run.mode === 'tower' ? '次は 1 階から' : `最高 ${best().top || 0}階`}</small></div>
     <div class="dgc-statw" id="dgcstat">${statHtml(run, src)}</div>
     <h3 class="dgc-h">手に入れた物</h3>
     <p class="dgc-drops">${drops.length ? drops.map(([k, n]) => `<span>${dropIc(k)}${F.DROP[k].name} ×${n}</span>`).join('') : `<span class="none">${run.capped ? 'きょうの大ボスの宝箱はおしまい' : 'なし'}</span>`}</p>
@@ -752,7 +751,8 @@ export function record(run) {
   if (!run || run.counted) return;
   run.counted = true;
   const b = best(), top = run.phase === 'clear' ? run.floor : run.floor - 1;
-  if (run.mode !== 'boss') { b.top = Math.max(b.top || 0, top); if (run.phase === 'clear') b.clears = (b.clears || 0) + 1; }
+  if (run.mode === 'climb') b.top = Math.max(b.top || 0, top); // 通常：終わりなく。最高の階を残す
+  if (run.mode === 'tower') { b.ttop = Math.max(b.ttop || 0, top); if (run.phase === 'clear') b.clears = (b.clears || 0) + 1; } // 百階の塔：踏破の回数
   ls().set(BEST, b);
   const bag = ls().get(BAG, {}) || {};
   for (const [k, n] of Object.entries(run.drops || {})) {
@@ -772,6 +772,7 @@ async function recApi() {
   return REC;
 }
 async function report(run, end) {
+  if (run.mode === 'tower' || run.floor > F.FLOOR_MAX) return; // 受け口は通常の 100 階まで・ボス（塔はその回だけ）
   const A = await recApi(); if (!A) return;
   const sent = run.sent || {}, drops = {};
   for (const [k, n] of Object.entries(run.drops || {})) { const d = n - (sent[k] || 0); if (d > 0 && !k.startsWith('emb_')) drops[k] = d; }
@@ -782,13 +783,12 @@ async function report(run, end) {
 // 戦いのあと（app.js の battle() から）
 export function after(res) {
   const run = C.getRun();
-  if (run.mode === 'dojo') return dojoAfter(res); // 修行：点と技の稽古
   const out = F.applyClimb(run, res);
   if (out.win && run.mode === 'boss' && !run.raid) { // 大ボス：1 日 2 体まで宝箱。こえた分は何も出ない
     if (bossLeft() > 0) { bossCount(); run.chest = 1; } else { run.drops = {}; run.capped = 1; }
     ls().set(BKILLS, (ls().get(BKILLS, 0) | 0) + 1); // 記録：倒した大ボスの数（この端末）
   }
-  if (out.win) { const r = gainXp(myJob(), run.raid || F.floorType(out.floor) === 'boss' ? 6 : 1); if (r.lv > (run.lvShown || 0)) run.lvShown = r.lv; } // 役職の経験：1 階で 1・大ボスで 6
+  if (out.win) { const r = gainXp(run.mode === 'tower' ? run.team[0].key : myJob(), run.raid || F.floorType(out.floor) === 'boss' ? 6 : 1); if (r.lv > (run.lvShown || 0)) run.lvShown = r.lv; } // 役職の経験：1 階で 1・大ボスで 6
   if (out.win && run.phase !== 'clear' && run.mode !== 'boss' && out.floor % F.BLESS_EVERY === 0) report(run, false); // 10 階ごとのまとめ送り
   C.save();
   C.render();
@@ -901,7 +901,6 @@ function addStyle() {
 .dgc-gh{display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;min-height:40px}.dgc-gh .dgc-art{width:40px;height:40px;overflow:hidden}.dgc-gh .dgc-spr{width:40px;height:40px}.dgc-gl{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin:4px 0 0}.dgc-gl span{display:flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap;overflow:hidden}.dgc-gl em{font-style:normal;font-weight:700;margin-left:auto}
 .dgc-bag .bg-note,.dgc-bag .bg-body p.muted{display:none}.dgc-bag div>small{display:block;white-space:nowrap;overflow:hidden} /* 遊ぶの長い説明はダンジョンでは出さない（1 行に収める） */
 .dgc-set.none{opacity:.6}.dgc-wear:disabled{opacity:.7;border-color:rgba(0,0,0,.2)}
-.dgc-dojo{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.75);border:2px solid #3a7ad8}
 .dgc-rank{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:14px;white-space:nowrap}.dgc-rank b{font-size:17px;color:#3a7ad8}
 .dgc-mbar{display:block;height:6px;border-radius:3px;background:rgba(0,0,0,.1);overflow:hidden;margin-top:3px}.dgc-mbar i{display:block;height:100%;background:#e0a020}
 .dgc-score{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:0;white-space:nowrap}.dgc-score b{font-size:34px;color:#3a7ad8}.dgc-score small{font-size:12px;opacity:.7}
@@ -966,6 +965,40 @@ function addStyle() {
 .dgc-bless span{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dgc-bless button.on{border-color:#e0a020;background:#fff6dc}
 .dgc>.dg-btn:last-child,.dgc>.dg-quit:last-child{margin-top:auto}
+.dgc-home .dgc-modes{flex:1 1 auto;min-height:0;overflow:hidden;grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);gap:8px;align-content:stretch}
+.dgc-home .dgc-mode{position:relative;overflow:hidden;isolation:isolate;flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:12px;padding:10px 14px;text-align:left;border:0;border-radius:16px;color:#fff;background:radial-gradient(90% 130% at 92% 50%,color-mix(in srgb,var(--mc) 35%,#fff) 0%,transparent 60%),linear-gradient(135deg,color-mix(in srgb,var(--mc) 50%,#0e1220) 0%,var(--mc) 100%);box-shadow:0 4px 0 color-mix(in srgb,var(--mc) 45%,#000),inset 0 0 0 2px rgba(255,255,255,.22);transition:transform .12s,box-shadow .12s,filter .12s;-webkit-tap-highlight-color:transparent}
+.dgc-home .dgc-mode:active{transform:translateY(3px) scale(.985);box-shadow:0 1px 0 color-mix(in srgb,var(--mc) 45%,#000),0 0 22px color-mix(in srgb,var(--mc) 70%,#fff),inset 0 0 0 2px rgba(255,255,255,.55);filter:brightness(1.15)}
+.dgc-mc{position:absolute;right:-24px;top:50%;width:160px;height:160px;margin-top:-80px;color:#fff;opacity:.26;z-index:-1;pointer-events:none;animation:dgcspin 48s linear infinite}
+@keyframes dgcspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dgc-mc,.dgc-live{animation:none}}
+.dgc-home .dgc-mode .dgc-mi{flex:none;order:0;align-self:flex-start;width:clamp(56px,14vh,96px);height:clamp(56px,14vh,96px);max-height:calc(100% - 0px);border-radius:14px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 62%,rgba(255,255,255,.5),rgba(255,255,255,.08) 72%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.dgc-home .dgc-mode .dgc-mi>*{width:100%!important;height:100%!important;object-fit:contain}
+.dgc-mt{flex:1;min-width:0;align-self:center;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.dgc-home .dgc-mode b{font-size:22px;line-height:1.15;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.dgc-home .dgc-mode small{font-size:12px;opacity:.95;white-space:nowrap;max-width:100%;overflow:hidden}
+.dgc-home .dgc-prog,.dgc-home .dgc-prog.on{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.3);color:#fff}
+.dgc-home .dgc-prog.on{background:rgba(255,255,255,.92);color:color-mix(in srgb,var(--mc) 70%,#000)}
+.dgc-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2fd25a;box-shadow:0 0 6px #2fd25a;animation:dgclive 1.2s ease-in-out infinite}
+@keyframes dgclive{50%{opacity:.3}}
+.dgc-tw{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dgc-tw button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:2px solid rgba(0,0,0,.1);background:rgba(255,255,255,.9);font:inherit;color:inherit;text-align:left;transition:transform .1s}
+.dgc-tw button:active{transform:scale(.98)}
+.dgc>.dgc-tw{flex:1 1 auto;min-height:0}.dgc-tw li{flex:1 1 0;display:flex;min-height:0;max-height:220px}.dgc-tw li>button{height:100%;padding:10px 14px;gap:12px}.dgc-tw .dgc-tic{width:56px;height:56px}.dgc-tw .dgc-t1 b{font-size:18px}.dgc-tw .dgc-t3{font-size:14px}
+.dgc-tw button.on{border-color:#e0a020;box-shadow:0 0 0 3px rgba(224,160,32,.3);background:#fff8e6}
+.dgc-tic{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:rgba(0,0,0,.05);overflow:hidden}
+.dgc-tic .dgc-tspr{width:44px!important;height:44px!important;object-fit:contain}
+.dgc-ttx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dgc-t1{display:flex;align-items:center;gap:6px;min-width:0}.dgc-t1 b{font-size:16px;white-space:nowrap;overflow:hidden}
+.dgc-tg{font-style:normal;flex:none;font-size:10px;font-weight:700;padding:1px 5px;border-radius:6px;background:#2a3350;color:#fff}
+.dgc-who{font-style:normal;font-size:11px;display:inline-flex;align-items:center;gap:3px;opacity:.75;white-space:nowrap;margin-left:auto}
+.dgc-t2 em{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.07);white-space:nowrap}
+.dgc-t3{font-size:13px;white-space:nowrap;overflow:hidden}
+.dgc-jobs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dgc-jobs button{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:12px;border:2px solid rgba(0,0,0,.1);background:rgba(255,255,255,.85);font:inherit;color:inherit}
+.dgc-jobs button.on{border-color:#e0a020;background:#fff8e6;box-shadow:0 0 0 3px rgba(224,160,32,.3)}
+.dgc-jobs b{white-space:nowrap;font-size:14px}
+.dgc-tws .dgc-jobs{flex:1 1 auto;min-height:0;grid-auto-rows:minmax(0,1fr)}.dgc-tws .dgc-jobs li{display:flex;min-height:0}.dgc-tws .dgc-jobs button{height:100%;justify-content:center;padding:8px 4px}.dgc-tws .dgc-jobs .dgc-art{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}.dgc-tws .dgc-jobs .dgc-art>*{height:100%!important;max-height:170px;width:auto!important;max-width:100%;object-fit:contain}.dgc-tws .dgc-jobs b{font-size:16px}
+.dgc-twrule{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.dgc-twrule li{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
 `;
   document.head.append(s);
 }

@@ -9,8 +9,9 @@ import * as G from './rules.js';
 import { JOB_KEYS, jobOfName } from '../jobs/data.js';
 import { learned, recSkills } from './skills20.js';
 import { applyKit, KEYP, EMB, BOSS_EMB, BOSS_EMB_P } from './kit.js';
+import { applyPassives, towerMember, TW_LV0 } from './tower.js';
 
-export const FLOOR_MAX = 100;   // 100 階で踏破
+export const FLOOR_MAX = 100;   // 百階の塔は 100 階で踏破（通常は終わりなく続く）
 export const BOSS_EVERY = 25;   // 大ボスの階
 export const BLESS_EVERY = 10;  // 階の恵みをえらぶ間かく
 export const ELITE_EVERY = 5;   // 強い敵の階
@@ -21,7 +22,7 @@ export const floorType = (fl) => (fl % BOSS_EVERY === 0 ? 'boss' : fl % ELITE_EV
 export const bossFloors = () => Array.from({ length: FLOOR_MAX / BOSS_EVERY }, (_, i) => (i + 1) * BOSS_EVERY);
 // 大ボス：階ごとに別のボス（見た目も別）
 export const BOSS_AT = { 25: 'boss', 50: 'b50', 75: 'b75', 100: 'b100' };
-export const bossOf = (fl) => BOSS_AT[fl] || 'boss';
+export const bossOf = (fl) => BOSS_AT[((fl - 1) % FLOOR_MAX) + 1] || 'boss'; // 通常は 100 階のあともくり返す
 // レイドのボス（ボスのモードで戦える）。key：入る時に鍵を 1 つ使う（job_test.html と同じ 魔眼の鍵・天翼の鍵）。top：その階の大ボスをたおすと出る
 //   lv：前の決まった Lv（使わない時の予備）。k：自分たち 4 人の Lv から敵の Lv を出す [かける数, 足す数]（ボスのモードの強さは bossLv）
 //   k は Lv10・30・50 のためしで、レイドは勝ちが半分くらい・大ボスは 4 回に 3 回くらいになるように合わせた（数字はボスごとの強さのちがいを打ち消す）
@@ -104,25 +105,25 @@ export const runLv = (m, fl) => m.lv + Math.floor((fl - 1) / TUNE.GROW);
 // 新しい挑戦。mode：'climb'（1 階から）・'boss'（floor の大ボス 1 戦）
 //   kit：自分の紋章と装備（{ emb: { b, s }, wear, arm }。始めた時の形を写して持つ）。raid：ボスのモードのレイドのボス
 export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = null, kit = null } = {}) {
+  if (mode === 'tower') return { v: 1, mode, seed: String(seed), floor: 1, raid: null, kit: null, phase: 'prebattle', team: [towerMember(me.key, me.lv || TW_LV0, 'u1', me.who || '自分', true)], pick: ['u1'], bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null }; // 百階の塔：1 人から
   const team = [member({ ...me, me: true }, 'u1'), ...mates.slice(0, PARTY - 1).map((v, i) => member(v, 'u' + (i + 2)))];
   return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, raid: mode === 'boss' && RAIDS[raid] ? raid : null, kit: kit || null, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
 }
 // rules.js の形（app.js の戦いの画面がそのまま使える）：今の階を { row, type }
-export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : run.mode === 'dojo' ? 'battle' : floorType(run.floor) });
-// 修行（道場）の的：かかし 3 体（倒しきれない。決まった回数動いたら稽古おわり。rules.js の DOJO_ACTS）
-export const DOJO = [{ key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }];
-export const foesOf = (run) => (run.mode === 'dojo' ? DOJO.map((x) => ({ ...x })) : encounter(run.floor, run.seed, run.raid, run.mode === 'boss' ? bossLv(run) : 0));
+export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : floorType(run.floor) });
+export const foesOf = (run) => { const e = encounter(run.floor, run.seed, run.raid, run.mode === 'boss' ? bossLv(run) : 0); if (run.mode !== 'tower') return e; let n = 0; return e.filter((x) => x.reserve || n++ < Math.max(1, run.team.length)); }; // 塔：敵の数は仲間の数まで
 // 戦いに出る形。Lv は挑戦の中の伸びを足し、名前はプレイヤーの名前にする
 export function fighters(run) {
   let me = null;
   const a = run.team.filter((m) => m.hp > 0).map((m, i) => {
-    const lv = run.mode === 'boss' || run.mode === 'dojo' ? m.lv : runLv(m, run.floor);
-    const f = G.makeFighter({ ...m, lv, hp: m.hp == null ? null : Math.round(m.hp * G.maxHpOf({ ...m, lv }) / G.maxHpOf(m)) }, 'a', i);
+    const lv = run.mode === 'boss' ? m.lv : runLv(m, run.floor);
+    const f = G.makeFighter({ ...m, up: {}, lv, hp: m.hp == null ? null : Math.round(m.hp * G.maxHpOf({ ...m, lv }) / G.maxHpOf(m)) }, 'a', i);
     f.name = m.who; if (m.me) me = f; return f;
   });
   const e = foesOf(run).map((x, i) => G.makeFighter(x, 'e', i));
   applyBless(run, a, e);
-  applyKit(me, a, run.kit); // 自分の紋章と装備
+  if (run.mode === 'tower') applyPassives(run, a); // 百階の塔：その回だけのパッシブ
+  else applyKit(me, a, run.kit); // 自分の紋章と装備
   return { a, e };
 }
 // 戦いの種（同じ挑戦・同じ階なら同じ戦い）
@@ -187,15 +188,15 @@ export function applyClimb(run, res) {
   for (const [k, n] of Object.entries(out.drop)) run.drops[k] = (run.drops[k] || 0) + n;
   // 倒れた仲間は 20% で起きる。10 階ごとに 30% 回復
   for (const m of run.team) { const mx = G.maxHpOf(m); if (m.hp <= 0) m.hp = Math.round(mx * 0.2); if (run.floor % BLESS_EVERY === 0) m.hp = Math.min(mx, m.hp + Math.round(mx * 0.3)); }
-  if (run.mode === 'boss' || run.floor >= FLOOR_MAX) { run.phase = 'clear'; run.last = out; return out; }
-  run.phase = run.floor % BLESS_EVERY === 0 ? 'bless' : 'next';
+  if (run.mode === 'boss' || (run.mode === 'tower' && run.floor >= FLOOR_MAX)) { run.phase = 'clear'; run.last = out; return out; }
+  run.phase = run.floor % BLESS_EVERY === 0 ? 'bless' : run.mode === 'tower' ? 'tpick' : 'next'; // 塔は毎階 3 択
   run.last = out;
   return out;
 }
 // 次の階へ（恵みをえらんだ後も）
 export function nextFloor(run, bless) {
   if (bless && BLESS[bless] && blessCount(run, bless) < BLESS[bless].max) run.bless.push(bless);
-  run.floor = Math.min(FLOOR_MAX, run.floor + 1); run.offer = null; run.phase = 'prebattle';
+  run.floor = run.mode === 'tower' ? Math.min(FLOOR_MAX, run.floor + 1) : run.floor + 1; run.offer = null; run.phase = 'prebattle';
   return run;
 }
 

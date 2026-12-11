@@ -544,7 +544,7 @@ async function battle() {
     else if (e.t === 'end') { root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
   }
   if (stop || st3.S.dead) return;
-  if (boss && res.win) { sfx('clear'); await st3.banner(run.mode && run.floor < FL.FLOOR_MAX ? '大ボス撃破！' : '踏破！'); } else if (res.win) sfx('win');
+  if (boss && res.win) { sfx('clear'); await st3.banner(run.mode === 'tower' && run.floor >= FL.FLOOR_MAX ? '踏破！' : '大ボス撃破！'); } else if (res.win) sfx('win');
   await stage.wait(0.4);
   if (stop) return;
   stage.dispose(); stage = null;
