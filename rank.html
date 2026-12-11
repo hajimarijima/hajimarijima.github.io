@@ -61,7 +61,7 @@
 <script type="module">
 import { loadAll, load, nav, esc, villagerUrl, showError, emptyNote } from './js/common.js';
 import { icon } from './js/icons.js';
-import { apiBase, whoami } from './js/mine.js';
+import { whoami } from './js/mine.js';
 nav('rank.html');
 const TOP = 10; // 何位まで並べるか
 
@@ -161,24 +161,14 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
   const refN = {};
   for (const v of D.villagers) if (v.referredBy && !v.left) refN[v.referredBy] = (refN[v.referredBy] || 0) + 1;
   const count = (get, unit, sub) => () => ({ body: listHtml(ranked(people.map((v) => [v.key, get(v), sub ? sub(v) : 0])), { val: (r) => `${num(r.val)}<small>${unit}</small>` }, 'まだ記録がありません。') });
-  let coinRequest;
-  async function coinRank() {
-    if (!coinRequest) {
-      coinRequest = fetch(apiBase(D.config) + '/play/coin-ranking').then(async response => {
-        if (!response.ok) throw new Error('ランキングを読み込めませんでした');
-        const { rows } = await response.json();
-        return ranked(rows.filter(row => byKey.has(row.key)).map(row => [row.key, row.coin]));
-      }).catch(error => { coinRequest = null; throw error; });
-    }
-    const rows = await coinRequest;
-    return { body: listHtml(rows, { val: r => `${num(r.val)}<small>枚</small>` }, 'まだシマコインの記録がありません。') };
-  }
+  // シマコイン：life.json の coin（毎日の更新が L.coin に入れた数）。受け口に /play/coin-ranking の口はないので読みに行かない（12/11 本人「読み込まれない」の直し）
+  const coinRank = count((v) => Math.max(0, Math.floor(Number(life(v.key).coin) || 0)), '枚');
 
   // 種類：[id, タブの名前, アイコン, 見出し, 説明（1 行）, 作る関数, 出すか]
   const KINDS = [
     ['fish', '魚の大きさ', 'fish', '釣り（大きさ）', `島でいちばん大きな魚${F.catches ? `（これまでに ${num(F.catches)} 匹）` : ''}`, fishSize, true],
     ['catch', '釣った数', 'waves', '釣った数', '釣った魚の数（遊ぶの釣りもふくむ）', count((v) => life(v.key).fished || 0, '匹'), true],
-    ['coin', 'シマコイン', 'medal', 'シマコイン', '所持枚数が多い順・上位10人', coinRank, !!apiBase(D.config) && D.config.coin?.on],
+    ['coin', 'シマコイン', 'medal', 'シマコイン', '所持枚数が多い順・上位10人', coinRank, !!D.config.coin?.on],
     ['level', 'レベル', 'crown', 'レベル', 'レベルが高い順（同じなら経験値が多い順）', () => ({ body: listHtml(ranked(people.map((v) => [v.key, life(v.key).level || 0, life(v.key).xp || 0])), { val: (r) => `<small>Lv</small> ${r.val}`, l2: (r) => `経験値 ${num(r.sub || 0)}` }, 'まだ記録がありません。') }), true],
     ['wood', '木こり', 'trees', '木こり', '木を切って集めた数', count((v) => (life(v.key).gathered || {}).wood || 0, '個'), true],
     ['stone', '石掘り', 'pickaxe', '石掘り', '岩を掘って集めた数', count((v) => (life(v.key).gathered || {}).stone || 0, '個'), true],
@@ -198,7 +188,6 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     if (location.hash.slice(1) !== K[0]) history.replaceState(null, '', '#' + K[0]);
     const heading = `<h2 class="rk-head">${icon(K[2], { size: 20 })}${K[3]}</h2><p class="muted rk-note">${K[4]}</p>`;
     extra.replaceChildren();
-    if (K[0] === 'coin') panel.innerHTML = heading + '<p role="status">読み込み中…</p>';
     try {
       const out = await K[5]();
       if (opened !== view) return;
