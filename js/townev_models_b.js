@@ -283,7 +283,7 @@ export function makePolice() {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) win(g, sx * w / 2, 2.65, sz * 1.5, sx * Math.PI / 2, 1.4, 1.7, { frame: 0xffffff, sill: 0xc8ccd2 });
   win(g, 0, 2.65, -F, Math.PI, 1.4, 1.7, { frame: 0xffffff, sill: 0xc8ccd2 });
   // 看板「けいさつ」・星の紋・赤いあかり
-  sign(g, 'けいさつ', 3.4, 0.72, { bg: NAVY, frame: 0xe8c040, fg: 0xffffff, side: 0x16264a }, 0, 4.95, F);
+  sign(g, '警察署', 3.4, 0.72, { bg: NAVY, frame: 0xe8c040, fg: 0xffffff, side: 0x16264a }, 0, 4.95, F);
   disc(g, 0.46, 0.1, 0xe8c040, -2.95, 4.95, F); disc(g, 0.37, 0.06, NAVY, -2.95, 4.95, F + 0.1); star(g, 0.28, 0.1, 0xf2cf4a, -2.95, 4.95, F + 0.14);
   C(g, 0.2, 0.25, 0.2, 0x3a3a40, 1.9, 4.55, F + 2.2); S(g, 0.3, MG(0xe8322a, 0.75), 1.9, 4.9, F + 2.2); C(g, 0.12, 0.17, 0.1, 0x3a3a40, 1.9, 5.22, F + 2.2);
   // 植木鉢・白い自転車（荷台に白い箱）
@@ -427,8 +427,8 @@ export function makeGreengrocer() {
   const YR = gableRoof(g, w, d, h, ROOF, WALL, { rh: 2.6, ov: 0.45, sx: 0.5, boards: 0xc9a878, wood: WOOD, kawara: true, rows: 6 });
   // 屋根の上の看板（棟に立てた柱 2 本と、厚い板）
   { const yb = YR.ridgeTop - 0.05; for (const sx of [-1, 1]) { V(g, sx * 1.3 - 0.08, sx * 1.3 + 0.08, yb, yb + 0.75, -0.08, 0.08, WOOD); rod(g, [sx * 1.3, yb + 0.1, -0.06], [sx * 1.3, yb + 0.55, -0.45], 0.04, WOOD, 4); }
-    sign(g, 'やさい・くだもの', 3.8, 0.85, { bg: 0xfaf4e6, frame: GRN, fg: 0xd8342c, side: 0x5a1a10, k: 0.8 }, 0, yb + 1.15, 0.08); }
-  sign(g, 'やおや', 3.6, 0.85, { bg: 0xfaf4e6, frame: GRN, fg: 0x2f6a3a, side: 0x1a3a20 }, 0, 4.3, F);
+    sign(g, '野菜・果物', 3.8, 0.85, { bg: 0xfaf4e6, frame: GRN, fg: 0xd8342c, side: 0x5a1a10, k: 0.8 }, 0, yb + 1.15, 0.08); }
+  sign(g, '八百屋', 3.6, 0.85, { bg: 0xfaf4e6, frame: GRN, fg: 0x2f6a3a, side: 0x1a3a20 }, 0, 4.3, F);
   // ひさし（緑と白）とそれを支える柱
   const AF = awning(g, 0, 3.22, F + 0.14, w - 0.2, 1.2, 0.3, GRN, 0xfaf4e6, 10, false); // 短めにして上の段の野菜を見せる
   for (const sx of [-1, 1]) { V(g, sx * (w / 2 - 0.22) - 0.12, sx * (w / 2 - 0.22) + 0.12, 0, AF.fy - 0.02, AF.fz - 0.3, AF.fz - 0.06, WOOD); V(g, sx * (w / 2 - 0.22) - 0.2, sx * (w / 2 - 0.22) + 0.2, 0, 0.14, AF.fz - 0.38, AF.fz + 0.02, 0x8d8b86); }
@@ -466,7 +466,7 @@ export function makePetCafe() {
   frameWalls(g, w, d, FH, h, WHITE, WHITE, 0.36);
   gableRoofZ(g, w, d, h, ROOF, WALL, { rh: 3.0, ov: 0.55, sx: 0.55, wood: WHITE });
   V(g, -w / 2, w / 2, h, h + 0.16, F, F + 0.1, WHITE);
-  sign(g, 'いぬねこカフェ', 3.9, 0.76, { bg: 0xffffff, frame: TEAL, fg: 0x8a4a2a, side: 0x4a2a14 }, 0, h + 0.6, F);
+  sign(g, '犬猫カフェ', 3.9, 0.76, { bg: 0xffffff, frame: TEAL, fg: 0x8a4a2a, side: 0x4a2a14 }, 0, h + 0.6, F);
   // 足あとの紋（白い丸板の上に、肉球と指 4 つ）
   disc(g, 0.55, 0.1, WHITE, 0, h + 1.85, F); disc(g, 0.47, 0.04, 0xf2b8a8, 0, h + 1.85, F + 0.1);
   disc(g, 0.17, 0.08, 0x8a4a2a, 0, h + 1.74, F + 0.14, 16).scale.set(1.25, 1, 1);
@@ -657,7 +657,7 @@ function posterTex(kind) {
     c.fillStyle = '#8a5a32'; c.beginPath(); c.moveTo(70, 230); c.lineTo(190, 230); c.lineTo(170, 260); c.lineTo(90, 260); c.fill();
     c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(130, 120); c.lineTo(130, 225); c.lineTo(80, 225); c.fill(); c.fillRect(128, 115, 4, 115);
   }
-  const title = kind === 0 ? 'ほしのたび' : 'うみのぼうけん';
+  const title = kind === 0 ? '星の旅' : '海の冒険';
   c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(0, 316, 256, 52);
   let fs = 34; c.font = `900 ${fs}px ${FONT}`; while (c.measureText(title).width > 230) { fs -= 2; c.font = `900 ${fs}px ${FONT}`; }
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(title, 128, 343);
@@ -688,7 +688,7 @@ export function makeTheater() {
     disc(g, 0.13, 0.08, GOLD, 0, cy, F + 0.78, 16);
     const film = new THREE.Shape(); film.moveTo(0.85, -0.5); film.quadraticCurveTo(1.6, -0.9, 1.55, -1.25); film.lineTo(1.35, -1.25); film.quadraticCurveTo(1.35, -0.95, 0.75, -0.66); film.closePath();
     add(g, new THREE.ExtrudeGeometry(film, { depth: 0.05, bevelEnabled: false }), 0x2a2a30).position.set(0, cy, F + 0.62); }
-  sign(g, 'えいがかん', 6.0, 1.1, { bg: RED2, frame: GOLD, fg: 0xffe28a, side: 0x4a1a10, glow: true }, 0, 7.0, F + 0.6);
+  sign(g, '映画館', 6.0, 1.1, { bg: RED2, frame: GOLD, fg: 0xffe28a, side: 0x4a1a10, glow: true }, 0, 7.0, F + 0.6);
   // 大ひさし（クリーム・赤い縁・字・上に電球・下にあかり）と吊り棒
   // （奥行きは浅め：下のきっぷ売り場・売店の札とポスターがかくれないように）
   const MZ = F + 2.5;
@@ -717,7 +717,7 @@ export function makeTheater() {
     V(bp, x0 + 0.1, x1 - 0.1, FH + 1.15, FH + 1.25, F + 1.6, F + 1.92, 0x6a4626);
     V(bp, x0 - 0.1, x1 + 0.1, FH + 3.2, FH + 3.4, F + 0.6, F + 1.72, CREAM);
     add(bp, new THREE.SphereGeometry(0.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), GOLD).position.set(cx, FH + 3.4, F + 1.15);
-    sign(bp, sx < 0 ? 'きっぷ' : 'ばいてん', 1.24, 0.46, { bg: CREAM, frame: GOLD, fg: RED2, side: 0x4a1a10, fw: 0.07, depth: 0.1 }, cx, FH + 2.6, F + 1.6);
+    sign(bp, sx < 0 ? '切符' : '売店', 1.24, 0.46, { bg: CREAM, frame: GOLD, fg: RED2, side: 0x4a1a10, fw: 0.07, depth: 0.1 }, cx, FH + 2.6, F + 1.6);
     if (sx > 0) { V(bp, cx - 0.17, cx + 0.17, FH + 1.25, FH + 1.61, F + 1.62, F + 1.9, 0xffffff); for (const xx of [-0.1, 0.04]) V(bp, cx + xx, cx + xx + 0.06, FH + 1.25, FH + 1.61, F + 1.9, F + 1.91, 0xd8342c); for (let i = 0; i < 7; i++) S(bp, 0.07, 0xfff0b0, cx - 0.12 + (i % 4) * 0.08, FH + 1.65 + Math.floor(i / 4) * 0.06, F + 1.7 + (i % 3) * 0.06, 1, 1, 1, 6); }
     else { V(bp, cx - 0.2, cx + 0.2, FH + 1.25, FH + 1.27, F + 1.66, F + 1.88, 0xfaf4e6); }
   }

@@ -263,7 +263,7 @@ export function makeDentist() {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) win(g, sx * w / 2, 2.85, sz * 1.6, sx * Math.PI / 2, 1.5, 1.6, { frame: 0xffffff, sill: 0xd8e6e2 });
   for (const sx of [-1, 1]) win(g, sx * 2.2, 2.85, -F, Math.PI, 1.5, 1.6, { frame: 0xffffff, sill: 0xd8e6e2 });
   // 看板「はいしゃさん」（パラペットの前）
-  sign(g, 'はいしゃさん', 5.2, 0.86, { bg: 0xffffff, frame: MINT2, fg: 0x2b7d6e, side: 0xa9ddd1 }, 0.6, h + 0.72, F + 0.3);
+  sign(g, '歯医者さん', 5.2, 0.86, { bg: 0xffffff, frame: MINT2, fg: 0x2b7d6e, side: 0xa9ddd1 }, 0.6, h + 0.72, F + 0.3);
   // 屋上の大きな歯（台と支柱）とキラキラの星
   const tx = -3.0, tz = F - 1.2;
   V(g, tx - 0.8, tx + 0.8, R.deck, R.deck + 0.3, tz - 0.6, tz + 0.6, 0xb8b8b0);
@@ -329,8 +329,8 @@ export function makeSuper() {
   V(g, -w / 2 - 0.1, w / 2 + 0.1, h - 1.6, h, F, F + 0.18, RED);
   V(g, -w / 2 - 0.1, w / 2 + 0.1, h - 1.7, h - 1.6, F, F + 0.26, RED2);
   sign(g, 'スーパー', 6.0, 1.3, { bg: 0xffffff, frame: RED2, fg: RED, side: 0xf2c0b8, k: 0.82 }, 0, h - 0.8, F + 0.18);
-  sign(g, 'やさい・おかし', 3.4, 0.62, { bg: 0xfff4d8, frame: 0xc89c3c, fg: 0x7a4a1a, side: 0xd8c098 }, -5.4, h - 0.8, F + 0.18);
-  sign(g, 'おべんとう', 3.0, 0.62, { bg: 0xfff4d8, frame: 0xc89c3c, fg: 0x7a4a1a, side: 0xd8c098 }, 5.4, h - 0.8, F + 0.18);
+  sign(g, '野菜・お菓子', 3.4, 0.62, { bg: 0xfff4d8, frame: 0xc89c3c, fg: 0x7a4a1a, side: 0xd8c098 }, -5.4, h - 0.8, F + 0.18);
+  sign(g, 'お弁当', 3.0, 0.62, { bg: 0xfff4d8, frame: 0xc89c3c, fg: 0x7a4a1a, side: 0xd8c098 }, 5.4, h - 0.8, F + 0.18);
   // しまのひさし（入口の左右）
   for (const sx of [-1, 1]) awning(g, sx * 4.35, gy1 + 0.02, F + 0.2, 4.4, 1.2, 0.5, 0xf08a24, 0xfffaf0, 10);
   // 平らな屋根・室外機・横と後ろの窓・裏口
@@ -405,7 +405,7 @@ export function makePark() {
   }
   V(g, -4.3, 4.3, 6.1, 6.6, Z1 - 0.45, Z1 + 0.45, 0xd84a3a);
   V(g, -4.3, 4.3, 6.6, 6.75, Z1 - 0.55, Z1 + 0.55, 0xf2c23a);
-  sign(g, 'ゆうえんち', 6.8, 1.25, { bg: 0xfff6dc, frame: 0xd84a3a, fg: 0xd8342c, side: 0xf0c890 }, 0, 7.55, Z1 + 0.25);
+  sign(g, '遊園地', 6.8, 1.25, { bg: 0xfff6dc, frame: 0xd84a3a, fg: 0xd8342c, side: 0xf0c890 }, 0, 7.55, Z1 + 0.25);
   // 旗の飾り（門から左右の柵へ）
   for (const sx of [-1, 1]) for (let k = 0; k < 9; k++) {
     const x = sx * (6.5 + k * 1.1), y = 5.5 - Math.sin((k + 0.5) / 9 * Math.PI) * 1.4 - k * 0.35;
@@ -418,7 +418,7 @@ export function makePark() {
     V(b, -1.6, 1.6, 0, 2.9, -1.2, 1.2, 0xf6e8c8); V(b, -1.7, 1.7, 0, 0.5, -1.3, 1.3, 0xd84a3a);
     V(b, -1.1, 1.1, 1.0, 2.2, 1.18, 1.26, 0x8fc4dc); V(b, -1.25, 1.25, 0.9, 1.0, 1.15, 1.6, 0xc89c64);
     for (let k = 0; k < 6; k++) { const c = add(b, new THREE.ConeGeometry(2.6, 1.6, 4, 1, false, Math.PI / 4 + k * 0, Math.PI * 2), k ? M(0xffffff) : M(0xd84a3a)); c.position.set(0, 3.7, 0); c.rotation.y = Math.PI / 4; c.scale.set(0.95, 1, 0.75); break; }
-    sign(b, 'きっぷ', 1.9, 0.55, { bg: 0xffffff, frame: 0xd84a3a, fg: 0xd8342c, side: 0xf0c890, depth: 0.12, fw: 0.08 }, 0, 2.55, 1.2);
+    sign(b, '切符', 1.9, 0.55, { bg: 0xffffff, frame: 0xd84a3a, fg: 0xd8342c, side: 0xf0c890, depth: 0.12, fw: 0.08 }, 0, 2.55, 1.2);
   }
   // ---------- 観覧車（奥の左）：A の字の足 4 本・軸・2 枚の輪・スポーク・明かり・ゴンドラ 12（いつも下向き） ----------
   // hub は「いちばん下のゴンドラの底（hub - R - 2.42）」が乗り場の段（0.75）より 0.6 上になる高さ（前は 12.4 で床に 0.27 めり込んでいた）
@@ -585,7 +585,7 @@ export function makePaddy() {
   // 立て札「たんぼ」（手前のあぜの前）
   { const s = grp(g, -W / 2 + 4, 0, D / 2 + 1.0);
     for (const sx of [-1, 1]) V(s, sx * 1.2 - 0.1, sx * 1.2 + 0.1, 0, 1.9, -0.1, 0.1, 0x7a5a3a);
-    sign(s, 'たんぼ', 2.8, 0.9, { bg: 0xf6ead0, frame: 0x7a5a3a, fg: 0x5a3a1a, side: 0xc8a878 }, 0, 1.5, 0.1);
+    sign(s, '田んぼ', 2.8, 0.9, { bg: 0xf6ead0, frame: 0x7a5a3a, fg: 0x5a3a1a, side: 0xc8a878 }, 0, 1.5, 0.1);
   }
   return g;
 }
