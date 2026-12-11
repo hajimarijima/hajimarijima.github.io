@@ -75,20 +75,19 @@ const bossCount = () => { const d = jstDay(), o = ls().get(BOSSDAY, {}) || {}; l
 // ---------- モード（4 つ。別々に進む） ----------
 const MODES = [
   { m: 'climb', ic: ['arrow-big-up', 'e0a020'], name: '通常', d: '1→100階を上る' },
-  { m: 'boss', ic: ['skull', 'e05a48'], name: 'ボス', d: '大ボスと戦う' },
-  { m: 'raid', ic: ['key', '9a4ee0'], name: 'レイド', d: '鍵で強敵に挑む' },
+  { m: 'boss', ic: ['skull', 'e05a48'], name: 'ボス', d: '大ボス・鍵のボス' },
+  { m: 'raid', ic: ['swords', '9a4ee0'], name: 'レイド', d: 'みんなで 1 体をけずる' },
   { m: 'dojo', ic: ['hammer', '3a7ad8'], name: '修行', d: '道場で技をみがく' },
 ];
-const modeOf = (run) => (!run ? null : run.mode === 'boss' && run.raid ? 'raid' : run.mode || null);
+const modeOf = (run) => (!run ? null : run.mode || null);
 const slotsGet = () => ls().get(SLOTS, {}) || {};
 const slotsSet = (o) => ls().set(SLOTS, o);
 const ok = (r) => !!(r && r.mode && r.v === 1 && r.team && ((r.phase !== 'over' && r.phase !== 'clear') || r.chest === 1)); // 開けていない大ボスの宝箱も「つづき」
-function progressOf(m) { const cur = C.getRun(); if (modeOf(cur) === m && ok(cur)) return cur; const r = slotsGet()[m]; return ok(r) ? r : null; }
+function progressOf(m) { if (m === 'raid') return null; const cur = C.getRun(); if (modeOf(cur) === m && ok(cur)) return cur; const r = slotsGet()[m]; return ok(r) ? r : null; }
 function runLabel(run) {
   if (!run) return '';
   const m = modeOf(run);
-  if (m === 'raid') return 'レイド・' + G.ENEMIES[run.raid].name;
-  if (m === 'boss') return run.chest === 1 ? 'ボス・宝箱を開ける' : 'ボス・' + run.floor + '階の大ボス';
+  if (m === 'boss') return run.chest === 1 ? 'ボス・宝箱を開ける' : run.raid ? 'ボス・' + G.ENEMIES[run.raid].name : 'ボス・' + run.floor + '階の大ボス';
   if (m === 'dojo') return '修行・道場';
   return '通常・' + run.floor + '階';
 }
@@ -102,11 +101,12 @@ function stash() {
 // モードをえらぶ：そのモードの途中があれば続きから（ほかのモードの途中は置いたまま）。なければ始める画面
 function startMode(m) {
   const cur = C.getRun();
+  if (m === 'raid') return viewRaid();
   if (modeOf(cur) === m && ok(cur)) { leaveHome(); return C.render(); }
   stash();
   const o = slotsGet(), r = o[m];
   if (ok(r)) { delete o[m]; slotsSet(o); C.setRun(r); C.save(); leaveHome(); return C.render(); }
-  if (m === 'boss' || m === 'raid') return viewBossPick(m);
+  if (m === 'boss') return viewBossPick();
   if (m === 'dojo') return viewDojo();
   viewParty('climb', 1);
 }
@@ -118,8 +118,8 @@ export function viewModes() {
   const xp = myXp(k), need = K.needXp(lv);
   const cur = ok(C.getRun()) ? C.getRun() : null, last = cur || MODES.map((M) => progressOf(M.m)).find(Boolean) || null;
   C.root.innerHTML = `<section class="dg-panel dgc dgc-home">
-    <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>ダンジョン</span></b><small>最高 ${b.top || 0}階・踏破 ${b.clears || 0}回</small></div>
-    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>役職はダンジョンにまとまりました</span></p>` : ''}
+    <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>最高 ${b.top || 0}階・踏破 ${b.clears || 0}回</small></div>
+    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>役職は冒険にまとまりました</span></p>` : ''}
     <button type="button" class="dgc-me" id="dgcme">
       <span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span>
       <span class="dgc-mid"><span class="dgc-l1">${C.roleBadge(k, 14)}<b>${J.name}</b><em>Lv${lv}</em><span class="dgc-xp"><i style="width:${lv >= K.LV_MAX ? 100 : Math.round((xp / need) * 100)}%"></i></span></span>
@@ -130,7 +130,7 @@ export function viewModes() {
       <button type="button" class="dg-btn dgc-play" id="dgcplay">${C.icon(last ? 'rotate-cw' : 'swords', { size: 22 })}<span><b>${last ? 'つづきから' : 'はじめる'}</b><small>${last ? runLabel(last) : '通常・1階から'}</small></span></button>
     </div>
     <h3 class="dgc-h">モードをえらぶ</h3>
-    <ul class="dgc-modes">${MODES.map((M) => { const p = progressOf(M.m); return `<li><button type="button" class="dgc-mode" data-m="${M.m}" style="--mc:#${M.ic[1]}"><i class="dgc-mi">${lic(M.ic[0], M.ic[1], 26)}</i><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p ? ' on' : ''}">${p ? 'つづき・' + (M.m === 'climb' ? p.floor + '階' : M.m === 'dojo' ? '稽古' : p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : 'はじめる'}</em></button></li>`; }).join('')}</ul>
+    <ul class="dgc-modes">${MODES.map((M) => { const p = progressOf(M.m); return `<li><button type="button" class="dgc-mode" data-m="${M.m}" style="--mc:#${M.ic[1]}"><i class="dgc-mi">${lic(M.ic[0], M.ic[1], 26)}</i><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p ? ' on' : ''}">${M.m === 'raid' ? raidTag() : p ? 'つづき・' + (M.m === 'climb' ? p.floor + '階' : M.m === 'dojo' ? '稽古' : p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : 'はじめる'}</em></button></li>`; }).join('')}</ul>
   </section>`;
   $('#dgcme').addEventListener('click', () => viewPrep());
   $('#dgcplay').addEventListener('click', () => startMode(last ? modeOf(last) : 'climb'));
@@ -254,12 +254,12 @@ function tabMat(body) {
   const chests = [C.getRun(), ...Object.values(slotsGet())].filter((r) => r && r.chest === 1).length;
   const line = (ic, name, n, where) => `<li class="${n ? '' : 'zero'}">${ic}<span>${name}</span><b>${n}</b><small>${where}</small></li>`;
   const mats = (k, o) => Object.entries(K.RAIDSET[k].mats).map(([m, M]) => line(lic(M.ic, M.c.slice(1), 18), M.n, o.m[m] || 0, 'セット')).join('');
-  body.innerHTML = `<h3 class="dgc-h">${lic('gem', '5ab0ff', 16)}<span>ダンジョンの素材</span></h3>
+  body.innerHTML = `<h3 class="dgc-h">${lic('gem', '5ab0ff', 16)}<span>冒険の素材</span></h3>
     <ul class="dgc-mat">${['stone', 'shard', 'hiden'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '作る')).join('')}</ul>
     <h3 class="dgc-h">${lic('skull', 'e05a48', 16)}<span>大ボスの素材</span></h3>
     <ul class="dgc-mat">${['b_fang', 'b_wing', 'b_slime', 'b_sand'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, 'これから')).join('')}</ul>
     <h3 class="dgc-h">${lic('key', 'd8a000', 16)}<span>鍵・宝箱</span></h3>
-    <ul class="dgc-mat">${line(lic('key', 'd8a000', 18), '魔眼の鍵', eye.keys, 'レイド')}${line(lic('key', '4aa0e0', 18), '天翼の鍵', ang.keys, 'レイド')}${line(lic('gem', 'e0a020', 18), '大ボスの宝箱', chests, '開ける')}</ul>
+    <ul class="dgc-mat">${line(lic('key', 'd8a000', 18), '魔眼の鍵', eye.keys, 'ボス')}${line(lic('key', '4aa0e0', 18), '天翼の鍵', ang.keys, 'ボス')}${line(lic('gem', 'e0a020', 18), '大ボスの宝箱', chests, '開ける')}</ul>
     <h3 class="dgc-h">${lic('sparkles', '9a4ee0', 16)}<span>レイドの素材</span></h3>
     <ul class="dgc-mat">${mats('eye', eye)}${mats('angel', ang)}</ul>`;
 }
@@ -271,7 +271,7 @@ function tabTool(body) {
 // ストーン：防具の穴にはめる・振り直す・砕く（穴を見せるので防具の絵もここに出す）
 function tabStone(body) {
   const n = (ls().get(BAG, {}) || {}).stone || 0;
-  body.innerHTML = `<p class="dgc-guide">${lic('shield', '3a7ad8', 16)}<span>はめるのは「装備」の防具の穴から</span></p><p class="dgc-guide">${dIc('stone', 16)}<span>ダンジョンのストーンのかけら <b>${n}</b></span></p>${bagBox('stone')}`;
+  body.innerHTML = `<p class="dgc-guide">${lic('shield', '3a7ad8', 16)}<span>はめるのは「装備」の防具の穴から</span></p><p class="dgc-guide">${dIc('stone', 16)}<span>冒険のストーンのかけら <b>${n}</b></span></p>${bagBox('stone')}`;
   mountBag(body.querySelector('.dgc-bag'), 'gear');
 }
 // 防具の空いた穴を押した時：持っているストーンから 1 つ選んではめる（bag.act の socket。受け口で確かめるのは遊ぶと同じ）
@@ -350,49 +350,73 @@ function bindMake(box, again) {
 }
 
 // ---------- ボス（大ボスだけ）とレイド（ボスをえらぶ・鍵・ごほうび）は別のモード ----------
-function viewBossPick(kind) {
-  if (kind === 'raid') return viewRaid();
+let bossTab = 'pick';
+function viewBossPick(t) {
+  if (t === 'pick' || t === 'gift') bossTab = t;
   const top = best().top || 0, all = qs.has('dgall');
   const left = bossLeft();
-  const rows = F.bossFloors().map((fl) => { const key = F.bossOf(fl), ok2 = (all || top >= fl) && left > 0; return { key, fl, ok: ok2, sub: !(all || top >= fl) ? `${fl}階まで行くと出る` : left > 0 ? `${fl}階・強さはみんなの Lv に合わせる` : 'きょうはおしまい' }; });
+  const rows = F.bossFloors().map((fl) => { const key = F.bossOf(fl), ok2 = (all || top >= fl) && left > 0; return { key, fl, raid: null, ok: ok2, sub: !(all || top >= fl) ? `${fl}階まで行くと出る` : left > 0 ? `${fl}階・強さはみんなの Lv に合わせる` : 'きょうはおしまい' }; });
+  const keyRows = KEY_BOSS.map((key) => { const s = F.RAIDS[key].key, n = rsGet(s).keys; return { key, fl: 25, raid: key, ok: all || n > 0, n, sub: `${K.RAIDSET[s].keyName}を 1 つ使う` }; });
+  const inner = bossTab === 'pick'
+    ? `<p class="dgc-left${left ? '' : ' none'}">${lic('skull', 'e05a48', 16)}<span>きょう倒せる大ボス あと <b>${left}</b> 体（0:00 で戻る）</span></p>
+    <h3 class="dgc-h">${lic('skull', 'e05a48', 16)}<span>大ボス</span></h3>
+    <ul class="dgc-list">${rows.map((r) => row(`data-k="${r.key}"${r.ok ? '' : ' disabled'}`, `<span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span>`, G.ENEMIES[r.key].name, r.sub, r.ok ? C.icon('chevron-right', { size: 18 }) : lic('lock', '888', 16), r.ok ? '' : 'lock')).join('')}</ul>
+    <h3 class="dgc-h">${lic('key', 'd8a000', 16)}<span>鍵のボス（鍵は大ボスの宝箱から まれに）</span></h3>
+    <ul class="dgc-list">${keyRows.map((r) => row(`data-k="${r.key}"${r.ok ? '' : ' disabled'}`, `<span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span>`, G.ENEMIES[r.key].name, r.sub, `<span class="dgc-keyn">${lic('key', r.key === 'r_eye' ? 'd8a000' : '4aa0e0', 14)}×${r.n}</span>`, (r.ok ? '' : 'lock ') + 'raid')).join('')}</ul>`
+    : `<ul class="dgc-gift">${rows.map((r) => `<li><p class="dgc-gh"><span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span><b>${G.ENEMIES[r.key].name}</b></p><p class="dgc-gl">${[[F.BOSS_MAT[r.key], '多い'], ['stone', '多い'], ['shard', '多い'], ['hiden', '1〜2']].map(([d, n]) => `<span>${dIc(d)}${F.DROP[d].name}<em>${n}</em></span>`).join('')}</p></li>`).join('')}
+      ${KEY_BOSS.map((k) => `<li><p class="dgc-gh"><span class="dgc-art">${C.spr('e', k, 'dgc-spr')}</span><b>${G.ENEMIES[k].name}</b></p><p class="dgc-gl">${RAID_GIFT[k].map(([d, n]) => `<span>${dIc(d)}${F.DROP[d].name}<em>${n}</em></span>`).join('')}</p>${setHtml(F.RAIDS[k].key)}</li>`).join('')}</ul>
+      <p class="dgc-hint">大ボスの宝箱は深い階ほど多い</p>`;
   C.root.innerHTML = `<section class="dg-panel dgc">
-    <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>ボス：大ボスをえらぶ</small></div>
-    <p class="dgc-left${left ? '' : ' none'}">${lic('skull', 'e05a48', 16)}<span>きょう倒せる大ボス あと <b>${left}</b> 体（0:00 で戻る）</span></p>
-    <ul class="dgc-list dgc-body">${rows.map((r) => row(`data-k="${r.key}"${r.ok ? '' : ' disabled'}`, `<span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span>`, G.ENEMIES[r.key].name, r.sub, r.ok ? C.icon('chevron-right', { size: 18 }) : lic('lock', '888', 16), r.ok ? '' : 'lock')).join('')}</ul>
+    <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>ボス</small></div>
+    <div class="dgc-tabs dgc-tabs2" role="tablist">${[['pick', 'ボスをえらぶ'], ['gift', 'ごほうび・セット']].map(([x, n]) => `<button type="button" data-bt="${x}" class="${bossTab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="dgc-body">${inner}</div>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
-  C.root.querySelectorAll('[data-k]:not([disabled])').forEach((b) => b.addEventListener('click', () => viewParty('boss', rows.find((x) => x.key === b.dataset.k).fl, null)));
+  C.root.querySelectorAll('[data-bt]').forEach((b) => b.addEventListener('click', () => viewBossPick(b.dataset.bt)));
+  C.root.querySelectorAll('[data-k]:not([disabled])').forEach((b) => b.addEventListener('click', () => { const r = [...rows, ...keyRows].find((x) => x.key === b.dataset.k); viewParty('boss', r.fl, r.raid); }));
+  if (bossTab === 'gift') bindMake(C.root, () => { const sc = $('.dgc-body').scrollTop; viewBossPick('gift'); $('.dgc-body').scrollTop = sc; });
   done();
 }
+const KEY_BOSS = ['r_eye', 'r_angel']; // 鍵で入るボス（ボスのモード）。業火・雪鬼・大蛇・魔眼は時間制のレイド（raid_test.html）
 // レイドのごほうび（floors.js の rollDrop と同じ）
 const RAID_GIFT = {
   r_eye: [['e_shard', '4〜6'], ['e_tear', '60%'], ['e_core', '15%'], ['stone', '3']],
   r_angel: [['a_feather', '4〜6'], ['a_ring', '60%'], ['a_core', '15%'], ['stone', '3']],
-  other: [['stone', '5'], ['shard', '8'], ['hiden', '1']],
 };
 const dIc = (k, s = 14) => { const [n, c] = F.DROP[k].icon.split('#'); return lic(n, c, s); };
-let raidTab = 'pick';
-function viewRaid(t) {
-  if (t) raidTab = t;
-  const top = best().top || 0, all = qs.has('dgall');
-  const rows = Object.entries(F.RAIDS).map(([key, R]) => {
-    if (R.key) { const n = rsGet(R.key).keys; return { key, ok: all || n > 0, sub: `${K.RAIDSET[R.key].keyName}を 1 つ使う（${n}）` }; }
-    return { key, ok: all || top >= R.top, sub: top >= R.top || all ? '鍵なし・強さはみんなの Lv に合わせる' : `${R.top}階の大ボスのあと` };
-  });
-  let inner = '';
-  if (raidTab === 'pick') inner = `<ul class="dgc-list">${rows.map((r) => row(`data-k="${r.key}"${r.ok ? '' : ' disabled'}`, `<span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span>`, G.ENEMIES[r.key].name, r.sub, r.ok ? C.icon('chevron-right', { size: 18 }) : lic('lock', '888', 16), (r.ok ? '' : 'lock ') + 'raid')).join('')}</ul>`;
-  else if (raidTab === 'key') inner = `<ul class="dgc-list">${Object.entries(K.RAIDSET).map(([k, R]) => { const n = rsGet(k).keys, rk = Object.keys(F.RAIDS).find((x) => F.RAIDS[x].key === k); return row('', lic('key', k === 'eye' ? 'd8a000' : '4aa0e0', 24), `${R.keyName} ×${n}`, `${G.ENEMIES[rk].name}に入る時に 1 つ使う`, ''); }).join('')}</ul>
-    <p class="dgc-hint">鍵は大ボスの宝箱から まれに出る</p><p class="dgc-hint">業火・雪鬼・大蛇は鍵なし</p>`;
-  else inner = `<ul class="dgc-gift">${Object.keys(F.RAIDS).map((k) => `<li><p class="dgc-gh"><span class="dgc-art">${C.spr('e', k, 'dgc-spr')}</span><b>${G.ENEMIES[k].name}</b></p><p class="dgc-gl">${(RAID_GIFT[k] || RAID_GIFT.other).map(([d, n]) => `<span>${dIc(d)}${F.DROP[d].name}<em>${n}</em></span>`).join('')}</p>${F.RAIDS[k].key ? setHtml(F.RAIDS[k].key) : ''}</li>`).join('')}</ul>`;
+// ---------- レイド：時間制（遊ぶの「レイド」＝raid_test.html をそのまま使う）。みんなで 1 体の大きなボスをけずる ----------
+//   1 回 30 秒・1 日 3 回（日本時間 0:00 で戻る）・1 週間（月曜 0:00 まで）。倒すと次のボス（業火 → 魔眼 → 雪鬼 → 大蛇 → …）
+//   記録は raid_test.html と同じ localStorage 'town.raidTest' を読むだけ（決まりはあちらが正。ここでは書かない）
+const RT = { KEY: 'town.raidTest', TRIES: 3, BOSS: [['r_fiend', '業火の巨人'], ['r_eye', '七色の魔眼'], ['r_yeti', '氷獄の雪鬼'], ['r_snake', '毒沼の大蛇']] };
+function raidState() {
+  let S = null; try { S = JSON.parse(localStorage.getItem(RT.KEY)); } catch (e) { S = null; }
+  const lvl = Math.max(1, (S && S.lvl) | 0), [key, name] = RT.BOSS[(lvl - 1) % RT.BOSS.length];
+  const max = S && S.max > 0 ? S.max : 1, hp = S && S.max > 0 ? Math.max(0, Math.min(max, +S.hp || 0)) : max;
+  const left = !S || S.day !== jstDay() ? RT.TRIES : Math.max(0, Math.min(RT.TRIES, S.left | 0));
+  return { key, name: lvl <= RT.BOSS.length ? name : `${name} Lv.${lvl}`, p: hp / max, left, down: hp <= 0 };
+}
+function raidRest() { const now = Date.now(), j = new Date(now + 9 * 3600e3), add = ((8 - j.getUTCDay()) % 7) || 7, d = Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate() + add) - 9 * 3600e3 - now; return `のこり ${Math.floor(d / 864e5)} 日 ${Math.floor((d % 864e5) / 36e5)} 時間`; }
+const raidTag = () => { const R = raidState(); return R.down ? '討伐ずみ' : `きょう あと ${R.left} 回`; };
+function viewRaid() {
+  const R = raidState(), pct = R.p <= 0 ? '0' : R.p >= 0.01 ? (R.p * 100).toFixed(1) : '0.01未満';
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>レイド</small></div>
-    <div class="dgc-tabs dgc-tabs3" role="tablist">${[['pick', 'ボスをえらぶ'], ['key', '鍵'], ['gift', 'ごほうび・セット']].map(([x, n]) => `<button type="button" data-rt="${x}" class="${raidTab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
-    <div class="dgc-body">${inner}</div>
+    <div class="dgc-body">
+      <div class="dgc-raid">
+        <p class="dgc-rk">${lic('swords', '9a4ee0', 16)}<span>今週のボス</span><small>${raidRest()}</small></p>
+        <p class="dgc-rb"><span class="dgc-art">${C.spr('e', R.key, 'dgc-spr')}</span><b>${R.name}</b></p>
+        <p class="dgc-rhp"><i style="width:${(R.p * 100).toFixed(2)}%"></i><b>のこり ${pct}%</b></p>
+        <button type="button" class="dg-btn dgc-play" id="dgcraid"${R.down || !R.left ? ' disabled' : ''}>${C.icon('swords', { size: 22 })}<span><b>${R.down ? '討伐ずみ' : R.left ? '戦いに行く' : 'また あした'}</b><small>きょう あと ${R.left} 回（0:00 で戻る）</small></span></button>
+      </div>
+      <ul class="dgc-rules">
+        <li>${lic('heart', 'e05a48', 16)}<span>島のみんなで 1 体の大きなボスをけずる</span></li>
+        <li>${lic('zap', 'e0a020', 16)}<span>1 回 30 秒・1 日 3 回まで</span></li>
+        <li>${lic('star', '9a4ee0', 16)}<span>倒すと次のボス（業火→魔眼→雪鬼→大蛇）</span></li>
+      </ul>
+    </div>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
-  C.root.querySelectorAll('[data-rt]').forEach((b) => b.addEventListener('click', () => viewRaid(b.dataset.rt)));
-  C.root.querySelectorAll('[data-k]:not([disabled])').forEach((b) => b.addEventListener('click', () => viewParty('boss', 25, b.dataset.k)));
-  bindMake(C.root, () => { const sc = $('.dgc-body').scrollTop; viewRaid(); $('.dgc-body').scrollTop = sc; });
+  const go = $('#dgcraid'); if (go && !go.disabled) go.addEventListener('click', () => location.assign('raid_test.html?from=dungeon'));
   done();
 }
 
@@ -748,6 +772,12 @@ function addStyle() {
 .dgc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);z-index:3;list-style:none;margin:0;padding:10px 14px;display:grid;gap:6px;min-width:min(260px,72vw);max-width:86%;border-radius:18px;background:rgba(18,28,58,.72);opacity:0;transition:opacity .25s}.dgc-pop.on{opacity:1}
 .dgc-pop li{display:flex;align-items:center;gap:8px;color:#fff;white-space:nowrap;font-size:17px;transform:scale(0);opacity:0}.dgc-pop li.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards}.dgc-pop b{flex:1;overflow:hidden}.dgc-pop em{font-style:normal;font-weight:900;color:#ffd34a}
 @keyframes dgcpop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+.dgc-tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dgc-keyn{display:inline-flex;align-items:center;gap:2px;font-weight:900;white-space:nowrap}
+.dgc-raid{display:grid;gap:8px;padding:12px;border-radius:16px;background:linear-gradient(#3a2450,#22163a);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.dgc-rk{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-weight:900}.dgc-rk small{margin-left:auto;font-weight:700;opacity:.8}
+.dgc-rb{display:flex;align-items:center;gap:10px;margin:0;white-space:nowrap;font-size:20px}.dgc-rb .dgc-art{width:64px;height:64px}
+.dgc-rhp{position:relative;height:20px;margin:0;border-radius:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.8);overflow:hidden}.dgc-rhp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ff5a2a,#ffb03a)}.dgc-rhp b{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;white-space:nowrap;text-shadow:0 1px 2px #000}
+.dgc-rules{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}.dgc-rules li{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
 .dgc-chest{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.dgc-chest b{font-size:20px}.dgc-chest small{opacity:.7}
 .dgc-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}.dgc-seg button{font:inherit;font-size:13px;font-weight:700;padding:5px 0;border-radius:20px;border:2px solid rgba(0,0,0,.15);background:#fff;white-space:nowrap}.dgc-seg button.on{background:#2b2238;color:#fff;border-color:#2b2238}
 .dgc-tabs3{grid-template-columns:repeat(3,1fr)!important}

@@ -218,7 +218,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   <div class="feed" id="fd"></div>
   <div class="bot ionly"><span class="cnt" id="cnt"></span><button class="go" id="go">戦いに行く</button></div>
   <button class="reset ionly" id="reset">はじめから</button>
-  <button class="reset toplay ionly" id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button>
+  <button class="reset toplay ionly" id="toPlay" type="button" onclick="location.href=new URLSearchParams(location.search).get('from')==='dungeon'?'dungeon.html':'play.html'">もどる</button>
   <div class="binfo bonly"><span>のこり <b id="tm">30</b> 秒</span><span>今回 <b id="bd">0</b></span></div>
   <div class="warn" id="warn">ガード！</div>
   <button class="dodge" id="dl">←</button><button class="dodge" id="dr">→</button>
