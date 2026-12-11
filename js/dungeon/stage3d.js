@@ -72,8 +72,9 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // ひと続きの床（石だたみ）と、うしろの壁（洞窟の絵＋まわりは石の壁のタイル）
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: pixTex(floorTile(), 30, 30), color: 0xc8c0e0 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.z = 36; scene.add(floor);
-  const WZ = -9, WH = 14, WW = WH * 200 / 180;
+  floor.rotation.x = -Math.PI / 2; floor.position.z = 32; scene.add(floor);
+  // 壁は、いちばん奥の行（手前から 4 人目・ボス）の体のうしろの端よりさらに奥に置く（横からのカメラでも体が壁に入らない）
+  const WZ = -13, WH = 18, WW = WH * 200 / 180;
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: pixTex(caveScene(200, 180, 'cave-wide')) }));
   wall.position.set(0, WH * 0.88 - WH / 2, WZ); scene.add(wall);
   const wall2 = new THREE.Mesh(new THREE.PlaneGeometry(80, 40), new THREE.MeshBasicMaterial({ map: pixTex(wallTile(), 80, 40), color: 0x9a92b0 }));
@@ -83,7 +84,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.visible = false; scene.add(ring);
 
   const huds = {}; // 頭の上の札（app.js の .dg-u）
-  const S = { hudW: 104, time: 0, speed, freeze: 0, shake: 0, paused: false, units: {}, tw: [], fx: [], pending: [], dead: false, onFrame: null };
+  const S = { hudW: 104, time: 0, speed, freeze: 0, shake: 0, paused: false, units: {}, tw: [], fx: [], pending: [], dead: false, onFrame: null, WZ };
 
   // ---------- 仲間・敵を作る ----------
   const byside = { a: fighters.filter((f) => f.side === 'a'), e: fighters.filter((f) => f.side === 'e') };
@@ -228,13 +229,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // 歩く：まず進む向きを向いてから歩く（クモははねる）。着いたら止まる
   async function walkTo(u, to, spd = 7.5) {
-    // 行がちがう所へは、まず自分の行の上をまん中のすき間まで出てから、ななめに（ほかの行の人を通り抜けない）。帰りも同じ道
-    if (Math.abs(to.z - u.pos.z) > 0.3) {
-      const inner = (p) => Math.abs(p.x) < GAP0 - 0.2;
-      const mid = new V3(Math.sign(u.home.x) * (GAP0 - 0.6), 0, u.pos.z), mid2 = new V3(Math.sign(u.home.x) * (GAP0 - 0.6), 0, to.z);
-      if (!inner(u.pos) && Math.abs(u.pos.z - u.home.z) < 0.3) return walkTo(u, mid, spd).then(() => walkTo(u, to, spd)); // 行き：自分の行 → すき間 → 相手
-      if (!inner(to) && Math.abs(to.z - u.home.z) < 0.3) return walkTo(u, mid2, spd).then(() => walkTo(u, to, spd)); // 帰り：相手の前 → すき間の自分の行 → 立ち位置
-    }
+    // いつもまっすぐ（回り道しない）。止まる所は laneStop が、通り道に人がいない所を選んである
     const from = u.pos.clone(), d = Math.hypot(to.x - from.x, to.z - from.z);
     if (d < 0.05) return;
     u.yawTo = Math.atan2(to.x - from.x, to.z - from.z);
@@ -245,9 +240,12 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     u.hopY = 0; u.mode = 'idle';
   }
   const faceTo = (u, v) => { u.yawTo = Math.atan2(v.pos.x - u.pos.x, v.pos.z - u.pos.z); };
+  // 帰り：来た道をまっすぐもどる（進む向きを向いて歩く）→ 立ち位置にぴったり置き、元の向きへふり向く（ずれを残さない）
   async function goHome(u) {
     if (u.pos.distanceTo(u.home) > 0.05) await walkTo(u, u.home);
-    u.yawTo = u.baseYaw; await wait(0.1);
+    u.pos.copy(u.home); u.hopY = 0;
+    u.yawTo = u.baseYaw; await wait(0.15);
+    u.yaw = u.yawTo = u.baseYaw;
   }
   // 手（道具の先）の位置
   function handPos(u, out = new V3()) {
@@ -262,18 +260,47 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   //   途中に人（味方の前の人・相手の前の手下）がいれば、その手前で止まり（通り抜けない）、斬撃を飛ばして届かせる（same=false）
   //   縦の列なので、相手の行（z）まで行く。相手の手前に、同じ行の近くに人（ボスの前の手下）がいれば、その手前で止まる
   function laneStop(u, v, gap = 0.8) {
-    const dir = u.side === 'a' ? 1 : -1, z = v ? v.home.z : u.home.z;
-    let same = !!v;
-    let x = v ? v.pos.x - dir * (u.front * u.sc + Math.max(v.front, v.half) * v.sc + gap) : -dir * 0.6; // 相手は少しななめを向くので、体の幅も見る
+    const dir = u.side === 'a' ? 1 : -1;
+    if (!v) { // 相手なし（回転斬り・地ならし）：自分の行の上をまっすぐ前へ、まん中のすき間の手前まで
+      let x = -dir * 0.6;
+      for (const w of Object.values(S.units)) {
+        if (w === u || (w.die && w.fade < 0.3)) continue;
+        if (Math.abs(w.pos.z - u.home.z) > (Math.max(w.half, w.back, w.front) * w.sc + u.half * u.sc + 0.3)) continue;
+        if ((w.pos.x - u.home.x) * dir <= 0) continue;
+        const lim = w.pos.x - dir * (Math.max(w.half, w.front) * w.sc + u.front * u.sc + 0.4);
+        if ((lim - x) * dir < 0) x = lim;
+      }
+      if ((x - u.home.x) * dir < 0) x = u.home.x;
+      return { to: new V3(x, 0, u.home.z), same: false };
+    }
+    // 相手の正面すぐ手前まで、立ち位置からまっすぐ踏み込む。通り道や止まる所に人がいる時は、止まる所を相手のまわりで少しずつずらす
+    const reach = u.front * u.sc + Math.max(v.front, v.half) * v.sc + gap;
+    const rad = (w) => Math.max(w.half, w.front, w.back) * w.sc;
+    const ur = Math.max(u.half, u.front) * u.sc;
+    const free = (p) => {
+      const dx = p.x - u.home.x, dz = p.z - u.home.z, L2 = dx * dx + dz * dz || 1;
+      for (const w of Object.values(S.units)) {
+        if (w === u || w === v || (w.die && w.fade < 0.3)) continue;
+        const k = Math.max(0, Math.min(1, ((w.pos.x - u.home.x) * dx + (w.pos.z - u.home.z) * dz) / L2));
+        if (Math.hypot(u.home.x + dx * k - w.pos.x, u.home.z + dz * k - w.pos.z) < rad(w) + ur + 0.15) return false;
+      }
+      return true;
+    };
+    const base = Math.atan2(u.home.z - v.pos.z, u.home.x - v.pos.x); // 相手から自分への向き
+    for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+      const p = new V3(v.pos.x + Math.cos(base + da) * reach, 0, v.pos.z + Math.sin(base + da) * reach);
+      if (free(p)) return { to: p, same: true };
+    }
+    // どこも通れない：まっすぐの道の上、最初の人の手前で止まり、斬撃を飛ばして届かせる
+    const dx = v.pos.x - u.home.x, dz = v.pos.z - u.home.z, L = Math.hypot(dx, dz) || 1;
+    let t = Math.max(0, L - reach);
     for (const w of Object.values(S.units)) {
       if (w === u || w === v || (w.die && w.fade < 0.3)) continue;
-      if (Math.abs(w.pos.z - z) > (Math.max(w.half, w.back, w.front) * w.sc + 0.6)) continue; // ちがう行の人
-      if ((w.pos.x - u.pos.x) * dir <= 0) continue; // うしろの人
-      const lim = w.pos.x - dir * (Math.max(w.half, w.front) * w.sc + u.front * u.sc + 0.4);
-      if ((lim - x) * dir < 0) { x = lim; same = false; }
+      const k = ((w.pos.x - u.home.x) * dx + (w.pos.z - u.home.z) * dz) / L;
+      const off = Math.abs((w.pos.x - u.home.x) * dz - (w.pos.z - u.home.z) * dx) / L;
+      if (k > 0 && off < rad(w) + ur + 0.15) t = Math.min(t, Math.max(0, k - rad(w) - ur - 0.3));
     }
-    if ((x - u.home.x) * dir < 0) x = u.home.x; // 下がらない
-    return { to: new V3(x, 0, z), same };
+    return { to: new V3(u.home.x + dx / L * t, 0, u.home.z + dz / L * t), same: false };
   }
   // 矢：まっすぐ相手へ。途中に人がいる時だけ手前へふくらませる
   const arrowFly = (from, to) => { const bz = bowZ(from, to); return (m, k) => { arrowAt(m, from, to, k, 0); m.position.y += Math.sin(k * Math.PI) * bz; }; };
@@ -664,18 +691,17 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       for (const t of foesT) burst(chest(t), [0xffffff, 0xffe08a], 8, 0.5, 0.35);
       u.yawTo = u.baseYaw; await wait(0.06);
     } else if (kind === 'leap' && v) {
-      // 跳び撃ち：うしろへ宙返りしながら、いちばん高い所で射る
+      // 跳び撃ち：その場で高く跳び、いちばん高い所で射る（立ち位置は動かない）
       faceTo(u, v); await wait(0.06);
       u.mode = 'aim';
       await tween(0.16, (k) => { u.hopY = -0.12 * k; u.aim = 0.4 * k; });
       mark('swing');
-      const back = u.side === 'a' ? -1 : 1, x0 = u.pos.x;
       let shotP = null;
       await tween(0.6, (k) => {
-        u.hopY = Math.sin(k * Math.PI) * 1.4; u.pos.x = x0 + back * Math.sin(k * Math.PI) * 0.5; u.leanX = -0.45 * bell(k); u.aim = 0.4 + 0.6 * Math.min(1, k * 2);
+        u.hopY = Math.sin(k * Math.PI) * 1.4; u.leanX = -0.45 * bell(k); u.aim = 0.4 + 0.6 * Math.min(1, k * 2);
         if (k >= 0.5 && !shotP) { const from = handPos(u), to = chest(v), a = makeArrow(); sfx('bow'); shotP = fx(0.18, () => a, arrowFly(from, to)); }
       });
-      u.hopY = 0; u.leanX = 0; u.pos.x = x0;
+      u.hopY = 0; u.leanX = 0;
       await shotP; fire(); burst(chest(v), [0xffffff, 0xfff0a0, 0x9fe8a0], 10, 0.6, 0.35);
       u.aim = 0; u.mode = 'idle'; u.yawTo = u.baseYaw; await wait(0.06);
     } else if (kind === 'pillar' || kind === 'thunder' || kind === 'hex') {
