@@ -2013,5 +2013,23 @@
   "display": "re._.ita20",
   "via": "dm",
   "joinedAt": "22:08"
+ },
+ {
+  "key": "2adcc1f692",
+  "igId": "a0cdd7d258a72be7",
+  "name": "kome.1235",
+  "userHash": "a50aa087e5a54e89",
+  "skin": 85,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "07-23",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kome.1235",
+  "via": "dm",
+  "joinedAt": "23:13"
  }
 ]
