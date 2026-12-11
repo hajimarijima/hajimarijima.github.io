@@ -1046,6 +1046,7 @@ function addStyle() {
 .dgc-bag .gr-sets{display:flex;flex-wrap:nowrap;gap:6px}.dgc-bag .gr-set{flex:1;min-width:0;justify-content:center;white-space:nowrap}
 .dg-battle{position:relative}
 .dgc-twp>.dgc-statw,.dgc-blp>.dgc-statw{flex:none!important}.dgc-twp>.dgc-tw{flex:1 1 auto;min-height:0}.dgc-twp .dgc-tw li{flex:1 1 0;display:flex;min-height:0;max-height:130px}.dgc-twp .dgc-tw li>button{height:100%}
+.dg-battle.hasback .dg-u.boss .dg-bname,.dg-battle.hasback .dg-u.boss .dg-uline{margin-left:var(--bbk,0px)}
 .dg-bback{position:absolute;top:8px;left:8px;z-index:30;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.92);font:inherit;font-weight:800;color:#222;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 `;
   document.head.append(s);

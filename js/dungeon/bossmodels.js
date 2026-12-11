@@ -199,7 +199,7 @@ export function makeBoss(kind) {
     const E = makeEye(); inner.add(E.g);
     anim = (t, atk) => {
       E.body.position.y = Math.sin(t * 1.4) * 0.12;
-      (E.orbs || []).forEach((o, i) => { const a = t * 0.9 + (i / 4) * Math.PI * 2; o.position.set(Math.cos(a) * 2.0, 2.7 + Math.sin(t * 1.7 + i) * 0.2, Math.sin(a) * 2.0); });
+      (E.orbs || []).forEach((o, i) => { const a = t * 0.9 + (i / 4) * Math.PI * 2; o.position.set(Math.cos(a) * 2.2, 4.25 + Math.sin(t * 1.7 + i) * 0.15, Math.sin(a) * 2.2); }); // 結晶は目より上を回る（ひとみを隠さない）
       const ci = Math.floor(t / 3) % 4; if (E.col !== ci) E.setCol(ci); // 目の色が 3 秒ごとに変わる
       { const p = t % 4.2, c = p < 0.16 ? Math.sin((p / 0.16) * Math.PI) : 0; E.lt.scale.y = E.lb.scale.y = 0.02 + 0.5 * c; } // 4 秒ごとに 1 回まばたき（上下のまぶたが半分ずつで閉じる）
       inner.position.z = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI) * 0.4;

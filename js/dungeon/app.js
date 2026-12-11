@@ -332,7 +332,7 @@ async function battle() {
       <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
     </div>`;
-  root.innerHTML = `<section class="dg-battle">${run.mode ? `<button type="button" class="dgc-back dg-bback" id="dgbback">${icon('arrow-left', { size: 18 })}<span>もどる</span></button>` : ''}
+  root.innerHTML = `<section class="dg-battle${run.mode ? ' hasback' : ''}">${run.mode ? `<button type="button" class="dgc-back dg-bback" id="dgbback">${icon('arrow-left', { size: 18 })}<span>もどる</span></button>` : ''}
     <div class="dg-stage">${[...show.a, ...show.e].map(unit).join('')}</div>
     <div class="dg-roster">${show.a.map(rrow).join('')}${show.e.map(rrow).join('')}</div>
     <div class="dg-pickbar" hidden></div>
@@ -341,6 +341,9 @@ async function battle() {
   scrollTo(0, 0);
   const fitH = () => { const b = $('.dg-battle'); if (b) b.style.setProperty('--dg-top', Math.round(b.getBoundingClientRect().top + scrollY) + 'px'); };
   fitH(); addEventListener('resize', fitH);
+  // もどるのボタンとボスの名前が重ならないよう、名前の行だけ右へずらす
+  const fitBk = () => { const b = $('#dgbback'), n = root.querySelector('.dg-u.boss .dg-bname'); if (!b || !n) return; const u = n.closest('.dg-u'); u.style.setProperty('--bbk', '0px'); const d = b.getBoundingClientRect().right + 8 - n.getBoundingClientRect().left; if (d > 0) u.style.setProperty('--bbk', Math.ceil(d) + 'px'); };
+  requestAnimationFrame(fitBk); addEventListener('resize', fitBk);
   const lookOf = (f) => (f.side === 'a' ? G.ALLIES[f.key] : G.ENEMIES[f.key]).look;
   stage = createStage($('.dg-stage'), [...show.a, ...show.e].map((f) => ({ id: f.id, side: f.side, look: lookOf(f), off: !!f.off })), { speed });
   const st3 = stage;
