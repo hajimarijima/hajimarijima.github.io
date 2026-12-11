@@ -190,13 +190,32 @@ async function lastLogin(key, config) {
   const tok = sessionToken(config); // ID でログインした印か、期限内の前のリンクの印（js/session.js）
   const base = String((config.play && config.play.apiUrl) || '').trim().replace(/\/+$/, '');
   if (!tok || !base) return;
+  dmResendButton(key, base, tok);
   try {
-    const r = await fetch(base + '/play/seen?k=' + encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+    const r = await fetch(base + '/play/seen?k='+ encodeURIComponent(key), { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
     const j = await r.json().catch(() => ({})), el = document.getElementById('info');
     if (!r.ok || !el) return;
     const txt = j.at ? new Date(j.at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'まだ記録がありません';
     el.insertAdjacentHTML('afterbegin', `<dt>最後のログイン</dt><dd>${esc(txt)} <small class="muted">管理者だけに見えます</small></dd>`);
   } catch (e) { /* 聞けなくても出さないだけ */ }
+}
+// 管理者だけ：ログイン用の ID を DM で送り直す（受け口の POST /dm/resend。相手の最後の DM から 24 時間の中だけ送れる）
+const RESEND_ERR = { expired: '相手の最後の DM から 24 時間を過ぎているので送れません', wait: '少し前に ID を送ったばかりです。10 分ほどあけてください', rate: 'DM の 1 時間・1 日の上限です。少しあとでもう一度', 'no igsid': '送り先（DM の相手）が見つかりません', 'no dm': '相手からの DM が見つかりません', mismatch: '送り先が村人と合いません', 'no villager': '村人が見つかりません', send: 'インスタに送れませんでした', forbidden: '管理者だけが使えます' };
+function dmResendButton(key, base, tok) {
+  const el = document.getElementById('info');
+  if (!el || document.getElementById('dmresend')) return;
+  el.insertAdjacentHTML('afterbegin', `<dt>ID の DM</dt><dd><button type="button" id="dmresend">ID を DM で送り直す</button> <small class="muted" id="dmresendmsg" style="white-space:nowrap">管理者だけに見えます</small></dd>`);
+  const btn = document.getElementById('dmresend'), msg = document.getElementById('dmresendmsg');
+  btn.addEventListener('click', async () => {
+    if (!confirm('この村人に、新しいログイン用の ID を DM で送ります。前の ID は使えなくなります。送りますか？')) return;
+    btn.disabled = true; msg.textContent = '送っています…';
+    try {
+      const r = await fetch(base + '/dm/resend', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ v: key }), cache: 'no-store' });
+      const j = await r.json().catch(() => null);
+      msg.textContent = r.ok && j && j.sent ? 'ID を DM で送りました' : j && j.error ? (RESEND_ERR[j.error] || '送れませんでした（' + String(j.error).slice(0, 20) + '）') : '送れませんでした（受け口がまだ新しくないかも）';
+    } catch (e) { msg.textContent = '送れませんでした（つながりません）'; }
+    btn.disabled = false;
+  });
 }
 function startToolText(v, L, config) {
   const o = startOpt(config, v.startTool || L.startTool);

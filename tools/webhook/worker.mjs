@@ -414,7 +414,7 @@ async function dmDone(request, env, nowMs = Date.now()) {
   if (!kv) return jsonRes({ sent: 0, removed: 0 });
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonRes({ error: 'bad json' }, 400); }
-  let removed = 0, queued = 0, held = 0;
+  let removed = 0, queued = 0, held = 0, sentNow = 0;
   for (const it of ((body && body.items) || []).slice(0, 100)) {
     const ids = (Array.isArray(it.ids) ? it.ids : []).map(String).filter((s) => /^[0-9a-f]{32}$/.test(s)).slice(0, 20);
     let to = null;
@@ -431,22 +431,32 @@ async function dmDone(request, env, nowMs = Date.now()) {
     if (!env.PLAY_DB) { held++; continue; }
     try {
       const igsid = String(to.igsid), st = await dmState(env, igsid, nowMs);
-      if (st.last && nowMs - st.last < DM_PERSON_GAP) { held++; continue; } // 1 人 24 時間に 1 回
-      if (st.day >= dmLimits(env).perDay) { held++; continue; } // 1 日の上限（受付は済んでいる。返事だけしない）
+      if (validKey(it.villager)) await dmWhoPut(env, igsid, it.villager, atMs); // 送り直し（/dm/resend）の送り先
       const c = dmCompose(it, { id: validKey(it.villager) && env.ME_LINKS !== 'off', avoid: new Set([...st.hist, ...st.recent]), rnd: dmRnd(env) });
+      const withId = dmHasId(c.text);
+      // ログイン用の ID が入る返事は 1 人 24 時間の枠で止めない（ID 入りどうしは DM_ID_GAP あける。4.6)）
+      if (!withId && st.last && nowMs - st.last < DM_PERSON_GAP) { held++; continue; } // 1 人 24 時間に 1 回
+      if (st.day >= dmLimits(env).perDay) { held++; continue; } // 1 日の上限（受付は済んでいる。返事だけしない）
+      if (withId) { // ID 入りは順番待ちを使わず、その場で送る（1 時間・1 日の上限は守る。上限の時だけ順番待ちへ）
+        const r = await dmSendIdNow(env, igsid, c.text, nowMs);
+        if (r.ok || r.error !== 'rate') {
+          if (r.ok) { await env.PLAY_DB.prepare('INSERT INTO dm_hist (igsid, k, at) VALUES (?1, ?2, ?3)').bind(igsid, c.key, nowMs).run(); sentNow++; } else held++;
+          continue;
+        }
+      }
       await dmOutPut(env, to, c.text, nowMs);
       await env.PLAY_DB.prepare('INSERT INTO dm_hist (igsid, k, at) VALUES (?1, ?2, ?3)').bind(igsid, c.key, nowMs).run();
       queued++;
     } catch (e) { console.log('DM：順番待ちに入れられませんでした（返事しません）', String(e && e.message || e).slice(0, 200)); }
   }
   if (held) console.log('DM：上限のため返事しない分', held);
-  return jsonRes(env.PLAY_DB ? { sent: 0, removed, queued } : { sent: 0, removed });
+  return jsonRes(env.PLAY_DB ? { sent: sentNow, removed, queued } : { sent: 0, removed });
 }
 
 // ---------- 4.6) 返事の順番待ち（インスタに機械的な動きと見られないように。2026-12-04 にきびしくした） ----------
 // 前のアカウントが「真正性」の規定違反で止められたので、返事はできるだけ人の手に近い量・間にする：
 //   ・/dm/done の返事はすぐ送らず D1（PLAY_DB、表 dm_out）に入れ、DM_DELAY_MIN〜DM_DELAY_MAX 分（10〜40 分）のランダムな時刻を付ける。cron が時刻の来た分だけ送る
-//   ・1 人に 24 時間に 1 回まで（表 dm_sent）。全体で 1 時間に DM_PER_HOUR 通・24 時間に DM_PER_DAY 通まで（表 dm_rate。vars で上げ下げできる。上げても 30 通・500 通まで。2026-12-04 に 1 日 300 通へ）
+//   ・1 人に 24 時間に 1 回まで（表 dm_sent。ログイン用の ID が入る返事は別：4.6.1)。すぐ送る）。全体で 1 時間に DM_PER_HOUR 通・24 時間に DM_PER_DAY 通まで（表 dm_rate。vars で上げ下げできる。上げても 30 通・500 通まで。2026-12-04 に 1 日 300 通へ）
 //   ・1 回の cron で DM_SEND_MAX 通まで。1 通ごとに送る前に 0〜DM_WAIT_MAX 秒のランダムな待ち（合わせて DM_WAIT_TOTAL 秒まで）
 //   ・超えた分は送らない：24 時間の上限に届いた時・時刻から 3 時間たっても送れなかった時・相手の DM から 24 時間を過ぎた時は、送らずに消す
 //   ・文は あいさつ×本文×しめ（×ID の案内）から選ぶ（どの種類も 100 通り以上）。同じ人に送った組み合わせと、全体の直近 DM_RECENT_N 通の組み合わせは使わない（表 dm_hist）
@@ -466,7 +476,7 @@ let dmTableOk = false;
 export function _resetDmTable() { dmTableOk = false; }
 async function dmTables(db) {
   if (dmTableOk) return;
-  for (const s of [DM_OUT_TABLE, DM_RATE_TABLE, DM_SENT_TABLE, DM_HIST_TABLE, DM_GUIDE_TABLE]) await db.prepare(s).run();
+  for (const s of [DM_OUT_TABLE, DM_RATE_TABLE, DM_SENT_TABLE, DM_HIST_TABLE, DM_GUIDE_TABLE, DM_WHO_TABLE]) await db.prepare(s).run();
   dmTableOk = true;
 }
 const dmRnd = (env) => (typeof env._rnd === 'function' ? env._rnd : () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296);
@@ -590,6 +600,98 @@ async function dmOutPut(env, to, text, nowMs) {
   await db.prepare('INSERT INTO dm_out (igsid, text, due, exp, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(igsid) DO UPDATE SET text = excluded.text, exp = excluded.exp, at = excluded.at')
     .bind(String(to.igsid), String(text), nowMs + dmDelayMs(dmRnd(env)), exp, nowMs).run();
 }
+// ---------- 4.6.1) ログイン用の ID が入る返事（welcome・already・送り直し） ----------
+//   ・1 人 24 時間に 1 回の枠では止めない（前に notFollowing を送った人にも、入居の ID はすぐ届ける。2026-12-11 に直した）
+//   ・順番待ち（10〜40 分）を使わず、その場で送る。全体の 1 時間・1 日の上限（dm_rate）は守る（上限の時は順番待ちへ）
+//   ・同じ人に ID 入りを続けて送らない：ID 入りどうしは DM_ID_GAP あける（dm_sent の 'id:<igsid>' の行）
+//   ・送った人と村人を dm_who に残す（送り直しの送り先と、相手の最後の DM の時刻）
+const DM_ID_GAP = 10 * 60e3;
+export const DM_ID_GAP_MIN = DM_ID_GAP / 60e3;
+const DM_WHO_TABLE = 'CREATE TABLE IF NOT EXISTS dm_who (igsid TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID';
+export const dmHasId = (t) => /\{id:[A-Za-z0-9_-]{1,40}\}/.test(String(t || ''));
+async function dmWhoPut(env, igsid, v, atMs) {
+  const db = env.PLAY_DB;
+  await dmTables(db);
+  await db.prepare('INSERT INTO dm_who (igsid, v, at) VALUES (?1, ?2, ?3) ON CONFLICT(igsid) DO UPDATE SET v = excluded.v, at = MAX(dm_who.at, excluded.at)').bind(String(igsid), String(v), Number(atMs) || 0).run();
+}
+// ID 入りの文をその場で送る。{ ok } か { ok: false, error: 'rate' | 'wait' | 'send' | 'no db', wait? }
+export async function dmSendIdNow(env, igsid, text, nowMs = Date.now()) {
+  const db = env.PLAY_DB;
+  if (!db || !env.IG_TOKEN) return { ok: false, error: 'no db' };
+  await dmTables(db);
+  const L = dmLimits(env), h = Math.floor(nowMs / 3600e3);
+  const r0 = await db.prepare('SELECT n FROM dm_rate WHERE h = ?1').bind(h).first();
+  const d0 = await db.prepare('SELECT SUM(n) AS n FROM dm_rate WHERE h > ?1').bind(h - 24).first();
+  if (((r0 && Number(r0.n)) || 0) >= L.perHour || ((d0 && Number(d0.n)) || 0) >= L.perDay) return { ok: false, error: 'rate' };
+  const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind('id:' + igsid).first();
+  if (s && nowMs - Number(s.at) < DM_ID_GAP) return { ok: false, error: 'wait', wait: Math.ceil((Number(s.at) + DM_ID_GAP - nowMs) / 1000) };
+  // 先に印を付ける（同じ人に 2 通送らない）。失敗も 1 通と数える
+  await db.prepare('INSERT INTO dm_sent (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind('id:' + igsid, nowMs).run();
+  await db.prepare('INSERT INTO dm_rate (h, n) VALUES (?1, 1) ON CONFLICT(h) DO UPDATE SET n = n + 1').bind(h).run();
+  const t = await dmFillId(env, String(text), nowMs);
+  if (!(await sendDm(env, igsid, t))) return { ok: false, error: 'send' };
+  await db.prepare('INSERT INTO dm_sent (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind(igsid, nowMs).run();
+  await db.prepare('DELETE FROM dm_out WHERE igsid = ?1').bind(igsid).run(); // 順番待ちの古い返事（フォローしてね 等）は送らない
+  console.log('DM：ID 入りの返事をすぐ送りました');
+  return { ok: true };
+}
+// 相手（村人）の igsid と最後の DM の時刻を、インスタの会話から読む（送り直しの時だけ。API は 1〜3 回）
+async function igLastFrom(env, { igsid, username }) {
+  const u = nfkc(username).replace(/^@/, '').toLowerCase();
+  const ids = [...new Set([env.DM_SEND_ID, env.IG_USER_ID, 'me'].filter((s) => s && /^(\d{1,30}|me)$/.test(String(s))))];
+  const own = new Set([env.DM_SEND_ID, env.IG_USER_ID].filter(Boolean).map(String));
+  const fields = 'fields=updated_time,messages.limit(20){id,created_time,from}';
+  for (const id of ids) {
+    let url = `${igApi(env)}/${id}/conversations?platform=instagram&${fields}&limit=50` + (igsid ? '&user_id=' + encodeURIComponent(igsid) : '');
+    let ok = false;
+    for (let page = 0; url && page < 3; page++) {
+      let j = null;
+      try { const r = await fetch(url, { headers: { Authorization: `Bearer ${env.IG_TOKEN}` } }); if (!r.ok) break; j = (await r.json()) || {}; } catch (e) { break; }
+      ok = true;
+      for (const c of Array.isArray(j.data) ? j.data : []) {
+        for (const m of (c && c.messages && c.messages.data) || []) {
+          const f = m && m.from, sid = String((f && f.id) || '');
+          if (!f || own.has(sid) || !/^\d{1,30}$/.test(sid)) continue;
+          if (igsid ? sid !== String(igsid) : nfkc(f.username).toLowerCase() !== u) continue;
+          let at = 0;
+          for (const x of c.messages.data) if (x && x.from && String(x.from.id) === sid) at = Math.max(at, igTime(x.created_time));
+          return { igsid: sid, at };
+        }
+      }
+      const next = j.paging && j.paging.next;
+      url = !igsid && typeof next === 'string' && next.startsWith(igApi(env)) ? next : null;
+    }
+    if (ok) return null;
+  }
+  return null;
+}
+// POST /dm/resend { v }：管理者（staff）だけ。その村人に、新しいログイン用の ID 入りの返事（already の文）をその場で送る。
+//   送り先は dm_who（DM の返事を作った時に残した igsid）か、インスタの会話（名前で探す）。村人の igId（igsid のハッシュ）と合うかを確かめる
+//   相手の最後の DM から 24 時間を過ぎていたら送らない（expired）。答え：[{ sent: true } か { error, ... }, status]
+export async function dmResend(env, target, nowMs = Date.now()) {
+  if (!validKey(target)) return [{ error: 'v' }, 400];
+  if (!env.PLAY_DB || !env.IG_TOKEN) return [{ error: 'no db' }, 503];
+  const vs = await siteFile(env, 'villagers', nowMs), vl = (Array.isArray(vs) ? vs : []).find((x) => x && x.key === target);
+  if (!vl) return [{ error: 'no villager' }, 404];
+  const db = env.PLAY_DB;
+  await dmTables(db);
+  const who = await db.prepare('SELECT igsid, at FROM dm_who WHERE v = ?1 ORDER BY at DESC LIMIT 1').bind(target).first();
+  const conv = await igLastFrom(env, { igsid: who && who.igsid, username: vl.name || vl.display || '' });
+  const igsid = String((conv && conv.igsid) || (who && who.igsid) || '');
+  if (!/^\d{1,30}$/.test(igsid)) return [{ error: 'no igsid' }, 404];
+  const hs = [vl.igId, ...(Array.isArray(vl.igAlt) ? vl.igAlt : [])].filter(Boolean);
+  if (hs.length && !hs.includes((await sha256Hex('ig:' + igsid)).slice(0, 16))) return [{ error: 'mismatch' }, 409]; // 名前で見つけた会話が別の人
+  const at = Math.max(Number(conv && conv.at) || 0, who && String(who.igsid) === igsid ? Number(who.at) || 0 : 0);
+  if (!at) return [{ error: 'no dm' }, 409];
+  if (nowMs - at > 24 * 3600e3 - 60e3) return [{ error: 'expired', hours: Math.floor((nowMs - at) / 3600e3) }, 409];
+  const st = await dmState(env, igsid, nowMs);
+  const c = dmCompose({ kind: 'already', villager: target, name: String(vl.display || vl.name || '') }, { id: true, avoid: new Set([...st.hist, ...st.recent]), rnd: dmRnd(env) });
+  const r = await dmSendIdNow(env, igsid, c.text, nowMs);
+  if (!r.ok) return [{ error: r.error, ...(r.wait ? { wait: r.wait } : {}) }, r.error === 'send' ? 502 : 429];
+  await db.prepare('INSERT INTO dm_hist (igsid, k, at) VALUES (?1, ?2, ?3)').bind(igsid, c.key, nowMs).run();
+  await dmWhoPut(env, igsid, target, at);
+  return [{ sent: true }, 200];
+}
 // ---------- 4.8) 入居の言葉のない DM への案内（「住みたい」と送ってね） ----------
 // 入居の言葉もプロフィールの書き直しもない DM が来たら、「住みたい」と送れば入居できることを返す。返事と同じ順番待ち（dm_out・10〜40 分あと・
 // 1 時間・1 日の上限・1 人 24 時間に 1 回）に入れ、文は あいさつ×本文×しめ を毎回えらび直す（URL・名前は入れない）。ほかに：
@@ -645,7 +747,9 @@ export async function dmSendDue(env, nowMs = Date.now()) {
   for (const r of rows) {
     // 送らずに消す：相手の DM から 24 時間を過ぎた・時刻から 3 時間たっても送れなかった・24 時間の上限に届いた・この人に 24 時間の中で送った
     let drop = Number(r.exp) < nowMs + waited || Number(r.due) < nowMs - DM_STALE || dayLeft <= 0;
-    if (!drop) { const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind(r.igsid).first(); if (s && nowMs - Number(s.at) < DM_PERSON_GAP) drop = true; }
+    const withId = dmHasId(r.text);
+    if (!drop && !withId) { const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind(r.igsid).first(); if (s && nowMs - Number(s.at) < DM_PERSON_GAP) drop = true; }
+    if (!drop && withId) { const s = await db.prepare('SELECT at FROM dm_sent WHERE igsid = ?1').bind('id:' + r.igsid).first(); if (s && nowMs - Number(s.at) < DM_ID_GAP) continue; } // ID 入りは 24 時間の枠で止めない。ID 入りどうしは DM_ID_GAP あける（次の cron へ）
     if (!drop && tried >= room) break; // この時間の分は使い切った（次の時間に回す）
     if (!drop) {
       // 送る前のランダムな待ち（秒をばらす）。合わせて DM_WAIT_TOTAL 秒を超えるなら、この行から先は次の cron へ
@@ -665,6 +769,7 @@ export async function dmSendDue(env, nowMs = Date.now()) {
     if (await sendDm(env, r.igsid, text)) {
       sent++;
       await db.prepare('INSERT INTO dm_sent (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind(r.igsid, nowMs + waited).run();
+      if (withId) await db.prepare('INSERT INTO dm_sent (igsid, at) VALUES (?1, ?2) ON CONFLICT(igsid) DO UPDATE SET at = excluded.at').bind('id:' + r.igsid, nowMs + waited).run();
     }
   }
   if (dropped) console.log('DM：上限・24 時間・古くなったので送らずに消しました', dropped);
@@ -1038,6 +1143,12 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path.startsWith('/mail/') || path === '/me/decor') return homeApi(path, request, body, { kv, env, v, date, cfg, nowMs, res }); // 手紙と家の飾り（6)）
   // 最後にログインした時（サイトを専用のリンクの印つきで開くと /me が呼ばれる）。書き込みを減らすため 30 分に 1 回だけ書く
   //   GET /play/seen?k=村人 … 管理者用の村人（staff）だけ。{ at: ISO か null }（村人のページに管理者だけ出す）
+  // POST /dm/resend { v } … 管理者用の村人（staff）だけ。その村人にログイン用の ID を DM でその場で送り直す（4.6.1)）
+  if (path === '/dm/resend') {
+    if (request.method !== 'POST') return res({ error: 'method' }, 405);
+    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    try { const [o, s] = await dmResend(env, body && body.v, nowMs); return res(o, s); } catch (e) { console.log('DM：送り直しに失敗', String(e && e.message || e).slice(0, 200)); return res({ error: 'fail' }, 500); }
+  }
   if (path === '/play/seen' && request.method === 'GET') {
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
     const k = url.searchParams.get('k') || '';
@@ -2716,7 +2827,7 @@ export default {
       return cors(env, new Response('method not allowed', { status: 405 }));
     }
     // 自分の村人と遊び（サイトから。印で確かめる）
-    const playPath = url.pathname === '/me' || url.pathname === '/staff/put' || url.pathname === '/me/settings' || url.pathname.startsWith('/play/') || url.pathname.startsWith('/mail/') || url.pathname.startsWith('/board/') || url.pathname === '/me/decor' || url.pathname.startsWith('/visit/') || url.pathname.startsWith('/shop/') || url.pathname.startsWith('/box/');
+    const playPath = url.pathname === '/me' || url.pathname === '/staff/put' || url.pathname === '/me/settings' || url.pathname.startsWith('/play/') || url.pathname.startsWith('/mail/') || url.pathname.startsWith('/board/') || url.pathname === '/me/decor' || url.pathname.startsWith('/visit/') || url.pathname.startsWith('/shop/') || url.pathname.startsWith('/box/') || url.pathname === '/dm/resend';
     if (playPath && request.method === 'OPTIONS') return cors(env, new Response(null, { status: 204 }));
     if (playPath) return playApi(request, env);
     // Meta の確かめ（Webhook を登録した時に 1 回来る）

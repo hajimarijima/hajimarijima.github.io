@@ -4099,7 +4099,7 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
   const full = async () => { throw new Error('KV put() limit exceeded for the day.'); };
   const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: full, delete: full, list: async ({ prefix }) => { kvLists++; return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
   const rows = new Map(), out = new Map(), rate = new Map(), XD = dmD1();
-  const viaX = (sql, a) => (/dm_sent|dm_hist|SUM\(n\)/.test(sql) ? XD.ex(sql, a) : undefined);
+  const viaX = (sql, a) => (/dm_sent|dm_hist|dm_who|SUM\(n\)/.test(sql) ? XD.ex(sql, a) : undefined);
   const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
     first: async () => { if (viaX(sql, a) !== undefined) return viaX(sql, a); if (/^SELECT v, exp FROM play/.test(sql)) { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; } if (/^SELECT n FROM dm_rate/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null; throw new Error('知らない文 ' + sql); },
     all: async () => {
@@ -4147,11 +4147,11 @@ at('DM で入居：KV に書けない日も止まらない（dmq:・rcv:・専�
     const q = await (await W.dmQueue(new Request('https://w.example/dm/queue', { headers: { Authorization: 'Bearer ' + QT } }), env)).json();
     assert.deepStrictEqual(q.items.map((x) => x.igsid).sort(), ['7001', '7002']);
     assert.strictEqual(kvLists, 0);
-    // /dm/done：返事は順番待ちへ。送る時にログイン用の ID を D1 に作る。送るのは 1 人 1 通
+    // /dm/done：ID 入りの返事はその場で送る。送る時にログイン用の ID を D1 に作る。送るのは 1 人 1 通
     const items = q.items.map((x) => ({ ids: [x.id], text: 'ようこそ！', kind: 'welcome', villager: x.igsid === '7001' ? 'reyre' : 'perupe' }));
     const d = await (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + QT }, body: JSON.stringify({ items }) }), env, now)).json();
-    assert.deepStrictEqual(d, { sent: 0, removed: 2, queued: 2 });
-    assert.strictEqual(await W.dmSendDue(env, now + 45 * 60e3), 2);
+    assert.deepStrictEqual(d, { sent: 2, removed: 2, queued: 0 });
+    assert.strictEqual(await W.dmSendDue(env, now + 45 * 60e3), 0);
     assert.strictEqual(await W.dmSendDue(env, now + 47 * 60e3), 0);
     assert.deepStrictEqual(sends.map((s) => s.recipient.id).sort(), ['7001', '7002'], '二重に送らない');
     assert.ok(rows.has('lidv:reyre') && rows.has('lidv:perupe'));
@@ -4366,7 +4366,7 @@ t('せつめいに島の決まり（動物は柵で囲ってから・海には�
 
 // D1 のまね：DM の返事（dm_out・dm_rate・dm_sent・dm_hist）と play（kvOf の dmq:・lid: など）の文だけ
 function dmD1() {
-  const out = new Map(), rate = new Map(), sent = new Map(), hist = [], play = new Map(), guide = new Map();
+  const out = new Map(), rate = new Map(), sent = new Map(), hist = [], play = new Map(), guide = new Map(), who = new Map();
   const ex = (sql, a) => {
     if (/^CREATE TABLE IF NOT EXISTS (dm_\w+|play) /.test(sql)) return { meta: {} };
     if (/^SELECT n FROM dm_rate WHERE h = \?1$/.test(sql)) return rate.has(a[0]) ? { n: rate.get(a[0]) } : null;
@@ -4378,6 +4378,9 @@ function dmD1() {
     if (/^INSERT INTO dm_out .*DO NOTHING$/.test(sql)) { if (out.has(a[0])) return { meta: { changes: 0 } }; out.set(a[0], { text: a[1], due: a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
     if (/^SELECT at FROM dm_guide WHERE igsid = \?1$/.test(sql)) return guide.has(a[0]) ? { at: guide.get(a[0]) } : null;
     if (/^SELECT COUNT\(\*\) AS n, SUM\(CASE WHEN at > \?2 THEN 1 ELSE 0 END\) AS h FROM dm_guide WHERE at > \?1$/.test(sql)) { const v = [...guide.values()].filter((t) => t > a[0]); return { n: v.length, h: v.length ? v.filter((t) => t > a[1]).length : null }; }
+    if (/^INSERT INTO dm_who/.test(sql)) { const o = who.get(a[0]); who.set(a[0], { v: a[1], at: Math.max(o ? o.at : 0, a[2]) }); return { meta: { changes: 1 } }; }
+    if (/^SELECT igsid, at FROM dm_who WHERE v = \?1/.test(sql)) { const l = [...who.entries()].filter(([, r]) => r.v === a[0]).sort((x, y) => y[1].at - x[1].at); return l.length ? { igsid: l[0][0], at: l[0][1].at } : null; }
+    if (/^DELETE FROM dm_out WHERE igsid = \?1$/.test(sql)) { const had = out.delete(a[0]); return { meta: { changes: had ? 1 : 0 } }; }
     if (/^INSERT INTO dm_guide/.test(sql)) { guide.set(a[0], a[1]); return { meta: { changes: 1 } }; }
     if (/^INSERT INTO dm_out/.test(sql)) { const o = out.get(a[0]); out.set(a[0], { text: a[1], due: o ? o.due : a[2], exp: a[3], at: a[4] }); return { meta: { changes: 1 } }; }
     if (/^DELETE FROM dm_out WHERE igsid = \?1 AND at = \?2$/.test(sql)) { const r = out.get(a[0]); if (r && r.at === a[1]) { out.delete(a[0]); return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; }
@@ -4392,8 +4395,42 @@ function dmD1() {
   };
   const chk = (sql, x) => { if (x === undefined) throw new Error('知らない文 ' + sql); return x; };
   const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; }, first: async () => chk(sql, ex(sql, a)), all: async () => chk(sql, ex(sql, a)), run: async () => chk(sql, ex(sql, a)) }; return st; } };
-  return { db, out, rate, sent, hist, play, guide, ex };
+  return { db, out, rate, sent, hist, play, guide, who, ex };
 }
+at('ID の送り直し（POST /dm/resend）：管理者だけ・村人の igId と合う送り先へその場で送る・相手の DM から 24 時間を過ぎたら送らない・10 分あける', async () => {
+  const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
+  W._resetDmTable(); W._resetPlayTable(); W._resetSiteFiles();
+  const X = dmD1(), sends = [], sha = (x) => require('crypto').createHash('sha256').update(x).digest('hex');
+  const now = Date.parse('2026-12-11T09:00:00Z');
+  const vs = [{ key: 'mt1', name: 'matutake142', igId: sha('ig:9800').slice(0, 16) }, { key: 'zz1', name: 'matutake142', igId: sha('ig:1111').slice(0, 16) }];
+  let lastAt = now - 3600e3;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.endsWith('/data/villagers.json')) return new Response(JSON.stringify(vs), { status: 200 });
+    if (/\/conversations\?platform=instagram/.test(u)) return new Response(JSON.stringify({ data: [{ messages: { data: [{ id: 'a', created_time: new Date(lastAt).toISOString(), from: { id: '9800', username: 'matutake142' } }, { id: 'b', created_time: new Date(lastAt - 60e3).toISOString(), from: { id: '17841', username: 'isle' } }] } }] }), { status: 200 });
+    if (/\/messages$/.test(u)) { sends.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); }
+    return new Response('{}', { status: 404 });
+  };
+  const env = { IG_TOKEN: 'IGtest', DM_SEND_ID: '17841', PLAY_DB: X.db, SITE_ORIGIN: 'https://isle.example', _rnd: () => 0.3 };
+  try {
+    let [o, st] = await W.dmResend(env, 'mt1', now);
+    assert.deepStrictEqual([o, st], [{ sent: true }, 200]);
+    assert.strictEqual(sends.length, 1); assert.strictEqual(sends[0].recipient.id, '9800');
+    assert.ok(W.validLoginId(sends[0].message.text.split('\n').pop()) && X.play.has('lidv:mt1'));
+    assert.ok(!/https?:/.test(sends[0].message.text));
+    [o, st] = await W.dmResend(env, 'mt1', now + 60e3);
+    assert.strictEqual(o.error, 'wait'); assert.strictEqual(sends.length, 1, '10 分の中は送らない');
+    [o, st] = await W.dmResend(env, 'mt1', now + 24 * 3600e3);
+    assert.strictEqual(o.error, 'expired'); assert.strictEqual(sends.length, 1, '24 時間を過ぎたら送らない');
+    assert.strictEqual((await W.dmResend(env, 'zz1', now))[0].error, 'mismatch', '名前で見つけた会話の ID が村人と合わない時は送らない');
+    assert.strictEqual((await W.dmResend(env, 'nobody', now))[1], 404);
+    // 管理者でない人の頼みは通さない
+    const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+    assert.ok(/path === '\/dm\/resend'[\s\S]{0,200}staff:' \+ v/.test(src));
+    assert.ok(/dmResendButton/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')));
+  } finally { globalThis.fetch = realFetch; W._resetDmTable(); W._resetPlayTable(); W._resetSiteFiles(); }
+});
 at('DM の入居の案内：「住みたい」以外の DM に「住みたいと送ってね」を返す（順番待ち・1 人 1 回・住んでいる人には送らない・1 時間 5 通まで・入居の返事を上書きしない・文は毎回ちがう・URL なし）', async () => {
   const W = await import(require('url').pathToFileURL(path.join(ROOT, 'tools', 'webhook', 'worker.mjs')).href);
   W._resetDmTable(); W._resetPlayTable(); W._resetDmConfig();
@@ -4474,6 +4511,7 @@ at('DM の返事（インスタに機械的と見られないように）：10�
   const put = (n, igsid, atMs) => X.play.set('dmq:' + id(n), { v: JSON.stringify({ igsid, text: '住みたい', ...(atMs === undefined ? {} : { at: new Date(atMs).toISOString() }) }), exp: null });
   const done = async (items, t) => (await W.dmDone(new Request('https://w.example/dm/done', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ items }) }), env, t)).json();
   const item = (n, extra = {}) => ({ ids: [id(n)], text: 'はなさん、はじまり島へようこそ！あなたの家はこちら（あなた専用のリンクです。人に教えないでね）→ {me}', kind: 'welcome', name: 'はな', villager: 'k1', ...extra });
+  const NOID = { kind: 'notFollowing', villager: undefined, text: 'フォローしてから、もう一度「住みたい」と送ってね。' }; // ID のない返事（順番待ちに入る）
   try {
     // 上限の数（vars で上げ下げできる。上げても 30 通・500 通まで）
     assert.deepStrictEqual(W.DM_LIMITS, { perHour: 25, perDay: 300, hardHour: 30, hardDay: 500, sendMax: 6, waitMax: 40, waitTotal: 240, delayMin: 10, delayMax: 40, staleH: 3, personGapH: 24, recent: 30 });
@@ -4486,26 +4524,21 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.strictEqual(W.ownUsername({}, { account: String(liveCfg().account) }), String(liveCfg().account).replace(/^@/, ''), '受け口の名前は config.json の account と同じ');
     assert.strictEqual(W.ownUsername({ DM_OWN_USERNAME: '@new_isle' }, { account: 'x' }), 'new_isle'); assert.strictEqual(W.ownUsername({}), '');
 
-    // /dm/done はすぐ送らない。文は受け口が作り直す（URL なし）。最後の行は ID（送る時に作る）
+    // ログイン用の ID が入る返事（welcome）は /dm/done でその場で送る（順番待ちを使わない）。文は受け口が作り直す（URL なし）。最後の行は ID（送る時に作る）
     const now = Date.parse('2026-12-01T03:10:00Z');
     put(1, '7001', now - 60e3);
     let r = await done([item(1)], now);
-    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 1 });
-    assert.strictEqual(sends.length, 0, 'すぐは送らない');
-    const q = X.out.get('7001');
-    assert.ok(q.due >= now + 10 * 60e3 && q.due <= now + 40 * 60e3, '10〜40 分あと');
-    assert.ok(!/https?:|me=|\{me\}/.test(q.text), 'URL を入れない'); assert.ok(/\n\n\{id:k1\}$/.test(q.text), '空行のあと最後の行に ID');
-    assert.strictEqual(X.hist.length, 1);
-    // 時刻の前は送らない・来たら送る・2 回目の cron では送らない
-    assert.strictEqual(await W.dmSendDue(env, q.due - 1000), 0);
-    assert.strictEqual(await W.dmSendDue(env, q.due + 1000), 1);
+    assert.deepStrictEqual(r, { sent: 1, removed: 1, queued: 0 });
+    assert.strictEqual(sends.length, 1, 'ID 入りはすぐ送る'); assert.ok(!X.out.has('7001'));
+    assert.strictEqual(X.hist.length, 1); assert.strictEqual(X.who.get('7001').v, 'k1', '送り直しの送り先を残す');
+    const q = { due: now + 1000 };
+    assert.strictEqual(await W.dmSendDue(env, q.due + 1000), 0);
     const lines = sends[0].message.text.split('\n');
     assert.strictEqual(lines.length, 3); assert.strictEqual(lines[1], ''); assert.ok(lines[0].includes('はなさん、'));
     const LID = lines[2];
     assert.ok(/^[a-hjkmnp-z2-9]{10}$/.test(LID) && W.validLoginId(LID), 'ID は 0・o・1・l・i を使わない 10 字');
     assert.ok(!/https?:/.test(sends[0].message.text));
-    assert.ok(X.sent.has('7001') && X.play.has('lidv:k1'));
-    assert.ok(sleeps.length === 1 && sleeps[0] <= 50e3, '送る前に 0〜50 秒待つ');
+    assert.ok(X.sent.has('7001') && X.sent.has('id:7001') && X.play.has('lidv:k1'));
     assert.strictEqual(await W.dmSendDue(env, q.due + 20 * 60e3), 0, '同じ人に 2 回送らない');
 
     // ID でログイン：合えば専用のリンクと同じ印（me:）を返す。大文字・すき間はゆるす
@@ -4525,13 +4558,21 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.strictEqual((await login(LID, '1.2.3.4', q.due + 17 * 60e3)).status, 200);
     assert.strictEqual((await login('short', '1.2.3.4', q.due + 17 * 60e3)).status, 401, '形のちがう ID も 1 回と数える');
     assert.deepStrictEqual(W.LOGIN_LIMITS.tries, 5);
-    // 1 人 24 時間に 1 回：2 時間後にまた「住みたい」が来ても返事しない（受付は済む）。25 時間後なら返事する（前と同じ文は使わない）
+    // ID 入りの返事は 1 人 24 時間の枠で止めない（2 時間後の「住みたい」にも送る）。ただし ID 入りどうしは 10 分あける
+    assert.strictEqual(W.DM_ID_GAP_MIN, 10);
     put(2, '7001', q.due + 2 * 3600e3);
     r = await done([item(2)], q.due + 2 * 3600e3 + 60e3);
-    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 }); assert.ok(!X.out.has('7001'));
+    assert.deepStrictEqual(r, { sent: 1, removed: 1, queued: 0 });
+    put(21, '7001', q.due + 2 * 3600e3 + 3 * 60e3);
+    r = await done([item(21)], q.due + 2 * 3600e3 + 4 * 60e3);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 }, '10 分の中の 2 通目は送らない'); assert.ok(!X.out.has('7001'));
+    // ID のない返事（フォローしてね）は今までどおり 1 人 24 時間に 1 回
+    put(22, '7001', q.due + 3 * 3600e3);
+    r = await done([item(22, { kind: 'notFollowing', villager: undefined, text: 'フォローしてから、もう一度「住みたい」と送ってね。' })], q.due + 3 * 3600e3 + 60e3);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 0 });
     put(3, '7001', q.due + 25 * 3600e3);
     r = await done([item(3)], q.due + 25 * 3600e3 + 60e3);
-    assert.strictEqual(r.queued, 1);
+    assert.strictEqual(r.sent, 1);
     const ks = X.hist.filter((x) => x.igsid === '7001').map((x) => x.k);
     assert.strictEqual(new Set(ks).size, ks.length, '同じ人に同じ文は送らない');
     // 先に送らない：相手の DM の時刻がない物・積んでいない DM には返事しない。送り先はみな DM をくれた人
@@ -4545,12 +4586,27 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     put(6, '7300', now - 24.5 * 3600e3); r = await done([item(6)], now);
     assert.strictEqual(r.queued, 0);
     const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8').replace(/\/\/.*$/gm, '');
-    assert.strictEqual((src.match(/\bsendDm\(/g) || []).length, 2, 'Send API を呼ぶのは cron の dmSendDue だけ（/dm/done・Webhook からは送らない）');
+    assert.strictEqual((src.match(/\bsendDm\(/g) || []).length, 3, 'Send API を呼ぶのは cron の dmSendDue と、ID 入りの dmSendIdNow だけ（Webhook からは送らない）');
+    assert.ok(/!withId && st\.last && nowMs - st\.last < DM_PERSON_GAP/.test(src), 'ID のない返事は 1 人 24 時間に 1 回');
 
+    // 朝「フォローしてね」（notFollowing）を送った人が、フォローして「住みたい」を送った時：ID 入りの歓迎は止めずにすぐ送る（2026-12-11 の matutake142 の件）
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv(); sends.length = 0;
+    const tm = Date.parse('2026-12-11T00:00:00Z');
+    put(600, '9800', tm); r = await done([item(600, NOID)], tm);
+    assert.deepStrictEqual(r, { sent: 0, removed: 1, queued: 1 }, 'フォローしてね は順番待ち');
+    assert.strictEqual(await W.dmSendDue(env, tm + 41 * 60e3), 1); assert.ok(/フォロー/.test(sends[0].message.text));
+    put(601, '9800', tm + 8 * 3600e3); r = await done([item(601, { villager: 'mt1' })], tm + 8 * 3600e3 + 60e3);
+    assert.deepStrictEqual(r, { sent: 1, removed: 1, queued: 0 }, '24 時間の中でも ID 入りの歓迎は送る');
+    assert.strictEqual(sends.length, 2); assert.strictEqual(sends[1].recipient.id, '9800');
+    assert.ok(W.validLoginId(sends[1].message.text.split('\n').pop()), '最後の行がログイン用の ID');
+    // 順番待ちに残っていた「フォローしてね」は歓迎のあとに送らない
+    put(602, '9801', tm); await done([item(602, NOID)], tm);
+    put(603, '9801', tm + 60e3); r = await done([item(603, { villager: 'mt2' })], tm + 2 * 60e3);
+    assert.strictEqual(r.sent, 1); assert.ok(!X.out.has('9801'));
     // 1 時間 4 通（vars で 4 通・30 通にした時）・時刻から 3 時間たったら送らずに消す
     X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '4', DM_PER_DAY: '30' }); sends.length = 0;
     const t0 = Date.parse('2026-12-02T00:00:00Z');
-    for (let i = 0; i < 40; i++) { put(100 + i, String(8000 + i), t0); rv = i / 40; await done([item(100 + i, { villager: 'v' + i })], t0); }
+    for (let i = 0; i < 40; i++) { put(100 + i, String(8000 + i), t0); rv = i / 40; await done([item(100 + i, NOID)], t0); }
     assert.strictEqual(X.out.size, 40);
     rv = 0;
     const perHour = new Map();
@@ -4561,17 +4617,24 @@ at('DM の返事（インスタに機械的と見られないように）：10�
     assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, sends.length, 'だれにも 2 回送らない');
     // 24 時間に DM_PER_DAY 通まで（ここでは 12 通。1 時間の上限は 10 通、1 回の cron は 6 通まで）
     X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '10', DM_PER_DAY: '12' }); sends.length = 0;
-    for (let i = 0; i < 40; i++) { put(200 + i, String(9000 + i), t0); rv = i / 40; await done([item(200 + i, { villager: 'w' + i })], t0); }
+    for (let i = 0; i < 40; i++) { put(200 + i, String(9000 + i), t0); rv = i / 40; await done([item(200 + i, NOID)], t0); }
     rv = 0;
     for (let m = 15; m <= 6 * 60; m += 15) await W.dmSendDue(env, t0 + m * 60e3);
     assert.strictEqual(sends.length, 12, '1 日の上限で止まる'); assert.strictEqual(X.out.size, 0);
     // 1 日の上限に届いたら /dm/done も順番待ちに入れない
     put(300, '9900', t0 + 6 * 3600e3); r = await done([item(300, { villager: 'z1' })], t0 + 6 * 3600e3);
     assert.strictEqual(r.queued, 0);
+    // ID 入りのその場の送りも 1 時間の上限を守る（超えた分は順番待ちへ。cron は ID 入りを 24 時間の枠で止めない）
+    X = dmD1(); W._resetDmTable(); W._resetPlayTable(); env = mkEnv({ DM_PER_HOUR: '4', DM_PER_DAY: '30' }); sends.length = 0;
+    for (let i = 0; i < 6; i++) { put(500 + i, String(9700 + i), t0); await done([item(500 + i, { villager: 'u' + i })], t0); }
+    assert.strictEqual(sends.length, 4, '1 時間 4 通まで'); assert.strictEqual(X.out.size, 2);
+    X.sent.set('9704', t0 - 3600e3); // 前に「フォローしてね」を送った人
+    for (let m = 60; m <= 120; m += 15) await W.dmSendDue(env, t0 + m * 60e3);
+    assert.strictEqual(sends.length, 6, '次の時間に送る（24 時間の枠で捨てない）'); assert.strictEqual(X.out.size, 0);
     // 次の cron と重なっても二重に送らない（行を消せた方だけ送る）
     X = dmD1(); W._resetDmTable(); W._resetPlayTable(); sends.length = 0;
     env = mkEnv({ _sleep: (ms) => new Promise((ok) => setTimeout(ok, ms / 1000)) });
-    for (let i = 0; i < 2; i++) { put(400 + i, String(9500 + i), t0); rv = 0; await done([item(400 + i, { villager: 'y' + i })], t0); }
+    for (let i = 0; i < 2; i++) { put(400 + i, String(9500 + i), t0); rv = 0; await done([item(400 + i, NOID)], t0); }
     rv = 0.3;
     const [a1, a2] = await Promise.all([W.dmSendDue(env, t0 + 15 * 60e3), W.dmSendDue(env, t0 + 15 * 60e3)]);
     assert.strictEqual(a1 + a2, 2); assert.strictEqual(new Set(sends.map((s) => s.recipient.id)).size, 2);
