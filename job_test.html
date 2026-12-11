@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html { background: #f6efe2; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }</style><!-- 読みなおしの時、下の外部の script を待つ間も白くならないよう、いちばん先に地の色だけ決める -->
 <title>役職（ためし）</title>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script type="importmap">
@@ -109,12 +113,12 @@
   .cut { position: absolute; left: 0; right: 0; top: 52px; height: 56px; display: flex; align-items: center; justify-content: center; background: linear-gradient(90deg, transparent, rgba(0,0,0,.55) 20%, rgba(0,0,0,.55) 80%, transparent); color: #fff; font-size: 26px; font-weight: 900; letter-spacing: .12em; white-space: nowrap; animation: cut 1.1s ease-out forwards; }
   .cut b { color: var(--c); margin-right: 14px; font-size: 15px; letter-spacing: .05em; }
   @keyframes cut { 0% { transform: scaleY(0); opacity: 0; } 12% { transform: scaleY(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(60px); opacity: 0; } }
-  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; will-change: opacity; } /* will-change：はじめて光る・暗くなる時に層を作り直して止まらないよう、最初から別の層にしておく */
   .flash.go { animation: fl .35s ease-out; }
   @keyframes fl { 0% { opacity: .5; } 100% { opacity: 0; } }
   .bar { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; }
   .bar button { background: rgba(255,250,240,.92); }
-  .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 30%, rgba(60,20,10,.15), rgba(20,10,40,.55)); opacity: 0; transition: opacity .5s; pointer-events: none; }
+  .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 30%, rgba(60,20,10,.15), rgba(20,10,40,.55)); opacity: .001; transition: opacity .5s; pointer-events: none; will-change: opacity; }
   .side { display: flex; flex-direction: column; gap: 8px; height: 560px; }
   .ic { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--c); color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.16), 0 0 0 2px #fff, 0 0 0 3.5px var(--c); }
   .ic svg { width: 56%; height: 56%; stroke-width: 2.3; }
@@ -604,12 +608,51 @@
   body.eqv .gear .spk { padding: 8px 10px; border-radius: 12px; border-width: 1.5px; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 10%, #fff) 0%, #fff 55%); }
   body.eqv .gear .spk > img { width: 34px; height: 34px; }
   body.eqv .gear .spk .sgm { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)) !important; column-gap: 14px; } body.eqv .gear .spk .sgm > div b { margin-left: 2px !important; }
+  /* 次のステージへ・えらびなおす：ページを読みなおす間は同じ色の幕でおおう（読みこみ途中の画面が順に見えてチカチカしないように） */
+  #stcov { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--bg); opacity: 1; transition: opacity .28s ease; }
+  #stcov.in { opacity: 0; } #stcov.out { opacity: 0; pointer-events: none; }
+  #stcov b { padding: 10px 26px; border-radius: 999px; background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); font-size: 18px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+  /* 覚えていないスキル：鍵の札 */
+  .pick .pc.lock { opacity: 1; background: #f6f1e7; border-style: dashed; } .pick .pc.lock .ic { filter: grayscale(1) opacity(.55); } .pick .pc.lock b { color: #9a8a74; } .pick .pc.lock .tx span { color: #a0702a; font-weight: 800; }
+  .pick .pc .lkb { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #fff; background: #8a7a66; display: grid; place-items: center; text-decoration: none; }
+  .pick .pc .lkb svg { width: 9px; height: 9px; stroke: #fff; stroke-width: 3; }
+  /* 役職をえらぶ（はじめの 1 回） */
+  .pc0.pjob { width: min(720px, 96%); }
+  .pjob .jcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pjob .jc { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 9px 10px; border: 2px solid var(--line); border-radius: 14px; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 10%, #fff) 0%, #fff 60%); font: inherit; color: var(--ink); text-align: left; cursor: pointer; transition: transform .12s, border-color .12s; }
+  .pjob .jc:hover { transform: translateY(-2px); } .pjob .jc.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 14%, #fff); }
+  .pjob .jh { display: flex; align-items: center; gap: 8px; min-width: 0; } .pjob .jh .ic { width: 34px; height: 34px; flex: none; margin: 0; } .pjob .jh b { font-size: 16px; white-space: nowrap; }
+  .pjob .jr { font-size: 11px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .pjob .jp { font-size: 11px; font-weight: 800; white-space: nowrap; } .pjob .jp em { margin-right: 5px; font-style: normal; font-size: 9.5px; color: #fff; background: var(--c); border-radius: 999px; padding: 0 6px; }
+  .pjob .jk { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: var(--sub); white-space: nowrap; } .pjob .jk .ic { width: 22px; height: 22px; margin: 0; flex: none; }
+  .pjob .jnote { margin: 8px 0; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .pjob .pb [data-pjok] { background: var(--c, #e05a48); border-color: var(--c, #e05a48); color: #fff; }
+  /* 装備の並び（防具・スキル・工房） */
+  .ebar.eqrow { justify-content: flex-start; } .ebar.eqrow > span { margin-right: auto; }
+  .ebar .esk { background: #2f7ad8; } .ebar .egr { background: #b0702a; }
+  .psk .pjh b { line-height: 1.3; } .psk .pjh small { line-height: 1.35; }
+  .pb .skok { background: var(--c); border-color: var(--c); color: #fff; min-width: 120px; }
+  .ebar button .lg { display: inline; margin-left: -4px; color: inherit; font-weight: inherit; }
+  .prep[hidden] { display: none; } /* 上に別の画面を重ねる間は、下の準備の画面を隠す（display:grid に hidden が負けていた） */
+  .psk .pnx { display: block; margin: -2px 0 6px; font-size: 11.5px; font-weight: 800; color: #a0702a; white-space: nowrap; }
+  @media (max-width: 600px) {
+    .pjob .jcs { grid-template-columns: 1fr 1fr; gap: 6px; } .pjob .jc { padding: 7px 8px; gap: 3px; } .pjob .jh .ic { width: 28px; height: 28px; } .pjob .jh b { font-size: 14px; }
+    .pjob .jr, .pjob .jp { font-size: 10px; } .pjob .jk { gap: 3px; } .pjob .jk .ic { width: 20px; height: 20px; } .pjob .jk .lg { display: none; } .pjob .jnote { font-size: 10.5px; margin: 6px 0; }
+    .ebar.eqrow { gap: 5px; padding: 6px 7px; } .ebar.eqrow > span { font-size: 12px; } .ebar.eqrow button { padding: 7px 8px; font-size: 12px; } .ebar.eqrow .lg { display: none; }
+    #stcov b { font-size: 16px; }
+  }
 </style>
 <style id="nosel">*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}img,canvas,svg{-webkit-user-drag:none}</style><script>addEventListener('contextmenu',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()});addEventListener('dragstart',function(e){var t=e.target;if(t&&(t.tagName==='IMG'||t.tagName==='CANVAS'||t.tagName==='A'))e.preventDefault()});addEventListener('selectstart',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()})</script>
 <style id="gate">.wrap { visibility: hidden; }</style><!-- 管理者か確かめるまで中身を見せない（下の module の最初で外す） -->
 </head>
 <body>
 <script>/* 装備・ストーンだけの埋めこみ：読みこみ中に役職ためしの画面が一瞬出ないよう、最初から印を付ける */ (function () { var v = new URLSearchParams(location.search).get('view'); if (v === 'equip' || v === 'stones') { document.body.classList.add('eqv'); if (v === 'stones') document.body.classList.add('eqst'); } })();</script>
+<script>/* 次のステージへ・えらびなおすで読みなおした時：前のページが付けた印があれば、最初のコマから幕でおおう。戦いの準備ができたら stUncover() で外す */
+(function () { var lb = null; try { var o = JSON.parse(sessionStorage.getItem('town.jt.cov') || 'null'); sessionStorage.removeItem('town.jt.cov'); if (o && Date.now() - (o.t || 0) < 15000) lb = o.lb || ''; } catch (e) {}
+  window.stUncover = function () { var c = document.getElementById('stcov'); if (!c || c.classList.contains('out')) return; requestAnimationFrame(function () { requestAnimationFrame(function () { c.classList.add('out'); setTimeout(function () { c.remove(); }, 400); }); }); };
+  if (lb == null) return; var c = document.createElement('div'); c.id = 'stcov'; if (lb) { var b = document.createElement('b'); b.textContent = lb; c.appendChild(b); } document.body.appendChild(c);
+  setTimeout(window.stUncover, 15000); // 何かで止まっても、ずっと幕のままにしない
+})();</script>
 <div class="wrap">
   <div class="top"><h1>役職（ためし）</h1><p>5 つの役職。スキルは 12 個から 4 つ選べます（役職Lv・秘伝書で覚える）</p><span class="sp"></span><button id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button><button id="snd">🔊 音あり</button></div>
   <div class="main">
@@ -672,7 +715,7 @@ const JOBS = [
          { id: 'bind', name: '金縛り', d: '敵を止める', t: '弱体', k: '魔', c: 20, fx: { shape: 'circle', tg: 'boss', base: 20, col: 0xd0a0ff, after: ['bind'] } }] },
 ];
 
-// 技は役職ごとに 12 個。はじめの 4 つは Lv1、あとは役職レベルで覚える。最後の 2 つは「秘伝書」（ボスが落とす）で覚える
+// 技は役職ごとに 12 個。はじめの 3 つは Lv1・4 つ目は Lv2、あとは役職レベルで覚える。最後の 2 つは「秘伝書」（ボスが落とす）で覚える
 // fx：決まった形（飛ぶ玉・空から・斬撃・竜巻・柱・魔法陣・矢・支え）を色と数で組み合わせて動かす
 const MORE = {
   sword: [
@@ -736,7 +779,8 @@ const MORE = {
     { id: 'requiem', name: '鎮魂の歌', d: 'みんな速く強く', t: '必殺', c: 50, lv: '秘', fx: { shape: 'support', tg: 'party', eff: { quick: 12, buff: 12, regen: 8 }, col: 0xffd0ff, word: '鎮魂の歌' } },
   ],
 };
-JOBS.forEach((j) => { j.sk.forEach((s) => { s.lv = s.lv || 1; }); j.sk.push(...MORE[j.key]); });
+// 役職を決めた時（役職Lv1）は はじめの 3 つだけ。4 つ目は Lv2、そのあとは MORE の Lv（3・5・8・12・16・20）の順に覚える
+JOBS.forEach((j) => { j.sk.forEach((s, i) => { s.lv = s.lv || (i < 3 ? 1 : 2); }); j.sk.push(...MORE[j.key]); });
 // 通常攻撃：MP を使わない小さな攻撃。技の待ち時間の間もつなげられるよう、役職ごとの短い間かくで撃てる
 const ATK = {
   sword: { name: '斬りつけ', k: '物', cd: 2, fx: { shape: 'slash', hits: 1, base: 34, col: 0xfff0d0 } },
@@ -771,6 +815,29 @@ Object.assign(SKIC, { // 増やした技のアイコン
   cslow: 'hourglass', cweak: 'trending-down', cbreak: 'shield-off', bind: 'lock', drain: 'droplet', quick: 'fast-forward', might: 'swords', fog: 'cloud-fog', ward: 'shield', chain: 'link', doom: 'skull', requiem: 'music',
 });
 const icon = (name) => `<span class="ic"><i data-lucide="${name}"></i></span>`;
+const lucideFix = () => { lucide.createIcons(); const bad = document.querySelectorAll('i[data-lucide]'); if (bad.length) { bad.forEach((i) => i.setAttribute('data-lucide', 'sparkles')); lucide.createIcons(); } };
+// スキルの札（準備の 3/3・スキルの設定・右のカードで同じ形）。覚えていないスキルは鍵の札で「Lv○で覚える」
+const skGrid = (j, eq, ok) => `<div class="pick">${j.sk.map((s) => { const o = ok(s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${o ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}${o ? '' : '<u class="lkb"><i data-lucide="lock"></i></u>'}</span><span class="tx"><b>${s.name}</b><span>${o ? `MP${s.c}・待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
+const skNext = (j, lv) => { const s = j.sk.find((x) => typeof x.lv === 'number' && x.lv > lv); return s ? `次は 役職Lv${s.lv} で「${s.name}」を覚える` : '役職Lv で覚えるスキルは全部覚えた'; };
+// スキルの設定（戦いに持っていく 4 つ）。T：{ JL, EQ, HIDEN, save }（準備の画面と戦いの画面で、同じ town.jobtest の中身を渡す）
+function openSkills(j, T) {
+  return new Promise((done) => {
+    const lv = () => T.JL[j.key] || 10, ok = (s) => (s.lv === '秘' ? T.HIDEN : lv() >= s.lv);
+    const eqOf = () => { let e = (T.EQ[j.key] || []).filter((id) => { const s = j.sk.find((x) => x.id === id); return s && ok(s); }); if (!e.length) e = j.sk.filter(ok).slice(0, 4).map((s) => s.id); return (T.EQ[j.key] = e.slice(0, 4)); };
+    const box = document.createElement('div'); box.className = 'prep'; stage.appendChild(box);
+    const draw = () => { const eq = eqOf(), got = j.sk.filter(ok).length;
+      box.innerHTML = `<div class="pc0 psk skset" style="--c:${j.col}"><h3>スキルの設定 <small>戦いに持っていく 4 つ</small></h3>
+        <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv()}</span></b><small>覚えた ${got}/12・Lv が上がると増える</small></div></div>
+        <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4</small></b><span class="pnx">${skNext(j, lv())}</span>
+        ${skGrid(j, eq, ok)}
+        <div class="pb"><button data-close="1" class="skok">決める</button></div></div>`;
+      lucideFix(); };
+    box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.close) { box.remove(); done(); return; }
+      if (b.dataset.p) { const s = j.sk.find((x) => x.id === b.dataset.p); if (!ok(s)) return; const eq = eqOf(), n = eq.indexOf(s.id); if (n >= 0) { if (eq.length > 1) eq.splice(n, 1); } else { if (eq.length >= 4) eq.shift(); eq.push(s.id); } T.save(); draw(); } };
+    draw();
+  });
+}
 // 頭の上の「いま効いている強化」のしるし（Lucide の絵を小さな丸に入れる）。1 回だけ作って使い回す
 const BFIC = {};
 const bfMark = (name, col) => { const k = name + col; if (!BFIC[k]) { let svg = ''; try { const n = name.replace(/(^|-)(\w)/g, (m, a, c) => c.toUpperCase()); svg = lucide.createElement(lucide.icons[n]).outerHTML; } catch (e) {} BFIC[k] = `<span class="bm" style="--b:${col}">${svg}</span>`; } return BFIC[k]; };
@@ -804,6 +871,11 @@ const usePlay = () => { if (UNLIM) return; try { localStorage.setItem('town.batt
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2dd, 1.5); sun.position.set(-5, 10, 6); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); scene.add(sun);
+// 技の光：決まった数の点光源を最初から置いておき、使う時は色・強さだけ変える。
+// 技のたびに PointLight を足す・消すと光の数が変わり、そのたびに全部の材質のシェーダーを選び直す（初回はコンパイル）ので、いかずち等で画面が一瞬止まっていた
+const FXL = Array.from({ length: 4 }, () => { const L = new THREE.PointLight(0xffffff, 0, 6); L.castShadow = false; L.userData.busy = false; scene.add(L); return L; });
+const fxLight = (col, inten = 0, dist = 6) => { const L = FXL.find((x) => !x.userData.busy) || new THREE.PointLight(col, 0, dist); /* 足りない時は画面に入れない光（何もしない）を返す */ L.userData.busy = true; L.color.setHex(col); L.intensity = inten; L.distance = dist; return L; };
+const fxFree = (L) => { L.intensity = 0; L.userData.busy = false; };
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true; return b; };
@@ -1630,19 +1702,30 @@ async function pickParty() {
   const BDESC = { grass: '明るい草の島。海に囲まれた広場', cave: '水晶とたいまつが光る、暗い洞窟', snow: '雪がふりつづける、針葉樹の原', desert: 'サボテンとピラミッドの、暑い砂の原', volcano: '溶岩と火の粉がふく、火山のふもと', eye: '固有ボス。オーブをタッチして先にこわす', angel: '推奨 Lv45・祈りがたまる前にけずる' }; const BDESC_S = { grass: '海に囲まれた明るい草の島', cave: '水晶が光る暗い洞窟', snow: '雪がふる針葉樹の原', desert: 'サボテンと砂の原', volcano: '溶岩がふく火山', eye: 'オーブを先にこわす', angel: '祈りの前にけずる' }; // 携帯用の短い説明（1 行に収める）
   return new Promise((done) => {
     // 役職は最初に 1 回えらんだら固定。変えるには「転職の書」を 1 冊使う（ためし：はじめに 1 冊）
-    const saved = (() => { try { return localStorage.getItem('town.myjob'); } catch (e) { return null; } })();
+    let saved = (() => { try { return localStorage.getItem('town.myjob'); } catch (e) { return null; } })();
     let books = (() => { try { const v = localStorage.getItem('town.tenshoku'); return v == null ? 1 : +v || 0; } catch (e) { return 0; } })();
     let myJob = saved || 'sword', mates = [], step = 1, changing = false;
+    // まだ役職を決めていない人（この端末に town.myjob がない）は、最初に役職をえらぶ（0）。?pickjob=1 で管理者がためしに出せる
+    let pickOn = false; if (!saved || QS.has('pickjob')) step = 0;
     // 技えらび（3 / 3）：役職Lv・付けている技・秘伝書は、あとで読む JL・EQ と同じところ（town.jobtest）に残す
     const JT = (() => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); return { JL: o.JL || {}, EQ: o.EQ || {}, HIDEN: !!o.HIDEN, XP: o.XP || {} }; } catch (e) { return { JL: {}, EQ: {}, HIDEN: false, XP: {} }; } })();
     const okSk = (j, s) => (s.lv === '秘' ? JT.HIDEN : (JT.JL[j.key] || 10) >= s.lv);
     const eqOf = (j) => { let e = (JT.EQ[j.key] || []).filter((id) => { const s = j.sk.find((x) => x.id === id); return s && okSk(j, s); }); if (!e.length) e = j.sk.filter((s) => okSk(j, s)).slice(0, 4).map((s) => s.id); return (JT.EQ[j.key] = e.slice(0, 4)); };
     const saveJT0 = () => { try { localStorage.setItem('town.jobtest', JSON.stringify(JT)); } catch (e) {} };
     const box = document.createElement('div'); box.className = 'prep'; stage.appendChild(box);
-    const draw = () => {
+    const draw = () => { drawIn(); if (window.stUncover) stUncover(); };
+    const drawIn = () => {
+      if (step === 0) { // 0. 役職をえらぶ（はじめの 1 回だけ）
+        const j0 = JOBS.find((x) => x.key === myJob), sm = innerWidth <= 600;
+        box.innerHTML = `<div class="pc0 pjob" style="--c:${pickOn ? j0.col : '#e05a48'}"><h3>役職をえらぶ <small>${sm ? 'はじめに 1 つ' : 'はじめに 1 つ・あとで変えるには転職の書'}</small></h3>
+          <div class="jcs">${JOBS.map((j) => { const s0 = j.sk.filter((s) => s.lv === 1); return `<button class="jc${pickOn && j.key === myJob ? ' on' : ''}" data-pj="${j.key}" style="--c:${j.col}"><span class="jh">${icon(JOBIC[j.key])}<b>${j.name}</b></span><span class="jr">${j.role}</span><span class="jp"><em>とくい</em>${j.pas[0]}</span><span class="jk">${s0.map((s) => icon(SKIC[s.id] || 'sparkles')).join('')}はじめ<span class="lg">のスキル</span></span></button>`; }).join('')}</div>
+          <p class="jnote">${sm ? 'はじめのスキルは 3 つ。役職Lv で増える（12 個）' : 'はじめはスキル 3 つ。役職Lv が上がるたびに増える（ぜんぶで 12 個）'}</p>
+          <div class="pb"><button data-codex="1">役職図鑑</button><button data-pjok="1"${pickOn ? '' : ' disabled'}>${pickOn ? j0.name + 'にする' : '役職をタッチ'}</button></div></div>`;
+        lucideFix(); return;
+      }
       if (step === 1) { // 1. 場面をえらぶ（帯を縦に並べる）
         box.innerHTML = `<div class="pc0 psm"><h3>たたかいの準備 <small>1 / 3　場面をえらぶ</small></h3>${stMap()}<div class="pm pm2">${Object.entries(BOARDS).filter(([k]) => !STAGE.order.includes(k)).map(([k, B]) => `<button data-b="${k}" class="${k === BK ? 'on' : ''}${['grass', 'snow', 'desert', 'angel'].includes(k) ? ' lt' : ''}" style="background:url(${ART[k]}) center / cover no-repeat"><b>${B.name}${k === 'eye' ? `<em class="ekey${EYE.keys ? '' : ' no'}">${icon('key-round')}鍵 ${EYE.keys}</em>` : k === 'angel' ? `<em class="ekey akey${ANG.keys ? '' : ' no'}">${icon('key-round')}鍵 ${ANG.keys}</em>` : ''}</b><span>${k === 'eye' && !EYE.keys ? (innerWidth <= 600 ? '鍵がないと入れない' : '魔眼の鍵がないと入れない') : k === 'angel' && !ANG.keys ? (innerWidth <= 600 ? '鍵がないと入れない' : '天翼の鍵がないと入れない') : (innerWidth <= 600 ? BDESC_S : BDESC)[k]}</span></button>`).join('')}</div>
-          <div class="ebar"><span>${icon('key-round')}鍵　魔眼 ×${EYE.keys}・天翼 ×${ANG.keys}<small>入る時に 1 つ使う</small></span><button data-eshop="1">${icon('hammer')}魔眼の工房</button><button data-ashop="1" class="ash">${icon('feather')}天翼の工房</button></div></div>`;
+          <div class="ebar eqrow"><span>${icon('backpack')}装備</span><button data-gear="1" class="egr">${icon('shirt')}防具</button><button data-sks="1" class="esk">${icon('sparkles')}スキル</button><button data-eshop="1">${icon('hammer')}魔眼<span class="lg">の工房</span></button><button data-ashop="1" class="ash">${icon('feather')}天翼<span class="lg">の工房</span></button></div></div>`;
         lucide.createIcons();
         return;
       }
@@ -1653,8 +1736,8 @@ async function pickParty() {
           <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv}</span></b><small>${j.pas[0]}：${j.pas[1]}</small></div><button class="pgear" data-gear="1"><i data-lucide="shirt"></i>防具</button></div>
           <div class="pst">${Object.keys(j.st).map((k) => { const r = j.st[k] / MAXS[k], R = rank(r); return `<div><span>${k}</span><i style="--w:${Math.round(r * 100)}%"></i><b>${j.st[k]}</b><em class="rk r${R}">${R}</em></div>`; }).join('')}</div>
           <p class="pfoe">${F.mobKind ? '敵' : 'ボス'}：${F.boss}${'★'.repeat(F.pw.star)}${F.pw.lv ? ` 推奨Lv${F.pw.lv}` : ''}<span>${F.weak}</span></p>
-          <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4・覚えた ${got}/12</small></b>
-          <div class="pick">${j.sk.map((s) => { const ok = okSk(j, s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-p="${s.id}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}</span><span class="tx"><b>${s.name}</b><span>${ok ? `MP${s.c}・${s.t}` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>
+          <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4・覚えた ${got}/12</small></b><span class="pnx">${skNext(j, lv)}</span>
+          ${skGrid(j, eq, (s) => okSk(j, s))}
           <div class="pb"><button data-fight="1"${eq.length && playsLeft() > 0 ? '' : ' disabled'}>${playsLeft() > 0 ? 'このスキルで戦う' : 'きょうはもう戦えません'}</button></div></div>`;
         lucide.createIcons(); const bad = box.querySelectorAll('i[data-lucide]'); if (bad.length) { bad.forEach((i) => i.setAttribute('data-lucide', 'sparkles')); lucide.createIcons(); }
         return;
@@ -1668,6 +1751,14 @@ async function pickParty() {
     };
     box.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.pj) { myJob = b.dataset.pj; pickOn = true; draw(); return; }
+      if (b.dataset.codex) { box.hidden = true; openCodex(false).then(() => { box.hidden = false; }); return; }
+      if (b.dataset.pjok) { // 役職を決める：この端末に残す。はじめての役職は Lv1（スキルははじめの 3 つ）から
+        const j = JOBS.find((x) => x.key === myJob);
+        try { localStorage.setItem('town.myjob', myJob); if (localStorage.getItem('town.tenshoku') == null) localStorage.setItem('town.tenshoku', books); } catch (e) {}
+        if (!saved || JT.JL[myJob] == null) { JT.JL[myJob] = 1; JT.XP[myJob] = 0; JT.EQ[myJob] = j.sk.filter((s) => s.lv === 1).map((s) => s.id); }
+        setLvSt(j, JT.JL[myJob]); saveJT0(); saved = myJob; changing = false; step = 1; draw(); if (window.fitView) fitView(); return; }
+      if (b.dataset.sks) { box.hidden = true; openSkills(JOBS.find((x) => x.key === myJob), { JL: JT.JL, EQ: JT.EQ, HIDEN: JT.HIDEN, save: saveJT0 }).then(() => { box.hidden = false; draw(); }); return; }
       if (b.dataset.gear) { openGear([{ j: JOBS.find((x) => x.key === myJob), v: me, me: true }, ...mates.map((v) => ({ j: jobOf(v), v }))], 0, true); return; }
       if (b.dataset.ashop) { box.hidden = true; openAngShop(() => { box.hidden = false; draw(); }); return; }
       if (b.dataset.eshop) { box.hidden = true; openEyeShop(() => { box.hidden = false; draw(); }); return; }
@@ -1686,9 +1777,10 @@ async function pickParty() {
           else if (changing && myJob !== saved) { books--; localStorage.setItem('town.tenshoku', books); localStorage.setItem('town.myjob', myJob); }
           if (localStorage.getItem('town.tenshoku') == null) localStorage.setItem('town.tenshoku', books);
         } catch (e) {}
+        saveJT0();
         box.remove(); done([{ j: JOBS.find((j) => j.key === myJob), v: me, me: true }, ...mates.map((v) => ({ j: jobOf(v), v }))]); return; }
       else if (b.dataset.bk) { changing = b.dataset.bk === '1'; if (!changing) myJob = saved; }
-      else if (b.dataset.j) myJob = b.dataset.j;
+      else if (b.dataset.j) { myJob = b.dataset.j; const j = JOBS.find((x) => x.key === myJob); if (JT.JL[myJob] == null) { JT.JL[myJob] = 1; JT.XP[myJob] = 0; JT.EQ[myJob] = j.sk.filter((s) => s.lv === 1).map((s) => s.id); setLvSt(j, 1); } } // はじめてつく役職は Lv1 から
       else if (b.dataset.v != null) { const v = vs[+b.dataset.v]; mates = mates.includes(v) ? mates.filter((x) => x !== v) : [...mates, v]; }
       else if (b.dataset.auto) { // 場面のボスの弱点に合う役職から（草原・雪・火山は魔法、洞窟・砂漠は物理）
         const AUTO = { grass: ['mage', 'cleric', 'knight', 'bow', 'sword'], cave: ['sword', 'bow', 'cleric', 'knight', 'mage'], snow: ['mage', 'cleric', 'knight', 'sword', 'bow'], desert: ['sword', 'knight', 'cleric', 'bow', 'mage'], volcano: ['mage', 'bow', 'cleric', 'knight', 'sword'], eye: ['hex', 'mage', 'cleric', 'knight', 'bow', 'sword'], angel: ['hex', 'knight', 'cleric', 'mage', 'bow', 'sword'] };
@@ -2080,15 +2172,18 @@ const ease = (k) => k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
 const lerp = (a, b, k) => a + (b - a) * k;
 // 光のつぶ（小さな箱）
 const motes = [];
+const MOTEG = new THREE.BoxGeometry(1, 1, 1); // つぶの形は 1 つを使い回し、大きさは scale で（つぶごとに形を作らない）
 function mote(pos, { col = 0xffffff, v = [0, 1, 0], life = 0.8, size = 0.08, grav = 0, spin = 4, grow = 0, add = true } = {}) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false }));
-  m.position.copy(pos); scene.add(m); motes.push({ m, v: new THREE.Vector3(...v), life, age: 0, grav, spin, grow });
+  const m = new THREE.Mesh(MOTEG, new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false }));
+  m.scale.setScalar(size); m.position.copy(pos); scene.add(m); motes.push({ m, v: new THREE.Vector3(...v), life, age: 0, grav, spin, grow });
 }
 function burst(pos, n, col, sp = 3, o = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2; mote(pos, { col, v: [Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp + sp * 0.4, Math.sin(a) * Math.cos(b) * sp], life: 0.5 + Math.random() * 0.4, grav: 6, ...o }); } }
 
-// 魔法陣（文字のような印・二重の輪・星）。色ごとに作って使い回す
+// 魔法陣（文字のような印・二重の輪・星）。白で 1 枚だけ作り、色は材質の color で付ける
+// （前は色ごとに 512 四方をぼかし付きで描いて GPU へ送っていたので、はじめて出す色の魔法陣で画面が一瞬止まっていた）
 const circleCache = {};
-function circleTex(col) {
+function circleTex() {
+  const col = '#ffffff';
   if (circleCache[col]) return circleCache[col];
   const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.translate(256, 256);
   g.strokeStyle = col; g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 16; g.lineCap = 'round';
@@ -2103,7 +2198,7 @@ function circleTex(col) {
 }
 // 魔法陣を置く。up：上を向く（地面）か、横を向く（前に立てる）。dur 秒で消える
 function magicCircle(pos, col, size = 2, { dur = 1.6, flat = true, face = null, spin = 1.2 } = {}) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: circleTex(col), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: circleTex(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 }));
   m.position.copy(pos); if (flat) m.rotation.x = -Math.PI / 2; else if (face) m.lookAt(face);
   scene.add(m);
   run((dt, a) => { const k = a / dur; m.material.opacity = Math.min(1, a * 5) * (k > 0.75 ? (1 - k) / 0.25 : 1); const s = a < 0.25 ? ease(a / 0.25) : 1; m.scale.setScalar(s); m.rotateZ(dt * spin); if (a >= dur) { scene.remove(m); return true; } });
@@ -2290,7 +2385,8 @@ function twirl(H, turns, dur, trail) {
 function lean(H, v, dur) { const b = H.P.body, x0 = b.rotation.x; return new Promise((r) => run((dt, a) => { const k = Math.min(1, a / dur); b.rotation.x = lerp(x0, v, ease(k)); if (k >= 1) { r(); return true; } })); }
 const fxm = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
 const fxbox = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fxm(c, o));
-function dim(v) { $('dim').style.opacity = v; }
+const BOLT = { geo: new THREE.BoxGeometry(1, 1, 1), core: basic(0xeaf4ff), glow: fxm(0x6aa8ff, 0.5) }; // いかずちの節（使い回す）
+function dim(v) { $('dim').style.opacity = Math.max(0.001, v); } // 0 にしない：うすい色の層をいつも描いておき、はじめて暗くする時（メテオ等）に一瞬止まらないように
 // 地割れ：放射に伸びる黒い割れ目と、中の赤い光
 function crack(p) {
   const g = new THREE.Group(); g.position.copy(p); scene.add(g); const glows = [], darks = [];
@@ -2352,19 +2448,19 @@ const SK = {
     S.charge();
     const orb = new THREE.Group(); const core = box(0.3, 0.3, 0.3, basic(0xfff0b0)); const shell = box(0.5, 0.5, 0.5, new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })); orb.add(core, shell);
     orb.position.copy(front); orb.scale.setScalar(0.01); scene.add(orb);
-    const light = new THREE.PointLight(0xff8a30, 0, 6); orb.add(light);
+    const light = fxLight(0xff8a30, 0, 6); light.position.copy(front);
     await new Promise((r) => run((dt, a) => { const k = Math.min(1, a / 0.6); orb.scale.setScalar(ease(k) * 1.2); light.intensity = k * 6; shell.rotation.x += dt * 5; shell.rotation.y += dt * 7;
       if (Math.random() < 0.6) { const p = front.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6)); mote(p, { col: 0xffa040, v: front.clone().sub(p).multiplyScalar(2.5).toArray(), life: 0.4, size: 0.06 }); }
       if (k >= 1) { r(); return true; } }));
     const to = boss.g.position.clone().add(new THREE.Vector3(-0.4, 2.0, 0)), from = orb.position.clone();
     S.swing();
-    await new Promise((r) => run((dt, a) => { const k = Math.min(1, a / 0.45); orb.position.lerpVectors(from, to, k); orb.position.y += Math.sin(k * Math.PI) * 0.6; shell.rotation.z += dt * 12;
+    await new Promise((r) => run((dt, a) => { const k = Math.min(1, a / 0.45); orb.position.lerpVectors(from, to, k); orb.position.y += Math.sin(k * Math.PI) * 0.6; shell.rotation.z += dt * 12; light.position.copy(orb.position);
       mote(orb.position.clone(), { col: Math.random() < 0.5 ? 0xff6a20 : 0xffd060, v: [(Math.random() - 0.5), Math.random() * 0.8, (Math.random() - 0.5)], life: 0.45, size: 0.12, grow: -0.1 });
       if (k >= 1) { r(); return true; } }));
-    scene.remove(orb); S.boom(); flash(); shake(0.35, 0.5);
+    scene.remove(orb); fxFree(light); S.boom(); flash(); shake(0.35, 0.5);
     const ex = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); ex.position.copy(to); scene.add(ex);
-    const exl = new THREE.PointLight(0xff8a30, 12, 10); exl.position.copy(to); scene.add(exl);
-    run((dt, a) => { const k = a / 0.5; ex.scale.setScalar(0.3 + k * 2.4); ex.material.opacity = 1 - k; exl.intensity = 12 * (1 - k); if (k >= 1) { scene.remove(ex); scene.remove(exl); return true; } });
+    const exl = fxLight(0xff8a30, 12, 10); exl.position.copy(to);
+    run((dt, a) => { const k = a / 0.5; ex.scale.setScalar(0.3 + k * 2.4); ex.material.opacity = 1 - k; exl.intensity = 12 * Math.max(0, 1 - k); if (k >= 1) { scene.remove(ex); ex.geometry.dispose(); fxFree(exl); return true; } });
     burst(to, 40, 0xff8a30, 5); burst(to, 20, 0xffe080, 3);
     shock(boss.g.position, 0xff8a40, 4);
     const d = dmg(H, 260); hurt(boss, d.n, d); knock(boss, 0.15);
@@ -2384,11 +2480,12 @@ const SK = {
       const pts = []; let p = top.clone(); const end = boss.g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.6, (Math.random() - 0.5) * 0.6));
       for (let i = 0; i <= 10; i++) { const k = i / 10; const q = top.clone().lerp(end, k); if (i > 0 && i < 10) q.add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0, (Math.random() - 0.5) * 0.7)); pts.push(q); }
       const grp = new THREE.Group();
-      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b); const seg = box(0.09, len, 0.09, basic(0xeaf4ff)); seg.position.copy(a).add(b).multiplyScalar(0.5); seg.lookAt(b); seg.rotateX(Math.PI / 2); grp.add(seg); const glow = box(0.28, len, 0.28, new THREE.MeshBasicMaterial({ color: 0x6aa8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.copy(seg.position); glow.quaternion.copy(seg.quaternion); grp.add(glow); }
+      // 稲妻の節：形（1×1×1 の箱）と材質は使い回し、長さは scale で変える（毎回 22 個の形・材質を作らない）
+      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b); const seg = new THREE.Mesh(BOLT.geo, BOLT.core); seg.scale.set(0.09, len, 0.09); seg.position.copy(a).add(b).multiplyScalar(0.5); seg.lookAt(b); seg.rotateX(Math.PI / 2); grp.add(seg); const glow = new THREE.Mesh(BOLT.geo, BOLT.glow); glow.scale.set(0.28, len, 0.28); glow.position.copy(seg.position); glow.quaternion.copy(seg.quaternion); grp.add(glow); }
       arm(H, 'r', -2.1, 0, 0.07).then(() => arm(H, 'r', -2.9, 0, 0.12));
       scene.add(grp); S.zap(); flash(); shake(0.25, 0.3);
-      const L = new THREE.PointLight(0x9ac0ff, 14, 12); L.position.copy(end); scene.add(L);
-      run((dt, a) => { grp.visible = Math.floor(a * 30) % 3 !== 2; L.intensity = 14 * (1 - a / 0.3); if (a > 0.3) { scene.remove(grp); scene.remove(L); return true; } });
+      const L = fxLight(0x9ac0ff, 14, 12); L.position.copy(end);
+      run((dt, a) => { grp.visible = Math.floor(a * 30) % 3 !== 2; L.intensity = 14 * Math.max(0, 1 - a / 0.3); if (a > 0.3) { scene.remove(grp); fxFree(L); return true; } });
       burst(end, 18, 0xbfe0ff, 4);
       const d = dmg(H, 120); hurt(boss, d.n, d);
       await wait(0.22);
@@ -2525,17 +2622,17 @@ const SK = {
     const rock = new THREE.Group(); const rm = lam(0x5a3a2a, { emissive: 0x6a1a00 });
     rock.add(box(0.9, 0.9, 0.9, rm)); for (let i = 0; i < 6; i++) { const b = box(0.4, 0.4, 0.4, rm); b.position.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7); rock.add(b); }
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), fxm(0xff7a20, 0.55)); rock.add(shell);
-    const rl = new THREE.PointLight(0xff8a30, 10, 12); rock.add(rl);
+    const rl = fxLight(0xff8a30, 10, 12);
     const from = boss.g.position.clone().add(new THREE.Vector3(5.5, 8.5, -1.5)), to = boss.g.position.clone().add(new THREE.Vector3(0, 4.1, 0));
     rock.position.copy(from); scene.add(rock); S.swing();
-    await new Promise((r) => run((dt, a) => { const k = Math.min(1, a / 0.75); rock.position.lerpVectors(from, to, k * k); rock.rotation.x += dt * 4; rock.rotation.z += dt * 3; shell.scale.setScalar(1 + Math.sin(a * 30) * 0.08);
+    await new Promise((r) => run((dt, a) => { const k = Math.min(1, a / 0.75); rock.position.lerpVectors(from, to, k * k); rock.rotation.x += dt * 4; rock.rotation.z += dt * 3; shell.scale.setScalar(1 + Math.sin(a * 30) * 0.08); rl.position.copy(rock.position);
       for (let i = 0; i < 3; i++) mote(rock.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8)), { col: [0xff6a20, 0xffb040, 0xffe080][i], v: [(Math.random() - 0.5), Math.random(), (Math.random() - 0.5)], life: 0.6, size: 0.18, grow: -0.05 });
       mote(rock.position.clone(), { col: 0x4a3a3a, v: [0.5, 0.6, 0], life: 0.9, size: 0.3, add: false, spin: 1 });
       if (k >= 1) { r(); return true; } }));
-    scene.remove(rock); S.boom(); S.stomp(); flash(); setTimeout(flash, 160); shake(0.6, 0.7);
+    scene.remove(rock); fxFree(rl); S.boom(); S.stomp(); flash(); setTimeout(flash, 160); shake(0.6, 0.7);
     const ex = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), fxm(0xffa040)); ex.position.copy(to); scene.add(ex);
-    const exl = new THREE.PointLight(0xff8a30, 18, 14); exl.position.copy(to); scene.add(exl);
-    run((dt, a) => { const k = a / 0.7; ex.scale.setScalar(0.4 + k * 3.4); ex.material.opacity = 1 - k; exl.intensity = 18 * (1 - k); if (k >= 1) { scene.remove(ex); scene.remove(exl); return true; } });
+    const exl = fxLight(0xff8a30, 18, 14); exl.position.copy(to);
+    run((dt, a) => { const k = a / 0.7; ex.scale.setScalar(0.4 + k * 3.4); ex.material.opacity = 1 - k; exl.intensity = 18 * Math.max(0, 1 - k); if (k >= 1) { scene.remove(ex); fxFree(exl); return true; } });
     burst(to, 60, 0xff8a30, 6); burst(to, 30, 0xffe080, 4); shock(boss.g.position, 0xff8a40, 7, 0.8); shock(boss.g.position, 0xffffff, 5, 0.6);
     alive().forEach((f) => { const d = dmg(H, f.kind === 'boss' ? 420 : 150); hurt(f, d.n, d); knock(f, 0.3); });
     await wait(0.6); dim(0); glowTo(H, 0, 0.4); await arm(H, 'r', 0, 0, 0.3); faceFront(H);
@@ -2851,6 +2948,7 @@ async function useSkill(key, id) {
   document.querySelectorAll('.sk button.using').forEach((b) => b.classList.remove('using'));
   busy = false; setBtns();
 }
+window.FXT = { run: (k, id) => SK[id](heroes[k]), renderer }; // 確かめ用：技の演出だけを動かす（コマの時間を測る）
 function updCd() {
   document.querySelectorAll('.sk button').forEach((b) => {
     const H = heroes[b.dataset.k], s = H && skOf(H, b.dataset.s); if (!s) return;
@@ -2892,9 +2990,9 @@ function showJob(key) {
     ? `<div class="sts"><svg viewBox="-14 -4 160 136">${grid}<polygon class="rd" id="rad" points="${rpt(fresh ? radarV : vals)}"/>${lab}</svg>
       <div class="rows">${ks.map((k) => { const r = j.st[k] / MAXS[k], R = rank(r); return `<span>${k}</span><div class="g"><i style="--w:${r * 100}%"></i></div><b>${j.st[k]}</b><em class="rk r${R}">${R}</em>`; }).join('')}</div></div>
       <div class="pas"><em>とくい</em>${j.pas[0]}<span>${j.pas[1]}</span></div>`
-    : `<div class="pick">${j.sk.map((s) => { const ok = unlocked(j, s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}</span><span class="tx"><b>${s.name}</b><span>${ok ? `MP${s.c}・待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
+    : skGrid(j, eq, (s) => unlocked(j, s));
   card.innerHTML = `<div class="hd">${icon(JOBIC[j.key])}<div><h2>${j.name}${heroes[key] && heroes[key].who ? `<small class="who">${escH(heroes[key].who)}</small>` : ''}</h2><p>${j.role}${ISL ? `・経験値 ${XP[key] || 0}/${need(JL[key])}` : ''}</p></div><div class="lvc"><span>役職Lv</span><button data-lv="-1">−</button><b>${JL[key]}</b><button data-lv="1">＋</button></div></div>
-    <div class="vt"><button data-v="st" class="${VIEW === 'st' ? 'on' : ''}">ステータス</button><button data-v="pick" class="${VIEW === 'pick' ? 'on' : ''}">スキルえらび <small>覚えた ${got}/12</small></button><label><input type="checkbox" id="hiden"${HIDEN ? ' checked' : ''}>秘伝書</label></div>
+    <div class="vt"><button data-v="st" class="${VIEW === 'st' ? 'on' : ''}">ステータス</button><button data-v="pick" class="${VIEW === 'pick' ? 'on' : ''}">スキル <small>覚えた ${got}/12</small></button><label><input type="checkbox" id="hiden"${HIDEN ? ' checked' : ''}>秘伝書</label></div>
     ${view}
     <div class="sk sk1"><button data-k="${j.key}" data-s="${j.atk.id}"><span class="iw">${icon(j.key === 'bow' ? 'arrow-up-right' : j.atk.k === '魔' ? 'sparkle' : 'sword')}<i class="cdv"></i></span><span class="tx"><b>通常攻撃　${j.atk.name}<small>MP0</small></b><span>スキルを待つ間に。${j.atk.cd}秒ごとに撃てる</span></span></button></div>
     <div class="sk">${eq.map((id) => j.sk.find((x) => x.id === id)).map((s) => `<button data-k="${j.key}" data-s="${s.id}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}<i class="cdv"></i><em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</span><span class="tx"><b>${s.name}<small>MP${s.c}</small></b><span>${s.d}</span></span></button>`).join('')}</div>
@@ -3068,6 +3166,14 @@ function updXP() {
   if (shownLv && s.lv > shownLv) { w.classList.remove('up'); void w.offsetWidth; w.classList.add('up'); hint('レベルアップ！', 1.4); }
   shownLv = s.lv;
 }
+// 読みなおす前に、地の色の幕をふわっとかけてから読みなおす。新しいページは最初のコマから同じ幕を出し（body の最初の script）、戦いの準備ができたら外す。
+// 前は location.reload() だけで、白い画面→管理者の確かめ中の空の画面→仮の舞台（草原・ゴーレム）→戦い、と順に見えてチカチカしていた
+function reloadCovered(lb) {
+  try { sessionStorage.setItem('town.jt.cov', JSON.stringify({ t: Date.now(), lb })); } catch (e) {}
+  const c = document.createElement('div'); c.id = 'stcov'; c.className = 'in'; if (lb) { const b = document.createElement('b'); b.textContent = lb; c.appendChild(b); }
+  document.body.appendChild(c); void c.offsetWidth; c.classList.remove('in');
+  setTimeout(() => location.reload(), 300);
+}
 function finish(win) {
   if (!BAT.on) return; BAT.on = false; if (BAT.wait) BAT.wait(null); hint('');
   const k = BAT.me.j.key, lv0 = JL[k], ratio = 1 - boss.hp / boss.max, bonus = Math.round(ratio * 40 + (win ? 60 : 0)) + (win && STG ? STAGE.xp(STG.n) * (STG.n > (stProg()[STG.k] || 0) ? STAGE.first : 1) : 0);
@@ -3075,8 +3181,12 @@ function finish(win) {
   setTimeout(async () => {
     const xp = win ? Math.round(BAT.gain) : Math.round(BAT.gain / 2); // 全滅：その戦いの経験値は半分
     XP[k] = (XP[k] || 0) + xp; while (JL[k] < LVMAX && XP[k] >= need(JL[k])) { XP[k] -= need(JL[k]); JL[k]++; } lvSync(k);
-    BAT.gain = 0; fixEq(BAT.me.j); saveJT(); showJob(CUR); updXP();
+    BAT.gain = 0; fixEq(BAT.me.j);
+    // レベルが上がって覚えたスキル：4 つに空きがあれば、そのまま持っていくスキルに入れる
+    const nw = BAT.me.j.sk.filter((s) => typeof s.lv === 'number' && s.lv > lv0 && s.lv <= JL[k]); for (const s of nw) if (EQ[k].length < 4 && !EQ[k].includes(s.id)) EQ[k].push(s.id);
+    saveJT(); showJob(CUR); updXP(); if (window.drawQs) window.drawQs(k);
     const left = playsLeft(), up = JL[k] > lv0;
+    const nwHtml = nw.length ? `<p class="drop">${icon('sparkles')}新しいスキル「${nw.slice(0, 2).map((s) => s.name).join('」「')}」${nw.length > 2 ? ` ほか${nw.length - 2}` : ''}</p>` : '';
     // 勝つと、まれに（15%）転職の書が手に入る
     let book = false; if (win && Math.random() < 0.15) { book = true; try { localStorage.setItem('town.tenshoku', (+localStorage.getItem('town.tenshoku') || 0) + 1); } catch (e) {} }
     try { localStorage.removeItem('town.jt.stnext'); } catch (e) {} let stHtml = '', stNext = null;
@@ -3092,10 +3202,10 @@ function finish(win) {
       <div class="xpw">${xpHtml(xpNow(0))}</div>
       <p>${up ? `役職Lv ${lv0} → ${JL[k]}　レベルアップ！` : `役職Lv ${JL[k]}`}　次まで ${need(JL[k]) - XP[k]}</p>
       ${win ? '' : '<p>持ち物は減りません</p>'}
-      ${stHtml}${ed}${drop ? drop.html : ''}
+      ${nwHtml}${stHtml}${ed}${drop ? drop.html : ''}
       ${book ? `<p class="drop">${icon('scroll-text')}転職の書を手に入れた・役職を 1 回変えられる</p>` : ''}
       <div class="pb"><small class="pleft">${leftTxt()}</small>${stNext ? `<button data-next="1" class="nxt">次のステージへ（${BOARDS[stNext.k].name} ${stNext.n}）</button>` : ''}<button data-again="1"${left > 0 && !noKey ? '' : ' disabled'}>${noKey ? '鍵がないので入れない' : left > 0 ? (BK === 'eye' || BK === 'angel' ? '鍵を使ってもう一度' : '同じ仲間でもう一度') : 'きょうはもう戦えません'}</button><button data-redo="1">仲間・場面をえらびなおす</button></div></div>`;
-    d.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.again) { d.remove(); startBattle(); } else if (b.dataset.next) { try { localStorage.setItem('town.jt.stnext', JSON.stringify({ ...stNext, t: Date.now(), mates: PARTY.slice(1).map((p) => p.v && (p.v.display || p.v.name || p.v.key)) })); } catch (e) {} location.reload(); } else if (b.dataset.redo) location.reload(); };
+    d.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.again) { d.remove(); startBattle(); } else if (b.dataset.next) { try { localStorage.setItem('town.jt.stnext', JSON.stringify({ ...stNext, t: Date.now(), mates: PARTY.slice(1).map((p) => p.v && (p.v.display || p.v.name || p.v.key)) })); } catch (e) {} reloadCovered(`${BOARDS[stNext.k].name} ステージ ${stNext.n}`); } else if (b.dataset.redo) reloadCovered(''); };
     stage.appendChild(d); lucide.createIcons();
   }, win ? 2200 : 900);
 }
@@ -3114,7 +3224,10 @@ if (ISL) {
   mode.style.setProperty('--bc', '#2f9a5a'); spd.style.setProperty('--bc', '#e0761c'); cdb.style.setProperty('--bc', '#7a4ae8'); $('snd').style.setProperty('--bc', '#2f7ad8');
   const gb = document.createElement('button'); gb.className = 'cdxb'; gb.innerHTML = '<i data-lucide="shirt"></i>防具'; gb.title = '自分と仲間の防具'; gb.style.setProperty('--bc', '#b0702a');
   gb.onclick = async () => { const sp = BAT.speed; BAT.speed = 0.0001; const t = document.querySelector('.qt button.on'), i = Math.max(0, PARTY.findIndex((p) => p.j.key === (t && t.dataset.t))); await openGear(PARTY, i); BAT.speed = sp; }; // 見ている間は戦いを止める
-  bar.prepend(mode, spd); bar.appendChild(cdb); bar.appendChild(gb); bar.appendChild(lft); lucide.createIcons();
+  // スキルの設定：防具のとなり。準備の「装備」の並びと同じ画面を開く（見ている間は戦いを止める）
+  const skb = document.createElement('button'); skb.className = 'cdxb'; skb.innerHTML = '<i data-lucide="sparkles"></i>スキル'; skb.title = '戦いに持っていくスキル'; skb.style.setProperty('--bc', '#2a8ab0');
+  skb.onclick = async () => { const sp = BAT.speed; BAT.speed = 0.0001; await openSkills(BAT.me.j, { get JL() { return JL; }, get EQ() { return EQ; }, get HIDEN() { return HIDEN; }, save: saveJT }); BAT.speed = sp; showJob(CUR); if (window.drawQs) window.drawQs(BAT.me.j.key); };
+  bar.prepend(mode, spd); bar.appendChild(cdb); bar.appendChild(gb); bar.appendChild(skb); bar.appendChild(lft); lucide.createIcons();
   const xw = document.createElement('div'); xw.className = 'xpw'; xw.innerHTML = xpHtml(xpNow(0)) + '<small></small>'; ov.appendChild(xw);
   if (EMB) { // 遊ぶページの中：技の列と仲間のボタンを画面の中に入れる。仲間のボタンで、その役職のステータスを画面の上に開く
     document.body.classList.add('hud');
@@ -3149,6 +3262,7 @@ if (ISL) {
     if (window.fitView) setTimeout(fitView, 50);
   }
   startBattle(); updLeft();
+  if (window.stUncover) setTimeout(stUncover, 120); // 次のステージへ：戦いの画面ができてから幕を外す
   window.BT = { heroes, BAT, boss, finish, camera, THREE }; // 確かめ用
 }
 
@@ -3276,6 +3390,13 @@ const clock = new THREE.Clock();
 // 画面が裏にある時（タブを切りかえた等）も、技の途中で止まらないように時計だけは進める
 let lastF = performance.now();
 if (!EQV0) setInterval(() => { if (performance.now() - lastF > 120) frame(); }, 50);
+// 技の演出で使う材質（足し算の光・両面・魔法陣の絵つき）を先に 1 回コンパイルして温めておく。
+// 見えない場所に置いた見本はずっと残す（材質が残っている間はシェーダーも捨てられないので、つぶを消しても次の技で作り直さない）
+if (!EQV0) { const AD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const W = [basic(0xffffff), fxm(0xffffff), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, ...AD }), new THREE.MeshBasicMaterial({ map: circleTex(), side: THREE.DoubleSide, ...AD }), new THREE.MeshBasicMaterial({ map: circleTex(), ...AD })];
+  const ws = W.map((m) => { const o = new THREE.Mesh(MOTEG, m); o.position.set(0, -50, 0); o.frustumCulled = false; scene.add(o); return o; });
+  try { renderer.compile(scene, camera); renderer.initTexture(circleTex()); } catch (e) {}
+  ws.forEach((o) => { o.visible = false; }); }
 renderer.setAnimationLoop(frame);
 function frame() {
   for (const H of Object.values(heroes)) if (H.ch.userData.eyeFx) H.ch.userData.eyeFx.update(performance.now() / 1000);
@@ -3285,7 +3406,7 @@ function frame() {
   boardTick(dt, t);
   if (boss.mob) { let a = boss.matk != null ? (t - boss.matk) / 0.9 : null; if (a != null && a >= 1) { boss.matk = null; a = null; } BM.animMob(boss.mob, t, a); } // 雑魚：ふだんの動きと、攻撃の動き
   for (let i = upd.length - 1; i >= 0; i--) if (upd[i](dt)) upd.splice(i, 1);
-  for (let i = motes.length - 1; i >= 0; i--) { const o = motes[i]; o.age += dt; o.v.y -= o.grav * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.spin * dt; o.m.rotation.y += o.spin * dt; o.m.material.opacity = 1 - o.age / o.life; if (o.grow) o.m.scale.multiplyScalar(1 + o.grow); if (o.age >= o.life) { scene.remove(o.m); motes.splice(i, 1); } }
+  for (let i = motes.length - 1; i >= 0; i--) { const o = motes[i]; o.age += dt; o.v.y -= o.grav * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.spin * dt; o.m.rotation.y += o.spin * dt; o.m.material.opacity = 1 - o.age / o.life; if (o.grow) o.m.scale.multiplyScalar(1 + o.grow); if (o.age >= o.life) { scene.remove(o.m); o.m.material.dispose(); motes.splice(i, 1); } }
   // 仲間：息をする・歩く時は手足をふる・攻撃を受けたら赤く光ってのけぞる
   for (const H of Object.values(heroes)) {
     const P = H.P, ph = t * 2 + H.phase; H.mp = Math.min(H.mmax, H.mp + dt * 4 * (H.haste > t ? 2 : 1)); if (H.regen > t && !H.down) H.hp = Math.min(H.max, H.hp + dt * 7); if (BAT.on && !H.down && H.gs && H.gs.regen) H.hp = Math.min(H.max, H.hp + dt * H.max * H.gs.regen / 2000); if (H === BAT.me && BAT.on && !H.down && angSet() >= 4) H.hp = Math.min(H.max, H.hp + dt * 2.5); // 天翼の聖装 4 部位
