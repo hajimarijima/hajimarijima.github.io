@@ -24,7 +24,8 @@ import { favColor, favEdge, favInk, genderText, hitokoto, foodText, treasureOf }
 import { hourOf, hourText, isNight } from './hours.js';
 import { staminaCfg, staminaAt, isTired, staminaWord } from './stamina.js';
 import { tagName, igUrl, searchVillagers, findExact } from './search.js';
-import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtml, latestLinesHtml, setupTabs } from './islandpanel.js'; // 上のカードと下のパネル
+import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtml, latestLinesHtml, setupTabs, tidyHowtoHtml } from './islandpanel.js'; // 上のカードと下のパネル
+import { tidyOn } from './common.js'; // 画面の整理（管理者のためし・config.tidy.on）
 import { goalHtml, chestHtml, projectList, projectCardHtml } from './chestview.js';
 import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコン（Lucide の形）
 // 動画の書き出し（?video=1）で開いた時
@@ -3308,11 +3309,19 @@ function renderPanel(D) {
   set('howcomment', howCommentHtml(config));
   set('islandrules', islandRulesHtml(config));
   set('tab-timeline', timelineHtml(config, history, D.villagers));
-  set('nowchips', `<span class="chip day">${state.day}日目</span><span class="chip" id="clocknow"></span><span class="chip">${esc(state.weather)}</span><span class="chip">住民 <b>${active.length}</b></span>` +
+  // 住民の数は上のカードにも出しているので、整理（管理者のためし）の時は css で隠す（html.tidy .nc-pop）
+  set('nowchips', `<span class="chip day">${state.day}日目</span><span class="chip" id="clocknow"></span><span class="chip">${esc(state.weather)}</span><span class="chip nc-pop">住民 <b>${active.length}</b></span>` +
     (state.followers != null ? `<span class="chip">フォロワー <b>${esc(state.followers)}</b></span>` : ''));
-  set('nowband', ''); // 対決投票の割合バー・「投票中！」の帯は出さない（12/12 本人「いらない」）
   set('bldlist', buildOrderHtml(world, config)); // 島の建物（建った順。前の歴史のページの「建った順」）
   const info = document.getElementById('info'); if (info) setupTabs(info);
+  // 整理（管理者のためし・config.tidy.on）：せつめいを短くし、「村人になるには」は案内のシートを開くボタン 1 つに。ほかの人は今のまま
+  tidyOn(config).then((t) => {
+    const how = document.getElementById('tab-howto');
+    if (!t || !how) return;
+    document.documentElement.classList.add('tidy');
+    how.innerHTML = tidyHowtoHtml(config);
+    how.querySelector('[data-joinopen]').addEventListener('click', () => { if (window.TOWN_JOIN && window.TOWN_JOIN.open) window.TOWN_JOIN.open(); else location.assign('./?join=open'); });
+  }).catch(() => {});
 }
 
 main().catch(showError);

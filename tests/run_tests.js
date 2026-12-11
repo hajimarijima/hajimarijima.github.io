@@ -51,7 +51,16 @@ const t = (name, fn) => { fn(); ok++; console.log('OK  ' + name); };
 // ---------- 関数ごと ----------
 t('遊ぶの入り口：名前の行の下にタイル（出している遊びだけ）・上のタブの列は出さない・押すとその遊び・「遊ぶにもどる」でタイル・?tab= は直接開く', () => {
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-  assert.ok(/ptabsEl\.hidden = true; ptabsEl\.style\.display = 'none';/.test(m), '上のタブの列は消す');
+  const ph = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8');
+  assert.ok(!/class="ptabs|class="ptab /.test(ph) && !/querySelectorAll\('\.ptab'\)/.test(m) && /stage\.before\(hub, back\)/.test(m), '上のタブの列はない（入り口はタイルだけ）');
+  // 整理（管理者のためし・config.tidy.on）：見出しで 3 段・おしゃれ 1 つ。ほかの人は今のまま
+  assert.ok(/const tidyOn = bagStaff && !!\(config\.tidy && config\.tidy\.on\)/.test(m) && /\['遊び', 'gamepad-2'/.test(m) && /\['島コイン', 'coins', \['mission', 'oshare'\]\]/.test(m) && /\['持ち物', 'backpack'/.test(m), '整理：遊び・島コイン・持ち物の見出し');
+  assert.ok(/tidyOn \? \{ oshare: \['shirt', 'おしゃれ'\] \} : \{ gacha: \['capsule', 'ガチャ'\], room: \['armchair', 'インテリア'\], wear: \['shirt', '着せ替え'\] \}/.test(m) && /class="posh-tabs" role="tablist"/.test(m), '整理：ガチャ・着せ替え・インテリアは「おしゃれ」の中のタブ（ほかの人は 3 つのタイル）');
+  assert.ok(!/raid: \['crown'/.test(m) && !/k === 'raid'/.test(m), 'レイドのタイルはない（冒険のモードから入る）');
+  const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8'), tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
+  assert.ok(/export async function tidyOn\(cfg\)/.test(cm) && /m\.body && m\.body\.staff/.test(cm.slice(cm.indexOf('export async function tidyOn'))) && /a\[href="history\.html"\]/.test(cm), '整理：管理者だけメニューから年表を外す');
+  assert.ok(!/\['vote\.html', '投票'\]/.test(cm), 'メニューに投票はない');
+  assert.ok(/class="chip nc-pop"/.test(tw) && /tidyHowtoHtml\(config\)/.test(tw) && !/nowband/.test(tw), '整理：島のいまの住民は管理者だけ隠す・せつめいを短く');
   assert.ok(/okTabs\.filter\(\(k\) => TILE\[k\]\)/.test(m) && /class="phub-tile"/.test(m) && /\.\.\.\(arcadeOn \? \['arcade'\] : \[\]\)/.test(m), 'タイルは出している遊びだけ');
   assert.ok(/craft: \['hammer', 'クラフト'\], gear: \['shield', '装備'\], exch: \['arrow-left-right', '交換所'\], skill: \['award', bagStaff \? '記録' : '熟練度'\]/.test(m), '持ち物の中の画面をクラフト・装備・交換所・熟練度（管理者は記録）のタイルに');
   assert.ok(!/'tab=' \+ k\)\); \} catch/.test(m.slice(m.indexOf('function setTab'), m.indexOf('function setTab') + 4000)), '開いた遊びを URL に残さない（遊ぶを開いたらタイルから）');

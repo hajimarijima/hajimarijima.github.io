@@ -556,8 +556,7 @@ async function main() {
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   act.addEventListener('click', () => { if (tab === 'treasure') dig(); else if (F.state === 'ready') cast(); else hook(); });
 
-  // ---------- タブ ----------
-  const tabs = [...document.querySelectorAll('.ptab')];
+  // ---------- 遊びの切りかえ（上のタブの列は 12/12 になくした。入り口は下のタイルの一覧だけ） ----------
   function setTab(k) {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card') || (tab === 'arcade' && arc && arc.game && arc.game.busy())) { if (k !== tab) say('いまの遊びが終わってから切りかえてね'); return; }
     tab = k; card.hidden = true; onCardClose = null; H.path = []; H.turnTo = null;
@@ -567,7 +566,6 @@ async function main() {
     chest.g.visible = k === 'treasure' && T.riseAt != null; // 宝箱は、宝探しで掘り出したあとだけ見える
     holeG.visible = k === 'treasure' && T.digAt != null;
     det.visible = false; dpan.hidden = true; mark.material.opacity = 0; T.near = false;
-    tabs.forEach((b) => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     // 持ち物（工房）：3D の代わりに持ち物の欄を出す
     const isBag = k === 'bag' || !!BAGPAGE[k], isCave = k === 'cave', isTrade = k === 'trade', isFarm = k === 'farm', isArc = k === 'arcade', isTn = k === 'tennis', panel = isBag || isCave || isTrade || isFarm || isArc || isTn; // 探索・トレード・畑・テニスも 3D の代わりに欄を出す
     stage.hidden = panel; info.hidden = panel; bagEl.hidden = !isBag; boxEl.hidden = k !== 'treasure'; if (isBag) bag.setSub(BAGPAGE[k] || 'inv'); if (k === 'treasure') boxBag.refresh(); caveEl.hidden = !isCave; tradeEl.hidden = !isTrade; farmEl.hidden = !isFarm; arcEl.hidden = !isArc; arcShow(isArc); if (tnEl) tnEl.hidden = !isTn; tnShow(isTn);
@@ -576,7 +574,6 @@ async function main() {
     if (!panel) renderInfo();
     // 開いた遊びは URL に残さない（12/7 本人の希望：遊ぶを開いたら いつもタイルの一覧から。?tab=〇〇 を付けて開いた時だけ直接開く）
   }
-  tabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
   // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
   const arcEl = $('arcade'); let arc = null;
   function arcShow(on) {
@@ -662,15 +659,11 @@ async function main() {
   // 探索のタブ（洞窟が開いた時だけ。5 つになるので、せまい画面では絵をはずして 1 行に収める）
   const caveEl = $('cave'), caveUi = makeCave({ root: caveEl, store, config, cave, guest, mode: W.mode });
   window.PLAY.cave = caveUi; // 確かめ用
-  const caveTab = tabs.find((b) => b.dataset.tab === 'cave');
-  if (caveTab) caveTab.hidden = !caveOn;
   // トレード（掲示板。data/market.json）：タブが 6 つになる時は 3 つずつ 2 段（文字を折り返さない）
   const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode });
   window.PLAY.trade = tradeUi; // 確かめ用
   // トレードは config.market.on が true の時だけ（まだテスト中。見本では見られる）
   const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on) || (W.mode === 'live' && !!(W.me && W.me.staff)); // 管理者（ログイン中の staff）は先に使える。受け口も staff だけ通す
-  const tradeTab = tabs.find((b) => b.dataset.tab === 'trade');
-  if (tradeTab) tradeTab.hidden = !tradeOn;
   // 寄贈は遊ぶページには出さない（町の画面で博物館を押した画面から寄贈する。js/chestpanel.js の openMuseumPanel）
   // 野菜畑（テスト）：config.farming.garden.on の時だけ（見本では見られる）。見本は畑の係として遊べる
   const farmOn = W.mode === 'demo'; // 本番では畑タブを出さない（12/7 本人の希望でタブを外した。島の野菜畑と毎日の畑の更新はそのまま）
@@ -679,8 +672,6 @@ async function main() {
   if (farmOn && store.farmInit) store.farmInit(((await load('world').catch(() => ({}))) || {}).garden, farmKey);
   const farmUi = makeFarm({ root: farmEl, store, config, meKey: farmKey, guest, mode: W.mode, villagers: vlist });
   window.PLAY.farm = farmUi; // 確かめ用
-  const farmTab = tabs.find((b) => b.dataset.tab === 'farm');
-  if (farmTab) farmTab.hidden = !farmOn;
   // 村（テスト）：動画の村の並び A を歩いて見る。play.html?village=1 か config.village.on が true の時だけ（js/play/village.js は その時だけ読む）
   const villageOn = new URLSearchParams(location.search).get('village') === '1'; // 本番では村タブを出さない（12/7 本人の希望で外した。確かめ用の ?village=1 だけ。ゲーセン・競技場の js は残す：トップの島から入る形にする）
   if (villageOn) {
@@ -691,41 +682,41 @@ async function main() {
     // 病気・体調不良（テスト）：EXTRAS の村の時だけ（js/play/sickness.js。記録は localStorage だけ）
     if (V.extras) import('./sickness.js').then((m) => { sick = m.attachSickness({ V, H, me: v, villagers: vlist, config, stage, camera, renderer, tag, walkTo, say: vSay }); window.PLAY.sick = sick; }).catch(() => {});
   }
-  const villageTab = tabs.find((b) => b.dataset.tab === 'village');
-  if (villageTab) villageTab.hidden = !V;
   // ゲーセンのタブ（テスト）：見本・?arcade=1・?tab=arcade・config.arcade.on の時だけ
   const qs = new URLSearchParams(location.search), arcadeOn = W.mode === 'demo' || qs.get('arcade') === '1' || qs.get('tab') === 'arcade' || !!(config.arcade && config.arcade.on);
-  const arcTab = tabs.find((b) => b.dataset.tab === 'arcade');
-  if (arcTab) arcTab.hidden = !arcadeOn;
-  // テニスのタブ：管理者だけ（下の tennisOn）
   // テニス：管理者（staff）でログインしている時だけ。手元の確かめ（localhost）では見本・?tennis=1 でも出す。本番の ?tab=tennis だけでは出ない
   const tnLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const tennisOn = !!(W.me && W.me.staff) || (tnLocal && (W.mode === 'demo' || qs.get('tennis') === '1' || qs.get('tab') === 'tennis'));
-  const tnTab = tabs.find((b) => b.dataset.tab === 'tennis');
-  if (tnTab) tnTab.hidden = !tennisOn;
-  const nTabs = 4 + (arcadeOn ? 1 : 0) + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
-  document.querySelector('.ptabs').classList.toggle('five', nTabs === 5);
-  document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
-  document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
-  const q = new URLSearchParams(location.search).get('tab');
+  // 整理した見た目（12/12 本人。ためし）：管理者（bagStaff）で config.tidy.on の時だけ。タイルを「遊び・島コイン・持ち物」の見出しで分け、ガチャ・着せ替え・インテリアは「おしゃれ」1 つ（中はタブ）。ほかの人は今のまま
+  const tidyOn = bagStaff && !!(config.tidy && config.tidy.on);
+  const OSH = [['gacha', 'capsule', 'ガチャ'], ['wear', 'shirt', '着せ替え'], ['room', 'armchair', 'インテリア']];
+  let q = new URLSearchParams(location.search).get('tab'), oshSub = 'gacha';
+  if (tidyOn && OSH.some(([k]) => k === q)) { oshSub = q; q = 'oshare'; } // 前の ?tab=gacha などは「おしゃれ」のそのタブで開く
   const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', ...(tennisOn ? [] : ['gear']) /* 装備は冒険の「じゅんび」の装備・ストーンに移した。いまは冒険が見える人（管理者・localhost）だけ外す。冒険をみんなに出す時は 'gear' をここから消す */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
-  const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
-  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], raid: ['crown', 'レイド'], dungeon: ['door-open', '冒険'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
-  // レイド（ためし）：村人みんなで 1 体の大きなボスをけずる。管理者だけ（tennisOn と同じ）。押すと raid_test.html を開く。記録は localStorage だけ
+  // タイルの絵と名前（[アイコン, 名前]）。レイドは冒険のモードから入る
+  const TILE = { fish: ['fish', '釣り'], treasure: ['gift', '宝探し'], chore: ['trees', 'おてつだい'], arcade: ['gamepad-2', 'ゲーセン'], tennis: ['trophy', 'テニス'], village: ['house', '村'], farm: ['sprout', '畑'], cave: ['pickaxe', '探索'], bag: ['backpack', '持ち物'], trade: ['rotate-cw', 'トレード'],
+    craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'] };
   // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（tennisOn と同じ）。押すと dungeon.html を開く。記録は localStorage だけ
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
   const coinTiles = !!(config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search);
   const coinOn = !guest && coinTiles;
   const toolsOn = !guest && (coinOn || W.mode === 'demo'); // 道具（島コインと素材でレベル上げ。js/play/tools.js）
-  const COIN_TILES = { ...(toolsOn ? { tools: ['pickaxe', '道具'] } : {}), ...(coinTiles ? { mission: ['scroll-text', 'ミッション'], gacha: ['capsule', 'ガチャ'], room: ['armchair', 'インテリア'], wear: ['shirt', '着せ替え'] } : {}) };
+  const COIN_TILES = { ...(toolsOn ? { tools: ['pickaxe', '道具'] } : {}), ...(coinTiles ? { mission: ['scroll-text', 'ミッション'], ...(tidyOn ? { oshare: ['shirt', 'おしゃれ'] } : { gacha: ['capsule', 'ガチャ'], room: ['armchair', 'インテリア'], wear: ['shirt', '着せ替え'] }) } : {}) };
   Object.assign(TILE, COIN_TILES); okTabs.splice(okTabs.indexOf('bag') + 1, 0, ...Object.keys(COIN_TILES));
-  // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
-  //   押すとその遊び、「遊ぶにもどる」でタイルへ。上のタブの列は出さない（?tab=〇〇 の時はその遊びを直接開く）
-  const ptabsEl = document.querySelector('.ptabs'); ptabsEl.hidden = true; ptabsEl.style.display = 'none'; // .ptabs は CSS で grid なので hidden だけでは消えない
+  // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（出している遊びだけ）。
+  //   押すとその遊び、「遊ぶにもどる」でタイルへ（?tab=〇〇 の時はその遊びを直接開く）
   const hub = document.createElement('div'); hub.className = 'phub-wrap';
-  hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
+  const tileBtn = (k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`;
+  const shown = okTabs.filter((k) => TILE[k]);
+  if (tidyOn) { // 見出しで 3 段（どの段も同じ列数の格子なので、タイルの横幅はそろう）
+    const GROUP = [['遊び', 'gamepad-2', ['fish', 'treasure', 'chore', 'arcade', 'tennis', 'dungeon', 'cave', 'farm', 'village']], ['島コイン', 'coins', ['mission', 'oshare']], ['持ち物', 'backpack', []]];
+    const inG = new Set(GROUP.flatMap((g) => g[2]));
+    GROUP[2][2] = shown.filter((k) => !inG.has(k)); // 持ち物・道具・クラフト・装備・交換所・記録・トレード
+    hub.innerHTML = GROUP.map(([t, ic, ks]) => { const list = ks.filter((k) => shown.includes(k)); return list.length ? `<h2 class="phub-h">${icon(ic, { size: 18 })}<span>${t}</span></h2><div class="phub" role="list">${list.map(tileBtn).join('')}</div>` : ''; }).join('');
+    hub.classList.add('phub-tidy');
+  } else hub.innerHTML = `<div class="phub" role="list">${shown.map(tileBtn).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
-  ptabsEl.after(hub, back);
+  stage.before(hub, back);
   // 役職がえらべるようになった知らせ（ためし・管理者だけ＝tennisOn）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
   //   押すとダンジョンの「じゅんび」の役職（dungeon.html?prep=job）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
   try {
@@ -766,31 +757,44 @@ async function main() {
   const wearEl = document.createElement('section'); wearEl.className = 'card pwear'; wearEl.id = 'wear'; wearEl.hidden = true; roomEl.after(wearEl);
   const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl, room: roomEl, wear: wearEl };
   const FRAME = { gacha: 'gacha_coin.html?mode=gacha&coin=1', room: 'interior.html', wear: 'gacha_coin.html?mode=wear' };
+  // おしゃれ（tidyOn の時だけ）：上に等分のタブ（ガチャ・着せ替え・インテリア）、下にそれぞれの画面。開いた画面の枠は残しておく（切りかえで読み直さない）
+  let oshEl = null;
+  if (tidyOn) {
+    oshEl = document.createElement('section'); oshEl.className = 'poshare'; oshEl.id = 'oshare'; oshEl.hidden = true;
+    oshEl.innerHTML = `<div class="posh-tabs" role="tablist" aria-label="おしゃれ">${OSH.map(([k, ic, t]) => `<button type="button" role="tab" data-osh="${k}" aria-selected="false">${icon(ic, { size: 18 })}<span>${t}</span></button>`).join('')}</div>`;
+    wearEl.after(oshEl); oshEl.append(gacEl, wearEl, roomEl);
+    PANEL.oshare = oshEl;
+    oshEl.querySelector('.posh-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-osh]'); if (b) { oshSub = b.dataset.osh; openPanel('oshare'); } });
+  }
   const coinReady = () => coinCl().then(async (cl) => { if (!cl.S) await cl.call(undefined); window.PLAY.coinRelease = { client: cl, scope: W.mode === 'demo' ? 'demo' : String(v.key), skin: Number(v.skin) || 0 }; return cl; });
   function openPanel(k) {
+    if (k === 'oshare') {
+      for (const b of oshEl.querySelectorAll('[data-osh]')) { const on = b.dataset.osh === oshSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+      for (const [s] of OSH) PANEL[s].hidden = s !== oshSub;
+      openPanel(oshSub); return;
+    }
     const el = PANEL[k];
     if (k === 'tools') { import('./tools.js').then((m) => { toolsUi = toolsUi || m.makeTools({ root: toolEl, store: toolStore(), config, onChange: (st) => gearSpeed(st) }); window.PLAY.tools = toolsUi; toolsUi.refresh(); }); return; }
     if (k === 'mission') { Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl })); return; }
     if (el.querySelector('iframe')) return;
     el.textContent = '読み込み中…';
-    coinReady().then(() => { const fr = document.createElement('iframe'); fr.title = TILE[k][1]; fr.src = FRAME[k]; fr.style.cssText = 'display:block;width:100%;height:max(640px, calc(100dvh - 160px));border:0;border-radius:12px;background:transparent'; el.replaceChildren(fr); })
+    coinReady().then(() => { const fr = document.createElement('iframe'); fr.title = (TILE[k] || [])[1] || (OSH.find((o) => o[0] === k) || [])[2] || k; fr.src = FRAME[k]; fr.style.cssText = `display:block;width:100%;height:max(640px, calc(100dvh - ${oshEl ? 214 : 160}px));border:0;border-radius:12px;background:transparent`; el.replaceChildren(fr); })
       .catch(() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'もう一度読み込む'; b.onclick = () => { el.replaceChildren(); openPanel(k); }; el.replaceChildren('島コインを読み込めませんでした。', document.createElement('br'), b); });
   }
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl]) if (e) e.hidden = true;
     arcShow(false); tnShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
   // 島の 3D を回すのは、その画面を出す遊び（釣り・宝探し・おてつだい など）の時だけ。ゲーセン・持ち物などの間は止めて軽くする（12/8）
   function openTile(k) {
     if (!okTabs.includes(k)) return;
-    // 役職の入口はダンジョンへまとめた（12/11。job_test.html を開いてもダンジョンへ案内する）
-    if (k === 'raid') { location.assign('raid_test.html'); return; } // レイド（ためし）：村人みんなで大きなボスをけずる。管理者だけ（tennisOn と同じ）。記録は localStorage だけ
+    // 役職・レイドの入口は冒険（ダンジョン）へまとめた（12/11）
     if (k === 'dungeon') { location.assign('dungeon.html'); return; } // ダンジョン（ためし）も別のページ
     hub.hidden = true; back.hidden = false;
-    for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl]) if (el) el.hidden = true;
+    for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl]) if (el) el.hidden = true;
     if (PANEL[k]) {
       arcShow(false); tnShow(false); renderer.setAnimationLoop(null);
       PANEL[k].hidden = false; openPanel(k);
@@ -815,7 +819,7 @@ async function main() {
   const openRequestedTile = okTabs.includes(q) && (!guest || !Object.hasOwn(COIN_TILES, q));
   if (openRequestedTile) openTile(q); else { setTab('fish'); showHub(); }
   addEventListener('pageshow', (e) => { if (e.persisted && !openRequestedTile) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
-  if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });
+  if (guest) hub.querySelectorAll('.phub-tile').forEach((b) => { if (b.dataset.go !== 'fish') b.title = 'つながると遊べます'; });
 }
 
 main().catch(showError);

@@ -249,10 +249,9 @@ module.exports = function caveTests({ t, at, ROOT, TOWN_DIR = require('path').jo
 
   t('洞窟：遊ぶの画面（探索のタブは洞窟が開くまで出さない）', () => {
     const html = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8');
-    assert.ok(/data-tab="cave"[^>]*hidden>探索</.test(html), '探索のタブははじめ隠す');
     assert.ok(html.includes('id="cave"'));
     const main = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-    assert.ok(main.includes('caveIsOpen(cave)') && main.includes("caveTab.hidden = !caveOn"), '開いた時だけタブを出す');
+    assert.ok(main.includes('caveIsOpen(cave)') && main.includes("...(caveOn ? ['cave'] : [])") && main.includes("cave: ['pickaxe', '探索']"), '開いた時だけ探索のタイルを出す');
     const cv = fs.readFileSync(path.join(ROOT, 'js', 'play', 'cave.js'), 'utf8');
     assert.ok(cv.includes('魚影') && cv.includes('store.explore('));
     assert.ok(!/マイクラ|マインクラフト/.test(cv + main + html));

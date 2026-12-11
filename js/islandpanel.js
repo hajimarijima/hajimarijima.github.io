@@ -265,6 +265,23 @@ export function islandRulesHtml(config) {
   return rows.map(([i, t]) => `<li><span class="hi">${i ? icon(i, { size: 18 }) : ''}</span><span>${esc(t)}</span></li>`).join('');
 }
 
+// 整理した「せつめい」（管理者のためし・config.tidy.on。js/common.js の tidyOn）：どの行も短く 1 行。村人になるには、案内のシート（js/joinsheet.js）を開くボタン 1 つ
+export function tidyHowtoHtml(config) {
+  const w = (config && config.joinWord) || '住みたい';
+  const job = !(config && config.jobChange && config.jobChange.enabled === false);
+  const li = (i, t) => `<li><span class="hi">${i ? icon(i, { size: 18 }) : ''}</span><span>${t}</span></li>`;
+  const rules = [];
+  if (!config || !config.hunting || config.hunting.enabled !== false) rules.push(['paw-print', '動物の肉は柵で囲ってから']);
+  if (!config || !config.sea || config.sea.sharks !== 0) rules.push(['shark', '海はサメがいて入れない']);
+  if (!config || !config.nightFoes || config.nightFoes.enabled !== false) rules.push(['moon', '夜の魔物は向こうの島だけ']);
+  return '<h2 class="sh">遊び方</h2><ul class="howlist">' +
+    li('pointer', 'ドラッグで回す・つまんで寄る') + li('tag', '名札を押すとその人のカード') + li('search', '@名前でさがすと家へ飛ぶ') + li('dices', 'サイコロでだれかの家へ') + '</ul>' +
+    (rules.length ? '<h2 class="sh">島の決まり</h2><ul class="howlist">' + rules.map(([i, t]) => li(i, esc(t))).join('') + '</ul>' : '') +
+    `<h2 class="sh">村人になるには</h2><p class="tidy-join"><button type="button" class="btn" data-joinopen>${icon('house', { size: 18 })}<span>住み方を見る</span></button></p>` +
+    '<h2 class="sh">コメントの書き方</h2><ul class="howlist">' +
+    li('message-circle', `<b class="cmt">「${esc(w)}」</b> 町に住む`) + (job ? li('fish', `<b class="cmt">「作業 釣り」</b> 作業を変える`) : '') + '</ul>';
+}
+
 // 島の建物（種類ごとの数）
 export function buildingsText(world, config) {
   const n = {};

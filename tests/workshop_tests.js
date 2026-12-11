@@ -408,7 +408,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
 
   t('工房：画面（play.html・js/play/bag.js）', () => {
     const html = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8'), bag = fs.readFileSync(path.join(ROOT, 'js', 'play', 'bag.js'), 'utf8'), main = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-    assert.ok(/data-tab="bag"/.test(html) && /id="bag"/.test(html), '持ち物のタブ');
+    assert.ok(/bag: \['backpack', '持ち物'\]/.test(main) && /id="bag"/.test(html), '持ち物のタイル');
     assert.ok(/confirmBox\('島のチェストへ送る'/.test(bag), '送る前に確かめる画面');
     assert.ok(/store\.openBox\(\)/.test(bag) && /j\.stop/.test(bag) && /j\.offset/.test(bag), '止まる所は受け口の答え');
     assert.ok(!/rollBox|Math\.random/.test(bag) && !/rollBox|rollLegend/.test(main), '画面で中身を決めない');

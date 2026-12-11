@@ -254,7 +254,7 @@ module.exports = function gardenTests({ t, at, ROOT }) {
     assert.match(css, /\.nametag \.roletag \{[^}]*white-space: nowrap/);
     assert.match(css, /\.fm-acts \.btn \{[^}]*white-space: nowrap/);
     const play = read('play.html');
-    assert.match(play, /data-tab="farm" data-icon="sprout" hidden>畑<\/button>/);
+    assert.match(read('js/play/main.js'), /farm: \['sprout', '畑'\]/);
     assert.match(play, /<section class="card pfarm" id="farm" hidden><\/section>/);
     const main = read('js/play/main.js'), store = read('js/play/store.js');
     assert.match(main, /import \{ makeFarm \} from '\.\/farm\.js'/);

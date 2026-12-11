@@ -202,7 +202,7 @@ module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').
 
   t('トレード：画面（play.html のタブ・js/play/trade.js）・data/market.json・毎日の更新でつなぐ', () => {
     const html = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8');
-    assert.ok(/data-tab="trade"[^>]*>トレード</.test(html) && /id="trade"/.test(html));
+    assert.ok(/trade: \['rotate-cw', 'トレード'\]/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /id="trade"/.test(html));
     const js = fs.readFileSync(path.join(ROOT, 'js', 'play', 'trade.js'), 'utf8');
     for (const w of ['交換する', '取り下げ', '相手を指名する', 'さんからトレードの申し込み', '掲示板に出す']) assert.ok(js.includes(w), w);
     const M = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'market.json'), 'utf8'));

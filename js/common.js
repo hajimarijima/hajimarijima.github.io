@@ -98,10 +98,19 @@ export async function loadDiary(key, L) {
   return L && L.diaryLast ? [L.diaryLast] : [];
 }
 
+// 画面の整理（12/12 ためし。config.tidy.on）を見せる端末か：管理者（/me の staff）か、手元（localhost）の見本（?demo-me=1）だけ。ほかの人は今のまま
+export async function tidyOn(cfg) {
+  if (!(cfg && cfg.tidy && cfg.tidy.on)) return false;
+  try { if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('demo-me') === '1') return true; } catch (e) { /* なくてもよい */ }
+  const m = await meOnce().catch(() => null);
+  return !!(m && m.status === 200 && m.body && m.body.staff);
+}
+
 export function nav(current) {
   // [ページ, 名前]。NAV_ICON はそのアイコン（js/icons.js）。PC は上の帯、スマホの幅は右上のメニューボタン（js/menu.js・css/style.css）
-  const items = [['index.html', '町'], ['history.html', '年表'], ['vote.html', '投票'], ['people.html', '村人'], ['rank.html', 'ランキング'], ['badges.html', 'バッジ'], ['play.html', '遊ぶ'], ['me.html', '自分の村人']];
-  const NAV_ICON = { 'index.html': 'house', 'history.html': 'calendar-days', 'vote.html': 'vote', 'people.html': 'users', 'relations.html': 'share-2', 'fish.html': 'fish', 'rank.html': 'trophy', 'badges.html': 'award', 'play.html': 'gamepad-2', 'me.html': 'circle-user' };
+  //   投票（vote.html）は 12/12 にメニューから外した（次に建つ物の投票はもうない。ページのファイルはそのまま）
+  const items = [['index.html', '町'], ['history.html', '年表'], ['people.html', '村人'], ['rank.html', 'ランキング'], ['badges.html', 'バッジ'], ['play.html', '遊ぶ'], ['me.html', '自分の村人']];
+  const NAV_ICON = { 'index.html': 'house', 'history.html': 'calendar-days', 'people.html': 'users', 'rank.html': 'trophy', 'badges.html': 'award', 'play.html': 'gamepad-2', 'me.html': 'circle-user' };
   // DM で届いた専用のリンク（?me=印）で来た時は、最初の案内のシートを出さない（js/joinsheet.js）。印の保存と「自分の村人」の名前・顔は js/mine.js
   if (/[?&]me=/.test(location.search)) { try { localStorage.setItem('town.joinSeen', '1'); } catch (e) { /* 覚えられなくてもよい */ } }
   const el = document.createElement('header');
@@ -114,6 +123,13 @@ export function nav(current) {
   const root = document.documentElement;
   if (current !== 'index.html') root.classList.add('pg-wait');
   fetchData('config').catch(() => ({})).then((cfg) => {
+    // 整理（管理者だけ）：年表は島の画面の「年表」タブと同じ中身なので、メニューからは外す（タブの「年表をぜんぶ読む」から開ける）。
+    //   /me の答えを待たずにメニューを出し、管理者とわかったら html に tidy を付けて年表の行を消す
+    tidyOn(cfg).then((t) => {
+      if (!t) return;
+      root.classList.add('tidy');
+      if (current !== 'history.html') for (const a of document.querySelectorAll('.site-head nav a[href="history.html"], #sitemenu a[href="history.html"]')) (a.closest('li') || a).remove();
+    }).catch(() => {});
     // 「遊ぶ」はログインした人だけ（ログインしていない人には出さない。直リンクは js/loginwall.js の「ログインすると遊べます」）
     const shown = items.filter(([h]) => !pageHidden(cfg, h) && !(h === 'play.html' && !loggedIn(cfg)));
     el.querySelector('nav').innerHTML = shown.map(([h, t]) => `<a href="${link(h)}"${h === current ? ' class="on" aria-current="page"' : ''}>${icon(NAV_ICON[h], { size: 18 })}<span>${t}</span></a>`).join('');

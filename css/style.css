@@ -634,8 +634,9 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .sheet .more { margin: 10px 0 0; text-align: right; font-size: 14px; }
 /* 島のいま */
 .nowchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-#nowband:not(:empty) { margin: 0 0 10px; display: flex; flex-direction: column; gap: 8px; }
-#nowband .basevote { position: static; max-width: none; box-shadow: none; }
+html.tidy .townpage .nc-pop { display: none; } /* 整理（管理者のためし）：住民の数は上のカードだけ */
+.tidy-join { margin: 0 0 6px; }
+.tidy-join .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sheet .grid2 .card { box-shadow: none; background: #fffaf1; }
 /* ほかの画面もそろえる：見出しの橙の印 */
 body:not(.townpage) .wrap > h1::before { content: ''; display: inline-block; width: 6px; height: .9em; border-radius: 3px; background: var(--accent); margin-right: 8px; vertical-align: -1px; }
@@ -977,11 +978,6 @@ html.pm-notags .nametag { visibility: hidden; }
 .pguest { margin: 0 0 10px; }
 .pguest p { margin: 0; }
 .pguest .pg-btns { justify-content: flex-start; }
-.ptabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 8px; }
-.ptab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
-.ptab[hidden] { display: none; } /* 洞窟が開くまでの「探索」など、隠したタブは出さない（上の display より強く） */
-.ptab.on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 3px 0 #c96a12; }
-.ptab:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
 .pstage { position: relative; height: min(66svh, 560px); min-height: 380px; border-radius: 18px; overflow: hidden; background: #a9d8f2; touch-action: none; box-shadow: var(--shadow); }
 .pstage canvas { display: block; }
 .phud { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; pointer-events: none; z-index: 3; }
@@ -1058,7 +1054,7 @@ html.pm-notags .nametag { visibility: hidden; }
 .pinfo p { margin: 0 0 6px; }
 .pcatch { display: flex; flex-wrap: wrap; gap: 6px; }
 .pcatch .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; font-size: 13px; }
-@media (max-width: 600px) { .pstage { height: 62svh; min-height: 360px; border-radius: 14px; } .ptab { min-height: 42px; font-size: 14px; } }
+@media (max-width: 600px) { .pstage { height: 62svh; min-height: 360px; border-radius: 14px; } }
 
 /* ---------- 町の全画面（js/fullscreen.js）。右上の角のボタンで町だけを画面いっぱいに ---------- */
 .fs-open { position: absolute; top: 8px; right: 8px; z-index: 6; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); border-radius: 12px; background: rgba(255,253,247,.95); color: var(--ink); cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
@@ -1102,9 +1098,6 @@ html.fs-on .townpage .hint, html.fs-on .hint { bottom: calc(10px + env(safe-area
 html.fs-on .townpage .scroll-more, html.fs-on .scroll-more { bottom: calc(10px + env(safe-area-inset-bottom)); right: calc(10px + env(safe-area-inset-right)); }
 html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-area-inset-bottom)); }
 /* ---- 遊ぶの「持ち物」（工房：チェストへ送る・作る・交換所・宝箱・熟練度。js/play/bag.js） ---- */
-.playpage .ptabs { grid-template-columns: repeat(4, 1fr); }
-.playpage .ptab { white-space: nowrap; min-width: 0; }
-@media (max-width: 600px) { .playpage .ptabs { gap: 4px; } .playpage .ptab { gap: 3px; padding: 0 2px; font-size: 12px; } .playpage .ptab svg { width: 16px; height: 16px; flex: none; } } /* 「おてつだい」が 2 行に折れないように */
 .pstage[hidden], .pinfo[hidden], .pbag[hidden] { display: none; }
 .pbag { margin-top: 4px; }
 .pbag h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
@@ -1355,9 +1348,7 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .playtime .sustable td:last-child { text-align: left; }
 #suspects { margin-top: 12px; }
 
-/* 遊ぶの「探索」（洞窟。js/play/cave.js）。タブが 5 つになる時は、せまい画面で絵をはずして 1 行に収める */
-.playpage .ptabs.five { grid-template-columns: repeat(5, 1fr); }
-@media (max-width: 600px) { .playpage .ptabs.five .ptab svg { display: none; } .playpage .ptabs.five .ptab { font-size: 12px; } }
+/* 遊ぶの「探索」（洞窟。js/play/cave.js） */
 .pcave[hidden] { display: none; }
 .pcave { margin-top: 4px; }
 .pcave h2 { display: flex; align-items: center; gap: 6px; }
@@ -1401,7 +1392,6 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .pcave .cv-in { margin-top: 8px; }
 
 /* トレード（play.html の「トレード」・js/play/trade.js）。文字は 1 行におさめる */
-.playpage .ptabs.six { grid-template-columns: repeat(3, 1fr); }
 .ptrade[hidden] { display: none; }
 .ptrade { margin-top: 4px; }
 .ptrade h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; white-space: nowrap; }
@@ -1449,8 +1439,7 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .trask { display: grid; gap: 4px; margin: 6px 0; }
 .trask a { display: block; padding: 6px 10px; border-radius: 10px; background: #fff7ec; border: 2px solid var(--accent); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 
-/* 遊ぶの「寄贈」（js/play/donate.js）。タブが 7 つ（見本でトレード・探索・寄贈が全部出る時）は 4 つと 3 つの 2 段 */
-.playpage .ptabs.seven { grid-template-columns: repeat(4, 1fr); }
+/* 遊ぶの「寄贈」（js/play/donate.js） */
 .dn-prog { display: grid; gap: 4px; margin: 6px 0 8px; }
 .dn-prog .cb-t { white-space: nowrap; font-size: 13px; }
 .dn-in { margin: 0 0 8px; }
@@ -1596,6 +1585,17 @@ html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor:
 /* 上の行にコインを出している時は、ゲーセンの見出し・ミッションの「持っている」のコインは出さない（同じ数が 2 つ並ばない） */
 html.has-pcoin .arc-in .arc-coin, html.has-pcoin .playpage .ms2-bal { display: none; }
 @media (max-width: 380px) { .playpage .phub-tile { font-size: 12px; } } /* 360 幅：「おてつだい」「ミッション」をタイルの中に余白をとって 1 行 */
+/* 整理した遊ぶ（管理者のためし・config.tidy.on。js/play/main.js の tidyOn）：見出しで 3 段。どの段も同じ列数の格子なのでタイルの横幅はそろう */
+.playpage .phub-tidy .phub-h { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; font-size: 15px; font-weight: 800; color: var(--sub); white-space: nowrap; }
+.playpage .phub-tidy .phub-h:first-child, .playpage .phub-tidy .pjobinv + .phub-h { margin-top: 2px; }
+.playpage .phub-tidy .phub { margin: 0; }
+/* おしゃれ（ガチャ・着せ替え・インテリアを 1 つに）：上に等分のタブ */
+.poshare[hidden] { display: none; }
+.posh-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.posh-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0 4px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.posh-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.posh-tabs button:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
+@media (max-width: 380px) { .posh-tabs button { font-size: 13px; gap: 3px; } .posh-tabs button svg { width: 16px; height: 16px; } }
 
 /* 持ち物：未保存の変更をためて 1 回で保存（js/play/bag.js の savePop・bar） */
 .bsv-back { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(30,24,14,.45); animation: bsvFade .18s ease-out; }
