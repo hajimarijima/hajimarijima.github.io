@@ -786,8 +786,9 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
       <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">リプレイ</button></div>
+      <p class="tn-rec tn-rkme tn-myrec">自分の記録 …</p>
       ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
-    wireNote(); lobbyCount();
+    wireNote(); lobbyCount(); myRecLine();
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
@@ -808,7 +809,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const rkLine = (j, mine) => { const b = G.rkWin && Number(j && j.b) > 0 ? Number(j.b) : 0, t = mine + b; return !j || !j.ok ? '' : !j.rated ? (j.why === 'self' ? '' : '同じ相手は 1 日 3 試合まで点が動きます') : `ランキングの点 ${t >= 0 ? '+' : ''}${t}${b ? `（早勝ち +${b}）` : ''}`; }; // 早勝ちボーナスは勝った人だけ（合計にふくめて出す）
   async function rkUp(L, r) { const z = r && (await packReplay(r).catch(() => null)); if (z) await L.rpup(z, null); }
   async function rankAfter(L, T, win, r) {
-    G.rkText = ''; G.rkRec = r; G.rkWin = win;
+    G.rkText = ''; G.rkRec = r; G.rkWin = win; myRk = null; // メニューの「自分の記録」は読み直す
     if (L && L.side === 1 && G.rkPend) { const m = G.rkPend; G.rkPend = null; onRank(L, T, m); } // 印が先に届いていた
     if (!L || !T || !L.result || L.side !== 0) return; // ゲストは印を待つ
     const v = hostView(win), j = await L.result(v);
@@ -825,6 +826,16 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       rkShow(rkLine(m.j, Number(m.j.d) || 0));
       if (m.j.up) rkUp(L, G.rkRec);
     }
+  }
+  // 自分の記録（オンライン対戦の試合・勝ち・レート）：受け口の tnrank（D1 の 1 行。u[村人] = [レート, 試合, 勝ち]）を /tennis/rank の me で読むだけ。1 分は手元で覚える（試合のあとは読み直す）
+  let myRk = null;
+  async function myRecLine() {
+    const el = ov.querySelector('.tn-myrec'); if (!el) return;
+    const show = (m) => { if (el.isConnected) el.textContent = m ? `自分の記録：${m.g || 0}試合 ${m.w || 0}勝 ${(m.g || 0) - (m.w || 0)}敗・レート ${m.r}` : ''; };
+    if (myRk && performance.now() - myRk.at < 60e3) return show(myRk.me);
+    const j = await post('/tennis/rank', {}).catch(() => null);
+    if (j && j.me) myRk = { at: performance.now(), me: j.me };
+    show(j && j.me);
   }
   async function rankScreen() {
     running = false; ov.hidden = false; quitBtn.hidden = true;

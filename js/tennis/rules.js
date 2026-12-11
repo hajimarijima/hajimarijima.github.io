@@ -145,7 +145,9 @@ export const TIMING_WORD = { early: 'はやい', just: 'ジャスト！', late: 
 // 当たりの良さ（打った後に球の近くへ出す文字）。良いほど速い球になる
 export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' };
 export function gradeOf(off) { const a = Math.abs(off); return a <= 0.18 ? 'perfect' : a <= 0.42 ? 'good' : a <= 0.74 ? 'ok' : 'miss'; }
-export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
+// サーブの PERFECT：落ちてくる球が打ち頃の高さ ±SERVE_PERFECT（m）の時だけ（60 コマで 4 コマ＝約 70 ミリ秒）。上がる途中の早押しはならない
+export const SERVE_PERFECT = 0.07;
+export function serveGrade(q, sweet = false) { return sweet ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
 // 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
 export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン', smash: 'スマッシュ', dive: 'とびつき', pick: 'すくい' };
 
@@ -168,7 +170,7 @@ export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth =
   else if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
   else if (kind === 'lob' && skill) { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
   else if (kind === 'lob') { spin = { top: 0.35, side: 0 }; tz = toward * (COURT.halfL - 1.9 - (1 - Math.min(1, power)) * 2.2); T = 1.55 + (grade === 'perfect' ? 0.12 : 0); clear = 1.15; } // スワイプのロブ：高く深く
-  else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (4.2 + rand() * 1.4 + (grade === 'perfect' ? 0.6 : 0)); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い
+  else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (grade === 'perfect' ? 3.0 + rand() * 0.8 : 4.2 + rand() * 1.4); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い。PERFECT はもっとネット寄りに落ちる
   else if (kind === 'top') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.45, side: sd * 0.6 * -toward }; T = dist() / (14.5 + 3 * Math.min(1.1, power)); clear = 0.5; } // 曲がってすとんと落ちる
   else if (kind === 'drop') { spin = { top: -1.4, side: 0 }; tz = toward * (1.3 + rand() * 0.8); T = 1.05; clear = 0.22; }
   else if (kind === 'dive') { tx = (rand() - 0.5) * 1.6; tz = toward * (COURT.halfL - 5.2 + rand() * 1.0); spin = { top: 0.2, side: 0 }; T = 1.45 + rand() * 0.15; clear = 1.3; power = 0.6; } // とびつき：まん中へ高くふわっと（相手が返しやすい・打ちこまれやすい）

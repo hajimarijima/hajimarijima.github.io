@@ -5726,6 +5726,18 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     assert.ok(dives > 0, '少し遠い球は振れば飛びついて打てる'); }
   const ms = fs.readFileSync(path.join(ROOT, 'js/tennis/match.js'), 'utf8'), gs2 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8');
   assert.ok(!/M\.pred\.in\b/.test(ms + gs2) && /markX\.visible = false/.test(gs2) && /st\.letGo = false/.test(ms) && !/G\.plan\.out/.test(gs2), '落ちる前の印・相手の見送り・自分の自動走りでアウトをばらさない');
+  // サーブ：トスのあと k コマ目にタップ（60 コマ/秒）。トス直後の早押し・連打は PERFECT にならない。落ちてくる打ち頃の瞬間だけ
+  { const serveAt = (k) => { const S = TM.makeMatch({ seed: 3, firstServer: 0 }); S.step(1 / 60, [{ swing: true }, {}]); for (let i = 1; i <= 120; i++) { S.step(1 / 60, [i === k || (k < 0 && i <= 30) ? { swing: true } : {}, {}]); const h = S.events.find((e) => e.type === 'hit' && e.serve); if (h) return h; } return null; };
+    const g = []; for (let k = 1; k <= 52; k++) { const h = serveAt(k); g.push(h ? h.grade : 'none'); }
+    const early = g.slice(0, 18), pf = g.map((x, i) => (x === 'perfect' ? i + 1 : 0)).filter(Boolean);
+    assert.ok(!early.includes('perfect') && serveAt(-1).grade !== 'perfect' && serveAt(-1).timing === 'early', 'トス直後の早押し・連打は PERFECT にならない（はやい）');
+    assert.ok(pf.length >= 2 && pf.length <= 5 && pf.every((k) => k >= 26 && k <= 34) && pf[pf.length - 1] - pf[0] === pf.length - 1, '落ちてくる打ち頃の瞬間だけ PERFECT（60 コマで 2〜5 コマ）：' + pf.join(','));
+    assert.ok(TR.SERVE_PERFECT <= 0.08 && TR.serveGrade(0.99) !== 'perfect', 'サーブの PERFECT は高さの幅で決める');
+    // カット（スライス）：PERFECT の球はネット寄りに落ちる
+    const land = (off) => { const p = TR.planHit({ side: 0, from: { x: 1, y: 0.9, z: 11 }, off, kind: 'slice', skill: false, rand: () => 0.5 }), tr = TR.trajectory(TR.newBall({ x: 1, y: 0.9, z: 11 }, p.v, p.spin), 4, 1 / 120, true), b = tr.pts.find((q) => q.bounces === 1); return { g: p.grade, z: b ? b.z : null }; };
+    const lp = land(0), lg = land(0.3);
+    assert.ok(lp.g === 'perfect' && lg.g === 'good' && lp.z != null && lg.z != null && lp.z < 0 && lp.z > -4.4 && Math.abs(lp.z) < Math.abs(lg.z) - 0.8, 'PERFECT のカットはネット寄り：' + lp.z.toFixed(2) + ' / ' + lg.z.toFixed(2));
+    assert.ok(/tn-myrec/.test(gs2) && /自分の記録：\$\{m\.g \|\| 0\}試合 \$\{m\.w \|\| 0\}勝 \$\{\(m\.g \|\| 0\) - \(m\.w \|\| 0\)\}敗・レート \$\{m\.r\}/.test(gs2) && /myRk = null;/.test(gs2), 'メニューに自分の記録（試合・勝ち・負け・レート）を 1 行。試合のあとは読み直す'); }
   // 受け口：管理者だけ・コード・ランダム・取りこぼさない・ちがう印は通さない・点数は書かない
   const W = await import(href('tools/webhook/worker.mjs'));
   W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable();

@@ -3,7 +3,7 @@
 //     { mx, mz（走りたい向き。長さ 0..1）, swing（振る。押した時だけ true）, skill（スキルをためた分で使う）, aim（左右のねらい -1..1 か null）, skillKind（コンピューターだけ） }
 //   オンライン（WebRTC・js/tennis/net.js）：部屋を作った人（ホスト）がふつうの試合（online なし）を回して球・点を決める。
 //   相手（ゲスト）は view: true の試合を回す：自分の動き・トス・打った球は先に見せて（先読み）、点・相手の打球・ずれはホストから届いた物で直す。
-import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, DIVE, newBall, cloneBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, sideSign, sideOf, rng, PHYS } from './rules.js';
+import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, DIVE, newBall, cloneBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, SERVE_PERFECT, sideSign, sideOf, rng, PHYS } from './rules.js';
 
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -104,7 +104,9 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   }
   function doServe(p, inp) {
     const b = M.ball, sc = M.score, y = b.p.y;
-    const q = y < 1.25 ? 0.05 : clamp(1 - Math.abs(y - 2.55) / 0.95, 0.08, 1);
+    // 上がっている途中で当てた（トスの直後の早押し・連打）＝はやい。いちばん良いのは、落ちてきた球が打ち頃（2.55）を通る瞬間だけ
+    const up = b.v.y > 0, d = Math.abs(y - 2.55);
+    const q = y < 1.25 ? 0.05 : Math.min(up ? 0.6 : 1, clamp(1 - d / 0.95, 0.08, 1));
     const kind = p.armed && p.skill === 'smash' ? 'smash' : 'normal';
     const pl = planServe({ server: p.side, deuce: isDeuceCourt(sc), from: { ...b.p }, q, rand, kind });
     b.v = pl.v; b.spin = { ...pl.spin }; b.rolling = false;
@@ -112,7 +114,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     M.live = true; M.judging = true; M.toss = false; M.held = false; M.lastHitter = p.side; M.lastHitT = M.t; M.bounces = 0; M.netTouched = false; M.serving = true; M.rally = 0;
     M.phase = 'rally'; M.phaseT = 0;
     p.swing.hit = true; p.swing.contact = 0.5;
-    const word = q > 0.78 ? 'just' : y > 2.55 ? 'early' : 'late', grade = serveGrade(q);
+    const word = up ? 'early' : q > 0.78 ? 'just' : y > 2.55 ? 'early' : 'late', grade = serveGrade(q, !up && d <= SERVE_PERFECT);
     if (word === 'just') M.stats.just[p.side]++;
     M.lastShot = { side: p.side, kind: kind === 'smash' ? 'smash' : 'serve', skill: kind === 'smash', t: M.t, power: 0.6 + q * 0.5, timing: word };
     if (view) M.pendHit = M.t;
