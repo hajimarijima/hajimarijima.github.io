@@ -13,7 +13,7 @@ import { whoami, api } from './mine.js';
 import { mergeStatic } from './merge3d.js';
 import { icon } from './icons.js';
 import { esc, skinSrc, skinSlim } from './common.js';
-import { careCfg, careNow, careOut, careWants, careDo, careNight, careMissions, careFood, careEarly, wsName } from './workshop.js';
+import { careCfg, careNow, careOut, careWants, careDo, careNight, careMissions, careFood, careEarly, wsName, carePxBlock, careBases, carePriceNext, carePriceOf } from './workshop.js';
 
 const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const PX = 1 / 16;
@@ -43,24 +43,39 @@ const CSS = `.cr-bub{display:flex;align-items:center;gap:4px;font:800 13px/1.3 "
 .cr-btn.sub{background:#efe4d0;color:#6a5236}.cr-btn:disabled{background:#e4ddd0;color:#9a8a76;cursor:default}
 .cr-row{display:flex;align-items:center;gap:8px;white-space:nowrap;min-height:40px}.cr-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.cr-row small{flex:none;color:#8a7a66;font-size:12px}
 .cr-row .cr-btn{flex:none;height:34px;min-width:72px;font-size:13px}
+.pxm{flex:none;display:flex;align-items:center;gap:3px}.pxm svg{display:block}.pxm b{font-size:12px;min-width:26px;font-weight:800}.cr-px .sb{margin-left:6px}.cr-px .cr-btn{min-width:62px}
 .cr-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#3a7a3a;min-height:19px}.cr-msg.err{color:#b8452a}
 .cr-h{font-size:12px;color:#8a7a66;margin-top:2px}
 @media (max-width:380px){.cr-box{font-size:13px}.cr-bar span{width:62px;font-size:12px}.cr-btn{font-size:13px}.cr-top b{font-size:17px}}`;
 function addCss() { if (document.getElementById('cr-css')) return; const s = document.createElement('style'); s.id = 'cr-css'; s.textContent = CSS; document.head.append(s); }
+
+// 値段の動きの印：小さな折れ線（点線が基準の値段）＋ きのうの同じ時刻より ↑ 上がった（赤）/ ↓ 下がった（青）/ → 同じ
+function pxMark(f) {
+  const h = (f.hist && f.hist.length ? f.hist : [f.price]).slice(-8), lo = Math.min(...h, f.base), hi = Math.max(...h, f.base), W = 40, H = 18;
+  const x = (i) => (h.length < 2 ? W - 3 : 3 + i * (W - 6) / (h.length - 1)), y = (v) => (hi === lo ? H / 2 : H - 3 - (v - lo) / (hi - lo) * (H - 6));
+  const col = f.dir > 0 ? '#d0482a' : f.dir < 0 ? '#2a72c8' : '#9a8a76', d = Math.abs(f.price - f.y);
+  const pts = h.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '), by = y(f.base).toFixed(1);
+  return `<span class="pxm" title="きのう ${f.y}・ふだん ${f.base}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${by}" y2="${by}" stroke="#d6c9b2" stroke-dasharray="2 2"/>` +
+    `${h.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>` : ''}<circle cx="${x(h.length - 1).toFixed(1)}" cy="${y(h[h.length - 1]).toFixed(1)}" r="2.3" fill="${col}"/></svg>` +
+    `<b style="color:${col}">${f.dir > 0 ? '↑' : f.dir < 0 ? '↓' : '→'}${f.dir ? d : ''}</b></span>`;
+}
 
 // ---------- 見本（手元）：受け口と同じ決まりで、この画面の中だけ ----------
 function localApi(config) {
   const K = careCfg(config), st = { care: null, coin: 300, have: { care_onigiri: 1 }, day: {} };
   const pre = { sick: { h: 18, r: 22, c: 8, hp: 20, cold: 1 }, dirty: { h: 60, r: 70, c: 20, hp: 70, cold: 0 }, hungry: { h: 20, r: 70, c: 70, hp: 70, cold: 0 } }[new URLSearchParams(location.search).get('care')]; // 確かめ用 ?care=sick|dirty|hungry
   if (pre) st.care = { ...pre, at: Date.now() };
-  const view = (extra = {}) => { const now = Date.now(), s = careNow(config, st.care, now); return { care: careOut(s), wants: careWants(config, s, now), night: careNight(config, now) ? 1 : 0, coin: st.coin, have: { ...st.have }, room: 300, shop: Object.entries(K.foods).map(([item, f]) => ({ item, name: wsName(config, item), price: f.price, full: f.full })), medicine: { item: K.medicine.item, name: wsName(config, K.medicine.item), price: K.medicine.price }, onsen: { price: K.onsen.price }, missions: careMissions(config, st.day, [st.day]), ...extra }; };
+  // 値段：受け口と同じ式で、前の 8 区切りをそれらしい売れ方で進めた表（見本だけ）
+  const pxTbl = () => { const n = carePxBlock(config, Date.now()); let t = null; for (let i = n - 8; i <= n; i++) { const sold = {}; for (const k of Object.keys(careBases(config))) sold[k] = (i * 7 + k.length * 3) % 9; t = carePriceNext(config, i, sold, t); } return t; };
+  const pxOut = (k) => { const q = carePriceOf(config, pxTbl(), k); return { price: q.price, base: q.base, y: q.y, dir: q.dir, hist: q.hist }; };
+  const view = (extra = {}) => { const now = Date.now(), s = careNow(config, st.care, now); return { care: careOut(s), wants: careWants(config, s, now), night: careNight(config, now) ? 1 : 0, coin: st.coin, have: { ...st.have }, room: 300, shop: Object.entries(K.foods).map(([item, f]) => ({ item, name: wsName(config, item), full: f.full, ...pxOut(item) })), medicine: { item: K.medicine.item, name: wsName(config, K.medicine.item), ...pxOut(K.medicine.item) }, onsen: pxOut('onsen'), pxNext: (carePxBlock(config, now) + 1) * K.move.hours * 3600e3 - 9 * 3600e3, missions: careMissions(config, st.day, [st.day]), ...extra }; };
   return async (body) => {
     if (!body) return view();
     const now = Date.now(); let s = careNow(config, st.care, now); const err = (m) => { throw Object.assign(new Error(m), { body: { error: m } }); };
     const t = body.t, bump = (k) => { st.day[k] = (st.day[k] || 0) + 1; };
-    if (t === 'buy') { const isMed = body.item === K.medicine.item, f = careFood(config, body.item), cost = (isMed ? K.medicine.price : f.price) * (body.n || 1); if (st.coin < cost) err('島コインが足りない'); st.coin -= cost; st.have[body.item] = (st.have[body.item] || 0) + (body.n || 1); bump('cBuy'); }
+    if (t === 'buy') { const isMed = body.item === K.medicine.item, f = careFood(config, body.item), cost = pxOut(body.item).price * (body.n || 1); if (!isMed && !f) err('bad item'); if (st.coin < cost) err('島コインが足りない'); st.coin -= cost; st.have[body.item] = (st.have[body.item] || 0) + (body.n || 1); bump('cBuy'); }
     else if (t === 'eat' || t === 'medicine') { const it = t === 'medicine' ? K.medicine.item : body.item; if (!(st.have[it] > 0)) err(`${wsName(config, it)}を持っていない`); const r = careDo(config, s, t === 'eat' ? { t, item: it } : { t }, now); if (!r.ok) err(r.why); s = r.s; st.have[it]--; bump(t === 'eat' ? 'cE' : 'cMed'); }
-    else if (t === 'onsen') { if (st.coin < K.onsen.price) err('島コインが足りない'); const r = careDo(config, s, { t }, now); if (!r.ok) err(r.why); s = r.s; st.coin -= K.onsen.price; bump('cB'); }
+    else if (t === 'onsen') { const op = pxOut('onsen').price; if (st.coin < op) err('島コインが足りない'); const r = careDo(config, s, { t }, now); if (!r.ok) err(r.why); s = r.s; st.coin -= op; bump('cB'); }
     else if (t === 'sleep' || t === 'wake') { const r = careDo(config, s, { t }, now); if (!r.ok) err(r.why); s = r.s; if (t === 'sleep' && careEarly(config, now)) st.day.cS = 1; }
     else if (t === 'claim') { const M = careMissions(config, st.day, [st.day]), m = [...M.daily, ...M.weekly].find((x) => x.id === body.id); if (!m || m.done) return view(); if (m.have < m.n) err('まだ届いていない'); st.coin += m.coin; (st.day.cmc = st.day.cmc || []).push(m.id); st.care = careOut(s); return view({ claimed: { id: m.id, coin: m.coin } }); }
     st.care = careOut(s);
@@ -274,7 +289,7 @@ export async function startCare({ config, VT }) {
     return P;
   }
   const msg = { text: '', err: false };
-  const run = async (body, ok) => { msg.text = '…'; msg.err = false; refresh(); try { const j = await load(body); msg.text = typeof ok === 'function' ? ok(j) : ok; msg.err = false; } catch (e) { msg.text = err; msg.err = true; } refresh(); };
+  const run = async (body, ok) => { msg.text = '…'; msg.err = false; refresh(); try { const j = await load(body); msg.text = typeof ok === 'function' ? ok(j) : ok; msg.err = false; } catch (e) { msg.text = err; msg.err = true; if (body && body.t === 'buy') await load().catch(() => {}); } refresh(); }; // 値段が変わった（409）時などは、新しい値段を読み直す
   const btn = (label, fn, { sub = false, dis = false, ic = '' } = {}) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cr-btn' + (sub ? ' sub' : ''); b.innerHTML = (ic ? icon(ic, { size: 18 }) : '') + `<span>${esc(label)}</span>`; b.disabled = dis; b.onclick = fn; return b; };
   const name = () => { const p = meP(); return p ? (p.v.display || p.v.name || '村人') : '村人'; };
 
@@ -346,12 +361,13 @@ export async function startCare({ config, VT }) {
     sheet('スーパー', { body: (P) => {
       const el = P.el; el.innerHTML = '';
       if (!S) { el.innerHTML = `<div class="cr-msg${err ? ' err' : ''}">${esc(err || '読みこんでいます…')}</div>`; return; }
-      el.insertAdjacentHTML('beforeend', '<div class="cr-h">食べ物とお薬は、ぜんぶ島コインで買えます</div>');
-      const rows = [...S.shop.map((f) => ({ ...f, sub: `おなか +${f.full}` })), { ...S.medicine, sub: '風邪が治る' }];
+      const nx = S.pxNext ? new Date(S.pxNext + 9 * 3600e3) : null;
+      el.insertAdjacentHTML('beforeend', `<div class="cr-h">値段は売れ行きで変わる・↑↓はきのう比${nx ? `・次は ${nx.getUTCHours()}時` : ''}</div>`);
+      const rows = [...S.shop.map((f) => ({ ...f, sub: `おなか+${f.full}` })), { ...S.medicine, sub: '風邪に' }];
       for (const f of rows) {
-        const r = document.createElement('div'); r.className = 'cr-row'; const n = (S.have || {})[f.item] || 0;
-        r.innerHTML = `${img(f.item)}<span class="nm">${esc(f.name)}${n ? `<small> 持 ${n}</small>` : ''}</span><small>${esc(f.sub)}</small>`;
-        r.append(btn(`${f.price}`, () => run({ t: 'buy', item: f.item, n: 1 }, `${f.name}を買った`), { ic: 'coins', dis: S.coin < f.price }));
+        const r = document.createElement('div'); r.className = 'cr-row cr-px'; const n = (S.have || {})[f.item] || 0;
+        r.innerHTML = `${img(f.item)}<span class="nm">${esc(f.name)}${n ? `<small> 持${n}</small>` : ''}<small class="sb">${esc(f.sub)}</small></span>${pxMark(f)}`;
+        r.append(btn(`${f.price}`, () => run({ t: 'buy', item: f.item, n: 1, price: f.price }, `${f.name}を買った`), { ic: 'coins', dis: S.coin < f.price }));
         el.append(r);
       }
       el.insertAdjacentHTML('beforeend', `<div class="cr-msg${msg.err ? ' err' : ''}">${esc(msg.text)}</div>`);
@@ -375,6 +391,7 @@ export async function startCare({ config, VT }) {
       const el = P.el; el.innerHTML = '';
       if (!S) { el.innerHTML = `<div class="cr-msg">${esc(err || '読みこんでいます…')}</div>`; return; }
       el.insertAdjacentHTML('beforeend', `<div class="cr-say">入ると、せいけつ 100・たいちょうと すいみんも戻ります</div>`);
+      el.insertAdjacentHTML('beforeend', `<div class="cr-row cr-px"><span class="nm">きょうの入浴料<small class="sb">きのう ${S.onsen.y}・ふだん ${S.onsen.base}</small></span>${pxMark(S.onsen)}</div>`);
       el.append(btn(`${S.onsen.price} 島コインで入る`, () => run({ t: 'onsen' }, () => { soak = performance.now() + 15000; return 'ぽかぽか、さっぱりした！'; }), { ic: 'waves', dis: S.coin < S.onsen.price || !!S.care.sl }));
       el.insertAdjacentHTML('beforeend', `<div class="cr-msg${msg.err ? ' err' : ''}">${esc(msg.text)}</div>`);
     } });

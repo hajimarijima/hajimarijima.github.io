@@ -2693,6 +2693,9 @@ export const CARE_DEF = {
   medicine: { item: 'care_medicine', price: 30, hp: 20 },
   onsen: { price: 20, hp: 15, rest: 10 },
   buyMax: 5,
+  // 値段の動き（スーパー・温泉）：上の price が基準。hours 時間ごとに受け口が 1 回だけ決める（carePriceNext）。
+  //   前の区切りに島全体で売れた数が want より多いと上がり・少ないと下がる（±push）＋日替わりのゆれ（±wobble）。前の値と半分ずつまぜてなめらかに。基準の ±swing まで
+  move: { hours: 6, swing: 0.3, push: 0.15, wobble: 0.1, want: 4, keep: 8 },
   // ミッション（お世話の分。数は受け口がその日・その週の記録（pd）から数える。受け取る時だけ書く）
   daily: [
     { id: 'd_eat2', name: 'ご飯を 2 回あげる', stat: 'cE', n: 2, coin: 15 },
@@ -2712,7 +2715,7 @@ export const CARE_DEF = {
 };
 export function careCfg(config) {
   const c = (config && config.care) || {};
-  return { ...CARE_DEF, ...c, start: { ...CARE_DEF.start, ...(c.start || {}) }, foods: c.foods || CARE_DEF.foods, medicine: { ...CARE_DEF.medicine, ...(c.medicine || {}) }, onsen: { ...CARE_DEF.onsen, ...(c.onsen || {}) }, daily: c.daily || CARE_DEF.daily, weekly: c.weekly || CARE_DEF.weekly };
+  return { ...CARE_DEF, ...c, start: { ...CARE_DEF.start, ...(c.start || {}) }, foods: c.foods || CARE_DEF.foods, medicine: { ...CARE_DEF.medicine, ...(c.medicine || {}) }, onsen: { ...CARE_DEF.onsen, ...(c.onsen || {}) }, move: { ...CARE_DEF.move, ...(c.move || {}) }, daily: c.daily || CARE_DEF.daily, weekly: c.weekly || CARE_DEF.weekly };
 }
 const cl100 = (x) => Math.max(0, Math.min(100, x));
 const jstH = (ms) => ((ms / 3600e3 + 9) % 24 + 24) % 24; // 日本時間の時（小数）
@@ -2792,6 +2795,40 @@ export function careDo(config, s0, act, nowMs) {
 // 早寝か（その日の earlyBy 時まで・夕方 18 時から）
 export const careEarly = (config, ms) => { const h = jstH(ms); return h >= 18 && h < careCfg(config).earlyBy; };
 // ミッションの進み：days は [その日の記録（pd）]（daily は今日だけ・weekly はその週の月曜から今日まで）
+// ---- 値段の動き ----
+// 区切りの番号（日本時間で hours 時間ごと。ずっと増える整数）
+export const carePxBlock = (config, ms) => { const H = careCfg(config).move.hours; return Math.floor((ms + 9 * 3600e3) / (H * 3600e3)); };
+// 基準の値段 { 物: 値段, onsen: 値段 }
+export function careBases(config) {
+  const K = careCfg(config), o = {};
+  for (const [k, f] of Object.entries(K.foods)) o[k] = f.price;
+  o[K.medicine.item] = K.medicine.price; o.onsen = K.onsen.price;
+  return o;
+}
+const pxHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+// 区切り n の値段の表。sold：前の区切りに島全体で売れた数 { 物: 数 }。prev：前の区切りの表（無ければ基準から）
+//   返す { n, m: { 物: 倍率 }, p: { 物: 値段 }, h: { 物: [前の値段…, 今の値段] } }
+export function carePriceNext(config, n, sold, prev) {
+  const M = careCfg(config).move, out = { n, m: {}, p: {}, h: {} };
+  for (const [k, base] of Object.entries(careBases(config))) {
+    const s = Math.max(0, Number(sold && sold[k]) || 0);
+    const d = Math.max(-1, Math.min(1, (s - M.want) / M.want)) * M.push;
+    const w = (pxHash(n + ':' + k) / 4294967296 * 2 - 1) * M.wobble;
+    const pm = prev && prev.m && Number(prev.m[k]) > 0 ? prev.m[k] : 1;
+    const m = Math.max(1 - M.swing, Math.min(1 + M.swing, pm * 0.5 + (1 + d + w) * 0.5));
+    out.m[k] = Math.round(m * 1000) / 1000;
+    out.p[k] = Math.max(1, Math.round(base * out.m[k]));
+    out.h[k] = [...((prev && prev.h && Array.isArray(prev.h[k])) ? prev.h[k] : []), out.p[k]].slice(-M.keep);
+  }
+  return out;
+}
+// 表から、物 k の今の値段・きのうの同じ時の値段・向き（1 上がった / -1 下がった / 0）・動き（グラフ用）
+export function carePriceOf(config, tbl, k) {
+  const M = careCfg(config), base = careBases(config)[k] || 0, per = 24 / M.move.hours;
+  const p = tbl && tbl.p && tbl.p[k] ? tbl.p[k] : base, h = tbl && tbl.h && Array.isArray(tbl.h[k]) && tbl.h[k].length ? tbl.h[k] : [p];
+  const y = h.length > per ? h[h.length - 1 - per] : base;
+  return { price: p, base, y, dir: p > y ? 1 : p < y ? -1 : 0, hist: h };
+}
 const cmVal = (day, st) => (day && day[st] === true ? 1 : Number(day && day[st]) || 0);
 export function careMissions(config, today, week) {
   const K = careCfg(config), got = new Set();
@@ -2957,6 +2994,25 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
 //   書くのは、その日の記録（pd:<日付>:<村人>）を 1 回だけ（島コイン・買った物・食べた物・ようす care・ミッションの数をいっしょに）。
 //   時間で変わるようすは書かずに、読む時に前の値（いちばん新しい pd の care）から計算する
 export const CARE_BACK = 7; // 前のようすをさがす日数（pd は 8 日で消える）
+// 値段の表（cpx:<区切り>）：区切り（6 時間）ごとに、その区切りで最初に来た人の時に 1 回だけ作って書く（1 日 4 回）。あとは読むだけ。
+//   売れた数（csold:<区切り>）は買った時・温泉に入った時に足す（1 回 1 書き込み）。値段は受け口が決めるので、画面からごまかせない
+const CARE_PX_TTL = 3 * 86400, CARE_PX_BACK = 8;
+async function carePrices(kv, cfg, nowMs) {
+  const n = carePxBlock(cfg, nowMs), have = await readJ(kv, 'cpx:' + n, null);
+  if (have) return have;
+  // いちばん新しい表をさがして（だれも来なかった区切りは、売れた数 0 で進める）
+  let prev = null, from = n - CARE_PX_BACK;
+  for (let i = n - 1; i >= n - CARE_PX_BACK; i--) { const t = await readJ(kv, 'cpx:' + i, null); if (t) { prev = t; from = i; break; } }
+  let t = prev;
+  for (let i = prev ? from + 1 : n; i <= n; i++) t = carePriceNext(cfg, i, await readJ(kv, 'csold:' + (i - 1), {}), t);
+  await kv.put('cpx:' + n, JSON.stringify(t), { expirationTtl: CARE_PX_TTL });
+  return t;
+}
+async function careSold(kv, cfg, nowMs, item, n) {
+  const k = 'csold:' + carePxBlock(cfg, nowMs), m = await readJ(kv, k, {});
+  m[item] = (m[item] || 0) + n;
+  await kv.put(k, JSON.stringify(m), { expirationTtl: CARE_PX_TTL });
+}
 async function careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
   const K = careCfg(cfg);
   if (!K.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
@@ -2967,11 +3023,14 @@ async function careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   const prev = day.care || (past.find((d) => d && d.care) || {}).care || null;
   const P = await wsPending(kv, env, v, nowMs);
   const simNow = () => simulate(cfg, P.L0, P.gains, [...P.ops, ...(day.gains || []).filter((g) => g && !P.ops.some((o) => o.id === g.id))]).L;
+  const PX = await carePrices(kv, cfg, nowMs), px = (k) => carePriceOf(cfg, PX, k);
+  const pxOut = (k) => { const q = px(k); return { price: q.price, base: q.base, y: q.y, dir: q.dir, hist: q.hist }; };
   const counts = (L) => { const o = {}; for (const s of L.inv || []) if (s && s.item && (careFood(cfg, s.item) || s.item === K.medicine.item)) o[s.item] = (o[s.item] || 0) + (s.n || 0); return o; };
   const view = (extra = {}) => {
     const s = careNow(cfg, day.care || prev, nowMs), L = simNow();
     return res({ care: careOut(s), wants: careWants(cfg, s, nowMs), night: careNight(cfg, nowMs) ? 1 : 0, coin: mkHave(L, null, MK_COIN), have: counts(L), room: coinRoom(cfg, day),
-      shop: Object.entries(K.foods).map(([item, f]) => ({ item, name: wsName(cfg, item), price: f.price, full: f.full })), medicine: { item: K.medicine.item, name: wsName(cfg, K.medicine.item), price: K.medicine.price }, onsen: { price: K.onsen.price },
+      shop: Object.entries(K.foods).map(([item, f]) => ({ item, name: wsName(cfg, item), full: f.full, ...pxOut(item) })), medicine: { item: K.medicine.item, name: wsName(cfg, K.medicine.item), ...pxOut(K.medicine.item) }, onsen: pxOut('onsen'),
+      pxNext: (carePxBlock(cfg, nowMs) + 1) * K.move.hours * 3600e3 - 9 * 3600e3,
       missions: careMissions(cfg, day, [day, ...past.slice(0, sinceMon)]), ...extra });
   };
   if (request.method === 'GET') return view();
@@ -2983,13 +3042,15 @@ async function careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   if (t === 'buy') {
     const item = String(body.item || ''), n = body.n == null ? 1 : body.n, isMed = item === K.medicine.item, f = careFood(cfg, item);
     if ((!f && !isMed) || !wsItem(cfg, item) || !Number.isInteger(n) || n < 1 || n > K.buyMax) return res({ error: 'bad item' }, 400);
-    const cost = (isMed ? K.medicine.price : f.price) * n;
+    const cost = px(item).price * n; // 値段は受け口の表から（画面の値段は使わない）
     if (coin < cost) return res({ error: '島コインが足りない' }, 400);
+    if (body.price != null && body.price !== px(item).price) return res({ error: '値段が変わりました', price: px(item).price }, 409); // 画面で見た値段と違う時は買わない（区切りをまたいだ時）
     const tryL = { ...L, inv: (L.inv || []).map((x) => (x ? { ...x } : null)) }, r = applyOp(cfg, tryL, { t: 'gain', items: [[item, n]] });
     if (!r.ok || Object.keys(r.toStore || {}).length) return res({ error: '持ち物がいっぱい' }, 400);
     dayCoin(day, -cost, 'super', nowMs, cfg);
     (day.gains = day.gains || []).push({ id: rid(), t: 'gain', items: [[item, n]], src: 'super', at });
     bump('cBuy');
+    await careSold(kv, cfg, nowMs, item, n);
   } else if (t === 'eat' || t === 'medicine') {
     const item = t === 'medicine' ? K.medicine.item : String(body.item || '');
     if (t === 'eat' && !careFood(cfg, item)) return res({ error: 'bad item' }, 400);
@@ -2999,11 +3060,13 @@ async function careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     (day.gains = day.gains || []).push({ id: rid(), t: 'eat', item, at });
     bump(t === 'eat' ? 'cE' : 'cMed');
   } else if (t === 'onsen') {
-    if (coin < K.onsen.price) return res({ error: '島コインが足りない' }, 400);
+    const op = px('onsen').price;
+    if (coin < op) return res({ error: '島コインが足りない' }, 400);
     const r = doCare({ t: 'onsen' });
     if (!r.ok) return res({ error: r.why }, 400);
-    dayCoin(day, -K.onsen.price, 'onsen', nowMs, cfg);
+    dayCoin(day, -op, 'onsen', nowMs, cfg);
     bump('cB');
+    await careSold(kv, cfg, nowMs, 'onsen', 1);
   } else if (t === 'sleep' || t === 'wake') {
     const r = doCare({ t });
     if (!r.ok) return res({ error: r.why }, 400);

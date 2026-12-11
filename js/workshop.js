@@ -917,6 +917,9 @@ export const CARE_DEF = {
   medicine: { item: 'care_medicine', price: 30, hp: 20 },
   onsen: { price: 20, hp: 15, rest: 10 },
   buyMax: 5,
+  // 値段の動き（スーパー・温泉）：上の price が基準。hours 時間ごとに受け口が 1 回だけ決める（carePriceNext）。
+  //   前の区切りに島全体で売れた数が want より多いと上がり・少ないと下がる（±push）＋日替わりのゆれ（±wobble）。前の値と半分ずつまぜてなめらかに。基準の ±swing まで
+  move: { hours: 6, swing: 0.3, push: 0.15, wobble: 0.1, want: 4, keep: 8 },
   // ミッション（お世話の分。数は受け口がその日・その週の記録（pd）から数える。受け取る時だけ書く）
   daily: [
     { id: 'd_eat2', name: 'ご飯を 2 回あげる', stat: 'cE', n: 2, coin: 15 },
@@ -936,7 +939,7 @@ export const CARE_DEF = {
 };
 export function careCfg(config) {
   const c = (config && config.care) || {};
-  return { ...CARE_DEF, ...c, start: { ...CARE_DEF.start, ...(c.start || {}) }, foods: c.foods || CARE_DEF.foods, medicine: { ...CARE_DEF.medicine, ...(c.medicine || {}) }, onsen: { ...CARE_DEF.onsen, ...(c.onsen || {}) }, daily: c.daily || CARE_DEF.daily, weekly: c.weekly || CARE_DEF.weekly };
+  return { ...CARE_DEF, ...c, start: { ...CARE_DEF.start, ...(c.start || {}) }, foods: c.foods || CARE_DEF.foods, medicine: { ...CARE_DEF.medicine, ...(c.medicine || {}) }, onsen: { ...CARE_DEF.onsen, ...(c.onsen || {}) }, move: { ...CARE_DEF.move, ...(c.move || {}) }, daily: c.daily || CARE_DEF.daily, weekly: c.weekly || CARE_DEF.weekly };
 }
 const cl100 = (x) => Math.max(0, Math.min(100, x));
 const jstH = (ms) => ((ms / 3600e3 + 9) % 24 + 24) % 24; // 日本時間の時（小数）
@@ -1016,6 +1019,40 @@ export function careDo(config, s0, act, nowMs) {
 // 早寝か（その日の earlyBy 時まで・夕方 18 時から）
 export const careEarly = (config, ms) => { const h = jstH(ms); return h >= 18 && h < careCfg(config).earlyBy; };
 // ミッションの進み：days は [その日の記録（pd）]（daily は今日だけ・weekly はその週の月曜から今日まで）
+// ---- 値段の動き ----
+// 区切りの番号（日本時間で hours 時間ごと。ずっと増える整数）
+export const carePxBlock = (config, ms) => { const H = careCfg(config).move.hours; return Math.floor((ms + 9 * 3600e3) / (H * 3600e3)); };
+// 基準の値段 { 物: 値段, onsen: 値段 }
+export function careBases(config) {
+  const K = careCfg(config), o = {};
+  for (const [k, f] of Object.entries(K.foods)) o[k] = f.price;
+  o[K.medicine.item] = K.medicine.price; o.onsen = K.onsen.price;
+  return o;
+}
+const pxHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+// 区切り n の値段の表。sold：前の区切りに島全体で売れた数 { 物: 数 }。prev：前の区切りの表（無ければ基準から）
+//   返す { n, m: { 物: 倍率 }, p: { 物: 値段 }, h: { 物: [前の値段…, 今の値段] } }
+export function carePriceNext(config, n, sold, prev) {
+  const M = careCfg(config).move, out = { n, m: {}, p: {}, h: {} };
+  for (const [k, base] of Object.entries(careBases(config))) {
+    const s = Math.max(0, Number(sold && sold[k]) || 0);
+    const d = Math.max(-1, Math.min(1, (s - M.want) / M.want)) * M.push;
+    const w = (pxHash(n + ':' + k) / 4294967296 * 2 - 1) * M.wobble;
+    const pm = prev && prev.m && Number(prev.m[k]) > 0 ? prev.m[k] : 1;
+    const m = Math.max(1 - M.swing, Math.min(1 + M.swing, pm * 0.5 + (1 + d + w) * 0.5));
+    out.m[k] = Math.round(m * 1000) / 1000;
+    out.p[k] = Math.max(1, Math.round(base * out.m[k]));
+    out.h[k] = [...((prev && prev.h && Array.isArray(prev.h[k])) ? prev.h[k] : []), out.p[k]].slice(-M.keep);
+  }
+  return out;
+}
+// 表から、物 k の今の値段・きのうの同じ時の値段・向き（1 上がった / -1 下がった / 0）・動き（グラフ用）
+export function carePriceOf(config, tbl, k) {
+  const M = careCfg(config), base = careBases(config)[k] || 0, per = 24 / M.move.hours;
+  const p = tbl && tbl.p && tbl.p[k] ? tbl.p[k] : base, h = tbl && tbl.h && Array.isArray(tbl.h[k]) && tbl.h[k].length ? tbl.h[k] : [p];
+  const y = h.length > per ? h[h.length - 1 - per] : base;
+  return { price: p, base, y, dir: p > y ? 1 : p < y ? -1 : 0, hist: h };
+}
 const cmVal = (day, st) => (day && day[st] === true ? 1 : Number(day && day[st]) || 0);
 export function careMissions(config, today, week) {
   const K = careCfg(config), got = new Set();
