@@ -135,7 +135,7 @@ if (P.votePaused(config) && (S.state.votes || []).some((v) => P.voteInPause(v, c
   stateChanged = true;
   console.log('投票はお休み中なので、お休みのあとに始まった投票を消した');
 }
-if (inbox && inbox.voteComments) {
+if (inbox && inbox.voteComments && !P.votesOff(config)) { // 投票をやめた後（config.buildVote.off）は数えない
   for (const v of (S.state.votes || []).filter((x) => x.kind !== 'base' && x.opensAt && Date.parse(x.opensAt) <= NOW.getTime())) {
     // その投票の投稿のコメントだけ数える（ほかの動画の投稿の A・B・C は拾わない）
     const hadPost = v.postUrl;

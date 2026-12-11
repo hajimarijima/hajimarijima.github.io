@@ -250,7 +250,7 @@ export function howCommentHtml(config) {
   const rows = [ // 印は js/icons.js の線のアイコン
     ['message-circle', `「${w}」`, '町に住む（フォローしてから）'],
     ...(job ? [['fish', '「作業 釣り」', '作業を変える（1 日の回数に決まりあり）']] : []),
-    ['vote', '「A」「B」', '投票の投稿に書くと 1 票'],
+    ...(config && config.buildVote && config.buildVote.off ? [] : [['vote', '「A」「B」', '投票の投稿に書くと 1 票']]), // 投票をやめた後は出さない（12/12）
   ];
   return rows.map(([i, c, t]) => `<li><span class="hi">${icon(i, { size: 18 })}</span><span><b class="cmt">${esc(c)}</b> ${esc(t)}</span></li>`).join('');
 }

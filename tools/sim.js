@@ -358,6 +358,8 @@ function stepDay(S) {
   const ORDER = { what: 0, where: 1, tool: 2, hall: 3 };
   // 投票のお休み（config.votePause.on）の間は、お休みのあとに始まった投票を決めずに消す（前の投票は下でふつうに締めて結果を残す）
   if (P.votePaused(config)) state.votes = state.votes.filter((v) => !P.voteInPause(v, config));
+  // 投票をやめた（config.buildVote.off）：残っている建物・場所・道具の投票は決めずに消す（拠点の投票は別の所で）
+  if (P.votesOff(config)) state.votes = state.votes.filter((v) => !ORDER.hasOwnProperty(v.kind));
   for (const vote of state.votes.filter((v) => day >= v.closesDay).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])) {
     closedVoters = closedVoters.concat(retally(vote).who);
     const max = Math.max(vote.votes.A, vote.votes.B, vote.votes.C);
@@ -419,13 +421,13 @@ function stepDay(S) {
   // 鍛冶屋：作業台と倉庫が建って minDay 日目をすぎたら（config.smithing.unlock）、「何を建てる？」の候補に入れる（次の 3 つの中）
   {
     const SMC = config.smithing, sb = SMC && SMC.building;
-    if (sb && B(sb) && active.length && !state.pool.includes(sb) && !builtTypes.includes(sb) && !(state.plan && state.plan.build === sb) && SMT.smithyUnlocked(SMC, builtTypes, day)) {
+    if (sb && B(sb) && active.length && !P.votesOff(config) && !state.pool.includes(sb) && !builtTypes.includes(sb) && !(state.plan && state.plan.build === sb) && SMT.smithyUnlocked(SMC, builtTypes, day)) {
       state.pool.splice(Math.min(2, state.pool.length), 0, sb);
       hist('event', `${B(sb).name}が「何を建てる？」の候補に入った。建つと、村人のひとりが鍛冶職人になって、道具や防具を作る。`, { buildingType: sb });
     }
   }
   // 動物に penAfterFails 回逃げられたら、「動物の柵」を「何を建てる？」の候補の前（次の 3 つの中）へ出す（1 回だけ）
-  if (HU && B('pen') && active.length && !state.penAsked && (state.huntFails || 0) >= (HU.penAfterFails ?? 2) && !builtTypes.includes('pen') && !(state.plan && state.plan.build === 'pen')) {
+  if (HU && B('pen') && active.length && !P.votesOff(config) && !state.penAsked && (state.huntFails || 0) >= (HU.penAfterFails ?? 2) && !builtTypes.includes('pen') && !(state.plan && state.plan.build === 'pen')) {
     state.penAsked = day;
     const i = state.pool.indexOf('pen'); if (i >= 0) state.pool.splice(i, 1);
     state.pool.splice(Math.min(1, state.pool.length), 0, 'pen');
@@ -455,7 +457,7 @@ function stepDay(S) {
     state.votes.push(v);
     return v;
   };
-  if (!state.votes.length && active.length && !P.votePaused(config)) { // お休みの間は新しい投票を開かない
+  if (!state.votes.length && active.length && !P.votePaused(config) && !P.votesOff(config)) { // お休みの間・やめた後は新しい投票を開かない
     if (!state.plan) {
       const what = choices();
       if (what.length === 3) {

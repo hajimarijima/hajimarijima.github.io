@@ -89,21 +89,13 @@
       <h2 class="sh" id="dayline"></h2>
       <div class="nowchips" id="nowchips"></div>
       <div id="nowband"></div>
-      <div class="grid2">
+      <!-- 「次に建つもの」（投票）と「あつまり具合」（島ぜんぶの材料）は 12/12 に外した（投票はもう使わない・共有のチェストもない） -->
+      <div class="grid2" style="grid-template-columns:1fr">
         <div class="card">
           <h2 style="margin-top:0">最近のできごと</h2>
           <ul class="list" id="today"></ul>
           <h2>島の建物（建った順）</h2>
           <div id="bldlist"></div>
-        </div>
-        <div class="card">
-          <h2 style="margin-top:0">次に建つもの</h2>
-          <p id="next"></p>
-          <h2 id="votehead">投票</h2>
-          <p id="votebox"></p>
-          <h2 id="chestcard">あつまり具合</h2>
-          <div id="chest"></div>
-          <p class="muted" id="nexttool"></p>
         </div>
       </div>
     </div>

@@ -515,5 +515,7 @@ function voteInPause(vote, config) {
   const from = f ? Date.parse(f.replace(' ', 'T') + (/[+Z]/.test(f.slice(10)) ? '' : '+09:00')) : 0;
   return !vote.opensAt || !(Date.parse(vote.opensAt) < from);
 }
+// 建物・場所・道具の投票をやめた（config.buildVote.off）。開かない・数えない・決めない（拠点の投票は別）
+const votesOff = (config) => !!(config && config.buildVote && config.buildVote.off);
 
-module.exports = { votePaused, voteInPause, postKey, voteCountsPost,loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };
+module.exports = { votesOff, votePaused, voteInPause, postKey, voteCountsPost,loadMoved, movedBefore, saltIsDev, hiddenEntry, norm, igHash, userHash, keyFor, nickname, loadHidden, applyPrivacy, findVillager, upsertVillager, registrationsFrom, isJoin, JOIN_WORDS, parseStartTool, startToolByLabel, startToolById, parseBirthday, parseFood, parseMbti, parseCommentProfile, profileUpdatesFrom, applyCommentProfiles, FOODS, autoBirthday, autoFood, fillJoinProfile, nameBirthday, fitGenderSkin, skinTag, parseChoice, tallyVote, readFollowerExport, commentUser };

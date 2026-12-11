@@ -3297,34 +3297,7 @@ function renderPanel(D) {
     (sn ? '' : `<li>木を切った人 ${(t.jobs || {}).wood || 0} 人・岩を掘った人 ${(t.jobs || {}).stone || 0} 人・食べ物を集めた人 ${(t.jobs || {}).food || 0} 人</li>`) +
     latest + // 「〇〇ができた」の行は出さない（12/12 本人「〇〇が建った、はいらない」）
     (latest ? '<li class="more"><a href="?tab=timeline" data-goto="timeline">年表で続きを見る</a></li>' : '<li class="muted">まだできごとはありません。</li>');
-  const plan = state.plan;
-  const nextEl = document.getElementById('next');
-  if (plan) {
-    nextEl.innerHTML = `<b>${esc(config.buildings[plan.build].name)}</b>` + (plan.site ? `（${esc(plan.site.label)}）` : '（場所は投票中）') + ' <a href="#chestcard">あつまり具合を見る</a>';
-  } else nextEl.textContent = (state.votes || []).some((v) => v.kind === 'base') ? chestText('まず拠点（チェストとたき火を置く所）の場所を', chestOn(config)) + '投票で決めます。建物は、そのまわりに建てます。' : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' : active.length ? '投票で決めます。' : '村人が来たら、投票で決めます。';
-  const hm = (iso, end) => { const d = new Date(iso), h = (d.getUTCHours() + 9) % 24; return end && h === 0 && !d.getUTCMinutes() ? '23時59分' : `${h}時`; };
-  // 拠点の投票は、needPost の間は投票の投稿の URL を貼るまで始まっていない（地図の帯と同じ決まり）ので出さない
-  const baseOn = !(config.baseVote || {}).needPost || /instagram\.com\//.test(String(config.votePostUrl || ''));
-  const votes = (state.votes || []).filter((v) => (v.kind !== 'base' || baseOn) && !(v.opensAt && Date.parse(v.opensAt) > Date.now())); // まだ始まっていない投票は出さない
-  const baseWait = !votes.length && (state.votes || []).some((v) => v.kind === 'base');
-  const vh = document.getElementById('votehead'); if (vh) vh.hidden = baseWait;
-  document.getElementById('votebox').hidden = baseWait;
-  document.getElementById('votebox').innerHTML = votes.length
-    ? votes.map((v) => `<b>${esc(v.question)}</b>（${v.kind === 'base' ? (v.closesAt ? `${((d) => `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${d.getUTCHours()}時`)(new Date(Date.parse(v.closesAt) + 9 * 3600e3))}まで` : '町が始まる時まで') : `${hm(v.opensAt)}〜${hm(v.closesAt, true)}`}）<br>` + v.options.map((o) => `${esc(o.key + ' ' + o.name)} <span class="muted">${v.votes[o.key]}票</span>`).join(' / ')).join('<br>') + ' <a href="vote.html">票を見る</a>'
-    : config.votePause && config.votePause.on ? 'いまは投票をお休みしています。' + (pageHidden(config, 'vote.html') ? '' : '<a href="vote.html">これまでの投票</a>')
-    : active.length ? '次の投票は、今の建物ができたあとに開きます。' + (pageHidden(config, 'vote.html') ? '' : '<a href="vote.html">くわしく</a>') : '村人が来たら「何を建てる？」の投票が始まります。';
-  // 町のチェスト
-  // 町のチェスト：木材・石・食べ物の量 → 今つくっている物（あつまった数／いる数）→ 中身（材料・部品・食べ物・道具・その他）
-  const IT = config.items;
-  const totals = '<p class="restot">' + ['wood', 'stone', 'food'].map((r) => `<span class="chip"><i class="dot" style="background:${RES_COLOR[r]}"></i>${RES[r]} <b>${state.resources[r]}</b></span>`).join('') + '</p>';
-  // チェストを出さない間（js/chestshow.js）：見出しは「あつまり具合」にして、チェストの中身は出さない（木材・石・食べ物と今つくっている物だけ）
-  const chOn = chestOn(config), chH = document.getElementById('chestcard');
-  if (chH) chH.textContent = chOn ? '町のチェスト' : 'あつまり具合';
-  document.getElementById('chest').innerHTML = totals +
-    '<h3 class="chg">今つくっている物</h3>' + goalHtml(state, config, hourNow()) +
-    (chOn ? chestHtml(state.store || {}, config) : '');
-  const nt = state.nextTool;
-  document.getElementById('nexttool').textContent = nt ? `次に作る道具：${(IT[nt.item] || {}).name || nt.item}（${nt.text}）` : '';
+  // 「次に建つもの」（投票）・「投票」・「あつまり具合」（島ぜんぶの材料・今つくっている物）の欄は 12/12 に外した（投票はもう使わない・共有のチェストもない。本人）
   document.getElementById('join').textContent = joinText(config);
   // 上のカード：島の名前・一言・住民数
   const nm = document.getElementById('islandname'); if (nm) nm.textContent = config.title || state.title || 'はじまり島';

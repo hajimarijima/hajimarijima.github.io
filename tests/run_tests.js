@@ -31,6 +31,7 @@ const TOWN_DIR = (() => {
 // 本番で止めた橋（expansion.bridges を空に）と博物館（museum.enabled を false に）も、仕組みのテストは止める前の形で試す（54d368d で止めた。tests/expansion_bridges.json）
 const OLD_BRIDGES = JSON.stringify(JSON.parse(read0(path.join(__dirname, 'expansion_bridges.json'), 'utf8')).bridges);
 const unpause = (s) => s.replace(/("votePause"\s*:\s*\{\s*"on"\s*:\s*)true/, '$1false').replace(/("votePostUrl"\s*:\s*)""/, '$1"https://www.instagram.com/p/TEST/"')
+  .replace(/("buildVote"\s*:\s*\{\s*"note"\s*:\s*"(?:[^"\\]|\\.)*",\s*"off"\s*:\s*)true/, '$1false') // 投票をやめた（12/12）のも、仕組みのテストはやめる前の形で
   .replace(/("bridges"\s*:\s*)\{\s*\}/, (m, a) => a + OLD_BRIDGES)
   .replace(/("museum"\s*:\s*\{\s*"note"\s*:\s*"(?:[^"\\]|\\.)*",\s*"enabled"\s*:\s*)false/, '$1true');
 fs.readFileSync = (p, ...a) => { const r = read0(p, ...a); return isLive(p) && typeof r === 'string' ? unpause(r) : r; };
@@ -334,6 +335,33 @@ t('投票のお休み（config.votePause）：お休みの間は新しい投票�
   st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.strictEqual(st.votes.length, 0, 'お休みの間は新しい投票を開かない');
   assert.strictEqual(st.decisions.length, 1, '結果は残ったまま');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+t('投票をやめた（config.buildVote.off・12/12）：建物・場所の投票は開かず、残っていても決めずに消す。小屋は材料がそろえば今までどおり建つ', () => {
+  const live = JSON.parse(read0(LIVE_CFG, 'utf8')); // 本番のまま読む
+  assert.strictEqual(live.buildVote.off, true, '本番は投票をやめている');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-test-'));
+  const c = JSON.parse(fs.readFileSync(LIVE_CFG, 'utf8')); // テスト用（off は false の形）
+  c.votePause = { on: false, from: '2026-11-02 00:00' };
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c));
+  const env = { ...process.env, TOWN_DATA: dir };
+  const node = (f, ...a) => execFileSync(process.execPath, [path.join(ROOT, f), ...a], { env, encoding: 'utf8' });
+  node('tools/init.js', '--seed', 'test', '--start', '2026-11-01', '--fixed-base');
+  const inbox = path.join(dir, 'inbox.json');
+  fs.writeFileSync(inbox, JSON.stringify({ followers: sample.followers, joinComments: sample.joinComments, voteComments: null }));
+  node('tools/sim.js', '--inbox', inbox);
+  let st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.strictEqual(st.votes.length, 2, 'やめる前は開く');
+  st.votes[0].manual = { A: 9, B: 0, C: 0 }; st.votes[0].closesDay = st.day + 1;
+  fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(st));
+  c.buildVote.off = true; fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(c));
+  node('tools/sim.js', '--inbox', inbox, '--days', '3');
+  st = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
+  assert.strictEqual(st.votes.length, 0, '残っていた投票は消える・新しい投票も開かない');
+  assert.strictEqual(st.decisions.length, 0, '決めない');
+  assert.strictEqual(st.plan, null, '投票で建てる物は決まらない');
+  const h = JSON.parse(fs.readFileSync(path.join(dir, 'history.json'), 'utf8'));
+  assert.ok(!h.some((x) => x.type === 'vote_result'), '投票の結果を年表に書かない');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -5406,13 +5434,25 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   assert.strictEqual((tj.match(/world\.chest && world\.chest\.day\)? \{/g) || []).length, 0, 'チェストの模型をほかの条件で置かない');
   assert.ok(/async function openChestPop\(\) \{\s*if \(!chestObj\) return;/.test(tj) && /if \(!chestHit\) return false;/.test(tj), '置いていない時は押しても開かない（名札が重なっても）');
   assert.ok(/const drop = CHEST_ON \?/.test(tj) && /if \(CHEST_ON\) solids\.push/.test(tj), '村人はない所へ物を置きに行かない・見えない壁を作らない');
-  assert.ok(/chOn \? chestHtml\(/.test(tj) && /chOn \? '町のチェスト' : 'あつまり具合'/.test(tj), '島のいま：チェストの中身と見出しを出さない');
   assert.strictEqual(CS.chestText('拠点は「南の野原」。ここにチェストとたき火を置き、まわりに家や建物を建てていく。', false), '拠点は「南の野原」。ここにたき火を置き、まわりに家や建物を建てていく。', '年表の文からチェストを外す');
   assert.ok(CS.chestText('チェストとたき火', true).includes('チェスト'), '出す時は文もそのまま');
   const IP = require('../js/islandpanel.js');
   const vhist = IP.visibleHistory([{ day: 0, text: 'ここにチェストとたき火を置き' }], cfg);
   assert.ok(!/チェスト/.test(vhist[0].text), '年表の行にチェストが出ない');
-  assert.ok(!/チェスト/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/<h2 id="chestcard">[^<]*<\/h2>/)[0]), '島のいまの見出しにチェストを書かない');
+  { // 島のいま：「次に建つもの」（投票）と「あつまり具合」（島ぜんぶの材料）の欄は 12/12 に外した
+    const ih = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert.ok(!['id="next"', 'id="votebox"', 'id="votehead"', 'id="chestcard"', 'id="chest"', 'id="nexttool"', '次に建つもの</h2>', 'あつまり具合</h2>'].some((w) => ih.includes(w)), '島のいまに投票・あつまり具合の欄が無い');
+    assert.ok(!/getElementById\('(votebox|chest|nexttool)'\)/.test(tj), 'town.js が外した欄を書かない');
+    const PP = require('../tools/people.js');
+    assert.ok(PP.votesOff({ buildVote: { off: true } }) && !PP.votesOff({ buildVote: {} }) && !PP.votesOff(null), '投票をやめたか（config.buildVote.off）');
+    { // マンションの部屋を決めた人（config.village.aptRooms）：いる村人・ある部屋・同じ部屋は 1 人だけ
+      const realCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), vs = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'villagers.json'), 'utf8'));
+      const ar = (realCfg.village || {}).aptRooms || {}, rooms = Object.values(ar);
+      assert.strictEqual(new Set(rooms).size, rooms.length, '同じ部屋に 2 人入れない');
+      for (const [k, r] of Object.entries(ar)) { assert.ok(/^(A[12]-[1-3]0[1-4]|C\d+-[2-7]0[1-4])$/.test(r), '部屋の書き方 ' + r); assert.ok(vs.some((v) => v.key === k), '部屋を決めた村人がいる ' + k); }
+    }
+    assert.ok(!IP.howCommentHtml({ ...cfg, buildVote: { ...(cfg.buildVote || {}), off: true } }).includes('投票') && IP.howCommentHtml({ ...cfg, buildVote: { off: false } }).includes('投票'), '投票をやめた後はコメントの書き方に投票を出さない');
+  }
   // ログインの呼びかけ：ID でログイン（login.html）と、DM の案内（インスタが開く）。かたまりごとに折り返さない
   const lp = P.loginPromptHtml(cfg);
   assert.ok(lp.includes('href="login.html"') && lp.includes('ID でログイン') && lp.includes('持ち物を見られます'), 'ログインへの呼びかけ');
