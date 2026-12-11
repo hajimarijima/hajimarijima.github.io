@@ -270,19 +270,21 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 .dg-wrap .dg-lic, .dg-sheet .dg-lic, .dg-skpop .dg-lic, .dg-pickbar .dg-lic { color: color-mix(in srgb, var(--c) 72%, #2b2620); }
 
 /* 手動：自分の番の技をえらぶ列（舞台の下） */
-.dg-pickbar { padding: 8px 8px 8px; background: var(--card); border-top: 1px solid var(--line); }
+.dg-pickbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; padding: 8px 8px 10px; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgba(43, 38, 32, .18); } /* 下の一覧の上にかぶせる（舞台の高さは変えない）。bottom は下のボタンの高さ（JS） */
 .dg-pickbar[hidden] { display: none; }
 .dg-pickq { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 0 6px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .dg-pickq b { color: var(--ink); }
-.dg-pickrow { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } /* 技の名前は切らない：入らない時はボタンごと次の行へ */
+.dg-pickrow { display: flex; flex-wrap: nowrap; justify-content: center; gap: 6px; padding-top: 6px; } /* 技は横 1 列 */
 .dg-pickrow.one .dg-pkw { flex: 0 1 220px; }
-.dg-pkw { position: relative; flex: 1 1 auto; }
-.dg-pk { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 44px; padding: 0 34px 0 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow); }
+.dg-pkw { position: relative; flex: 1 1 0; min-width: 0; }
+.dg-pkw.off .dg-pk { filter: grayscale(1); opacity: .5; background: #ece8e0; } /* 使えない技は全体を灰色に */
+.dg-pkl { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); z-index: 1; padding: 0 7px; height: 17px; line-height: 17px; border-radius: 99px; background: #6a6458; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; white-space: nowrap; pointer-events: none; }
+.dg-pk { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; height: 46px; padding: 0 6px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow); }
 .dg-pickrow.one .dg-pk { padding: 0 10px; }
 .dg-pk:not(:disabled):active { background: var(--accent-soft); }
-.dg-pk:disabled { opacity: .45; cursor: default; }
-.dg-pk i { position: absolute; top: -6px; left: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: #8a7f6a; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }
-.dg-pkw > .dg-sinfo { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); }
+.dg-pk:disabled { cursor: default; }
+.dg-pk span { font-size: min(13px, 3.1vw); }
+.dg-pkw > .dg-sinfo { position: absolute; top: -8px; right: -4px; width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--card); }
 .dg-u.tgt .dg-ubar { animation: dg-tgt .8s ease-in-out infinite; }
 .dg-u.tgt .dg-hit { border: 2px dashed #ffd23b; border-radius: 10px; }
 @keyframes dg-tgt { 0%, 100% { filter: drop-shadow(0 0 0 #ffd23b); } 50% { filter: drop-shadow(0 0 6px #ffd23b); } }
@@ -362,3 +364,44 @@ body.dg-inbattle .dg-wrap { padding-bottom: 0; }
 .dg-r.act { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(240, 138, 36, .25); }
 .dg-r.down { opacity: .4; pointer-events: none; }
 .dg-r.tgt { border-color: #e8a010; background: #fff8dc; animation: dg-tgt .8s ease-in-out infinite; }
+
+/* 最初の役職をえらぶ画面：スマホの縦（390×844）でスクロールなしに収める（絵を少し横長に・技は名前の 1 行だけ。中身は i ボタン） */
+.dg-start { padding: 10px 12px 12px; }
+.dg-start .dg-title { font-size: 24px; margin: 0 0 2px; }
+.dg-start .dg-lead { font-size: 13.5px; margin: 0; }
+.dg-start .dg-best { margin: 0 0 4px; font-size: 12px; }
+.dg-start .dg-h { font-size: 17px; margin: 2px 0 6px; }
+.dg-start .dg-cards6 { gap: 6px; }
+.dg-start .dg-cards6 .dg-card { padding: 5px 4px 6px; gap: 2px; }
+.dg-start .dg-art { aspect-ratio: 16 / 10; }
+.dg-start .dg-info { margin-top: 8px; }
+.dg-start .dg-job { margin-bottom: 4px; }
+.dg-start .dg-stats { gap: 4px 8px; }
+.dg-start .dg-pas { margin-top: 6px; padding: 4px 10px; }
+.dg-start .dg-skills { gap: 5px; margin-top: 6px; }
+.dg-start .dg-skills li { align-items: center; padding: 4px 10px; }
+.dg-start .dg-skills small { display: none; }
+.dg-start .dg-btn { margin-top: 10px; }
+body:has(.dg-start) .dg-wrap { padding-bottom: 12px; }
+
+/* 広い画面の手動：技の列は下のボタンの行の左（ボタンは右へ寄せる）。問いの 1 行は出さない（技の上の名前の札で分かる） */
+.dg-battle.picking-wide .dg-bbar { justify-content: flex-end; padding-right: 10px; }
+.dg-battle.picking-wide .dg-pickbar { display: flex; align-items: center; padding: 0 0 0 10px; background: none; border: 0; box-shadow: none; z-index: 3; }
+.dg-battle.picking-wide .dg-pickbar[hidden] { display: none; }
+.dg-battle.picking-wide .dg-pickq { display: none; }
+.dg-battle.picking-wide .dg-pickrow { flex: 1; padding-top: 0; justify-content: flex-start; }
+.dg-battle.picking-wide .dg-pkw { flex: 0 1 150px; }
+.dg-battle.picking-wide .dg-pickrow.one .dg-pkw { flex: 0 1 220px; }
+.dg-battle.picking-wide .dg-pickbar:has(.dg-pickrow.one) .dg-pickq { display: flex; margin: 0 10px 0 0; } /* 相手をえらぶ時は「〇〇：狙う敵をタッチ」を左に 1 行で */
+.dg-battle.picking-wide .dg-pickbar:has(.dg-pickrow.one) .dg-pickrow { flex: 0 1 auto; }
+
+/* まだ呼ばれていない手下（ボス戦）：札も一覧も出さない */
+.dg-u.off, .dg-r.off { display: none; }
+
+.dg-pasl { font-style: normal; }
+@media (max-width: 380px) { .dg-pasl { display: none; } .dg-pas { font-size: 12.5px; } } /* 狭いスマホは「特性」の字を省いて 1 行に収める */
+@media (max-height: 800px) {
+  .dg-start .dg-art { aspect-ratio: 16 / 9; }
+  .dg-start .dg-skills li { padding: 3px 10px; }
+  .dg-start .dg-title { font-size: 22px; }
+}

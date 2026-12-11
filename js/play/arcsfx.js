@@ -29,3 +29,10 @@ export function sfx(name, o = {}) {
   const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(master); s.start();
 }
 if (typeof window !== 'undefined') window.ARCSFX_LOG = sfxLog;
+
+// 画面が裏に回る・ページを抜ける時は音をすぐ止める（もどったら続き）。遊ぶ画面のどの遊びでも、抜けた後に音が残らないように
+if (typeof document !== 'undefined') {
+  const pause = () => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); });
+  addEventListener('pagehide', pause);
+}

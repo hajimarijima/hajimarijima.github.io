@@ -55,3 +55,10 @@ export function clap(k = 0.5) {
   s.buffer = clapBuf; bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.7; g.gain.value = 0.32 * k;
   s.connect(bp).connect(g).connect(master); s.start();
 }
+
+// 画面が裏に回る・ページを抜ける時は音をすぐ止める（もどったら続き）。遊ぶ画面のどの遊びでも、抜けた後に音が残らないように
+if (typeof document !== 'undefined') {
+  const pause = () => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); });
+  addEventListener('pagehide', pause);
+}

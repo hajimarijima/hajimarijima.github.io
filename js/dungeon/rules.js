@@ -102,6 +102,7 @@ export const SKILLS = {
   hikkaki: { name: 'ひっかき', icon: 'lc:claw#d4d8e4', d: '敵 1 体をひっかく', target: 'one', pow: 1.0, cd: 0 },
   tooboe: { name: '遠ぼえ', icon: 'lc:moon#c8b0ff', d: '力と速さが上がる', target: 'self', cd: 3, st: [['power', 2], ['haste', 2]] },
   hoshi: { name: 'ほうし', icon: 'lc:sparkles#c08aff', d: '敵ぜんぶを毒にする', target: 'all', pow: 0.35, cd: 2, st: [['poison', 2]] },
+  summon: { name: '手下よび', icon: 'lc:skull#c8b0ff', d: '魔法陣から手下を呼ぶ（同時に 2 体まで）', target: 'self', cd: 0 },
   donguri: { name: 'ずつき', icon: 'lc:chevrons-right#d4d8e4', d: '頭からぶつかる', target: 'one', pow: 0.9, cd: 0 },
 };
 
@@ -175,7 +176,7 @@ export function encounter(row, type, seed) {
   const R = makeRng('enc:' + seed + ':' + row);
   const lv = 1 + row;
   const weak = row < 3 ? ['zombie', 'skeleton', 'spider'] : ['zombie', 'skeleton', 'spider', 'shroom'];
-  if (type === 'boss') return [{ key: 'boss', lv }, { key: R.pick(weak), lv: lv - 3 }, { key: R.pick(weak), lv: lv - 3 }]; // ぬし＋取り巻き 2 体（取り巻きは少し弱い）
+  if (type === 'boss') return [{ key: 'boss', lv }, { key: R.pick(weak), lv: lv - 3, reserve: true }, { key: R.pick(weak), lv: lv - 3, reserve: true }]; // ボス戦はぬし 1 体から。手下 2 体は控え（ぬしが呼ぶと出てくる。同時に 2 体まで。少し弱い）
   if (type === 'elite') return [{ key: R.pick(weak), lv }, { key: R.pick(['wolf', 'mud']), lv }, { key: R.pick(weak), lv }, { key: R.pick(weak), lv }];
   const n = row < 2 ? 1 : row < 3 ? 2 : row < 4 ? 3 : 4; // 最初は 1 体（仲間も 1 体から）。5 マス目から 4 体（4 対 4）
   return Array.from({ length: n }, () => ({ key: R.pick(weak), lv }));
@@ -196,7 +197,7 @@ export function makeFighter(src, side, i) {
   }
   const D = ENEMIES[src.key], mul = 1 + 0.08 * (src.lv - 1), atk = D.atk * mul;
   return {
-    id: side + i, side, key: src.key, uid: null, name: D.name, lv: src.lv,
+    id: side + i, side, key: src.key, uid: null, name: D.name, lv: src.lv, reserve: !!src.reserve, off: !!src.reserve, // off：まだ呼ばれていない控え（いない人と同じ）
     maxHp: Math.round(D.hp * mul), hp: Math.round(D.hp * mul), patk: atk, matk: atk, atk, pdef: 0, mdef: 0, spd: D.spd,
     skills: D.skills.map((k) => ({ k, lv: 1, cd: SKILLS[k].cd, left: Math.ceil(SKILLS[k].cd / 2) })),
     st: {}, mana: 0, stats: { dealt: 0, blocked: 0, healed: 0 },
@@ -220,7 +221,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const R = makeRng('battle:' + seed);
   const F = [...allies, ...enemies];
   const ev = [];
-  const alive = (side) => F.filter((f) => f.side === side && f.hp > 0);
+  const alive = (side) => F.filter((f) => f.side === side && f.hp > 0 && !f.off);
   const foes = (f) => alive(f.side === 'a' ? 'e' : 'a');
   const effSpd = (f) => f.spd * (f.st.haste ? 1.4 : 1) * (f.st.slow ? 0.6 : 1);
   // 攻撃の強さ：物攻か魔攻・攻撃アップ・攻撃ダウン・特性（剣士の不屈・魔法使いの魔力の泉）
@@ -251,7 +252,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   let acts = 0;
   const ACT_MAX = MAX_ROUNDS * F.length;
   while (alive('a').length && alive('e').length && acts < ACT_MAX) {
-    const live = F.filter((x) => x.hp > 0);
+    const live = F.filter((x) => x.hp > 0 && !x.off);
     const dt = Math.min(...live.map((x) => (GAUGE - x.gauge) / effSpd(x)));
     for (const x of live) x.gauge = Math.min(GAUGE, x.gauge + effSpd(x) * dt);
     const f = live.filter((x) => x.gauge >= GAUGE - 1e-6).sort((x, y) => effSpd(y) - effSpd(x) || (x.side === y.side ? 0 : x.side === 'a' ? -1 : 1) || x.id.localeCompare(y.id))[0];
@@ -266,6 +267,20 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       if (f.hp <= 0) continue;
       for (const s of f.skills) if (s.left > 0) s.left--;
       if (f.st.stun) { delete f.st.stun; ev.push({ t: 'stunned', u: f.id }); tickSt(f); continue; }
+      // ぬしの手下よび：最初の番に 1 体、HP が 70%・40% を切った時に 1 体ずつ（あいている所に）。同時に 2 体まで（倒された所にまた呼ぶ）
+      //   前の「最初から手下 2 体」と同じくらいの手ごたえ（同じ仲間で勝つ割合をくらべて決めた）
+      if (f.side === 'e' && ENEMIES[f.key] && ENEMIES[f.key].boss) {
+        f.bossTurns = (f.bossTurns || 0) + 1;
+        const slots = F.filter((x) => x.side === 'e' && x.reserve && (x.off || x.hp <= 0)), p = f.hp / f.maxHp;
+        let n = 0;
+        if (f.bossTurns === 1) n = 1; else if (!f.sum70 && p < 0.7) { f.sum70 = true; n = 1; } else if (!f.sum40 && p < 0.4) { f.sum40 = true; n = 1; }
+        n = Math.min(n, slots.length);
+        if (n > 0) {
+          ev.push({ t: 'skill', u: f.id, k: 'summon' });
+          for (const s of slots.slice(0, n)) { s.off = false; s.hp = s.maxHp; s.st = {}; s.gauge = 0; for (const sk of s.skills) sk.left = Math.ceil(sk.cd / 2); ev.push({ t: 'summon', u: f.id, v: s.id, hp: s.hp }); }
+          tickSt(f); continue;
+        }
+      }
       // 技を選ぶ：待ち時間が終わった枠の技（回復は弱った仲間がいる時だけ・かばうは仲間がいる時だけ）→ なければ通常攻撃
       const mates = alive(f.side), others = mates.filter((m) => m !== f);
       const hurtMate = mates.some((m) => m.hp < m.maxHp * 0.7);

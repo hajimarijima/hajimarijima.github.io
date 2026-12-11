@@ -44,7 +44,7 @@ const ANIM = {
   atk_cleric: 'holyball', heal: 'heal', bless: 'bless', allheal: 'heal', holy: 'holycross',
   atk_hex: 'curseball', cslow: 'hex', cweak: 'hex', cbreak: 'hex', bind: 'hex',
   kamitsuki: 'melee', tsukami: 'melee', dokuga: 'melee', hikkaki: 'melee', donguri: 'melee',
-  hone: 'shoot', nerai: 'shoot', ito: 'web', doro: 'throw', jinari: 'slam', taiho: 'charge', tooboe: 'howl', hoshi: 'spores',
+  hone: 'shoot', nerai: 'shoot', ito: 'web', doro: 'throw', jinari: 'slam', taiho: 'charge', tooboe: 'howl', hoshi: 'spores', summon: 'summon',
 };
 // 振り方：strike（片手で振り下ろす）・chop（おのの大振り）・dig（つるはし・くわを地面へ）。H＝当たる所（0..1）
 // 立った時の背の高さ（村人は 2）。島の模型は敵が大きめなので、ここで村人と並ぶ大きさにそろえる
@@ -114,6 +114,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       u.home = new V3(side === 'a' ? -x : x, 0, z); u.pos = u.home.clone();
       u.baseYaw = side === 'a' ? Math.PI / 2 - 0.5 : -Math.PI / 2 + 0.5; u.yaw = u.yawTo = u.baseYaw; // 真横より 30 度ほど手前（カメラ）へ向けて、顔と体の前を見せる
       if (f.look.big) u.hopY = 16; // ボスは入場（intro）で天井から落ちてくる
+      if (f.off) { u.die = { k: 1 }; u.fade = 0; u.root.visible = false; u.shadow.visible = false; u.off = true; } // まだ呼ばれていない手下（ボスが呼ぶと魔法陣から出る）
       S.units[f.id] = u;
     });
   }
@@ -335,8 +336,10 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     await tween(0.42, (k) => { u.hopY = Math.sin(k * Math.PI * 0.5) * 2.4; u.leanX = 0.25 - 0.55 * k; });
     await tween(0.16, (k) => { u.hopY = 2.4 * (1 - k * k); });
     u.hopY = 0; u.leanX = 0.15;
-    S.shake = Math.max(S.shake, 0.75); S.freeze = Math.max(S.freeze, 0.08);
+    S.shake = Math.max(S.shake, 0.75); S.freeze = Math.max(S.freeze, 0.08); sfx('rumble'); sfx('boom', 0.7);
     const at = new V3(u.pos.x, 0, u.pos.z);
+    magicCircle(at, 2.4, 0xd0a070, 1.0);
+    for (const t of ts) fissure(at, new V3(t.pos.x, 0, t.pos.z));
     shock(at, 11, 0xd8b88a, 0.7); wait(0.12).then(() => shock(at, 9, 0x9a7a5a, 0.6));
     burst(new V3(at.x, 0.1, at.z), [0x6b4a2a, 0x9a7a5a, 0xc8a878], 22, 2.2, 0.6, 1.6);
     await wait(0.22);
@@ -543,6 +546,86 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   }
   async function lowerCast(u) { await tween(0.22, (k) => { u.aim = 1 - ease(k); }); u.aim = 0; u.mode = 'idle'; }
 
+  // ---------- 技の飾り（剣・盾・弓・回復・呪い・強化・敵の技）。どれも魔法陣と、立体の光の粒・箱で作る ----------
+  // 立てた魔法陣：yaw の向きに面を向けて開き、回って消える（弓の前・大砲の前）
+  function vCircle(at, yaw, r, color, dur = 0.8) {
+    return fx(dur, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.copy(at); m.rotation.set(0, yaw, 0); return m; },
+      (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.7 ? (1 - k) / 0.3 : 1; m.scale.setScalar(r * (0.3 + 0.7 * ease(a))); m.rotation.z = k * 3; m.material.opacity = a * b; });
+  }
+  // 空の魔法陣：敵（仲間）の上に下向きで開く（矢の雨・癒しの雨）
+  function skyCircle(c, r, color, y = 6.5, dur = 1.2) {
+    return fx(dur, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; m.position.set(c.x, y, c.z); return m; },
+      (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.setScalar(r * (0.4 + 0.6 * ease(a))); m.rotation.z = -k * 2; m.material.opacity = a * b; });
+  }
+  const center = (list) => list.reduce((a, t) => a.add(t.pos), new V3()).divideScalar(Math.max(1, list.length));
+  // 走った後に残る光の筋（突進斬り）：体の横に縦の光の棒を 3 本、後ろへ残して消す
+  function trail(u, color, dur) {
+    let last = -1;
+    return tween(dur, (k) => {
+      const t = k * dur; if (t - last < 0.035) return; last = t;
+      const h = (u.bodyH || u.h) * u.sc, yaw = u.yaw, x = u.pos.x, z = u.pos.z;
+      fx(0.32, () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, h * (0.8 - Math.abs(i - 1) * 0.25), 0.07), glow(color, 0.7)); m.position.set((i - 1) * 0.22, h * 0.48, 0); g.add(m); } g.position.set(x, 0, z); g.rotation.y = yaw; return g; },
+        (g, q) => g.children.forEach((m) => { m.material.opacity = 0.7 * (1 - q); m.scale.y = 1 - q * 0.5; }));
+    });
+  }
+  // 天から降りる光の柱（聖剣）：足元の金の魔法陣の上に、光の柱が上から伸びて消える。芯は白、外はうすい金
+  function lightPillar(t, color = 0xffe8a0, dur = 0.75) {
+    const at = t.pos.clone(), w = Math.max(0.6, Math.max(t.half, t.front) * t.sc * 1.2), H = 9;
+    magicCircle(at, w * 1.3, color, dur + 0.4);
+    return fx(dur, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(w * 0.35, H, w * 0.35), glow(0xffffff, 0.9))); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, H, w), glow(color, 0.35))); g.position.set(at.x, H / 2, at.z); return g; },
+      (g, k) => { const grow = ease(Math.min(1, k * 3)); g.scale.set(1 - k * 0.5, grow, 1 - k * 0.5); g.position.y = H - grow * H / 2; const f = k < 0.6 ? 1 : (1 - k) / 0.4; g.children[0].material.opacity = 0.9 * f; g.children[1].material.opacity = 0.35 * f; })
+      .then(() => burst(chest(t), [0xffffff, 0xfff0a0, color], 12, 0.8, 0.45, 1));
+  }
+  // 地割れ：from から to へ、地面から岩がつぎつぎ突き出て、引っこむ（大地割り・地ならし）
+  function fissure(from, to, cols = [0x7a6a5a, 0x9a8a72, 0x5a4a3e]) {
+    const n = Math.max(4, Math.round(from.distanceTo(to) / 0.7));
+    // 人の体のある所には岩を出さない（めり込まない）。地割れの先は相手の足元の手前で止まる
+    const inBody = (p) => Object.values(S.units).some((w) => !(w.die && w.fade < 0.3) && Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < Math.max(w.half, w.front, w.back) * w.sc + 0.35);
+    return Promise.all(Array.from({ length: n }, (_, i) => wait(i * 0.03).then(() => {
+      const p = from.clone().lerp(to, (i + 1) / n);
+      if (inBody(p)) return null;
+      return fx(0.65, () => { const g = new THREE.Group(); for (let j = 0; j < 3; j++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.3 - j * 0.06, 0.55 + j * 0.15, 0.3 - j * 0.05), new THREE.MeshLambertMaterial({ color: cols[j % 3], transparent: true })); m.position.set((j - 1) * 0.22, 0, j % 2 ? 0.16 : -0.12); m.rotation.set(0.3 * (j - 1), j, 0.25); g.add(m); } g.position.set(p.x, 0, p.z); return g; },
+        (g, k) => { const up = k < 0.25 ? ease(k / 0.25) : k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; g.children.forEach((m, j) => { m.position.y = -0.45 + up * (0.45 + j * 0.08); m.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; }); });
+    })));
+  }
+  // くさり（金縛り）：輪をつないだくさりが 2 段、体のまわりを回りながら締まる
+  function chains(t, color = 0xe0d4ff) {
+    const h = (t.bodyH || t.h) * t.sc, R = Math.max(t.half, t.front) * t.sc + 0.25;
+    const ls = Math.max(1, t.sc * 0.8), nL = Math.max(12, Math.round(R * 2 * Math.PI / (0.2 * ls))); // 輪の大きさは体に合わせる（ボスは大きな輪を多く）
+    return fx(1.0, () => { const g = new THREE.Group(); for (let r = 0; r < 2; r++) for (let i = 0; i < nL; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.12 * ls, 0.045 * ls, 6, 12), new THREE.MeshLambertMaterial({ color, emissive: 0x6a3aa8, transparent: true })); m.userData = { a: (i / nL) * Math.PI * 2, r, i }; g.add(m); } g.position.set(t.pos.x, 0, t.pos.z); return g; },
+      (g, k) => g.children.forEach((m) => { const { a, r, i } = m.userData, q = ease(Math.min(1, k * 2)), rr = R * (1.8 - 0.8 * q), aa = a + (r ? -1 : 1) * k * 2; m.position.set(Math.cos(aa) * rr, h * (0.3 + r * 0.32), Math.sin(aa) * rr); m.rotation.set(i % 2 ? Math.PI / 2 : 0, -aa, 0); m.material.opacity = k > 0.8 ? (1 - k) / 0.2 : 1; }));
+  }
+  // よろいのかけら（鎧くだき）：胸から金属の板がはじけ飛ぶ
+  function shards(t) {
+    const c = chest(t);
+    burst(c, [0xffffff, 0xd8c8ff, 0xb070ff], 12, 0.8, 0.35, 0.6); // ひびの光
+    return fx(0.7, () => { const g = new THREE.Group(); for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.34 * t.sc, 0.24 * t.sc, 0.07), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xc8d0e0 : 0x8a94a8, emissive: 0x3a4258, transparent: true })); m.userData.d = new V3(Math.cos(i * 2.4) * 1.3, 0.6 + (i % 3) * 0.35, Math.sin(i * 2.4) * 0.9); g.add(m); } g.position.copy(c); return g; },
+      (g, k) => g.children.forEach((m) => { const d = m.userData.d; m.position.set(d.x * k, d.y * k - 2.2 * k * k, d.z * k); m.rotation.set(k * 8, k * 5, k * 3); m.material.opacity = 1 - k * k; }));
+  }
+  // 力を吸う（弱化の呪い）：相手の胸から、赤と紫の光の粒が自分の杖へ流れる
+  function drain(t, u, cols) {
+    const a = chest(t), b = tipPos(u);
+    return Promise.all(Array.from({ length: 9 }, (_, i) => wait(i * 0.05).then(() => fx(0.5, () => cube(0.13, glow(cols[i % cols.length])), (m, k) => { m.position.lerpVectors(a, b, ease(k)); m.position.y += Math.sin(k * Math.PI) * (0.6 + (i % 3) * 0.2); m.position.z += Math.sin(k * Math.PI) * ((i % 2) - 0.5) * 0.8; m.material.opacity = 1 - k * 0.6; m.rotation.set(k * 6, k * 4, 0); }))));
+  }
+  // うず（鈍足の呪いは下へ沈む・祝福は上へ上がる）：体のまわりを粒がらせんに回る
+  function swirl(t, cols, down = true, dur = 0.9) {
+    const h = (t.bodyH || t.h) * t.sc, R = Math.max(t.half, t.front) * t.sc + 0.2;
+    return fx(dur, () => { const g = new THREE.Group(); for (let i = 0; i < 18; i++) { const m = cube(0.12, glow(cols[i % cols.length], 0.9)); m.userData.o = i / 18; g.add(m); } g.position.set(t.pos.x, 0, t.pos.z); return g; },
+      (g, k) => g.children.forEach((m) => { const o = m.userData.o, q = (o + k) % 1, a = o * Math.PI * 4 + k * 8, y = down ? h * (1 - q) : h * q; m.position.set(Math.cos(a) * R, y, Math.sin(a) * R * 0.8); m.material.opacity = 0.9 * (1 - Math.abs(q - 0.5) * 2) * (k > 0.8 ? (1 - k) / 0.2 : 1); }));
+  }
+  // 頭のまわりを回る星（気絶）
+  function stars(t, dur = 1.0) {
+    const h = t.h * t.sc + 0.15, R = Math.max(0.35, t.half * t.sc);
+    return fx(dur, () => { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const m = cube(0.13, glow(i % 2 ? 0xffe27a : 0xffffff)); m.userData.a = (i / 5) * Math.PI * 2; g.add(m); } g.position.set(t.pos.x, h, t.pos.z); return g; },
+      (g, k) => g.children.forEach((m) => { const a = m.userData.a + k * 9; m.position.set(Math.cos(a) * R, Math.sin(a * 2) * 0.06, Math.sin(a) * R * 0.7); m.rotation.set(k * 6, k * 6, 0); m.material.opacity = k > 0.8 ? (1 - k) / 0.2 : 1; }));
+  }
+  // 上からふる光のしずく（癒しの雨・毒のしずく）
+  function drops(t, color, n = 10) {
+    const h = (t.bodyH || t.h) * t.sc;
+    return Promise.all(Array.from({ length: n }, (_, i) => wait(i * 0.05).then(() => fx(0.4, () => new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.06), glow(color, 0.9)),
+      (m, k) => { m.position.set(t.pos.x + Math.cos(i * 2.4) * 0.5 * t.sc, h + 2.2 - k * (h + 2.1), t.pos.z + Math.sin(i * 2.4) * 0.35); m.material.opacity = 0.9 * (1 - k * 0.5); }))));
+  }
+
   // ---------- 技の動き ----------
   // impact(i)：i 回目の当たりの時に呼ぶ（i なしは残りぜんぶ）。HP を減らす・数字を出すのは app.js。hits：何回当てるか
   async function perform(id, skill, targetIds, impact, hits = 1) {
@@ -575,8 +658,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       fire();
       await goHome(u);
     } else if (kind === 'bash' && v && v !== u) {
-      // 騎士の盾うち：盾を前に構えて体ごとぶつかる
-      const L = laneStop(u, v, 0.7);
+      // 騎士の盾うち：盾を前に構えて体ごとぶつかる（かーんと鳴って、相手の足元に青い魔法陣）
+      const L = laneStop(u, v, 0.7); sfx('swish', 0.6);
       await walkTo(u, L.to, 7);
       faceTo(u, v); await wait(0.06); mark('approach');
       u.mode = 'guard';
@@ -584,14 +667,16 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       mark('swing');
       await tween(0.12, (k) => { u.push = -0.25 + 0.85 * k; u.leanX = -0.1 + 0.3 * k; });
       if (!L.same) await slashTo(u, v, 0x8fd0ff);
-      fire(); burst(handPos(u), [0x8fd0ff, 0xffffff], 8, 0.5, 0.35);
-      S.shake = Math.max(S.shake, 0.15);
+      fire(); burst(handPos(u), [0x8fd0ff, 0xffffff], 8, 0.5, 0.35); sfx('clang');
+      magicCircle(v.pos.clone(), 0.95 * v.sc, 0x8fd0ff, 0.8); shock(new V3(v.pos.x, 0, v.pos.z), 1.8, 0x8fd0ff, 0.35); // 盾の青い魔法陣と輪
+      S.shake = Math.max(S.shake, 0.2);
       await tween(0.25, (k) => { u.push = 0.6 * (1 - ease(k)); u.leanX = 0.2 * (1 - k); });
       u.push = 0; u.leanX = 0; u.mode = 'idle';
       await goHome(u);
     } else if (kind === 'taunt') {
       // 挑発：盾を構えて、赤い輪が広がる（敵を引きつける）
-      u.mode = 'guard';
+      u.mode = 'guard'; sfx('shout');
+      magicCircle(u.pos.clone(), 1.4, 0xff5a4a, 1.1);
       shock(new V3(u.pos.x, 0, u.pos.z), 3.2, 0xff5a4a, 0.6);
       wait(0.18).then(() => shock(new V3(u.pos.x, 0, u.pos.z), 2.2, 0xffd27a, 0.5));
       burst(chest(u), [0xff5a4a, 0xffffff], 8, 0.5, 0.4, 0.8);
@@ -602,6 +687,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       // かばう：盾を構えて、守る仲間へ青い光の線をつなぎ、その仲間を青い半球で包む
       u.mode = 'guard';
       const t = mates.find((x) => x !== u) || v;
+      sfx('chime', 0.7); magicCircle(u.pos.clone(), 1.0, 0x8fd0ff, 1.0);
       if (t) { beam(() => chest(u), () => chest(t), 0x8fd0ff, 0.8); dome(t, 0x8fd0ff); }
       burst(chest(u), [0x8fd0ff, 0xffffff], 8, 0.5, 0.4, 0.8);
       mark('swing'); await wait(0.3); fire(); await wait(0.5);
@@ -641,19 +727,20 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       // 聖なる十字：杖をかざすと、相手の足元に金の魔法陣、上から光の十字が降りて光る
       faceTo(u, v); await wait(0.06);
       await raiseCast(u, 0xffe8a0, 0.45);
-      mark('swing');
+      mark('swing'); sfx('chime');
       await holyCross(v);
       fire();
       await lowerCast(u); u.yawTo = u.baseYaw; await wait(0.08);
     } else if (kind === 'bless') {
       // 祝福：杖をかざして、仲間の足元に金の魔法陣と金の粒が上がる
       await raiseCast(u, 0xffd27a, 0.4);
-      mark('swing');
-      await Promise.all(mates.map((t) => { magicCircle(t.pos.clone(), 0.9 * t.sc, 0xffd27a, 1.0); return rise(t.pos.clone(), [0xffd27a, 0xfff3a0, 0xff9a3a], 14, 0.8); }).concat(wait(0.3).then(fire)));
+      mark('swing'); sfx('chime');
+      await Promise.all(mates.map((t) => { magicCircle(t.pos.clone(), 0.9 * t.sc, 0xffd27a, 1.0); swirl(t, [0xffd27a, 0xfff3a0, 0xffffff], false, 0.9); return rise(t.pos.clone(), [0xffd27a, 0xfff3a0, 0xff9a3a], 14, 0.8); }).concat(wait(0.3).then(fire)));
       await lowerCast(u);
     } else if (kind === 'wall') {
       // 鉄壁のかまえ：盾を構えると、仲間ぜんぶが青い光の半球に包まれる
-      u.mode = 'guard';
+      u.mode = 'guard'; sfx('clang');
+      magicCircle(u.pos.clone(), 1.3, 0x8fd0ff, 1.1);
       burst(chest(u), [0x8fd0ff, 0xffffff], 8, 0.5, 0.4, 0.8);
       mark('swing');
       await Promise.all(mates.map((t) => dome(t, 0x8fd0ff)).concat(wait(0.35).then(fire)));
@@ -666,6 +753,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       await tween(0.16, (k) => { u.phase = 0.3 * k; });
       mark('swing');
       const y0 = u.yaw;
+      magicCircle(u.pos.clone(), 1.3, 0xffe08a, 1.0); sfx('swish'); wait(0.18).then(() => sfx('swish', 0.8));
       await tween(0.36, (k) => { u.yaw = u.yawTo = y0 + ease(k) * Math.PI * 2; u.phase = 0.3 + 0.45 * k; });
       u.yaw = u.yawTo = u.baseYaw;
       shock(new V3(u.pos.x, 0, u.pos.z), 3.2, 0xffe08a, 0.45);
@@ -680,11 +768,13 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       u.mode = 'aim';
       await tween(0.35, (k) => { u.aim = ease(Math.min(1, k * 1.3)); });
       mark('swing');
-      const up = handPos(u), ar = makeArrow(); sfx('bow');
+      const up = handPos(u), ar = makeArrow(); sfx('bow'); sfx('wind', 0.7);
       fx(0.25, () => ar, (m, k) => arrowAt(m, up, up.clone().add(new V3(0.6, 6, 0)), k, 0));
+      const skyY = Math.max(6.5, ...foesT.map((t) => t.h * t.sc + 1.5)); // いちばん背の高い敵の頭より上
+      if (foesT.length) skyCircle(center(foesT), 3.0, 0x9fe8a0, skyY, 1.1); // 敵の上に緑の魔法陣が開き、そこから矢がふる
       await tween(0.2, (k) => { u.aim = 1 - ease(k); }); u.aim = 0; u.mode = 'idle';
       await Promise.all(foesT.map((t) => Promise.all([0, 1, 2, 3].map((j) => wait(j * 0.07 + Math.random() * 0.03).then(() => {
-        const to = new V3(t.pos.x + (j - 1.5) * 0.35, 0.05 + (j % 2) * 0.8 * t.sc, t.pos.z + ((j * 3) % 4 - 1.5) * 0.2), from = to.clone().add(new V3(-1.2, 7, 0.4)), a = makeArrow();
+        const to = new V3(t.pos.x + (j - 1.5) * 0.35, 0.05 + (j % 2) * 0.8 * t.sc, t.pos.z + ((j * 3) % 4 - 1.5) * 0.2), from = new V3(to.x - 0.4, skyY - 0.2, to.z + 0.2), a = makeArrow();
         return fx(0.28, () => a, arrowFly(from, to));
       })))));
       fire();
@@ -695,7 +785,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       faceTo(u, v); await wait(0.06);
       u.mode = 'aim';
       await tween(0.16, (k) => { u.hopY = -0.12 * k; u.aim = 0.4 * k; });
-      mark('swing');
+      mark('swing'); sfx('wind'); magicCircle(u.pos.clone(), 0.9, 0x9fe8a0, 0.9); // 足元の緑の魔法陣から跳ぶ
       let shotP = null;
       await tween(0.6, (k) => {
         u.hopY = Math.sin(k * Math.PI) * 1.4; u.leanX = -0.45 * bell(k); u.aim = 0.4 + 0.6 * Math.min(1, k * 2);
@@ -713,13 +803,25 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       const go = foesT.length ? foesT : v ? [v] : [];
       if (kind === 'pillar') { await Promise.all(go.map((t, i) => wait(i * 0.1).then(() => firePillar(t)))).then(() => {}); }
       else if (kind === 'thunder') { S.shake = Math.max(S.shake, 0.25); await Promise.all(go.map((t, i) => wait(i * 0.12).then(() => { sfx('thunder', 0.8); return bolt(t); }))); }
-      else await Promise.all(go.map((t) => hexOn(t)));
+      else {
+        // 呪い 4 つ：鈍足＝足元へ沈むうず、弱化＝力の粒を吸いとる、鎧くだき＝よろいのかけらが飛ぶ、金縛り＝くさりが締まって星が回る
+        sfx(skill === 'bind' ? 'chain' : skill === 'cbreak' ? 'crack' : 'dark');
+        await Promise.all(go.map((t) => {
+          hexOn(t);
+          if (skill === 'cslow') return swirl(t, [0x6a5ad8, 0xb070ff, 0x9fb8ff], true, 1.0);
+          if (skill === 'cweak') return wait(0.2).then(() => drain(t, u, [0xff5a6a, 0xb070ff, 0xffb0c0]));
+          if (skill === 'cbreak') return wait(0.25).then(() => { S.shake = Math.max(S.shake, 0.2); return shards(t); });
+          if (skill === 'bind') return chains(t).then(() => stars(t, 0.7));
+          return wait(0.8);
+        }));
+      }
       fire();
       await lowerCast(u); u.yawTo = u.baseYaw; await wait(0.08);
     } else if (kind === 'heal' && u.look.gear) {
       // 僧侶のいやし：杖をかざして、仲間の足元に白と緑の魔法陣、光の粒が上がる
       await raiseCast(u, 0x8affa8, 0.4);
-      mark('swing');
+      mark('swing'); sfx('chime', 0.8);
+      if (skill === 'allheal' && mates.length) { skyCircle(center(mates), 3.2, 0x8affa8, 6, 1.1); mates.forEach((t) => drops(t, 0xbfffd0, 8)); await wait(0.25); } // 癒しの雨：仲間の上に緑の魔法陣、光のしずくがふる
       await Promise.all(mates.map((t) => { magicCircle(t.pos.clone(), 0.9 * t.sc, 0x8affa8, 1.0); return rise(t.pos.clone(), [0x8affa8, 0xfff3a0, 0xffffff], 14, 0.8); }).concat(wait(0.3).then(fire)));
       await lowerCast(u);
     } else if (kind === 'barrier') {
@@ -734,6 +836,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       const n = kind === 'arrow' ? Math.max(1, hits) : 1;
       await tween(kind === 'snipe' ? 0.7 : n > 1 ? 0.2 : 0.34, (k) => { u.aim = ease(Math.min(1, k * 1.3)); }); // 三連射は素早く引く
       if (kind === 'snipe') { burst(handPos(u), [0xffffff, 0xfff0a0], 8, 0.3, 0.3, 0.3); await wait(0.15); }
+      if (kind === 'snipe' || n > 1) { const hp = handPos(u), yw = v ? Math.atan2(v.pos.x - u.pos.x, v.pos.z - u.pos.z) : u.yaw; vCircle(hp.clone().add(new V3(Math.sin(yw) * 0.45, 0, Math.cos(yw) * 0.45)), yw, kind === 'snipe' ? 0.75 : 0.5, kind === 'snipe' ? 0xffe8a0 : 0x9fe8a0, kind === 'snipe' ? 0.7 : 0.75); if (n > 1) sfx('wind', 0.5); } // 弓の前に立った魔法陣（矢はそこを抜ける）
       mark('swing');
       // 矢はまっすぐ（放物線にしない）、先を相手へ向けて飛ぶ。三連射は 0.13 秒ごとに放って、前の矢が飛んでいる間に次を引く
       const flights = []; S.rapid = n > 1;
@@ -763,19 +866,25 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     } else if (kind === 'melee' && v && v !== u) {
       // 自分の行の上を進む。相手が同じ行なら相手の前で、ちがう行ならまん中のすき間の手前で止まり、そこから斬撃を飛ばして届かせる
       const L = laneStop(u, v, u.kind === 'villager' ? 0.75 : u.kind === 'mob' ? 0.9 : 0.7);
-      await walkTo(u, L.to, u.type === 'zombie' ? 5.5 : u.type === 'spider' ? 8 : skill === 'dash' ? 12 : 7.5);
+      const wsp = u.type === 'zombie' ? 5.5 : u.type === 'spider' ? 8 : skill === 'dash' ? 12 : 7.5;
+      if (skill === 'dash') { magicCircle(u.pos.clone(), 1.0, 0xff9a5a, 0.8); sfx('wind'); wait(0.1).then(() => trail(u, 0xffc08a, u.pos.distanceTo(L.to) / wsp)); } // 突進斬り：赤い魔法陣をけって、光の筋を残して走る
+      await walkTo(u, L.to, wsp);
       faceTo(u, v); await wait(L.same ? 0.06 : 0.12);
       mark('approach');
       u.swing = u.kind === 'mob' ? 'punch' : u.kind === 'foe' ? 'lunge' : skill === 'dash' || skill === 'holyblade' ? 'chop' : 'strike';
       const W = SWING[u.swing], big = skill === 'dash' || skill === 'holyblade' || skill === 'tsukami';
-      if (skill === 'holyblade') { magicCircle(u.pos.clone(), 1.0, 0xffe8a0, 1.3); burst(tipPos(u), [0xfff6c0, 0xffffff], 8, 0.3, 0.4, 0.6); } // 聖剣：剣が光る
+      if (skill === 'holyblade') { sfx('chime'); lightPillar(u, 0xffe8a0, 0.6); burst(tipPos(u), [0xfff6c0, 0xffffff], 8, 0.3, 0.4, 0.6); await wait(0.25); } // 聖剣：天から光の柱が降りて、剣が光る
+      if (skill === 'tsukami') sfx('dark', 0.7); // つかみかかり：うなって、大きくつかむ
       u.mode = u.kind === 'foe' ? 'idle' : 'swing'; u.lunge = 0;
       const dur = W.dur * (big ? 1.3 : 1);
       await tween(dur * W.H, (k) => { u.phase = k * W.H; if (u.kind === 'foe') { u.leanX = -0.2 * ease(Math.min(1, k * 1.4)) + (k > 0.7 ? 0.55 * ease((k - 0.7) / 0.3) : 0); u.push = k > 0.7 ? 0.35 * ease((k - 0.7) / 0.3) : -0.1 * k; } if (big && u.kind === 'villager') u.extra = 0.25 * bell(k); });
-      mark('swing');
+      mark('swing'); if (u.kind === 'villager' && big) sfx('swish');
       if (!L.same) await slashTo(u, v, skill === 'holyblade' ? 0xfff6c0 : u.swing === 'chop' ? 0xffe08a : u.swing === 'dig' ? 0xd8d0c0 : u.kind === 'villager' ? 0xffffff : 0xc89cff);
       fire();
       if (L.same && (u.swing === 'chop' || u.swing === 'dig')) burst(handPos(u), u.swing === 'dig' ? [0x9a9aa8, 0xc8c0b0] : [0xffe08a, 0xffffff], 8, 0.6, 0.4);
+      if (skill === 'holyblade') lightPillar(v, 0xfff0a0, 0.55); // 当たった相手にも光の柱
+      if (skill === 'dokuga') { sfx('squish', 0.8); drops(v, 0x9fe85a, 6); burst(chest(v), [0x86e85a, 0x3a8a2a], 8, 0.5, 0.4); } // 毒のきば：緑のしずく
+      if (skill === 'tsukami') { S.shake = Math.max(S.shake, 0.3); burst(chest(v), [0x6a8a5a, 0xc8c0b0], 10, 0.7, 0.4); }
       if (big && u.kind === 'villager') { S.shake = Math.max(S.shake, 0.4); shock(new V3(v.pos.x, 0, v.pos.z), 2.6, 0xffe08a, 0.45); burst(chest(v), [0xffe08a, 0xffffff, 0xff9a3a], 16, 1.0, 0.45, 1); } // 大振り：大きな当たり
       await tween(dur * (1 - W.H), (k) => { u.phase = W.H + k * (1 - W.H); if (u.kind === 'foe') { u.leanX = 0.35 * (1 - ease(k)); u.push = 0.35 * (1 - ease(k)); } u.extra = 0; });
       u.mode = 'idle'; u.leanX = 0; u.push = 0;
@@ -783,6 +892,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     } else if (kind === 'slam') {
       // 自分の行の上を前へ出て、地面をたたく → 衝撃波が敵の方へ広がる（鉱夫・どろんこ）。ぬしはその場で大きく跳んで地ならし
       if (u.look.big) { await bossSlam(u, ts.filter((x) => x.side !== u.side), fire); await wait(0.2); return; }
+      const foes2 = ts.filter((x) => x.side !== u.side);
       await walkTo(u, laneStop(u, null).to); // まん中のすき間の手前まで
       u.yawTo = u.baseYaw; await wait(0.1);
       u.swing = u.kind === 'villager' ? 'dig' : 'lunge'; u.mode = u.kind === 'villager' ? 'swing' : 'idle';
@@ -791,7 +901,9 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       if (skill === 'quake') u.hopY = 0;
       mark('swing');
       const at = u.kind === 'villager' ? handPos(u) : new V3(u.pos.x + Math.sin(u.yaw) * u.front * u.sc, 0, u.pos.z);
-      S.shake = Math.max(S.shake, 0.3);
+      S.shake = Math.max(S.shake, 0.35); sfx('rumble');
+      magicCircle(new V3(at.x, 0, at.z), 1.2, skill === 'quake' ? 0xff9a5a : 0xd0a070, 0.9);
+      for (const t of foes2) fissure(new V3(at.x, 0, at.z), new V3(t.pos.x, 0, t.pos.z)); // 大地割り・地ならし：地割れが敵の足元まで走る
       shock(new V3(at.x, 0, at.z), 5.5);
       burst(new V3(at.x, 0.1, at.z), [0x9a9aa8, 0xc8c0b0, 0x6a6280], 14, 1.2, 0.5, 1.2);
       await wait(0.16); fire();
@@ -826,6 +938,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       await tween(0.5 * rel, (k) => { u.phase = k * rel; if (u.kind === 'foe') { u.leanX = -0.25 * ease(k); u.hopY = kind === 'spores' ? Math.sin(k * Math.PI) * 0.35 : 0; } });
       mark('swing');
       const from = handPos(u), targets = kind === 'spores' ? ts.filter((x) => x.side !== u.side) : v ? [v] : [];
+      if (skill === 'nerai' && v) { const yw = Math.atan2(v.pos.x - u.pos.x, v.pos.z - u.pos.z); vCircle(from.clone().add(new V3(Math.sin(yw) * 0.4, 0, Math.cos(yw) * 0.4)), yw, 0.55, 0xff6a5a, 0.6); sfx('bow_big', 0.8); } // ねらい撃ち：赤い魔法陣を通して射る
+      if (kind === 'web') sfx('swish', 0.7); else if (kind === 'spores') { sfx('wind', 0.6); magicCircle(u.pos.clone(), 1.1 * u.sc, 0xb27ad8, 0.9); } else if (kind === 'throw') sfx('swish', 0.5);
       const flights = targets.map((t, i) => {
         const to = chest(t);
         if (kind === 'shoot') { const ar = makeArrow(); sfx('bow'); return fx(0.26, () => ar, arrowFly(from, to)); }
@@ -840,6 +954,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       await tween(0.5 * (1 - rel) * 0.4, (k) => { u.phase = rel + k * (1 - rel) * 0.4; });
       await Promise.all(flights);
       fire();
+      if (kind === 'web' && v) { sfx('chain', 0.5); stars(v, 0.8); } else if (kind === 'throw') sfx('squish');
       for (const t of targets) burst(chest(t), kind === 'sparks' ? [0xffb03a, 0xfff1a0, 0xff6a2a] : kind === 'spores' ? [0xb27ad8, 0xe0c0ff] : kind === 'web' ? [0xffffff, 0xd8d8e8] : [0xffffff, 0xffe08a], 8, 0.5, 0.35);
       await tween(0.2, (k) => { u.phase = rel + (1 - rel) * (0.4 + k * 0.6); u.leanX *= 0.7; u.hopY = 0; });
       u.mode = 'idle'; u.leanX = 0; u.hopY = 0; u.yawTo = u.baseYaw; await wait(0.08);
@@ -875,16 +990,27 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       u.charge = 0; u.leanX = 0.45;
       mark('swing');
       const from = new V3(u.pos.x + Math.sin(u.yaw) * u.front * u.sc, u.h * u.sc * 0.6, u.pos.z + Math.cos(u.yaw) * u.front * u.sc);
+      vCircle(from.clone(), u.yaw, 1.3, 0xd0a070, 0.7); sfx('boom', 0.8); // 口の前に大きな魔法陣 → どーん
       await Promise.all(tg.map((t) => shot(cube(0.85, new THREE.MeshLambertMaterial({ color: 0x5a3a1e })), from, chest(t), 0.42, 2.2)));
       for (const w of warns) scene.remove(w);
-      S.shake = Math.max(S.shake, 0.55);
+      S.shake = Math.max(S.shake, 0.55); sfx('squish');
       for (const t of tg) { burst(chest(t), [0x6b4a2a, 0x9a7a5a, 0xc8a878], 18, 1.2, 0.55, 1.2); shock(new V3(t.pos.x, 0, t.pos.z), 2.5, 0x9a7a5a, 0.45); }
       fire();
       await tween(0.35, (k) => { u.leanX = 0.45 * (1 - ease(k)); });
       u.leanX = 0; u.yawTo = u.baseYaw; await wait(0.1);
+    } else if (kind === 'summon') {
+      // 手下よび：ぬしが身をそらしてうなる → 手下の立ち位置に紫の魔法陣が開き、光の柱の中から手下が出てくる（app が summon(id) を呼ぶ）
+      sfx('dark'); magicCircle(u.pos.clone(), 1.4 * u.sc, 0xb070ff, 1.3);
+      await tween(0.5, (k) => { u.leanX = -0.3 * bell(k); u.hopY = 0.3 * bell(k); });
+      mark('swing'); fire();
+      await wait(1.1); u.leanX = 0; u.hopY = 0;
     } else if (kind === 'howl') {
+      // 遠ぼえ：のけぞってほえる。足元に紫の魔法陣、声の輪が 2 つ広がり、仲間に赤い力の粒
+      sfx('howl'); magicCircle(u.pos.clone(), 1.2 * u.sc, 0xb27ad8, 1.2);
       await tween(0.5, (k) => { u.leanX = -0.35 * bell(k); u.hopY = 0.25 * bell(k); });
       mark('swing');
+      shock(new V3(u.pos.x, 0, u.pos.z), 4 * u.sc, 0xb27ad8, 0.6); wait(0.15).then(() => shock(new V3(u.pos.x, 0, u.pos.z), 3 * u.sc, 0xe0c0ff, 0.5));
+      for (const t of mates) rise(t.pos.clone(), [0xff5a4a, 0xffb03a, 0xffffff], 10, 0.7);
       burst(chest(u), [0xb27ad8, 0xffffff], 10, 0.7, 0.45, 1); fire();
       await wait(0.25); u.leanX = 0; u.hopY = 0;
     } else { fire(); await wait(0.3); }
@@ -963,8 +1089,20 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       .then(() => tween(0.3, (k) => { el.style.opacity = String(1 - k); }))
       .then(() => el.remove());
   }
-  // ボスの入場：天井から落ちてきて着地 → 画面が大きくゆれて、名前の大きな札
-  async function intro(id, name) {
+  // 呼ばれた手下が出てくる：立ち位置（ほかの体・壁と重ならない控えの場所）に紫の魔法陣 → 光の柱 → 体がすうっと現れる
+  async function summon(id) {
+    const u = S.units[id]; if (!u) return;
+    u.pos.copy(u.home); u.yaw = u.yawTo = u.baseYaw; u.react = null; u.hopY = 0; u.leanX = 0; u.push = 0; u.mode = 'idle'; u.charge = 0;
+    sfx('dark', 0.7); magicCircle(u.home.clone(), Math.max(1.1, Math.max(u.half, u.front) * u.sc * 1.6), 0xb070ff, 1.6);
+    await wait(0.25);
+    sfx('boom', 0.5); lightPillar(u, 0xc89cff, 0.7);
+    u.die = null; u.off = false; u.fade = 0; u.root.visible = true; u.shadow.visible = true;
+    rise(u.pos.clone(), [0xb070ff, 0xe0c0ff, 0x5a2a8a], 14, 0.8);
+    await tween(0.5, (k) => { u.fade = k; });
+    u.fade = 1;
+  }
+  // ボスの入場：天井から落ちてきて着地 → 画面が大きくゆれて、ほえる
+  async function intro(id) {
     const u = S.units[id]; if (!u) return;
     u.hopY = 16; u.yawTo = u.yaw = u.baseYaw;
     await wait(0.5);
@@ -973,13 +1111,27 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     shock(new V3(u.pos.x, 0, u.pos.z), 9, 0xd8b88a, 0.7);
     burst(new V3(u.pos.x, 0.1, u.pos.z), [0x6b4a2a, 0x9a7a5a, 0xc8a878], 22, 2.2, 0.6, 1.6);
     await tween(0.25, (k) => { u.leanX = 0.2 * bell(k); });
-    const p = plate('dg-bossname', `<small>ボス</small><b>${name}</b>`, 1.3, u);
-    await wait(0.5); mark('intro');
+    // 名前の大きな札は出さない（12/11 本人）。着地してほえるだけ
+    await wait(0.3); mark('intro');
     await tween(0.5, (k) => { u.leanX = -0.3 * bell(k); u.hopY = 0.3 * bell(k); }); // ほえる
-    await p;
   }
   const banner = (text) => { const big = Object.values(S.units).find((x) => x.look.big); const p = plate('dg-banner', text, 1.5, big); wait(0.5).then(() => mark('banner')); return p; };
 
+  // 画面の点（clientX, Y）にいるキャラ：体の箱に当たった中でいちばん手前。外れても、体の近く（画面で 36px 以内）ならその人
+  const ray = new THREE.Raycaster();
+  function pickAt(x, y) {
+    const r = R.domElement.getBoundingClientRect(); if (!r.width) return null;
+    ray.setFromCamera({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }, cam);
+    let best = null, bd = 1e9;
+    for (const u of Object.values(S.units)) { if (u.die) continue; const h = ray.intersectObject(u.obj, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = u.id; } }
+    if (best) return best;
+    let near = null, nd = 36;
+    for (const u of Object.values(S.units)) {
+      if (u.die) continue;
+      for (const yy of [0.2, 0.5, 0.85]) { const p = new V3(u.pos.x, u.h * u.sc * yy, u.pos.z).project(cam), sx = r.left + (p.x + 1) / 2 * r.width, sy = r.top + (1 - p.y) / 2 * r.height, d = Math.hypot(sx - x, sy - y); if (d < nd) { nd = d; near = u.id; } }
+    }
+    return near;
+  }
   function setActive(id) { if (id) mark('turn'); const u = id && S.units[id]; ring.visible = !!u && !u.die; ring.userData.u = u; }
 
   // ---------- カメラ：全員（頭の上の札の分も）が入る近さを探す ----------
@@ -1137,7 +1289,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   requestAnimationFrame(frame);
 
   return {
-    S, cam, perform, hurt, die, setActive, bindHud, wait, intro, banner, // cam は確かめ用（体と札の重なりを数で見る）
+    S, cam, perform, hurt, die, setActive, bindHud, wait, intro, banner, pickAt, summon, // cam は確かめ用（体と札の重なりを数で見る）
     set speed(v) { S.speed = v; },
     resume() { S.paused = false; },
     settle: () => Promise.all(S.pending),

@@ -126,7 +126,7 @@ function bindTeam(el = root) {
 function viewStart() {
   const best = ls.get(BEST, { row: 0, clears: 0 });
   let sel = G.STARTERS[0];
-  root.innerHTML = `<section class="dg-panel">
+  root.innerHTML = `<section class="dg-panel dg-start">
     <h1 class="dg-title">${ic('cx:lantern', 28)}<span>ダンジョン</span></h1>
     <p class="dg-lead"><span class="nw">一本道を 9 マス進んで、</span><span class="nw">洞窟のぬしをたおそう。</span></p>
     <p class="dg-best">最高 ${best.row ? best.row + ' マス目' : 'まだなし'}・踏破 ${best.clears} 回</p>
@@ -202,18 +202,18 @@ function unitHtml(m, side, live = null, edit = null) {
   };
   let list;
   if (side === 'a') {
-    const eq = G.eqOf(m), known = m.known || eq, rest = known.filter((k) => !eq.includes(k)), lock = D.skills.filter((k) => !known.includes(k));
+    const eq = G.eqOf(m), known = m.known || eq, rest = known.filter((k) => !eq.includes(k));
     list = row(D.atk, '<i class="dg-slot0">通常</i>');
     for (let i = 0; i < G.SLOTS; i++) {
       const k = eq[i], on = edit && edit.slot === i ? ' sel' : '';
       list += k ? row(k, `<i class="dg-slotn">枠${i + 1}</i>`, (edit ? 'pick' : '') + on, edit ? ` data-slot="${i}"` : '') : `<li class="empty${edit ? ' pick' : ''}${on}"${edit ? ` data-slot="${i}"` : ''}><span class="dg-sic"></span><div><p><i class="dg-slotn">枠${i + 1}</i><b>空き</b></p></div></li>`;
     }
     if (rest.length) list += `<li class="dg-lsep">控えの技${edit ? '<small>押して、入れる枠を押す</small>' : ''}</li>` + rest.map((k) => row(k, '', (edit ? 'pick' : '') + (edit && edit.sk === k ? ' sel' : ''), edit ? ` data-sk="${k}"` : '')).join('');
-    if (lock.length) list += '<li class="dg-lsep">まだ覚えていない技</li>' + lock.map((k) => row(k, '', 'lock')).join('');
+    // まだ覚えていない技は出さない（12/11 本人）。覚えた時に報酬の画面で見せる
   } else list = D.skills.map((k) => row(k, '')).join('');
   return `<div class="dg-uinfo">
     <div class="dg-stats">${stats}</div>
-    ${side === 'a' ? `<p class="dg-pas">${ic(D.pasIcon, 20)}<b>特性 ${D.pas[0]}</b><span>${D.pas[1]}</span></p>` : ''}
+    ${side === 'a' ? `<p class="dg-pas">${ic(D.pasIcon, 20)}<b><i class="dg-pasl">特性 </i>${D.pas[0]}</b><span>${D.pas[1]}</span></p>` : ''}
     ${st ? `<div class="dg-chips">${st}</div>` : ''}
     <ul class="dg-skills">${list}</ul></div>`;
 }
@@ -273,7 +273,7 @@ function next() { G.advance(run); save(); render(); }
 // ---------- 戦闘の前：敵を見て、出る仲間（3 体）をえらぶ ----------
 function viewPre() {
   G.fixPick(run); save();
-  const n = nodeOf(), foes = G.encounter(n.row, n.type, run.seed);
+  const n = nodeOf(), foes = G.encounter(n.row, n.type, run.seed).filter((e) => !e.reserve); // ボス戦はぬし 1 体だけ見せる（手下は戦いの中で呼ばれる）
   const T = G.NODE[n.type];
   root.innerHTML = `${prog()}<section class="dg-panel">
     <h2 class="dg-h">${ic(T.icon, 22)}<span>${T.name}・${n.type === 'boss' ? '最後' : n.row + 1 + ' マス目'}</span></h2>
@@ -310,7 +310,7 @@ async function battle() {
   document.body.classList.add('dg-inbattle');
   bgm(n.type === 'boss' ? 'boss' : 'battle');
   // 頭の上の札：Lv・HP の数字（バーの上）・役職のアイコン（仲間）かハート（敵）つきの HP バー・状態。下の .dg-hit は体の所（押すと詳しく）
-  const unit = (f) => `<div class="dg-u ${f.side}${G.ENEMIES[f.key] && G.ENEMIES[f.key].boss ? ' boss' : ''}" data-id="${f.id}">
+  const unit = (f) => `<div class="dg-u ${f.side}${G.ENEMIES[f.key] && G.ENEMIES[f.key].boss ? ' boss' : ''}${f.off ? ' off' : ''}" data-id="${f.id}">
       <span class="dg-tag" hidden></span>
       <b class="dg-bname">${f.name}</b>
       <div class="dg-uline"><span class="dg-lv">Lv${f.lv}</span><b class="dg-hpt">${Math.ceil(f.hp)}</b></div>
@@ -320,7 +320,7 @@ async function battle() {
       <span class="dg-hit"></span>
     </div>`;
   // スマホの縦画面：舞台の下に、仲間（左）と敵（右）の一覧（名前・Lv・HP・状態）。高さいっぱいを使い、頭の上の小さな札を補う
-  const rrow = (f, i) => `<div class="dg-r ${f.side}" data-id="${f.id}" style="grid-column:${f.side === 'a' ? 1 : 2};grid-row:${i + 1}">
+  const rrow = (f, i) => `<div class="dg-r ${f.side}${f.off ? ' off' : ''}" data-id="${f.id}" style="grid-column:${f.side === 'a' ? 1 : 2};grid-row:${i + 1}">
       <p class="dg-rn">${f.side === 'a' ? roleBadge(f.key, 14) : heart('dg-rheart')}<b>${f.name}</b><span class="dg-rlv">Lv${f.lv}</span></p>
       <p class="dg-rh">${hpBar(f.hp, f.maxHp)}<b class="dg-hpt">${Math.ceil(f.hp)}</b></p>
       <div class="dg-gb"><i></i></div>
@@ -336,7 +336,7 @@ async function battle() {
   const fitH = () => { const b = $('.dg-battle'); if (b) b.style.setProperty('--dg-top', Math.round(b.getBoundingClientRect().top + scrollY) + 'px'); };
   fitH(); addEventListener('resize', fitH);
   const lookOf = (f) => (f.side === 'a' ? G.ALLIES[f.key] : G.ENEMIES[f.key]).look;
-  stage = createStage($('.dg-stage'), [...show.a, ...show.e].map((f) => ({ id: f.id, side: f.side, look: lookOf(f) })), { speed });
+  stage = createStage($('.dg-stage'), [...show.a, ...show.e].map((f) => ({ id: f.id, side: f.side, look: lookOf(f), off: !!f.off })), { speed });
   const st3 = stage;
   root.querySelectorAll('.dg-u').forEach((u) => st3.bindHud(u.dataset.id, u));
   let stop = false;
@@ -345,14 +345,25 @@ async function battle() {
   // 手動：仲間の番に、下の列で技を選ぶ → 相手を選ぶ技なら、光っている相手（頭の上の札か体）をタッチ
   const pbar = $('.dg-pickbar');
   let picking = null; // { done, k, tg:Set } 選んでいる間だけ
-  const endPick = (ch) => { if (!picking) return; const p = picking; picking = null; pbar.hidden = true; pbar.innerHTML = ''; root.querySelectorAll('.tgt').forEach((x) => x.classList.remove('tgt')); p.done(ch); };
+  // 技の列の置き場所：スマホの縦は下の一覧の上にかぶせる（下のボタンのすぐ上）。広い画面は下のボタンの行の左に並べ、ボタンは右へ寄せる（舞台にかぶせない）
+  const narrowQ = matchMedia('(max-width: 699px) and (orientation: portrait)');
+  const placePick = () => {
+    const bb = $('.dg-bbar'), wide = !narrowQ.matches;
+    $('.dg-battle').classList.toggle('picking-wide', wide);
+    if (!wide) { pbar.style.bottom = (bb?.offsetHeight || 0) + 'px'; pbar.style.right = ''; pbar.style.height = ''; return; }
+    const btns = [...bb.children].reduce((w, x) => w + x.offsetWidth + 8, 0);
+    pbar.style.bottom = '0px'; pbar.style.height = bb.offsetHeight + 'px'; pbar.style.right = (btns + 12) + 'px';
+  };
+  addEventListener('resize', () => { if (!pbar.hidden) placePick(); });
+  const endPick = (ch) => { if (!picking) return; const p = picking; picking = null; pbar.hidden = true; $('.dg-battle')?.classList.remove('picking-wide'); pbar.innerHTML = ''; root.querySelectorAll('.tgt').forEach((x) => x.classList.remove('tgt')); p.done(ch); };
   const askPick = (q) => new Promise((done) => {
     const f = live[q.u];
     picking = { done, k: null, tg: null };
     const drawSkills = () => {
       root.querySelectorAll('.tgt').forEach((x) => x.classList.remove('tgt'));
       picking.k = null; picking.tg = null;
-      pbar.innerHTML = `<p class="dg-pickq">${roleBadge(f.key, 14)}<b>${f.name}</b>の番：技をえらぶ</p><div class="dg-pickrow">${q.skills.map((s) => { const S = G.SKILLS[s.k], m = f.uid && memberOf(f.uid); return `<div class="dg-pkw"><button type="button" class="dg-pk" data-k="${s.k}"${s.ready ? '' : ' disabled'}>${ic(S.icon, 18)}<span>${S.name}</span>${s.ready ? '' : `<i>${s.left}</i>`}</button>${infoBtn(s.k, m ? G.skillLv(m, s.k) : 1, f)}</div>`; }).join('')}</div>`;
+      // 技は横 1 列。使えない技はボタンごと灰色にして「残り 3」を 1 行で
+      pbar.innerHTML = `<p class="dg-pickq">${roleBadge(f.key, 14)}<b>${f.name}</b>の番：技をえらぶ</p><div class="dg-pickrow">${q.skills.map((s) => { const S = G.SKILLS[s.k], m = f.uid && memberOf(f.uid); return `<div class="dg-pkw${s.ready ? '' : ' off'}"><button type="button" class="dg-pk" data-k="${s.k}"${s.ready ? '' : ' disabled'}>${ic(S.icon, 18)}<span>${S.name}</span></button>${s.ready ? '' : `<i class="dg-pkl">残り ${s.left}</i>`}${infoBtn(s.k, m ? G.skillLv(m, s.k) : 1, f)}</div>`; }).join('')}</div>`;
       pbar.querySelectorAll('.dg-pk').forEach((b) => b.addEventListener('click', () => {
         const S = G.SKILLS[b.dataset.k], tt = G.pickTargets(S);
         if (!tt) { endPick({ k: b.dataset.k }); return; }
@@ -365,6 +376,7 @@ async function battle() {
       }));
     };
     drawSkills();
+    placePick();
     pbar.hidden = false;
   });
   $('#dgman').addEventListener('click', (e) => {
@@ -372,10 +384,23 @@ async function battle() {
     const b = e.currentTarget; b.classList.toggle('on', manual); b.setAttribute('aria-pressed', manual); b.querySelector('span').textContent = manual ? '手動' : 'オート';
     if (!manual) endPick(null); // 選んでいる途中でオートにしたら、その番からオート
   });
-  root.querySelectorAll('.dg-u, .dg-r').forEach((u) => u.addEventListener('click', () => {
-    if (picking) { if (picking.tg && picking.tg.has(u.dataset.id)) endPick({ k: picking.k, v: u.dataset.id }); return; } // 手動で相手を選んでいる間
-    openCard(u.dataset.id, u);
+  const onUnit = (id, el) => {
+    if (picking) { if (picking.tg && picking.tg.has(id)) endPick({ k: picking.k, v: id }); return; } // 手動で相手を選んでいる間
+    openCard(id, el);
+  };
+  // 体の所の四角（.dg-hit）は、となりの人の体に重なることがあるので、押した所に本当にいる体で決める（呪術師などが押せない時があった）
+  root.querySelectorAll('.dg-u, .dg-r').forEach((u) => u.addEventListener('click', (e) => {
+    e.stopPropagation();
+    let id = u.dataset.id;
+    if (e.target.closest('.dg-hit')) { const p = st3.pickAt(e.clientX, e.clientY); if (p && live[p] && live[p].hp > 0 && (!picking || !picking.tg || picking.tg.has(p))) id = p; }
+    onUnit(id, U(id) || u);
   }));
+  // 体（3D）をタッチ：どのキャラの体かを舞台で調べてカードを出す（札の外の所を押しても出る）
+  $('.dg-stage').addEventListener('click', (e) => {
+    if (e.target.closest('.dg-u, .dg-stpop, .dg-ccard')) return;
+    const id = st3.pickAt(e.clientX, e.clientY); if (!id || !live[id] || live[id].hp <= 0) return;
+    onUnit(id, U(id) || e.target);
+  });
   // キャラのカード：体・頭の上の札・下の一覧をタッチ → 名前・Lv・HP・攻撃・防御・スピード・会心率・状態を 1 行ずつ。「技を見る」で前の詳しい表
   const ccard = document.createElement('div'); ccard.className = 'dg-stpop dg-ccard'; ccard.hidden = true; $('.dg-battle').append(ccard);
   const closeCard = () => { ccard.hidden = true; ccard.dataset.at = ''; };
@@ -389,7 +414,7 @@ async function battle() {
     let y = r.bottom - sr.top + 6; if (y + h > sr.height - 6) y = r.top - sr.top - h - 6; if (y < 6) y = Math.max(6, Math.min(sr.height - h - 6, r.top - sr.top + r.height / 2 - h / 2));
     ccard.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
-  $('.dg-battle').addEventListener('click', (e) => { if (!ccard.hidden && !e.target.closest('.dg-ccard, .dg-u, .dg-r')) closeCard(); }, true);
+  $('.dg-battle').addEventListener('click', (e) => { if (!ccard.hidden && !e.target.closest('.dg-ccard, .dg-u, .dg-r, .dg-stage')) closeCard(); }, true);
   // 状態のバッジをタッチ：小さなカードに名前・効果・残りのターンを 1 行ずつ（もう一度タッチか、ほかの所で閉じる）
   const stpop = document.createElement('div'); stpop.className = 'dg-stpop'; stpop.hidden = true; $('.dg-battle').append(stpop);
   const closePop = () => { stpop.hidden = true; stpop.dataset.at = ''; };
@@ -464,11 +489,12 @@ async function battle() {
       else if (e.t === 'status') { const v = live[e.v]; v.st[e.k] = { t: e.turns }; setSt(v); if (!G.STATUS[e.k].good) sfx('debuff', 0.8); float(e.v, `${ic(G.STATUS[e.k].icon, 14)}${G.STATUS[e.k].name}`, 'st ' + (G.STATUS[e.k].good ? 'good' : 'bad')); }
       else if (e.t === 'st') { const f = live[e.u]; if (f.hp > 0) { f.st = e.st; setSt(f); } }
       else if (e.t === 'cover') float(e.u, 'かばう', 'st good');
+      else if (e.t === 'summon') { const v = live[e.v]; v.off = false; v.hp = e.hp; v.st = {}; UU(e.v).forEach((x) => { x.classList.remove('off', 'down'); const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; } }); setHp(v); setSt(v); st3.summon(e.v); } // ぬしが呼んだ手下：札と一覧を出して、魔法陣から出す
       else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); UU(e.v).forEach((x) => { x.classList.add('down'); const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; } }); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
     }
   };
   const boss = show.e.find((f) => G.ENEMIES[f.key] && G.ENEMIES[f.key].boss);
-  if (boss) { sfx('boss_in'); await st3.intro(boss.id, boss.name); } // ボスの入場：天井から落ちてきて、画面がゆれて、名前の札
+  if (boss) { sfx('boss_in'); await st3.intro(boss.id); } // ボスの入場：天井から落ちてきて、画面がゆれる（名前の大きな札は出さない）
   for (let i = 0; ; i++) {
     // 見せる所が追いついたら、次の番まで進める（手動の時は仲間の番で技と相手を選ぶ）
     while (i >= ev.length && !res) {
@@ -493,7 +519,7 @@ async function battle() {
     } else if (e.t === 'skill') {
       // この技の結果（次の番まで）を集めて、動きの当たる所で出す。何回も当てる技は 1 回ずつ
       const r = []; let j = i + 1;
-      while (j < ev.length && !['turn', 'round', 'end', 'skill', 'tick', 'stunned'].includes(ev[j].t)) r.push(ev[j++]);
+      while (j < ev.length && !['turn', 'round', 'end', 'skill', 'tick', 'stunned'].includes(ev[j].t)) r.push(ev[j++]); // 手下よびの 'summon' もここに入る
       i = j - 1;
       const f = live[e.u], S = G.SKILLS[e.k], s = f.skills.find((x) => x.k === e.k);
       if (s && s.cd > 0) s.left = s.cd + 1;
@@ -507,7 +533,7 @@ async function battle() {
       await st3.wait(0.1);
     } else if (e.t === 'tick') { const v = live[e.v]; v.hp = e.hp; setHp(v); float(e.v, `${ic('px:poison', 14)}<b>${e.dmg}</b>`, 'poison'); st3.hurt(e.v, false, true); sfx('poison'); await st3.wait(0.35); }
     else if (e.t === 'stunned') { const f = live[e.u]; delete f.st.stun; setSt(f); float(e.u, '気絶', 'st bad'); await st3.wait(0.45); }
-    else if (['heal', 'st', 'down', 'status', 'hit', 'cover'].includes(e.t)) { apply([e]); await st3.wait(e.t === 'heal' ? 0.3 : 0.05); }
+    else if (['heal', 'st', 'down', 'status', 'hit', 'cover', 'summon'].includes(e.t)) { apply([e]); await st3.wait(e.t === 'heal' ? 0.3 : 0.05); }
     else if (e.t === 'end') { root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
   }
   if (stop || st3.S.dead) return;

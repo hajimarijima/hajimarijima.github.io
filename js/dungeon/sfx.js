@@ -34,8 +34,42 @@ export function unlockSfx() {
   const go = () => { load(); if (ctx && ctx.state === 'suspended') ctx.resume(); };
   addEventListener('pointerdown', go, { capture: true }); addEventListener('keydown', go, { capture: true });
 }
+// その場で作る音（ファイルなし）：技ごとの音。剣のひゅっ・盾のかーん・地鳴り・鐘・おたけび・くさり・遠ぼえ・どろ・呪い・風・ひび割れ・どーん
+const SYN = { swish: 0.5, clang: 0.36, rumble: 0.6, chime: 0.34, shout: 0.32, chain: 0.4, howl: 0.3, squish: 0.45, dark: 0.42, wind: 0.42, crack: 0.45, boom: 0.55 };
+let noiseBuf = null;
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
+function synth(name, v) {
+  const t = ctx.currentTime, g = ctx.createGain(); g.gain.value = SYN[name] * v; g.connect(out);
+  const env = (node, a, peak, dur, curve = 'exp') => { const e = ctx.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(peak, t + a); if (curve === 'exp') e.gain.exponentialRampToValueAtTime(0.0001, t + dur); else e.gain.linearRampToValueAtTime(0, t + dur); node.connect(e); e.connect(g); return e; };
+  const nz = (dur, type, f0, f1, q = 1, peak = 1, a = 0.01) => { const s = ctx.createBufferSource(); s.buffer = noise(); const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); env(f, a, peak, dur); s.start(t); s.stop(t + dur + 0.05); };
+  const osc = (type, f0, f1, dur, peak = 1, a = 0.005, at = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + dur); const e = ctx.createGain(); e.gain.setValueAtTime(0.0001, t + at); e.gain.linearRampToValueAtTime(peak, t + at + a); e.gain.exponentialRampToValueAtTime(0.0001, t + at + dur); o.connect(e); e.connect(g); o.start(t + at); o.stop(t + at + dur + 0.05); return o; };
+  if (name === 'swish') nz(0.22, 'bandpass', 600, 4200, 1.6, 1.2, 0.04);
+  else if (name === 'wind') nz(0.55, 'bandpass', 300, 2400, 0.9, 0.9, 0.18);
+  else if (name === 'clang') { for (const [f, p] of [[523, 0.5], [1312, 0.35], [2093, 0.22], [3150, 0.12]]) osc('triangle', f, f * 0.99, 0.6, p); nz(0.05, 'highpass', 3000, 3000, 0.7, 0.6); }
+  else if (name === 'rumble') { nz(0.9, 'lowpass', 400, 80, 0.8, 1.4, 0.03); osc('sine', 70, 38, 0.8, 0.9, 0.02); }
+  else if (name === 'boom') { osc('sine', 120, 40, 0.6, 1.2, 0.005); nz(0.35, 'lowpass', 1500, 120, 0.7, 1, 0.005); }
+  else if (name === 'chime') { [1047, 1319, 1568, 2093].forEach((f, i) => osc('sine', f, f, 1.1, 0.4, 0.005, i * 0.07)); }
+  else if (name === 'shout') { const o = osc('sawtooth', 220, 165, 0.5, 0.5, 0.03); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; o.disconnect(); o.connect(f); env(f, 0.04, 0.9, 0.5, 'lin'); }
+  else if (name === 'chain') { for (let i = 0; i < 5; i++) { osc('square', 1800 + i * 160, 1500, 0.06, 0.25, 0.002, i * 0.07); } nz(0.4, 'highpass', 4000, 6000, 0.7, 0.3); }
+  else if (name === 'howl') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(620, t + 0.4); o.frequency.linearRampToValueAtTime(470, t + 1.2); const lf = ctx.createOscillator(), lg = ctx.createGain(); lf.frequency.value = 6; lg.gain.value = 12; lf.connect(lg); lg.connect(o.frequency); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; o.connect(f); env(f, 0.15, 0.6, 1.25, 'lin'); o.start(t); lf.start(t); o.stop(t + 1.3); lf.stop(t + 1.3); }
+  else if (name === 'squish') { nz(0.25, 'lowpass', 1200, 200, 2, 1.2, 0.005); osc('sine', 260, 90, 0.2, 0.6); }
+  else if (name === 'dark') { osc('sawtooth', 110, 55, 0.9, 0.35, 0.08); osc('sine', 220, 110, 0.9, 0.4, 0.08); nz(0.8, 'bandpass', 500, 200, 2, 0.5, 0.2); }
+  else if (name === 'crack') { nz(0.12, 'highpass', 2500, 1200, 0.8, 1.3, 0.002); osc('square', 900, 300, 0.15, 0.3); osc('sine', 150, 60, 0.3, 0.7, 0.003, 0.02); }
+}
 // 鳴らす。v は音量の倍率（1 がふつう）
 export function sfx(name, v = 1) {
+  if (name in SYN) {
+    const now = performance.now(); if (last[name] && now - last[name] < 60) return; last[name] = now;
+    if (window.__sfxlog) window.__sfxlog.push([name, SYN[name] * v * MASTER]);
+    if (muted || !ctx || ctx.state !== 'running') return;
+    try { synth(name, v); } catch (_) { /* 鳴らせなくても遊べる */ }
+    return;
+  }
   if (!(name in VOL)) return;
   const now = performance.now();
   if (last[name] && now - last[name] < 60) return;
@@ -74,3 +108,33 @@ export function setSfxMuted(m) {
   try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (_) { /* 覚えられなくてもよい */ }
   if (out) out.gain.value = muted ? 0 : MASTER;
 }
+
+// ---------- 画面を抜ける・閉じる・裏に回る時は、曲も効果音もすぐ止める（0 秒）。もどったら続きから ----------
+let hushed = false;
+export function hush() {
+  hushed = true;
+  if (!ctx) return;
+  try { music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setValueAtTime(0, ctx.currentTime); music.gain.value = 0; } catch (_) { /* なくてもよい */ }
+  if (ctx.state === 'running') ctx.suspend().catch(() => {});
+}
+function wake() {
+  if (!hushed || document.hidden) return;
+  hushed = false;
+  if (!ctx) return;
+  music.gain.value = 1;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+}
+export const audioState = () => ({ ctx: ctx ? ctx.state : 'none', music: music ? music.gain.value : null, want, playing: playing ? playing.name : null });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else wake(); });
+addEventListener('pagehide', hush);
+addEventListener('beforeunload', hush);
+addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
+addEventListener('pointerdown', () => { if (hushed && !document.hidden) wake(); }, { capture: true }); // リンクを押したのにページが変わらなかった時は、次にさわった時にもどす
+// ほかのページへ行くリンク・ボタン：押した時にもう止める（読みこみを待たない）
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || a.target === '_blank' || e.defaultPrevented) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin === location.origin && u.pathname === location.pathname) return;
+  hush();
+});
