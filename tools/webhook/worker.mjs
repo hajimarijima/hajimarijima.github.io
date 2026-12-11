@@ -2918,14 +2918,20 @@ async function pullShop(kv, dates, out, each) {
 // ---------- テニスの対戦（ためし・管理者だけ。js/tennis/net.js） ----------
 // フレンドコード（5 字。0・O・1・I は使わない）か、ランダムで 2 人をつなぐ。試合は WebRTC（端末どうしを直接）で、受け口は「つなぐまでの合図」だけ。
 //   WebSocket・Durable Objects は使わず、POST と D1（表 play）だけ。1 試合の呼び出しは数回（試合中は 0）
-//   POST /tennis/make  { mode: 'friend' | 'random', look } … 管理者（staff）だけ。部屋を作る（random は待っている部屋があれば入る）→ { code, side, tok, ice, turn }
-//   POST /tennis/join  { code, look }                    … 管理者（staff）だけ。コードの部屋に入る → { code, side: 1, tok, peerLook, ice, turn }
-//   POST /tennis/sync  { code, side, tok, st, msgs, ack, wait }  … 合図（msgs。k: 'sig' に SDP）を置き、相手の分を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の分が来るまで待つ（1 秒ごとに見る）
+//   POST /tennis/make  { mode: 'friend' | 'random', look, seat } … 管理者（staff）だけ。部屋を作る（random は待っている部屋があれば、書かずにそこへ入る）→ { code, side, tok, ice, turn }
+//   POST /tennis/join  { code, look, seat }              … 管理者（staff）だけ。コードの部屋に入る（書かない。席は offer を置いた時に取る）→ { code, side: 1, tok, peerLook, ice, turn }
+//   POST /tennis/sync  { code, side, tok, sdp, look, seat, wait } … sdp を置き（ゲストは offer＝席を取る・ホストは answer）、相手の sdp を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の sdp が来るまで待つ（1 秒ごとに見る）
+//     → { now, peer: { look, sdp, bye } }。待っている間は何も書かない（生きているかは、この長く待つ呼び出しが続いていることで分かる）
 //   ice：STUN と、TURN の鍵（Worker の secret：TURN_KEY_ID・TURN_KEY_API_TOKEN）があれば Cloudflare の TURN の短い期限（1 時間）の資格。鍵の値は返事・ログに出さない
 //   POST /tennis/leave { code, side, tok }                … 抜ける（相手に伝わる）
-// キー：tn:<code>（部屋。作ってから 10 分だれも入らなければ消える）・tn:<code>:<0|1>（それぞれの側。10 分動きがなければ消える）・tnq（ランダムで待っている部屋）・tnday:<日付>（きょう作った部屋の数）
-// 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）。書くのは変わった時と 20 秒に 1 回だけ
-export const TENNIS = { ttl: 600, alive: 40e3, perDay: 20, maxWrites: 3000, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600 };
+// キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。10 分で消える）・tnq（ランダムで待っている部屋。3 分）・tnday:<日付>（きょう作った部屋の数）
+//   印（tok）は部屋の秘密（key）から作る（sha256）。ゲストの分は書かずに渡せる
+// 1 試合の書き込み：make 2（部屋・数）＋ offer 1 ＋ answer 1 ＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer ＝ 約 5
+// 1 日の部屋の数は、その日の書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
+// 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）
+export const TENNIS = { ttl: 600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
+// きょう作れる部屋の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
+export const tnRoomLimit = (writes, made) => Math.max(0, Math.min(Math.floor(TENNIS.callShare / TENNIS.callsPerRoom), made + Math.floor((PLAY_WRITE_MAX_D1 - TENNIS.writeReserve - writes) / TENNIS.writesPerRoom)));
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 // TURN の資格（Cloudflare Realtime TURN）。鍵が無い・失敗した時は STUN だけ（同じネットでなければ、つながらない人が出る）
 async function tnIce(env) {
@@ -2942,8 +2948,8 @@ const tnOkCode = (c) => typeof c === 'string' && c.length === TENNIS.len && [...
 const tnRand = (n) => { const r = new Uint8Array(n); crypto.getRandomValues(r); return r; };
 const tnCode = () => [...tnRand(TENNIS.len)].map((x) => TENNIS.chars[x % TENNIS.chars.length]).join(''); // 256 は 32 で割り切れるので片寄らない
 const tnTok = () => [...tnRand(16)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const tnNum = (x, a) => (typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= a ? Math.round(x * 100) / 100 : 0);
-const tnSt = (s) => (s && typeof s === 'object' ? { x: tnNum(s.x, 30), z: tnNum(s.z, 30), y: tnNum(s.y, 50), r: tnNum(s.r, 3) } : null);
+const tnSide = async (room, side) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(room.key + ':' + side)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+const tnSeat = (s) => (typeof s === 'string' ? s.replace(/[^0-9a-z]/gi, '').slice(0, 24) : '');
 const tnLook = (l) => { if (!l || typeof l !== 'object') return null; const s = JSON.stringify(l); return s.length <= 400 ? JSON.parse(s) : null; };
 export async function tennisApi(request, env, nowMs = Date.now()) {
   const res = (o, s = 200) => cors(env, jsonRes(o, s));
@@ -2952,87 +2958,73 @@ export async function tennisApi(request, env, nowMs = Date.now()) {
   let body = {};
   try { body = (await request.json()) || {}; } catch (e) { return res({ error: 'bad json' }, 400); }
   const store = await storeOf(env, nowMs);
-  if ((await playWrites(store, nowMs)) >= PLAY_WRITE_MAX_D1) return res(BUSY, 429);
+  const writes = await playWrites(store, nowMs);
+  if (writes >= PLAY_WRITE_MAX_D1) return res(BUSY, 429);
   const kv = countingKv(store);
-  try { return await tennisCore(new URL(request.url).pathname, body, request, env, kv, nowMs, res); } finally { await addPlayWrites(store, kv.n, nowMs); }
+  try { return await tennisCore(new URL(request.url).pathname, body, request, env, kv, nowMs, res, writes); } finally { await addPlayWrites(store, kv.n, nowMs); }
 }
-async function tennisCore(path, body, request, env, kv, nowMs, res) {
-  const sk = (c, s) => `tn:${c}:${s}`, ttl = { expirationTtl: TENNIS.ttl };
+async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) {
+  const rk = (c) => 'tn:' + c, ttl = { expirationTtl: TENNIS.ttl };
   if (path === '/tennis/sync' || path === '/tennis/leave') {
     const { code, side, tok } = body;
     if (!tnOkCode(code) || (side !== 0 && side !== 1) || typeof tok !== 'string') return res({ error: 'bad' }, 400);
-    const me = await readJ(kv, sk(code, side), null);
-    if (!me || me.tok !== tok) return res({ error: 'gone' }, 410);
-    if (path === '/tennis/leave') { me.bye = true; me.at = nowMs; await kv.put(sk(code, side), JSON.stringify(me), { expirationTtl: 60 }); return res({ ok: true }); }
-    const peer = await readJ(kv, sk(code, 1 - side), null);
-    const ack = Number.isInteger(body.ack) && body.ack >= 0 ? body.ack : 0;
-    const q0 = Array.isArray(me.q) ? me.q : [];
-    let q = q0.filter((m) => m && m.s > ((peer && peer.ack) || 0)), changed = q.length !== q0.length;
-    for (const m of (Array.isArray(body.msgs) ? body.msgs : []).slice(0, 20)) {
-      if (!m || typeof m !== 'object' || !Number.isInteger(m.s) || m.s <= (me.seq || 0) || JSON.stringify(m).length > (m.k === 'sig' ? TENNIS.sigMax : 700)) continue;
-      q.push({ ...m, at: nowMs - Math.max(0, Math.min(2000, Number(m.d) || 0)) }); me.seq = m.s; changed = true;
-    }
-    if (q.length > 40) q = q.slice(-40);
-    const st = tnSt(body.st);
-    if (st && JSON.stringify(st) !== JSON.stringify(me.st || null)) { me.st = st; changed = true; }
-    if (ack !== (me.ack || 0)) { me.ack = ack; changed = true; }
-    if (changed || nowMs - (me.at || 0) > 5e3) { // 動かない時も 5 秒ごとに書く（相手は 12 秒とぎれると切れたとみなす）
-      me.n = (me.n || 0) + 1;
-      if (me.n > TENNIS.maxWrites) return res({ error: 'long' }, 429); // 1 部屋の書き込みの上限（長すぎる試合・止め忘れ）
-      me.q = q; me.at = nowMs;
-      await kv.put(sk(code, side), JSON.stringify(me), ttl);
-    }
-    const out = (pr) => res({ now: nowMs, peer: pr ? { st: pr.st || null, at: pr.at || 0, look: pr.look || null, bye: !!pr.bye } : null, msgs: pr && Array.isArray(pr.q) ? pr.q.filter((m) => m && m.s > ack) : [] });
-    // 待つ（つなぐ間だけ）：相手の分が無ければ、来るか相手が抜けるまで 1 秒ごとに見る（呼び出しの回数を減らす。待つ間は CPU を使わない）
+    let room = await readJ(kv, rk(code), null);
+    if (!room || !room.key || tok !== (await tnSide(room, side))) return res({ error: 'gone' }, 410);
+    if (path === '/tennis/leave') { room.bye = (room.bye || 0) | (1 << side); await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 60 }); return res({ ok: true }); }
+    const sdp = typeof body.sdp === 'string' && body.sdp.length <= TENNIS.sigMax ? body.sdp : null;
+    if (side === 1) { // ゲスト：offer を置いた人が席を取る（join では書かない）
+      const seat = tnSeat(body.seat);
+      if (room.g && room.g.seat !== seat) return res({ error: 'full' }, 409);
+      if (sdp && !room.o) { room.o = sdp; room.g = { seat, look: tnLook(body.look) }; await kv.put(rk(code), JSON.stringify(room), ttl); }
+    } else if (sdp && !room.a) { room.a = sdp; await kv.put(rk(code), JSON.stringify(room), ttl); } // ホスト：answer
+    const peerOf = (r) => (side === 0 ? { look: (r.g && r.g.look) || null, sdp: r.o || null, bye: !!((r.bye || 0) & 2) } : { look: (r.h && r.h.look) || null, sdp: r.a || null, bye: !!((r.bye || 0) & 1) });
+    // 待つ（つなぐ間だけ）：相手の sdp が無ければ、来るか相手が抜けるまで 1 秒ごとに見る（読むだけ・書かない）
     const wait = Math.min(TENNIS.waitMax, Math.max(0, Number(body.wait) || 0));
-    let pr = peer;
-    const has = (x) => x && (x.bye || (Array.isArray(x.q) && x.q.some((m) => m && m.s > ack)));
-    for (let waited = 0; wait > 0 && !has(pr) && waited + TENNIS.waitStep <= wait; waited += TENNIS.waitStep) {
+    let pr = peerOf(room);
+    for (let waited = 0; wait > 0 && !pr.sdp && !pr.bye && waited + TENNIS.waitStep <= wait; waited += TENNIS.waitStep) {
       await new Promise((r) => setTimeout(r, TENNIS.waitStep));
-      pr = await readJ(kv, sk(code, 1 - side), null);
+      room = await readJ(kv, rk(code), null);
+      if (!room) return res({ error: 'gone' }, 410);
+      pr = peerOf(room);
     }
-    return out(pr);
+    return res({ now: nowMs, peer: pr });
   }
   if (path !== '/tennis/make' && path !== '/tennis/join') return res({ error: 'not found' }, 404);
   const v = await whoIs(request, env);
   if (!v) return res({ error: 'unknown link' }, 401);
   if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403); // 今は管理者だけ
   const look = tnLook(body.look);
-  const seat = typeof body.seat === 'string' ? body.seat.replace(/[^0-9a-z]/gi, '').slice(0, 24) : ''; // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
+  const seat = tnSeat(body.seat); // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
   const selfRoom = (hv, hs) => hv === v && (!seat || !hs || hs === seat);
-  const enter = async (code, side) => { const tok = tnTok(); await kv.put(sk(code, side), JSON.stringify({ tok, at: nowMs, seq: 0, ack: 0, q: [], n: 0, look }), ttl); return tok; };
-  const join = async (code, room) => {
-    room.guest = v; room.joined = nowMs; await kv.put('tn:' + code, JSON.stringify(room), ttl);
-    const tok = await enter(code, 1), host = await readJ(kv, sk(code, 0), null);
-    return res({ code, side: 1, tok, peerLook: (host && host.look) || null, ...(await tnIce(env)) });
-  };
+  const open = (room) => room && room.key && !room.g && !room.bye;
+  const join = async (code, room) => res({ code, side: 1, tok: await tnSide(room, 1), peerLook: (room.h && room.h.look) || null, ...(await tnIce(env)) }); // 書かない
   if (path === '/tennis/join') {
     const code = String(body.code || '');
     if (!tnOkCode(code)) return res({ error: 'bad code' }, 400);
-    const room = await readJ(kv, 'tn:' + code, null);
-    if (!room || room.kind !== 'friend') return res({ error: 'nocode' }, 404);
-    if (room.guest) return res({ error: 'full' }, 409);
+    const room = await readJ(kv, rk(code), null);
+    if (!room || room.kind !== 'friend' || room.bye) return res({ error: 'nocode' }, 404);
+    if (room.g) return res({ error: 'full' }, 409);
     if (selfRoom(room.host, room.hostSeat)) return res({ error: 'self' }, 409); // 同じ席（同じタブ）からは入れない
     return join(code, room);
   }
   const mode = body.mode === 'random' ? 'random' : 'friend';
-  if (mode === 'random') { // 待っている部屋（相手がまだ見ている）があれば入る
+  if (mode === 'random') { // 待っている部屋（まだだれも入っていない・3 分以内）があれば入る
     const w = await readJ(kv, 'tnq', null);
     if (w && tnOkCode(w.code) && !selfRoom(w.v, w.seat)) {
-      const room = await readJ(kv, 'tn:' + w.code, null), host = await readJ(kv, sk(w.code, 0), null);
-      if (room && !room.guest && host && !host.bye && nowMs - (host.at || 0) < TENNIS.alive) { await kv.delete('tnq'); return join(w.code, room); }
+      const room = await readJ(kv, rk(w.code), null);
+      if (open(room) && nowMs - (room.at || 0) < TENNIS.qTtl * 1000 - 10e3) return join(w.code, room);
     }
   }
   const dk = 'tnday:' + jstDate(nowMs), made = Number(await readJ(kv, dk, 0)) || 0;
-  if (made >= TENNIS.perDay) return res({ error: 'limit' }, 429); // 1 日に作れる部屋の数（受け口の呼び出し 1 日 10 万回を守る）
+  if (made >= tnRoomLimit(writes, made)) return res({ error: 'limit' }, 429); // 1 日に作れる部屋の数（書き込みの残り・呼び出しの割り当てから）
   let code = '';
-  for (let i = 0; i < 6 && !code; i++) { const c = tnCode(); if (!(await readJ(kv, 'tn:' + c, null))) code = c; }
+  for (let i = 0; i < 6 && !code; i++) { const c = tnCode(); if (!(await readJ(kv, rk(c), null))) code = c; }
   if (!code) return res({ error: 'busy' }, 503);
-  await kv.put('tn:' + code, JSON.stringify({ kind: mode, host: v, hostSeat: seat, at: nowMs }), ttl);
-  const tok = await enter(code, 0);
+  const room = { kind: mode, host: v, hostSeat: seat, at: nowMs, key: tnTok() + tnTok(), h: { look }, g: null, o: null, a: null, bye: 0 };
+  await kv.put(rk(code), JSON.stringify(room), ttl);
   await kv.put(dk, String(made + 1), { expirationTtl: 2 * 86400 });
-  if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: 120 });
-  return res({ code, side: 0, tok, ...(await tnIce(env)) });
+  if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: TENNIS.qTtl });
+  return res({ code, side: 0, tok: await tnSide(room, 0), ...(await tnIce(env)) });
 }
 
 export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上で export

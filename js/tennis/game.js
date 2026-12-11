@@ -797,7 +797,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       : `<div class="tn-card"><h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`;
     ov.querySelector('.tn-cancel').addEventListener('click', () => { G.lobby = null; L.leave(); kind === 'random' ? startScreen() : friendScreen(); });
   }
-  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね',bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
   function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;

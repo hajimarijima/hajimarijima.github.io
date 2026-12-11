@@ -5638,6 +5638,12 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
   }
   // 画面の JS も文法の誤りがない（テストで import しない game.js も）
   for (const fn of ['game.js', 'net.js', 'match.js', 'rules.js', 'sfx.js']) { const tmp = path.join(require('os').tmpdir(), 'tn_chk_' + fn.replace('.js', '.mjs')); fs.copyFileSync(path.join(ROOT, 'js', 'tennis', fn), tmp); const r = require('child_process').spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' }); assert.strictEqual(r.status, 0, fn + ' の文法：' + (r.stderr || '').slice(0, 300)); }
+  // テニスのモジュールが全部読み込める：import の名前が相手の export にある（名前の食い違いは本番で画面が開かない）
+  { const exportsOf = (f) => { const s = fs.readFileSync(f, 'utf8'), n = new Set(); for (const m of s.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/g)) n.add(m[1]); for (const m of s.matchAll(/export\s*\{([^}]*)\}/g)) for (const p of m[1].split(',')) { const x = p.trim().split(/\s+as\s+/).pop().trim(); if (x) n.add(x); } return n; };
+    for (const f of ['js/tennis/game.js', 'js/tennis/net.js', 'js/tennis/match.js', 'js/tennis/rules.js', 'js/tennis/sfx.js']) { const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      for (const m of s.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)) { const tgt = path.join(ROOT, path.dirname(f), m[2]); assert.ok(fs.existsSync(tgt), f + ' の読み込み先がある：' + m[2]); const ex = exportsOf(tgt);
+        for (const p of m[1].split(',')) { const x = p.trim().split(/\s+as\s+/)[0].trim(); if (x) assert.ok(ex.has(x), `${f} の import { ${x} } が ${m[2]} にある`); } } }
+    const gx = exportsOf(path.join(ROOT, 'js/tennis/game.js')); assert.ok(gx.has('openTennis') && /m\.openTennis\(/.test(fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8')) && /\{ openTennis \} = await import\('\.\/js\/tennis\/game\.js'\)/.test(fs.readFileSync(path.join(ROOT, 'tennis_test.html'), 'utf8')), 'play と tennis_test.html から openTennis を読める'); }
   // 点は番号つき：同じ点は 2 回入れない
   { const C = TM.makeMatch({ seed: 1, online: true }); const m = { k: 'pt', n: 1, w: 0, r: 'アウト', sc: { g: [0, 0], p: [1, 0], sv: 0 } };
     N.applyMsg(C, m); C.setupServe(); N.applyMsg(C, m); assert.deepStrictEqual(C.score.pts, [0, 1], '同じ番号の点は 1 回だけ'); }
@@ -5670,30 +5676,37 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const call = async (p, tok, b, t = now) => { const r = await W.tennisApi(new Request('https://w.example' + p, { method: 'POST', headers: { ...(tok ? { Authorization: 'Bearer ' + tok } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), env, t); return { s: r.status, j: await r.json() }; };
     assert.strictEqual((await call('/tennis/make', tC, { mode: 'friend' })).s, 403, '管理者でない人は作れない');
     assert.strictEqual((await call('/tennis/make', null, { mode: 'friend' })).s, 401);
-    const mk = await call('/tennis/make', tA, { mode: 'friend', look: { skin: 7 } });
+    // 1 試合（フレンド）：書き込みは約 4 回・呼び出しは約 5 回。待つ間は書かない
+    let ins = 0, calls = 0; { const s0 = rows.set.bind(rows); rows.set = (k, v) => { if (/^tn/.test(k)) ins++; return s0(k, v); }; }
+    const tc = (...a) => { calls++; return call(...a); };
+    const mk = await tc('/tennis/make', tA, { mode: 'friend', look: { skin: 7 }, seat: 'hosta1' });
     assert.ok(mk.s === 200 && N.okCode(mk.j.code) && mk.j.side === 0 && mk.j.tok, 'コードが出る');
     assert.strictEqual((await call('/tennis/join', tB, { code: 'ZZZZZ' })).s, 404, 'ない部屋');
-    const jn = await call('/tennis/join', tB, { code: mk.j.code, look: { skin: 9 } });
-    assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.peerLook.skin === 7, '入れる・相手の見た目');
-    assert.strictEqual((await call('/tennis/join', tA, { code: mk.j.code })).s, 409, '3 人目は入れない');
     const c = mk.j.code;
-    await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, st: { x: 1, z: 9, y: 3.1, r: 0 }, msgs: [{ s: 1, k: 'toss', d: 50 }], ack: 0 }, now + 100);
-    let g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, st: null, msgs: [], ack: 0 }, now + 200);
-    assert.ok(g.j.peer && g.j.peer.st.x === 1 && g.j.msgs.length === 1 && g.j.msgs[0].k === 'toss' && g.j.msgs[0].at === now + 50, '相手の立ち位置と出来事が届く');
-    g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 0 }, now + 300);
-    assert.strictEqual(g.j.msgs.length, 1, '受け取ったと言うまで残る');
-    await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 1 }, now + 400);
-    await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0 }, now + 500);
-    assert.strictEqual(JSON.parse(rows.get(`tn:${c}:0`).v).q.length, 0, '受け取った分は消える');
-    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 0, tok: 'x'.repeat(32), msgs: [], ack: 0 })).s, 410, 'ちがう印');
-    assert.ok(rows.get(`tn:${c}:0`).exp - (now + 500) <= 600e3, '10 分で消える');
-    // 合図（SDP）は大きくても通る・待つ POST は届いていればすぐ返る・ICE は STUN（鍵が無い時）
+    const jn = await tc('/tennis/join', tB, { code: c, look: { skin: 9 }, seat: 'guestb1' });
+    assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.peerLook.skin === 7 && jn.j.tok !== mk.j.tok, '入れる・相手の見た目');
+    assert.strictEqual(ins, 2, '作る時は部屋と数の 2 回・入るだけでは書かない');
+    const t2 = Date.now(); let g = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 1200 }, now + 100);
+    assert.ok(g.s === 200 && !g.j.peer.sdp && Date.now() - t2 >= 900 && ins === 2, '無ければ少し待ってから返る（待つ間は書かない＝生きている書き込みはしない）');
+    g = await tc('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', look: { skin: 9 }, sdp: 'v=0' + 'x'.repeat(3000) }, now + 200);
+    assert.ok(g.s === 200 && !g.j.peer.sdp, 'ゲストが offer（大きくても通る）を置く＝席を取る');
+    assert.strictEqual((await call('/tennis/join', tA, { code: c, seat: 'zz' })).s, 409, '3 人目は入れない');
+    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'other9', sdp: 'v=0y' })).s, 409, '別の席からは席を取れない');
+    const t1 = Date.now(); g = await tc('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 25000 }, now + 300);
+    assert.ok(g.j.peer.sdp.length > 3000 && g.j.peer.look.skin === 9 && Date.now() - t1 < 900, '届いている offer はすぐ受け取れる・ゲストの見た目');
+    await tc('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', sdp: 'v=0ans' }, now + 400);
+    g = await tc('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', wait: 25000 }, now + 500); // 本物は offer と同じ呼び出しで待つので、ここは 1 回少ない
+    assert.strictEqual(g.j.peer.sdp, 'v=0ans', 'answer が届く');
+    assert.ok(ins <= 4 && calls - 1 <= 5, `1 試合の書き込みは 4 回・呼び出しは 5 回（書き込み ${ins}・呼び出し ${calls - 1}）`);
+    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 0, tok: 'x'.repeat(32) })).s, 410, 'ちがう印');
+    assert.ok(rows.get('tn:' + c).exp - (now + 400) <= 600e3 && ![...rows.keys()].some((k) => /^tn:\w{5}:[01]$/.test(k)), '部屋は 1 行・10 分で消える');
+    await call('/tennis/leave', null, { code: c, side: 0, tok: mk.j.tok }, now + 600);
+    g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
+    assert.ok(g.j.peer.bye, '抜けたのが伝わる');
+    // 1 日の部屋の数は、書き込みの残りと呼び出しの割り当てから決まる
+    assert.ok(W.tnRoomLimit(0, 0) >= 100 && W.tnRoomLimit(0, 0) <= 2000 && W.tnRoomLimit(79990, 3) <= 3 && W.tnRoomLimit(70000, 0) < W.tnRoomLimit(0, 0), '部屋の数は書き込みの残りで減る');
+    // 合図（SDP）は大きくても通る・ICE は STUN（鍵が無い時）
     assert.ok(Array.isArray(mk.j.ice) && mk.j.ice.length && mk.j.turn === false && JSON.stringify(mk.j.ice).includes('stun:'), '鍵が無ければ STUN だけ');
-    await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [{ s: 1, k: 'sig', t: 'o', sdp: 'v=0' + 'x'.repeat(3000) }], ack: 1 }, now + 600);
-    const t1 = Date.now(); g = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0, wait: 25000 }, now + 700);
-    assert.ok(g.j.msgs.some((m) => m.k === 'sig' && m.sdp.length > 3000) && Date.now() - t1 < 900, '届いている合図はすぐ受け取れる');
-    const t2 = Date.now(); g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 1, wait: 1200 }, now + 800);
-    assert.ok(!g.j.msgs.length && Date.now() - t2 >= 900, '無ければ少し待ってから返る');
     { const ns = fs.readFileSync(path.join(ROOT, 'js/tennis/net.js'), 'utf8'); assert.ok(/L\.stop\(\);\s*T\.heard = Date\.now\(\);/.test(ns) && !/sessionStorage\.getItem\('tn\.seat'\)/.test(ns), 'つながった時から便りを数える（待っていた分で切らない）・席はページごと（複製したタブも別の席）'); }
     assert.ok(/waitMax: 25e3/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '待つのは 25 秒まで');
     // TURN の鍵（secret）があれば、Cloudflare の TURN の資格を返す（53 番は外す）。鍵は返事に出さない
@@ -5710,6 +5723,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const s2 = await call('/tennis/join', tA, { code: s1.j.code, seat: 'bbb222' });
     assert.ok(s2.s === 200 && s2.j.side === 1, '同じアカウントでも別の席なら入れる');
     assert.ok([...rows.keys()].every((k) => /^(tn|tnq|tnday:|me:|mev:|staff:|wc:)/.test(k)), '点数・記録は書かない');
+    await kv.put('tnday:2026-12-11', '2000'); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend' })).s, 429, 'きょうの部屋の上限');
   } finally { globalThis.fetch = realFetch; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');
   // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ

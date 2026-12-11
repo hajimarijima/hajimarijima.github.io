@@ -9,6 +9,7 @@ export const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 0・O・1・I �
 export const CODE_LEN = 5;
 export const WAIT_MS = 25000; // 受け口で待つ長さ（1 回の POST）
 export const SNAP_HZ = 30; // 立ち位置を送る回数（1 秒）
+export const RANDOM_WAIT_MS = 165e3; // ランダムで相手を待つ長さ（受け口の tnq は 3 分）
 export const PEER_LOST_MS = 4000; // データチャネルで便りがこれより長く無いと「とぎれた」
 export const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }]; // 受け口から ICE が来ない時
 
@@ -156,32 +157,28 @@ export function makeLink(post) {
   // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
   const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); return j; };
   const took = (j, mode) => { Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null, ice: Array.isArray(j.ice) && j.ice.length ? j.ice : STUN, turn: !!j.turn, alive: true }); return j; };
-  L.make = async (mode, look) => took(need(await post('/tennis/make', { mode, look, seat })), mode);
-  L.join = async (code, look) => took(need(await post('/tennis/join', { code, look, seat })), 'friend');
-  // 1 回の POST：自分の分を置いて、相手の分（ack より新しい物）を受け取る。wait があれば、届くまで受け口で待つ
-  L.sync = async (msgs = [], wait = 0) => {
-    const j = await post('/tennis/sync', { code: L.code, side: L.side, tok: L.tok, msgs, ack: L.ack, wait });
+  L.make = async (mode, look) => { L.look = look; return took(need(await post('/tennis/make', { mode, look, seat })), mode); };
+  L.join = async (code, look) => { L.look = look; return took(need(await post('/tennis/join', { code, look, seat })), 'friend'); };
+  // 1 回の POST：自分の sdp（ゲストは offer・ホストは answer）を置いて、相手の sdp を受け取る。wait があれば、届くまで受け口で待つ（待つ間、受け口は書かない）
+  L.sync = async (sdp = null, wait = 0) => {
+    const j = await post('/tennis/sync', { code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait });
     if (!j || j.error) throw Object.assign(new Error((j && j.error) || 'net'), { code: (j && j.error) || 'net' });
     if (j.peer) { L.peer = j.peer; if (j.peer.look) L.peerLook = j.peer.look; }
-    const got = [];
-    for (const m of j.msgs || []) if (m && m.s > L.ack) { L.ack = m.s; got.push(m); }
-    return { peer: j.peer || null, msgs: got };
+    return { peer: j.peer || null, sdp: j.peer && typeof j.peer.sdp === 'string' ? j.peer.sdp : null };
   };
-  L.sendSig = (o, wait = 0) => L.sync([{ s: ++L.seq, k: 'sig', ...o }], wait);
-  // 相手の合図（kind：'o' offer・'a' answer）を待つ。相手が抜けたら 'bye'、間に合わなければ 'noanswer'
+  L.sendSig = (o, wait = 0) => L.sync(o.sdp, wait);
+  // 相手の sdp を待つ。相手が抜けたら 'bye'、間に合わなければ 'noanswer'（ランダムでだれも来ない時は 'nobody'）
   L.waitSig = async (kind, maxMs = 10 * 60e3, first = null) => {
     const t0 = Date.now();
     let r = first;
     for (;;) {
       if (r) {
-        const m = r.msgs.find((q) => q.k === 'sig' && q.t === kind && typeof q.sdp === 'string');
-        if (m) return m;
+        if (r.sdp) return { t: kind, sdp: r.sdp };
         if (r.peer && r.peer.bye) throw Object.assign(new Error('bye'), { code: 'bye' });
-        if (L.onPeer) L.onPeer(r.peer);
       }
       if (!L.alive) throw Object.assign(new Error('stop'), { code: 'stop' });
-      if (Date.now() - t0 > maxMs) throw Object.assign(new Error('noanswer'), { code: 'noanswer' });
-      r = await L.sync([], WAIT_MS);
+      if (Date.now() - t0 > maxMs) { const c = kind === 'o' && L.mode === 'random' ? 'nobody' : 'noanswer'; throw Object.assign(new Error(c), { code: c }); }
+      r = await L.sync(null, Math.min(WAIT_MS, Math.max(1000, maxMs - (Date.now() - t0))));
     }
   };
   L.leave = async () => {
@@ -240,7 +237,7 @@ export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
       await pc.setRemoteDescription({ type: 'answer', sdp: a.sdp });
     } else {
       pc.ondatachannel = (e) => hook(e.channel);
-      const o = await L.waitSig('o');
+      const o = await L.waitSig('o', L.mode === 'random' ? RANDOM_WAIT_MS : 10 * 60e3); // ランダムは待つ部屋が 3 分で見えなくなるので、それまで
       await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await gather(pc);
@@ -275,35 +272,32 @@ export function localPost() {
   return async (path, b) => {
     await sleep(40 + Math.random() * 40);
     const t = Date.now();
-    const side = (code, s, look) => { const k = tok(); put(`${code}:${s}`, { tok: k, at: t, seq: 0, ack: 0, q: [], look: look || null }); return k; };
+    const open = (r) => r && !r.g && !r.bye && t - r.at < 600e3;
+    const join = (code, r) => ({ code, side: 1, tok: r.t1, peerLook: r.h || null, ice: [] }); // 書かない（席は offer を置いた時に取る）
     if (path === '/tennis/make') {
       if (b.mode === 'random') {
-        const q = get('q');
-        if (q && get(q.code + ':0') && !get(q.code + ':1') && t - get(q.code + ":0").at < 40000 && q.who !== sessionStorage.getItem('tnwho')) {
-          localStorage.removeItem(P + 'q');
-          return { code: q.code, side: 1, tok: side(q.code, 1, b.look), peerLook: get(q.code + ':0').look, ice: [] };
-        }
+        const q = get('q'), r = q && get(q.code);
+        if (open(r) && t - r.at < 170e3 && q.seat !== b.seat) return join(q.code, r);
       }
-      const code = rnd(CODE_LEN); put(code, { at: t, kind: b.mode });
-      if (!sessionStorage.getItem('tnwho')) sessionStorage.setItem('tnwho', tok());
-      if (b.mode === 'random') put('q', { code, at: t, who: sessionStorage.getItem('tnwho') });
-      return { code, side: 0, tok: side(code, 0, b.look), ice: [] };
+      const code = rnd(CODE_LEN); put(code, { at: t, kind: b.mode, seat: b.seat, t0: tok(), t1: tok(), h: b.look || null, g: null, o: null, a: null, bye: 0 });
+      if (b.mode === 'random') put('q', { code, at: t, seat: b.seat });
+      return { code, side: 0, tok: get(code).t0, ice: [] };
     }
     if (path === '/tennis/join') {
-      const m = get(b.code); if (!m || t - m.at > 600e3) return { error: 'nocode' };
-      if (get(b.code + ':1')) return { error: 'full' };
-      return { code: b.code, side: 1, tok: side(b.code, 1, b.look), peerLook: (get(b.code + ':0') || {}).look || null, ice: [] };
+      const r = get(b.code); if (!r || r.kind !== 'friend' || r.bye || t - r.at > 600e3) return { error: 'nocode' };
+      if (r.g) return { error: 'full' };
+      return join(b.code, r);
     }
-    const key = `${b.code}:${b.side}`, me = get(key);
-    if (!me || me.tok !== b.tok) return { error: 'gone' };
-    if (path === '/tennis/leave') { me.bye = true; me.at = t; put(key, me); return { ok: true }; }
-    const peer0 = get(`${b.code}:${1 - b.side}`);
-    me.q = (me.q || []).filter((m) => m.s > ((peer0 && peer0.ack) || 0));
-    for (const m of b.msgs || []) if (m.s > (me.seq || 0)) { me.q.push(m); me.seq = m.s; }
-    me.ack = b.ack; me.at = t; put(key, me);
-    const reply = () => { const peer = get(`${b.code}:${1 - b.side}`); return { now: Date.now(), peer: peer ? { at: peer.at, look: peer.look || null, bye: !!peer.bye } : null, msgs: peer ? (peer.q || []).filter((m) => m.s > (b.ack || 0)) : [] }; };
-    let r = reply();
-    for (const end = t + Math.min(WAIT_MS, Number(b.wait) || 0); !r.msgs.length && !(r.peer && r.peer.bye) && Date.now() < end;) { await sleep(250); r = reply(); }
-    return r;
+    let r = get(b.code);
+    if (!r || b.tok !== (b.side ? r.t1 : r.t0)) return { error: 'gone' };
+    if (path === '/tennis/leave') { r.bye |= 1 << b.side; put(b.code, r); return { ok: true }; }
+    if (b.side === 1) {
+      if (r.g && r.g.seat !== b.seat) return { error: 'full' };
+      if (b.sdp && !r.o) { r.o = b.sdp; r.g = { seat: b.seat, look: b.look || null }; put(b.code, r); }
+    } else if (b.sdp && !r.a) { r.a = b.sdp; put(b.code, r); }
+    const peerOf = (x) => (b.side === 0 ? { look: (x.g && x.g.look) || null, sdp: x.o, bye: !!(x.bye & 2) } : { look: x.h || null, sdp: x.a, bye: !!(x.bye & 1) });
+    let p = peerOf(r);
+    for (const end = t + Math.min(WAIT_MS, Number(b.wait) || 0); !p.sdp && !p.bye && Date.now() < end;) { await sleep(250); r = get(b.code); if (!r) return { error: 'gone' }; p = peerOf(r); }
+    return { now: Date.now(), peer: p };
   };
 }
