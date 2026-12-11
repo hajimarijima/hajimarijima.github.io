@@ -422,7 +422,7 @@ export function makePark() {
   }
   // ---------- 観覧車（奥の左）：A の字の足 4 本・軸・2 枚の輪・スポーク・明かり・ゴンドラ 12（いつも下向き） ----------
   // hub は「いちばん下のゴンドラの底（hub - R - 2.42）」が乗り場の段（0.75）より 0.6 上になる高さ（前は 12.4 で床に 0.27 めり込んでいた）
-  const FW = { x: -10, z: -9, R: 9.5, hub: 13.3, half: 1.25 };
+  const FW = { x: -10, z: -9, R: 9.5, hub: 15.4, half: 1.25 }; // 12/11：村人が中に座れる大きさのゴンドラ（下 4.48）にしたので、hub を上げて乗り場の段から 0.67 あける
   V(g, FW.x - 5.5, FW.x + 5.5, 0.12, 0.55, FW.z - 3.2, FW.z + 3.2, 0xb8aa90);    // 乗り場の台
   V(g, FW.x - 1.8, FW.x + 1.8, 0.55, 0.75, FW.z + 0.4 - 1.6, FW.z + 1.6, 0xc8b898);
   // 足 4 本：斜めの棒の切り口が台に沈まないよう、台の上に足の受け（鉄の板）を置いて、棒はその中から立ち上げる
@@ -446,12 +446,16 @@ export function makePark() {
   for (let k = 0; k < NG; k++) {
     const a = k / NG * Math.PI * 2; rod(wheel, [Math.cos(a) * FW.R, Math.sin(a) * FW.R, -FW.half], [Math.cos(a) * FW.R, Math.sin(a) * FW.R, FW.half], 0.08, 0xd0d0d0, 6);
     const gp = grp(g, 0, 0, 0); const col = GC[k % GC.length];
-    rod(gp, [0, 0, 0], [0, -0.75, 0], 0.05, 0x7a7e86, 6);
-    V(gp, -0.75, 0.75, -2.3, -0.75, -0.7, 0.7, col);                      // 箱
-    V(gp, -0.6, 0.6, -1.75, -1.05, 0.68, 0.74, 0x8fc4dc); V(gp, -0.6, 0.6, -1.75, -1.05, -0.74, -0.68, 0x8fc4dc); // 窓
-    for (const sx of [-1, 1]) V(gp, sx * 0.74, sx * 0.8, -1.75, -1.05, -0.55, 0.55, 0x8fc4dc);
-    const rf = add(gp, new THREE.ConeGeometry(1.05, 0.55, 4), sh(col, 0.75)); rf.position.y = -0.55; rf.rotation.y = Math.PI / 4;
-    V(gp, -0.8, 0.8, -2.42, -2.28, -0.75, 0.75, sh(col, 0.7));
+    // ゴンドラ（中が空いた箱）：村人（背 3.8）が座れる大きさ。前後の壁は z ±0.97〜1.03（輪の内がわ 1.05 に当たらない）。腰の高さから上は窓（中の人が見える）
+    rod(gp, [0, 0, 0], [0, -1.39, 0], 0.06, 0x7a7e86, 6);
+    V(gp, -1.48, 1.48, -4.48, -4.22, -1.03, 1.03, sh(col, 0.7));            // 床
+    for (const [y0, y1] of [[-4.22, -3.05], [-1.65, -1.45]]) {                // 腰の壁・上の帯
+      for (const sz of [-1, 1]) V(gp, -1.39, 1.39, y0, y1, sz * 0.97, sz * 1.03, col);
+      for (const sx of [-1, 1]) V(gp, sx * 1.33, sx * 1.39, y0, y1, -0.97, 0.97, col);
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) V(gp, sx * 1.25, sx * 1.39, -3.05, -1.65, sz * 0.89, sz * 1.03, col); // すみの柱
+    V(gp, -1.39, 1.39, -1.45, -1.39, -1.03, 1.03, 0xf6f2e6);                  // 天井
+    const rf = add(gp, new THREE.ConeGeometry(1.94, 0.9, 4), sh(col, 0.75)); rf.position.y = -0.94; rf.rotation.y = Math.PI / 4; rf.scale.z = 0.727;
     gon.push({ gp, a });
   }
   UP.push((t) => {
@@ -459,25 +463,25 @@ export function makePark() {
     for (const q of gon) { const a = q.a + r; q.gp.position.set(FW.x + Math.cos(a) * FW.R, FW.hub + Math.sin(a) * FW.R, FW.z); q.gp.rotation.z = Math.sin(t * 1.3 + q.a * 3) * 0.04; }
   });
   // ---------- メリーゴーランド（奥の右）：段の台・まん中の柱・しまの円すい屋根・ふちのたれ幕と明かり・回る床と上下する馬 8 頭 ----------
-  const MR = { x: 12, z: -7, r: 5.2 };
+  const MR = { x: 12, z: -7, r: 6.5 }; // 12/11：村人（背 3.8）がまたがれる馬（1.9 倍）にしたので、台を広げ（馬どうしが当たらない）、屋根を 1.0 上げた
   C(g, MR.r + 0.6, MR.r + 0.7, 0.4, 0xb8aa90, MR.x, 0.32, MR.z, 40);
   const mg = grp(g, MR.x, 0.52, MR.z);
   C(mg, MR.r, MR.r, 0.32, 0xf2e2b8, 0, 0.16, 0, 40); C(mg, MR.r + 0.06, MR.r + 0.06, 0.12, 0xd84a3a, 0, 0.3, 0, 40);
-  C(mg, 0.9, 0.9, 5.2, 0xf6d8a0, 0, 2.9, 0, 16); C(mg, 1.0, 1.0, 0.3, 0xd4af37, 0, 0.5, 0, 16); C(mg, 1.0, 1.0, 0.3, 0xd4af37, 0, 5.3, 0, 16);
-  for (let k = 0; k < 16; k++) { const c = add(mg, new THREE.ConeGeometry(MR.r + 0.5, 2.6, 32, 1, false, k * Math.PI / 8, Math.PI / 8), k % 2 ? 0xffffff : 0xd84a3a); c.position.y = 6.8; }
-  C(mg, MR.r + 0.5, MR.r + 0.5, 0.7, 0xd84a3a, 0, 5.3, 0, 40, true);
-  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; S(mg, 0.13, MG(0xfff0a0, 0.9), Math.cos(a) * (MR.r + 0.56), 5.25, Math.sin(a) * (MR.r + 0.56), 1, 1, 1, 8); const sc = add(mg, new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xf2c23a); sc.position.set(Math.cos(a + 0.157) * (MR.r + 0.5), 4.95, Math.sin(a + 0.157) * (MR.r + 0.5)); sc.rotation.y = -a; }
-  S(mg, 0.4, 0xd4af37, 0, 8.2, 0, 1, 1, 1, 12); C(mg, 0.04, 0.04, 0.9, 0x6a6a6a, 0, 8.8, 0, 6);
+  C(mg, 0.9, 0.9, 6.2, 0xf6d8a0, 0, 3.4, 0, 16); C(mg, 1.0, 1.0, 0.3, 0xd4af37, 0, 0.5, 0, 16); C(mg, 1.0, 1.0, 0.3, 0xd4af37, 0, 6.3, 0, 16);
+  for (let k = 0; k < 16; k++) { const c = add(mg, new THREE.ConeGeometry(MR.r + 0.5, 2.6, 32, 1, false, k * Math.PI / 8, Math.PI / 8), k % 2 ? 0xffffff : 0xd84a3a); c.position.y = 7.8; }
+  C(mg, MR.r + 0.5, MR.r + 0.5, 0.7, 0xd84a3a, 0, 6.3, 0, 40, true);
+  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; S(mg, 0.13, MG(0xfff0a0, 0.9), Math.cos(a) * (MR.r + 0.56), 6.25, Math.sin(a) * (MR.r + 0.56), 1, 1, 1, 8); const sc = add(mg, new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xf2c23a); sc.position.set(Math.cos(a + 0.157) * (MR.r + 0.5), 5.95, Math.sin(a + 0.157) * (MR.r + 0.5)); sc.rotation.y = -a; }
+  S(mg, 0.4, 0xd4af37, 0, 9.2, 0, 1, 1, 1, 12); C(mg, 0.04, 0.04, 0.9, 0x6a6a6a, 0, 9.8, 0, 6);
   const horses = [];
   const HC = [[0xffffff, 0xf2c23a], [0x8a5a3a, 0x3a2a1a], [0xf4d8e8, 0xd84a8a], [0xd8e8f8, 0x4a7ad8]];
   for (let k = 0; k < 8; k++) {
     const a = k / 8 * Math.PI * 2, rr = MR.r - 1.3;
-    const pole = C(mg, 0.06, 0.06, 4.7, 0xd4af37, Math.cos(a) * rr, 2.65, Math.sin(a) * rr, 8);
+    const pole = C(mg, 0.07, 0.07, 5.7, 0xd4af37, Math.cos(a) * rr - Math.sin(a) * 1.0, 3.15, Math.sin(a) * rr + Math.cos(a) * 1.0, 8); // 柱は馬の首を通す（乗った人の顔・手より前）
     const hg = grp(mg, Math.cos(a) * rr, 0.3, Math.sin(a) * rr, -a); // 正面（+z）を回る向き（-a の接線）へ
-    const hs = makeHorse(...HC[k % 4]); hs.scale.setScalar(1.25); hg.add(hs);
+    const hs = makeHorse(...HC[k % 4]); hs.scale.setScalar(1.9); hg.add(hs);
     horses.push({ hg, ph: k * 0.9 }); void pole;
   }
-  UP.push((t) => { mg.rotation.y = -t * 0.5; for (const h of horses) h.hg.position.y = 0.45 + (Math.sin(t * 2.2 + h.ph) * 0.5 + 0.5) * 0.7; });
+  UP.push((t) => { mg.rotation.y = -t * 0.5; for (const h of horses) h.hg.position.y = 0.45 + (Math.sin(t * 2.2 + h.ph) * 0.5 + 0.5) * 0.5; });
   // ---------- コーヒーカップ（手前の右）：回る台と 4 つのカップ ----------
   const CU = { x: 13, z: 10, r: 4.6 };
   C(g, CU.r + 0.4, CU.r + 0.5, 0.3, 0xb8aa90, CU.x, 0.27, CU.z, 36);
@@ -489,14 +493,13 @@ export function makePark() {
   const CC = [0xf48ab0, 0x7cc05a, 0x4aa0e0, 0xf2a226];
   for (let k = 0; k < 4; k++) {
     const a = k / 4 * Math.PI * 2 + 0.4, rr = 2.7;
-    const cp = grp(cg, Math.cos(a) * rr, 0.2, Math.sin(a) * rr);
+    const cp = grp(cg, Math.cos(a) * rr, 0.2, Math.sin(a) * rr); cp.scale.setScalar(1.5); // 村人が座れる大きさ（まん中のハンドルはなし：座った人の脚が当たる）
     C(cp, 0.35, 0.55, 0.25, 0xdcdcdc, 0, 0.12, 0, 14);
     const body = add(cp, new THREE.CylinderGeometry(1.05, 0.7, 1.0, 22, 1, true), new THREE.MeshLambertMaterial({ color: CC[k], side: THREE.DoubleSide })); body.position.y = 0.75;
     C(cp, 0.7, 0.7, 0.06, sh(CC[k], 0.7), 0, 0.28, 0, 22);
     const rimT = add(cp, new THREE.TorusGeometry(1.05, 0.08, 6, 26), 0xffffff); rimT.position.y = 1.25; rimT.rotation.x = Math.PI / 2;
     const hd = add(cp, new THREE.TorusGeometry(0.32, 0.09, 6, 14), CC[k]); hd.position.set(1.12, 0.78, 0);
     for (let j = 0; j < 6; j++) { const aa = j / 6 * Math.PI * 2; S(cp, 0.1, 0xffffff, Math.cos(aa) * 0.92, 0.85, Math.sin(aa) * 0.92, 1, 1, 0.4, 8).rotation.y = -aa; }
-    C(cp, 0.22, 0.22, 0.6, 0x9a9aa0, 0, 0.6, 0, 10); disc(cp, 0.4, 0.06, 0x555a60, 0, 0.95, -0.03, 14).rotation.x = 0; // まん中のハンドル
     cups.push({ cp, ph: k });
   }
   UP.push((t) => { cg.rotation.y = t * 0.35; for (const c of cups) c.cp.rotation.y = t * (1.1 + c.ph * 0.15) * (c.ph % 2 ? -1 : 1); });

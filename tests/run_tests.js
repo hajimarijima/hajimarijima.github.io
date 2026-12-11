@@ -5628,7 +5628,10 @@ at('新しい建物と村人の出来事（ためし）：管理者か手元だ�
   assert.ok(/const evLocal = \/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\)/.test(tw) && /if \(W && W\.me && W\.me\.staff\) evGo\(\)/.test(tw), '管理者か手元だけ');
   const src = ['townevents.js', 'townevents_rules.js'].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
   assert.ok(!/fetch\(|localStorage\.setItem|apiUrl|workers\.dev/.test(src), 'サーバーに書かない');
-  assert.ok(/ch\.rotation\.y = Math\.atan2\(end\.x - st\.x, end\.z - st\.z\)/.test(src) && /face\(ch, Math\.atan2\(dx, dz\), dt\)\) \{ const st/.test(src), '進む向きを向いてから歩く');
+  assert.ok(/ch\.rotation\.y = Math\.atan2\(wp\[1\]\.x - wp\[0\]\.x, wp\[1\]\.z - wp\[0\]\.z\)/.test(src) && /face\(ch, Math\.atan2\(dx, dz\), dt\)\) \{ const st/.test(src), '進む向きを向いてから歩く');
+  // 並びは動画 minade5（video/p21/cap.cjs の PLAN）と同じ。遊園地の入園は 50 島コイン（受け口に払う口がないので準備中の表示だけ）
+  assert.ok(/\{ id: 'police', row: 'n', x: 71\.5 \}/.test(src) && /\{ id: 'park', big: true, cx: 88\.0, front: -11\.2, rot: 0 \}/.test(src) && /const VS = 1\.9/.test(src), '動画の並び');
+  assert.ok(src.includes("addRow('入園', '50 島コイン（準備中）', 'coin')"), '入園 50 島コイン');
 });
 
 (async () => {

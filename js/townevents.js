@@ -1,19 +1,34 @@
 // 島の新しい建物と村人の出来事（ためし・管理者だけ）。js/town.js が、管理者（W.me.staff）か手元（localhost）の時だけ読み込む。ほかの人には何も変わらない。
-//   1. 建物：動画の模型（js/townev_models_a.js：歯医者さん・スーパー・遊園地・田んぼ／js/townev_models_b.js：警察署・映画館・犬猫カフェ・八百屋・はにわの銅像）を、
-//      家並み・道・家・木・岩・池・水に重ならない空いた所に置く（正面の前も人が立てるように空ける）。当たりは window.TOWN.addSolid の円で。
-//   2. 押すとカード：名前（格）・誰の案か・いいね数・今の長・出来事の記録・中のようす。遊園地は観覧車などに「乗る」（見るだけ）。
-//   3. 出来事（js/townevents_rules.js：日付と村人から決まる。サーバーに書かない）：その建物の前へ村人が歩いて来て（進む向きを向いて）、頭の上に吹き出し・前の看板に 1 行。
+//   1. 建物：動画 minade5 の並び（video/p21/cap.cjs の PLAN と placed.json）をそのまま島の単位（1.9 倍）にして、1 つの通りごと空き地に置く。
+//      板の通りの北に 警察署・歯医者さん・スーパー・映画館、そのうしろに広い遊園地（門から通りへ土の小道）。南に 犬猫カフェ・八百屋・はにわの銅像と田んぼ。
+//      家・道・家並み・木・岩・池・水・動物に重ならない所をさがし、ほかの物は動かさない。当たりは window.TOWN.addSolid の円で。
+//   2. 押すとカード：名前（格）・誰の案か・いいね数・今の長・出来事の記録・中のようす。遊園地は「入園 50 島コイン（準備中）」と、観覧車などに乗った景色。
+//   3. 出来事（js/townevents_rules.js：日付と村人から決まる。サーバーに書かない）：通りを歩いて来て（進む向きを向いて）建物の前で、建物に合った動き
+//      （警察署で敬礼と手をふる・田んぼで稲刈り・スーパーと八百屋はかごを持つ ほか）。頭の上に吹き出し・前の看板に 1 行。
+//   4. 遊園地ではいつも村人が遊ぶ：メリーゴーランドの馬にまたがって回る・コーヒーカップに座って回る・観覧車のゴンドラに座る（めり込まない大きさ・姿勢）。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { makeCharacter, animate, chibiOf } from './character.js';
+import { makeCharacter, animate, chibiOf, setTool } from './character.js';
 import { skinSrc, skinSlim } from './common.js';
 import { icon } from './icons.js';
 import { hideDecoInVillage } from './village_top.js';
 import { BLOCK, CHUNK } from './terrain_gen.js';
-import { EV_BLDGS, eventsOn, bldgStatus, jstDate } from './townevents_rules.js';
+import { EV_BLDGS, eventsOn, bldgStatus, jstDate, evPeople, seeded } from './townevents_rules.js';
 
-const ORDER = ['park', 'paddy', 'super', 'theater', 'police', 'dentist', 'petcafe', 'yaoya', 'haniwa']; // 大きい物から場所を決める
+const PX = 1 / 16; // キャラの 1 ドット（js/character.js と同じ）
+// ---------- 動画 minade5 の並び（遊びの村の単位 × 1.9 ＝ 島の単位） ----------
+const VS = 1.9, ROAD = 2.0 * VS, MIDX = 92 * VS; // ROAD：通りのまん中から建物の正面まで。MIDX：並びの原点（通りのまん中あたり）
+const PLAN = [
+  { id: 'police', row: 'n', x: 71.5 }, { id: 'dentist', row: 'n', x: 78.6 }, { id: 'super', row: 'n', x: 91.8 }, { id: 'theater', row: 'n', x: 103.2 },
+  { id: 'petcafe', row: 's', x: 71.5 }, { id: 'yaoya', row: 's', x: 78.8 }, { id: 'haniwa', row: 's', x: 85.0 },
+  { id: 'park', big: true, cx: 88.0, front: -11.2, rot: 0 }, { id: 'paddy', big: true, cx: 104.0, front: 3.6, rot: Math.PI },
+];
+const STREET = { x0: 69.5 * VS - MIDX, x1: 114.5 * VS - MIDX, hw: 0.95 * VS }; // 板の通り（幅 3.6）
+const LANE = 0.95; // 通りの上の歩く筋（北の建物へ行く人は -、南へは +。向かいの人とぶつからない）
+const SPOT = 1.3;  // 建物の正面から人が立つ所まで（看板は 0.6）
+const ACT = { police: 'salute', dentist: 'nod', super: 'basket', yaoya: 'basket', paddy: 'gather', park: 'wave', theater: 'talk', petcafe: 'wave', haniwa: 'bow' }; // 出来事の時の動き
+const FACE_IN = new Set(['paddy', 'haniwa']); // 田んぼ（稲を刈る）・銅像（おじぎ）は建物の方を向く
 const INSIDE = {
   police: '受付と相談の窓口・2 階に通信室',
   dentist: '診察いす 2 台・明るい待合室',
@@ -41,20 +56,12 @@ const CSS = `.tev-bub{font:800 13px/1.4"BIZ UDPGothic","Yu Gothic",sans-serif;co
 .tev-rows{padding:8px 12px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0}
 .tev-row{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
 .tev-row i{flex:none;font-style:normal;font-size:12px;padding:1px 8px;border-radius:9px;background:#efe4d0;color:#6a5236}
-.tev-row i.log{background:#e2ecf8;color:#3a5a8a}.tev-row i.up{background:#fde3c0;color:#a0561c}.tev-row i.in{background:#dcefd8;color:#3a7a3a}
+.tev-row i.coin{background:#fff0c8;color:#8a5a00}.tev-row i.log{background:#e2ecf8;color:#3a5a8a}.tev-row i.up{background:#fde3c0;color:#a0561c}.tev-row i.in{background:#dcefd8;color:#3a7a3a}
 .tev-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.5;padding-bottom:3px;margin-bottom:-3px}
 @media (max-width:400px){.tev-sign{font-size:11px;padding:2px 6px}.tev-bub{font-size:12px}.tev-box{font-size:13px}.tev-top b{font-size:17px}.tev-row{gap:6px}.tev-row i{font-size:11px;padding:1px 6px}.tev-rides button{font-size:12px}}`;
 function addCss() { if (document.getElementById('tev-css')) return; const s = document.createElement('style'); s.id = 'tev-css'; s.textContent = CSS; document.head.append(s); }
 // 1 行に収める：はみ出す時は字を少しずつ小さく（10px まで）
 function fitLine(el, min = 10) { let fs = parseFloat(getComputedStyle(el).fontSize) || 14; while (el.scrollWidth > el.clientWidth + 0.5 && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; } if (el.scrollWidth <= el.clientWidth + 0.5) el.style.overflow = 'visible'; } // 収まったら切らない（_ の下がけずれない）
-
-let MK = null;
-async function makers() {
-  if (MK) return MK;
-  const [A, B] = await Promise.all([import('./townev_models_a.js'), import('./townev_models_b.js')]);
-  MK = { dentist: A.makeDentist, super: A.makeSuper, park: A.makePark, paddy: A.makePaddy, police: B.makePolice, theater: B.makeTheater, petcafe: B.makePetCafe, yaoya: B.makeGreengrocer, haniwa: B.makeHaniwaL };
-  return MK;
-}
 
 // ---------- 置く所をさがす ----------
 // 回した長方形（まん中 x,z・向き ry・模型の座標の x0..x1, z0..z1）の上の点
@@ -66,7 +73,99 @@ function rectPts(x, z, ry, r, step = 1.6) {
 }
 const toLocal = (P, wx, wz) => { const dx = wx - P.x, dz = wz - P.z, c = Math.cos(P.ry), s = Math.sin(P.ry); return [dx * c - dz * s, dx * s + dz * c]; };
 const W2L = (P, lx, lz) => { const c = Math.cos(P.ry), s = Math.sin(P.ry); return { x: P.x + lx * c + lz * s, z: P.z - lx * s + lz * c }; }; // 模型の座標 → 世界
-const inRect = (P, r, wx, wz, m = 0) => { const [lx, lz] = toLocal(P, wx, wz); return lx > r.x0 - m && lx < r.x1 + m && lz > r.z0 - m && lz < r.z1 + m; };
+const inBox = (r, lx, lz, m = 0) => lx > r.x0 - m && lx < r.x1 + m && lz > r.z0 - m && lz < r.z1 + m;
+const B2C = (B, bx, bz) => { const c = Math.cos(B.rot), s = Math.sin(B.rot); return { x: B.lx + bx * c + bz * s, z: B.lz - bx * s + bz * c }; }; // 建物の座標 → 並びの座標
+
+// 並び（並びの座標：x が通りに沿う向き・z が通りを横切る向き。北の列は z が負）を動画と同じ決め方で作る
+function layout(MKS) {
+  const L = [];
+  for (const p of PLAN) {
+    const g = MKS[p.id](); g.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g);
+    const rot = p.big ? p.rot : p.row === 'n' ? 0 : Math.PI, flip = rot !== 0;
+    const rx0 = flip ? -b.max.x : b.min.x, rz0 = flip ? -b.max.z : b.min.z, rz1 = flip ? -b.min.z : b.max.z;
+    let x, z;
+    if (p.big) { x = p.cx * VS; z = rot === 0 ? p.front * VS - rz1 : p.front * VS - rz0; } // 大きい物は決まった中心と正面
+    else { x = p.x * VS - rx0; z = p.row === 'n' ? -ROAD - rz1 : ROAD - rz0; }         // 通りの両がわ：左のはしと正面をそろえる
+    const B = { id: p.id, g, lx: x - MIDX, lz: z, rot, row: p.row || (rot === 0 ? 'n' : 's'), body: { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z }, top: b.max.y };
+    const cx = (B.body.x0 + B.body.x1) / 2;
+    B.spotX = p.id === 'park' ? 0 : cx; // 人が立つ所（正面の前）。遊園地は門の前
+    B.signAt = p.id === 'park' ? [10.5, B.body.z1 + 0.6] : B.body.x1 - cx >= 3.4 ? [cx + 2.7, B.body.z1 + 0.6] : [B.body.x0 - 0.9, B.body.z1 - 0.6]; // 看板：正面の右（せまい銅像は横）
+    const a = B2C(B, B.body.x0, B.body.z0), c2 = B2C(B, B.body.x1, B.body.z1);
+    B.cbox = { x0: Math.min(a.x, c2.x), x1: Math.max(a.x, c2.x), z0: Math.min(a.z, c2.z), z1: Math.max(a.z, c2.z) }; // 並びの座標の箱
+    L.push(B);
+  }
+  // 土の小道：遊園地の門から通りへ・田んぼと各建物の入口から通りへ
+  const paths = [];
+  for (const B of L) {
+    const f = B2C(B, B.spotX, B.body.z1), w = B.id === 'park' ? 1.9 : 0.8;
+    const zEdge = f.z < 0 ? -STREET.hw : STREET.hw;
+    paths.push({ x0: f.x - w, x1: f.x + w, z0: Math.min(f.z, zEdge), z1: Math.max(f.z, zEdge) });
+  }
+  // 空いているか確かめる四角（並びの座標）：建物＋まわり 0.8・通り・小道・遊園地と田んぼの前
+  const pk = L.find((b) => b.id === 'park'), pd = L.find((b) => b.id === 'paddy');
+  const checks = [...L.map((b) => ({ x0: b.cbox.x0 - 0.8, x1: b.cbox.x1 + 0.8, z0: b.cbox.z0 - 0.8, z1: b.cbox.z1 + 0.8 })),
+    { x0: STREET.x0, x1: STREET.x1, z0: -ROAD, z1: ROAD }, ...paths,
+    { x0: pk.cbox.x0, x1: pk.cbox.x1, z0: pk.cbox.z1, z1: pk.cbox.z1 + 2.2 }, { x0: pd.cbox.x0, x1: pd.cbox.x1, z0: ROAD, z1: pd.cbox.z0 }];
+  return { L, paths, checks };
+}
+
+let MK = null;
+async function makers() {
+  if (MK) return MK;
+  const [A, B] = await Promise.all([import('./townev_models_a.js'), import('./townev_models_b.js')]);
+  MK = { dentist: A.makeDentist, super: A.makeSuper, park: A.makePark, paddy: A.makePaddy, police: B.makePolice, theater: B.makeTheater, petcafe: B.makePetCafe, yaoya: B.makeGreengrocer, haniwa: B.makeHaniwaL };
+  return MK;
+}
+
+// 村人（背 3.8）
+const holderOf = (v, s = 1.9) => { const h = new THREE.Group(); h.scale.setScalar(s); const m = makeCharacter(skinSrc(v), { slim: skinSlim(v), chibi: chibiOf(v) }); Object.assign(h.userData, m.userData); h.add(m); h.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return h; };
+const hipOf = (h) => h.userData.parts.rleg.position.y; // 脚の付け根の高さ（キャラの単位）
+
+// ---------- 乗り物に乗る ----------
+// 馬：またがる（脚を馬の胴の両がわへ開く。馬の胴・くらの幅 ±0.25 に当たらない所から下ろす）・両手は前の柱へ
+// カップ：カップの中に座って脚を前へ（床に当たらない角度）。手は体の横
+// ゴンドラ：床に座って脚をまっすぐ前へ。手はひざの上
+function ridePose(h, kind, t) {
+  animate(h, 'idle', t);
+  const P = h.userData.parts;
+  if (kind === 'merry') {
+    P.rleg.position.x = -5 * PX; P.lleg.position.x = 5 * PX;
+    P.rleg.rotation.set(-0.3, 0, -0.6); P.lleg.rotation.set(-0.3, 0, 0.6);
+    P.rarm.rotation.set(-0.95, 0, 0.1); P.larm.rotation.set(-0.95, 0, -0.1);
+    P.head.rotation.y = Math.sin(t * 0.9 + h.userData.seed * 6) * 0.25;
+  } else if (kind === 'cups') {
+    P.rleg.rotation.set(-1.05, 0, -0.03); P.lleg.rotation.set(-1.05, 0, 0.03);
+    P.rarm.rotation.set(-0.3, 0, 0); P.larm.rotation.set(-0.3, 0, 0);
+    P.head.rotation.x = -0.12;
+  } else {
+    P.rleg.rotation.set(-1.55, 0, 0); P.lleg.rotation.set(-1.55, 0, 0);
+    P.rarm.rotation.set(-0.7, 0, 0); P.larm.rotation.set(-0.7, 0, 0);
+    P.head.rotation.y = Math.sin(t * 0.5 + h.userData.seed * 6) * 0.4;
+  }
+}
+// 遊園地の模型（userData.rides）に村人を乗せる。skip：カードの「乗る」景色に使う席（0 番）はあける
+function seatRiders(g, people) {
+  const RD = g.userData.rides; if (!RD || !people.length) return [];
+  const out = []; let k = 0;
+  const put = (par, kind, x, yOf, z, ry, sc) => { const h = holderOf(people[k++ % people.length], sc); h.position.set(x, yOf(hipOf(h) * 1.9), z); h.rotation.y = ry; par.add(h); out.push({ h, kind }); ridePose(h, kind, 0); };
+  for (const i of [2, 3, 5, 6]) if (RD.merry.hg[i]) put(RD.merry.hg[i], 'merry', 0, (hp) => 2.02 - hp, -0.1, 0, 1.9);               // くら（馬 1.9 倍で上 1.9・幅 ±0.38）の 0.12 上に腰
+  for (const i of [1, 2, 3]) if (RD.cups.cp[i]) put(RD.cups.cp[i], 'cups', 0, (hp) => (1.45 - hp) / 1.5, -0.7 / 1.5, 0, 1.9 / 1.5); // カップは 1.5 倍の中なので割る
+  for (const i of [2, 4, 6, 8, 10]) if (RD.wheel.gp[i]) put(RD.wheel.gp[i], 'wheel', -0.82, (hp) => -3.94 - hp, 0, Math.PI / 2, 1.9); // 床 -4.22 の上に腰
+  return out;
+}
+
+// ---------- 出来事の時の動き ----------
+const _down = new THREE.Vector3(0, -1, 0), _sal = new THREE.Vector3(0.14, 0.74, 0.62).normalize();
+function actPose(ch, kind, t) {
+  if (kind === 'salute') { // 敬礼（3.5 秒）→ 手をふる（2.5 秒）
+    const c = t % 6;
+    if (c < 3.5) { animate(ch, 'idle', t); const P = ch.userData.parts; P.rarm.quaternion.setFromUnitVectors(_down, _sal); P.head.rotation.set(-0.05, 0, 0); } // 右手の先をひたいの前へ
+    else animate(ch, 'wave', t, (c - 3.5) / 2.5);
+  } else if (kind === 'wave' || kind === 'bow' || kind === 'nod') animate(ch, kind, t, (t % 2.8) / 2.8);
+  else if (kind === 'gather') animate(ch, 'gather', t); // しゃがんで稲を刈る
+  else animate(ch, 'talk', t);
+}
 
 export async function startTownEvents({ VT, world, villagers }) {
   const T = window.TOWN; if (!T || !T.scene || T.events) return null;
@@ -74,7 +173,6 @@ export async function startTownEvents({ VT, world, villagers }) {
   addCss();
   const MKS = await makers();
   const scene = T.scene, camera = T.camera, C = VT ? VT.center : (world.square || { x: 0, z: 0 });
-  const R0 = 8; // 村のまん中から外へ、いちばん近い空いた所（家並みのすき間の区画も）
   // 木の葉の広さ（幹の当たりだけでは葉が屋根にかかる）
   const trees = (world.trees || []).filter((t) => t.state !== 'stump' && !t.gone), grid = new Map(), GS = 8;
   for (const t of trees) { const k = Math.floor(t.x / GS) + ',' + Math.floor(t.z / GS); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); }
@@ -84,7 +182,7 @@ export async function startTownEvents({ VT, world, villagers }) {
   const nearTree = (x, z, forestOk) => {
     const gx = Math.floor(x / GS), gz = Math.floor(z / GS);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of grid.get((gx + i) + ',' + (gz + j)) || []) if (Math.hypot(t.x - x, t.z - z) < 2.9 * (t.size || 1) + 0.6) return true;
-    if (forestOk) return false; // 見た目だけの森は、そこだけ描かないことにする（大きなゆうえんち・田んぼの空き地がない時）
+    if (forestOk) return false; // 見た目だけの森は、そこだけ描かないことにする（通りごと入る空き地がない時）
     const ci = Math.floor(x / CH), cj = Math.floor(z / CH);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const o = chunkOf(ci + i, cj + j);
@@ -94,58 +192,85 @@ export async function startTownEvents({ VT, world, villagers }) {
     return false;
   };
   const bushes = Array.isArray(world.bushes) ? world.bushes : [];
-  const placed = [];
-  // 動物（今いる所・歩き始めの所）の上には置かない（中に閉じこめると床・段にめり込む。外にいれば当たりで入ってこない）
+  // 動物（今いる所・歩き始めの所）の上には置かない
   const ani = (T.animals || []).flatMap((A) => [A.o && A.o.position, A.a]).filter(Boolean);
-  const okPt = (x, z, fo) => T.spotFree(x, z) && !ani.some((q) => Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) && !(VT && VT.covered(x, z, 1.2)) && !nearTree(x, z, fo) && !bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 1.6) && !placed.some((p) => inRect(p, p.R, x, z, 2.0));
-  const fits = (x, z, ry, r, fo) => rectPts(x, z, ry, r).every(([px, pz]) => okPt(px, pz, fo));
-  const out = [];
-  for (const id of ORDER) {
-    const g = MKS[id](); g.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(g);
-    const R = { x0: Math.min(b.min.x, -5.2) - 0.6, x1: Math.max(b.max.x, 5.2) + 0.6, z0: b.min.z - 0.6, z1: b.max.z + 5.5 }; // 前に人と看板の場所（小さな銅像も看板の分は広く）
-    let at = null;
-    for (const fo of [false, true]) for (let r = R0; r < (fo ? 200 : 320) && !at; r += 3) { // まず森にかからない所、なければ見た目だけの森を空けて（村に近い所）
-      const n = Math.max(16, Math.floor(Math.PI * 2 * r / 5));
-      for (let k = 0; k < n && !at; k++) {
-        const a = (k / n) * Math.PI * 2 + (r * 0.37), x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r;
-        const face = Math.atan2(C.x - x, C.z - z), ry = Math.round(face / (Math.PI / 2)) * (Math.PI / 2); // 正面を村のまん中へ（90 度ずつ）
-        if (fits(x, z, ry, R, fo)) at = { x, z, ry, fo };
-      }
+  const okPt = (x, z, fo) => T.spotFree(x, z) && !ani.some((q) => Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) && !(VT && VT.covered(x, z, 3)) && !nearTree(x, z, fo) && !bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 1.6);
+
+  // ---------- 通りごと 1 か所に置く（動画の並びのまま。向きは 90 度ずつ） ----------
+  const LY = layout(MKS);
+  const ptsAt = (step) => LY.checks.flatMap((r) => rectPts(0, 0, 0, r, step));
+  const fine = ptsAt(1.6), coarse = ptsAt(9);
+  const CW = (A, lx, lz) => { const c = Math.cos(A.ry), s = Math.sin(A.ry); return { x: A.x + lx * c + lz * s, z: A.z - lx * s + lz * c }; }; // 並びの座標 → 世界
+  const fitsAt = (A, pts, fo) => pts.every(([lx, lz]) => { const q = CW(A, lx, lz); return okPt(q.x, q.z, fo); });
+  let A = null;
+  for (const fo of [false, true]) for (let r = 40; r < (fo ? 260 : 360) && !A; r += 4) { // まず森にかからない所、なければ見た目だけの森を空けて（村に近い所）
+    const n = Math.max(24, Math.floor(Math.PI * 2 * r / 6));
+    for (let k = 0; k < n && !A; k++) {
+      const a = (k / n) * Math.PI * 2 + r * 0.37, x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r;
+      // 向き：通りの西のはし（警察署の方）が村の方を向く順に試す
+      const rots = [0, 1, 2, 3].map((i) => i * Math.PI / 2).sort((p, q) => { const d = (ry) => -(-Math.cos(ry) * (C.x - x) + Math.sin(ry) * (C.z - z)); return d(p) - d(q); });
+      for (const ry of rots) { const cand = { x, z, ry }; if (fitsAt(cand, coarse, fo) && fitsAt(cand, fine, fo)) { A = { ...cand, fo }; break; } }
     }
-    if (!at) { console.warn('新しい建物：置く所がない', id); continue; }
-    g.position.set(at.x, 0, at.z); g.rotation.y = at.ry; scene.add(g); g.updateMatrixWorld(true);
-    const P = { id, x: at.x, z: at.z, ry: at.ry, R, body: { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z }, g, top: b.max.y };
-    placed.push(P); out.push(P);
-    // 当たり：建物の四角を円でおおう（人が通りぬけない）
-    const w = P.body.x1 - P.body.x0, d = P.body.z1 - P.body.z0, r0 = Math.max(0.6, Math.min(2.5, Math.min(w, d) / 2));
-    const nx = Math.max(1, Math.ceil(w / (r0 * 1.4))), nz = Math.max(1, Math.ceil(d / (r0 * 1.4))), cw = w / nx, cd = d / nz, rr = Math.hypot(cw, cd) / 2;
-    const c = Math.cos(at.ry), s = Math.sin(at.ry);
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const lx = P.body.x0 + (i + 0.5) * cw, lz = P.body.z0 + (j + 0.5) * cd; T.addSolid(at.x + lx * c + lz * s, at.z - lx * s + lz * c, rr); }
   }
+  if (!A) { console.warn('新しい建物：通りを置く所がない'); T.events = null; return null; }
+  const out = [];
+  for (const B of LY.L) {
+    const w = CW(A, B.lx, B.lz), ry = A.ry + B.rot;
+    B.g.position.set(w.x, 0, w.z); B.g.rotation.y = ry; scene.add(B.g); B.g.updateMatrixWorld(true);
+    B.g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const P = { ...B, x: w.x, z: w.z, ry };
+    out.push(P);
+    // 当たり：建物の四角を円でおおう（人が通りぬけない）
+    const bw = P.body.x1 - P.body.x0, bd = P.body.z1 - P.body.z0, r0 = Math.max(0.6, Math.min(2.5, Math.min(bw, bd) / 2));
+    const nx = Math.max(1, Math.ceil(bw / (r0 * 1.4))), nz = Math.max(1, Math.ceil(bd / (r0 * 1.4))), cw = bw / nx, cd = bd / nz, rr = Math.hypot(cw, cd) / 2;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const q = W2L(P, P.body.x0 + (i + 0.5) * cw, P.body.z0 + (j + 0.5) * cd); T.addSolid(q.x, q.z, rr); }
+  }
+  // 板の通り・土の小道（地面から 0.03。人の足はその上）
+  const ground = new THREE.Group(); ground.position.set(A.x, 0, A.z); ground.rotation.y = A.ry; scene.add(ground);
+  {
+    const PW = 0.9, n = Math.floor((STREET.x1 - STREET.x0) / (PW + 0.06));
+    const pm = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(PW, 0.03, STREET.hw * 2), pm, n); im.receiveShadow = true;
+    const m4 = new THREE.Matrix4(), col = new THREE.Color(), cols = [0xa8764a, 0x9a6a40, 0xb07e50];
+    for (let i = 0; i < n; i++) { m4.makeTranslation(STREET.x0 + (i + 0.5) * (PW + 0.06), 0.015, 0); im.setMatrixAt(i, m4); im.setColorAt(i, col.setHex(cols[(i * 7) % 3])); }
+    ground.add(im);
+    const edge = new THREE.MeshLambertMaterial({ color: 0x6a4a2a, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(STREET.x1 - STREET.x0, 0.035, 0.16), edge); e.position.set((STREET.x0 + STREET.x1) / 2, 0.0175, s * (STREET.hw - 0.08)); e.receiveShadow = true; ground.add(e); }
+    const dirt = new THREE.MeshLambertMaterial({ color: 0xb08a5a, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    for (const p of LY.paths) { const m = new THREE.Mesh(new THREE.BoxGeometry(p.x1 - p.x0, 0.025, p.z1 - p.z0), dirt); m.position.set((p.x0 + p.x1) / 2, 0.0125, (p.z0 + p.z1) / 2); m.receiveShadow = true; ground.add(m); }
+  }
+  // 並びの中か（並びの座標の四角＋m）
+  const toCl = (x, z) => { const dx = x - A.x, dz = z - A.z, c = Math.cos(A.ry), s = Math.sin(A.ry); return [dx * c - dz * s, dx * s + dz * c]; };
+  const inCl = (x, z, m) => { const [lx, lz] = toCl(x, z); return LY.checks.some((r) => inBox(r, lx, lz, m)); };
   // 敷地と、葉がかかるまわり 3.2 の見た目だけの森の木・岩は描かない（管理者の画面だけ。world.json・地形は変えない）
-  if (T.terrain && T.terrain.dropObjects) T.terrain.dropObjects((x, z) => out.some((p) => inRect(p, p.R, x, z, 3.2)));
-  // 草花（見た目だけ）が床をつきぬけないよう隠す
-  if (T.decoInst) hideDecoInVillage(T.decoInst, { covered: (x, z, m) => out.some((p) => inRect(p, p.body, x, z, (m || 0) + 0.3)) });
+  if (T.terrain && T.terrain.dropObjects) T.terrain.dropObjects((x, z) => inCl(x, z, 3.2));
+  // 草花（見た目だけ）が床・通りをつきぬけないよう隠す
+  if (T.decoInst) hideDecoInVillage(T.decoInst, { covered: (x, z, m) => inCl(x, z, (m || 0) + 0.3) });
 
   const today = jstDate();
   const ST = bldgStatus(today, villagers);
   const byKey = new Map((villagers || []).map((v) => [v.key, v]));
-  // 名札・看板（2 本の柱と板）
+  // 名札・看板（2 本の柱と板。正面の右。通りの手前の草の上）
   for (const P of out) {
     const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = ST[P.id].name;
     const tag = new CSS2DObject(el); tag.position.set(0, P.top + 0.9, 0); P.g.add(tag); P.tagEl = el;
-    const sx = P.id === 'park' ? 10.5 : Math.max(3.6, Math.min(P.body.x1 - 1.6, 4.2)), sz = P.body.z1 + 1.4; // 正面の右寄り（ゆうえんちは門の右）
+    const [sx, sz] = P.signAt;
     const sg = new THREE.Group(); sg.position.set(sx, 0, sz); P.g.add(sg);
     const wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3a }), board = new THREE.MeshLambertMaterial({ color: 0xc89c64 });
-    for (const k of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), wood); p.position.set(k * 1.1, 1.1, 0); p.castShadow = true; sg.add(p); }
-    const bd = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.14), board); bd.position.set(0, 1.75, 0.12); bd.castShadow = true; sg.add(bd);
-    const fr = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.12, 0.2), wood); fr.position.set(0, 2.3, 0.12); sg.add(fr);
+    for (const k of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 0.14), wood); p.position.set(k * 0.62, 0.775, 0); p.castShadow = true; sg.add(p); }
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.1), board); bd.position.set(0, 1.15, 0.08); bd.castShadow = true; sg.add(bd);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.1, 0.16), wood); fr.position.set(0, 1.58, 0.08); sg.add(fr);
     const sEl = document.createElement('div'); sEl.className = 'tev-sign'; sEl.style.visibility = 'hidden';
-    const sLab = new CSS2DObject(sEl); sLab.position.set(0, 3.0, 0); sg.add(sLab);
-    Object.assign(P, { signEl: sEl, sign: sg, spot: { x: 0, z: P.body.z1 + 2.6 } });
-    { const q = W2L(P, sx, sz); T.addSolid(q.x, q.z, 1.5); } // 看板も通りぬけない
+    const sLab = new CSS2DObject(sEl); sLab.position.set(0, 2.3, 0); sg.add(sLab);
+    Object.assign(P, { signEl: sEl, sign: sg });
+    { const q = W2L(P, sx, sz); T.addSolid(q.x, q.z, 0.85); } // 看板も通りぬけない
   }
+
+  // ---------- 遊園地で遊ぶ村人（日付で決まる。admin・かくれている人・2 頭身は乗せない：ゴンドラ・カップの大きさに合わせてある） ----------
+  const people = evPeople(villagers).map((p) => byKey.get(p.key)).filter((v) => v && !chibiOf(v));
+  { const rnd = seeded(today + ':ride'); for (let i = people.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [people[i], people[j]] = [people[j], people[i]]; } }
+  const parkP = out.find((p) => p.id === 'park');
+  const riders = parkP ? seatRiders(parkP.g, people) : [];
 
   // ---------- 押すとカード ----------
   T.facilities = T.facilities || [];
@@ -154,7 +279,6 @@ export async function startTownEvents({ VT, world, villagers }) {
   // ---------- 出来事を順に見せる ----------
   const evs = eventsOn(today, villagers);
   const busy = new Set(), actors = [];
-  const holder = (v) => { const h = new THREE.Group(); h.scale.setScalar(1.9); const m = makeCharacter(skinSrc(v), { slim: skinSlim(v), chibi: chibiOf(v) }); Object.assign(h.userData, m.userData); h.add(m); return h; };
   let evIx = 0;
   const startNext = () => {
     for (let k = 0; k < evs.length; k++) {
@@ -163,17 +287,23 @@ export async function startTownEvents({ VT, world, villagers }) {
       evIx = (evIx + k + 1) % evs.length; play(e, P); return;
     }
   };
+  // 歩く道：通りの筋（その建物の側）を歩いて来て → 建物の前の筋 → 立つ所。帰りは逆
+  const lane = (P) => (P.row === 'n' ? -LANE : LANE);
+  function pathOf(P, off, dir) {
+    const sp = B2C(P, P.spotX + off, P.body.z1 + SPOT), lz = lane(P);
+    let sx = sp.x + dir * 10; if (sx > STREET.x1 - 1 || sx < STREET.x0 + 1) sx = sp.x - dir * 10;
+    return [CW(A, sx, lz), CW(A, sp.x, lz), CW(A, sp.x, sp.z)];
+  }
   function play(e, P) {
     busy.add(P.id);
     const who = e.who.map((k) => byKey.get(k)).filter(Boolean);
+    const dir = (e.hour + P.id.length) % 2 ? 1 : -1;
     const group = who.map((v, i) => {
       const off = who.length > 1 ? (i ? 1.25 : -1.25) : 0;
-      const end = W2L(P, P.spot.x + off, P.spot.z);
-      // 来る所：正面からまっすぐ外へ（通れる所まで。9 まで）
-      let L = 3; for (let d = 3.5; d <= 9; d += 0.5) { const q = W2L(P, P.spot.x + off, P.spot.z + d); if (!T.spotFree(q.x, q.z)) break; L = d; }
-      const st = W2L(P, P.spot.x + off, P.spot.z + L);
-      const ch = holder(v); ch.position.set(st.x, 0, st.z); ch.rotation.y = Math.atan2(end.x - st.x, end.z - st.z); scene.add(ch);
-      return { v, ch, st, end, phase: 'in', t: 0 };
+      const wp = pathOf(P, off * (P.rot ? -1 : 1) * dir, dir); // 2 人は来る向きの奥の人が奥の場所へ（筋の上ですれちがわない）
+      const ch = holderOf(v); ch.position.set(wp[0].x, 0.03, wp[0].z); ch.rotation.y = Math.atan2(wp[1].x - wp[0].x, wp[1].z - wp[0].z); scene.add(ch);
+      if (ACT[P.id] === 'basket') setTool(ch, 'basket');
+      return { v, ch, wp, wi: 1, phase: 'in', t: 0 };
     });
     if (!group.length) { busy.delete(P.id); return; }
     const bEl = document.createElement('div'); bEl.className = 'tev-bub'; bEl.textContent = e.bubble; bEl.style.visibility = 'hidden';
@@ -182,42 +312,43 @@ export async function startTownEvents({ VT, world, villagers }) {
   }
   const SPEED = 2.6, STAY = 13;
   const face = (ch, yaw, dt) => { let d = yaw - ch.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); ch.rotation.y += Math.sign(d) * Math.min(Math.abs(d), dt * 6); return Math.abs(d) < 0.05; };
+  const P_face = (P) => P.ry + (FACE_IN.has(P.id) ? Math.PI : 0); // 模型の正面（+z）が外向き：世界の向き＝ry
   let last = performance.now(), clock = 0, nextAt = 1.5;
   const tick = () => {
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
     for (const P of out) if (P.g.userData.update) P.g.userData.update(clock);
+    for (const R of riders) ridePose(R.h, R.kind, clock);
     if (clock > nextAt) { nextAt = clock + 7; if (actors.length < 3) startNext(); }
     for (let i = actors.length - 1; i >= 0; i--) {
-      const A = actors[i]; A.t += dt;
+      const Q = actors[i]; Q.t += dt;
       let done = true;
-      for (const q of A.group) {
+      for (const q of Q.group) {
         const ch = q.ch;
         if (q.phase === 'in' || q.phase === 'out') {
-          const to = q.phase === 'in' ? q.end : q.st, dx = to.x - ch.position.x, dz = to.z - ch.position.z, dist = Math.hypot(dx, dz);
-          if (dist < 0.05) { q.phase = q.phase === 'in' ? 'turn' : 'gone'; q.t = 0; }
+          const to = q.wp[q.wi], dx = to.x - ch.position.x, dz = to.z - ch.position.z, dist = Math.hypot(dx, dz);
+          if (dist < 0.05) { if (q.wi < q.wp.length - 1) q.wi++; else { q.phase = q.phase === 'in' ? 'turn' : 'gone'; q.t = 0; } }
           else if (face(ch, Math.atan2(dx, dz), dt)) { const st = Math.min(dist, SPEED * dt); ch.position.x += dx / dist * st; ch.position.z += dz / dist * st; animate(ch, 'walk', clock); }
           else animate(ch, 'idle', clock);
-        } else if (q.phase === 'turn') { // 着いたら外を向く（顔が見えるように）
-          if (face(ch, P_face(A.P), dt)) q.phase = 'stay'; animate(ch, 'idle', clock);
+        } else if (q.phase === 'turn') { // 着いたら外を向く（顔が見えるように。田んぼ・銅像は建物の方）
+          if (face(ch, P_face(Q.P), dt)) q.phase = 'stay'; animate(ch, 'idle', clock);
         } else if (q.phase === 'stay') {
-          q.t += dt; animate(ch, 'talk', clock);
-          if (q === A.group[0] && A.bEl.style.visibility === 'hidden') { A.bEl.style.visibility = 'visible'; A.P.signEl.textContent = A.e.text; A.P.signEl.style.visibility = 'visible'; }
-          if (q.t > STAY) { q.phase = 'out'; if (q === A.group[0]) A.bEl.style.visibility = 'hidden'; }
+          q.t += dt; actPose(ch, ACT[Q.P.id] || 'talk', clock + Q.group.indexOf(q) * 0.7);
+          if (q === Q.group[0] && Q.bEl.style.visibility === 'hidden') { Q.bEl.style.visibility = 'visible'; Q.P.signEl.textContent = Q.e.text; Q.P.signEl.style.visibility = 'visible'; }
+          if (q.t > STAY) { q.phase = 'out'; q.wp = q.wp.slice().reverse(); q.wi = 1; if (q === Q.group[0]) Q.bEl.style.visibility = 'hidden'; }
         }
         if (q.phase !== 'gone') done = false;
       }
-      if (done) { for (const q of A.group) { scene.remove(q.ch); q.ch.traverse((o) => { if (o.isCSS2DObject && o.element) o.element.remove(); }); } busy.delete(A.P.id); actors.splice(i, 1); }
+      if (done) { for (const q of Q.group) { scene.remove(q.ch); q.ch.traverse((o) => { if (o.isCSS2DObject && o.element) o.element.remove(); }); } busy.delete(Q.P.id); actors.splice(i, 1); }
     }
     // 遠い所の吹き出し・看板は出さない（地図いっぱいに字が散らばらない）
     const cp = camera.position;
     for (const P of out) { const far = Math.hypot(cp.x - P.x, cp.z - P.z) > 150; P.sign.children.forEach((o) => { if (o.isCSS2DObject) o.visible = !far; }); }
-    for (const A of actors) A.bub.visible = Math.hypot(cp.x - A.P.x, cp.z - A.P.z) <= 150;
+    for (const Q of actors) Q.bub.visible = Math.hypot(cp.x - Q.P.x, cp.z - Q.P.z) <= 150;
     requestAnimationFrame(tick);
   };
-  const P_face = (P) => P.ry; // 模型の正面（+z）が外向き：世界の向き＝ry
   requestAnimationFrame(tick);
   // 確かめ用
-  T.events = { placed: out.map((p) => ({ id: p.id, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ry: p.ry, w: +(p.body.x1 - p.body.x0).toFixed(1), d: +(p.body.z1 - p.body.z0).toFixed(1) })), today: evs, status: ST, open: (id) => openEvCard(id), play: (i) => { const e = evs[i], P = e && out.find((p) => p.id === e.bid); if (P && !busy.has(P.id)) play(e, P); }, actors, group: out };
+  T.events = { street: { x: +A.x.toFixed(1), z: +A.z.toFixed(1), ry: A.ry, forest: A.fo }, placed: out.map((p) => ({ id: p.id, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ry: p.ry, w: +(p.body.x1 - p.body.x0).toFixed(1), d: +(p.body.z1 - p.body.z0).toFixed(1) })), riders: riders.length, today: evs, status: ST, open: (id) => openEvCard(id), play: (i) => { const e = evs[i], P = e && out.find((p) => p.id === e.bid); if (P && !busy.has(P.id)) play(e, P); }, actors, group: out, toWorld: (lx, lz) => CW(A, lx, lz) };
   return T.events;
 
   // ---------- カード ----------
@@ -231,6 +362,8 @@ export async function startTownEvents({ VT, world, villagers }) {
     const rows = box.querySelector('.tev-rows');
     const addRow = (tag, text, cls = '') => { const r = document.createElement('div'); r.className = 'tev-row'; const i = document.createElement('i'); i.className = cls; i.textContent = tag; const s = document.createElement('span'); s.textContent = text; r.append(i, s); rows.append(r); return s; };
     const lines = [];
+    // 遊園地の入園：島コインを 50 枚。受け口（/play/coin）には入園で払う口がまだないので、準備中と出すだけ（受け口は変えない）
+    if (id === 'park') lines.push(addRow('入園', '50 島コイン（準備中）', 'coin'));
     lines.push(addRow('案', S.by ? `${S.by} さん（いいね ${S.likes}）` : B.wish));
     lines.push(addRow(S.headTitle, S.head ? `${S.head} さん` : '募集中'));
     lines.push(addRow('中のようす', INSIDE[id] || '', 'in'));
@@ -246,6 +379,7 @@ export async function startTownEvents({ VT, world, villagers }) {
     const g = MKS[id](); sc.add(g); g.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
     g.position.x -= ctr.x; g.position.z -= ctr.z;
+    const cardRiders = id === 'park' ? seatRiders(g, people) : []; // カードの中の遊園地にも同じ人が乗る（0 番の席は「乗る」景色用にあける）
     const span = Math.max(size.x, size.z), sr = span / 2 + 3;
     const ground = new THREE.Mesh(new THREE.BoxGeometry(size.x * 1.08 + 2, 0.3, size.z * 1.08 + 2), new THREE.MeshLambertMaterial({ color: 0x86c45a })); ground.position.y = -0.15; ground.receiveShadow = true; sc.add(ground);
     sun.position.set(span * 0.35, span * 0.9 + 6, span * 0.6); Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 0.5, far: span * 3 + 30 }); sun.shadow.camera.updateProjectionMatrix();
@@ -263,18 +397,20 @@ export async function startTownEvents({ VT, world, villagers }) {
     };
     const ro = new ResizeObserver(fitCam); ro.observe(view); fitCam();
     const tb = box.querySelector('.tev-rides');
-    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; if (!ride) fitCam(); }; });
+    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; cam.near = ride ? 0.05 : 0.1; cam.updateProjectionMatrix(); if (!ride) fitCam(); }; });
     const RD = g.userData.rides, wp = new THREE.Vector3(), wc = new THREE.Vector3();
     let open = true, t0 = performance.now();
     renderer.setAnimationLoop(() => {
       if (!open) return;
       const t = (performance.now() - t0) / 1000;
       if (g.userData.update) g.userData.update(t);
+      for (const R of cardRiders) ridePose(R.h, R.kind, t);
       g.updateMatrixWorld(true);
       if (ride && RD) {
-        if (ride === 'wheel') { RD.wheel.gp[0].getWorldPosition(wp); cam.position.set(wp.x, wp.y - 1.45, wp.z + 1.0); cam.lookAt(0, 0.5, 4); } // ゴンドラの窓の前から、ゆうえんちを見下ろす
-        else if (ride === 'merry') { const h = RD.merry.hg[0]; h.getWorldPosition(wp); h.getWorldDirection(wc); cam.position.set(wp.x, wp.y + 2.3, wp.z); cam.lookAt(wp.x + wc.x * 10, wp.y + 1.2, wp.z + wc.z * 10); } // 馬の上（屋根の下）から進む向き
-        else if (ride === 'cups') { RD.cups.cp[0].getWorldPosition(wp); cam.position.set(wp.x, wp.y + 2.6, wp.z); cam.lookAt(wp.x + Math.sin(t * 1.4) * 20, wp.y - 1.5, wp.z + Math.cos(t * 1.4) * 20); }
+        // 「乗る」：あけてある 0 番の席に座った目の高さから
+        if (ride === 'wheel') { const q = RD.wheel.gp[0]; q.localToWorld(wp.set(-0.4, -2.2, 0)); cam.position.copy(wp); cam.lookAt(0, 0.5, 4); } // ゴンドラの中から窓ごしに遊園地を見下ろす
+        else if (ride === 'merry') { const h = RD.merry.hg[0]; h.localToWorld(wp.set(0, 3.95, -0.1)); h.localToWorld(wc.set(0, 3.1, 8)); cam.position.copy(wp); cam.lookAt(wc); } // 馬の上から進む向き
+        else if (ride === 'cups') { const c = RD.cups.cp[0]; c.localToWorld(wp.set(0, 2.25, -0.45)); c.localToWorld(wc.set(0, 0.9, 6)); cam.position.copy(wp); cam.lookAt(wc); } // 回るカップの中から
       } else orbit.update();
       renderer.render(sc, cam);
     });
