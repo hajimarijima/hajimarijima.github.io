@@ -518,9 +518,13 @@ export const GEAR_MODS = {
   walk: ['life', '歩く速さ', 2, 5, '%', ''], xp: ['life', '経験値', 3, 8, '%', ''], chore: ['life', 'おてつだいの報酬', 3, 8, '%', '宝箱がもう 1 つ出ることがある'], shard: ['life', 'かけら', 5, 15, '%', '砕いた時のかけらが増える'],
   u_star: ['atk', '流れ星', 10, 20, '%', '会心のあと、次の一撃も会心'], u_wall: ['def', '不動', 1, 1, '回', '倒れる一撃を 1 日に耐える'],
   u_gold: ['life', '黄金の手', 3, 8, '%', '宝箱の段が 1 つ上がる'], u_find: ['life', '石読み', 20, 50, '%', 'ストーンが見つかりやすい'],
+  u_buffs: ['atk', '鼓舞', 6, 10, '%', '自分の強化 1 つごとに攻撃↑'], u_hexd: ['atk', '追い打ち', 8, 12, '%', '敵の弱体 1 つごとに攻撃↑'],
+  u_grit: ['def', '踏んばり', 4, 6, '%', '減った体力 1 割ごとに防御↑'], u_bond: ['def', '絆', 5, 8, '%', '戦える仲間 1 人ごとに回復↑'],
 };
 // 今も効くモッド（くらし）。ほかは戦いができたら効く
 export const GEAR_LIVE = ['fish', 'dig', 'walk', 'chore', 'shard', 'u_gold', 'u_find'];
+// 戦いだけで出るユニーク（条件で強くなる）。宝箱・宝探しの石には出ない。役職の戦いの石（受け口の /shop/battle・管理者だけ）で出る
+export const GEAR_BATTLE_UQ = ['u_buffs', 'u_hexd', 'u_grit', 'u_bond'];
 const GID = /^[A-Za-z0-9]{4,24}$/;
 const pickI = (ps, rnd) => { let r = rnd(); for (let i = 0; i < ps.length; i++) { r -= ps[i]; if (r < 0) return i; } return ps.length - 1; };
 export const armorName = (config, part, mat) => { const G = gearCfg(config); return `${(G.mats[mat] || {}).name || mat}の${(G.parts[part] || {}).name || part}`; };
@@ -544,10 +548,16 @@ export function rollMods(config, f, c, n, rnd, keep = []) {
 export function rollStone(config, rnd, id) {
   const G = gearCfg(config), c = G.colors[pickI(G.colors.map((x) => x[1]), rnd)][0];
   let f = ['atk', 'def', 'life'][Math.min(2, Math.floor(rnd() * 3))], u = null;
-  if (rnd() < G.uniqueP) { const U = Object.keys(GEAR_MODS).filter((k) => k.startsWith('u_')), k = U[Math.min(U.length - 1, Math.floor(rnd() * U.length))]; f = GEAR_MODS[k][0]; u = [k, modVal(config, k, c, rnd)]; }
+  if (rnd() < G.uniqueP) { const U = Object.keys(GEAR_MODS).filter((k) => k.startsWith('u_') && !GEAR_BATTLE_UQ.includes(k)), k = U[Math.min(U.length - 1, Math.floor(rnd() * U.length))]; f = GEAR_MODS[k][0]; u = [k, modVal(config, k, c, rnd)]; }
   const s = { id, c, f, m: rollMods(config, f, c, 1 + pickI(G.modCount, rnd), rnd) };
   if (u) s.u = u;
   return s;
+}
+// 戦いの石：色は min 段から（ボスは緑から）。uq の見こみで戦いのユニーク（条件で強くなる）が付く
+export function rollBattleStone(config, rnd, id, min = 0, uq = 0.04) {
+  const G = gearCfg(config), cs = G.colors.slice(Math.max(0, Math.min(G.colors.length - 1, min))), tot = cs.reduce((a, y) => a + y[1], 0), c = cs[pickI(cs.map((x) => x[1] / tot), rnd)][0];
+  if (rnd() < uq) { const k = GEAR_BATTLE_UQ[Math.min(GEAR_BATTLE_UQ.length - 1, Math.floor(rnd() * GEAR_BATTLE_UQ.length))], f = GEAR_MODS[k][0]; return { id, c, f, m: rollMods(config, f, c, 1 + pickI(G.modCount, rnd), rnd), u: [k, modVal(config, k, c, rnd)] }; }
+  const s = rollStone(config, rnd, id); s.c = c; s.m = rollMods(config, s.f, c, s.m.length, rnd); if (s.u) s.u = [s.u[0], modVal(config, s.u[0], c, rnd)]; return s;
 }
 // 振り直し：数はそのまま。lock（モッドの名前）があればそれだけ残す
 export function rerollMods(config, s, lock, rnd) { const keep = lock ? s.m.filter((x) => x[0] === lock) : []; return rollMods(config, s.f, s.c, s.m.length, rnd, keep); }

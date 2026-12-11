@@ -355,6 +355,49 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });
 
+  at('戦いの石（/shop/battle）：管理者だけ・石は受け口が決める・結果の照合・1 日の上限・戦いのユニークは宝箱には出ない', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const store = new Map();
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const life = { amy: { level: 1, badges: {}, slots: 6, inv: [{ item: 'gold', n: 9 }, { item: 'treasure_box', n: 2 }, null, null, null, null], kit: { stones: [{ id: 'aa001', c: 'rare', f: 'life', m: [['walk', 4], ['dig', 3]] }], shards: 25 } } };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.endsWith('/data/config.json')) return new Response(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'), { status: 200 });
+      if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 });
+      if (u.endsWith('/data/workshop.json')) return new Response(JSON.stringify({ seen: [] }), { status: 200 });
+      return new Response('{}', { status: 404 });
+    };
+    let rv = [];
+    const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', _rnd: () => rv.shift() ?? 0.5 };
+    const call = async (p, tok, body) => { const res = await W.default.fetch(new Request('https://w.example' + p, { method: body === undefined ? 'GET' : 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: body === undefined ? undefined : JSON.stringify(body) }), env, { waitUntil: () => {} }); return { status: res.status, j: await res.json().catch(() => null) }; };
+    try {
+      const tk = await W.issueMe(env, 'amy'), C = cfg();
+      const ok = { src: 'boss', won: true, ms: 60000, hp: 5000, dealt: 5600 };
+      let r = await call('/shop/battle', tk, ok); assert.strictEqual(r.status, 403, '管理者でない人は入れない');
+      await kv.put('staff:amy', JSON.stringify({ villager: { key: 'amy' } }));
+      rv = [0.1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+      r = await call('/shop/battle', tk, { ...ok, stones: [{ id: 'cheat1', c: 'legend', f: 'atk', m: [['atk', 99]] }] }); assert.strictEqual(r.status, 200, r.j && r.j.why);
+      assert.strictEqual(r.j.op.stones.length, 1); const S = r.j.op.stones[0];
+      assert.ok(W.stoneOk(C, S) && S.id !== 'cheat1', '石は受け口が決める（送った石は使わない）'); assert.notStrictEqual(S.c, 'common', 'ボスは緑から');
+      assert.strictEqual(r.j.kit.stones.length, 2, '持ち物の装備（ストーン）に入る'); assert.strictEqual(r.j.left, 20, '工房の 1 日の回数には数えない');
+      r = await call('/shop/battle', tk, ok); assert.strictEqual(r.status, 429, 'すぐ続けては頼めない');
+      for (const bad of [{ ...ok, won: false }, { ...ok, ms: 3000 }, { ...ok, dealt: 100 }, { ...ok, dealt: 999999 }, { ...ok, hp: 10 }, { ...ok, src: 'cheat' }, { ...ok, ms: 15000, hp: 2000000, dealt: 2000000 }]) {
+        r = await call('/shop/battle', tk, bad); assert.strictEqual(r.status, 400, JSON.stringify(bad));
+      }
+      const key = [...store.keys()].find((k) => k.startsWith('wk:')), day = JSON.parse(store.get(key));
+      day.ops = Array.from({ length: 12 }, (_, i) => ({ t: 'gain', items: [], stones: [], src: 'battle', at: new Date(Date.now() - 3600e3).toISOString(), id: 'x' + i })); store.set(key, JSON.stringify(day));
+      r = await call('/shop/battle', tk, ok); assert.strictEqual(r.status, 429, '1 日の上限');
+      // 戦いのユニーク：戦いの石だけに出る（宝箱・宝探しの石には出ない）
+      const seq = (xs) => () => (xs.length ? xs.shift() : 0.5);
+      const U = W.rollBattleStone(C, seq([0.1, 0.0]), 'bt001', 0, 1);
+      assert.ok(W.GEAR_BATTLE_UQ.includes(U.u[0]) && W.stoneOk(C, U), '戦いのユニーク');
+      const R = W.rollStone(C, seq([0.1, 0.1, 0.0001, 0.999]), 'rs001');
+      assert.ok(R.u && !W.GEAR_BATTLE_UQ.includes(R.u[0]), 'ふつうの石に戦いのユニークは出ない');
+    } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
+  });
+
   t('工房：画面（play.html・js/play/bag.js）', () => {
     const html = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8'), bag = fs.readFileSync(path.join(ROOT, 'js', 'play', 'bag.js'), 'utf8'), main = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
     assert.ok(/data-tab="bag"/.test(html) && /id="bag"/.test(html), '持ち物のタブ');

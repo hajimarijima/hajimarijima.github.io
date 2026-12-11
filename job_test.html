@@ -531,6 +531,17 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   body.embed.eqv .main { display: block; }
   body.embed.eqv .stage { height: auto !important; overflow: visible; border-radius: 0; }
   body.embed.eqv .prep.gearbox { position: static; inset: auto; display: block; padding: 0 0 2px; background: none; }
+  /* 自分の村人（me.html）の装備の「スキル」（view=skills&embed=1）：枠の中に平らに。持っていく 4 つの技の力は 1 行ずつ */
+  body.eqv.eqsk .prep.skv { display: block !important; position: static; inset: auto; padding: 0 0 2px; background: none; }
+  body.eqsk .prep.skv > .pc0 { width: auto; max-width: none; margin: 0; box-shadow: none; overflow: visible; }
+  body.eqsk .stage { height: auto !important; min-height: 0 !important; aspect-ratio: auto !important; }
+  .skd { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 4px; }
+  .skd li { display: grid; grid-template-columns: 18px 22px auto minmax(0, 1fr); align-items: center; gap: 2px 6px; padding: 5px 8px; border-radius: 10px; background: color-mix(in srgb, var(--c) 8%, #fff); border: 1px solid color-mix(in srgb, var(--c) 25%, #eadfca); font-size: 12.5px; white-space: nowrap; }
+  .skd li > i { font-style: normal; font-weight: 900; color: var(--c); text-align: center; } .skd li .ic { width: 20px; height: 20px; } .skd li .ic svg { width: 18px; height: 18px; }
+  .skd li small { color: var(--sub); font-weight: 700; } .skd li > .skx { grid-column: 3 / -1; font-style: normal; color: #5a4a36; white-space: normal; line-height: 1.35; }
+  .sksv { display: block; font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+  .skno { display: grid; gap: 6px; justify-items: start; } .skno small { color: var(--sub); white-space: nowrap; } .skgo { align-self: flex-start; padding: 6px 14px; border-radius: 10px; background: #c0662a; color: #fff; font-weight: 800; text-decoration: none; white-space: nowrap; }
+  .gdet .uqd { display: block; margin-top: 2px; font-size: 11.5px; color: var(--sub); white-space: nowrap; }
   body.embed.eqv .prep > .pc0.gear { width: 100%; max-height: none; overflow: visible; padding: 0; background: none; border-radius: 0; box-shadow: none; gap: 10px; }
   body.embed.eqv .pc0.gear > * { flex: none; }
   body.embed.eqv .pc0.gear:not(.gst) > .gtop { display: none; } /* 見出しは遊ぶページの「防具」で足りる */
@@ -658,7 +669,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 <style id="gate">.wrap { visibility: hidden; }</style><!-- 管理者か確かめるまで中身を見せない（下の module の最初で外す） -->
 </head>
 <body>
-<script>/* 装備・ストーンだけの埋めこみ：読みこみ中に役職ためしの画面が一瞬出ないよう、最初から印を付ける */ (function () { var v = new URLSearchParams(location.search).get('view'); if (v === 'equip' || v === 'stones') { document.body.classList.add('eqv'); if (v === 'stones') document.body.classList.add('eqst'); } })();</script>
+<script>/* 装備・ストーンだけの埋めこみ：読みこみ中に役職ためしの画面が一瞬出ないよう、最初から印を付ける */ (function () { var v = new URLSearchParams(location.search).get('view'); if (v === 'equip' || v === 'stones' || v === 'skills') { document.body.classList.add('eqv'); if (v === 'stones') document.body.classList.add('eqst'); if (v === 'skills') document.body.classList.add('eqsk'); } })();</script>
 <script>/* 次のステージへ・えらびなおすで読みなおした時：前のページが付けた印があれば、最初のコマから幕でおおう。戦いの準備ができたら stUncover() で外す */
 (function () { var lb = null; try { var o = JSON.parse(sessionStorage.getItem('town.jt.cov') || 'null'); sessionStorage.removeItem('town.jt.cov'); if (o && Date.now() - (o.t || 0) < 15000) lb = o.lb || ''; } catch (e) {}
   window.stUncover = function () { var c = document.getElementById('stcov'); if (!c || c.classList.contains('out')) return; requestAnimationFrame(function () { requestAnimationFrame(function () { c.classList.add('out'); setTimeout(function () { c.remove(); }, 400); }); }); };
@@ -833,17 +844,18 @@ const lucideFix = () => { lucide.createIcons(); const bad = document.querySelect
 const skGrid = (j, eq, ok) => `<div class="pick">${j.sk.map((s) => { const o = ok(s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${o ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}${o ? '' : '<u class="lkb"><i data-lucide="lock"></i></u>'}</span><span class="tx"><b>${s.name}</b><span>${o ? `MP${s.c}・待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
 const skNext = (j, lv) => { const s = j.sk.find((x) => typeof x.lv === 'number' && x.lv > lv); return s ? `次は 役職Lv${s.lv} で「${s.name}」を覚える` : '役職Lv で覚えるスキルは全部覚えた'; };
 // スキルの設定（戦いに持っていく 4 つ）。T：{ JL, EQ, HIDEN, save }（準備の画面と戦いの画面で、同じ town.jobtest の中身を渡す）
-function openSkills(j, T) {
+function openSkills(j, T, emb = false) { // emb：自分の村人（me.html）の装備に埋めこむ時（決めるボタンなし・押すたびに残す）
   return new Promise((done) => {
     const lv = () => T.JL[j.key] || 10, ok = (s) => (s.lv === '秘' ? T.HIDEN : lv() >= s.lv);
     const eqOf = () => { let e = (T.EQ[j.key] || []).filter((id) => { const s = j.sk.find((x) => x.id === id); return s && ok(s); }); if (!e.length) e = j.sk.filter(ok).slice(0, 4).map((s) => s.id); return (T.EQ[j.key] = e.slice(0, 4)); };
-    const box = document.createElement('div'); box.className = 'prep'; stage.appendChild(box);
+    const box = document.createElement('div'); box.className = emb ? 'prep skv' : 'prep'; stage.appendChild(box);
     const draw = () => { const eq = eqOf(), got = j.sk.filter(ok).length;
       box.innerHTML = `<div class="pc0 psk skset" style="--c:${j.col}"><h3>スキルの設定 <small>戦いに持っていく 4 つ</small></h3>
         <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv()}</span></b><small>覚えた ${got}/12・Lv が上がると増える</small></div></div>
         <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4</small></b><span class="pnx">${skNext(j, lv())}</span>
         ${skGrid(j, eq, ok)}
-        <div class="pb"><button data-close="1" class="skok">決める</button></div></div>`;
+        <b class="pkh">持っていく技の力</b><ul class="skd">${eq.map((id, i) => { const s = j.sk.find((x) => x.id === id); return `<li><i>${i + 1}</i>${icon(SKIC[s.id] || 'sparkles')}<b>${s.name}</b><small>MP${s.c}・待ち${cdOf(s)}秒</small><em class="skx">${s.d}</em></li>`; }).join('')}</ul>
+        ${emb ? '<small class="sksv">押すとすぐ入れかわります・戦いの準備と同じ記録</small>' : '<div class="pb"><button data-close="1" class="skok">決める</button></div>'}</div>`;
       lucideFix(); };
     box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.close) { box.remove(); done(); return; }
@@ -861,7 +873,7 @@ const rpt = (vals, rr = RR) => vals.map((v, i) => { const a = -Math.PI / 2 + i *
 
 // ───────── 3D の舞台 ─────────
 // 装備・ストーンだけの埋めこみ（view=equip / stones）は 3D を使わない：WebGL を作らず、毎フレームの描画もしない（携帯で重くならないように）
-const EQV0 = /[?&]view=(equip|stones)(&|$)/.test(location.search);
+const EQV0 = /[?&]view=(equip|stones|skills)(&|$)/.test(location.search);
 const renderer = EQV0 ? { domElement: document.createElement('canvas'), shadowMap: {}, setPixelRatio() {}, setSize() {}, render() {}, setAnimationLoop() {} } : new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.prepend(renderer.domElement);
@@ -1103,9 +1115,9 @@ function fixStone(st, rnd = Math.random) {
   while (m.length < n && pool.length) { const k = pool.splice(Math.floor(rnd() * pool.length), 1)[0]; if (m.some((x) => x[0] === PAIR[k])) continue; const R = WX.modRange(undefined, k, st.c) || [1, 1]; m.push([k, R[0] + Math.floor(rnd() * (R[1] - R[0] + 1))]); }
   st.m = m.map(([k, v]) => [k, Math.min(v, (WX.GEAR_MODS[k] || [])[6] || Infinity)]); return st; // 7 つ目の数：1 つの石の上限（採掘・木こりの時間は −0.8秒まで）
 }
-const rollStoneT = (W, rnd, id) => fixStone(W.rollStone(undefined, rnd, id), rnd);
+const rollStoneT = (W, rnd, id) => fixStone(W.rollBattleStone ? W.rollBattleStone(undefined, rnd, id, 0, 0.04) : W.rollStone(undefined, rnd, id), rnd); // 戦いの石：条件で強くなるユニーク（鼓舞・追い打ち・踏んばり・絆）も出る
 // テスト用：?give=combo で、すべての型の石（15 個）を袋に入れる（もう入っている物は入れない）
-if (new URLSearchParams(location.search).get('give') === 'combo') { try { const b = JSON.parse(localStorage.getItem('town.jt.kit') || 'null') || { stones: [], shards: 0 }; b.stones = b.stones || []; const ids = new Set(b.stones.map((x) => x.id)); for (const k of Object.keys(UQ)) { const id = 'cmb' + k.slice(2); if (ids.has(id)) continue; const M = WX.GEAR_MODS[k]; b.stones.push(fixStone({ id, c: 'legend', f: M[0], m: [], u: [k, M[3]] })); }
+if (new URLSearchParams(location.search).get('give') === 'combo') { try { const b = JSON.parse(localStorage.getItem('town.jt.kit') || 'null') || { stones: [], shards: 0 }; b.stones = b.stones || []; const ids = new Set(b.stones.map((x) => x.id)); for (const k of [...Object.keys(UQ), ...(WX.GEAR_BATTLE_UQ || [])]) { const id = 'cmb' + k.slice(2); if (ids.has(id)) continue; const M = WX.GEAR_MODS[k]; b.stones.push(fixStone({ id, c: 'legend', f: M[0], m: [], u: [k, M[3]] })); }
   for (const x of [{ id: 'fxatk', c: 'epic', f: 'atk', m: [['atkf', 8], ['crit', 3]] }, { id: 'fxdef', c: 'epic', f: 'def', m: [['hpf', 6], ['armorf', 2], ['regen', 2]] }, { id: 'pcatk', c: 'epic', f: 'atk', m: [['atk', 12], ['critd', 20]] }]) if (!ids.has(x.id)) b.stones.push(x); // ％と固定値の見本
   localStorage.setItem('town.jt.kit', JSON.stringify(b)); } catch (e) { console.warn(e); } }
 // 前に手に入れた石も、数をそろえる（多い分は落とし、足りない分は足す）
@@ -1298,7 +1310,7 @@ const MODIC = { atk: 'sword', aspd: 'zap', crit: 'crosshair', critd: 'flame', mu
   hp: 'heart', armor: 'shield', regen: 'heart-pulse', leech: 'droplet', dodge: 'wind', bosshp: 'shield-plus',
   gather: 'pickaxe', fish: 'fish', dig: 'shovel', walk: 'footprints', xp: 'sparkles', chore: 'hand-helping', shard: 'gem',
   u_star: 'star', u_wall: 'mountain', u_gold: 'coins', u_find: 'search', u_twice: 'wind', u_last: 'flame', u_mirror: 'shield-half', u_rise: 'bird', u_cat: 'cat', atkf: 'hammer', hpf: 'cross', armorf: 'brick-wall' };
-const modIc = (k) => (UQ[k] ? `<img src="icons/uq_${k.slice(2)}.png" alt="">` : `<i data-lucide="${MODIC[k] || 'sparkles'}"></i>`); // 型のユニークはドット絵
+const modIc = (k) => (UQ[k] || (WX.GEAR_BATTLE_UQ || []).includes(k) ? `<img src="icons/uq_${k.slice(2)}.png" alt="">` : `<i data-lucide="${MODIC[k] || 'sparkles'}"></i>`); // 型のユニークはドット絵
 function demoKit(W, seed) {
   let h = 2166136261; for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   let a = h >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -1410,10 +1422,30 @@ async function bossDrop() {
     let kit = { stones: [], shards: 0 }; try { kit = JSON.parse(localStorage.getItem('town.jt.kit')) || kit; } catch (e) {}
     const full = kit.stones.length >= W.gearCfg(undefined).maxStones, crush = full ? (W.gearCfg(undefined).shards[S.c] || 1) + (S.u ? W.gearCfg(undefined).shards.unique : 0) : 0;
     if (!full) kit.stones.push(S); kit.shards += sh + crush; try { localStorage.setItem('town.jt.kit', JSON.stringify(kit)); } catch (e) {}
-    const col = S.u ? GEAR_UQC : GEAR_STC[S.c], row = (k, v) => { const M = W.GEAR_MODS[k], c = k.startsWith('u_') ? GEAR_UQC : GEAR_FAMC[M[0]]; return `<div style="--c:${c}"><span class="mi" style="--c:${c}">${modIc(k)}</span><span>${M[1]}</span>${modV(k, v)}</div>`; };
-    return { html: `<div class="gear gdrop"><div class="gdet" style="--c:${col}"><img src="icons/${W.stoneIcon(S)}.png" alt=""><div><b>${S.u ? 'ユニーク' : GEAR_STN[S.c]}の石<small>${W.GEAR_FAM[S.f]}</small></b><div class="gml">${[...(S.u ? [S.u] : []), ...S.m].map(([k, v]) => row(k, v)).join('')}</div></div></div>
+    return { html: `<div class="gear gdrop">${stoneCard(W, S)}
       <p class="drop">${icon('gem')}${full ? `石がいっぱいで砕いた・かけら ＋${sh + crush}` : `ストーン ${kit.stones.length}/40・かけら ＋${sh}`}</p></div>` };
   } catch (e) { console.warn(e); return null; }
+}
+// 石の札（戦いの結果に出す）。ユニークは名前と効果を 1 行で
+function stoneCard(W, S) {
+  const col = S.u ? GEAR_UQC : GEAR_STC[S.c], row = (k, v) => { const M = W.GEAR_MODS[k]; if (!M) return ''; const c = k.startsWith('u_') ? GEAR_UQC : GEAR_FAMC[M[0]]; return `<div style="--c:${c}"><span class="mi" style="--c:${c}">${modIc(k)}</span><span>${M[1]}</span>${modV(k, v)}</div>`; };
+  return `<div class="gdet" style="--c:${col}"><img src="icons/${W.stoneIcon(S)}.png" alt=""><div><b>${S.u ? 'ユニーク' : GEAR_STN[S.c]}の石<small>${W.GEAR_FAM[S.f]}</small></b><div class="gml">${[...(S.u ? [S.u] : []), ...S.m].map(([k, v]) => row(k, v)).join('')}</div>${S.u && W.GEAR_MODS[S.u[0]] ? `<small class="uqd">${W.GEAR_MODS[S.u[0]][5]}</small>` : ''}</div></div>`;
+}
+// 管理者（staff）でログインしている時だけ：戦いの石は受け口（POST /shop/battle）が決めて、遊ぶの持ち物（装備・ストーン）に入る。
+//   送るのは戦いの結果だけ（勝った・かかった時間・倒した敵の体力の合計・与えたダメージの合計）。受け口が照合し、1 日の上限もそこで数える
+let BAGW = null;
+async function bagW() {
+  if (BAGW !== null) return BAGW;
+  try { const { whoami, api } = await import('./js/mine.js'); const W = await whoami(); BAGW = W && W.me && W.me.staff && W.mode !== 'demo' ? { api, config: W.config || (await (await import('./js/common.js')).load('config')) } : false; } catch (e) { BAGW = false; }
+  return BAGW;
+}
+async function battleStones(src) {
+  const B = await bagW(); if (!B) return '';
+  const body = { src, won: true, ms: Date.now() - (BAT.t0 || Date.now()), hp: Math.round(BAT.hpSum || 0), dealt: Math.round(BAT.dsum || 0) };
+  try { const W = await import('./js/workshop.js'), r = await B.api(B.config, '/shop/battle', body), list = (r && r.op && r.op.stones) || [];
+    return `<div class="gear gdrop">${list.map((S) => stoneCard(W, S)).join('')}<p class="drop">${icon('gem')}ストーン ＋${list.length}・遊ぶの持ち物（装備）に入った</p></div>`;
+  } catch (e) { const why = (e.body && e.body.why) || (e.code === 'limit' ? 'きょうの分はおしまい' : e.code === 404 || e.code === 'not found' ? '受け口の更新まち' : 'つながらない');
+    return `<p class="drop">${icon('gem')}石は持ち物に入らなかった（${escH(String(why).slice(0, 14))}）</p>`; }
 }
 // 自分の装備（ためし）：最初は見本の 4 つ＋予備の防具 4 つ。はずしたストーンは袋（town.jt.kit）にもどる
 // 持ち物の防具（?bag=1）：遊ぶページ（play）の持ち物にある防具・石（localStorage 'town.jt.bagkit'。遊ぶページが書く）を読む。
@@ -1515,10 +1547,11 @@ async function openGear(list, idx = 0, edit = false, mode0 = 'gear') {
     const TIERN = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legend: 'レジェンド' }; // レアリティの名前（ゲーム全体でそろえる）
     const stCol = (x) => (x.u ? GEAR_UQC : GEAR_STC[x.c]);
     const stHead = (x, tail = '') => `<b class="sth">${stName(x)}${x.u ? '' : `<small class="srt">${TIERN[x.c]}</small>`}<small class="fm">${W.GEAR_FAM[x.f]}</small>${tail}</b>`;
-    const cbTag = (x) => { const q = uqOf(x); return q ? `<div class="cbt" style="--k:${COMBO[q[0]].c}"><i>${PARTN[q[1]]}専用</i>相性：${uqFriends(x.u[0]).join('・')}</div>` : ''; };
+    const btu = (x) => x && x.u && (W.GEAR_BATTLE_UQ || []).includes(x.u[0]); // 戦いのユニーク（条件で強くなる）：説明を 1 行
+    const cbTag = (x) => { if (btu(x)) return `<div class="cbt" style="--k:#c0662a"><i>条件</i>${W.GEAR_MODS[x.u[0]][5]}</div>`; const q = uqOf(x); return q ? `<div class="cbt" style="--k:${COMBO[q[0]].c}"><i>${PARTN[q[1]]}専用</i>相性：${uqFriends(x.u[0]).join('・')}</div>` : ''; };
     const stMods = (x) => `<span class="gml sgm">${cbTag(x)}${[...(x.u ? [x.u] : []), ...x.m.filter((y) => isPct(y[0])), ...x.m.filter((y) => !isPct(y[0]))].map(([k, v]) => mrow(k, v)).join('')}</span>`;
     // 部位のユニークの説明：効果と、相性のいい石（そろえる数や発動の表示は出さない）
-    const cbInfo = (x) => { const q = uqOf(x); if (!q) return ''; const C = COMBO[q[0]];
+    const cbInfo = (x) => { if (btu(x)) return `<div class="gcb" style="--k:#c0662a"><p class="h"><b>${W.GEAR_MODS[x.u[0]][1]}</b><span>どの部位でも</span></p><p>${W.GEAR_MODS[x.u[0]][5]}</p></div>`; const q = uqOf(x); if (!q) return ''; const C = COMBO[q[0]];
       return `<div class="gcb" style="--k:${C.c}"><p class="h"><b>${W.GEAR_MODS[x.u[0]][1]}</b><span>${PARTN[q[1]]}専用</span></p><p>${q[2]}</p><p class="st">相性のいい石：${uqFriends(x.u[0]).join('・')}</p></div>`; };
     const modTxt = (m) => m.map(([k, v]) => `${W.GEAR_MODS[k][1]} ${modU(k, v)}`).join('・');
     const gic = (it) => `<img class="px" src="icons/eq_${it.id}.png" alt="" onerror="this.outerHTML='<span class=&quot;px none&quot;></span>'">`; // ドット絵（tools/gen_equip_icons.js）
@@ -1648,13 +1681,19 @@ function openCodex(first = false) {
 }
 async function pickParty() {
   let seen = false; try { seen = !!localStorage.getItem('town.codexSeen'); } catch (e) {}
-  const EQV = ['equip', 'stones'].includes(QS.get('view')); if (QS.get('view') === 'stones') document.body.classList.add('eqst'); if (EQV) document.body.classList.add('eqv');
+  const EQV = ['equip', 'stones', 'skills'].includes(QS.get('view')); if (QS.get('view') === 'stones') document.body.classList.add('eqst'); if (EQV) document.body.classList.add('eqv');
   if (!seen && !EQV) await openCodex(true); // はじめての時は、まず役職の説明
   const { load, skinSrc, skinSlim } = await import('./js/common.js');
   const { whoami } = await import('./js/mine.js');
   SKINF = { skinSrc, skinSlim };
   const W = await whoami().catch(() => ({}));
   const me = (W && W.villager) || { key: 'sample', display: '見本の村人', skin: 7 };
+  if (QS.get('view') === 'skills') { // 自分の村人（me.html）の装備の「スキル」：town.myjob の役職の 4 つを入れかえる（記録は town.jobtest。戦いの準備と同じ所）
+    let k = null; try { k = localStorage.getItem('town.myjob'); } catch (e) {} const myJ = JOBS.find((x) => x.key === k);
+    if (!myJ) { const d = document.createElement('div'); d.className = 'prep skv'; d.innerHTML = `<div class="pc0 psk skset skno"><b>まだ役職がありません</b><small>役職をえらぶと、ここで技を入れかえられます</small><a class="skgo" href="job_test.html?island=1" target="_top">役職をえらぶ</a></div>`; stage.appendChild(d); await new Promise(() => {}); }
+    const T = (() => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); return { JL: o.JL || {}, EQ: o.EQ || {}, HIDEN: !!o.HIDEN, o }; } catch (e) { return { JL: {}, EQ: {}, HIDEN: false, o: {} }; } })();
+    T.save = () => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); o.EQ = { ...(o.EQ || {}), [myJ.key]: T.EQ[myJ.key] }; localStorage.setItem('town.jobtest', JSON.stringify(o)); } catch (e) {} }; // 4 つだけ書く（ほかの記録は読み直した物をそのまま）
+    await openSkills(myJ, T, true); await new Promise(() => {}); }
   if (EQV) { let k = 'sword'; try { k = localStorage.getItem('town.myjob') || 'sword'; } catch (e) {} const myJ = JOBS.find((x) => x.key === k) || JOBS[0];
     await openGear([{ j: myJ, v: me, me: true }], 0, true, QS.get('view') === 'stones' ? 'stones' : 'gear'); await new Promise(() => {}); }
   const all = await load('villagers').catch(() => []);
@@ -1820,7 +1859,7 @@ async function pickParty() {
     draw();
   });
 }
-const PARTY = ISL || ['equip', 'stones'].includes(QS.get('view')) ? await pickParty() : null;
+const PARTY = ISL || ['equip', 'stones', 'skills'].includes(QS.get('view')) ? await pickParty() : null;
 // ---------- ストーンの戦いの効果（防具にはめた石の合計。攻め・守りの系統が戦いで効く） ----------
 // 攻撃力・ボスへのダメージ：与えるダメージ↑／会心率・会心ダメージ／連撃：たまに 2 回分／吸収：与えた分の一部で回復／攻撃速度：番が早く来る
 // 体力・ボス戦の体力：最大体力↑／防御：受けるダメージ↓／回避：たまに当たらない／自動回復：20 秒で最大体力の n%／不動：倒れる一撃を 1 戦に 1 回だけ耐える／流れ星：会心のあと次も会心
@@ -2280,7 +2319,7 @@ function hurt(f, n0, { crit = false, k = '物', miss = false, echo = false } = {
   updateBars();
 }
 function die(f) {
-  f.dead = true;
+  f.dead = true; BAT.hpSum = (BAT.hpSum || 0) + (f.max || 0); // 倒した敵の体力の合計（戦いの石を受け口に頼む時の照合）
   if (f.kind === 'boss') { pop(f.g.position.clone().add(new THREE.Vector3(0, 3.5, 0)), 'たおした！', 'word'); return; }
   const g = f.g;
   run((dt, a) => { const k = a / 0.5; g.scale.set(1 + k * 0.6, Math.max(0.01, 1 - k), 1 + k * 0.6); if (k >= 1) { g.visible = false; burst(g.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 16, 0xaaffaa, 3); return true; } });
@@ -2300,13 +2339,16 @@ function updateBars() {
 const dmg = (H, base) => { if (H.blind > NOW && Math.random() < 0.35) return { n: 0, crit: false, k: H.kind || '物', miss: true }; const k = H.kind || '物', st = H.j.st[k === '魔' ? '魔攻' : '物攻']; const g = H.gs || {}, crit = H.star || Math.random() < (H.j.key === 'bow' ? 0.35 : 0.1) + (g.crit || 0) / 100; H.star = crit && g.u_star && Math.random() < g.u_star / 100 ? 1 : 0; const two = Math.random() < (g.multi || 0) / 100, echo = !!g.u_twice && Math.random() < g.u_twice / 100, last = g.u_last && H.hp < H.max * 0.3 ? 1 + g.u_last / 100 : 1;
   const n = Math.round((base * (st / 80) + (g.atkf || 0)) * (0.9 + Math.random() * 0.2) * (H.buff > NOW ? 1.3 : 1) * (H.rage > NOW ? 1.6 : 1) * (crit ? 1.8 + (g.critd || 0) / 100 : 1) * (1 + (g.atk || 0) / 100) * (1 + (g.boss || 0) / 100) * (two ? 2 : 1) * last * cbMul(H, g));
   if (g.leech && !H.down) H.hp = Math.min(H.max, H.hp + n * g.leech / 100);
-  H.dealt = (H.dealt || 0) + n; if (g.u_hunt && !H.down && n > 0) { const h = n * g.u_hunt / 100; H.hp = Math.min(H.max, H.hp + h); H.leechT = (H.leechT || 0) + h; } // 血の爪：与えた分で自分を回復
+  H.dealt = (H.dealt || 0) + n; BAT.dsum = (BAT.dsum || 0) + n; if (g.u_hunt && !H.down && n > 0) { const h = n * g.u_hunt / 100; H.hp = Math.min(H.max, H.hp + h); H.leechT = (H.leechT || 0) + h; } // 血の爪：与えた分で自分を回復
   return { n, crit, k, echo }; };
 // ---------- 部位のユニークの戦いの効果（1 つずつで完結。セット効果はない） ----------
 // 与えるダメージの倍：溜め（待った秒数・最大 4 倍）・血の契約・修羅（減った体力 1 割ごと）・誓い -40%・韋駄天 -20%・呪印 -15%・吸魔（ボスの弱体・遅い 1 つごと）
 const lostT = (H) => Math.floor(Math.max(0, 1 - H.hp / H.max) * 10); // 減った体力（1 割単位）
 const weakN = () => (boss.weak > NOW ? 1 : 0) + (boss.slow > NOW ? 1 : 0);
-function cbMul(H, g) { let m = 1; if (g.u_charge) m *= H.chgM || 1; if (g.u_blood) m *= 1 + g.u_blood / 100; if (g.u_frenzy) m *= 1 + lostT(H) * g.u_frenzy / 100; if (g.u_vow) m *= 0.6; if (g.u_swift) m *= 0.8; if (g.u_curse) m *= 0.85; if (g.u_drain) m *= 1 + weakN() * g.u_drain / 100; return m; }
+function cbMul(H, g) { let m = 1; if (g.u_charge) m *= H.chgM || 1; if (g.u_blood) m *= 1 + g.u_blood / 100; if (g.u_frenzy) m *= 1 + lostT(H) * g.u_frenzy / 100; if (g.u_vow) m *= 0.6; if (g.u_swift) m *= 0.8; if (g.u_curse) m *= 0.85; if (g.u_drain) m *= 1 + weakN() * g.u_drain / 100; if (g.u_buffs) m *= 1 + buffN(H) * g.u_buffs / 100; if (g.u_hexd) m *= 1 + hexN() * g.u_hexd / 100; return m; }
+// 戦いのユニーク（条件で強くなる）：鼓舞＝自分の強化の数・追い打ち＝ボスの弱体の数・踏んばり＝減った体力（受ける側）・絆＝戦える仲間の数（回復）
+const buffN = (H) => [H.buff, H.rage, H.haste, H.quick, H.regen, H.guard, H.mguard, H.parry, H.counter, H.immune].filter((t) => t > NOW).length + (H.shield >= 1 ? 1 : 0);
+const hexN = () => [boss.weak, boss.slow, boss.brk, boss.stun].filter((t) => t > NOW).length;
 // 不落の構え：自分が攻撃していない間はずっと無敵（戦いの始めから最初の攻撃まで、各攻撃のあと次の攻撃まで。攻撃している間だけ無敵が切れる）。無敵の間はボスが必ず自分をねらう
 function isWard(H) { return !!(H && !H.down && !H.acting && (H.gs || {}).u_bastion && NOW >= (H.openT || 0)); }
 const wardH = () => Object.values(heroes).find(isWard);
@@ -2320,6 +2362,8 @@ function cbStart(H) {
   if (g.u_charge) { const w = Math.max(0, NOW - (H.lastAct || NOW)); H.chgM = Math.min(4, 1 + w * g.u_charge / 100); if (H.chgM >= 1.2) cpop(H, '溜め ×' + H.chgM.toFixed(1)); } // 待った秒数に比例（最大 4 倍）
   if (g.u_frenzy && lostT(H)) cpop(H, '修羅 +' + lostT(H) * g.u_frenzy + '%');
   if (g.u_drain && weakN()) cpop(H, '吸魔 +' + weakN() * g.u_drain + '%');
+  if (g.u_buffs && buffN(H)) cpop(H, '鼓舞 +' + buffN(H) * g.u_buffs + '%');
+  if (g.u_hexd && hexN()) cpop(H, '追い打ち +' + hexN() * g.u_hexd + '%');
 }
 // 番の終わり：隙・残像・血の爪・祈り・雷鳴・呪印・鈍足
 function cbEnd(H) {
@@ -2349,6 +2393,7 @@ function hitParty(k, base, only = null) { // only：その 1 人だけに当て�
     if (dg && Math.random() < dg / 100) { pop(H.ch.position.clone().setY(2.3), af ? '残像' : 'かわした', 'word'); continue; }
     n = Math.max(1, n - (gs.armorf || 0)) / (1 + (gs.armor || 0) / 100); /* 防御：固定値を引いてから ％ で減らす */
     if (gs.u_blood) n *= 1.3; // 血の契約（デメリット）
+    if (gs.u_grit) n /= 1 + lostT(H) * gs.u_grit / 100; // 踏んばり：減った体力 1 割ごとに防御↑
     if (H.guard > NOW) n *= 0.3;
     if (H === BAT.me && angSet() >= 2) n *= 0.9; // 天翼の聖装 2 部位
     if (k === '魔' && H.mguard > NOW) n *= 0.4;
@@ -2861,7 +2906,7 @@ function skyDrop(to, col, size = 0.5, dur = 0.45) {
     mote(m.position.clone(), { col, v: [0, 1, 0], life: 0.35, size: size * 0.4 });
     if (k >= 1) { scene.remove(m); r(); return true; } }));
 }
-function heroHeal(o, n, from = null, quiet = false) { const g = (from && from.gs) || {}; n = Math.max(0, Math.round(n * (1 + (g.u_vow || 0) / 100))); const over = o.hp + n - o.max; o.hp = Math.min(o.max, o.hp + n); if (g.u_halo && over > 0 && !o.down) { const s0 = o.shield || 0; o.shield = Math.max(s0, Math.min(o.max * g.u_halo / 100, s0 + over)); if (o.shield - s0 >= 1) cpop(o, '光の盾'); } if (quiet && n < 1) return; pop(o.ch.position.clone().setY(2.3), '+' + n, 'heal'); /* 誓い：回復量↑。慈愛の型：あふれた分が光の盾 */ for (let i = 0; i < 6; i++) mote(o.ch.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3, (Math.random() - 0.5) * 0.6)), { col: 0x8affa0, v: [0, 1.5 + Math.random(), 0], life: 0.9 }); }
+function heroHeal(o, n, from = null, quiet = false) { const g = (from && from.gs) || {}; n = Math.max(0, Math.round(n * (1 + (g.u_vow || 0) / 100) * (1 + (g.u_bond ? g.u_bond * atkAll().filter((x) => x !== from).length : 0) / 100))); /* 絆：戦える仲間 1 人ごとに回復↑ */ const over = o.hp + n - o.max; o.hp = Math.min(o.max, o.hp + n); if (g.u_halo && over > 0 && !o.down) { const s0 = o.shield || 0; o.shield = Math.max(s0, Math.min(o.max * g.u_halo / 100, s0 + over)); if (o.shield - s0 >= 1) cpop(o, '光の盾'); } if (quiet && n < 1) return; pop(o.ch.position.clone().setY(2.3), '+' + n, 'heal'); /* 誓い：回復量↑。慈愛の型：あふれた分が光の盾 */ for (let i = 0; i < 6; i++) mote(o.ch.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3, (Math.random() - 0.5) * 0.6)), { col: 0x8affa0, v: [0, 1.5 + Math.random(), 0], life: 0.9 }); }
 async function pose(H, X, phase) {
   const p = X.pose || (H.staff ? 'cast' : H.j.key === 'bow' ? 'bow' : 'raise');
   if (phase === 0) {
@@ -3157,7 +3202,7 @@ function startBattle() {
   if (playsLeft() <= 0) return;
   if (BK === 'eye') { if (!EYE.keys) { hint('魔眼の鍵がありません', 2); return; } EYE.keys--; saveEye(); }
   if (BK === 'angel') { if (!ANG.keys) { hint('天翼の鍵がありません', 2); return; } ANG.keys--; saveAng(); }
-  usePlay(); resetBattle(); BAT.on = true; BAT.kills = 0; BAT.gain = 0; shownLv = 0; updLeft(); updXP();
+  usePlay(); resetBattle(); BAT.on = true; BAT.t0 = Date.now(); BAT.dsum = 0; BAT.hpSum = 0; BAT.kills = 0; BAT.gain = 0; shownLv = 0; updLeft(); updXP();
   if (boss.gim) { restoreSh(boss); hint('オーブをタッチして、先にこわす順をえらぼう！', 3.8); runBattle(); return; }
   hint(FZ.mag.say ? `ボスの「${FZ.mag.name}」＝${FZ.mag.say}` : 'たたかい開始！', FZ.mag.say ? 3.2 : 1.4); runBattle();
 }
@@ -3215,19 +3260,21 @@ function finish(win) {
     // 勝つと、まれに（15%）転職の書が手に入る
     let book = false; if (win && Math.random() < 0.15) { book = true; try { localStorage.setItem('town.tenshoku', (+localStorage.getItem('town.tenshoku') || 0) + 1); } catch (e) {} }
     try { localStorage.removeItem('town.jt.stnext'); } catch (e) {} let stHtml = '', stNext = null;
+    // 管理者でログイン中：石は受け口が決めて、遊ぶの持ち物（装備・ストーン）に入る（この画面の袋には入れない）
+    const BW = win ? await bagW() : false, bagHtml = BW ? await battleStones(BK === 'eye' || BK === 'angel' ? 'raid' : !STG || STG.n >= 10 ? 'boss' : 'stage') : '';
     if (STG && win) { const P = stProg(), c = P[STG.k] || 0, first = STG.n > c; P[STG.k] = Math.max(c, STG.n); stSave(P);
-      const ns = await stStones(STAGE.stones(STG.n) * (first ? STAGE.first : 1)), oi = STAGE.order.indexOf(STG.k);
+      const ns = BW ? 0 : await stStones(STAGE.stones(STG.n) * (first ? STAGE.first : 1)), oi = STAGE.order.indexOf(STG.k);
       stHtml = `<p class="drop">${icon('gem')}ステージ ${STG.n} クリア${first ? `（はじめて ${STAGE.first} 倍）` : ''}</p>${ns ? `<p class="drop">${icon('gem')}ストーン ＋${ns}</p>` : ''}`;
       stNext = STG.n < 10 ? { k: STG.k, n: STG.n + 1 } : STAGE.order[oi + 1] ? { k: STAGE.order[oi + 1], n: 1 } : null; }
     const bossW = win && (!STG || STG.n >= 10), chests = (!win ? 0 : !STG ? 1 : STG.n >= 10 ? STAGE.bossChest : (Math.random() < STAGE.mobChest ? 1 : 0)) + (win && Object.values(heroes).some((H) => (H.gs || {}).u_cat && Math.random() < H.gs.u_cat / 100) ? 1 : 0); // 招き猫：宝箱がもう 1 つ
-    let drop = null; for (let i = 0; i < chests; i++) { const d1 = STG && Math.random() < (STG.n >= 10 ? ACC_DROP.stageBoss : ACC_DROP.stageMob) ? accDrop() : await bossDrop(); if (d1) drop = { html: (drop ? drop.html : '') + d1.html }; } const ed = bossW ? eyeDrop() : '', noKey = (BK === 'eye' && !EYE.keys) || (BK === 'angel' && !ANG.keys);
+    let drop = null; for (let i = 0; i < chests; i++) { const d1 = STG && Math.random() < (STG.n >= 10 ? ACC_DROP.stageBoss : ACC_DROP.stageMob) ? accDrop() : BW ? null : await bossDrop(); if (d1) drop = { html: (drop ? drop.html : '') + d1.html }; } const ed = bossW ? eyeDrop() : '', noKey = (BK === 'eye' && !EYE.keys) || (BK === 'angel' && !ANG.keys);
     const d = document.createElement('div'); d.className = 'prep';
     d.innerHTML = `<div class="pc0 res"><h3>${win ? '勝った！' : '全滅…'}</h3>
       <p>${BAT.me.j.name}の経験値 ＋${xp}${win ? '' : '（全滅したので半分）'}</p>
       <div class="xpw">${xpHtml(xpNow(0))}</div>
       <p>${up ? `役職Lv ${lv0} → ${JL[k]}　レベルアップ！` : `役職Lv ${JL[k]}`}　次まで ${need(JL[k]) - XP[k]}</p>
       ${win ? '' : '<p>持ち物は減りません</p>'}
-      ${nwHtml}${stHtml}${ed}${drop ? drop.html : ''}
+      ${nwHtml}${stHtml}${bagHtml}${ed}${drop ? drop.html : ''}
       ${book ? `<p class="drop">${icon('scroll-text')}転職の書を手に入れた・役職を 1 回変えられる</p>` : ''}
       <div class="pb"><small class="pleft">${leftTxt()}</small>${stNext ? `<button data-next="1" class="nxt">次のステージへ（${BOARDS[stNext.k].name} ${stNext.n}）</button>` : ''}<button data-again="1"${left > 0 && !noKey ? '' : ' disabled'}>${noKey ? '鍵がないので入れない' : left > 0 ? (BK === 'eye' || BK === 'angel' ? '鍵を使ってもう一度' : '同じ仲間でもう一度') : 'きょうはもう戦えません'}</button><button data-redo="1">仲間・場面をえらびなおす</button></div></div>`;
     d.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.again) { d.remove(); startBattle(); } else if (b.dataset.next) { try { localStorage.setItem('town.jt.stnext', JSON.stringify({ ...stNext, t: Date.now(), mates: PARTY.slice(1).map((p) => p.v && (p.v.display || p.v.name || p.v.key)) })); } catch (e) {} reloadCovered(`${BOARDS[stNext.k].name} ステージ ${stNext.n}`); } else if (b.dataset.redo) reloadCovered(''); };

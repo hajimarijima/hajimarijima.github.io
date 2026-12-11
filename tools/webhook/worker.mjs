@@ -2257,9 +2257,13 @@ export const GEAR_MODS = {
   walk: ['life', '歩く速さ', 2, 5, '%', ''], xp: ['life', '経験値', 3, 8, '%', ''], chore: ['life', 'おてつだいの報酬', 3, 8, '%', '宝箱がもう 1 つ出ることがある'], shard: ['life', 'かけら', 5, 15, '%', '砕いた時のかけらが増える'],
   u_star: ['atk', '流れ星', 10, 20, '%', '会心のあと、次の一撃も会心'], u_wall: ['def', '不動', 1, 1, '回', '倒れる一撃を 1 日に耐える'],
   u_gold: ['life', '黄金の手', 3, 8, '%', '宝箱の段が 1 つ上がる'], u_find: ['life', '石読み', 20, 50, '%', 'ストーンが見つかりやすい'],
+  u_buffs: ['atk', '鼓舞', 6, 10, '%', '自分の強化 1 つごとに攻撃↑'], u_hexd: ['atk', '追い打ち', 8, 12, '%', '敵の弱体 1 つごとに攻撃↑'],
+  u_grit: ['def', '踏んばり', 4, 6, '%', '減った体力 1 割ごとに防御↑'], u_bond: ['def', '絆', 5, 8, '%', '戦える仲間 1 人ごとに回復↑'],
 };
 // 今も効くモッド（くらし）。ほかは戦いができたら効く
 export const GEAR_LIVE = ['fish', 'dig', 'walk', 'chore', 'shard', 'u_gold', 'u_find'];
+// 戦いだけで出るユニーク（条件で強くなる）。宝箱・宝探しの石には出ない。役職の戦いの石（受け口の /shop/battle・管理者だけ）で出る
+export const GEAR_BATTLE_UQ = ['u_buffs', 'u_hexd', 'u_grit', 'u_bond'];
 const GID = /^[A-Za-z0-9]{4,24}$/;
 const pickI = (ps, rnd) => { let r = rnd(); for (let i = 0; i < ps.length; i++) { r -= ps[i]; if (r < 0) return i; } return ps.length - 1; };
 export const armorName = (config, part, mat) => { const G = gearCfg(config); return `${(G.mats[mat] || {}).name || mat}の${(G.parts[part] || {}).name || part}`; };
@@ -2283,10 +2287,16 @@ export function rollMods(config, f, c, n, rnd, keep = []) {
 export function rollStone(config, rnd, id) {
   const G = gearCfg(config), c = G.colors[pickI(G.colors.map((x) => x[1]), rnd)][0];
   let f = ['atk', 'def', 'life'][Math.min(2, Math.floor(rnd() * 3))], u = null;
-  if (rnd() < G.uniqueP) { const U = Object.keys(GEAR_MODS).filter((k) => k.startsWith('u_')), k = U[Math.min(U.length - 1, Math.floor(rnd() * U.length))]; f = GEAR_MODS[k][0]; u = [k, modVal(config, k, c, rnd)]; }
+  if (rnd() < G.uniqueP) { const U = Object.keys(GEAR_MODS).filter((k) => k.startsWith('u_') && !GEAR_BATTLE_UQ.includes(k)), k = U[Math.min(U.length - 1, Math.floor(rnd() * U.length))]; f = GEAR_MODS[k][0]; u = [k, modVal(config, k, c, rnd)]; }
   const s = { id, c, f, m: rollMods(config, f, c, 1 + pickI(G.modCount, rnd), rnd) };
   if (u) s.u = u;
   return s;
+}
+// 戦いの石：色は min 段から（ボスは緑から）。uq の見こみで戦いのユニーク（条件で強くなる）が付く
+export function rollBattleStone(config, rnd, id, min = 0, uq = 0.04) {
+  const G = gearCfg(config), cs = G.colors.slice(Math.max(0, Math.min(G.colors.length - 1, min))), tot = cs.reduce((a, y) => a + y[1], 0), c = cs[pickI(cs.map((x) => x[1] / tot), rnd)][0];
+  if (rnd() < uq) { const k = GEAR_BATTLE_UQ[Math.min(GEAR_BATTLE_UQ.length - 1, Math.floor(rnd() * GEAR_BATTLE_UQ.length))], f = GEAR_MODS[k][0]; return { id, c, f, m: rollMods(config, f, c, 1 + pickI(G.modCount, rnd), rnd), u: [k, modVal(config, k, c, rnd)] }; }
+  const s = rollStone(config, rnd, id); s.c = c; s.m = rollMods(config, s.f, c, s.m.length, rnd); if (s.u) s.u = [s.u[0], modVal(config, s.u[0], c, rnd)]; return s;
 }
 // 振り直し：数はそのまま。lock（モッドの名前）があればそれだけ残す
 export function rerollMods(config, s, lock, rnd) { const keep = lock ? s.m.filter((x) => x[0] === lock) : []; return rollMods(config, s.f, s.c, s.m.length, rnd, keep); }
@@ -2769,6 +2779,10 @@ async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
 }
 // 防具をつける・石をはめる・外すは 1 日の回数に数えない（ただし 1 日 WS_FREE_MAX 回まで）
 const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
+// 戦いの石（POST /shop/battle・管理者だけ）：1 日 perDay 回まで・gapMs あけて。src ごとに石の数（n）・いちばん下の色（min）・戦いのユニークの見こみ（uq）
+//   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
+const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
+  src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
 const wsAsked = (m) => (m.ops || []).filter((o) => o && o.t !== 'gain' && !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t)).length; // トレードは別に数える（8.5)） // きょう頼んだ数（もらった物は数えない）
 const wsFree = (m) => (m.ops || []).filter((o) => o && WS_FREE.includes(o.t)).length;
 // 今の防具の合計（くらしのモッドを遊びに効かせる）。読めなければ何もつけていない時と同じ
@@ -2826,8 +2840,19 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     op = { t: 'open', got: [g.item, g.n], tier: g.tier };
     const stone = wsStone(cfg, stt, 'box', rnd);
     if (stone) op.stone = stone;
+  } else if (path === '/shop/battle') { // 役職・レイド・ダンジョンの戦いで手に入れたストーン（ためし・管理者だけ）。石は受け口が決める（画面が送った石は使わない）
+    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const B = BATTLE_DROP, src = String(body.src || ''), R = B.src[src], ms = body.ms, hp = body.hp, dealt = body.dealt;
+    if (!R) return res({ error: 'bad src' }, 400);
+    // 戦いの結果の簡単な照合：勝った・かかった時間・敵の体力の合計・与えたダメージの合計がありえる形か
+    if (body.won !== true || ![ms, hp, dealt].every(Number.isInteger) || ms < B.minMs || ms > B.maxMs || hp < B.minHp || hp > B.maxHp || dealt < hp * 0.9 || dealt > hp * 8 || dealt / (ms / 1000) > B.maxDps) return res({ error: 'cannot', why: '戦いの結果が合わない' }, 400);
+    const done = today.ops.filter((o) => o && o.src === 'battle'), last = done.length ? Date.parse(done[done.length - 1].at) || 0 : 0;
+    if (done.length >= B.perDay) return res({ error: 'limit', left: 0 }, 429); // 1 日の上限（記録の数もこれで止まる）
+    if (nowMs - last < B.gapMs) return res({ error: 'cannot', why: '少し待ってね' }, 429);
+    const rnd = wsRnd(env);
+    op = { t: 'gain', items: [], stones: Array.from({ length: R.n }, () => rollBattleStone(cfg, rnd, rid(), R.min, R.uq)), src: 'battle', from: src };
   } else return res({ error: 'not found' }, 404);
-  if (WS_FREE.includes(op.t) ? wsFree(today) >= WS_FREE_MAX : wsAsked(today) >= W.perDay) return res({ error: 'limit', left: 0 }, 429);
+  if (op.src !== 'battle' && (WS_FREE.includes(op.t) ? wsFree(today) >= WS_FREE_MAX : wsAsked(today) >= W.perDay)) return res({ error: 'limit', left: 0 }, 429);
   const L = { ...sim.L, inv: sim.L.inv.map((s) => (s ? { ...s } : null)) };
   const r = applyOp(cfg, L, op, null);
   if (!r.ok) return res({ error: 'cannot', why: r.why }, 400);
