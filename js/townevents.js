@@ -436,8 +436,12 @@ export async function startTownEvents({ VT, world, villagers }) {
       if (open) showPay();
     }
     if (payRow) { showPay('busy'); payRow.textContent = '入園券を確かめています…'; parkLoad().then(() => { if (open) showPay(); }); }
-    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (b.dataset.r && !PARK.paid) return; ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; cam.near = ride ? 0.05 : 0.1; cam.updateProjectionMatrix(); if (!ride) fitCam(); }; });
+    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (b.dataset.r && !PARK.paid) return; ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; poleSee(ride !== 'merry'); cam.near = ride ? 0.05 : 0.1; cam.updateProjectionMatrix(); if (!ride) fitCam(); }; });
     const RD = g.userData.rides, wp = new THREE.Vector3(), wc = new THREE.Vector3();
+    // メリーゴーの「乗る」景色：自分の馬の柱（目の前）はうすくする（ほかの景色ではもどす）
+    const pole0 = RD && RD.merry.pole && RD.merry.pole[0];
+    if (pole0) { pole0.material = pole0.material.clone(); pole0.material.transparent = true; }
+    function poleSee(on) { if (pole0) { pole0.material.opacity = on ? 1 : 0.18; pole0.material.depthWrite = on; } }
     let open = true, t0 = performance.now();
     renderer.setAnimationLoop(() => {
       if (!open) return;
@@ -448,7 +452,7 @@ export async function startTownEvents({ VT, world, villagers }) {
       if (ride && RD) {
         // 「乗る」：あけてある 0 番の席に座った目の高さから
         if (ride === 'wheel') { const q = RD.wheel.gp[0]; q.localToWorld(wp.set(-0.4, -2.2, 0)); cam.position.copy(wp); cam.lookAt(0, 0.5, 4); } // ゴンドラの中から窓ごしに遊園地を見下ろす
-        else if (ride === 'merry') { const h = RD.merry.hg[0]; h.localToWorld(wp.set(0, 3.95, -0.1)); h.localToWorld(wc.set(0, 3.1, 8)); cam.position.copy(wp); cam.lookAt(wc); } // 馬の上から進む向き
+        else if (ride === 'merry') { const h = RD.merry.hg[0]; h.localToWorld(wp.set(0.3, 3.95, -0.25)); h.localToWorld(wc.set(0.3, 3.1, 8)); cam.position.copy(wp); cam.lookAt(wc); } // 馬の上から進む向き
         else if (ride === 'cups') { const c = RD.cups.cp[0]; c.localToWorld(wp.set(0, 2.25, -0.45)); c.localToWorld(wc.set(0, 0.9, 6)); cam.position.copy(wp); cam.lookAt(wc); } // 回るカップの中から
       } else orbit.update();
       renderer.render(sc, cam);

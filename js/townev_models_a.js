@@ -479,7 +479,7 @@ export function makePark() {
     const pole = C(mg, 0.07, 0.07, 5.7, 0xd4af37, Math.cos(a) * rr - Math.sin(a) * 1.0, 3.15, Math.sin(a) * rr + Math.cos(a) * 1.0, 8); // 柱は馬の首を通す（乗った人の顔・手より前）
     const hg = grp(mg, Math.cos(a) * rr, 0.3, Math.sin(a) * rr, -a); // 正面（+z）を回る向き（-a の接線）へ
     const hs = makeHorse(...HC[k % 4]); hs.scale.setScalar(1.9); hg.add(hs);
-    horses.push({ hg, ph: k * 0.9 }); void pole;
+    horses.push({ hg, ph: k * 0.9, pole });
   }
   UP.push((t) => { mg.rotation.y = -t * 0.5; for (const h of horses) h.hg.position.y = 0.45 + (Math.sin(t * 2.2 + h.ph) * 0.5 + 0.5) * 0.5; });
   // ---------- コーヒーカップ（手前の右）：回る台と 4 つのカップ ----------
@@ -516,7 +516,7 @@ export function makePark() {
     for (let k = 0; k < 7; k++) { const a = k * 0.9, x = Math.cos(a) * 0.55, z = Math.sin(a) * 0.35, y = 3.6 + (k % 3) * 0.45; rod(b, [0, 1.2, 0], [x, y - 0.45, z], 0.012, 0xeeeeee, 4); S(b, 0.42, [0xe8504a, 0xf2c23a, 0x4aa0e0, 0x7cc05a, 0xf48ab0][k % 5], x, y, z, 0.9, 1.1, 0.9, 12); } }
   g.userData.update = (t) => { for (const f of UP) f(t); };
   g.userData.update(0);
-  g.userData.rides = { wheel: { gp: gon.map((q) => q.gp), FW }, merry: { hg: horses.map((h) => h.hg), MR }, cups: { cp: cups.map((c) => c.cp), CU } };
+  g.userData.rides = { wheel: { gp: gon.map((q) => q.gp), FW }, merry: { hg: horses.map((h) => h.hg), pole: horses.map((h) => h.pole), MR }, cups: { cp: cups.map((c) => c.cp), CU } };
   return g;
 }
 
