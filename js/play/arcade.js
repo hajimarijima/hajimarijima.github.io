@@ -843,7 +843,7 @@ function medalGame(A) {
   const pz = () => P.z; // 押し台の前の面
   const onPu = (x, z, y) => z < P.z || (y >= PRB - 0.004 && Math.abs(x - P.x) < PRX + MED.r * 0.3 && z < P.z + PRZ); // 押し台（と前の出っ張り）の上か
   const baseAt = (x, z, y) => (onPu(x, z, y) && z > -0.95 ? FY + PH : FY);
-  function add(x, y, z, st = 'on') { if (ms.length >= MAX) return null; const m = { x, y, z, vx: 0, vy: 0, vz: 0, st, yaw: Math.random() * 6.28, t: 0, ax: 0, az: 0, wx: 0, wz: 0, md: 'rest', sl: 0, sp: null }; ms.push(m); return m; }
+  function add(x, y, z, st = 'on') { if (ms.length >= MAX) return null; const m = { x, y, z, vx: 0, vy: 0, vz: 0, st, yaw: Math.random() * 6.28, t: 0, ax: 0, az: 0, wx: 0, wz: 0, md: 'rest', sl: 0, sp: null, gx: 0, gz: 0 }; ms.push(m); return m; } // gx・gz：塔のメダルが欠けた同じコマで 3) の傾きに使っても NaN にならないように（12/12）
   // はじめのメダル：床と押し台の上に 1 段ならべ、ところどころ 2 段目
   { const SP = R2 + 0.006, RZ = SP * 0.866; // 少しすき間をあけた六角のならび（ところどころ抜く）
     const row = (z, y, odd, skip, sp = SP) => { for (let x = -W + MED.r + 0.004 + (odd ? sp / 2 : 0); x <= W - MED.r - 0.004; x += sp) if (Math.random() > skip) add(x + (Math.random() - 0.5) * 0.004, y, z); };
@@ -953,7 +953,9 @@ function medalGame(A) {
       if (m.st !== 'on') continue;
       m.qx = m.qz = 0;
       if (m.ax === undefined) { m.ax = m.az = m.wx = m.wz = 0; m.md = 'rest'; m.sl = 0; }
+      // 12/12 DM「タワーができたらメダルゲームが消える」：塔のメダルは x0 が無いまま、同じコマの中で壁にこすられ（tw = false）3) で速さ＝NaN になり、場から消えていた。塔のメダルにも先に入れる
       if (m.tw) { // 立っている塔は、まるごと押し台に乗って動く（塔のメダルは平らなまま）
+        m.x0 = m.x; m.y0 = m.y; m.z0 = m.z;
         if (m.y >= FY + PH - 0.001 && onPu(m.x, m.z, m.y)) { m.z += dz; m.x += dx; }
         m.vy -= 9.8 * dt; m.y += m.vy * dt; m.x += m.vx * dt; m.z += m.vz * dt; m.vx *= 0.9; m.vz *= 0.9; m.sl = 0; continue;
       }
@@ -1089,7 +1091,7 @@ function medalGame(A) {
       if (m.st === 'on' && !m.tw && m.y - (FY + PH) < 0.012 && m.y > FY + PH - 0.004) { const cx = m.x - P.x, cz = m.z - (P.z + CK.z); if (Math.abs(cx) < CK.hx - 0.004 && Math.abs(cz) < CK.hz - 0.004) { m.st = 'ck'; m.md = 'rest'; m.cx = cx * 0.5; m.cz = cz * 0.5; m.vy = -0.4; m.ax = m.az = 0; if (!warm && !m.nk) lotIn(); } }
     }
     ballPost(dt);
-    for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone') ms.splice(i, 1);
+    for (let i = ms.length - 1; i >= 0; i--) if (ms[i].st === 'gone' || !Number.isFinite(ms[i].x + ms[i].y + ms[i].z)) ms.splice(i, 1); // 念のため：位置がこわれたメダルは見えないまま場所をとるので取りのぞく
   }
   const _m4 = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
   function draw() {
