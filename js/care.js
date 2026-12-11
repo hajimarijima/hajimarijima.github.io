@@ -10,6 +10,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeCharacter, animate, chibiOf } from './character.js';
 import { whoami, api } from './mine.js';
+import { mergeStatic } from './merge3d.js';
 import { icon } from './icons.js';
 import { esc, skinSrc, skinSlim } from './common.js';
 import { careCfg, careNow, careOut, careWants, careDo, careNight, careMissions, careFood, careEarly, wsName } from './workshop.js';
@@ -143,7 +144,7 @@ export function makeOnsen() {
   for (let z = -ID / 2 + 0.3; z <= ID / 2 - 0.2; z += 0.62) for (const s of [-1, 1]) rock(TX + s * (IW / 2 + 0.22), TZ + z, 0.27 + (k++ % 3) * 0.05, [0x7a766e, 0x68645c, 0x8a867c][k % 3]);
   // 湯ぶねの底とお湯（ふちの内がわにぴったり。お湯の面は 0.6）
   add(new THREE.BoxGeometry(IW, 0.1, ID), M(0x5a6a6a), TX, 0.2, TZ);
-  const water = add(new THREE.BoxGeometry(IW, 0.36, ID), M(0x5fc0c8, { transparent: true, opacity: 0.82, emissive: 0x0a3a40 }), TX, 0.43, TZ); water.castShadow = false;
+  const water = add(new THREE.BoxGeometry(IW, 0.36, ID), M(0x5fc0c8, { transparent: true, opacity: 0.82, emissive: 0x0a3a40 }), TX, 0.43, TZ); water.castShadow = false; water.userData.noMerge = true; // ゆれるお湯はまとめない
   // 奥の竹のかき（体が通らない高さ 2.2）
   const bam = [0x8aa04a, 0x7a9440, 0x9ab05a];
   for (let x = -ONSEN.w / 2 + 0.12; x < ONSEN.w / 2; x += 0.24) add(new THREE.CylinderGeometry(0.11, 0.11, 2.2, 8), M(bam[Math.round(x * 4 + 20) % 3]), x, 1.1 + 0.16, -ONSEN.d / 2 + 0.2);
@@ -205,6 +206,7 @@ export async function startCare({ config, VT }) {
   }
   if (OP) {
     onsen.position.set(OP.x, 0, OP.z); onsen.rotation.y = OP.ry; T.scene.add(onsen); onsen.updateMatrixWorld(true);
+    mergeStatic(onsen); // 動かない石・かき・小屋をまとめて描く（js/merge3d.js）。お湯・湯気はそのまま
     const c = Math.cos(OP.ry), s = Math.sin(OP.ry);
     for (let x = -ONSEN.w / 2 + 0.9; x <= ONSEN.w / 2 - 0.9; x += 1.4) for (let z = -ONSEN.d / 2 + 0.9; z <= ONSEN.d / 2 - 0.9; z += 1.4) T.addSolid(OP.x + x * c + z * s, OP.z - x * s + z * c, 1.0);
     const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = '温泉'; const tag = new CSS2DObject(el); tag.position.set(0, 3.6, 0); onsen.add(tag);
@@ -385,6 +387,6 @@ export async function startCare({ config, VT }) {
   // 家を押した時、その家の人が中で寝ているか（自分の村人はお世話の「寝かせる」、ほかの人は夜の暮らしのまま）
   const sleepingIn = (v) => { if (!v) return false; if (v.key === meKey && S && S.care) return !!S.care.sl; const p = people.find((q) => q.v && q.v.key === v.key); return !!(p && p.mode === 'sleep' && p.sleepAt && p.sleepAt.inside); };
 
-  T.care = { openCare, openShop, openOnsen, sleepingIn, onsen: OP ? { x: +OP.x.toFixed(1), z: +OP.z.toFixed(1), ry: OP.ry } : null, me: meKey, mode: live ? 'live' : local ? 'local' : 'none', state: () => S, looks: () => looks, dbg: () => ({ onCh: !!onCh, same: onCh === (meP() || {}).ch, bub: !!bub }), reload: () => load() };
+  T.care = { openCare, openShop, openOnsen, sleepingIn, onsen: OP ? { x: +OP.x.toFixed(1), z: +OP.z.toFixed(1), ry: OP.ry } : null, me: meKey, mode: live ? 'live' : local ? 'local' : 'none', state: () => S, looks: () => looks, reload: () => load() };
   return T.care;
 }

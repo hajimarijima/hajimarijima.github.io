@@ -667,7 +667,7 @@ async function main() {
   const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode });
   window.PLAY.trade = tradeUi; // 確かめ用
   // トレードは config.market.on が true の時だけ（まだテスト中。見本では見られる）
-  const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on);
+  const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on) || (W.mode === 'live' && !!(W.me && W.me.staff)); // 管理者（ログイン中の staff）は先に使える。受け口も staff だけ通す
   const tradeTab = tabs.find((b) => b.dataset.tab === 'trade');
   if (tradeTab) tradeTab.hidden = !tradeOn;
   // 寄贈は遊ぶページには出さない（町の画面で博物館を押した画面から寄贈する。js/chestpanel.js の openMuseumPanel）

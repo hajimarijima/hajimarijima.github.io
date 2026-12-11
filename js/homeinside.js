@@ -101,6 +101,7 @@ export async function openHomeInside({ v, look, extra = null, sleep = false }) {
   orbit.enablePan = false; orbit.enableDamping = true; orbit.minPolarAngle = 0.45; orbit.maxPolarAngle = 1.2; orbit.minAzimuthAngle = -0.15; orbit.maxAzimuthAngle = 1.25;
   // 部屋（家具・住む人も）の箱。はじめのカメラは、この箱の 8 すみが画面にちょうど入る近さにする（スマホのたて長でも幅いっぱいに大きく）
   const bb = new THREE.Box3().setFromObject(room); if (ch) bb.expandByObject(ch);
+  if (zz) { bb.setFromObject(zz.group); bb.expandByVector(new THREE.Vector3(0.9, 0.3, 0.9)); bb.min.y = 0; } // 寝ている時は、ベッドのまわりに寄って寝顔が見えるように
   const ctr = bb.getCenter(new THREE.Vector3()); orbit.target.copy(ctr);
   const corners = []; for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) corners.push(new THREE.Vector3(x, y, z));
   const fits = (dist, dir, mx, my) => { cam.position.copy(dir).multiplyScalar(dist).add(ctr); cam.lookAt(ctr); cam.updateMatrixWorld(); const v = new THREE.Vector3();
