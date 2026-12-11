@@ -1519,7 +1519,7 @@ async function pullVisits(kv, dates, out, each) {
 //     ありえない記録（整数でない・0 以下・台ごとの max より上）は 400 bad score（チート疑いに残す）
 //   GET /play/arcade/top?game=台 … { game, top: [{ v, s, st? }]（上位 ARCADE_KEEP 人・高い順）, keep }。だれでも読める。Cloudflare の場所ごとのキャッシュで 60 秒（D1 の読みを減らす）
 //     管理者用の村人の行は v を出さない（st: 1 だけ）。上位 10 は画面が先頭から出し、10 位より下の自分の順位もこの表から数える
-export const ARCADE_GAMES = { crane: { name: 'クレーン', max: 10000 }, mole: { name: 'もぐらたたき', max: 300 }, medal: { name: 'メダル', max: 100000 }, roulette: { name: 'ルーレット', max: 100000 } };
+export const ARCADE_GAMES = { crane: { name: 'クレーン', max: 10000 }, mole: { name: 'もぐらたたき', max: 300 }, medal: { name: 'メダル', max: 100000 }, roulette: { name: 'ルーレット', max: 100000 }, runner: { name: '島ダッシュ', max: 20000 } };
 export const ARCADE_PER_DAY = 20, ARCADE_KEEP = 100, ARCADE_TOP_SEC = 60;
 const arcCache = () => (typeof caches !== 'undefined' && caches.default ? caches.default : null);
 const arcTopReq = (request, game) => new Request(new URL('/play/arcade/top?game=' + game, request.url).href);

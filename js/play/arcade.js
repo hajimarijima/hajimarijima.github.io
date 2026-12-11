@@ -44,9 +44,9 @@ const prizeN = { get: () => { const n = lsGet('arcade.prizeN', null); return Num
 // ---------- みんなのランキング（受け口の /play/arcade/score・/play/arcade/top。台と上限は worker.mjs の ARCADE_GAMES と同じ） ----------
 //   自分の最高記録を上げた時だけ送る（この端末で送った最高は arcade.sent。受け口も同じか低い記録は書かない）。
 //   受け口にまだ口がない・つながっていない時は送らない。「みんな」タブは「準備中」
-export const ARC_RANK = { crane: { name: 'クレーン', unit: 'こ', max: 10000 }, mole: { name: 'もぐらたたき', short: 'もぐら', unit: '点', max: 300 }, medal: { name: 'メダルゲーム', short: 'メダル', unit: '枚', max: 100000 }, roulette: { name: 'ルーレット', unit: '枚', max: 100000 } };
-// 受け口の ARCADE_GAMES にまだない台（島ダッシュ：画面と同じ点＝距離＋時計×20＋星×50）。受け口に口を足すまで「みんな」は準備中・送っても 400 なのでその台だけ止める。足したら ARC_RANK へ移す
-const ARC_SOON = { runner: { name: '島ダッシュ', short: 'ダッシュ', unit: '点', max: 20000 } };
+export const ARC_RANK = { crane: { name: 'クレーン', unit: 'こ', max: 10000 }, mole: { name: 'もぐらたたき', short: 'もぐら', unit: '点', max: 300 }, medal: { name: 'メダルゲーム', short: 'メダル', unit: '枚', max: 100000 }, roulette: { name: 'ルーレット', unit: '枚', max: 100000 }, runner: { name: '島ダッシュ', short: 'ダッシュ', unit: '点', max: 20000 } };
+// 受け口の ARCADE_GAMES にまだない台（いまはなし。島ダッシュは 12/11 に受け口へ足した）
+const ARC_SOON = {};
 const ARC_ALL = { ...ARC_RANK, ...ARC_SOON };
 const ARC_NOTE = { crane: '取った数', mole: '1 回の点の最高', medal: '持ったメダルの最高', roulette: '1 回の当たりの最高', runner: '1 回の点の最高' };
 const ARC_ORDER = ['mole', 'runner', 'crane', 'medal', 'roulette'];
