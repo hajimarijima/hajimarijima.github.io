@@ -14,13 +14,45 @@ let sfxP = null; const soft = (n, v = 0.35) => { (sfxP ||= import('./arcsfx.js')
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
 const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるはし', shovel: 'シャベル', hoe: 'くわ', sword: '剣' };
 
-export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false }) {
+// 管理者だけ（ためし）：持ち物は枠ではなく、種類ごとの一覧（名前・アイコン・数。0 個は出さない）。熟練度は「記録」の中へ
+export const INV_MAX = 999; // 1 種類に持てる数（一覧の「いっぱい」）
+export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false, staff = false }) {
   const W = wsCfg(config), BG = config.badges || {}, TN = BG.tierNames || ['銅', '銀', '金', 'ダイヤ'];
   const nm = (k) => (WS_GROUPS[k] || wsName(config, k));
   const img = (k, s = 32) => `<img class="pixel" src="icons/${esc(k)}.png" alt="" width="${s}" height="${s}" loading="lazy" onerror="this.style.visibility='hidden'">`;
   const rcls = (k) => (isLegend(config, k) ? ' r-legend' : k === 'treasure_box' ? ' r-rare' : ''); // 激レアは黄色く光らせる（村人カードの★と同じ rarity: legend）
   // 12/7 本人の希望：持ち物の中のボタン列をやめ、遊ぶのタイルに分ける。sub が 'inv' の時は持ち物の一覧だけ、ほかはその画面だけ（チェストへ送るは外した）
-  const PAGE = { inv: ['backpack', '持ち物'], craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], trade: ['arrow-left-right', '交換所'], box: ['gift', '宝箱'], skill: ['award', '熟練度'] };
+  const PAGE = { inv: ['backpack', '持ち物'], craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], trade: ['arrow-left-right', '交換所'], box: ['gift', '宝箱'], skill: ['award', staff ? '記録' : '熟練度'] };
+  let DG = null; // 冒険の素材の名前とアイコン（js/dungeon/floors.js・lic.js。管理者だけ読む）
+  if (staff && typeof window !== 'undefined') Promise.all([import('../dungeon/floors.js'), import('../dungeon/lic.js')]).then(([f, l]) => { DG = { DROP: f.DROP, lic: l.lic }; if (S) render(); }).catch(() => {});
+  const lsJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  // 持ち物の一覧（種類ごと）
+  function invListHtml() {
+    const row = (ic, name, n, unit = '個') => `<li class="bg-row iv-row"><span class="bg-ic">${ic}</span><span class="bg-nm">${esc(name)}</span><b class="iv-n${n >= INV_MAX ? ' full' : ''}">${n >= INV_MAX ? 'いっぱい' : `${n} ${unit}`}</b></li>`;
+    const sec = (ic, title, rows) => (rows.length ? `<h3 class="gr-h iv-h">${icon(ic, { size: 16 })}<span>${title}</span><small>${rows.length} 種類</small></h3><ul class="bg-list iv-list">${rows.join('')}</ul>` : '');
+    const c = counts(), items = Object.entries(c).filter(([k, n]) => n > 0 && !wsTool(k)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, n]) => row(img(k, 28), nm(k), Math.min(n, INV_MAX)));
+    const tl = {}; for (const s of S.inv || []) if (s && wsTool(s.item)) tl[s.item] = (tl[s.item] || 0) + 1;
+    const tools = Object.entries(tl).map(([k, n]) => row(img(k, 28), nm(k), n, '本'));
+    const K = S.kit || { armor: [], stones: [], shards: 0 }, am = {}; for (const a of K.armor || []) if (a) { const x = a.mat + '|' + a.part; am[x] = (am[x] || 0) + 1; }
+    const armor = Object.entries(am).map(([x, n]) => { const [mat, part] = x.split('|'); return row(img(armorIcon(part, mat), 28), armorName(config, part, mat), n); });
+    const st = {}; for (const s of K.stones || []) if (s) { const x = stoneIcon(s) + '|' + stName(s); st[x] = (st[x] || 0) + 1; }
+    const stones = Object.entries(st).map(([x, n]) => { const [ic, name] = x.split('|'); return row(img(ic, 28), name, n); }).concat(K.shards > 0 ? [row(img('stone_shard', 28), 'かけら', Math.min(K.shards, INV_MAX))] : []);
+    let dg = [];
+    if (DG) {
+      const bag = lsJ('town.dg.bag', {}) || {}, have = (k, D) => (D.keyOf ? (lsJ('town.jt.' + D.set, {}) || {}).keys : D.set ? ((lsJ('town.jt.' + D.set, {}) || {}).m || {})[D.mat] : bag[k]) | 0;
+      dg = Object.entries(DG.DROP).map(([k, D]) => [k, D, have(k, D)]).filter(([, , n]) => n > 0).map(([k, D, n]) => { const [i, col] = D.icon.split('#'); return row(DG.lic(i, 28, '', '#' + col), D.name, Math.min(n, INV_MAX)); });
+    }
+    const all = items.length + tools.length + armor.length + stones.length + dg.length;
+    return all ? sec('package', '島の物', items) + sec('pickaxe', '道具', tools) + sec('shield', '防具', armor) + sec('gem', 'ストーン・かけら', stones) + sec('swords', '冒険の素材', dg) + `<p class="muted iv-max">1 種類 ${INV_MAX} 個まで持てます</p>` : '<p class="muted">まだ何も持っていません。</p>';
+  }
+  // 記録：今ある数（村人の暮らし L と、この端末の冒険・レイド）。書き込みは増やさない
+  function recordsHtml() {
+    const n = (st) => badgeNext(config, L).length >= 0 ? (function () { let v = L || {}; for (const p of st.split('.')) v = v == null ? undefined : v[p]; if (Array.isArray(v)) return v.length; if (v && typeof v === 'object') v = v.total; return Math.floor(Number(v) || 0); })() : 0;
+    const best = lsJ('town.dg.best', {}) || {}, raid = lsJ('town.raidTest', {}) || {};
+    const R = [['fish', '釣った魚', n('fished'), '匹'], ['trees', '集めた木', n('gathered.wood'), '個'], ['pickaxe', '掘った石', n('gathered.stone'), '個'], ['sprout', '集めた食べもの', n('gathered.food'), '個'], ['hammer', '建てた建物', n('built'), '軒'], ['landmark', '博物館に寄贈', n('donated'), '点'], ['shield', '見張りで倒した', n('kills.total'), '体'],
+      ['door-open', '冒険の最高の階', best.top | 0, '階'], ['crown', '冒険で 100 階まで', best.clears | 0, '回'], ['swords', 'レイドで倒したボス', Math.max(0, (raid.lvl | 0) - 1), '体']];
+    return `<h3 class="gr-h iv-h">${icon('award', { size: 16 })}<span>これまでの記録</span></h3><ul class="bg-list iv-list">${R.map(([ic, name, v, u]) => `<li class="bg-row iv-row"><span class="bg-ic">${icon(ic, { size: 20 })}</span><span class="bg-nm">${name}</span><b class="iv-n">${v} ${u}</b></li>`).join('')}</ul><h3 class="gr-h iv-h">${icon('award', { size: 16 })}<span>熟練度（バッジ）</span></h3>`;
+  }
   let S = null, sub = 'inv', pick = {}, sel = null, busy = false, msg = '';
   let gsel = null, glock = null, gflash = null; // 防具タブ：選んだ石・固定するモッド・振り直した石（光らせる）
   const GC = gearCfg(config), gear = () => gearOf(S || {});
@@ -100,6 +132,10 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const slots = Array.from({ length: S.slots }, (_, i) => S.inv[i] || null);
     const pend = (S.ops || []).filter((o) => o.ok);
     if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
+    if (staff && sub === 'inv') { // 管理者だけ：枠の画面のかわりに種類ごとの一覧
+      root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : ''}</small></h2>` + (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') + invListHtml();
+      return;
+    }
     const showSlots = sub === 'inv' || sub === 'craft' || (sub === 'trade' && !EXNEW); // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
     root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : S.left <= 0 ? 'きょうはここまで（0:00 で戻ります）' : S.left <= 5 ? `きょう あと ${S.left} 回 変えられます` : ''}</small></h2>` +
       (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
@@ -276,7 +312,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   function skillBody() {
     const U = W.unlock || {}, kinds = U.kinds || {}, tiers = U.tiers || {};
     const list = badgeNext(config, L).filter((b) => Object.values(kinds).includes(b.id) || b.id === 'builder');
-    return `<p class="muted">熟練度は村人のバッジ（${TN.join('・')}）です。段が上がると、良い道具が作れるようになります。</p><ul class="bg-list">` + list.map((b) => {
+    return (staff ? recordsHtml() : '') + `<p class="muted">熟練度は村人のバッジ（${TN.join('・')}）です。段が上がると、良い道具が作れるようになります。</p><ul class="bg-list">` + list.map((b) => {
       const opens = Object.entries(kinds).filter(([, id]) => id === b.id).map(([k]) => KIND_NAME[k]).join('・');
       const nextOpen = b.nextTier == null ? '' : Object.entries(tiers).filter(([, t]) => t === b.nextTier).map(([t]) => (config.crafting.tiers[t] || {}).name).join('・');
       const ic = b.tier >= 0 ? `<img class="pixel" src="icons/badge_${esc(b.id)}_${b.tier}.png" alt="" width="40" height="40">` : `<img class="pixel bg-off" src="icons/badge_${esc(b.id)}_0.png" alt="" width="40" height="40">`;

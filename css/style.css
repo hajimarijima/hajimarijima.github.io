@@ -1125,6 +1125,11 @@ html.fs-on .townpage .vcard, html.fs-on .vcard { bottom: calc(46px + env(safe-ar
 .bg-tab.on { background: #2f6f4f; border-color: #1e4a34; color: #fff; box-shadow: inset 0 -3px 0 #1e4a34; } /* 影は内側に（ほかのタブより下へはみ出さない） */
 .bg-body > p.muted { font-size: 13px; margin: 0 0 8px; }
 .bg-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+/* 持ち物の一覧・記録（管理者だけのためし） */
+.iv-h { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .iv-h small { margin-left: auto; opacity: .7; font-weight: 600; }
+.iv-row .bg-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .iv-n { white-space: nowrap; font-size: 15px; } .iv-n.full { color: #c8402c; }
+.iv-row .bg-ic { color: #6a5a3a; } .iv-max { text-align: center; white-space: nowrap; }
+.bg-ic .dg-lic { display: inline-grid; place-items: center; border-radius: 50%; color: color-mix(in srgb, var(--c) 72%, #2b2620); background: color-mix(in srgb, var(--c) 18%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); } .bg-ic .dg-lic svg { display: block; }
 .bg-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .bg-ic { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: #f6efe0; border: 2px solid #e2d5b8; }
 .bg-ic.big { width: 60px; height: 60px; border-radius: 14px; }

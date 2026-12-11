@@ -52,7 +52,7 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
   assert.ok(/ptabsEl\.hidden = true; ptabsEl\.style\.display = 'none';/.test(m), '上のタブの列は消す');
   assert.ok(/okTabs\.filter\(\(k\) => TILE\[k\]\)/.test(m) && /class="phub-tile"/.test(m) && /\.\.\.\(arcadeOn \? \['arcade'\] : \[\]\)/.test(m), 'タイルは出している遊びだけ');
-  assert.ok(/craft: \['hammer', 'クラフト'\], gear: \['shield', '装備'\], exch: \['arrow-left-right', '交換所'\], skill: \['award', '熟練度'\]/.test(m), '持ち物の中の画面をクラフト・装備・交換所・熟練度のタイルに');
+  assert.ok(/craft: \['hammer', 'クラフト'\], gear: \['shield', '装備'\], exch: \['arrow-left-right', '交換所'\], skill: \['award', bagStaff \? '記録' : '熟練度'\]/.test(m), '持ち物の中の画面をクラフト・装備・交換所・熟練度（管理者は記録）のタイルに');
   assert.ok(!/'tab=' \+ k\)\); \} catch/.test(m.slice(m.indexOf('function setTab'), m.indexOf('function setTab') + 4000)), '開いた遊びを URL に残さない（遊ぶを開いたらタイルから）');
   const b = fs.readFileSync(path.join(ROOT, 'js', 'play', 'bag.js'), 'utf8');
   assert.ok(!/チェスト<i class="bg-tx">へ<\/i>/.test(b) && !/class="bg-tabs"/.test(b), '持ち物の中のボタン列（チェストへ・作る…）は出さない');

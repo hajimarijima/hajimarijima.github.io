@@ -651,7 +651,8 @@ async function main() {
   Object.assign(window.PLAY, { frame, F, T, C, S, H, dig, walkHere, doChore, setTab, cast, hook, chest, det, beeper }); // 確かめ用
   // 防具のくらし「歩く速さ」を自分の村人に効かせる（持ち物が変わったら合わせなおす）
   const gearSpeed = (s) => { if (s && s.tools) toolsNow = s.tools; H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
-  const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
+  const bagStaff = !!(W.me && W.me.staff) || (W.mode === 'demo' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)); // 持ち物の一覧・記録（ためし）は管理者だけ
+  const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, staff: bagStaff, onChange: () => gearSpeed(bag.state) });
   const BAGPAGE = { craft: 'craft', gear: 'gear', exch: 'trade', skill: 'skill' }; // 持ち物の中にあった画面を、それぞれのタイルで開く
   // 宝箱は宝探しの中（3D の下に出す）。持ち物と同じ作りの欄を、宝箱の画面だけで使う
   const boxEl = document.createElement('section'); boxEl.className = 'card pbag pbox'; boxEl.hidden = true; info.after(boxEl);
@@ -709,7 +710,7 @@ async function main() {
   const q = new URLSearchParams(location.search).get('tab');
   const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
-  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'], raid: ['crown', 'レイド'], dungeon: ['door-open', '冒険'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
+  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], raid: ['crown', 'レイド'], dungeon: ['door-open', '冒険'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
   // レイド（ためし）：村人みんなで 1 体の大きなボスをけずる。管理者だけ（tennisOn と同じ）。押すと raid_test.html を開く。記録は localStorage だけ
   // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（tennisOn と同じ）。押すと dungeon.html を開く。記録は localStorage だけ
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
