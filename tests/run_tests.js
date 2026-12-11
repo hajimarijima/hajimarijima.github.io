@@ -4402,7 +4402,11 @@ at('ID の送り直し（POST /dm/resend）：管理者だけ・村人の igId �
   W._resetDmTable(); W._resetPlayTable(); W._resetSiteFiles();
   const X = dmD1(), sends = [], sha = (x) => require('crypto').createHash('sha256').update(x).digest('hex');
   const now = Date.parse('2026-12-11T09:00:00Z');
-  const vs = [{ key: 'mt1', name: 'matutake142', igId: sha('ig:9800').slice(0, 16) }, { key: 'zz1', name: 'matutake142', igId: sha('ig:1111').slice(0, 16) }];
+  // 村人の igId は tools/people.js の igHash（塩入りの HMAC）。塩なしの sha256 では合わない（2026-12-11 に本番で mismatch になった）
+  const hm = (id, salt = 's1') => require('crypto').createHmac('sha256', salt).update('ig:' + id).digest('hex').slice(0, 16);
+  assert.strictEqual(await W.igHmac('s1', '9800'), hm('9800'), 'people.js の igHash と同じ印');
+  assert.notStrictEqual(sha('ig:9800').slice(0, 16), hm('9800'));
+  const vs = [{ key: 'mt1', name: 'matutake142', igId: hm('9800') }, { key: 'zz1', name: 'matutake142', igId: hm('1111') }, { key: 'zz2', name: 'someone', igId: hm('2222') }];
   let lastAt = now - 3600e3;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
@@ -4423,7 +4427,13 @@ at('ID の送り直し（POST /dm/resend）：管理者だけ・村人の igId �
     assert.strictEqual(o.error, 'wait'); assert.strictEqual(sends.length, 1, '10 分の中は送らない');
     [o, st] = await W.dmResend(env, 'mt1', now + 24 * 3600e3);
     assert.strictEqual(o.error, 'expired'); assert.strictEqual(sends.length, 1, '24 時間を過ぎたら送らない');
-    assert.strictEqual((await W.dmResend(env, 'zz1', now))[0].error, 'mismatch', '名前で見つけた会話の ID が村人と合わない時は送らない');
+    // 受け口に TOWN_SALT がある時は igId と HMAC で照らす：合えば送る・合わなければ送らない
+    const envS = { ...env, TOWN_SALT: 's1' };
+    assert.strictEqual((await W.dmResend(envS, 'zz1', now + 30 * 60e3))[0].error, 'mismatch', '会話の相手の ID が村人と合わない時は送らない');
+    assert.deepStrictEqual(await W.dmResend(envS, 'mt1', now + 30 * 60e3), [{ sent: true }, 200]);
+    assert.strictEqual(sends.length, 2);
+    // TOWN_SALT が無い時：会話の相手の名前が村人の名前と同じでなければ送らない（会話が見つからない人は no igsid）
+    assert.strictEqual((await W.dmResend(env, 'zz2', now + 60 * 60e3))[0].error, 'no igsid');
     assert.strictEqual((await W.dmResend(env, 'nobody', now))[1], 404);
     // 管理者でない人の頼みは通さない
     const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');

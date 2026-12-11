@@ -635,6 +635,11 @@ export async function dmSendIdNow(env, igsid, text, nowMs = Date.now()) {
   console.log('DM：ID 入りの返事をすぐ送りました');
   return { ok: true };
 }
+// tools/people.js の igHash と同じ印（塩入りの HMAC-SHA256('ig:'+id) の先頭 16 字）
+export async function igHmac(salt, id) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(String(salt)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode('ig:' + String(id))))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
 // 相手（村人）の igsid と最後の DM の時刻を、インスタの会話から読む（送り直しの時だけ。API は 1〜3 回）
 async function igLastFrom(env, { igsid, username }) {
   const u = nfkc(username).replace(/^@/, '').toLowerCase();
@@ -655,7 +660,7 @@ async function igLastFrom(env, { igsid, username }) {
           if (igsid ? sid !== String(igsid) : nfkc(f.username).toLowerCase() !== u) continue;
           let at = 0;
           for (const x of c.messages.data) if (x && x.from && String(x.from.id) === sid) at = Math.max(at, igTime(x.created_time));
-          return { igsid: sid, at };
+          return { igsid: sid, at, username: String(f.username || '') };
         }
       }
       const next = j.paging && j.paging.next;
@@ -679,8 +684,14 @@ export async function dmResend(env, target, nowMs = Date.now()) {
   const conv = await igLastFrom(env, { igsid: who && who.igsid, username: vl.name || vl.display || '' });
   const igsid = String((conv && conv.igsid) || (who && who.igsid) || '');
   if (!/^\d{1,30}$/.test(igsid)) return [{ error: 'no igsid' }, 404];
+  // 送り先が本当にこの村人かを確かめる（別の人に ID を送らない）。村人の igId は tools/people.js の igHash＝塩（TOWN_SALT）入りの HMAC-SHA256('ig:'+igsid) の先頭 16 字。
+  //   ・受け口に TOWN_SALT（GitHub Secrets と同じ値）がある時：igId・igAlt と HMAC で照らす
+  //   ・無い時：dm_who（join が村人と igsid を結んだ記録）の igsid か、会話の相手のインスタの名前が村人の名前と同じ時だけ（名前はインスタで 1 人 1 つ）
   const hs = [vl.igId, ...(Array.isArray(vl.igAlt) ? vl.igAlt : [])].filter(Boolean);
-  if (hs.length && !hs.includes((await sha256Hex('ig:' + igsid)).slice(0, 16))) return [{ error: 'mismatch' }, 409]; // 名前で見つけた会話が別の人
+  const sameName = !!(conv && conv.igsid === igsid && conv.username && vl.name && nfkc(conv.username).replace(/^@/, '').toLowerCase() === nfkc(vl.name).replace(/^@/, '').toLowerCase());
+  const fromWho = !!(who && String(who.igsid) === igsid);
+  const okId = env.TOWN_SALT && hs.length ? hs.includes(await igHmac(env.TOWN_SALT, igsid)) : fromWho || sameName;
+  if (!okId) return [{ error: 'mismatch' }, 409]; // 名前で見つけた会話が別の人
   const at = Math.max(Number(conv && conv.at) || 0, who && String(who.igsid) === igsid ? Number(who.at) || 0 : 0);
   if (!at) return [{ error: 'no dm' }, 409];
   if (nowMs - at > 24 * 3600e3 - 60e3) return [{ error: 'expired', hours: Math.floor((nowMs - at) / 3600e3) }, 409];
