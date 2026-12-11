@@ -15,6 +15,23 @@ const list = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(nm).filter(Boolean
 // 「〇〇さん」か「〇〇さん ほか n 人」（1 行に収める）
 const who = (arr) => (arr.length ? `${arr[0]}${arr.length > 1 ? ` ほか ${arr.length - 1} 人` : ''}` : '');
 
+// 競技場の試合の結果（ためし・管理者だけ。js/stadiumtop.js）：端末の中（localStorage）に今日の分だけ残す。サーバーには書かない
+const SR_KEY = 'stadium_results_v1';
+const jstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+export function saveStadiumResult(r) {
+  try {
+    const d = jstDay(); let o = JSON.parse(localStorage.getItem(SR_KEY) || 'null');
+    if (!o || o.date !== d || !Array.isArray(o.list)) o = { date: d, list: [] };
+    o.list = o.list.filter((x) => x.start !== r.start).concat([{ start: r.start, hour: r.hour, sport: r.sport, text: r.text, mvp: r.mvp || '' }]).slice(-8);
+    localStorage.setItem(SR_KEY, JSON.stringify(o));
+  } catch (e) { /* 残せなくても試合はそのまま */ }
+}
+export function stadiumResults() {
+  try { const o = JSON.parse(localStorage.getItem(SR_KEY) || 'null'); return o && o.date === jstDay() && Array.isArray(o.list) ? o.list.slice().sort((a, b) => b.start - a.start) : []; } catch (e) { return []; }
+}
+// 1 行に収める：はみ出す時は字を少しずつ小さく（10px まで）
+function fitLine(el, min = 10) { let fs = parseFloat(getComputedStyle(el).fontSize) || 14; while (el.scrollWidth > el.clientWidth + 0.5 && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; } }
+
 // 施設ごとの文（1 行ずつ）
 export function facilityInfo(kind, config) {
   const cfg = config || {}, V = cfg.village || {}, sk = (V.sickness && V.sickness.staff) || {};
@@ -62,7 +79,7 @@ const CSS = `.fcard{position:fixed;inset:0;z-index:1000;display:flex;align-items
 .fc-rows{padding:8px 12px 12px;display:flex;flex-direction:column;gap:4px}
 .fc-row{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
 .fc-row i{flex:none;font-style:normal;font-size:12px;padding:1px 8px;border-radius:9px;background:#efe4d0;color:#6a5236}
-.fc-row i.can{background:#dcefd8;color:#3a7a3a}.fc-row em{font-style:normal;color:#b4561c}
+.fc-row i.can{background:#dcefd8;color:#3a7a3a}.fc-row i.game{background:#fde3c0;color:#a0561c}.fc-row em{font-style:normal;color:#b4561c}
 @media (max-width:400px){.fc-box{font-size:13px}.fc-top b{font-size:17px}.fc-row{gap:6px}.fc-row i{font-size:11px;padding:1px 6px}}`;
 // 部屋をしまう（形と字の札の絵。色だけの材料は facilityrooms.js で使い回すので残す）
 function dispose(g) { g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) { o.material.map.dispose(); o.material.dispose(); } } }); }
@@ -83,8 +100,15 @@ export function openFacility(kind, { config, model } = {}) {
   const rows = box.querySelector('.fc-rows');
   const addRow = (tag, text, cls = '', hot = false) => { const r = document.createElement('div'); r.className = 'fc-row'; const i = document.createElement('i'); i.className = cls; i.textContent = tag; const s = document.createElement(hot ? 'em' : 'span'); s.textContent = text; r.append(i, s); rows.append(r); };
   for (const [role, v] of info.staff) addRow(role, v, '', v === '募集中');
+  // 競技場：今日の試合の結果（試合を見た端末だけ。新しい順に 4 つまで）
+  const fitRows = [];
+  if (kind === 'stadium') for (const r of stadiumResults().slice(0, 4)) {
+    addRow('今日の試合', `${r.hour}時 ${String(r.text).replace('チームの勝ち', 'の勝ち').replace(/ - /g, '-')}${r.mvp && r.sport !== 'sprint' ? `・MVP ${r.mvp}` : ''}`, 'game');
+    const s = rows.lastChild.lastChild; s.style.overflow = 'hidden'; s.style.minWidth = '0'; s.style.flex = '1'; fitRows.push(s);
+  }
   for (const c of info.can) addRow('できること', c, 'can');
   document.body.append(box);
+  for (const s of fitRows) fitLine(s);
   const view = box.querySelector('.fc-view');
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });

@@ -2368,6 +2368,7 @@ async function main() {
   //   鍛冶：ときどき品（おけ）を打ち直して「なおった！」。あいさつ・写真はにっこり、寝ている人は目を閉じる。だれでもまばたき
   const EAT_ACTS = ['eat_bowl', 'eat_bread', 'tea', 'drink'];
   function updatePerson(p, dt, time) {
+    if (p.away) { if (p.ch.visible) p.ch.visible = false; return; } // 競技場の試合に出ている間（ためし・管理者だけ。js/stadiumtop.js が試合の人を出す）
     updatePerson0(p, dt, time);
     actStep(p, dt, time);
   }
@@ -3282,6 +3283,10 @@ async function main() {
   { const evLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('events') !== '0';
     const evGo = () => import('./townevents.js').then((m) => m.startTownEvents({ VT, world, villagers: D.villagers })).catch((e) => console.warn('新しい建物', e));
     if (evLocal) evGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) evGo(); }).catch(() => {}); }
+  // 競技場の試合（ためし。js/stadiumtop.js）：決まった時間に村人が試合をする。上と同じく管理者か手元（?stadium=0 で消す）だけ
+  if (VT && VT.games) { const stLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('stadium') !== '0';
+    const stGo = () => import('./stadiumtop.js').then((m) => m.startStadiumTop({ VT, people })).catch((e) => console.warn('競技場の試合', e));
+    if (stLocal) stGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) stGo(); }).catch(() => {}); }
 }
 
 // 拠点の場所の投票中の帯（地図の上）。票はコメントを数えた数（15 分ごとの受付で数え直す）

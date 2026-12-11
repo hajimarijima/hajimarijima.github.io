@@ -28,29 +28,33 @@ export function villageCenter(world) {
 
 // 動かない箱などを、材質ごとに 1 つの形にまとめる（家 20 軒は小さな箱が数千あり、そのままだとスマホで重い）。
 //   見えていない物・材質が面ごとにちがう物（札の字の面）・InstancedMesh はそのまま
+//   userData.mergeOwn の組（競技場の床の組：サッカー・ラグビーの線、トラック、野球場）は、その組の中だけでまとめる（あとで組ごとに出し入れできる）
 function mergeStatic(root) {
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), M = new THREE.Matrix4();
+  const M = new THREE.Matrix4(), invOf = new Map();
   const groups = new Map(), done = [];
   const shown = (o) => { for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false; return true; };
+  const ownerOf = (o) => { for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.mergeOwn) return p; return root; };
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !shown(o)) return;
     const m = o.material, need = ['position', 'normal'].concat(m.map ? ['uv'] : [], m.vertexColors ? ['color'] : []);
     let g = o.geometry; if (!need.every((k) => g.attributes[k])) return;
+    const own = ownerOf(o);
+    if (!invOf.has(own)) invOf.set(own, new THREE.Matrix4().copy(own.matrixWorld).invert());
     g = g.index ? g.toNonIndexed() : g.clone();
     for (const k of Object.keys(g.attributes)) if (!need.includes(k)) g.deleteAttribute(k);
     for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
     g.clearGroups();
-    g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
-    const key = m.uuid;
-    let G = groups.get(key); if (!G) groups.set(key, (G = { m, list: [], cast: false }));
+    g.applyMatrix4(M.multiplyMatrices(invOf.get(own), o.matrixWorld));
+    const key = own.uuid + '|' + m.uuid;
+    let G = groups.get(key); if (!G) groups.set(key, (G = { m, own, list: [], cast: false }));
     G.list.push(g); G.cast = G.cast || o.castShadow; done.push(o);
   });
   for (const o of done) o.parent.remove(o);
-  for (const { m, list, cast } of groups.values()) {
+  for (const { m, own, list, cast } of groups.values()) {
     const g = mergeGeometries(list, false);
     for (const x of list) x.dispose();
     if (!g) continue;
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; root.add(mesh);
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; own.add(mesh);
   }
 }
 
@@ -132,6 +136,8 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   for (const a of V.apts || []) { const box = new THREE.Box3().setFromObject(a.g); for (const q of a.res) if (q.v) homes.push(homeOf(box, a.rot, q.v.key, true)); }
   for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
+  // 競技場の試合（ためし・管理者だけ。js/stadiumtop.js）に渡す物：村の道さがし・床の高さ・家（遊びの単位。トップ＝ C ＋ 遊びの単位 × VS）
+  const games = V.stadium && V.info.layout.stadium ? { stadium: V.stadium, houses: V.houses, findPath: V.findPath, nearestWalkable: V.nearestWalkable, walkable: V.walkable, floorAt: V.floorAt, padAt: V.padAt, K: V.K, STAD: { x: V.info.layout.stadium.x / V.K, z: V.info.layout.stadium.z / V.K }, box: new THREE.Box3().setFromObject(V.stadium.group), flat: FLAT } : null;
   mergeStatic(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
   const isRing = (s) => (s.kind === 'rock') || (s.kind === 'tree' && ringAt.some((p) => Math.abs((s.x0 + s.x1) / 2 - p.x) < 0.05 && Math.abs((s.z0 + s.z1) / 2 - p.z) < 0.05));
@@ -153,7 +159,7 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   // 押した所の家（いちばん手前）：{ v（住む人。いなければ null）, d（カメラからの近さ） }
   const _p = new THREE.Vector3();
   const houseAt = (ray) => { let best = null; for (const h of houseBoxes) if (ray.intersectBox(h.box, _p)) { const d = _p.distanceTo(ray.origin); if (!best || d < best.d) best = { v: h.v, d, apt: h.apt }; } return best; };
-  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, homes, facilities, arcade };
+  return { root, center: C, rects, circles, covered, radius: R, houses: V.houses.length, apts: (V.apts || []).map((a) => ({ name: a.name, type: a.type, n: a.res.length, x: a.x + C.x, z: a.z + C.z })), shops: V.shops.length, houseAt, homes, facilities, arcade, games };
 }
 
 // 村にかかるトップの木と岩を、描く・当たる一覧から除く（world.json は変えない）。

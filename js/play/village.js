@@ -474,6 +474,8 @@ function makeStadium(C) {
   { const tg = flatOval(bb.group, Ls, R1, R0, 0, TOP, 0x5fa646); tg.castShadow = false; } // 野球の時：トラックのところも芝。外野を観客席の前まで広げる
   let field = 'soccer';
   const FIELD_NAME = { soccer: 'サッカー', rugby: 'ラグビー', baseball: '野球', track: 'トラック' }; // track：リレー・かけっこ・テニスの時（トラックと芝だけ）
+  // 床が替わる組：トップ（js/village_top.js の mergeStatic）で、ほかの箱といっしょにまとめない（組ごとにまとめて、出し入れできるようにする）
+  for (const o of [track, common, soccer, rugby, bb.group]) o.userData.mergeOwn = true;
   const setField = (m, label) => {
     field = FIELD_NAME[m] ? m : 'soccer';
     soccer.visible = field === 'soccer'; rugby.visible = field === 'rugby'; bb.group.visible = field === 'baseball'; track.visible = field !== 'baseball'; common.visible = field === 'soccer' || field === 'rugby';
@@ -2131,5 +2133,6 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
   const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null } };
   if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
-  return { scene, sun, root, houses, apts, shops, solids, walkable, lineOk, findPath, floorAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap, houseAt };
+  const padAt = (x, z) => padH(x / K, z / K) * K; // 道でない床（競技場のトラック・テニスコートなど）の高さ。トップは道の板だけ低くするので分けて使う
+  return { scene, sun, root, houses, apts, shops, solids, walkable, lineOk, findPath, floorAt, padAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap, houseAt };
 }
