@@ -1,9 +1,5 @@
 /* ダンジョン（dungeon.html・テスト中）。洞窟の暗い色に、島の橙をアクセントに。文字は 1 行（nowrap）でおさまる大きさにする */
 /* 洞窟の石の壁（js/dungeon/cavebg.js のドット絵）。ページの背景にしくので、どの高さでも下までつながる */
-/* 画面全体で文字を選べなくする・ダブルタップで拡大しない（入力欄だけは選べる） */
-html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
-body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 body.dgpage { min-height: 100vh; background: #15121f var(--dg-wall) 0 0 / 64px 64px repeat; color: #f4efe6; }
 .dg-wrap { max-width: 560px; margin: 0 auto; padding: 12px 12px 40px; }
 .dg-wrap .nw { display: inline-block; white-space: nowrap; }
