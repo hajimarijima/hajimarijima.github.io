@@ -60,6 +60,33 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   assert.ok(/<span>遊ぶにもどる<\/span>/.test(m) && /back\.addEventListener\('click', showHub\)/.test(m), 'もどるでタイル');
   assert.ok(/const openRequestedTile = okTabs\.includes\(q\)[^;\n]*;\s*if \(openRequestedTile\) openTile\(q\); else \{ setTab\('fish'\); showHub\(\); \}/.test(m), '?tab= の時は直接その遊び（?tab=arcade でゲーセン）');
 });
+t('遊ぶ画面の関所（js/loginwall.js）：ログインしていない端末にはゲームを読ませず「ログインすると遊べます」だけ・遊ぶ画面はぜんぶ最初に読む・上のタブの「遊ぶ」はログインした人だけ', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'loginwall.js'), 'utf8');
+  const cfg = JSON.parse(read0(LIVE_CFG, 'utf8'));
+  assert.ok(src.includes(`var OLD_UNTIL = '${(cfg.login || {}).oldLinkUntil}'`), '前のリンクの期限は config.json と同じ');
+  const vm = require('vm');
+  const run = (ls, search = '', host = 'hajimarijima.github.io', now = Date.parse('2026-12-20T00:00:00+09:00')) => {
+    let wrote = '';
+    const ctx = { localStorage: { getItem: (k) => (k in ls ? ls[k] : null) }, location: { search, hostname: host }, URLSearchParams, Date: { parse: Date.parse, now: () => now },
+      document: { write: (s) => { wrote += s; }, readyState: 'loading', addEventListener: () => {} }, window: {} };
+    ctx.window = ctx; vm.runInNewContext(src, ctx);
+    return { wall: ctx.__loginWall, wrote };
+  };
+  const T = 'A'.repeat(32);
+  assert.ok(run({}).wall && /<plaintext/.test(run({}).wrote), 'ログインしていない：このあとの HTML を読ませない');
+  assert.ok(!run({ 'town.idme': T }).wall && run({ 'town.idme': T }).wrote === '', 'ID の印があれば今までどおり');
+  assert.ok(!run({ 'town.loginById': '1', 'town.me': T }).wall, '前の版の ID の印');
+  assert.ok(!run({}, '?idme=' + T).wall, 'ホーム画面のアプリの開き口（?idme=）');
+  assert.ok(run({ 'town.me': T }).wall && !run({ 'town.me': T }, '', 'x', Date.parse('2026-12-11T12:00:00+09:00')).wall, '前のリンクの印は期限まで');
+  assert.ok(run({}, '?demo-me=1').wall && !run({}, '?demo-me=1', 'localhost').wall, '見本は手元だけ');
+  for (const f of ['play', 'dungeon', 'tennis_test', 'job_test', 'raid_test', 'cave', 'gacha_coin', 'interior']) {
+    const h = fs.readFileSync(path.join(ROOT, f + '.html'), 'utf8');
+    const i = h.indexOf('<script src="js/loginwall.js"></script>');
+    assert.ok(i > 0 && i < h.indexOf('<script', h.indexOf('<script') + 1) && h.indexOf('<script') === i, f + '.html は最初に関所を読む');
+  }
+  const c = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8');
+  assert.ok(/h === 'play\.html' && !loggedIn\(cfg\)/.test(c), '上のタブの「遊ぶ」はログインした人だけ');
+});
 t('A/B/C の読み取り', () => {
   const cases = { 'A': 'A', 'c': 'C', 'Ｂがいい': 'B', 'b案': 'B', 'I like A': 'A', 'Aで！': 'A', 'ａ': 'A', 'BとCで迷う': null, 'ABC': null, 'かわいい': null, 'CAFE': null, '断然C': 'C' };
   for (const [k, v] of Object.entries(cases)) assert.strictEqual(P.parseChoice(k), v, k);

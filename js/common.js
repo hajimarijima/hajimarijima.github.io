@@ -6,7 +6,7 @@ import { versusTitles } from './versus.js';
 import { fillAccount } from './account.js'; // 町のアカウントのユーザー名（config.account の 1 か所）
 import { icon } from './icons.js'; // 上のメニューのアイコン（Lucide の形）
 import { setupMenu } from './menu.js'; // スマホの右上のメニュー
-import { pageHidden, gatePage } from './pages.js'; // しまっておくページ（config.pages）
+import { pageHidden, gatePage, loggedIn } from './pages.js'; // しまっておくページ（config.pages）
 import { readStore, sessionToken } from './session.js'; // ログインの印（ID でログインした印・期限内の前のリンクの印）
 export const JOB = { wood: '木を切る', stone: '岩を掘る', food: '食べ物を集める', smith: '鍛冶（道具や防具を作る）' };
 export const RES = { wood: '木材', stone: '石', food: '食べ物' };
@@ -114,7 +114,8 @@ export function nav(current) {
   const root = document.documentElement;
   if (current !== 'index.html') root.classList.add('pg-wait');
   fetchData('config').catch(() => ({})).then((cfg) => {
-    const shown = items.filter(([h]) => !pageHidden(cfg, h));
+    // 「遊ぶ」はログインした人だけ（ログインしていない人には出さない。直リンクは js/loginwall.js の「ログインすると遊べます」）
+    const shown = items.filter(([h]) => !pageHidden(cfg, h) && !(h === 'play.html' && !loggedIn(cfg)));
     el.querySelector('nav').innerHTML = shown.map(([h, t]) => `<a href="${link(h)}"${h === current ? ' class="on" aria-current="page"' : ''}>${icon(NAV_ICON[h], { size: 18 })}<span>${t}</span></a>`).join('');
     setupMenu(el, shown.map(([h, t]) => ({ href: link(h), text: t, icon: NAV_ICON[h], on: h === current })));
     gatePage(cfg, current);
