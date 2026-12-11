@@ -109,6 +109,34 @@ module.exports = function arcrankTests({ at, ROOT }) {
     } finally { globalThis.fetch = realFetch; }
   });
 
+  at('島コインのランキング：全員分から作り直す（life.json ＋ まだ入っていない分・管理者は st・表がない時は読む時に 1 回・同じなら書かない）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const store = new Map(); let puts = 0;
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example' };
+    const C = cfg(); C.coin = { ...(C.coin || {}), on: true };
+    const LIFE = { carol: { coin: 90, inv: [], slots: 3 }, dave: { coin: 0, inv: [], slots: 3 }, erin: { coin: 20, inv: [], slots: 3 } };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u) => (String(u).endsWith('/data/config.json') ? new Response(JSON.stringify(C), { status: 200 }) : String(u).endsWith('/data/life.json') ? new Response(JSON.stringify(LIFE), { status: 200 }) : new Response('{}', { status: 404 }));
+    const date = W.jstDate();
+    try {
+      store.set('staff:boss', JSON.stringify({ villager: { key: 'boss' }, life: { coin: 50, inv: [], slots: 3 } }));
+      store.set(`pd:${date}:erin`, JSON.stringify({ gains: [{ id: 'e1', t: 'coin', n: 100, src: 'mission', at: new Date().toISOString() }] }));
+      const r = await W.default.fetch(new Request('https://w.example/play/arcade/top?game=coin'), env, { waitUntil() {} });
+      const j = await r.json();
+      assert.deepStrictEqual(j.top.map((x) => [x.v, x.s, !!x.st]), [['erin', 120, false], ['carol', 90, false], [null, 50, true]], '全員分がすぐ並ぶ（まだ入っていない分も足す・0 枚は出さない・admin は v を出さない）');
+      assert.ok(JSON.parse(store.get('art:coin')).full, '作り直した印');
+      puts = 0; await W.coinTopRebuild(env, kv, Date.now()); assert.strictEqual(puts, 0, '同じなら書かない');
+      LIFE.dave.coin = 300; W._resetSiteFiles();
+      await W.coinTopRebuild(env, kv, Date.now()); assert.strictEqual(puts, 1);
+      assert.strictEqual(JSON.parse(store.get('art:coin')).rows[0].v, 'dave');
+      const src = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+      assert.ok(/min % 15 === 0[^\n]*coinTopRebuild/.test(src), '15 分ごとの cron で作り直す');
+      for (const f of ['rank.html', 'tools/webhook/worker.mjs']) assert.ok(!/シマコイン|しまコイン/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + '：島コインは漢字');
+    } finally { globalThis.fetch = realFetch; }
+  });
+
   at('ゲーセンのランキング：画面（みんなタブ・台は受け口と同じ・準備中・admin・自分の行・文字は 1 行）', async () => {
     const W = await imp('tools/webhook/worker.mjs');
     const src = fs.readFileSync(path.join(ROOT, 'js', 'play', 'arcade.js'), 'utf8');

@@ -1661,7 +1661,8 @@ async function arcadeTop(request, env, kv) {
   const keep = game === 'coin' ? COIN_TOP_KEEP : ARCADE_KEEP;
   const cache = arcCache(), ck = arcTopReq(request, game);
   if (cache) { const hit = await cache.match(ck).catch(() => null); if (hit) return hit; }
-  const t = await readJ(kv, 'art:' + game, { rows: [] });
+  let t = await readJ(kv, 'art:' + game, { rows: [] });
+  if (game === 'coin' && !t.full) t = (await coinTopRebuild(env, kv, Date.now()).catch(() => null)) || t; // まだ全員分を作っていない時は、ここで 1 回作る（あとは 15 分ごとの cron）
   const top = (Array.isArray(t.rows) ? t.rows : []).slice(0, keep).map((r) => (r.st ? { v: null, s: r.s, st: 1 } : { v: r.v, s: r.s }));
   const r = cors(env, jsonRes({ game, top, keep, ...(game === 'coin' && t.at ? { at: t.at } : {}) }));
   r.headers.set('Cache-Control', `public, max-age=${ARCADE_TOP_SEC}`);
@@ -1689,7 +1690,7 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
   const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
   return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
 }
-// 島コインのみんなのランキング（rank.html の「シマコイン」）：GET /play/arcade/top?game=coin で読む（表は art:coin の 1 キー。ゲーセンと同じ形）
+// 島コインのみんなのランキング（rank.html の「島コイン」）：GET /play/arcade/top?game=coin で読む（表は art:coin の 1 キー。ゲーセンと同じ形）
 //   /play/coin（coinApi）で今の枚数を出すたびに coinTopSeen が表を確かめる。書くのは
 //     ・上位 COIN_TOP_KEEP 人に入る・出る時、順位の並びが変わる時（すぐ書く）
 //     ・並びは同じで枚数だけ変わった時は、表を最後に書いてから COIN_TOP_STALE_MS たってから（書き込みを増やしすぎない）
@@ -1708,6 +1709,29 @@ export function coinTopRank(rows, row, keep = COIN_TOP_KEEP) {
   const order = (L) => L.map((r) => r.v).join(',');
   return { rows: out, must: order(out) !== order(a) };
 }
+// 全員分を作り直す（15 分ごとの cron と、表がまだない時の 1 回）。島コインの数＝公開の life.json の L.coin ＋ まだ毎日の更新に入っていない分（wsPending と同じ）。
+//   まだ入っていない分がある人だけ（3 日分の pd:・wk: のキーの一覧から）くわしく数える。ほかの人は life.json の数のまま（読みを増やしすぎない）。
+//   管理者用の村人（staff:）は life.json にいないので、いつもくわしく数えて st: 1。書くのは表が変わった時だけ（1 回）
+export async function coinTopRebuild(env, kv, nowMs) {
+  const cfg = await siteConfig(env, nowMs);
+  if (!coinCfg(cfg).on) return null;
+  const life = (await siteFile(env, 'life', nowMs)) || {};
+  const each = async (prefix, fn) => { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const k of l.keys || []) await fn(k.name); cur = l.list_complete ? null : l.cursor; } while (cur); };
+  const busy = new Set(), staff = new Set();
+  for (let i = 2; i >= 0; i--) { const d = jstDate(nowMs - i * 86400e3); for (const pre of ['pd:', 'wk:']) await each(pre + d + ':', (k) => { const v = k.slice(pre.length + d.length + 1); if (validKey(v)) busy.add(v); }); }
+  await each('staff:', (k) => { const v = k.slice(6); if (validKey(v)) { staff.add(v); busy.add(v); } });
+  const coins = new Map();
+  for (const [v, L] of Object.entries(life)) if (validKey(v) && L && typeof L === 'object') coins.set(v, mkHave(L, null, MK_COIN));
+  for (const v of busy) { if (!life[v] && !staff.has(v)) continue; try { const P = await wsPending(kv, env, v, nowMs); coins.set(v, mkHave(simulate(cfg, P.L0, P.gains, P.ops).L, null, MK_COIN)); } catch (e) { /* life.json の数のまま */ } }
+  const t = await readJ(kv, 'art:coin', { rows: [] }), old = new Map((Array.isArray(t.rows) ? t.rows : []).filter((r) => r && r.v).map((r) => [r.v, r]));
+  const at = new Date(nowMs).toISOString();
+  const rows = [...coins].filter(([, s]) => s > 0).map(([v, s]) => ({ v, s, at: old.has(v) && old.get(v).s === s ? old.get(v).at : at, ...(staff.has(v) ? { st: 1 } : {}) }))
+    .sort((x, y) => y.s - x.s || String(x.at).localeCompare(String(y.at))).slice(0, COIN_TOP_KEEP);
+  const same = t.full && JSON.stringify(rows.map((r) => [r.v, r.s, !!r.st])) === JSON.stringify((t.rows || []).map((r) => [r.v, r.s, !!r.st]));
+  const out = { rows, at, full: 1 };
+  if (!same) await kv.put('art:coin', JSON.stringify(out));
+  return out;
+}
 async function coinTopSeen(request, kv, v, coin, nowMs) {
   const s = Math.max(0, Math.floor(Number(coin) || 0)), t = await readJ(kv, 'art:coin', { rows: [] });
   const old = (Array.isArray(t.rows) ? t.rows : []).find((r) => r && r.v === v);
@@ -1715,7 +1739,7 @@ async function coinTopSeen(request, kv, v, coin, nowMs) {
   const at = new Date(nowMs).toISOString(), next = coinTopRank(t.rows, { v, s, at: old && old.s === s ? old.at : at, ...(st ? { st: 1 } : {}) });
   if (!next) return false;
   if (!next.must && t.at && nowMs - Date.parse(t.at) < COIN_TOP_STALE_MS) return false; // 枚数だけ：少し待つ
-  await kv.put('art:coin', JSON.stringify({ rows: next.rows, at }));
+  await kv.put('art:coin', JSON.stringify({ rows: next.rows, at, ...(t.full ? { full: 1 } : {}) }));
   const cache = arcCache(); if (cache) await cache.delete(arcTopReq(request, 'coin')).catch(() => {});
   return true;
 }
@@ -2908,6 +2932,8 @@ export default {
     // 毎回、順番待ちの返事のうち時刻の来た分を送る（4.6)。上限・間はそちらで守る。インスタの API を使うのは送る時だけ）
     ctx.waitUntil(dmSendDue(env).catch((e) => console.log('DM send', String(e && e.message || e).slice(0, 200))));
     // 1 日 1 回（UTC の 0 時）、D1 の古くなった遊びの記録を消す
+    // 15 分に 1 回、島コインのみんなのランキング（art:coin）を全員分から作り直す（変わった時だけ書く）
+    if (min % 15 === 0 && (env.TOWN_KV || env.PLAY_DB)) ctx.waitUntil(storeOf(env, Date.now()).then((s) => s && coinTopRebuild(env, s, Date.now())).catch((e) => console.log('coin top', String(e && e.message || e).slice(0, 200))));
     if (min % 1440 === 0) ctx.waitUntil(playCleanup(env).catch((e) => console.log('play cleanup', String(e && e.message || e).slice(0, 200))));
   },
 };
