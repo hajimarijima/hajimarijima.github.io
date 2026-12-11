@@ -1679,7 +1679,7 @@ export function openArcade(first = 'crane', opts = {}) {
   if (host) view.append(ctlEl); // タブの中では、釣りのボタンと同じく遊ぶ欄の下にのせる
   let icoin = null; // 島コイン（テスト）の時だけ：ルーレットの賭けと上の数
   if (opts.coin) { // 島コイン（テスト。js/play/coinpanel.js。数えるのは受け口）：ミッション・お仕事・使い道の欄を遊ぶ欄の上に重ねて開く
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'icoin'; b.textContent = 'コイン'; $('.arc-sub').prepend(b);
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'icoin'; b.textContent = 'コイン'; if (testOn) $('.arc-sub').prepend(b); // お仕事・お薬の欄：まだ本番に出さない（手元か管理者だけ）
     import('./coinpanel.js').then((m) => {
       const cl = (opts.coin.shared && opts.coin.shared(m)) || m.coinClient(opts.coin.config, opts.coin.W); // shared：遊ぶページのミッション・ガチャと同じ数
       let rhold = 0; // ルーレットの払い戻し（ボールが止まるまで数に出さない。下の hold＝止める とは別）

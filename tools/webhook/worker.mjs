@@ -2517,6 +2517,8 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   const save = () => kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
   const pay = async (cost, src) => { const have = await coinHave(kv, env, v, nowMs, cfg); if (have < cost) return false; dayCoin(day, -cost, src, nowMs, cfg); return true; };
   const t = body.t;
+  // お仕事・お薬（まだ本番に出さない）：管理者用の村人（staff）だけ
+  if ((t === 'work' || t === 'medicine') && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
   if (t === 'arcade') {
     if (day.arcade) return view(); // 1 日 1 回だけ書く
     day.arcade = 1; const got = dayMissions(day, cfg, nowMs); await save(); return view({ missionsGot: got });
@@ -2525,6 +2527,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const ck = coinRunnerCheck(cfg, { dist: body.dist, sec: body.sec, coins: body.coins });
     if (!ck.ok) return res({ error: 'bad op', why: ck.why }, 400);
     if ((day.runs || 0) >= 200) return res({ error: 'limit' }, 429);
+    if (coinRunnerRoom(cfg, day) <= 0 && day.arcade) return view({ runner: { got: 0, room: 0 } }); // きょうの島ダッシュの島コインはおしまい：書かない（書き込みを増やさない）
     const want = Math.min(ck.want, coinRunnerRoom(cfg, day)), op = want > 0 ? dayCoin(day, want, 'runner', nowMs, cfg) : null, got = op ? op.n : 0;
     day.runCoin = (day.runCoin || 0) + got; day.runs = (day.runs || 0) + 1;
     if (!day.arcade) day.arcade = 1; // ゲーセンで遊んだ（ミッション）

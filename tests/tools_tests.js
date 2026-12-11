@@ -90,6 +90,10 @@ module.exports = function toolsTests({ at, ROOT }) {
       for (let i = 0; i < 4; i++) j = await (await call('/play/coin', { t: 'runner', dist: 400, sec: 50, coins: 40 })).json();
       assert.strictEqual(j.runner.room, 0, '1 日 100 枚まで');
       assert.ok(j.day.coinIn <= 300);
+      puts = 0; j = await (await call('/play/coin', { t: 'runner', dist: 400, sec: 50, coins: 40 })).json();
+      assert.strictEqual(puts, 0, '上限のあとの島ダッシュは書かない'); assert.strictEqual(j.runner.got, 0);
+      // お仕事・お薬（まだ本番に出さない）：管理者用の村人だけ
+      for (const op of [{ t: 'work', job: 'cafe', act: 'in' }, { t: 'medicine' }]) assert.strictEqual((await call('/play/coin', op)).status, 403, op.t);
     } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetSiteFiles(); }
   });
 };

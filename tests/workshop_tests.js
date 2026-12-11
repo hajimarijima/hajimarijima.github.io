@@ -401,6 +401,8 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       r = await call('/play/coin', tk, { t: 'arcade' }); assert.deepStrictEqual(r.j.missionsGot.map((m) => m.coin), [10]); assert.strictEqual(r.j.coin, 60);
       const puts = store.size; r = await call('/play/coin', tk, { t: 'arcade' }); assert.strictEqual(r.j.coin, 60); assert.strictEqual(store.size, puts);
       // お仕事：時給 × 時間 ＋ 売れた数 × sale。上限（dayMax 60 のうち、もう 30 もらった）で切る
+      assert.strictEqual((await call('/play/coin', tk, { t: 'work', job: 'bakery', act: 'in' })).status, 403, 'お仕事はまだ管理者だけ');
+      store.set('staff:bob', '{}'); // ここからは管理者用の村人として
       assert.strictEqual((await call('/play/coin', tk, { t: 'work', job: 'nope', act: 'in' })).status, 400);
       r = await call('/play/coin', tk, { t: 'work', job: 'bakery', act: 'in' }); assert.strictEqual(r.j.day.work.job, 'bakery');
       const dk = [...store.keys()].find((k) => k.startsWith('pd:'));
