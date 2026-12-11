@@ -141,9 +141,9 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 @keyframes dg-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 122, .55); } 50% { box-shadow: 0 0 0 8px rgba(255, 210, 122, 0); } }
 
 /* 戦闘の前：敵 */
-.dg-foes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.dg-foe { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 4px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
-.dg-foe b { font-size: 13px; white-space: nowrap; }
+.dg-foes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } /* 敵は 4 体まで横 1 行（下の「出る仲間」の 4 枠と同じ幅） */
+.dg-foe { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px 5px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.dg-foe b { font-size: min(13px, 2.8vw); white-space: nowrap; } /* 「おばけキノコ」も 360px の画面で 1 行に入る */
 .dg-foe small { font-size: 11px; color: #c8433d; }
 
 /* オートバトル：3D の舞台（js/dungeon/stage3d.js の canvas）の上に、頭の上の札（.dg-u）を重ねる */
@@ -186,6 +186,7 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 .dg-sti.bad { background: #6d2f4a; color: #ffd0e0; }
 .dg-tag { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 3; display: inline-flex; align-items: center; gap: 4px; transform: translateX(calc(-50% + var(--tx, 0px))); padding: 3px 9px; border-radius: 99px; background: #f4efe6; color: #2b2620; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
 .dg-tag[hidden] { display: none; }
+.dg-u:not(.boss) .dg-tag { bottom: auto; top: var(--ty, calc(100% + 2px)); } /* 縦の列：技の名前は、ほかの人の札にかからない所（stage3d の placeHuds が --tx・--ty を決める） */
 .dg-tag.sp { background: #ffcf6b; }
 /* 数字：当たると体の前にはねて、上へふわっと消える。種類で色が変わる（物理＝白・魔法＝紫・会心＝金・回復＝緑・毒＝黄緑・守り＝水色）。
    同じ人の数字は段（--dy）をずらして重ならない。会心は「会心！」の札つきで大きくはね、ゆれる */
@@ -255,6 +256,10 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 
 @media (min-width: 700px) {
   .dg-wrap { max-width: 640px; padding-top: 18px; }
+}
+/* タブレット・PC の横向き：戦う前などの画面も広げる（4 枚の絵が大きくなり、下に大きな余白を残さない） */
+@media (min-width: 900px) {
+  .dg-wrap { max-width: min(980px, calc((100dvh - 150px) * 1.45)); }
   .dg-u { width: 128px; }
   .dg-u.boss { width: min(86%, 460px); }
 }
@@ -293,6 +298,18 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 .dg-stn.good b { color: #2f8a4f; } .dg-stn.bad b { color: #b0304a; }
 .dg-skn small { color: #e8a010; font-weight: 800; }
 .dg-skpop p > i, .dg-skcard p > i { flex: none; width: 2.6em; color: var(--sub); font-style: normal; font-size: 11.5px; }
+/* キャラのカード（体・札・一覧をタッチ） */
+.dg-ccard p > i { flex: none; width: 4.4em; color: var(--sub); font-style: normal; font-size: 11.5px; }
+.dg-ccard .dg-skn small { color: var(--sub); }
+.dg-ccard .dg-rb { width: 16px; height: 16px; }
+.dg-ccard .dg-heart { width: 16px; height: 15px; }
+.dg-cmore { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+/* ゲージ（スピードでたまる。いっぱいになった人から動く）：HP バーの下の細いバー */
+.dg-gb { position: relative; height: 4px; margin: 2px 0 0 14px; border-radius: 2px; background: rgba(43, 38, 32, .16); overflow: hidden; }
+.dg-gb i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: #3b8fd9; }
+.dg-gb.full i { background: #f0a020; }
+.dg-u.boss .dg-gb { margin-left: 22px; height: 5px; }
+.dg-r .dg-gb { flex: none; margin: 0; }
 .dg-skcard { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fffaf0; font-size: 13px; line-height: 1.6; white-space: nowrap; -webkit-user-select: none; user-select: none; }
 .dg-skcard p { margin: 0; display: flex; align-items: center; gap: 6px; }
 .dg-skcard .dg-skn { display: none; }
@@ -322,6 +339,14 @@ body.dg-inbattle .dg-wrap { padding-bottom: 0; }
 @media (max-width: 699px) and (orientation: portrait) {
   .dg-battle { grid-template-rows: minmax(180px, 1fr) auto auto auto; } /* 舞台は残りの高さぜんぶ（一覧・技の列・ボタンは中身の高さ） */
   .dg-u.tight .dg-st { display: none; } /* 状態は下の一覧に出す（体にかぶせない） */
+  /* 縦の列は行の間が狭いので、頭の上の札は HP（数字・バー）とゲージだけ。Lv と状態は下の一覧に出す（奥の人の体にかからない） */
+  .dg-u:not(.boss) .dg-lv, .dg-u:not(.boss) .dg-st { display: none; }
+  .dg-u:not(.boss) .dg-uline { justify-content: flex-end; }
+  .dg-u:not(.boss) .dg-hpt { font-size: 10.5px; }
+  .dg-u:not(.boss) .dg-num { top: calc(100% + 2px); font-size: 20px; }
+  .dg-u:not(.boss) .dg-num.crit { font-size: 24px; }
+  .dg-u:not(.boss) .dg-num.blocked, .dg-u:not(.boss) .dg-num.poison { font-size: 16px; }
+  .dg-u:not(.boss) .dg-num.st { font-size: 11px; }
   .dg-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 4px 6px; padding: 6px; background: var(--bg); }
 }
 .dg-r { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; cursor: pointer; transition: opacity .4s; }

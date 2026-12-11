@@ -82,7 +82,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
       assert.strictEqual(Math.max(0, hp0[f.id] - lost + got), f.hp, 'HP の記録が合う ' + f.id);
     }
     assert.ok(r1.events.some((e) => e.t === 'hit' && e.k === '魔' && e.u === 'a2') && r1.events.some((e) => e.t === 'hit' && e.k === '物' && e.u === 'a1'), '魔法と物理の当たり');
-    assert.ok(G.simulate(...mk(), { seed: 3 }).events.filter((e) => e.t === 'round').length <= G.MAX_ROUNDS, 'ラウンドの上限');
+    { const F = mk(); const n = F[0].length + F[1].length; assert.ok(G.simulate(...F, { seed: 3 }).events.filter((e) => e.t === 'turn').length <= G.MAX_ROUNDS * n, '行動の回数の上限'); }
     // 会心：弓使い（鷹の目）は出やすく、会心は大きい
     let hb = 0, cb = 0, ho = 0, co = 0;
     for (let s = 0; s < 60; s++) {
@@ -218,7 +218,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'dungeon'))) assert.ok(!/fullscreen/i.test(f), 'ファイル名に fullscreen を入れない');
   });
 
-  at('ダンジョン：手動（G.fight）はオートと同じ結果・選んだ技と相手を使う・技の能力のカード・横 1 列', async () => {
+  at('ダンジョン：手動（G.fight）はオートと同じ結果・選んだ技と相手を使う・技の能力のカード・縦の列・キャラのカード', async () => {
     const G = await imp('js/dungeon/rules.js');
     const mk = () => [[G.makeFighter({ key: 'sword', lv: 3, up: {}, eq: ['dash', 'spin'] }, 'a', 0), G.makeFighter({ key: 'mage', lv: 3, up: {}, eq: ['fire', 'ice'] }, 'a', 1)],
       [G.makeFighter({ key: 'zombie', lv: 3 }, 'e', 0), G.makeFighter({ key: 'skeleton', lv: 3 }, 'e', 1)]];
@@ -239,7 +239,29 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(app.includes('dg-sinfo') && /function skillCard/.test(app) && /'威力'/.test(app) && /'対象'/.test(app) && /'待ち'/.test(app), '技の能力のカード');
     assert.ok(/\.dg-stpop, \.dg-skpop \{[^}]*white-space: nowrap[^}]*user-select: none[^}]*touch-callout: none/.test(css), 'カードは 1 行ずつ・文字を選べない');
     assert.ok(/id="dgman"/.test(app) && app.includes("'手動' : 'オート'"), 'オート／手動の切りかえ');
-    assert.ok(/u\.home = new V3\(side === 'a' \? -x : x, 0, 0\)/.test(st) && !/ZIG|ROWZ|u\.inner/.test(st), '横 1 列（ジグザグ・行なし）');
+    assert.ok(/u\.home = new V3\(side === 'a' \? -x : x, 0, z\)/.test(st) && /const rowZ = /.test(st) && /u\.row = r;/.test(st), '戦いは縦の列（行ごとに奥へ）');
+    assert.ok(/function cardHtml/.test(app) && ['スピード', '会心率', '攻撃', '防御', '状態'].every((w) => app.includes(`L('${w}'`)), 'キャラのカード');
+    assert.ok(app.includes('dg-gb') && /\.dg-gb i \{/.test(css), 'ゲージのバー');
+    assert.ok(/\.dg-foes \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/.test(css), '戦う前の敵のカードは 4 体まで横 1 行');
     assert.ok(/body\.dgpage \{[^}]*background: var\(--bg\)/.test(css) && /\.dg-panel \{[^}]*var\(--card\)/.test(css), '白い地');
+  });
+  at('ダンジョン：ゲージ式（スピードが速いほど多く動く・同じなら仲間が先・ゲージをのせる）', async () => {
+    const G = await imp('js/dungeon/rules.js');
+    // 弓使い（速い）と騎士（遅い）を、かたい敵の前に：行動の回数は、だいたいスピードの比になる
+    const a = [G.makeFighter({ key: 'bow', lv: 5, up: {}, eq: [] }, 'a', 0), G.makeFighter({ key: 'knight', lv: 5, up: {}, eq: [] }, 'a', 1)];
+    const e = [G.makeFighter({ key: 'mud', lv: 8 }, 'e', 0)];
+    const r = G.simulate(a, e, { seed: 5 });
+    const turns = r.events.filter((x) => x.t === 'turn');
+    const n = (id) => turns.filter((x) => x.u === id).length;
+    assert.ok(G.SPEED.bow > G.SPEED.knight * 1.5, '速い役職と遅い役職の差');
+    assert.ok(n('a0') > n('a1'), '速い方が多く動く');
+    assert.strictEqual(turns[0].u, 'a0', 'いちばん速い人が最初');
+    assert.ok(turns.every((x) => x.g && x.g[x.u] === G.GAUGE), 'turn にみんなのゲージ（動く人はいっぱい）');
+    assert.ok(!r.events.some((x) => x.t === 'round'), '番の順（ラウンド）はもうない');
+    // 同じスピードなら仲間が先
+    const s2 = G.simulate([G.makeFighter({ key: 'knight', lv: 1, up: {}, eq: [] }, 'a', 0)], [G.makeFighter({ key: 'mud', lv: 1 }, 'e', 0)], { seed: 1 });
+    assert.strictEqual(G.ENEMIES.mud.spd, G.SPEED.knight); assert.strictEqual(s2.events.find((x) => x.t === 'turn').u, 'a0', '同じなら仲間が先');
+    const app = rd('js/dungeon/app.js');
+    assert.ok(app.includes('自分の番 ${S.cd + 1} 回に 1 回'), '技の待ちは自分の番の回数');
   });
 };

@@ -150,10 +150,25 @@ function skillCard(k, lv, num) {
   const S = G.SKILLS[k], L = (a, b) => `<p><i>${a}</i>${b}</p>`;
   const pow = S.heal ? `回復 ${num || '-'}` : S.pow ? `${S.k === '魔' ? '魔法' : '物理'} ${num || '-'}${S.hits ? ' ×' + S.hits + ' 回' : ''}` : 'なし';
   let h = `<p class="dg-skn">${ic(S.icon, 16)}<b>${S.name}</b>${lv > 1 ? `<small>★${lv}</small>` : ''}</p>` + L('威力', pow) + L('属性', ELEM[k] || (S.k === '魔' ? '魔法' : S.pow ? '物理' : 'なし')) + L('対象', TGT[S.target] || '-');
-  for (const [sk, t, p] of S.st || []) { const T = G.STATUS[sk]; h += L('効果', `${T.name} ${sk === 'stun' ? '次の番' : G.stTurns(t, lv) + ' ターン'}${p ? `（${Math.round(p * 100)}%）` : ''}`); }
+  for (const [sk, t, p] of S.st || []) { const T = G.STATUS[sk]; h += L('効果', `${T.name} ${sk === 'stun' ? '次の番' : '相手の番 ' + G.stTurns(t, lv) + ' 回'}${p ? `（${Math.round(p * 100)}%）` : ''}`); }
   if (S.crit) h += L('効果', `会心 +${Math.round(S.crit * 100)}%`);
-  h += L('消費', 'なし（MP は使わない）') + L('待ち', S.cd ? `${S.cd + 1} 番に 1 回（使うと ${S.cd} 番休む）` : 'いつでも使える');
+  h += L('消費', 'なし（MP は使わない）') + L('待ち', S.cd ? `自分の番 ${S.cd + 1} 回に 1 回（使うと ${S.cd} 回休む）` : 'いつでも使える');
   return h;
+}
+// キャラのカード（戦いの画面で体・札・一覧をタッチ）：名前・Lv・HP・攻撃・防御・スピード・会心率・状態を 1 行ずつ
+function cardHtml(f) {
+  const L = (a, b) => `<p><i>${a}</i>${b}</p>`, al = f.side === 'a';
+  const crit = Math.round((G.CRIT0 + (al && f.key === 'bow' ? G.CRIT_HAWK : 0)) * 100);
+  const sp = Math.round(f.spd * (f.st.haste ? 1.4 : 1) * (f.st.slow ? 0.6 : 1));
+  const st = Object.keys(f.st).filter((k) => G.STATUS[k]);
+  return `<p class="dg-skn">${al ? roleBadge(f.key, 16) : heart()}<b>${f.name}</b><small>Lv${f.lv}</small></p>`
+    + L('HP', `${Math.ceil(f.hp)} / ${f.maxHp}`)
+    + L('攻撃', al ? `物理 ${Math.round(f.patk)}・魔法 ${Math.round(f.matk)}` : `${Math.round(f.atk)}`)
+    + L('防御', al ? `物理 ${f.pdef}・魔法 ${f.mdef}` : 'なし')
+    + L('スピード', `${sp}${sp !== f.spd ? `（もとは ${f.spd}）` : ''}`)
+    + L('会心率', `${crit}%`)
+    + L('状態', st.length ? st.map((k) => `${ic(G.STATUS[k].icon, 14)}${G.STATUS[k].name}`).join('　') : 'ふつう')
+    + `<button type="button" class="dg-cmore">${icon('info', { size: 16 })}<span>技を見る</span></button>`;
 }
 const skpop = document.createElement('div'); skpop.className = 'dg-skpop'; skpop.hidden = true; document.body.append(skpop);
 const closeSk = () => { skpop.hidden = true; skpop._b = null; };
@@ -182,7 +197,7 @@ function unitHtml(m, side, live = null, edit = null) {
   const row = (k, tag, cls = '', data = '') => {
     const S = G.SKILLS[k], lv = side === 'a' && m.up ? G.skillLv(m, k) : 1, num = G.skillNum(k, lv, f);
     const ls_ = live && live.skills.find((x) => x.k === k), left = ls_ ? ls_.left : null;
-    const cd = cls.includes('lock') ? '報酬で覚える' : S.cd ? (left ? `あと ${left}` : `${S.cd + 1} 番に 1 回`) : 'いつでも';
+    const cd = cls.includes('lock') ? '報酬で覚える' : S.cd ? (left ? `あと ${left} 回` : `${S.cd + 1} 回に 1 回`) : 'いつでも';
     return `<li class="${cls}"${data}><span class="dg-sic">${ic(S.icon, 22)}</span><div><p>${tag}<b>${S.name}</b>${side === 'a' && !cls.includes('lock') && S.cd ? stars(lv) : ''}<span class="dg-cd">${cd}</span></p><small>${S.d}${num ? (S.heal ? `（回復 ${num}）` : `（${S.k === '魔' ? '魔法' : '物理'} ${num}${S.hits ? '×' + S.hits : ''}）`) : ''}</small></div>${infoBtn(k, lv, f)}</li>`;
   };
   let list;
@@ -300,6 +315,7 @@ async function battle() {
       <b class="dg-bname">${f.name}</b>
       <div class="dg-uline"><span class="dg-lv">Lv${f.lv}</span><b class="dg-hpt">${Math.ceil(f.hp)}</b></div>
       <div class="dg-ubar">${f.side === 'a' ? roleBadge(f.key, 14) : heart()}${hpBar(f.hp, f.maxHp)}</div>
+      <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
       <span class="dg-hit"></span>
     </div>`;
@@ -307,6 +323,7 @@ async function battle() {
   const rrow = (f, i) => `<div class="dg-r ${f.side}" data-id="${f.id}" style="grid-column:${f.side === 'a' ? 1 : 2};grid-row:${i + 1}">
       <p class="dg-rn">${f.side === 'a' ? roleBadge(f.key, 14) : heart('dg-rheart')}<b>${f.name}</b><span class="dg-rlv">Lv${f.lv}</span></p>
       <p class="dg-rh">${hpBar(f.hp, f.maxHp)}<b class="dg-hpt">${Math.ceil(f.hp)}</b></p>
+      <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
     </div>`;
   root.innerHTML = `<section class="dg-battle">
@@ -357,8 +374,22 @@ async function battle() {
   });
   root.querySelectorAll('.dg-u, .dg-r').forEach((u) => u.addEventListener('click', () => {
     if (picking) { if (picking.tg && picking.tg.has(u.dataset.id)) endPick({ k: picking.k, v: u.dataset.id }); return; } // 手動で相手を選んでいる間
-    const f = live[u.dataset.id]; sheet(`<div class="dg-shead">${spr(f.side, f.key, 'dg-sspr')}<div><h2>${f.name}</h2><p>Lv${f.lv}</p></div></div>${unitHtml(f.side === 'a' ? memberOf(f.uid) : { key: f.key, lv: f.lv }, f.side, f)}`);
+    openCard(u.dataset.id, u);
   }));
+  // キャラのカード：体・頭の上の札・下の一覧をタッチ → 名前・Lv・HP・攻撃・防御・スピード・会心率・状態を 1 行ずつ。「技を見る」で前の詳しい表
+  const ccard = document.createElement('div'); ccard.className = 'dg-stpop dg-ccard'; ccard.hidden = true; $('.dg-battle').append(ccard);
+  const closeCard = () => { ccard.hidden = true; ccard.dataset.at = ''; };
+  const openCard = (id, el) => {
+    if (ccard.dataset.at === id) { closeCard(); return; }
+    ccard.innerHTML = cardHtml(live[id]);
+    ccard.hidden = false; ccard.dataset.at = id;
+    ccard.querySelector('.dg-cmore').addEventListener('click', (e) => { e.stopPropagation(); closeCard(); const f = live[id]; sheet(`<div class="dg-shead">${spr(f.side, f.key, 'dg-sspr')}<div><h2>${f.name}</h2><p>Lv${f.lv}</p></div></div>${unitHtml(f.side === 'a' ? memberOf(f.uid) : { key: f.key, lv: f.lv }, f.side, f)}`); });
+    const sr = $('.dg-battle').getBoundingClientRect(), r = el.getBoundingClientRect(), w = ccard.offsetWidth, h = ccard.offsetHeight;
+    const x = Math.max(6, Math.min(sr.width - w - 6, r.left - sr.left + r.width / 2 - w / 2));
+    let y = r.bottom - sr.top + 6; if (y + h > sr.height - 6) y = r.top - sr.top - h - 6; if (y < 6) y = Math.max(6, Math.min(sr.height - h - 6, r.top - sr.top + r.height / 2 - h / 2));
+    ccard.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  };
+  $('.dg-battle').addEventListener('click', (e) => { if (!ccard.hidden && !e.target.closest('.dg-ccard, .dg-u, .dg-r')) closeCard(); }, true);
   // 状態のバッジをタッチ：小さなカードに名前・効果・残りのターンを 1 行ずつ（もう一度タッチか、ほかの所で閉じる）
   const stpop = document.createElement('div'); stpop.className = 'dg-stpop'; stpop.hidden = true; $('.dg-battle').append(stpop);
   const closePop = () => { stpop.hidden = true; stpop.dataset.at = ''; };
@@ -368,7 +399,7 @@ async function battle() {
     const id = box.closest('.dg-u, .dg-r').dataset.id, k = b.dataset.k, at = id + ':' + k;
     if (stpop.dataset.at === at) { closePop(); return; }
     const S = G.STATUS[k], v = live[id].st[k]; if (!S) return;
-    stpop.innerHTML = `<p class="dg-stn ${S.good ? 'good' : 'bad'}">${ic(S.icon, 16)}<b>${S.name}</b></p><p>${S.desc}</p><p>${k === 'stun' ? '次の番だけ' : `残り ${v ? v.t : 0} ターン`}</p>`;
+    stpop.innerHTML = `<p class="dg-stn ${S.good ? 'good' : 'bad'}">${ic(S.icon, 16)}<b>${S.name}</b></p><p>${S.desc}</p><p>${k === 'stun' ? '次の自分の番だけ' : `残り ${v ? v.t : 0} 回（自分の番ごとに減る）`}</p>`;
     stpop.hidden = false; stpop.dataset.at = at;
     const sr = $('.dg-battle').getBoundingClientRect(), r = b.getBoundingClientRect(), w = stpop.offsetWidth, h = stpop.offsetHeight;
     const x = Math.max(6, Math.min(sr.width - w - 6, r.left - sr.left + r.width / 2 - w / 2));
@@ -385,12 +416,15 @@ async function battle() {
   const lanes = {};
   const float = (id, html, cls) => {
     const u = U(id); if (!u) return;
-    const L = lanes[id] || (lanes[id] = [0, 0, 0, 0, 0]), need = cls.includes('crit') ? 2 : 1;
+    // スマホの縦画面（縦の列）は、下にすぐ手前の人の札があるので、段は下へ積まずに左右 2 つ（会心は 2 つぶん・まん中）
+    const VERT = matchMedia('(max-width: 699px) and (orientation: portrait)').matches && !U(id).classList.contains('boss');
+    const L = lanes[id] || (lanes[id] = VERT ? [0, 0] : [0, 0, 0, 0, 0]), need = cls.includes('crit') ? 2 : 1;
     let at = L.findIndex((x, i) => i + need <= L.length && L.slice(i, i + need).every((y) => !y));
     if (at < 0) at = L.indexOf(Math.min(...L)) % (L.length - need + 1);
     const mine = ++float.n; for (let i = 0; i < need; i++) L[at + i] = mine;
     const s = document.createElement('span'); s.className = 'dg-num ' + cls;
-    s.style.setProperty('--dy', at * 34 + 'px'); s.style.setProperty('--dx', (at % 2 ? 20 : -14) + 'px'); // 段は 34px（はねて 1.25 倍になっても下の段と重ならない）
+    if (VERT) { s.style.setProperty('--dy', '0px'); s.style.setProperty('--dx', (need === 2 ? 0 : at ? 24 : -24) + 'px'); }
+    else { s.style.setProperty('--dy', at * 34 + 'px'); s.style.setProperty('--dx', (at % 2 ? 20 : -14) + 'px'); } // 段は 34px（はねて 1.25 倍になっても下の段と重ならない）
     const life = (cls.includes('crit') ? 1.35 : cls.includes('st') ? 1.1 : 1.0) / speed;
     s.style.animationDuration = life + 's'; s.innerHTML = html; u.append(s);
     setTimeout(() => { s.remove(); for (let i = 0; i < L.length; i++) if (L[i] === mine) L[i] = 0; }, life * 1000 + 30);
@@ -419,7 +453,7 @@ async function battle() {
       else if (e.t === 'status') { const v = live[e.v]; v.st[e.k] = { t: e.turns }; setSt(v); if (!G.STATUS[e.k].good) sfx('debuff', 0.8); float(e.v, `${ic(G.STATUS[e.k].icon, 14)}${G.STATUS[e.k].name}`, 'st ' + (G.STATUS[e.k].good ? 'good' : 'bad')); }
       else if (e.t === 'st') { const f = live[e.u]; if (f.hp > 0) { f.st = e.st; setSt(f); } }
       else if (e.t === 'cover') float(e.u, 'かばう', 'st good');
-      else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); UU(e.v).forEach((x) => x.classList.add('down')); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
+      else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); UU(e.v).forEach((x) => { x.classList.add('down'); const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; } }); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
     }
   };
   const boss = show.e.find((f) => G.ENEMIES[f.key] && G.ENEMIES[f.key].boss);
@@ -436,6 +470,12 @@ async function battle() {
     if (stop || st3.S.dead) return;
     if (e.t === 'turn') {
       const f = live[e.u]; for (const s of f.skills) if (s.left > 0) s.left--;
+      // ゲージ：みんなのバーを、この番の時の量までのばす（いっぱいになった人が動く）→ 動く人のバーは 0 にもどす
+      const gt = Math.max(0.15, 0.32 / speed);
+      if (e.g) for (const [id, v] of Object.entries(e.g)) UU(id).forEach((x) => { const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = `width ${gt}s linear`; b.style.width = v + '%'; } });
+      UU(e.u).forEach((x) => x.querySelector('.dg-gb')?.classList.add('full'));
+      await st3.wait(gt * speed);
+      UU(e.u).forEach((x) => { const g = x.querySelector('.dg-gb'); if (!g) return; g.classList.remove('full'); const b = g.querySelector('i'); b.style.transition = 'none'; b.style.width = '0%'; });
       root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); UU(e.u).forEach((x) => x.classList.add('act'));
       st3.setActive(e.u);
       await st3.wait(0.12);

@@ -87,20 +87,27 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // ---------- 仲間・敵を作る ----------
   const byside = { a: fighters.filter((f) => f.side === 'a'), e: fighters.filter((f) => f.side === 'e') };
-  // 並び：横 1 列。仲間は左、敵は右に、まん中から外へ順に（奥行きはみな同じ z=0）。並び順は毎回同じ
-  //   となりとの間は、体の幅＋すき間（ボスは大きいので広く）。ボスは手下のうしろ（外側）。まん中は、はっきりすき間を空ける
-  const narrow = host.clientWidth < 560 || host.clientWidth / Math.max(1, host.clientHeight) < 0.8; // スマホの縦長：横に 8 体並ぶので、間を詰めて体を大きく見せる
-  const GAP0 = narrow ? 1.0 : 1.5, SLOT = narrow ? 1.3 : 1.9, PAD = narrow ? 0.1 : 0.25, CAM_EL = 0.36; // まん中のすき間の半分・ふつうの 1 体分の幅・体のまわりのすき間・見下ろす角度（ラジアン：横から少し上）
-  const halfW = (u) => Math.max(SLOT / 2, (Math.max(u.half, u.front, u.back) + PAD) * u.sc);
+  // 並び：縦の列。仲間は左、敵は右に、手前から奥へ 1 体ずつ（行 0 がいちばん手前）。奥の行ほど少し外へずらして奥行きを見せる
+  //   1 行おきに外へずらす（ジグザグ）ので、手前の人の頭の上の札が、すぐうしろの人の体にかからない。まん中は、歩いて行き来できるすき間を空ける
+  //   ボスは大きいので、奥の 2 行の所（手前の手下をかくさない）。並び順は毎回同じ
+  const GAP0 = 1.5, ROW = 4.0, DX = 0.2, ZX = 1.4, CAM_EL = 0.95; // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン）
+  const colX = (i) => GAP0 + hwS + DX * i + (i % 2 ? ZX : 0); // 行 i の立ち位置（まん中からの横の距離）
+  const rowZ = (i) => (1.5 - i) * ROW; // 行 0 が手前（カメラ側）
   const built = {}; for (const f of fighters) built[f.id] = build(f);
-  const hwS = Math.max(SLOT / 2, ...Object.values(built).filter((u) => !u.look.big).map(halfW)); // ふつうの体は、仲間も敵も同じ間隔で（いちばん幅のある体に合わせる）
+  const hwS = Math.max(0.5, ...Object.values(built).filter((u) => !u.look.big).map((u) => (Math.max(u.half, u.front, u.back) + 0.1) * u.sc));
   for (const side of ['a', 'e']) {
     const list = byside[side].slice().sort((p, q) => (p.look.big ? 1 : 0) - (q.look.big ? 1 : 0));
     const us = list.map((f) => built[f.id]);
-    let cur = GAP0;
+    // ボスがいる時：ボスは奥の 2 行の所（すき間のすぐ外）に大きく（手前の手下をかくさない）。手下は手前の行から、3 体目からはボスの外側
+    const big = us.find((u) => u.look.big), bh = big ? (Math.max(big.half, big.front, big.back) + 0.3) * big.sc : 0;
+    const ROWS = [0, 1, 2, 3];
+    let row = 0;
     list.forEach((f, i) => {
-      const u = us[i], hw = u.look.big ? halfW(u) : hwS, x = cur + hw; cur = x + hw;
-      u.home = new V3(side === 'a' ? -x : x, 0, 0); u.pos = u.home.clone();
+      const u = us[i];
+      let x, z;
+      if (u.look.big) { x = GAP0 + bh; z = (rowZ(2) + rowZ(3)) / 2; u.row = -1; }
+      else { const r = ROWS[row++]; x = big && r >= 2 ? GAP0 + bh * 2 + hwS + 0.3 : colX(r); z = rowZ(r); u.row = r; }
+      u.home = new V3(side === 'a' ? -x : x, 0, z); u.pos = u.home.clone();
       u.baseYaw = side === 'a' ? Math.PI / 2 - 0.5 : -Math.PI / 2 + 0.5; u.yaw = u.yawTo = u.baseYaw; // 真横より 30 度ほど手前（カメラ）へ向けて、顔と体の前を見せる
       if (f.look.big) u.hopY = 16; // ボスは入場（intro）で天井から落ちてくる
       S.units[f.id] = u;
@@ -218,6 +225,13 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // 歩く：まず進む向きを向いてから歩く（クモははねる）。着いたら止まる
   async function walkTo(u, to, spd = 7.5) {
+    // 行がちがう所へは、まず自分の行の上をまん中のすき間まで出てから、ななめに（ほかの行の人を通り抜けない）。帰りも同じ道
+    if (Math.abs(to.z - u.pos.z) > 0.3) {
+      const inner = (p) => Math.abs(p.x) < GAP0 - 0.2;
+      const mid = new V3(Math.sign(u.home.x) * (GAP0 - 0.6), 0, u.pos.z), mid2 = new V3(Math.sign(u.home.x) * (GAP0 - 0.6), 0, to.z);
+      if (!inner(u.pos) && Math.abs(u.pos.z - u.home.z) < 0.3) return walkTo(u, mid, spd).then(() => walkTo(u, to, spd)); // 行き：自分の行 → すき間 → 相手
+      if (!inner(to) && Math.abs(to.z - u.home.z) < 0.3) return walkTo(u, mid2, spd).then(() => walkTo(u, to, spd)); // 帰り：相手の前 → すき間の自分の行 → 立ち位置
+    }
     const from = u.pos.clone(), d = Math.hypot(to.x - from.x, to.z - from.z);
     if (d < 0.05) return;
     u.yawTo = Math.atan2(to.x - from.x, to.z - from.z);
@@ -243,12 +257,14 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   const chest = (u) => new V3(u.pos.x, (u.bodyH || u.h) * u.sc * 0.55, u.pos.z);
   // 横 1 列の上で、どこまで進めるか。相手の前（体の前の端どうし＋すき間）まで。v なしなら、まん中のすき間の手前
   //   途中に人（味方の前の人・相手の前の手下）がいれば、その手前で止まり（通り抜けない）、斬撃を飛ばして届かせる（same=false）
+  //   縦の列なので、相手の行（z）まで行く。相手の手前に、同じ行の近くに人（ボスの前の手下）がいれば、その手前で止まる
   function laneStop(u, v, gap = 0.8) {
-    const dir = u.side === 'a' ? 1 : -1, z = u.home.z;
+    const dir = u.side === 'a' ? 1 : -1, z = v ? v.home.z : u.home.z;
     let same = !!v;
     let x = v ? v.pos.x - dir * (u.front * u.sc + Math.max(v.front, v.half) * v.sc + gap) : -dir * 0.6; // 相手は少しななめを向くので、体の幅も見る
     for (const w of Object.values(S.units)) {
       if (w === u || w === v || (w.die && w.fade < 0.3)) continue;
+      if (Math.abs(w.pos.z - z) > (Math.max(w.half, w.back, w.front) * w.sc + 0.6)) continue; // ちがう行の人
       if ((w.pos.x - u.pos.x) * dir <= 0) continue; // うしろの人
       const lim = w.pos.x - dir * (Math.max(w.half, w.front) * w.sc + u.front * u.sc + 0.4);
       if ((lim - x) * dir < 0) { x = lim; same = false; }
@@ -257,19 +273,28 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     return { to: new V3(x, 0, z), same };
   }
   // 矢：まっすぐ相手へ。途中に人がいる時だけ手前へふくらませる
-  const arrowFly = (from, to) => { const bz = bowZ(from, to); return (m, k) => { arrowAt(m, from, to, k, 0); m.position.z += Math.sin(k * Math.PI) * bz; }; };
-  // 横 1 列なので、飛ぶ物の通り道に人がいる時は、手前（カメラ側）へふくらませて通す（体を突き抜けない）
+  const arrowFly = (from, to) => { const bz = bowZ(from, to); return (m, k) => { arrowAt(m, from, to, k, 0); m.position.y += Math.sin(k * Math.PI) * bz; }; };
+  // 飛ぶ物の通り道（上から見た線）の近くに人がいる時は、その人の頭の上を越える山なりにする（体を突き抜けない）。返すのは上へのふくらみ
   function bowZ(from, to) {
-    const lo = Math.min(from.x, to.x) + 0.3, hi = Math.max(from.x, to.x) - 0.3;
-    for (const w of Object.values(S.units)) { if (w.die && w.fade < 0.3) continue; if (w.pos.x > lo && w.pos.x < hi && Math.abs(w.pos.x - from.x) > 0.4 && Math.abs(w.pos.x - to.x) > 0.4) return 1.3 + Math.max(w.front, w.half) * w.sc * 0.5; }
-    return 0;
+    const dx = to.x - from.x, dz = to.z - from.z, L2 = dx * dx + dz * dz || 1;
+    let up = 0;
+    for (const w of Object.values(S.units)) {
+      if (w.die && w.fade < 0.3) continue;
+      const k = Math.max(0, Math.min(1, ((w.pos.x - from.x) * dx + (w.pos.z - from.z) * dz) / L2));
+      if (k < 0.06 || k > 0.94) continue;
+      const r = Math.max(w.half, w.front, w.back) * w.sc + 0.25, d = Math.hypot(from.x + dx * k - w.pos.x, from.z + dz * k - w.pos.z);
+      if (d > r || Math.hypot(w.pos.x - from.x, w.pos.z - from.z) < r || Math.hypot(w.pos.x - to.x, w.pos.z - to.z) < r) continue; // 撃つ人・当たる人
+      const lineY = from.y + (to.y - from.y) * k, need = (w.h * w.sc + 0.35 - lineY) / Math.max(0.2, Math.sin(k * Math.PI));
+      up = Math.max(up, need);
+    }
+    return up;
   }
   // 斬撃：武器を振った所から、三日月の光が相手の胸へ飛ぶ（途中に人がいて歩いて届かない相手に）
   function slashTo(u, v, color) {
     const from = handPos(u), to = chest(v), bz = bowZ(from, to);
     const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 4, 18, Math.PI * 0.9), boxMat(color, { opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
     const yaw = Math.atan2(to.x - from.x, to.z - from.z);
-    return fx(0.26, () => m, (o, k) => { o.position.lerpVectors(from, to, k); o.position.z += Math.sin(k * Math.PI) * bz; o.rotation.set(0, yaw + Math.PI / 2, Math.PI * 0.55); o.scale.setScalar(0.7 + k * 0.6); o.material.opacity = 0.95 * (k < 0.85 ? 1 : (1 - k) / 0.15); })
+    return fx(0.26, () => m, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * bz; o.rotation.set(0, yaw + Math.PI / 2, Math.PI * 0.55); o.scale.setScalar(0.7 + k * 0.6); o.material.opacity = 0.95 * (k < 0.85 ? 1 : (1 - k) / 0.15); })
       .then(() => { burst(to, [color, 0xffffff], 8, 0.5, 0.35); });
   }
   // ぬしの地ならし：その場で高く跳んで、着地で床ぜんぶに衝撃波
@@ -330,13 +355,13 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   // とび道具：from から to へ放物線（arc）で飛ばす。着いたら消す
   function shot(mesh, from, to, dur, arc = 1, spin = true) {
     const bz = bowZ(from, to);
-    return fx(dur, () => mesh, (m, k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * arc; m.position.z += Math.sin(k * Math.PI) * bz; if (spin) m.rotation.set(k * 9, k * 7, 0); });
+    return fx(dur, () => mesh, (m, k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * arc; m.position.y += Math.sin(k * Math.PI) * bz; if (spin) m.rotation.set(k * 9, k * 7, 0); });
   }
   function line(from, toFn, dur, color = 0xf2efe6) {
     const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new V3()));
     const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
     const bz = bowZ(from(), toFn(1));
-    return fx(dur, () => ln, (l, k) => { const a = from(), b = toFn(k), p = l.geometry.attributes.position; for (let i = 0; i < 16; i++) { const s = i / 15; p.setXYZ(i, a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - Math.sin(s * Math.PI) * 0.25, a.z + (b.z - a.z) * s + Math.sin(s * Math.PI) * bz); } p.needsUpdate = true; });
+    return fx(dur, () => ln, (l, k) => { const a = from(), b = toFn(k), p = l.geometry.attributes.position; for (let i = 0; i < 16; i++) { const s = i / 15; p.setXYZ(i, a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - Math.sin(s * Math.PI) * 0.25 + Math.sin(s * Math.PI) * bz, a.z + (b.z - a.z) * s); } p.needsUpdate = true; });
   }
 
   // ---------- 魔法の飾り（魔法陣・火の玉・火柱・雷・呪い・結界・音符） ----------
@@ -377,7 +402,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     const g = new THREE.Group();
     g.add(cube(0.2, glow(0xfff0a0))); const sh = cube(0.34, glow(0xff7a2a, 0.75)); g.add(sh);
     const bz = bowZ(from, to);
-    const p = fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * 0.4; o.position.z += Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 9, k * 7, 0); });
+    const p = fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * 0.4; o.position.y += Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 9, k * 7, 0); });
     for (let i = 0; i < 5; i++) wait(dur * i / 5).then(() => burst(g.position.clone(), [0xff9a3a, 0xffd27a, 0xe8303a], 3, 0.15, 0.3, 0.2));
     return p.then(() => { burst(to, [0xff9a3a, 0xffd27a, 0xe8303a, 0xffffff], 14, 0.9, 0.45, 0.9); shock(new V3(to.x, 0, to.z), 1.4, 0xff9a3a, 0.35); });
   }
@@ -406,7 +431,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   function orb(from, to, cols, dur = 0.42, curve = 0.6) {
     const g = new THREE.Group(); g.add(cube(0.17, glow(cols[0]))); const sh = cube(0.3, glow(cols[1], 0.6)); g.add(sh);
     const bz = bowZ(from, to);
-    return fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * curve; o.position.z += Math.sin(k * Math.PI * 2) * 0.2 + Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 8, k * 6, 0); })
+    return fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * curve; o.position.z += Math.sin(k * Math.PI * 2) * 0.2; o.position.y += Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 8, k * 6, 0); })
       .then(() => burst(to, cols.concat([0xffffff]), 10, 0.6, 0.4, 0.7));
   }
   // 結界：光の半球が仲間を包む
@@ -465,7 +490,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   }
   function noteTo(from, to, color, dur = 0.5) {
     const bz = bowZ(from, to);
-    return fx(dur, () => noteSprite(color), (s, k) => { s.position.lerpVectors(from, to, k); s.position.z += Math.sin(k * Math.PI) * bz; s.position.y += Math.sin(k * Math.PI) * 0.5 + Math.sin(k * Math.PI * 4) * 0.08; s.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; });
+    return fx(dur, () => noteSprite(color), (s, k) => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * bz; s.position.y += Math.sin(k * Math.PI) * 0.5 + Math.sin(k * Math.PI * 4) * 0.08; s.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; });
   }
   function notesUp(t, color) {
     return Promise.all([0, 1, 2, 3].map((i) => wait(i * 0.08).then(() => fx(0.7, () => noteSprite(color), (s, k) => { const a = i * 1.6 + k * 3; s.position.set(t.pos.x + Math.cos(a) * 0.5 * t.sc, 0.4 + k * 1.9 * t.sc, t.pos.z + Math.sin(a) * 0.4); s.material.opacity = 1 - k * k; }))));
@@ -938,17 +963,17 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     const top = 1 - (64 + (Object.values(S.units).some((u) => u.look.big) ? 64 : 0)) / (h / 2), bot = -1 + 24 / (h / 2); // 上の札の高さ（ボスの大きなバーの分も）・下の少しのすき間（ボタンは舞台の外）
     const pts = [];
     const H = Math.max(1.8, ...Object.values(S.units).filter((u) => !u.look.big).map((u) => u.h * u.sc));
-    // 見えない 4 対 4 の立ち位置（ふつうの幅で 4 つずつ）：1 体の時も同じ引いた距離にする
-    const slotX = (i) => GAP0 + SLOT * (i + 0.5);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * slotX(i); pts.push([new V3(x, H + 0.15, 0), 'head'], [new V3(x + SLOT / 2, 0, 0.4), 'foot'], [new V3(x - SLOT / 2, 0, 0.4), 'foot']); }
+    // 見えない 4 対 4 の立ち位置（縦の列で 4 行ずつ）：1 体の時も同じ引いた距離にする
+    const slotX = colX;
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * slotX(i), z = rowZ(i); pts.push([new V3(x, H + 0.15, z), 'head'], [new V3(x + s * hwS, 0, z + 0.4), 'foot'], [new V3(x - s * hwS, 0, z + 0.4), 'foot']); }
     for (const u of Object.values(S.units)) { pts.push([new V3(u.home.x, u.h * u.sc + 0.15, u.home.z), 'head']); const hw = (Math.max(u.half, u.front) + 0.2) * u.sc; pts.push([new V3(u.home.x + hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x - hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x + hw, u.h * u.sc, u.home.z), 'foot'], [new V3(u.home.x - hw, u.h * u.sc, u.home.z), 'foot']); } // 倒れる時は奥か手前へ倒れるので、横のはみ出しは体の幅だけ
     const range = () => { let y0 = 9, y1 = -9, xo = 0; for (const [p, k] of pts) { const q = p.clone().project(cam); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); xo = Math.max(xo, Math.abs(q.x) / (k === 'head' ? hudX : 0.96)); } return { y0, y1, xo }; };
     const place = (d) => { cam.position.set(target.x, target.y + Math.sin(EL) * d, target.z + Math.cos(EL) * d); cam.lookAt(target); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); };
     // 頭の上の札の幅：となりの立ち位置との間（画面の点）から決める。狭い画面では札を細く
-    const px = (x) => new V3(x, H, 0).project(cam).x * w / 2;
-    const slotPx = () => { // となりの立ち位置との間（見えない 4 対 4 と、いまいる体のうち近い方）
-      let m = Math.abs(px(slotX(0)) - px(slotX(1)));
-      for (const s of ['a', 'e']) { const xs = Object.values(S.units).filter((u) => u.side === s && !u.look.big).map((u) => u.home.x).sort((p, q) => p - q); for (let i = 1; i < xs.length; i++) m = Math.min(m, Math.abs(px(xs[i]) - px(xs[i - 1]))); }
+    const px = (x, z = 0) => new V3(x, H, z).project(cam).x * w / 2;
+    const slotPx = () => { // 同じ行の仲間と敵の間（いちばん奥の行がいちばん狭い）。札は行ごとに上下に分かれるので、横はこの間だけ見る
+      let m = Math.abs(px(slotX(3), rowZ(3)) - px(-slotX(3), rowZ(3)));
+      for (const u of Object.values(S.units)) if (!u.look.big) m = Math.min(m, Math.abs(px(u.home.x, u.home.z) - px(-u.home.x, u.home.z)));
       return m;
     };
     let hudX = 1;
@@ -966,7 +991,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       target.y += off * worldH / 2 / Math.cos(EL);
       if (pass === 2) place(hi);
     }
-    S.hudW = Math.max(36, Math.min(maxW, Math.floor(slotPx() - 4)));
+    // 札の幅：同じ行の仲間と敵の間まで（スマホは 84px まで。行の間は ROW で、札がうしろの人の体にかからない高さを空けてある）
+    S.hudW = Math.max(36, Math.min(maxW, w < 700 ? 84 : maxW, Math.floor(slotPx() - 4)));
     }
     applyHudW();
     S.camBase = cam.position.clone();
@@ -990,17 +1016,14 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   function hudAnchors() {
     const w = host.clientWidth, h = host.clientHeight, P = (x, y, z) => { tmp.set(x, y, z).project(cam); return [(tmp.x + 1) / 2 * w, (1 - tmp.y) / 2 * h]; };
     for (const u of Object.values(S.units)) {
-      // 横に広い体（クモ）は奥の脚の先が上に見えるので、奥の端の上も見て、高い方にそろえる（札が脚にかぶらないように）
-      const [x, y0] = P(u.home.x, u.h * u.sc + 0.12, u.home.z), [, yb] = P(u.home.x, u.h * u.sc + 0.12, u.home.z - u.back * u.sc), y = Math.min(y0, yb), [, fy] = P(u.home.x, 0, u.home.z), [cx, cy] = P(u.home.x, u.h * u.sc * 0.55, u.home.z);
+      // 見下ろすカメラなので、頭の上（立ち位置の真上）に置く
+      const [x, y] = P(u.home.x, u.h * u.sc + 0.12, u.home.z), [, fy] = P(u.home.x, 0, u.home.z), [cx, cy] = P(u.home.x, u.h * u.sc * 0.55, u.home.z);
       u.hud = { x, y, fy, cx, cy };
     }
-    // 横 1 列なので、札の高さはそろえる（いちばん背の高い人の上）。となりの札と上下にずれて重ならないように
-    const small = Object.values(S.units).filter((u) => !u.look.big && u.hud);
-    const top = Math.min(...small.map((u) => u.hud.y));
-    for (const u of small) u.hud.y = top;
+    // 札は、それぞれの頭のすぐ上（行の高さはそろえない：背の低い人の札がうしろの人にかからないように）
   }
   function placeHuds() {
-    const w = host.clientWidth;
+    const w = host.clientWidth, hh = host.clientHeight, boxes = [];
     for (const [id, el] of Object.entries(huds)) {
       const u = S.units[id]; if (!u || !u.hud) continue;
       const bw = el.offsetWidth; let x, y;
@@ -1012,11 +1035,26 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
         x = u.hud.x - bw / 2; y = u.hud.y - (bar.offsetTop + bar.offsetHeight);
         el.style.setProperty('--body', Math.max(20, u.hud.fy - u.hud.y) + 'px');
       }
-      // 技の名前の札は、舞台の左右からはみ出さないように横へずらす
-      const tag = el.querySelector('.dg-tag');
-      if (tag && !tag.hidden && !u.look.big) { const tw = tag.offsetWidth, cx = x + bw / 2, sh = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, cx)) - cx; if (el._tx !== sh) { el.style.setProperty('--tx', Math.round(sh) + 'px'); el._tx = sh; } }
       const tf = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (el._tf !== tf) { el.style.transform = tf; el._tf = tf; }
+      boxes.push({ el, u, x, y, w: bw, h: el.offsetHeight });
+    }
+    // 技の名前の札：自分の札の下（だめなら上）。ほかの人の札にかかる時は、まん中（すき間）の方へ横にずらして、あいた所に出す
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const B of boxes) {
+      const tag = B.el.querySelector('.dg-tag'); if (!tag || tag.hidden || B.u.look.big) continue;
+      const tw = tag.offsetWidth, th = tag.offsetHeight, cx = B.x + B.w / 2, inward = B.u.home.x < 0 ? 1 : -1;
+      const others = boxes.filter((o) => o !== B && !(o.u.die));
+      let best = null;
+      for (let k = 0; k <= 12 && !best; k++) for (const ty of [B.h + 2, -th - 4]) {
+        const tx = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, cx + inward * k * 14)) - cx;
+        const r = { x: cx + tx - tw / 2 - 2, y: B.y + ty - 2, w: tw + 4, h: th + 4 };
+        if (r.y < 0 || r.y + r.h > hh) continue;
+        if (!others.some((o) => hit(r, o))) { best = [tx, ty]; break; }
+      }
+      if (!best) best = [Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, cx)) - cx, B.h + 2];
+      const key = best.join(',');
+      if (B.el._tg !== key) { B.el.style.setProperty('--tx', Math.round(best[0]) + 'px'); B.el.style.setProperty('--ty', Math.round(best[1]) + 'px'); B.el._tg = key; }
     }
   }
 

@@ -10,7 +10,8 @@ export const TEAM_MAX = 4;   // 仲間の枠
 export const FIELD_MAX = 4;  // 1 回の戦闘に出る数（4 対 4）
 export const SLOTS = 2;      // 技の枠（通常攻撃のほかに戦闘で使う技）
 export const FLOORS = 9;     // ボスの前のマスの数
-export const MAX_ROUNDS = 40;
+export const MAX_ROUNDS = 40; // 1 人あたり動ける回数の上限（ゲージ式なので、みんなの数 × これで打ち切る）
+export const GAUGE = 100; // ゲージのいっぱい
 // 一本道のマス（0〜8）とボス（9）。5 戦目のあとに休憩、8 マス目は強敵、ボスの前に宝箱
 export const STEPS = ['battle', 'battle', 'battle', 'battle', 'battle', 'rest', 'battle', 'elite', 'treasure', 'boss'];
 
@@ -124,17 +125,21 @@ export const ALLIES = {
 };
 export const STARTERS = ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex'];
 // 能力（job_test の数字）を戦闘の大きさへ：HP・物攻・魔攻・速さ。物防・魔防は受けるダメージを減らす（100 で 25%）
-export const baseOf = (key) => { const s = ALLIES[key].st; return { hp: Math.round(30 + s.HP * 0.5), patk: s.物攻 / 6, matk: s.魔攻 / 6, pdef: s.物防, mdef: s.魔防, spd: s.素早さ / 6 }; };
+// スピード（ゲージのたまる速さ）：いちばん遅い 55 といちばん速い 100 で、同じ戦いの行動回数がおよそ 1：1.8 になる
+export const SPEED = { knight: 50, cleric: 60, sword: 70, mage: 65, hex: 80, bow: 100 };
+// 1 回の当たり・回復・毒の強さ（ゲージ式で行動の回数が分かれるよう、1 戦を少し長めにする）
+export const PACE = { v: 0.65 };
+export const baseOf = (key) => { const s = ALLIES[key].st; return { hp: Math.round(30 + s.HP * 0.5), patk: s.物攻 / 6, matk: s.魔攻 / 6, pdef: s.物防, mdef: s.魔防, spd: SPEED[key] }; };
 export const CRIT0 = 0.08, CRIT_HAWK = 0.2, CRIT_MUL = 1.8; // 会心：ふだん 8%、弓使い（鷹の目）は +20%、ダメージ 1.8 倍
 
 export const ENEMIES = {
-  zombie: { name: 'ゾンビ', hp: 64, atk: 10, spd: 6, skills: ['kamitsuki', 'tsukami'], look: { kind: 'mob', mob: 'zombie' } },
-  skeleton: { name: 'スケルトン', hp: 46, atk: 11, spd: 11, skills: ['hone', 'nerai'], look: { kind: 'mob', mob: 'skeleton' } },
-  spider: { name: 'クモ', hp: 42, atk: 8, spd: 14, skills: ['dokuga', 'ito'], look: { kind: 'mob', mob: 'spider' } },
-  shroom: { name: 'おばけキノコ', hp: 70, atk: 9, spd: 8, skills: ['donguri', 'hoshi'], look: { kind: 'foe', foe: 'shroom' } },
-  wolf: { name: 'かげオオカミ', hp: 120, atk: 14, spd: 15, skills: ['hikkaki', 'tooboe'], look: { kind: 'foe', foe: 'wolf' }, elite: true },
-  mud: { name: 'どろんこ', hp: 170, atk: 14, spd: 5, skills: ['doro', 'jinari'], look: { kind: 'foe', foe: 'mud' }, elite: true },
-  boss: { name: '洞窟のぬし', hp: 340, atk: 56, spd: 7, skills: ['doro', 'taiho', 'jinari', 'tooboe'], look: { kind: 'foe', foe: 'mud', big: true }, boss: true },
+  zombie: { name: 'ゾンビ', hp: 64, atk: 10, spd: 50, skills: ['kamitsuki', 'tsukami'], look: { kind: 'mob', mob: 'zombie' } },
+  skeleton: { name: 'スケルトン', hp: 46, atk: 11, spd: 75, skills: ['hone', 'nerai'], look: { kind: 'mob', mob: 'skeleton' } },
+  spider: { name: 'クモ', hp: 42, atk: 8, spd: 90, skills: ['dokuga', 'ito'], look: { kind: 'mob', mob: 'spider' } },
+  shroom: { name: 'おばけキノコ', hp: 70, atk: 9, spd: 60, skills: ['donguri', 'hoshi'], look: { kind: 'foe', foe: 'shroom' } },
+  wolf: { name: 'かげオオカミ', hp: 120, atk: 14, spd: 95, skills: ['hikkaki', 'tooboe'], look: { kind: 'foe', foe: 'wolf' }, elite: true },
+  mud: { name: 'どろんこ', hp: 170, atk: 14, spd: 50, skills: ['doro', 'jinari'], look: { kind: 'foe', foe: 'mud' }, elite: true },
+  boss: { name: '洞窟のぬし', hp: 340, atk: 60, spd: 80, skills: ['doro', 'taiho', 'jinari', 'tooboe'], look: { kind: 'foe', foe: 'mud', big: true }, boss: true },
 };
 
 // ---------- マスの種類 ----------
@@ -230,7 +235,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const give = (who, v, k, turns, by) => {
     if (v.hp <= 0) return;
     const old = v.st[k];
-    if (k === 'poison') { const per = Math.max(2, Math.round(by.patk * 0.35)); v.st[k] = { t: Math.max(turns, old ? old.t : 0), v: Math.max(per, old ? old.v : 0) }; }
+    if (k === 'poison') { const per = Math.max(2, Math.round(by.patk * 0.35 * PACE.v)); v.st[k] = { t: Math.max(turns, old ? old.t : 0), v: Math.max(per, old ? old.v : 0) }; }
     else if (k === 'cover') v.st[k] = { t: turns, by: by.id };
     else v.st[k] = { t: Math.max(turns, old && k !== 'stun' ? old.t : 0) };
     ev.push({ t: 'status', u: who.id, v: v.id, k, turns: v.st[k].t });
@@ -240,14 +245,21 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
     if (v.hp <= 0) { v.hp = 0; v.st = {}; ev.push({ t: 'down', v: v.id }); }
   };
   const healTo = (f, v, h) => { h = Math.min(v.maxHp - v.hp, h); if (h <= 0) return; v.hp += h; f.stats.healed += h; ev.push({ t: 'heal', u: f.id, v: v.id, amt: h, hp: v.hp }); };
-  let round = 0;
-  while (alive('a').length && alive('e').length && round < MAX_ROUNDS) {
-    round++;
-    ev.push({ t: 'round', n: round });
-    const order = F.filter((f) => f.hp > 0).sort((x, y) => effSpd(y) - effSpd(x) || (x.side === y.side ? 0 : x.side === 'a' ? -1 : 1) || x.id.localeCompare(y.id));
-    for (const f of order) {
-      if (f.hp <= 0 || !alive('a').length || !alive('e').length) continue;
-      ev.push({ t: 'turn', u: f.id });
+  // ゲージ（ATB）：みんなのゲージが 0 から GAUGE へ、スピードに比例してたまる。いっぱいになった人から動く（動いたら 0 へ）
+  //   同時なら、ゲージの多い順・スピードの速い順・仲間が先・id の順。'turn' には、その時のみんなのゲージ（g）をのせる（画面のバー用）
+  for (const f of F) f.gauge = 0;
+  let acts = 0;
+  const ACT_MAX = MAX_ROUNDS * F.length;
+  while (alive('a').length && alive('e').length && acts < ACT_MAX) {
+    const live = F.filter((x) => x.hp > 0);
+    const dt = Math.min(...live.map((x) => (GAUGE - x.gauge) / effSpd(x)));
+    for (const x of live) x.gauge = Math.min(GAUGE, x.gauge + effSpd(x) * dt);
+    const f = live.filter((x) => x.gauge >= GAUGE - 1e-6).sort((x, y) => effSpd(y) - effSpd(x) || (x.side === y.side ? 0 : x.side === 'a' ? -1 : 1) || x.id.localeCompare(y.id))[0];
+    f.gauge = GAUGE; acts++;
+    {
+      const g = {}; for (const x of live) g[x.id] = Math.round(x.gauge);
+      f.gauge = 0;
+      ev.push({ t: 'turn', u: f.id, g });
       // 僧侶の特性（やすらぎ）：となりの仲間が少し回復
       if (f.side === 'a' && f.key === 'cleric') for (const m of alive('a')) if (Math.abs(+m.id.slice(1) - +f.id.slice(1)) === 1 && m.hp < m.maxHp) healTo(f, m, Math.max(1, Math.round(m.maxHp * 0.04)));
       if (f.hp > 0 && f.st.poison) { const d = Math.min(f.hp, f.st.poison.v); ev.push({ t: 'tick', v: f.id, k: 'poison', dmg: d, hp: f.hp - d }); hurt(f, d); }
@@ -287,14 +299,14 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       const mul = skillMul(use.lv), atk = effAtk(f, S), k = S.k || '物';
       const crit = CRIT0 + (f.side === 'a' && f.key === 'bow' ? CRIT_HAWK : 0) + (S.crit || 0);
       for (let v of targets) {
-        if (S.heal) healTo(f, v, Math.round(atk * S.heal * mul * (0.9 + R() * 0.2)));
+        if (S.heal) healTo(f, v, Math.round(atk * S.heal * mul * PACE.v * (0.9 + R() * 0.2)));
         else if (S.pow) {
           // かばう：ねらわれた仲間の代わりに騎士が受ける
           if (v.st.cover) { const c = F.find((x) => x.id === v.st.cover.by); if (c && c.hp > 0 && c !== v) { ev.push({ t: 'cover', u: c.id, v: v.id }); v = c; } }
           for (let h = 0; h < (S.hits || 1) && v.hp > 0; h++) {
             const c = R() < crit;
             const hexed = f.side === 'a' && f.key === 'hex' && bad(v) ? 1.2 : 1; // 呪術師の特性（呪いの心得）
-            const raw = Math.max(1, Math.round(atk * S.pow * mul * (0.9 + R() * 0.2) * (c ? CRIT_MUL : 1) * (v.st.defdown ? 1.35 : 1) * hexed));
+            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL : 1) * (v.st.defdown ? 1.35 : 1) * hexed));
             const def = (k === '魔' ? v.mdef : v.pdef) / 400;
             const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard ? 0.6 : 1)));
             const real = Math.min(v.hp, dmg);
