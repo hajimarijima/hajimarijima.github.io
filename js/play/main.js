@@ -581,7 +581,7 @@ async function main() {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
-    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; }
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game'), { host: arcEl, coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; }
     if (arc && arc.pause) arc.pause(!on);
   }
 
@@ -708,6 +708,14 @@ async function main() {
   const toolEl = document.createElement('section'); toolEl.className = 'card ptools'; toolEl.id = 'tools'; toolEl.hidden = true; gacEl.after(toolEl);
   const toolsOn = !guest && (coinOn || W.mode === 'demo');
   let toolsUi = null;
+  // 12/11：道具の画面のコインは上の行と同じ数にする（見本の店は 1500 枚を持つので、使った分だけ引いて上の行の数から出す）
+  function toolStore() {
+    if (!coinOn || W.mode !== 'demo') return store; // 本番の島コインは店の数がそのまま正しい
+    let base = null; const ts = Object.create(store);
+    const fix = async (r) => { if (!r || typeof r.coin !== 'number') return r; if (base === null) base = r.coin; const cl = await coinCl(); if (!cl.S) await cl.call(undefined).catch(() => {}); if (cl.S) r.coin = Math.max(0, cl.S.coin - (base - r.coin)); return r; };
+    ts.shop = (...a) => store.shop(...a).then(fix); ts.shopDo = (...a) => store.shopDo(...a).then(fix);
+    return ts;
+  }
   const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl };
   if (coinOn || toolsOn) {
     let at = hub.querySelector('[data-go="bag"]') || hub.querySelector('.phub').lastChild;
@@ -723,7 +731,7 @@ async function main() {
   function openTile(k) {
     if (PANEL[k]) {
       hub.hidden = true; back.hidden = false; for (const e of [stage, info, bagEl, caveEl, tradeEl, farmEl, arcEl, misEl, gacEl, toolEl]) if (e) e.hidden = true; arcShow(false); renderer.setAnimationLoop(null); PANEL[k].hidden = false;
-      if (k === 'tools') import('./tools.js').then((m) => { toolsUi = toolsUi || m.makeTools({ root: toolEl, store, config, onChange: (st) => gearSpeed(st) }); window.PLAY.tools = toolsUi; toolsUi.refresh(); });
+      if (k === 'tools') import('./tools.js').then((m) => { toolsUi = toolsUi || m.makeTools({ root: toolEl, store: toolStore(), config, onChange: (st) => gearSpeed(st) }); window.PLAY.tools = toolsUi; toolsUi.refresh(); });
       else if (k === 'mission') Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl }));
       else if (!gacEl.firstChild) coinCl().then(() => { const fr = document.createElement('iframe'); fr.title = 'ガチャ'; fr.src = 'gacha_coin.html?mode=gacha&coin=1'; fr.style.cssText = 'display:block;width:100%;height:max(640px, calc(100vh - 200px));border:0;border-radius:12px;background:transparent'; gacEl.append(fr); });
       const qs = location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '');

@@ -11,6 +11,7 @@ import { makeHammer, HAMMER } from './hammer3d.js';
 import { coinBurst } from './coinfx.js';
 import { runnerGame } from './runner.js'; // 島ダッシュ（テスト）
 import { coinCfg } from '../workshop.js';
+import { icon } from '../icons.js';
 
 // 両替の割合（メダルゲーム）：島コイン coins 枚 → メダル medals 枚。ここを変えるだけで画面の表示も変わる
 export const EXCHANGE = { coins: 100, medals: 10 };
@@ -1564,6 +1565,26 @@ const CSS = `
 .arc-in .arc-tabs button{min-width:0;width:100%;padding:0 4px;font-size:13px}
 .arc-in .arc-sub{grid-area:sub;grid-template-columns:repeat(2,minmax(0,1fr))}
 .arc-in .arc-sub button{font-size:12px;padding:0 4px}}
+/* 12/11 本人「前みたいに並べて、押すとその画面に移る」：遊ぶ欄の中は 台の一覧（タイル）→ 台だけの画面（上に「ゲーセンにもどる」）。台の画面では切りかえタブを出さない */
+.arc-in .arc-tabs{display:none!important}
+.arc-back{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:44px;margin:0;padding:0 14px 0 8px;border-radius:999px;background:transparent;color:var(--sub,#7a6a55);font-size:14px;font-weight:700;white-space:nowrap;box-shadow:none}
+.arc-back:hover,.arc-back:focus-visible{background:rgba(0,0,0,.05);outline:none}
+.arc.arc-in .arc-back{order:0;font-weight:700!important;color:#7a6a55}
+.arc-list{display:none}
+.arc-in.arc-listing>*{display:none!important}.arc-in.arc-listing>.arc-list{display:block!important}
+.arc-in.arc-listing{display:block!important}
+.arc-list h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:18px;font-weight:900;color:var(--ink,#3a2a1a);white-space:nowrap}
+.arc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--pl-gap,12px)}
+.arc-grid .phub-tile{min-height:96px;gap:8px;font-size:14px}
+.arc-grid .phub-tile img{width:30px;height:30px}
+.arc-grid .phub-tile svg{width:30px;height:30px}
+@media (max-width:600px){.arc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1000px){.arc-grid{grid-template-columns:repeat(5,minmax(0,170px))}}
+body:has(#arcade:not([hidden]) .arc-in:not(.arc-listing)) .pinv-back{display:none}
+@media (orientation:landscape) and (max-height:500px){
+.arc.arc-in{grid-template-rows:auto auto 1fr;grid-template-areas:"view back" "view top" "view sub"}
+.arc-in .arc-back{grid-area:back}
+.arc-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 `;
 let cssOn = false;
 const addCss = () => { if (cssOn) return; cssOn = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); };
@@ -1583,6 +1604,7 @@ function thumb(P) {
 }
 
 const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'コイン落とし', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
+const GICON = { crane: icon('gift', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: `<img src="${COIN_URL}" alt="">`, roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
 const RANK_NAME = { mole: 'もぐらたたき', runner: '島ダッシュ' }, RANK_UNIT = { mole: '点', runner: 'm' };
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
@@ -1594,6 +1616,8 @@ export function openArcade(first = 'crane', opts = {}) {
   const el = document.createElement('div'); el.className = host ? 'arc arc-in' : 'arc';
   el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="コイン"><img src="${COIN_URL}" alt="コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
+    (host ? `<button type="button" class="arc-back">${icon('arrow-left', { size: 18 })}<span>ゲーセンにもどる</span></button>` +
+      `<div class="arc-list"><h2>${icon('gamepad-2', { size: 20 })}<span>ゲームセンター</span></h2><div class="arc-grid" role="list">${GAMES.map(([k, n]) => `<button type="button" class="phub-tile" role="listitem" data-pick="${k}">${GICON[k] || icon('gamepad-2', { size: 30 })}<span>${n}</span></button>`).join('')}</div></div>` : '') +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div><button type="button" class="arc-cam" hidden></button></div><div class="arc-ctl"></div>' +
     `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${TEST_ADD ? '<button type="button" data-s="add">テスト+100</button>' : ''}</div>`;
   (host || document.body).append(el);
@@ -1660,7 +1684,7 @@ export function openArcade(first = 'crane', opts = {}) {
     // 12/10 本人「コイン落としのメダルやボールの位置を、ほかの遊びに切りかえて戻っても そのままに」：コイン落としは作り直さず取っておく
     if (game) { if (gkey === 'medal') kept.medal = game; else game.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     const G = GAMES.find((g) => g[0] === k) || GAMES[0]; gkey = G[0]; game = (gkey === 'medal' && kept.medal) || G[2](api);
-    el.querySelectorAll('.arc-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === gkey));
+    el.querySelectorAll('.arc-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === gkey)); if (host) $('.arc-ttl').textContent = G[1]; // 遊ぶ欄の中は、見出しを台の名前に
     view.classList.toggle('g-medal', gkey === 'medal'); // メダルは看板と抽選画面が上にあるので、ひとことは下に出す
     renderer.domElement.style.touchAction = gkey === 'runner' ? 'pan-y' : ''; // 島ダッシュ：よこのスワイプで道を移る
     view.classList.toggle('g-crane', gkey === 'crane'); // スマホ横向きの時、クレーンの矢印は左手・「さげる」は右手に分ける
@@ -1718,7 +1742,8 @@ export function openArcade(first = 'crane', opts = {}) {
   }
   const A = { manual: false };
   let hold = false;
-  renderer.setAnimationLoop(() => { if (!A.manual && !hold && !offView) frame(); });
+  let listing = false;
+  renderer.setAnimationLoop(() => { if (!A.manual && !hold && !offView && !listing) frame(); });
   A.pause = (on) => { if (on && game && game.pauseEnd) game.pauseEnd(); hold = !!on; last = performance.now(); if (!on) resize(); }; // ほかのタブの間は止める
   function close() {
     if (game && game.busy() && !confirmClose()) return;
@@ -1730,9 +1755,13 @@ export function openArcade(first = 'crane', opts = {}) {
   const confirmClose = () => true; // 遊んでいる途中でも閉じられる（使ったコインはもどらない）
   $('.arc-x').onclick = close;
   { const b = $('.arc-snd'), show = () => { b.textContent = soundOn() ? '音 ON' : '音 OFF'; b.classList.toggle('off', !soundOn()); }; show(); b.onclick = () => { setSound(!soundOn()); sfxUnlock(); show(); }; }
-  coinUi(); przUi(); setGame(first);
+  // 台の一覧 ⇄ 台の画面（遊ぶ欄の中だけ）
+  function showList() { if (game && game.busy()) { api.say('いまの遊びが終わってから'); return; } closePop(); listing = true; el.classList.add('arc-listing'); }
+  function pick(k) { listing = false; el.classList.remove('arc-listing'); last = performance.now(); if (k !== gkey || !game) setGame(k); else resize(); }
+  if (host) { $('.arc-back').onclick = showList; el.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => pick(b.dataset.pick))); }
+  coinUi(); przUi(); if (host && !first) { listing = true; el.classList.add('arc-listing'); } else setGame(first || 'crane');
   // 確かめ用（撮影の台本から動かす）
-  Object.assign(A, { el, api, renderer, cam, close, setGame, frame, step: (dt) => frame(dt), showPrizes, showRank, closePop });
+  Object.assign(A, { el, api, renderer, cam, close, setGame, showList, pick, frame, step: (dt) => frame(dt), showPrizes, showRank, closePop });
   Object.defineProperty(A, 'game', { get: () => game });
   window.ARCADE = A;
   return A;
