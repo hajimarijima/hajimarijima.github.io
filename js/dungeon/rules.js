@@ -7,7 +7,7 @@
 // アイコンの名前：js/icons.js にある名前はそのまま（Lucide）、'cx:' は assets/dungeon/*.png（線の絵）、'px:' は js/dungeon/pix.js（ドット絵）。
 
 export const TEAM_MAX = 4;   // 仲間の枠
-export const FIELD_MAX = 3;  // 1 回の戦闘に出る数
+export const FIELD_MAX = 4;  // 1 回の戦闘に出る数（4 対 4）
 export const SLOTS = 2;      // 技の枠（通常攻撃のほかに戦闘で使う技）
 export const FLOORS = 9;     // ボスの前のマスの数
 export const MAX_ROUNDS = 40;
@@ -169,10 +169,10 @@ export const eqOf = (m) => (m.eq || []).filter((k) => ALLIES[m.key].skills.inclu
 export function encounter(row, type, seed) {
   const R = makeRng('enc:' + seed + ':' + row);
   const lv = 1 + row;
-  if (type === 'boss') return [{ key: 'boss', lv }];
   const weak = row < 3 ? ['zombie', 'skeleton', 'spider'] : ['zombie', 'skeleton', 'spider', 'shroom'];
-  if (type === 'elite') return [{ key: R.pick(weak), lv }, { key: R.pick(['wolf', 'mud']), lv }, { key: R.pick(weak), lv }];
-  const n = row < 2 ? 1 : row < 3 ? 2 : 3; // 最初は 1 体（仲間も 1 体から）
+  if (type === 'boss') return [{ key: 'boss', lv }, { key: R.pick(weak), lv: lv - 3 }, { key: R.pick(weak), lv: lv - 3 }]; // ぬし＋取り巻き 2 体（取り巻きは少し弱い）
+  if (type === 'elite') return [{ key: R.pick(weak), lv }, { key: R.pick(['wolf', 'mud']), lv }, { key: R.pick(weak), lv }, { key: R.pick(weak), lv }];
+  const n = row < 2 ? 1 : row < 3 ? 2 : row < 4 ? 3 : 4; // 最初は 1 体（仲間も 1 体から）。5 マス目から 4 体（4 対 4）
   return Array.from({ length: n }, () => ({ key: R.pick(weak), lv }));
 }
 

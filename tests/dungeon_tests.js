@@ -27,10 +27,13 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.deepStrictEqual(seen, G.STEPS.slice(1).map((t) => (t === 'rest' ? 'rest' : t === 'treasure' ? 'reward' : 'prebattle')), 'マスの種類で画面が決まる');
     assert.deepStrictEqual(run.done, [0, 1, 2, 3, 4, 5, 6, 7, 8], '終わったマス');
     G.advance(run); assert.strictEqual(run.step, G.FLOORS, 'ボスより先はない');
-    // 敵：最初は 1 体・ボスはぬしだけ・強敵は 3 体
+    // 敵：最初は 1 体・5 マス目から 4 体・強敵は 4 体・ボスはぬし＋取り巻き 2 体（4 体まで）
     assert.strictEqual(G.encounter(0, 'battle', 's').length, 1);
-    assert.deepStrictEqual(G.encounter(9, 'boss', 's').map((e) => e.key), ['boss']);
-    assert.ok(G.encounter(7, 'elite', 's').some((e) => G.ENEMIES[e.key].elite));
+    assert.strictEqual(G.encounter(4, 'battle', 's').length, 4, '4 対 4');
+    for (let r = 0; r < 10; r++) assert.ok(G.encounter(r, G.STEPS[r] === 'rest' || G.STEPS[r] === 'treasure' ? 'battle' : G.STEPS[r], 's').length <= 4, '敵は 4 体まで');
+    const bs = G.encounter(9, 'boss', 's');
+    assert.ok(bs[0].key === 'boss' && bs.length === 3 && bs.slice(1).every((e) => !G.ENEMIES[e.key].boss && e.lv < bs[0].lv), 'ボスはぬし＋少し弱い取り巻き 2 体');
+    assert.ok(G.encounter(7, 'elite', 's').some((e) => G.ENEMIES[e.key].elite) && G.encounter(7, 'elite', 's').length === 4);
   });
 
   at('ダンジョン：仲間ははじまり島の 6 役職（job_test.html と同じ名前・色・スキン・能力・特性・技）・どれからでも始められる', async () => {
@@ -175,7 +178,8 @@ module.exports = function dungeonTests({ at, ROOT }) {
     for (const k of Object.keys(G.ALLIES)) G.addAlly(run, k, 2);
     assert.strictEqual(run.team.length, G.TEAM_MAX, '4 体まで');
     for (let i = 0; i < 20; i++) assert.ok(G.rewardKind(run, 'y' + i) === 'up' && !G.rollReward(run, 'y' + i).some((o) => o.type === 'ally'), '4 体いればいつも強化えらび');
-    assert.ok(!G.togglePick(run, run.team[3].uid) && run.pick.length === G.FIELD_MAX, '出るのは 3 体まで');
+    assert.strictEqual(G.FIELD_MAX, 4, '戦闘に出るのも 4 体（4 対 4）');
+    assert.strictEqual(run.pick.length, 4, '4 体そろえば 4 体とも出る');
     // 宝箱・強敵：強化だけで、上がる量が大きい
     for (const t of ['treasure', 'elite']) { run.step = G.STEPS.indexOf(t); const tr = G.rollReward(run, t); assert.ok(tr.length === 3 && tr.every((o) => o.type !== 'ally' && (o.type === 'learn' ? o.n === 1 : o.type === 'lv' ? o.n === 4 : o.n === 2)), t + 'は大きな強化'); }
     run.team[0].hp = 0; G.rest(run); assert.ok(run.team[0].hp > 0, '休むと倒れた仲間も起きる');

@@ -86,25 +86,29 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // ---------- 仲間・敵を作る ----------
   const byside = { a: fighters.filter((f) => f.side === 'a'), e: fighters.filter((f) => f.side === 'e') };
-  // 並び：マス目に固定。仲間は左の列、敵は右の列。行は奥（0）・まん中（1）・手前（2）で、並び順は毎回同じ
-  //   1 体＝まん中、2 体＝奥と手前、3 体＝3 行。ボスは敵の列のうしろ（2 列目）のまん中の行に立ち、手下は前の列の奥と手前
-  //   仲間の列と敵の列のあいだ（画面のまん中）は、はっきりすき間を空ける
+  // 並び：マス目に固定。仲間は左の列、敵は右の列。行は奥（0）〜手前（3）の 4 行（4 対 4）で、並び順は毎回同じ
+  //   1 体＝まん中、2 体・3 体＝奥から手前へ等しく、4 体＝4 行。ボスは敵の列のうしろ（2 列目）のまん中に立ち、手下は前の列の奥と手前
+  //   3 体以上は 1 つおきに外の列へずらして（ジグザグ）、頭の上の札が前後の体や札に重ならないように。仲間の列と敵の列のあいだ（画面のまん中）は、はっきりすき間を空ける
   const narrow = host.clientWidth / Math.max(1, host.clientHeight) < 0.8;
-  const bossFight = fighters.some((f) => f.look.big), ROWZ = (narrow ? 5.4 : 3.4) * (bossFight ? 1.15 : 1), COLX = narrow ? 1.9 : 3.3, COL2 = narrow ? 1.7 : 2.8;
-  const rowsOf = (n) => (n === 1 ? [1] : n === 2 ? [0, 2] : [0, 1, 2]);
+  const bossFight = fighters.some((f) => f.look.big), ROWZ = (narrow ? 5.2 : 4.2) * (bossFight ? 1.05 : 1), COLX = narrow ? 1.9 : 3.3, COL2 = narrow ? 1.7 : 2.8, ZIG = narrow ? 1.1 : 2.2;
+  const rowsOf = (n) => (n === 1 ? [1.5] : n === 2 ? [0.5, 2.5] : n === 3 ? [0, 1.5, 3] : [0, 1, 2, 3]);
   for (const side of ['a', 'e']) {
     const list = byside[side], hasBig = list.some((f) => f.look.big);
-    const small = list.filter((f) => !f.look.big), rows = hasBig ? (small.length === 1 ? [0] : [0, 2]) : rowsOf(list.length);
+    const small = list.filter((f) => !f.look.big), rows = hasBig ? (small.length === 1 ? [0] : [0, 3]) : rowsOf(list.length);
     list.forEach((f) => {
       const u = build(f);
-      const row = f.look.big ? 1 : rows[small.indexOf(f)], x = COLX + (f.look.big ? (small.length ? COL2 : COL2 * 0.35) : 0) + (!f.look.big && !hasBig && !narrow && row === 0 ? 0.9 : 0); // ボスだけの時は前へ出す（カメラが寄れる）。PC の幅では奥の行を少し外へずらして、頭の上の札どうしを重ねない
+      const row = f.look.big ? 1.5 : rows[small.indexOf(f)], x = COLX + (f.look.big ? (small.length ? COL2 : COL2 * 0.35) : 0) + (!f.look.big && !hasBig && small.length >= 3 && small.indexOf(f) % 2 === 0 ? ZIG : 0); // ボスだけの時は前へ出す（カメラが寄れる）。3 体以上は 1 つおきに外の列へ（ジグザグ）
       u.row = row;
-      u.home = new V3(side === 'a' ? -x : x, 0, (row - 1) * ROWZ); u.pos = u.home.clone();
+      const zb = !f.look.big && row === 0 && small.length >= 3 ? ROWZ * 0.4 : 0; // 3 体以上の時、いちばん奥の行はもう少し奥へ（遠いほど画面で詰まって見えるので）
+      u.home = new V3(side === 'a' ? -x : x, 0, (row - 1.5) * ROWZ - zb); u.pos = u.home.clone();
       u.baseYaw = side === 'a' ? Math.PI / 2 - 0.6 : -Math.PI / 2 + 0.6; u.yaw = u.yawTo = u.baseYaw; // 真横より 35 度ほど手前（カメラ）へ向けて、顔と体の前を見せる
       if (f.look.big) u.hopY = 16; // ボスは入場（intro）で天井から落ちてくる
       S.units[f.id] = u;
     });
   }
+  // うしろの壁：いちばん奥の行より十分うしろへ（4 行の時に奥の行が壁にめりこまないように）
+  const zMin = Math.min(...Object.values(S.units).map((u) => u.home.z));
+  if (zMin - 3.6 < WZ) { wall.position.z = zMin - 3.6; wall2.position.z = zMin - 3.65; }
   function build(f) {
     const look = f.look; let obj, kind = look.kind, fwdX = false;
     if (kind === 'villager') {
@@ -916,7 +920,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   function setActive(id) { if (id) mark('turn'); const u = id && S.units[id]; ring.visible = !!u && !u.die; ring.userData.u = u; }
 
   // ---------- カメラ：全員（頭の上の札の分も）が入る近さを探す ----------
-  const EL = 0.62, target = new V3(0, 0.9, 0.2);
+  const EL = Object.values(S.units).filter((u) => u.side === 'a').length >= 3 || Object.values(S.units).filter((u) => u.side === 'e').length >= 3 ? 0.85 : 0.62, target = new V3(0, 0.9, 0.2); // 3 体以上の列は少し上から見下ろして、前後の体と札が重ならないように
   function fit() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     R.setSize(w, h, false); cam.aspect = w / h;
@@ -1022,7 +1026,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   requestAnimationFrame(frame);
 
   return {
-    S, perform, hurt, die, setActive, bindHud, wait, intro, banner,
+    S, cam, perform, hurt, die, setActive, bindHud, wait, intro, banner, // cam は確かめ用（体と札の重なりを数で見る）
     set speed(v) { S.speed = v; },
     resume() { S.paused = false; },
     settle: () => Promise.all(S.pending),
