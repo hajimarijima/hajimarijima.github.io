@@ -29,6 +29,9 @@ const CSS = `
 .tn-sb .sv.on{visibility:visible}
 .tn-sb .row2{border-top:1px solid rgba(255,255,255,.15)}
 .tn-top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.tn-ic svg{width:20px;height:20px}
+.tn.tn-max{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:9999;border-radius:0!important}
+.tn:fullscreen{width:100vw!important;height:100vh!important;border-radius:0!important}
 .tn-ic{height:36px;min-width:36px;padding:0 10px;border:0;border-radius:10px;background:rgba(18,28,48,.72);color:#fff;font:800 13px ${FONT};white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
 .tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:84px;max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
 .tn-call{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;opacity:0}
@@ -62,7 +65,7 @@ const CSS = `
 .tn-skill{right:calc(var(--hb,92px) + 10px);bottom:calc(var(--hb,92px) * .5);width:var(--sb,70px);height:var(--sb,70px);background:conic-gradient(var(--sc,#b06cf5) calc(var(--k,0) * 1turn),rgba(255,247,224,.5) 0);padding:5px;box-shadow:0 4px 0 rgba(0,0,0,.25),0 6px 12px rgba(0,0,0,.22);overflow:visible}
 .tn-skill span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#3b4a6b,#1c2740);color:var(--sc,#b06cf5);transition:background .2s}
 .tn-skill span svg{width:62%;height:62%}
-.tn-skill em{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tn-skill em{position:absolute;right:-2px;top:calc(100% + 6px);font-style:normal;font-size:11px;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .tn-skill em i{font-style:normal;color:var(--sc,#b06cf5);margin-left:4px}
 .tn-skill.full span{background:radial-gradient(circle at 36% 28%,#fff,var(--sc,#b06cf5) 70%);color:#fff;box-shadow:0 0 16px var(--sc,#b06cf5)}
 .tn-skill.full em i,.tn-skill.armed em i{color:#ffe14a}
@@ -159,7 +162,10 @@ function buildCourt(scene) {
 const SV = (b) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
 const ICON = {
   racket: SV('<ellipse cx="13.5" cy="8.5" rx="6" ry="6.6" transform="rotate(35 13.5 8.5)"/><path d="M10.6 5.2l6 6.6M9.6 8.6l4.3 4.6M13.2 3.6l4.6 5" stroke-width="1.2"/><path d="M9.6 13.4L4 20.5" stroke-width="3.4"/><circle cx="20.3" cy="18.6" r="2.2" fill="#e8f86a" stroke="#e8f86a"/>'),
-  smash: SV('<path d="M13.5 2L5 13.5h6l-1.5 8.5L19 10h-6z" fill="currentColor" stroke-width="1.6"/>'),
+  // スマッシュ：ラケットの上に稲妻（白い縁・影で浮かせる）
+  smash: SV('<g opacity=".55" stroke-width="1.8"><ellipse cx="9" cy="14.5" rx="4.6" ry="5.2" transform="rotate(35 9 14.5)"/><path d="M6.3 18.6L2.6 22.3" stroke-width="2.8"/></g><path d="M16 1.6L9.6 11h4.6l-1.4 7.4L20.6 8h-4.8z" fill="#000" opacity=".3" stroke="none" transform="translate(.8 1.2)"/><path d="M16 1.6L9.6 11h4.6l-1.4 7.4L20.6 8h-4.8z" fill="currentColor" stroke="#fff" stroke-width="1.1"/><path d="M15.2 3.6l-3.4 5.2" stroke="#fff" stroke-width="1" opacity=".8"/>'),
+  big: SV('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+  small: SV('<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'),
   lob: SV('<path d="M3 20C6 4 18 4 21 20" stroke-dasharray="2.6 2.6"/><circle cx="12" cy="6.2" r="2.6" fill="currentColor"/>'),
   drop: SV('<path d="M3 5c8 0 12 4 13 13" stroke-dasharray="2.6 2.6"/><circle cx="16.4" cy="18.6" r="2.6" fill="currentColor"/><path d="M8 21h13" stroke-width="1.6"/>'),
   spin: SV('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 3.5v4.2h-4.2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>'),
@@ -284,6 +290,7 @@ function poseFor(V, p, M, t, dt, phAt = null) {
       P.body.rotation.x = 0.1;
     }
     legs(P, crouch, 0.25);
+    if (sw.jump) { const j = Math.sin(clamp((ph + 0.1) / 1.05, 0, 1) * Math.PI); ch.position.y = j * 0.55; P.rleg.rotation.x = -0.35 * j; P.lleg.rotation.x = 0.55 * j; P.body.position.y = 0; } // 跳んで打つ（ひざを曲げる）
     // 当たる所へ少し踏みこむ（ラケットの面が球に届くように。当たる前後だけ）
     const w = Math.max(0, 1 - Math.abs(s) / 0.32);
     if (V.lean && w > 0) { ch.position.x += V.lean.x * w; ch.position.z += V.lean.z * w; }
@@ -396,7 +403,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   // ---------- 画面の部品 ----------
   root.insertAdjacentHTML('beforeend', `
     <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
-    <div class="tn-top"><button type="button" class="tn-ic tn-snd"></button></div>
+    <div class="tn-top"><button type="button" class="tn-ic tn-snd"></button><button type="button" class="tn-ic tn-big" aria-label="画面いっぱい"></button></div>
     <div class="tn-hint" hidden></div>
     <div class="tn-call"><b></b><small></small></div>
     <div class="tn-pop"></div>
@@ -417,6 +424,19 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
   sndUi();
+  // 画面いっぱい：使える端末は本当の全画面、iPhone などは画面いっぱいの表示に切りかえ
+  const bigBtn = $('.tn-big'), D = document;
+  const canReal = !!(root.requestFullscreen || root.webkitRequestFullscreen) && (D.fullscreenEnabled || D.webkitFullscreenEnabled);
+  const isBig = () => !!(D.fullscreenElement || D.webkitFullscreenElement) || root.classList.contains('tn-max');
+  const bigUi = () => { const on = isBig(); bigBtn.innerHTML = on ? ICON.small : ICON.big; bigBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); bigBtn.title = on ? 'もとの大きさ' : '画面いっぱい'; };
+  bigBtn.addEventListener('click', () => {
+    if (canReal) {
+      if (D.fullscreenElement || D.webkitFullscreenElement) (D.exitFullscreen || D.webkitExitFullscreen).call(D);
+      else { const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root); if (p && p.catch) p.catch(() => { root.classList.toggle('tn-max'); bigUi(); resize(); }); }
+    } else { root.classList.toggle('tn-max'); D.body.style.overflow = root.classList.contains('tn-max') ? 'hidden' : ''; bigUi(); resize(); }
+  });
+  D.addEventListener('fullscreenchange', () => { bigUi(); resize(); }); D.addEventListener('webkitfullscreenchange', () => { bigUi(); resize(); });
+  bigUi();
 
   // ---------- 入力 ----------
   const input = { mx: 0, mz: 0, swing: false, skill: false, shot: 'normal', keys: new Set(), stick: null, sw: null };
@@ -498,7 +518,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   }
 
   // ---------- 試合 ----------
-  const G = { M: null, npc: null, level: pref.level, skill: pref.skill, assist: pref.assist !== false, plan: null, planAt: 0, acc: 0, started: false };
+  const G = { M: null, npc: null, level: pref.level, skill: 'smash', assist: pref.assist !== false, plan: null, planAt: 0, acc: 0, started: false };
   let running = false, paused = false;
   const clock = new THREE.Clock();
   function startMatch() {
@@ -627,12 +647,12 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     ov.innerHTML = `<div class="tn-card"><h2>テニス</h2><p class="sub">コーチと 1 セット（${3} ゲーム先取）</p>
       <div class="tn-cols"><div><div class="tn-row"><p>相手の強さ</p><div class="tn-seg tn-lv">${LEVEL_KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === G.level ? 'on' : ''}">${LEVELS[k].name}</button>`).join('')}</div></div>
       <div class="tn-row"><label class="tn-chk"><input type="checkbox" class="tn-as" ${G.assist ? 'checked' : ''}>球の所へ自動で走る</label></div></div>
-      <div><div class="tn-row"><p>ラケットのスキル（ためて 1 回）</p><div class="tn-seg tn-sk">${SKILL_KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === G.skill ? 'on' : ''}"><i style="background:${SKILLS[k].css}"></i>${SKILLS[k].name}</button>`).join('')}</div><p class="tn-desc"></p></div></div></div>
+      <div><div class="tn-row"><p>特技（ためて 1 回）</p><div class="tn-seg tn-sk"><button type="button" class="on"><i style="background:${SKILLS.smash.css}"></i>${SKILLS.smash.name}</button></div><p class="tn-desc"></p></div>
+      <div class="tn-row"><p class="tn-desc">ロブ・スピンは「打つ」のスワイプで</p></div></div></div>
       <button type="button" class="tn-go">はじめる</button><p class="tn-rec">${esc(recLine())}</p></div>`;
     const desc = ov.querySelector('.tn-desc'); const sd = () => { desc.textContent = SKILLS[G.skill].desc; };
     sd();
     ov.querySelectorAll('.tn-lv button').forEach((b) => b.addEventListener('click', () => { G.level = b.dataset.k; ov.querySelectorAll('.tn-lv button').forEach((x) => x.classList.toggle('on', x === b)); }));
-    ov.querySelectorAll('.tn-sk button').forEach((b) => b.addEventListener('click', () => { G.skill = b.dataset.k; ov.querySelectorAll('.tn-sk button').forEach((x) => x.classList.toggle('on', x === b)); sd(); setSkillUi(); }));
     ov.querySelector('.tn-as').addEventListener('change', (e) => { G.assist = e.target.checked; });
     ov.querySelector('.tn-go').addEventListener('click', () => { unlock(); startMatch(); });
     setSkillUi();
@@ -655,7 +675,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   // ---------- 大きさ・カメラ ----------
   let W = 0, H = 0, portrait = false;
   function resize() {
-    if (!standalone) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
+    if (!standalone && !isBig()) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
     W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
     root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);

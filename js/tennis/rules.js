@@ -12,7 +12,7 @@ export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変え�
 
 // ラケットのスキル（ボタン 1 つ。ためてから使う）。色は軌跡の光と衝撃の輪
 export const SKILLS = {
-  smash: { name: '強打', desc: '速くて低い、まっすぐの球', color: 0xff5a2e, css: '#ff6a3d' },
+  smash: { name: 'スマッシュ', desc: '次の 1 球が速く鋭い球。高い球は跳んで打つ', color: 0xff5a2e, css: '#ff6a3d' },
   lob: { name: 'ロブ', desc: '相手の頭の上をこえる高い球', color: 0x55c4ff, css: '#4cb8f5' },
   drop: { name: 'ドロップ', desc: 'ネットの前にぽとっと落ちる', color: 0x5ee08a, css: '#3fcf74' },
   spin: { name: 'スピン', desc: '曲がって、はねると横へ逃げる', color: 0xc07cff, css: '#b06cf5' },
@@ -157,7 +157,8 @@ export function planHit({ side, from, off = 0, aim = null, kind = 'normal', skil
   let tz = toward * (COURT.halfL - 1.6 - (1 - Math.min(1, power)) * 3.2);
   let T, spin = { top: 0.55, side: 0 }, clear = 0.28;
   const dist = () => Math.hypot(tx - from.x, tz - from.z);
-  if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
+  if (kind === 'smash' && skill) { spin = { top: 0.7, side: 0 }; tz = toward * (COURT.halfL - 1.5); T = dist() / 31; clear = 0.06; power = Math.max(power, 1.3); } // 特技のスマッシュ：速く鋭い
+  else if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
   else if (kind === 'lob' && skill) { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
   else if (kind === 'lob') { spin = { top: 0.35, side: 0 }; tz = toward * (COURT.halfL - 1.9 - (1 - Math.min(1, power)) * 2.2); T = 1.55 + (grade === 'perfect' ? 0.12 : 0); clear = 1.15; } // スワイプのロブ：高く深く
   else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (4.2 + rand() * 1.4 + (grade === 'perfect' ? 0.6 : 0)); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い

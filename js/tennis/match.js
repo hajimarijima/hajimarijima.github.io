@@ -144,11 +144,11 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
       if (inp.swing && !p.swing && !p.auto && M.phase !== 'over') {
         if (M.phase === 'serve' && i === M.score.server) {
           if (M.held) { M.held = false; M.toss = true; const s = sideSign(p.side); M.ball = newBall({ x: p.x + s * 0.2, y: 1.35, z: p.z - s * 0.42 }, { x: 0, y: 5.3, z: 0 }); emit({ type: 'toss', side: i }); }
-          else if (M.toss) { p.swing = { t0: M.t, type: 'serve', hand: 'over', hit: false, prevD: Infinity }; emit({ type: 'swing', side: i, hand: 'over' }); }
+          else if (M.toss) { p.swing = { t0: M.t, type: 'serve', hand: 'over', hit: false, prevD: Infinity, jump: p.armed && p.skill === 'smash' }; emit({ type: 'swing', side: i, hand: 'over' }); }
         } else if (M.phase !== 'serve' || i !== M.score.server) {
           // 球の来る方で、右（フォア）か左（バック）か・高い球は上から
           const hand = handFor(p);
-          p.swing = { t0: M.t, type: 'rally', hand: hand.hand, hy: hand.y, hit: false, prevD: Infinity };
+          p.swing = { t0: M.t, type: 'rally', hand: hand.hand, hy: hand.y, hit: false, prevD: Infinity, jump: p.armed && p.skill === 'smash' && hand.hand === 'over' }; // スマッシュで高い球は跳んで打つ
           emit({ type: 'swing', side: i, hand: hand.hand });
         }
       }
@@ -307,7 +307,7 @@ export function makeNpc(levelKey = 'normal', seed = 7) {
       // 打ち方：相手がネット前ならロブ、ほかはトップスピン・スライスをときどき
       const SP = L.shots || {}, oz0 = Math.abs(opp.z), u = rand();
       st.shot = oz0 < 5 && rand() < (SP.lobNet || 0) ? 'lob' : u < (SP.top || 0) ? (st.aim < 0 === (s > 0) ? 'topL' : 'topR') : u < (SP.top || 0) + (SP.lob || 0) ? 'lob' : u < (SP.top || 0) + (SP.lob || 0) + (SP.slice || 0) ? 'slice' : null;
-      if (me.charge >= 1 && rand() < L.skill) { const oz = Math.abs(opp.z); st.skill = oz < 5 ? 'lob' : oz > COURT.halfL - 0.5 && rand() < 0.5 ? 'drop' : rand() < 0.5 ? 'smash' : 'spin'; }
+      if (me.charge >= 1 && rand() < L.skill) st.skill = 'smash'; // 特技はスマッシュだけ（ロブ・スピンはスワイプの打ち方）
     }
     if (incoming && M.t >= st.reactAt) {
       if (!st.plan || M.t - st.planAt > 0.2 || M.bounces !== st.planB) { st.plan = interceptFor(M, side); st.planAt = M.t; st.planB = M.bounces; }
