@@ -53,8 +53,10 @@ export function makeLink(post) {
   };
   const now = () => Date.now();
   async function call(path, body) { const t0 = now(); const j = await post(path, body); L.rtt = L.rtt * 0.7 + (now() - t0) * 0.3; return j; }
-  async function make(mode, look) { const j = await call('/tennis/make', { mode, look }); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null }); start(); return j; }
-  async function join(code, look) { const j = await call('/tennis/join', { code, look }); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode: 'friend', peerLook: j.peerLook || null }); start(); return j; }
+  // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
+  const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); return j; };
+  async function make(mode, look) { const j = need(await call('/tennis/make', { mode, look })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null }); start(); return j; }
+  async function join(code, look) { const j = need(await call('/tennis/join', { code, look })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode: 'friend', peerLook: j.peerLook || null }); start(); return j; }
   function start() { L.alive = true; L.lastOk = now(); tick(); }
   async function tick() {
     clearTimeout(L.timer); L.timer = 0;

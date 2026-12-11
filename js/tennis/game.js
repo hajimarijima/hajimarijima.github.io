@@ -713,7 +713,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
   }
-  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください' };
+  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2>友だちと対戦</h2><p class="sub">フレンドコードで 2 人をつなぐ</p>
@@ -742,7 +742,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const L = makeLink(post); G.lobby = L;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">つないでいます…</h2></div>`;
     try { if (kind === 'join') await L.join(code, myLook); else await L.make(kind === 'random' ? 'random' : 'friend', myLook); } catch (e) {
-      G.lobby = null; const msg = NET_ERR[e && e.code] || 'つながりませんでした';
+      G.lobby = null; const msg = NET_ERR[e && e.code] || ('つながりませんでした' + (e && e.code ? `（${String(e.code).slice(0, 12)}）` : ''));
       return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : '');
     }
     if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
