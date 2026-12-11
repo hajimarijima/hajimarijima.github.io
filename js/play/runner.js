@@ -1,0 +1,204 @@
+// 島ダッシュ（ゲーセン・テスト。12/11 本人）：3 本の道を、自分の村人（自分のスキンの 3D。js/character.js）が奥へ走る。
+//   左右のスワイプ・ボタン・矢印キーで道を移り、岩・丸太・柵をよけて島コインを取る。ぶつかると速さが落ちる（止まらない。すぐもどる）。
+//   終わりはなく「おわる」まで走る。距離はランキング（この端末）、取ったコインは島コインに（1 回・1 日の上限は js/workshop.js の coin.runner と dayMax）。
+//   村人はいつも進む向きを向く（奥へ走る時は背中がこちら。道を移る時は移る方へ少しだけ向く。横向き・後ろ向きでは走らない）。
+//   世界の方が手前へ流れ、村人は z=0 にいる。物は地面に置く（すき間なし）。ぶつかった物は横へはじけて消える（村人にめり込まない）。
+import * as THREE from 'three';
+import { makeHero } from './hero.js';
+import { animate } from '../character.js';
+import { sfx, sfxUnlock, sfxPreload } from './arcsfx.js';
+
+const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 9, PASS_Z = 0.9, SIDE_SPAN = 66; // PASS_Z：道の物は村人の背中をこえたら消す（手前の操作ボタンの下へ流さない）
+const SFX = ['arc-insert', 'arc-tick', 'arc-miss', 'arc-stop', 'arc-small'];
+
+const M = {};
+const mat = (c, o = {}) => (M[[c, o.r, o.f, o.e].join('_')] ||= new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.8, flatShading: !!o.f, emissive: o.e ? c : 0x000000, emissiveIntensity: o.e || 0 }));
+const shd = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
+// 道・草の絵（その場で描く。くり返して貼り、走った分だけずらす）
+function canvasTex(w, h, draw, rx, ry) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const speck = (g, w, h, n, cols, s = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), s, s); } };
+
+export function runnerGame(A) {
+  const scene = new THREE.Scene(); const SKY = 0xbfe6f7;
+  scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 22, 50);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7a9a58, 1.35));
+  const sun = new THREE.DirectionalLight(0xfff2dc, 2.3); sun.position.set(5, 11, 6); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -12, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  sun.target.position.set(0, 0, -6); scene.add(sun, sun.target);
+
+  // ---------- 地面：まん中の 3 本の道（砂の道・道のさかいは白い小石）・両わきの草・木のふち ----------
+  const W3 = LANE * 3 + 0.5;
+  // 3 本の道：まん中の道は少し明るい砂、さかいは 2 本の白い石の線（道のさかい ±LANE/2 にちょうど引く）
+  const pathTex = canvasTex(256, 128, (g, w, h) => {
+    const ux = (x) => (0.5 + x / W3) * w;
+    g.fillStyle = '#dcbc82'; g.fillRect(0, 0, w, h); g.fillStyle = '#ecd29e'; g.fillRect(ux(-LANE / 2), 0, ux(LANE / 2) - ux(-LANE / 2), h);
+    speck(g, w, h, 900, ['#cdab70', '#efd8a8', '#c39f62', '#f4e0b6']);
+    for (const x of [ux(-LANE / 2), ux(LANE / 2)]) for (let y = 2; y < h; y += 16) { g.fillStyle = '#9a7c4c'; g.fillRect(x - 6, y + 2, 12, 10); g.fillStyle = '#fffaf0'; g.fillRect(x - 6, y, 12, 9); }
+  }, 1, 40 / 4);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(W3, 80), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 }));
+  path.rotation.x = -Math.PI / 2; path.position.set(0, 0.002, -30); path.receiveShadow = true; scene.add(path);
+  const grassTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6cbf4a'; g.fillRect(0, 0, w, h); speck(g, w, h, 700, ['#5aab3c', '#7fd05a', '#4f9a36', '#8bd866'], 3); }, 12, 26);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0, 0, -30); grass.receiveShadow = true; scene.add(grass);
+  for (const s of [-1, 1]) { // 道のふちの丸太（道に沿って長い。地面の上に半分出す）
+    const c = shd(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 80, 10), mat(0x9a6a3c)));
+    c.rotation.x = Math.PI / 2; c.position.set(s * (W3 / 2 + 0.1), 0.06, -30); scene.add(c);
+  }
+  // 両わきの木・しげみ・花（流れて手前で消えたら奥へもどす）
+  const LEAF = [mat(0x3f9a3a, { f: 1 }), mat(0x58b346, { f: 1 }), mat(0x2f7f34, { f: 1 })], TRUNK = mat(0x8a5a32, { r: 0.9 });
+  const side = [];
+  for (let i = 0; i < 26; i++) {
+    const s = i % 2 ? 1 : -1, g = new THREE.Group(), kind = i % 5 === 0 ? 'bush' : i % 7 === 3 ? 'flower' : 'tree';
+    if (kind === 'tree') {
+      const h = 1.6 + Math.random() * 0.8; const tr = shd(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, h, 8), TRUNK)); tr.position.y = h / 2; g.add(tr);
+      for (const [x, y, z, r] of [[0, h + 0.5, 0, 0.95], [0.5, h + 0.15, 0.2, 0.62], [-0.45, h + 0.25, -0.15, 0.66], [0.05, h + 1.15, 0, 0.6]]) { const l = shd(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), LEAF[(i + x * 10) & 1 ? 1 : 0])); l.position.set(x, y, z); g.add(l); }
+    } else if (kind === 'bush') {
+      for (const [x, z, r] of [[0, 0, 0.55], [0.45, 0.1, 0.4], [-0.4, -0.05, 0.42]]) { const l = shd(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), LEAF[2])); l.position.set(x, r * 0.75, z); l.scale.y = 0.85; g.add(l); }
+    } else {
+      for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), LEAF[0]); const x = (k - 2) * 0.22, z = (k % 2) * 0.2; st.position.set(x, 0.15, z); g.add(st); const f = shd(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), mat([0xff6f9a, 0xffd23a, 0xffffff][k % 3], { f: 1 }))); f.position.set(x, 0.33, z); g.add(f); }
+    }
+    g.position.set(s * (W3 / 2 + 1.6 + Math.random() * 6), 0, -i * (SIDE_SPAN / 26) + 6); g.rotation.y = Math.random() * 6.28; scene.add(g); side.push(g);
+  }
+
+  // ---------- 自分の村人 ----------
+  const v = (typeof window !== 'undefined' && window.PLAY && window.PLAY.v) || { key: 'sample', skin: 7 };
+  const hero = makeHero(v), ch = hero.ch; scene.add(ch); ch.position.set(0, 0, 0); ch.rotation.y = Math.PI;
+  ch.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  // ---------- 障害物とコイン ----------
+  const ROCK = mat(0x8f8b84, { f: 1, r: 0.95 }), ROCK2 = mat(0x76726c, { f: 1, r: 0.95 }), BARK = mat(0x8a5a32, { r: 0.9 }), RING = mat(0xe0b878, { r: 0.8 }), WOOD = mat(0xc8894a, { r: 0.75 }), WOOD2 = mat(0xa86e38, { r: 0.8 });
+  const GOLD = new THREE.MeshStandardMaterial({ color: 0xf0b830, roughness: 0.35, metalness: 0.55 });
+  const coinFace = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3, transparent: true, alphaTest: 0.5 });
+  { const img = new Image(); img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 64, 64); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; coinFace.map = t; coinFace.needsUpdate = true; }; img.src = A.coinUrl; }
+  const G = { rock: new THREE.IcosahedronGeometry(0.55, 1), log: new THREE.CylinderGeometry(0.32, 0.32, 1.45, 16), post: new THREE.BoxGeometry(0.15, 0.95, 0.15), rail: new THREE.BoxGeometry(1.5, 0.12, 0.09), coinRim: new THREE.CylinderGeometry(0.3, 0.3, 0.07, 24), coinFace: new THREE.CircleGeometry(0.27, 24) };
+  function makeObs(kind) {
+    const g = new THREE.Group();
+    if (kind === 'rock') { // 大きな岩と小さな岩（どちらも下の面が地面）
+      const a = shd(new THREE.Mesh(G.rock, ROCK)); a.scale.set(1.05, 0.78, 0.9); a.position.y = 0.55 * 0.78 * 0.92; a.rotation.y = Math.random() * 3; g.add(a);
+      const b = shd(new THREE.Mesh(G.rock, ROCK2)); b.scale.set(0.38, 0.3, 0.36); b.position.set(0.3, 0.55 * 0.3 * 0.92, 0.42); g.add(b); // 小さい岩も自分の道の中
+      return { g, kind, d: 1.0, w: 0.95 };
+    }
+    if (kind === 'log') { // 道をふさぐ丸太（横に寝かせる。切り口は明るい年輪の色）
+      const l = shd(new THREE.Mesh(G.log, [BARK, RING, RING])); l.rotation.z = Math.PI / 2; l.position.y = 0.32; g.add(l);
+      const st = shd(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.28, 8), BARK)); st.position.set(0.25, 0.62, 0); st.rotation.z = -0.4; g.add(st);
+      return { g, kind, d: 0.66, w: 0.8 };
+    }
+    for (const s of [-1, 1]) { const p = shd(new THREE.Mesh(G.post, WOOD2)); p.position.set(s * 0.62, 0.475, 0); g.add(p); const cap = shd(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.12, 4), WOOD2)); cap.position.set(s * 0.62, 1.01, 0); cap.rotation.y = Math.PI / 4; g.add(cap); }
+    for (const y of [0.38, 0.74]) { const r = shd(new THREE.Mesh(G.rail, WOOD)); r.position.set(0, y, 0.0); g.add(r); }
+    return { g, kind: 'fence', d: 0.3, w: 0.85 };
+  }
+  function makeCoin(big) {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const rim = shd(new THREE.Mesh(G.coinRim, GOLD)); rim.rotation.x = Math.PI / 2; inner.add(rim);
+    for (const s of [1, -1]) { const f = new THREE.Mesh(G.coinFace, coinFace); f.position.z = s * 0.036; if (s < 0) f.rotation.y = Math.PI; inner.add(f); }
+    const k = big ? 1.45 : 1; g.scale.setScalar(k); g.position.y = 0.72 * k + 0.05;
+    return { g, inner, kind: 'coin', n: big ? 5 : 1, big };
+  }
+  const objs = [];
+  const add = (o, lane, z) => { o.lane = lane; o.x = lane * LANE; o.z = z; o.g.position.x = o.x; o.g.position.z = z; scene.add(o.g); objs.push(o); return o; };
+  const clearObjs = () => { for (const o of objs) scene.remove(o.g); objs.length = 0; };
+  // 1 列：障害物は 1〜2 本の道（3 本ぜんぶはふさがない）。あいた道のどれかにコインの列
+  function spawnRow(z) {
+    const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), nObs = S.dist > 150 && Math.random() < 0.45 ? 2 : 1;
+    for (let i = 0; i < nObs; i++) add(makeObs(['rock', 'log', 'fence'][Math.floor(Math.random() * 3)]), lanes[i], z);
+    if (Math.random() < 0.85) { const cl = lanes[nObs + Math.floor(Math.random() * (3 - nObs))]; const n = 4 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) add(makeCoin(k === n - 1 && Math.random() < 0.15), cl, z + 1.6 + k * 2.2); }
+  }
+
+  // ---------- 状態 ----------
+  const S = { st: 'idle', dist: 0, sec: 0, coins: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, best: 0 };
+  const target = () => Math.min(15, 8 + S.dist / 160);
+  function reset() { clearObjs(); Object.assign(S, { dist: 0, sec: 0, coins: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9 }); ch.position.x = 0; for (let z = -26; z > SPAWN_Z; z -= 17) spawnRow(z); S.nextRow = 17; }
+  reset();
+  function insert() {
+    if (S.st !== 'idle') return;
+    if (!A.spend()) { A.say('コインが足りません'); return; }
+    reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
+    A.say('やめる時は ほかのタブへ'); setTimeout(() => { if (S.st === 'run' && A.msgHas('ほかのタブ')) A.say(''); }, 2200); A.ctlUi();
+  }
+  async function end() {
+    if (S.st !== 'run') return;
+    S.st = 'idle'; S.speed = 0; A.ctlUi(); sfx('arc-stop', { vol: 0.8 });
+    const run = { dist: Math.floor(S.dist), sec: Math.max(0.1, Math.round(S.sec * 10) / 10), coins: S.coins };
+    const r = A.rank('runner', run.dist);
+    A.say(`${run.dist} m・コイン ${run.coins} 枚`);
+    try { const got = await A.payRun(run); A.say(`${r === 1 ? '1 位！' : ''}${run.dist} m・島コイン +${got}`); if (got > 0) sfx('arc-small', { vol: 0.6 }); }
+    catch (e) { A.say(e.message || '島コインをもらえませんでした'); }
+  }
+  function move(d) {
+    if (S.st !== 'run') return;
+    const nl = Math.max(-1, Math.min(1, S.lane + d)); if (nl === S.lane) return; S.lane = nl;
+  }
+  const p = new THREE.Vector3();
+  function update(dt) {
+    S.t += dt;
+    const run = S.st === 'run';
+    if (run) {
+      S.sec += dt;
+      S.speed += (target() - S.speed) * Math.min(1, dt * (S.t - S.hitT < 0.25 ? 0 : 1.3)); // ぶつかった直後は落ちたまま、すぐ元の速さへもどる
+      const go = S.speed * dt; S.dist += go;
+      pathTex.offset.y += go / 4; grassTex.offset.y += (go / 80) * 26;
+      for (const g of side) { g.position.z += go; if (g.position.z > KILL_Z) g.position.z -= SIDE_SPAN; }
+      S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = Math.max(12, 19 - S.speed * 0.35) + Math.random() * 4; }
+      // 道を移る：横へ寄せる速さはなめらかに。向きは進む向き（前へ S.speed・横へ vx）
+      const want = S.lane * LANE, dx = want - S.x; S.vx = Math.sign(dx) * Math.min(Math.abs(dx) / dt, 8.5); S.x += S.vx * dt;
+      S.yaw = Math.PI - Math.max(-0.22, Math.min(0.22, Math.atan2(S.vx, Math.max(4, S.speed)) * 0.5)); // 道を移る時も前を向いたまま、移る方へ少しだけ（横向きにしない）。脚と腕は走ったまま
+    } else { S.vx = 0; S.yaw += (Math.PI - S.yaw) * Math.min(1, dt * 8); }
+    ch.position.x = S.x; ch.rotation.y = S.yaw;
+    // 走る形：歩く形を速く大きくして、少し前かがみ（ぶつかった直後はのけぞる）
+    if (run) {
+      animate(ch, 'walk', S.t * (0.9 + S.speed / 9));
+      const P = ch.userData.parts, back = Math.max(0, 1 - (S.t - S.hitT) / 0.45);
+      P.rleg.rotation.x *= 1.6; P.lleg.rotation.x *= 1.6; P.rarm.rotation.x = P.rarm.rotation.x * 1.5 - 0.35; P.larm.rotation.x = P.larm.rotation.x * 1.5 - 0.35;
+      P.body.rotation.x = 0.16 - back * 0.4; P.body.position.y += 0.03;
+    } else animate(ch, 'idle', S.t);
+    // 物を流す・当たり
+    for (let i = objs.length - 1; i >= 0; i--) {
+      const o = objs[i];
+      if (o.flyT != null) { // はじかれた物：横へ飛んで小さくなって消える（村人から離れる向き）
+        o.flyT += dt; o.g.position.x += o.vx * dt; o.g.position.y += o.vy * dt; o.vy -= 14 * dt; o.g.position.z += (run ? S.speed * dt : 0) - (S.speed + 3) * dt; o.g.rotation.z += o.spin * dt;
+        o.g.scale.setScalar(Math.max(0.01, 1 - Math.max(0, o.flyT - 0.25) * 2.4)); if (o.flyT > 0.7) { scene.remove(o.g); objs.splice(i, 1); }
+        continue;
+      }
+      if (run) { o.z += S.speed * dt; o.g.position.z = o.z; }
+      if (o.kind === 'coin') { o.inner.rotation.y = S.t * 3 + o.z * 0.3; o.g.position.y = (0.72 + Math.sin(S.t * 4 + o.z) * 0.06) * (o.big ? 1.45 : 1) + 0.05; }
+      if (o.z > PASS_Z) { scene.remove(o.g); objs.splice(i, 1); continue; }
+      if (!run || Math.abs(o.x - S.x) > (o.kind === 'coin' ? (o.big ? 1.3 : 1.05) : o.w)) continue; // コインは道を移る途中でも、体にかかる所なら取る（体を突きぬけない）
+      if (o.kind === 'coin') {
+        if (Math.abs(o.z) < 0.6) { S.coins += o.n; sfx('arc-tick', { vol: 0.5, rate: o.big ? 0.9 : 1.15 + Math.random() * 0.1 }); A.pop(`+${o.n}`, p.set(o.x, 1.9, 0), '#ffd23a'); scene.remove(o.g); objs.splice(i, 1); }
+      } else if (o.z + o.d / 2 > -0.28 && o.z - o.d / 2 < 0.28) { // 体の前の面にふれた所で当たり（中へは入れない。続けて当たった時は速さは落とさず、はじくだけ）
+        if (S.t - S.hitT > 0.6) { S.hitT = S.t; S.speed = Math.max(3, S.speed * 0.4); sfx('arc-miss', { vol: 0.55 }); A.pop('ドン！', p.set(S.x, 2.3, 0), '#ff6a4a'); }
+        o.flyT = 0; o.vx = (o.x === S.x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(o.x - S.x)) * 1.2; o.vy = 3.4; // 道の上で前へはねて小さくなる（道の外へ飛ばさない） o.spin = (Math.random() - 0.5) * 8;
+        o.g.position.z = Math.min(o.g.position.z, -0.3 - o.d / 2);
+      }
+    }
+  }
+  // カメラ：村人のうしろ・少し上から奥を見る。3 本の道がたての画面でも入る遠さ
+  function view(cam, aspect) {
+    const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), dist = Math.max(9.5, ((W3 + 0.6) / 2) / (t * aspect) * 1.02);
+    cam.aspect = aspect; cam.position.set(0, 1.2 + dist * 0.36, dist * 0.78); cam.lookAt(0, 0.2, -dist * 0.2); // 村人が下の操作ボタンにかからない高さに来るよう、少し手前を見る cam.updateProjectionMatrix();
+  }
+  return {
+    scene, S, objs, ch, insert, end, move,
+    view, update, tap: () => {}, busy: () => false, // 12/11 本人「おわるボタンはなくす」：走っている途中でもほかの遊び・タブへ移れる。移った時（leave・pauseEnd）にそこまでを記録する
+    leave: () => { end(); }, pauseEnd: () => { end(); },
+    swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx > 0 ? 1 : -1); },
+    ctl(el) {
+      if (S.st === 'run') {
+        el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
+        el.querySelectorAll('.pad').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(Number(b.dataset.d)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }));
+      } else { el.innerHTML = `<button type="button" class="big" data-a="ins"><img src="${A.coinUrl}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; }
+    },
+    key(e, down) {
+      if (!down) return ['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key);
+      if (e.key === 'ArrowLeft' || e.key === 'a') { move(-1); return true; }
+      if (e.key === 'ArrowRight' || e.key === 'd') { move(1); return true; }
+      if ((e.key === ' ' || e.key === 'Enter') && S.st === 'idle') { insert(); return true; }
+      return false;
+    },
+    hud: () => (S.st === 'run' || S.dist > 0 ? `<span>${Math.floor(S.dist)} m</span><span>コイン ${S.coins}</span>` : ''),
+    start: () => A.say('よけて走る・コインを取る'),
+  };
+}

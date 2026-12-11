@@ -2075,7 +2075,8 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   const blocked = (x, z, pad = CLEAR) => { const list = buckets.get(Math.floor(x / BK) * 4096 + Math.floor(z / BK)); if (list) for (const s of list) if (!s.off && x > s.x0 - pad && x < s.x1 + pad && z > s.z0 - pad && z < s.z1 + pad) return true; return false; };
   const walkable = (x, z) => shoreDist(ISLE, x, z) > 0.7 && !blocked(x, z);
   const lineOk = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15); for (let i = 1; i <= n; i++) { const k = i / n; if (!walkable(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false; } return true; };
-  const S = 0.5, O = -RI - 2, N = Math.ceil((2 * RI + 4) / S) + 1;
+  const RG = Math.max(RI + 2, wild ? wild.reach * K + 2 : 0); // 升は氷の島まで
+  const S = 0.5, O = -RG, N = Math.ceil((2 * RG) / S) + 1;
   const grid = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) grid[i * N + k] = walkable(O + i * S, O + k * S) ? 1 : 0;
   const cellOf = (x, z) => [Math.max(0, Math.min(N - 1, Math.round((x - O) / S))), Math.max(0, Math.min(N - 1, Math.round((z - O) / S)))];
@@ -2090,7 +2091,7 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     const hf = (i, k) => Math.hypot(i - ti, k - tk);
     const s0 = si * N + sk; g[s0] = 0; push(hf(si, sk), s0);
     let found = -1, guard = 0;
-    while (heap.length && guard++ < 60000) {
+    while (heap.length && guard++ < 200000) {
       const [, cur] = pop(); if (closed[cur]) continue; closed[cur] = 1;
       const bi = Math.floor(cur / N), bk = cur % N;
       if (Math.abs(bi - ti) <= 1 && Math.abs(bk - tk) <= 1 && (cur === s0 || grid[cur])) { found = cur; break; }

@@ -4,7 +4,7 @@
 // 見本（?demo-me=1）と、つながっていない時は、その場だけ（何も保存しない・どこにも送らない）。
 import { playCfg, jstDate, emptyDay, demoChoreTotal } from './rules.js';
 import { api } from '../mine.js';
-import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg, gardenCfg, gardenRun, dayNo } from '../workshop.js';
+import { simulate, applyOp, rollBox, boxStrip, rollLegend, wsCfg, boxTiers, rollStone, rollHoles, rerollMods, gearOf, gearStats, gearBoost, gearCfg, caveRun, caveCfg, gardenCfg, gardenRun, dayNo, mkHave, MK_COIN, toolLv, toolFx, rarePick, TOOL_CHORE } from '../workshop.js';
 
 export function makeStore(W, L = {}) {
   const config = (W && W.config) || {};
@@ -27,8 +27,10 @@ function memStore(config, P, mode, L) {
   //   見本は色ちがい（緑・青・紫）のくらしの石にして、セット効果まで見られるようにする（本番の出かたは受け口の抽選）
   const fixed = (...v) => { let i = 0; return () => (i < v.length ? v[i++] : Math.random()); };
   if (mode === 'demo' && !L0.kit) L0.kit = { armor: [], on: {}, stones: [[0.7, 0.9, 0.5, 0.85], [0.9, 0.9, 0.5, 0.6], [0.97, 0.9, 0.5, 0.3]].map((v) => rollStone(config, fixed(...v), nid())), shards: 30, sf: 0 };
+  if (mode === 'demo' && L0.coin == null) L0.coin = 1500; // 見本：道具のレベル上げを試せる島コイン（その場だけ）
   const cur = () => simulate(config, L0, gains, ops).L;
-  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t)).length), perDay: wsCfg(config).perDay, demo: true }; };
+  let rareNow = null; // レア狙い：今の回の魚（受け口と同じく、何度見ても同じ）
+  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, tools: s.L.tools || {}, coin: mkHave(s.L, null, MK_COIN), ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t)).length), perDay: wsCfg(config).perDay, demo: true }; };
   const force = (k) => (typeof window !== 'undefined' ? window[k] : undefined);
   const stoneDrop = (src) => { const f = force('__stoneForce'); const st = gearStats(config, cur().kit); return f || Math.random() < gearCfg(config).drop[src] * gearBoost(st, 'u_find') ? rollStone(config, Math.random, nid()) : null; };
   // 受け口と同じく、穴の数・新しいモッドはここで決める（見本だけ window.__holesForce で穴の数を決められる）
@@ -53,7 +55,10 @@ function memStore(config, P, mode, L) {
       if (res) { fish.push([res.item, res.cm ?? 0]); gains.push([res.item, 1]); const lg = rollLegend(config, 'fish', Math.random, gearBoost(gearStats(config, cur().kit), 'fish')); if (lg) { gains.push([lg, 1]); st.last.legend = lg; } const sn = stoneDrop('fish'); if (sn) { ops.push({ id: 'demo' + ++n, t: 'gain', items: [], stones: [sn], src: 'fish', at: new Date().toISOString() }); st.last.stone = sn; } }
       return { ...day };
     },
-    async useChore() { if (day.chores >= P.chorePerDay) throw new Error('きょうの回数はおしまいです'); day.chores++; mine++; st.last = {}; if (day.chores === P.chorePerDay) { gains.push(['treasure_box', 1]); st.last.box = 1; } return { ...day }; },
+    // レア狙いの釣り（テスト）：今の回の魚を見る → 釣れた・逃げた
+    async rarePeek() { if (day.fish >= P.fishPerDay) throw new Error('きょうの回数はおしまいです'); if (!rareNow) rareNow = rarePick(config, Math.random, toolLv(cur(), 'rod')); return { rare: rareNow, rod: toolLv(cur(), 'rod') }; },
+    async useRare(ok) { if (day.fish >= P.fishPerDay) throw new Error('きょうの回数はおしまいです'); const pk = rareNow || (await st.rarePeek()).rare; rareNow = null; day.fish++; st.last = {}; if (ok) { fish.push([pk.item, pk.cm]); gains.push([pk.item, 1]); } return { ...day }; },
+    async useChore(kind) { if (day.chores >= P.chorePerDay) throw new Error('きょうの回数はおしまいです'); day.chores++; mine++; st.last = {}; const TC = TOOL_CHORE[kind], ex = TC ? toolFx(config, TC[0], toolLv(cur(), TC[0])).extra : 0; if (ex > 0) { gains.push([TC[1], ex]); st.last.bonus = [TC[1], ex]; } if (day.chores === P.chorePerDay) { gains.push(['treasure_box', 1]); st.last.box = 1; } return { ...day }; },
     async choreTotal() { return demoChoreTotal(date, P.choreGoal) + mine; },
     async claimTreasure(key) { // 掘った場で宝箱を開ける：中身（宝箱の段の抽選）を持ち物へ。見本だけ window.__boxForce で段を決められる
       st.last = {};
@@ -129,7 +134,9 @@ function liveStore(config, P0, me) {
       const j = await api(config, '/play/fish', res ? { item: res.item, cm: res.cm ?? 0 } : { miss: true });
       day = { ...day, ...j.day }; catches = j.catches || catches; st.last = { legend: j.legend || null, stone: j.stone || null }; return { ...day };
     },
-    async useChore(kind) { const j = await api(config, '/play/chore', { kind }); day = { ...day, ...j.day }; total = j.choreTotal ?? total; st.last = { box: j.box || 0 }; return { ...day }; },
+    async useChore(kind) { const j = await api(config, '/play/chore', { kind }); day = { ...day, ...j.day }; total = j.choreTotal ?? total; st.last = { box: j.box || 0, bonus: j.bonus || null }; return { ...day }; },
+    async rarePeek() { return api(config, '/play/fish', { rare: 'peek' }); },
+    async useRare(ok) { const j = await api(config, '/play/fish', { rare: true, ok: !!ok }); day = { ...day, ...j.day }; catches = j.catches || catches; st.last = {}; return { ...day }; },
     async choreTotal() { return total; },
     async claimTreasure() { const j = await api(config, '/play/treasure', {}); day = { ...day, ...j.day }; st.last = { got: j.got || null, tier: j.tier || null, legend: j.legend || null, stone: j.stone || null }; return { first: !!j.first, finder: j.treasure && j.treasure.villager }; },
     async catches() { return catches.slice(); },

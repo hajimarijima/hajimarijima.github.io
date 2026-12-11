@@ -1,7 +1,7 @@
 {
-  "coin": { "on": true },
   "market": { "on": false, "note": "トレード（掲示板・指名）。まだテスト中なので on は false（遊ぶのタブ・受け口の /play/trade・毎日の更新の入れかえを止める。見本では見られる）。始める時に true" },
   "arcade": { "on": true, "note": "遊ぶのゲーセンタブ（js/play/arcade.js）とトップの島のゲームセンターの入口。on が true の時だけタブが出る。コインは島コインができるまで端末のテストのコイン" },
+  "coin": {"on":true,"note":"島コイン。数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi・決まりは js/workshop.js の「島コイン」）。on が false の間は受け口も閉じる。dayMax（1 日にもらえる上限）・missions・jobs（hour＝時給・sale＝1 つ売れた分・sales＝1 時間に売れる数の幅）・price・roulette・gacha.rate は書かなければ js/workshop.js の COIN_DEF（数はみんな仮）。inviteOnly は招待の称号でもらえる、ガチャに出ない着せ替え・インテリア","inviteOnly":{"ref_scarf":{"name":"招待のマフラー","kind":"look"},"ref_lamp":{"name":"招待のランプ","kind":"room"},"ref_cape":{"name":"招待のマント","kind":"look"},"ref_fountain":{"name":"招待の噴水","kind":"room"}}},
   "title": "はじまり島",
   "pages": { "hide": ["vote.html", "museum.html", "badges.html"], "loginOk": [] },
   "pagesNote": "しまっておくページ（js/pages.js）。hide に入れたページは上のメニュー・スマホのメニュー・ほかの画面からのリンクに出さず、URL を開くと「乞うご期待！」と町へもどるボタンだけ出す（コードとデータはそのまま）。loginOk に入れたページは、ログインしている端末（js/session.js）だけ URL で今までどおり開ける（メニューには出さない。今は空＝遊ぶもだれも開けない）。釣り（fish.html）はランキング、探索（cave.html）は遊ぶと同じ扱い。もどす時は hide から消す",
@@ -301,72 +301,72 @@
       {
         "id": "ref_1",
         "name": "はじめての招待",
-        "desc": "招待リンクで 1 人が島に来た人（ごほうび：りんご 10 こ）",
+        "desc": "招待リンクで 1 人が島に来た人（ごほうび：島コイン 50 枚）",
         "how": "自分の招待リンクから 1 人に島に住んでもらう",
         "img": "icons/title_ref_1.png",
         "auto": "referrals",
         "n": 1,
-        "gift": { "apple": 10 }
+        "gift": {"coin":50}
       },
       {
         "id": "ref_3",
         "name": "呼び込み上手",
-        "desc": "招待リンクで 3 人が島に来た人（ごほうび：鉄鉱石 5 こ）",
+        "desc": "招待リンクで 3 人が島に来た人（ごほうび：島コイン 150 枚・招待のマフラー）",
         "how": "自分の招待リンクから 3 人に島に住んでもらう",
         "img": "icons/title_ref_3.png",
         "auto": "referrals",
         "n": 3,
-        "gift": { "iron": 5 }
+        "gift": {"coin":150}, "only": ["ref_scarf"]
       },
       {
         "id": "ref_5",
         "name": "島の案内人",
-        "desc": "招待リンクで 5 人が島に来た人（ごほうび：金鉱石 5 こ）",
+        "desc": "招待リンクで 5 人が島に来た人（ごほうび：島コイン 300 枚）",
         "how": "自分の招待リンクから 5 人に島に住んでもらう",
         "img": "icons/title_ref_5.png",
         "auto": "referrals",
         "n": 5,
-        "gift": { "gold": 5 }
+        "gift": {"coin":300}
       },
       {
         "id": "ref_10",
         "name": "島の広報係",
-        "desc": "招待リンクで 10 人が島に来た人（ごほうび：金鉱石 10 こ）",
+        "desc": "招待リンクで 10 人が島に来た人（ごほうび：島コイン 600 枚・招待のランプ）",
         "how": "自分の招待リンクから 10 人に島に住んでもらう",
         "img": "icons/title_ref_10.png",
         "auto": "referrals",
         "n": 10,
-        "gift": { "gold": 10 }
+        "gift": {"coin":600}, "only": ["ref_lamp"]
       },
       {
         "id": "ref_20",
         "name": "島の大使",
-        "desc": "招待リンクで 20 人が島に来た人（ごほうび：金鉱石 20 こ）",
+        "desc": "招待リンクで 20 人が島に来た人（ごほうび：島コイン 1200 枚）",
         "how": "自分の招待リンクから 20 人に島に住んでもらう",
         "img": "icons/title_ref_20.png",
         "auto": "referrals",
         "n": 20,
-        "gift": { "gold": 20 }
+        "gift": {"coin":1200}
       },
       {
         "id": "ref_30",
         "name": "島の英雄",
-        "desc": "招待リンクで 30 人が島に来た人（ごほうび：ダイヤ 1 こ）",
+        "desc": "招待リンクで 30 人が島に来た人（ごほうび：島コイン 2000 枚・招待のマント）",
         "how": "自分の招待リンクから 30 人に島に住んでもらう",
         "img": "icons/title_ref_30.png",
         "auto": "referrals",
         "n": 30,
-        "gift": { "diamond": 1 }
+        "gift": {"coin":2000}, "only": ["ref_cape"]
       },
       {
         "id": "ref_50",
         "name": "伝説の大使",
-        "desc": "招待リンクで 50 人が島に来た人（ごほうび：ダイヤ 3 こ）",
+        "desc": "招待リンクで 50 人が島に来た人（ごほうび：島コイン 3000 枚・招待の噴水）",
         "how": "自分の招待リンクから 50 人に島に住んでもらう",
         "img": "icons/title_ref_50.png",
         "auto": "referrals",
         "n": 50,
-        "gift": { "diamond": 3 }
+        "gift": {"coin":3000}, "only": ["ref_fountain"]
       },
       {
         "id": "villager_100",

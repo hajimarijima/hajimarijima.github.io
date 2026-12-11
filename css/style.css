@@ -990,6 +990,11 @@ html.pm-notags .nametag { visibility: hidden; }
 .pmsg:empty, .pmsg[hidden] { display: none; }
 .pact { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 800; box-shadow: 0 4px 0 #c96a12; cursor: pointer; z-index: 3; white-space: nowrap; }
 .pact[hidden] { display: none; }
+/* レア狙いの釣り（テスト）：右上の「ふつう／レア狙い」 */
+.pmode { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.94); box-shadow: 0 2px 8px rgba(40,60,80,.25); }
+.pmode[hidden] { display: none; }
+.pmode button { border: 0; background: none; padding: 7px 11px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 800; color: #6a5030; white-space: nowrap; cursor: pointer; }
+.pmode button.on { background: #e8a10c; color: #fff; box-shadow: 0 2px 0 #9a6400; }
 .pact:disabled { background: #cfc6b2; box-shadow: 0 4px 0 #aea48e; cursor: default; font-size: 15px; }
 .pact.hot { background: #e2442f; box-shadow: 0 4px 0 #a92e1c; animation: pactpulse .7s ease-in-out infinite; }
 @keyframes pactpulse { 50% { transform: translateX(-50%) scale(1.06); } }
@@ -1547,3 +1552,37 @@ html.pg-wait body > main { visibility: hidden; }
 /* 開けないページへのリンクはかくす。投票は町の札・帯に入っているので、押せないだけにする */
 html.pg-off-rank a[href^="rank.html"], html.pg-off-badges a[href^="badges.html"], html.pg-off-play a[href^="play.html"] { display: none !important; }
 html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor: default; }
+
+/* ===== 遊ぶページのレイアウト（12/11 本人「きれいに・レスポンシブに」。テスト） =====
+   決まりは 1 か所：余白 --pl-gap・角丸 --pl-r（小さい物は --pl-r-s）・影 --pl-sh・押す所の高さ --pl-tap（44px 以上）・文字は 1 行
+   並び：縦スマホ（〜480px）＝タイル 4 列・ゲーセンの台の切りかえは横スクロールの 1 行／横向きスマホ（高さが低い）＝台を左、切りかえと操作を右
+         タブレット・PC＝切りかえは 1 行に全部・タイルは 6 列 */
+.playpage { --pl-gap: 12px; --pl-r: 16px; --pl-r-s: 12px; --pl-sh: 0 2px 10px rgba(80, 60, 30, .12); --pl-line: #f0e2c8; --pl-tap: 44px; }
+/* 上：名前とコインの行は上に固定 */
+.playpage .pwho-stick { position: sticky; top: 48px; z-index: 19; margin: 0 calc(-1 * var(--pl-gap)); padding: 8px var(--pl-gap); background: var(--bg, #fbf3e2); }
+@media (max-width: 420px) { .playpage .pwho-stick { top: 56px; } }
+/* 顔｜名前と Lv｜コイン（下に「自分の村人」）。せまい画面でも字が切れない */
+.playpage .pwho-stick .pwho { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face t coin" "face t me"; column-gap: 10px; row-gap: 2px; align-items: center; }
+.playpage .pwho-stick .pw-face { grid-area: face; }
+.playpage .pwho-stick .pw-t { grid-area: t; min-width: 0; }
+.playpage .pwho-stick .pw-coin { grid-area: coin; justify-self: end; }
+.playpage .pwho-stick .pw-me { grid-area: me; justify-self: end; font-size: 12px; }
+.playpage .pwho .pw-t b, .playpage .pwho .pw-t small { display: block; white-space: nowrap; }
+.playpage .pw-coin { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 6px; border-radius: 999px; background: #fff; box-shadow: var(--pl-sh); font-weight: 900; font-size: 16px; white-space: nowrap; flex: none; }
+.playpage .pw-coin img { width: 22px; height: 22px; image-rendering: pixelated; }
+.playpage .pw-me { white-space: nowrap; flex: none; }
+.playpage .pinv-back { min-height: var(--pl-tap); margin: 4px 0 var(--pl-gap); }
+/* 入口のタイル：同じ大きさ・アイコン付き・字は 1 行 */
+.playpage .phub { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.playpage .phub-tile { min-height: 80px; gap: 6px; padding: 10px 2px; border-radius: var(--pl-r); border-width: 1.5px; box-shadow: var(--pl-sh); font-size: 13px; }
+.playpage .phub-tile svg { width: 26px; height: 26px; }
+@media (min-width: 481px) { .playpage .phub { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--pl-gap); } .playpage .phub-tile { min-height: 96px; font-size: 15px; } .playpage .phub-tile svg { width: 30px; height: 30px; } }
+@media (min-width: 1000px) { .playpage .phub { grid-template-columns: repeat(6, minmax(0, 150px)); } }
+/* 各遊びの枠：同じ角丸・影・余白 */
+.playpage .card, .playpage .pstage { border-radius: var(--pl-r); box-shadow: var(--pl-sh); }
+@media (orientation: landscape) and (max-height: 500px) { .playpage .pstage { height: calc(100svh - 72px); min-height: 0; } } /* 横向きスマホ：遊ぶ所が画面の高さに入る */
+.playpage .card { padding: 14px; }
+.playpage .card h2, .playpage .card h3 { white-space: nowrap; }
+/* 上の行にコインを出している時は、ゲーセンの見出し・ミッションの「持っている」のコインは出さない（同じ数が 2 つ並ばない） */
+html.has-pcoin .arc-in .arc-coin, html.has-pcoin .playpage .ms2-bal { display: none; }
+@media (max-width: 380px) { .playpage .phub-tile { font-size: 12px; } } /* 360 幅：「おてつだい」「ミッション」をタイルの中に余白をとって 1 行 */

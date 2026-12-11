@@ -123,6 +123,7 @@ function give(S, v, t, { day, date }) {
       const IC = (S.config && S.config.inventory) || {}, ITEMS = (S.config && S.config.items) || {};
       const got = [];
       for (const [it, n0] of Object.entries(t.gift)) {
+        if (it === 'coin') { const n = Math.floor(Number(n0) || 0); if (n > 0) { L.coin = Math.max(0, Math.floor(Number(L.coin) || 0)) + n; got.push(`島コイン ${n} 枚`); } continue; } // 島コイン（招待のごほうび。L.coin）
         const n = Math.floor(Number(n0) || 0); if (n <= 0 || !ITEMS[it]) continue;
         let left = n;
         if (Array.isArray(L.inv)) { INV = INV || require('./inventory'); left = INV.addItem(L.inv, L.slots || IC.base || 3, it, n, IC.stack); }
@@ -131,6 +132,11 @@ function give(S, v, t, { day, date }) {
         got.push(`${ITEMS[it].name || it} ${n} こ`);
       }
       if (got.length) note += `ごほうびに ${got.join('・')} をもらった。`;
+    }
+    // 招待だけの着せ替え・インテリア（t.only = [id]。名前は config.coin.inviteOnly）：L.only に入れる（ガチャには出ない）
+    if (Array.isArray(t.only) && t.only.length) {
+      const IO = ((S.config && S.config.coin) || {}).inviteOnly || {}, ids = t.only.filter((id) => IO[id]);
+      if (ids.length) { L.only = [...new Set([...(Array.isArray(L.only) ? L.only : []), ...ids])]; note += `招待だけの${ids.map((id) => IO[id].name).join('・')}をもらった。`; }
     }
     L.diary = L.diary || [];
     const d = L.diary[L.diary.length - 1];

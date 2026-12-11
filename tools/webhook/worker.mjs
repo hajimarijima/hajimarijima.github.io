@@ -1070,6 +1070,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   }
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
   if (path === '/play/farm' && request.method === 'GET') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
+  if (path === '/play/coin') return coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 島コイン（config.coin）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/play/arcade/score') return arcadeScore(request, body, { kv, v, date, nowMs, res }); // ゲーセンの記録（最高記録を上げた時だけ書く）
   if (path === '/me/settings') {
@@ -1118,6 +1119,15 @@ async function playCore(request, env, nowMs = Date.now()) {
   }
   if (path === '/play/fish') {
     if (day.fish >= L.fishPerDay) return res({ error: 'limit', day }, 429);
+    if (body.rare) { // レア狙い（テスト）：{ rare: 'peek' } で今の回の魚を見る（書かない）→ { rare: true, ok } で釣れた・逃げた。魚はここで決める。ストーンは出さない
+      const rod = toolLv(await wsLife(kv, env, v, nowMs, cfg), 'rod'), pick = rarePick(cfg, await rareRnd(env, v, date, day.fish || 0), rod);
+      if (body.rare === 'peek') return res({ rare: pick, rod });
+      day.fish++;
+      if (body.ok === true) { (day.catches = day.catches || []).push([pick.item, pick.cm]); dayGain(day, [[pick.item, 1]], 'fish', nowMs); }
+      const mis = dayMissions(day, cfg, nowMs);
+      await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
+      return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], rare: { ...pick, ok: body.ok === true }, legend: null, stone: null, ...(mis.length ? { missionsGot: mis } : {}) });
+    }
     const miss = body.miss === true;
     if (!miss && !fishOk(cfg, body.item, body.cm)) return res({ error: 'bad catch' }, 400);
     day.fish++;
@@ -1130,8 +1140,9 @@ async function playCore(request, env, nowMs = Date.now()) {
       // 12/10 本人「釣りで石（ストーン）が釣れるのはやめる」：釣りではストーンを出さない（宝探しは今のまま）
     }
     if (!miss) dayGain(day, [[body.item, 1], ...(legend ? [[legend, 1]] : [])], 'fish', nowMs, stone ? [stone] : []); // 持ち物へ（工房 8)）。その日の記録といっしょに 1 回で書く
+    const mis = dayMissions(day, cfg, nowMs); // 島コインのミッション（同じ書き込みに入る）
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
-    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], legend, stone });
+    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, catches: day.catches || [], legend, stone, ...(mis.length ? { missionsGot: mis } : {}) });
   }
   if (path === '/play/chore') {
     const f = CHORE_FIELD[body.kind];
@@ -1141,16 +1152,20 @@ async function playCore(request, env, nowMs = Date.now()) {
     let box = day.chores === L.chorePerDay ? 1 : 0; // 1 日の回数をぜんぶした日は宝箱 1 つ
     if (box) { const st = await wsStats(kv, env, v, nowMs, cfg); if (st.sum.chore && wsRnd(env)() < gearBoost(st, 'chore') - 1) box = 2; } // くらしの「おてつだいの報酬」でもう 1 つ
     if (box) { day.box = (day.box || 0) + box; dayGain(day, [['treasure_box', box]], 'chore', nowMs); }
+    let bonus = null; // 道具のレベル（テスト）：斧・つるはし・じょうろが Lv2 からは、その素材がおまけで（Lv − 1）個
+    const TC = TOOL_CHORE[body.kind];
+    if (TC) { const ex = toolFx(cfg, TC[0], toolLv(await wsLife(kv, env, v, nowMs, cfg), TC[0])).extra; if (ex > 0) { bonus = [TC[1], ex]; dayGain(day, [bonus], 'chore', nowMs); } }
+    const mis = dayMissions(day, cfg, nowMs); // 島コインのミッション
     await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
     const c = await readJ(kv, 'chore:' + date, { wood: 0, stone: 0, berry: 0, water: 0, total: 0 });
     c[f] = (c[f] || 0) + 1; c.total = (c.total || 0) + 1; // 同じ時に押した人がいると 1 つ数えもれることがある（KV は足し算を守らない）
     await kv.put('chore:' + date, JSON.stringify(c), { expirationTtl: DAY_TTL });
-    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, choreTotal: c.total, box });
+    return res({ day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure }, choreTotal: c.total, box, ...(bonus ? { bonus } : {}), ...(mis.length ? { missionsGot: mis } : {}) });
   }
   if (path === '/play/treasure') {
     let t = await readJ(kv, 'trs:' + date, null), first = false;
     if (!t) { t = { villager: v, at: new Date(nowMs).toISOString() }; await kv.put('trs:' + date, JSON.stringify(t), { expirationTtl: TRS_TTL }); first = true; }
-    let got = null, tier = null, legend = null, stone = null;
+    let got = null, tier = null, legend = null, stone = null, mis = [];
     if (!day.treasure) { // 掘った人は（いちばんでなくても）その場で宝箱を開ける。中身（宝箱の段の抽選）とまれな激レアはここで決め、持ち物には中身が入る
       day.treasure = true;
       const st = await wsStats(kv, env, v, nowMs, cfg);
@@ -1162,9 +1177,10 @@ async function playCore(request, env, nowMs = Date.now()) {
       got = [g.item, g.n]; tier = g.tier;
       stone = wsStone(cfg, st, 'treasure', wsRnd(env));
       dayGain(day, [got, ...(legend ? [[legend, 1]] : [])], 'treasure', nowMs, stone ? [stone] : []);
+      mis = dayMissions(day, cfg, nowMs); // 島コインのミッション
       await kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
     }
-    return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone });
+    return res({ first, treasure: t, day: { fish: day.fish, chores: day.chores, treasure: true }, box: 0, got, tier, legend, stone, ...(mis.length ? { missionsGot: mis } : {}) });
   }
   if (path === '/play/explore') return exploreApi(body, { kv, env, v, date, cfg, nowMs, day, dk, res });
   if (path === '/play/farm') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
@@ -1743,11 +1759,17 @@ export function mkAskBad(config, ask, ctx) {
 // 数はみんな仮。持ち主が決めたら config.coin を書きかえる（ここは書かなかった時の値）
 export const COIN_DEF = {
   on: false, dayMax: 300, workMaxH: 3, workStepMin: 15,
-  missions: [
+  slots: 5, // いつも出しておくミッションの数
+  missions: [ // ここから出る（はじめの 5 つは前から）
     { id: 'fish3', name: '釣りを 3 回', stat: 'fish', n: 3, coin: 20 },
     { id: 'treasure', name: '宝探しをする', stat: 'treasure', n: 1, coin: 15 },
     { id: 'chore3', name: 'おてつだいを 3 回', stat: 'chores', n: 3, coin: 15 },
     { id: 'arcade', name: 'ゲーセンで遊ぶ', stat: 'arcade', n: 1, coin: 10 },
+    { id: 'fish5', name: '釣りを 5 回', stat: 'fish', n: 5, coin: 30 },
+    { id: 'fish1', name: '釣りを 1 回', stat: 'fish', n: 1, coin: 10 },
+    { id: 'chore1', name: 'おてつだいを 1 回', stat: 'chores', n: 1, coin: 10 },
+    { id: 'chore5', name: 'おてつだいを 5 回', stat: 'chores', n: 5, coin: 25 },
+    { id: 'spin3', name: 'ルーレットを 3 回', stat: 'spins', n: 3, coin: 15 },
   ],
   jobs: {
     lemonshop: { name: 'レモンティー屋', hour: 20, sale: 3, sales: [2, 6] },
@@ -1766,47 +1788,36 @@ export const COIN_DEF = {
   },
   price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300 },
   roulette: { min: 1, max: 100, perDay: 50 }, // 1 回に賭ける合計の枚数の幅・1 日に回せる数
+  runner: { perRun: 30, perDay: 100, maxSpeed: 16, perM: 0.25 }, // 島ダッシュ：1 回・1 日にもらえる島コイン、1 秒に走れる m・1 m あたりのコインの数の上限（ありえない記録をはねる）
   gacha: { rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, roomRate: { N: 66, R: 28, SR: 5, SSR: 1 }, skinRate: 0.18, dupBack: 20 }, // 段の確率は gacha_test.html と同じ（着せ替え・インテリア）。持っている物が出たら dupBack 枚もどす
 };
 export function coinCfg(config) {
   const c = (config && config.coin) || {};
-  return { ...COIN_DEF, ...c, price: { ...COIN_DEF.price, ...(c.price || {}) }, roulette: { ...COIN_DEF.roulette, ...(c.roulette || {}) }, gacha: { ...COIN_DEF.gacha, ...(c.gacha || {}) }, jobs: c.jobs || COIN_DEF.jobs, missions: c.missions || COIN_DEF.missions };
+  return { ...COIN_DEF, ...c, price: { ...COIN_DEF.price, ...(c.price || {}) }, roulette: { ...COIN_DEF.roulette, ...(c.roulette || {}) }, runner: { ...COIN_DEF.runner, ...(c.runner || {}) }, gacha: { ...COIN_DEF.gacha, ...(c.gacha || {}) }, jobs: c.jobs || COIN_DEF.jobs, missions: c.missions || COIN_DEF.missions };
 }
-export function coinMissionRows(config, day) {
-  const claimed = new Set(day?.mis || []);
-  const limits = { fish: config?.play?.fishPerDay ?? 5, chores: config?.play?.chorePerDay ?? 5, treasure: 1 };
-  const progress = stat => Math.max(0, Number(day?.[stat]) || 0);
-  const rows = [];
-  for (const m of coinCfg(config).missions) {
-    const limit = limits[m.stat] ?? Infinity;
-    let stage = 1, used = 0, n = Math.min(m.n, limit);
-    while (n > 0) {
-      const id = stage === 1 ? m.id : m.id + ':' + stage;
-      const finished = claimed.has(id);
-      const current = Math.min(n, Math.max(0, progress(m.stat) - used));
-      if (!finished || used + n >= limit) rows.push({ ...m, id, stage, n, progress: current, finished });
-      if ((!finished && current < n) || used + n >= limit) break;
-      used += n;
-      stage++;
-      n = Math.min(m.stat === 'arcade' ? Math.max(3, m.n) : m.n, limit - used);
-    }
-  }
-  const bonuses = [
-    { id: 'fish-and-help', name: '釣りを 3 回、おてつだいを 2 回', stat: 'fish', needs: { fish: 3, chores: 2 }, coin: 15 },
-    { id: 'treasure-and-fish', name: '宝探しをして、釣りを 2 回', stat: 'treasure', needs: { treasure: 1, fish: 2 }, coin: 15 },
-    { id: 'help-and-treasure', name: 'おてつだいを 3 回して、宝探しをする', stat: 'chores', needs: { chores: 3, treasure: 1 }, coin: 15 },
-  ];
-  for (const m of bonuses) {
-    const tasks = Object.entries(m.needs);
-    if (!tasks.every(([stat, n]) => n <= limits[stat]) || progress(m.stat) < m.needs[m.stat]) continue;
-    const n = tasks.reduce((total, [, need]) => total + need, 0);
-    const done = tasks.reduce((total, [stat, need]) => total + Math.min(need, progress(stat)), 0);
-    rows.push({ ...m, n, progress: done, finished: claimed.has(m.id) });
-  }
-  return rows;
+// ミッション（12/10 本人）：いつも 5 つ（day.ms = [{ id, b }]。b はその枠に出た時の回数）。できて島コインを受け取ったら、その枠にすぐ次のミッションがランダムで出る（同じ物がまた出てもよい）。
+//   1 日にもらえるのは dayMax（300）枚まで。とどいたら「今日のミッションはおしまい」。はじめの 5 つは一覧の前から（見本・テストで同じになる）
+const MS_ONCE = { treasure: 1, arcade: 1 }; // 1 日 1 回しか増えない回数（もう増えない時は次に出さない）
+const msVal = (day, st) => (day && day[st] === true ? 1 : Number(day && day[st]) || 0);
+export function coinMissionSlots(config, day, rnd = Math.random) {
+  const C = coinCfg(config), pool = C.missions, n = C.slots || 5;
+  const pick = () => { const ok = pool.filter((m) => !(MS_ONCE[m.stat] && msVal(day, m.stat) >= 1)); const m = ok[Math.floor(rnd() * ok.length)] || pool[0]; return { id: m.id, b: msVal(day, m.stat) }; };
+  if (!Array.isArray(day.ms)) day.ms = pool.slice(0, n).map((m) => ({ id: m.id, b: 0 }));
+  day.ms = day.ms.filter((s) => s && pool.some((m) => m.id === s.id));
+  while (day.ms.length < n) day.ms.push(pick());
+  return pick;
 }
+// 回数がとどいた枠 [{ k, id, name, coin }]（書きかえない）
 export function coinMissionsDue(config, day) {
-  return coinMissionRows(config, day).filter(m => !m.finished && m.progress >= m.n);
+  const C = coinCfg(config), ms = Array.isArray(day && day.ms) ? day.ms : C.missions.slice(0, C.slots || 5).map((m) => ({ id: m.id, b: 0 }));
+  if (coinRoom(config, day) <= 0) return [];
+  return ms.map((s, k) => { const m = C.missions.find((q) => q.id === s.id); return m && msVal(day, m.stat) - s.b >= m.n ? { k, id: m.id, name: m.name, coin: m.coin } : null; }).filter(Boolean);
+}
+// とどいた枠の島コインを受け取り（earn(m) がもらえた枚数を返す）、その枠に次のミッションを出す。もらった物 [{ id, name, coin }]
+export function coinMissionStep(config, day, earn, rnd = Math.random) {
+  const pick = coinMissionSlots(config, day, rnd), out = [];
+  for (const d of coinMissionsDue(config, day)) { if (coinRoom(config, day) <= 0) break; const got = earn(d); (day.mis = day.mis || []).push(d.id); out.push({ id: d.id, name: d.name, coin: got }); day.ms[d.k] = pick(); }
+  return out;
 }
 // きょうまだもらえる島コイン（dayMax から、きょうもらった分 day.coinIn を引く）
 export const coinRoom = (config, day) => Math.max(0, coinCfg(config).dayMax - (Number(day && day.coinIn) || 0));
@@ -1858,7 +1869,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -1968,12 +1979,11 @@ export function applyOp(config, L, op, store = null) {
     }
     L.coin = mkHave(L, null, MK_COIN) + coin;
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).join('・') + `（島コイン ${coin}）`;
-  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアのレシピ（L.recipes。持っていると模様替えでその家具を置ける）。受け口の /play/coin だけが積む
-    const id = String(op.item || ''), key = op.kind === 'room' ? 'recipes' : op.kind === 'look' ? 'looks' : null;
-    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'recipes') !== id.startsWith('F:')) return fail('形がちがう');
-    const have = Array.isArray(L[key]) ? L[key] : [];
-    if (!have.includes(id)) L[key] = [...have, id];
-    text = `${key === 'recipes' ? 'インテリアのレシピ' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
+  } else if (op.t === 'own') { // ガチャで出た着せ替え（L.looks）・インテリアの家具（L.furn = { 'F:id': 個数 }。12/10 本人「当たった家具をそのまま渡す」：レシピにせず、そのまま部屋に置ける）。受け口の /play/coin だけが積む
+    const id = String(op.item || ''), key = op.kind === 'room' ? 'furn' : op.kind === 'look' ? 'looks' : null;
+    if (!key || !/^(L\d{3}|S\d{1,3}|F:[a-z0-9_]{1,40})$/.test(id) || (key === 'furn') !== id.startsWith('F:')) return fail('形がちがう');
+    if (key === 'furn') { const f = L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? { ...L.furn } : {}; f[id] = (f[id] | 0) + 1; L.furn = f; } else { const have = Array.isArray(L[key]) ? L[key] : []; if (!have.includes(id)) L[key] = [...have, id]; }
+    text = `${key === 'furn' ? '家具' : '着せ替え'}「${String(op.name || id).slice(0, 30)}」`;
   } else if (op.t === 'coin') { // 島コインが増える・減る（受け口の /play/coin だけが積む。減る時は足りるか確かめる）
     const n = op.n;
     if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 100000 || !COIN_SRC[op.src]) return fail('形がちがう');
@@ -1981,6 +1991,18 @@ export function applyOp(config, L, op, store = null) {
     if (n < 0 && have < -n) return fail('島コインが足りない');
     L.coin = have + n;
     text = `${COIN_SRC[op.src]}（島コイン ${n > 0 ? '+' : ''}${n}）`;
+  } else if (op.t === 'tlv') { // 道具のレベルを 1 つ上げる（島コインと素材を使う）
+    const def = toolCfg(config).list.find((x) => x.id === op.tool);
+    if (!def) return fail('ない道具');
+    const lv = toolLv(L, def.id), c = toolCost(config, def.id, lv);
+    if (!c) return fail('もう最高のレベル');
+    if (op.lv != null && op.lv !== lv + 1) return fail('もう上がっている');
+    const have = mkHave(L, null, MK_COIN);
+    if (have < c.coin) return fail(`島コインが あと ${c.coin - have} 枚`);
+    for (const [it, n] of c.items) { const h = countOf(inv, it); if (h < n) return fail(`${nm(it)}が あと ${n - h} 個`); }
+    for (const [it, n] of c.items) takeFrom(inv, it, n);
+    L.coin = have - c.coin; L.tools = { ...(L.tools && typeof L.tools === 'object' && !Array.isArray(L.tools) ? L.tools : {}), [def.id]: lv + 1 };
+    text = `${def.name}を Lv${lv + 1} に`;
   } else return fail('形がちがう');
   L.inv = inv;
   if (gear) L.kit = gear;
@@ -2362,6 +2384,65 @@ export function gardenRun(config, plots0, today, ops, who, { done = 0 } = {}) {
   }
   return { ok: true, plots, gains: Object.entries(gains), acts };
 }
+
+// ---------- 道具のレベル（テスト。12/11 本人：持ち物とは別の「道具」の欄。画面 js/play/tools.js） ----------
+//   L.tools = { rod: 2, axe: 1, ... }（書いていない道具は Lv1）。上げるのは { t: 'tlv', tool, lv? }（lv は上げたあとのレベル。二重押しよけ）
+//   上げるのに島コイン（L.coin）と素材（持ち物）を使う。効き目は toolFx：
+//     釣りざお＝レア狙いの枠が広く・レアが少し出やすい／斧・つるはし・じょうろ＝おてつだいで素材がおまけ／スコップ＝宝探しで掘れる所が広い
+export const TOOL_DEF = {
+  max: 5,
+  list: [
+    { id: 'rod', name: '釣りざお', icon: 'wood_fishing_rod', mat: 'log' },
+    { id: 'axe', name: '斧', icon: 'wood_axe', mat: 'log' },
+    { id: 'pick', name: 'つるはし', icon: 'wood_pickaxe', mat: 'cobble' },
+    { id: 'can', name: 'じょうろ', icon: 'can', mat: 'cobble' },
+    { id: 'shovel', name: 'スコップ', icon: 'wood_shovel', mat: 'log' },
+  ],
+  // cost[n] は Lv(n-1) → Lv n に上げる分：島コイン・道具ごとの素材（mat）の数・ほかの素材
+  // 12/11 本人「要求を上げてよい。Lv5 は長く遊んだ人のご褒美」：はじめの案の 2.5 倍くらい・Lv5 は 4 倍
+  cost: [null, null, { coin: 250, mat: 25 }, { coin: 600, mat: 50, more: [['iron', 8]] }, { coin: 1500, mat: 80, more: [['gold', 8]] }, { coin: 4000, mat: 150, more: [['diamond', 6]] }],
+};
+export const toolCfg = (config) => { const c = (config && config.tools) || {}; return { ...TOOL_DEF, ...c, list: c.list || TOOL_DEF.list, cost: c.cost || TOOL_DEF.cost }; };
+export const toolLv = (L, id) => { const n = L && L.tools && L.tools[id]; return Number.isInteger(n) && n >= 1 ? n : 1; };
+// Lv lv から 1 つ上げる分 { coin, items: [[物, 数]] }。いちばん上なら null
+export function toolCost(config, id, lv) {
+  const T = toolCfg(config), def = T.list.find((x) => x.id === id), c = T.cost[lv + 1];
+  if (!def || lv >= T.max || !c) return null;
+  return { coin: c.coin || 0, items: [...(c.mat ? [[def.mat, c.mat]] : []), ...(c.more || [])] };
+}
+// レベルの効き目（Lv1 は何もなし）
+export function toolFx(config, id, lv) {
+  const k = Math.max(0, (Number.isInteger(lv) ? lv : 1) - 1);
+  if (id === 'rod') return { bar: 1 + 0.1 * k, rare: 1 + 0.2 * k };
+  if (id === 'shovel') return { dig: 1 + 0.25 * k };
+  return { extra: k };
+}
+// おてつだいと道具（木＝斧・石＝つるはし・畑＝じょうろ）。おまけの素材
+export const TOOL_CHORE = { tree: ['axe', 'log'], rock: ['pick', 'cobble'], field: ['can', 'wheat'] };
+
+// ---------- レア狙いの釣り（テスト。画面 js/play/rarefish.js）：魚は受け口が決める。star が大きいほど暴れる ----------
+//   釣りざおのレベルで star 2 以上の重みが増える（toolFx の rare）。ストーンは出さない
+export const RARE_FISH = [['fish_kasago', 1, 34], ['fish_tai', 2, 30], ['fish_hoshi', 2, 16], ['fish_maguro', 3, 14], ['fish_same', 4, 6]];
+export function rarePick(config, rnd, rodLv = 1) {
+  const FC = (config && config.fishing) || {}, src = Array.isArray(FC.rare) ? FC.rare : RARE_FISH, mul = toolFx(config, 'rod', rodLv).rare;
+  const list = src.map(([it, star, w]) => [it, star, star >= 2 ? w * mul : w]);
+  let sum = 0; for (const x of list) sum += x[2];
+  let r = rnd() * sum, pick = list[list.length - 1];
+  for (const x of list) { r -= x[2]; if (r < 0) { pick = x; break; } }
+  const sz = (FC.sizes || {})[pick[0]] || { min: 20, max: 40 }, min = +sz.min || 0, max = Math.max(min, +sz.max || min), big = sz.bigMax > max && rnd() < 0.06;
+  const cm = Math.round(big ? max + (sz.bigMax - max) * Math.pow(rnd(), 1.5) : min + (max - min) * Math.pow(rnd(), 1.6));
+  return { item: pick[0], star: pick[1], cm };
+}
+
+// ---------- 島ダッシュ（ゲーセン。js/play/runner.js）：取ったコインを島コインに ----------
+//   1 回 runner.perRun 枚・1 日 runner.perDay 枚まで（ほかと同じ dayMax の中）。走った距離と時間から、ありえない記録ははねる
+export function coinRunnerCheck(config, run) {
+  const R = coinCfg(config).runner, d = Number(run && run.dist), s = Number(run && run.sec), c = run && run.coins;
+  if (![d, s].every(Number.isFinite) || !Number.isInteger(c) || d < 0 || s <= 0 || s > 3 * 3600 || c < 0) return { ok: false, why: '形がちがう' };
+  if (d > s * R.maxSpeed + 5 || c > Math.floor(d * R.perM) + 2) return { ok: false, why: '記録がおかしい' };
+  return { ok: true, want: Math.min(c, R.perRun) };
+}
+export const coinRunnerRoom = (config, day) => Math.max(0, coinCfg(config).runner.perDay - (Number(day && day.runCoin) || 0));
 // ==== 工房の決まり：ここまで ====
 
 // ---------- 8) 工房（play.html の「持ち物」。決まりは上の「工房の決まり」＝ js/workshop.js の写し。毎日の更新の側は tools/workshop.js） ----------
@@ -2405,6 +2486,98 @@ export function dayGain(day, items, src, nowMs, stones = []) {
   (day.gains = day.gains || []).push(op);
   return op;
 }
+// ---------- 島コイン（config.coin。決まりは「工房の決まり」の中の「島コイン」。数えるのはここだけ。画面は数を出すだけ） ----------
+// 増える・減るは { t: 'coin', n, src } として、その日の記録（pd）の gains に積む（pd を書く時にいっしょに書くので、書き込みは増えない）。
+// 持っている数は wsPending と simulate（公開の life.json の L.coin ＋ まだ毎日の更新に入っていない分）。もらう分は 1 日 dayMax 枚まで（day.coinIn）
+export function dayCoin(day, n, src, nowMs, cfg) {
+  if (n > 0) { n = Math.min(n, coinRoom(cfg, day)); if (n <= 0) return null; day.coinIn = (day.coinIn || 0) + n; }
+  const op = { id: rid(), t: 'coin', n, src, at: new Date(nowMs).toISOString() };
+  (day.gains = day.gains || []).push(op);
+  return op;
+}
+// 回数がとどいたミッションの島コイン（釣り・おてつだい・宝探し・ゲーセンの頼みの中で呼ぶ。同じ pd の書き込みに入る）
+export function dayMissions(day, cfg, nowMs) {
+  if (!coinCfg(cfg).on) return [];
+  const out = [];
+  return coinMissionStep(cfg, day, (m) => { const op = dayCoin(day, m.coin, 'mission', nowMs, cfg); return op ? op.n : 0; });
+}
+async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, env, v, nowMs); return mkHave(simulate(cfg, P.L0, P.gains, P.ops).L, null, MK_COIN); }
+//   GET  /play/coin … { coin, day: { coinIn, room, mis, spins, workMin, work }, missions, jobs, price, roulette }
+//   POST /play/coin … { t: 'arcade' }（きょうゲーセンで遊んだ：ミッション）| { t: 'roulette', pick: 'red'|'black'|'green', bet }
+//                     | { t: 'medal', times }（price.medal の分ずつ）| { t: 'medicine' } | { t: 'gacha', kind: 'look'|'room' }（段はここで引く）
+//                     | { t: 'work', job, act: 'in'|'out' }（in で時刻を残し、out で 時給 × 時間 ＋ 売れた数 × sale）
+async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
+  const C = coinCfg(cfg);
+  if (!C.on) return res({ error: '島コインはまだ準備中です' }, 403);
+  const view = async (extra = {}) => { // own：集めた着せ替えとインテリアのレシピ
+    const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, P.ops).L;
+    return res({ coin: mkHave(L, null, MK_COIN), own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], ms: (coinMissionSlots(cfg, day), day.ms), spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
+  };
+  if (request.method === 'GET') return view();
+  const save = () => kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
+  const pay = async (cost, src) => { const have = await coinHave(kv, env, v, nowMs, cfg); if (have < cost) return false; dayCoin(day, -cost, src, nowMs, cfg); return true; };
+  const t = body.t;
+  if (t === 'arcade') {
+    if (day.arcade) return view(); // 1 日 1 回だけ書く
+    day.arcade = 1; const got = dayMissions(day, cfg, nowMs); await save(); return view({ missionsGot: got });
+  }
+  if (t === 'runner') { // 島ダッシュ（テスト）：走り終わりにまとめて 1 回。{ dist（m）, sec（秒）, coins（取った数） }。ありえない記録ははねる
+    const ck = coinRunnerCheck(cfg, { dist: body.dist, sec: body.sec, coins: body.coins });
+    if (!ck.ok) return res({ error: 'bad op', why: ck.why }, 400);
+    if ((day.runs || 0) >= 200) return res({ error: 'limit' }, 429);
+    const want = Math.min(ck.want, coinRunnerRoom(cfg, day)), op = want > 0 ? dayCoin(day, want, 'runner', nowMs, cfg) : null, got = op ? op.n : 0;
+    day.runCoin = (day.runCoin || 0) + got; day.runs = (day.runs || 0) + 1;
+    if (!day.arcade) day.arcade = 1; // ゲーセンで遊んだ（ミッション）
+    const mg = dayMissions(day, cfg, nowMs); await save();
+    return view({ runner: { got, room: coinRunnerRoom(cfg, day) }, ...(mg.length ? { missionsGot: mg } : {}) });
+  }
+  if (t === 'roulette') {
+    const bets = (Array.isArray(body.bets) ? body.bets : []).slice(0, 41).map((b) => (b && typeof b === 'object' ? { type: String(b.type || '').slice(0, 8), amt: b.amt, ...(b.type === 'num' ? { n: b.n } : {}) } : null));
+    const bet = rlBetsTotal(cfg, bets); // 台と同じ賭け方（赤・黒・偶数・奇数・1〜18・19〜36・数字）。合計は roulette.min〜max
+    if (!bet) return res({ error: 'bad op' }, 400);
+    if ((day.spins || 0) >= C.roulette.perDay) return res({ error: 'limit' }, 429);
+    if (!(await pay(bet, 'roulette'))) return res({ error: '島コインが足りない' }, 400);
+    const r = coinRoulette(cfg, bets, wsRnd(env)); // どこに止まるかはここで決める（画面の台はこの数に止める）
+    day.spins = (day.spins || 0) + 1;
+    if (r.back) dayCoin(day, r.back, 'roulette', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 当たりの払い戻しは 1 日の上限に数えない（かけた分から出るので）
+    await save(); return view({ spin: r });
+  }
+  if (t === 'medal') {
+    const times = body.times == null ? 1 : body.times, [cost, medals] = C.price.medal;
+    if (!Number.isInteger(times) || times < 1 || times > 10) return res({ error: 'bad op' }, 400);
+    if (!(await pay(cost * times, 'medal'))) return res({ error: '島コインが足りない' }, 400);
+    await save(); return view({ medals: medals * times });
+  }
+  if (t === 'medicine') {
+    if (!(await pay(C.price.medicine, 'medicine'))) return res({ error: '島コインが足りない' }, 400);
+    await save(); return view({ medicine: 1 });
+  }
+  if (t === 'gacha') {
+    const kind = body.kind === 'room' ? 'room' : body.kind === 'look' ? 'look' : null;
+    if (!kind) return res({ error: 'bad op' }, 400);
+    const cat = await siteFile(env, 'gacha', nowMs); // 中身の一覧（data/gacha.json。tools/gacha_catalog.mjs）
+    if (!cat || !Array.isArray(cat[kind]) || !cat[kind].length) return res({ error: 'ガチャの準備中です' }, 503);
+    if (!(await pay(kind === 'room' ? C.price.gachaRoom : C.price.gachaLook, 'gacha'))) return res({ error: '島コインが足りない' }, 400);
+    const rnd = wsRnd(env), rank = coinGachaRank(cfg, rnd, kind), it = coinGachaPick(cfg, cat, kind, rank, rnd) || coinGachaPick(cfg, cat, kind, 'N', rnd); // 段と品はここで決める
+    if (!it) return res({ error: 'ガチャの準備中です' }, 503);
+    const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, [...P.ops, ...(day.gains || []).filter((g) => g && !P.ops.some((o) => o.id === g.id))]).L;
+    const dup = kind === 'look' && (Array.isArray(L.looks) ? L.looks : []).includes(it.id); // 家具は何個でも持てる（同じ物が出てもそのまま渡す）
+    if (dup) dayCoin(day, C.gacha.dupBack, 'gacha', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 持っている物：島コインを少しもどす（1 日の上限に数えない）
+    else (day.gains = day.gains || []).push({ id: rid(), t: 'own', kind, item: it.id, name: it.name, at: new Date(nowMs).toISOString() }); // 持ち物に入れるのは毎日の更新（その日の記録といっしょに書くので書き込みは増えない）
+    await save(); return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });
+  }
+  if (t === 'work') {
+    const job = String(body.job || '');
+    if (!C.jobs[job]) return res({ error: 'bad op' }, 400);
+    if (body.act === 'in') { if (day.work) return res({ error: 'もう働いています' }, 400); if ((day.workMin || 0) >= C.workMaxH * 60) return res({ error: 'limit' }, 429); day.work = { job, at: nowMs }; await save(); return view(); }
+    if (body.act !== 'out' || !day.work || day.work.job !== job) return res({ error: 'bad op' }, 400);
+    const p = coinWorkPay(cfg, job, (nowMs - day.work.at) / 60e3, day.workMin || 0, wsRnd(env));
+    day.work = null; day.workMin = (day.workMin || 0) + p.min;
+    const op = p.wage + p.bonus > 0 ? dayCoin(day, p.wage + p.bonus, 'work', nowMs, cfg) : null;
+    await save(); return view({ work: { ...p, got: op ? op.n : 0 } });
+  }
+  return res({ error: 'bad op' }, 400);
+}
 // 前の形（wk に積む）。遊びからは使わない
 async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
   const k = `wk:${date}:${v}`, m = await readJ(kv, k, { ops: [] });
@@ -2421,13 +2594,23 @@ const wsFree = (m) => (m.ops || []).filter((o) => o && WS_FREE.includes(o.t)).le
 async function wsStats(kv, env, v, nowMs, cfg) {
   try { const P = await wsPending(kv, env, v, nowMs); return gearStats(cfg, simulate(cfg, P.L0, P.gains, P.ops).L.kit); } catch (e) { return gearStats(cfg, null); }
 }
+// 今の持ち物（道具のレベル L.tools を見る時）。読めなければ空
+async function wsLife(kv, env, v, nowMs, cfg) {
+  try { const P = await wsPending(kv, env, v, nowMs); return simulate(cfg, P.L0, P.gains, P.ops).L; } catch (e) { return {}; }
+}
+// レア狙いの釣りの魚：同じ村人・同じ日・同じ回なら何度聞いても同じ（秘密の文字と混ぜるので、画面からは選べない）。書き込みなしで先に見せられる
+async function rareRnd(env, v, date, n) {
+  const h = await sha256Hex(`${env.META_APP_SECRET || env.IG_APP_SECRET || 'town'}|rare|${v}|${date}|${n}`);
+  let a = parseInt(h.slice(0, 8), 16) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 const wsStone = (cfg, st, src, rnd) => (rnd() < (gearCfg(cfg).drop[src] || 0) * gearBoost(st, 'u_find') ? rollStone(cfg, rnd, rid()) : null);
 async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env }) {
   const W = wsCfg(cfg), k = `wk:${date}:${v}`;
   const P = await wsPending(kv, env, v, nowMs), sim = simulate(cfg, P.L0, P.gains, P.ops);
   const today = await readJ(kv, k, { ops: [] });
   today.ops = today.ops || [];
-  const view = () => ({ inv: sim.L.inv, slots: sim.L.slots || 3, kit: sim.L.kit || null, ops: P.ops.map((op, i) => ({ ...op, ok: sim.results[i].ok, why: sim.results[i].why || null })), gains: P.gains, left: Math.max(0, W.perDay - wsAsked(today)), perDay: W.perDay });
+  const view = () => ({ inv: sim.L.inv, slots: sim.L.slots || 3, kit: sim.L.kit || null, tools: sim.L.tools || {}, coin: mkHave(sim.L, null, MK_COIN), ops: P.ops.map((op, i) => ({ ...op, ok: sim.results[i].ok, why: sim.results[i].why || null })), gains: P.gains, left: Math.max(0, W.perDay - wsAsked(today)), perDay: W.perDay });
   if (path === '/shop/state' && request.method === 'GET') return res(view());
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   let op;
@@ -2435,6 +2618,7 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     const t = body.t;
     if (t === 'send' || t === 'sell') op = { t, items: (Array.isArray(body.items) ? body.items : []).slice(0, 12).map((x) => (Array.isArray(x) ? [String(x[0]).slice(0, 40), x[1]] : ['', 0])) }; // sell：直売所（野菜畑）で野菜を島コインに
     else if (t === 'craft') op = { t, recipe: String(body.recipe || '').slice(0, 40) };
+    else if (t === 'tlv') op = { t, tool: String(body.tool || '').slice(0, 12), ...(Number.isInteger(body.lv) ? { lv: body.lv } : {}) }; // 道具のレベル（テスト）：島コインと素材は applyOp が確かめる
     else if (t === 'trade') {
       op = { t, trade: String(body.trade || '').slice(0, 40), times: body.times == null ? 1 : body.times };
       // 「どれでも」で出す物（{ 物: 数 }）。正しいかは applyOp が確かめる

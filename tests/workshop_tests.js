@@ -164,7 +164,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       assert.strictEqual(pl.status, 403);
       const res = await W.default.fetch(new Request('https://w.example/play/pull?days=1', { headers: { Authorization: 'Bearer ' + 'q'.repeat(24) } }), env, {});
       const pj = await res.json(), d = Object.keys(pj.shop)[0];
-      assert.deepStrictEqual(pj.shop[d].bob.map((o) => o.t), ['send', 'craft', 'gain', 'gain', 'open'], 'もらった物も同じ列に時刻の順で');
+      assert.deepStrictEqual(pj.shop[d].bob.map((o) => o.t).filter((t) => t !== 'coin'), ['send', 'craft', 'gain', 'gain', 'open'], 'もらった物も同じ列に時刻の順で（島コインが on の時は、ミッションの島コイン coin も間に入る）');
       assert.strictEqual(pj.shop[d].bob[3].src, 'treasure'); assert.ok(!pj.shop[d].bob[3].items.some(([k]) => k === 'treasure_box'), '宝探しは中身だけ');
       assert.strictEqual(pj.shop[d].bob[2].src, 'fish'); assert.strictEqual(pj.shop[d].bob[2].items.length, 2, '魚と激レア');
       assert.strictEqual(pj.days[d].bob.box || 0, 0,'宝探しは宝箱を数えない（その場で開ける）'); assert.strictEqual(pj.days[d].bob.legend.length, 1);
@@ -366,5 +366,84 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     assert.ok(!/(課金|購入|円で|￥|\$\d+円|ドルで)/.test(bag + main), '本物のお金で買う仕組みはない');
     assert.ok(!/いちばん乗り|いちばんに|最初に見つけ/.test(main), '宝探しは競争の言い方をしない');
     assert.ok(!/マイクラ|マインクラフト|CS:?GO|カウンターストライク/i.test(bag + main + fs.readFileSync(path.join(ROOT, 'js', 'workshop.js'), 'utf8')), '作品の名前を入れない');
+  });
+
+  at('島コイン：受け口だけが数える（ミッション・お仕事・1 日の上限・ルーレット・メダル・お薬・ガチャ）・足りない時は出せない・毎日の更新で L.coin に入る', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), WS = await imp('js/workshop.js');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const store = new Map();
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const C = { ...cfg(), coin: { on: true, dayMax: 60 } };
+    const life = { bob: { level: 1, badges: {}, slots: 9, coin: 30, inv: [null, null, null] } };
+    const realFetch = globalThis.fetch, realRnd = Math.random; Math.random = () => 0; // ミッションの次の枠はいつも一覧の先頭（たまたま別のミッションが同時にとどいて数が変わらないように）
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(C), { status: 200 }); if (u.endsWith('/data/gacha.json')) return new Response(fs.readFileSync(path.join(ROOT, 'data', 'gacha.json'), 'utf8'), { status: 200 });
+      if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 });
+      if (u.endsWith('/data/workshop.json')) return new Response(JSON.stringify({ seen: [] }), { status: 200 });
+      return new Response('{}', { status: 404 });
+    };
+    let rv = [];
+    const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', _rnd: () => rv.shift() ?? 0.5 };
+    const call = async (p, tok, body) => { const res = await W.default.fetch(new Request('https://w.example' + p, { method: body === undefined ? 'GET' : 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: body === undefined ? undefined : JSON.stringify(body) }), env, { waitUntil: () => {} }); return { status: res.status, j: await res.json().catch(() => null) }; };
+    try {
+      const tk = await W.issueMe(env, 'bob');
+      let r = await call('/play/coin', tk);
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.coin, 30, '公開の life.json の L.coin');
+      assert.strictEqual((await call('/play/coin')).status, 401);
+      // 足りない物は出せない（メダル 100 枚 → 10 枚）
+      r = await call('/play/coin', tk, { t: 'medal' }); assert.strictEqual(r.status, 400); assert.match(r.j.error, /足りない/);
+      // ミッション：釣り 3 回で 1 回だけ。ゲーセンは 1 日 1 回だけ書く
+      const fk = C.fishing.seaFish[0][0], cm = C.fishing.sizes[fk].min;
+      for (let i = 0; i < 2; i++) { r = await call('/play/fish', tk, { item: fk, cm }); assert.ok(!r.j.missionsGot); }
+      r = await call('/play/fish', tk, { item: fk, cm }); assert.deepStrictEqual(r.j.missionsGot.map((m) => [m.id, m.coin]), [['fish3', 20]]);
+      r = await call('/play/fish', tk, { item: fk, cm }); assert.ok(!r.j.missionsGot, '同じミッションは 1 日 1 回');
+      r = await call('/play/coin', tk, { t: 'arcade' }); assert.deepStrictEqual(r.j.missionsGot.map((m) => m.coin), [10]); assert.strictEqual(r.j.coin, 60);
+      const puts = store.size; r = await call('/play/coin', tk, { t: 'arcade' }); assert.strictEqual(r.j.coin, 60); assert.strictEqual(store.size, puts);
+      // お仕事：時給 × 時間 ＋ 売れた数 × sale。上限（dayMax 60 のうち、もう 30 もらった）で切る
+      assert.strictEqual((await call('/play/coin', tk, { t: 'work', job: 'nope', act: 'in' })).status, 400);
+      r = await call('/play/coin', tk, { t: 'work', job: 'bakery', act: 'in' }); assert.strictEqual(r.j.day.work.job, 'bakery');
+      const dk = [...store.keys()].find((k) => k.startsWith('pd:'));
+      const d0 = JSON.parse(store.get(dk)); d0.work.at -= 120 * 60e3; store.set(dk, JSON.stringify(d0)); // 2 時間前に入った
+      rv = [0, 0];
+      r = await call('/play/coin', tk, { t: 'work', job: 'bakery', act: 'out' });
+      assert.deepStrictEqual([r.j.work.min, r.j.work.wage, r.j.work.sold, r.j.work.bonus], [120, 40, 4, 12]);
+      assert.strictEqual(r.j.work.got, 30, '1 日の上限まで'); assert.strictEqual(r.j.coin, 90); assert.strictEqual(r.j.day.room, 0);
+      // ルーレット：かけた分を出して、当たれば倍（払い戻しは上限に数えない）。外れはそのまま
+      rv = [1 / 37]; r = await call('/play/coin', tk, { t: 'roulette', bets: [{ type: 'red', amt: 20 }] }); assert.strictEqual(r.j.spin.n, 1); assert.strictEqual(r.j.spin.back, 40); assert.strictEqual(r.j.coin, 110);
+      rv = [2 / 37]; r = await call('/play/coin', tk, { t: 'roulette', bets: [{ type: 'red', amt: 20 }] }); assert.strictEqual(r.j.spin.back, 0); assert.strictEqual(r.j.coin, 90);
+      assert.strictEqual((await call('/play/coin', tk, { t: 'roulette', bets: [] })).status, 400, '賭けがない');
+      assert.strictEqual((await call('/play/coin', tk, { t: 'roulette', bets: [{ type: 'num', n: 7, amt: 101 }] })).status, 400, 'かける数の上限');
+      assert.strictEqual((await call('/play/coin', tk, { t: 'roulette', bets: [{ type: 'num', n: 40, amt: 1 }] })).status, 400, 'ない数字');
+      assert.deepStrictEqual([WS.rlWins({ type: 'num', n: 0, amt: 2 }, 0), WS.rlWins({ type: 'red', amt: 2 }, 0), WS.rlWins({ type: 'high', amt: 3 }, 19), WS.rlWins({ type: 'even', amt: 3 }, 7)], [72, 0, 6, 0], '台と同じ払い戻し');
+      // お薬・ガチャ（段は受け口が引く）・メダル
+      r = await call('/play/coin', tk, { t: 'medicine' }); assert.strictEqual(r.j.coin, 80);
+      assert.strictEqual((await call('/play/coin', tk, { t: 'gacha', kind: 'look' })).status, 400, '300 枚ないとガチャは引けない（1 回 300）');
+      // 毎日の更新：pd の gains の coin を L.coin に当てる（simulate と同じ答え）
+      const P = JSON.parse(store.get(dk)).gains;
+      const sim = WS.simulate(C, life.bob, [], P);
+      assert.strictEqual(sim.L.coin, 80); assert.ok(sim.results.every((x) => x.ok));
+      assert.strictEqual(WS.applyOp(C, { coin: 5, inv: [] }, { t: 'coin', n: -10, src: 'gacha' }).ok, false, '足りない時は減らない');
+      assert.strictEqual(WS.applyOp(C, { coin: 5, inv: [] }, { t: 'coin', n: 10, src: 'hack' }).ok, false, '知らない src は通さない');
+      // ガチャ：品も受け口が data/gacha.json から選ぶ。出た物は own として積み、毎日の更新で L.looks / L.furn（家具はそのまま個数で）に入る。持っている着せ替えはコインを少しもどす
+      C.coin.price = { gachaLook: 30, gachaRoom: 5 }; W._resetSiteConfig();
+      const GC = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gacha.json'), 'utf8')), firstN = GC.look.find((x) => x[2] === 'N' && x[3] !== 'skin');
+      rv = [0, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'look' }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      assert.deepStrictEqual([r.j.gacha.id, r.j.gacha.rank, r.j.gacha.dup, r.j.coin], [firstN[0], 'N', false, 50]);
+      rv = [0, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'look' }); assert.deepStrictEqual([r.j.gacha.dup, r.j.gacha.back, r.j.coin], [true, 20, 40], '持っている物は 20 枚もどる');
+      rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.ok(r.j.gacha.id.startsWith('F:') && r.j.gacha.rank === 'SSR', 'インテリアは家具');
+      const fid = r.j.gacha.id; rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.deepStrictEqual([r.j.gacha.id, r.j.gacha.dup, r.j.gacha.back], [fid, false, 0], '同じ家具でももどさず、そのまま渡す');
+      const sim2 = WS.simulate(C, life.bob, [], JSON.parse(store.get(dk)).gains);
+      assert.ok(sim2.results.every((x) => x.ok)); assert.deepStrictEqual([sim2.L.looks, sim2.L.furn, sim2.L.coin], [[firstN[0]], { [fid]: 2 }, 30]);
+      assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'room', item: 'L001' }).ok, false, 'インテリアは家具だけ');
+      assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'look', item: '../x' }).ok, false, '知らない形は通さない');
+      assert.ok(GC.look.length > 100 && GC.room.length > 50 && GC.look.every((x) => /^(L\d{3}|S\d{1,3})$/.test(x[0])) && GC.room.every((x) => /^F:[a-z0-9_]{1,40}$/.test(x[0])), '一覧の id');
+      // ガチャの段の確率（合計 100）
+      const R = WS.coinCfg(C).gacha.rate; assert.strictEqual(Object.values(R).reduce((a, b) => a + b, 0), 100);
+      assert.strictEqual(WS.coinGachaRank(C, () => 0.999), 'SSR'); assert.strictEqual(WS.coinGachaRank(C, () => 0), 'N');
+      // 島コインが off の間は受け口も閉じる
+      C.coin.on = false; W._resetSiteConfig();
+      assert.strictEqual((await call('/play/coin', tk)).status, 403);
+    } finally { globalThis.fetch = realFetch; Math.random = realRnd; W._resetSiteConfig(); W._resetSiteFiles(); }
   });
 };

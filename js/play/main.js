@@ -13,11 +13,10 @@ import { makeStore } from './store.js';
 import { pickCatch, biteDelay, judgeHook, sizeWord, CHORES, jstHour, isNight, leftOf, leftWord, msToReset, beepInterval, beepPitch, detectWord, DETECT } from './rules.js';
 import { makeDetector, holdDetector, coilPos, makeBeeper } from './detector.js';
 import { makeBag } from './bag.js';
-import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg } from '../workshop.js';
+import { TIER_LOOK, gearStats, gearBoost, stoneIcon, kitLook, caveIsOpen, gardenCfg, toolFx } from '../workshop.js';
 import { makeCave } from './cave.js';
 import { makeFarm } from './farm.js'; // 野菜畑と直売所（テスト。config.farming.garden.on の時だけ）
 import { makeTrade } from './trade.js';
-import { releaseTiles, mountCoinRelease } from './coinrelease.js';
 import { loadGenderTags, pickedGender, withGender } from './gender.js'; // 前に選んだ性別を見た目に入れる（選ぶ欄は出さない）
 
 nav('play.html');
@@ -71,7 +70,7 @@ async function main() {
   const REACH = { tree: reachOf(H, 'chop', CHORES.tree.tool), rock: reachOf(H, 'dig', CHORES.rock.tool), bush: reachOf(H, 'gather', CHORES.bush.tool), field: reachOf(H, 'water', CHORES.field.tool) };
   REACH.field = { ...REACH.field, front: Math.min(REACH.field.front, 0.35) }; // じょうろの口は畑の上へ出す（低い畑なので体だけ外にいればよい）
   const HALF = { tree: 0.5, rock: 0.5, bush: 0.63, field: 1.1 }; // 畑は枠の外まで // しげみは実の粒が面から出ている分まで
-  window.PLAY = { S, H, REACH, camera, controls, renderer }; // 確かめ用
+  window.PLAY = { S, H, REACH, camera, controls, renderer, v }; // v：ゲーセンの島ダッシュで自分のスキンを使う // 確かめ用
   const rodKind = 'rod:' + ((/^(stone|iron|gold|diamond)_fishing_rod$/.exec(((L.inv || []).find((s) => s && /fishing_rod$/.test(s.item)) || {}).item || '') || [])[1] || 'wood');
 
   // 浮きと糸
@@ -86,6 +85,12 @@ async function main() {
   line.visible = false; S.scene.add(line);
   const alert = document.createElement('div'); alert.className = 'pbite'; alert.textContent = '！'; alert.hidden = true; stage.append(alert);
   const tag = document.createElement('div'); tag.className = 'nametag ptag'; tag.textContent = v.display; stage.append(tag);
+  // レア狙いの釣り（テスト。見本・?rare=1・?coin=1・config.play.rare の時だけ）：右上で「ふつう／レア狙い」を切りかえる
+  const rareOk = !guest && (W.mode === 'demo' || /[?&](rare|coin)=1\b/.test(location.search) || !!(config.play && config.play.rare));
+  const modeEl = document.createElement('div'); modeEl.className = 'pmode'; modeEl.hidden = true;
+  modeEl.innerHTML = '<button type="button" data-m="0" class="on">ふつう</button><button type="button" data-m="1">レア狙い</button>'; stage.append(modeEl);
+  modeEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || F.state !== 'ready') return; F.rare = b.dataset.m === '1'; modeEl.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); fishUi(); });
+  let toolsNow = {}; // 道具のレベル（テスト。持ち物の受け口の答えの tools）
 
   // 宝箱（きょうの場所。地面の中にうまっていて、掘り出すまで見えない）
   const chest = S.placeChest(store.date);
@@ -134,8 +139,8 @@ async function main() {
     left.textContent = leftText('fish'); left.hidden = guest; bar.hidden = true;
     const n = leftOf(day, P, 'fish');
     if (guest) { act.hidden = true; say('見本の村人が釣りをしています'); return; }
-    act.hidden = false;
-    if (F.state === 'ready') { act.disabled = n <= 0; act.innerHTML = n > 0 ? `${icon('fish', { size: 22 })}<span>竿を振る</span>` : '<span>きょうはおしまい（また明日）</span>'; say(n > 0 ? '「竿を振る」で浮きを投げます。浮きが沈んだらすぐ「引く！」' : ''); }
+    act.hidden = F.state === 'reel'; modeEl.hidden = !rareOk || F.state !== 'ready' || n <= 0;
+    if (F.state === 'ready') { act.disabled = n <= 0; act.innerHTML = n > 0 ? `${icon('fish', { size: 22 })}<span>${F.rare ? 'レアを狙う' : '竿を振る'}</span>` : '<span>きょうはおしまい（また明日）</span>'; say(n > 0 ? (F.rare ? '沈んだら「引く！」→ わくで魚を追う' : '「竿を振る」で浮きを投げます。浮きが沈んだらすぐ「引く！」') : ''); }
     else if (F.state === 'wait' || F.state === 'bite') { act.disabled = false; act.innerHTML = `<span>引く！</span>`; act.classList.add('hot'); }
     else { act.disabled = true; }
     if (F.state !== 'wait' && F.state !== 'bite') act.classList.remove('hot');
@@ -143,11 +148,27 @@ async function main() {
   function cast() {
     if (F.state !== 'ready' || leftOf(day, P, 'fish') <= 0) return;
     F.state = 'windup'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'windup', k: 0 }; say(''); fishUi();
+    F.peek = null; if (F.rare) store.rarePeek().then((r) => { F.peek = r.rare; F.rodLv = r.rod; }).catch((e) => say(e.message)); // どの魚かは受け口が先に決める
   }
   async function hook() {
     if (F.state !== 'wait' && F.state !== 'bite') return;
-    const now = clock.getElapsedTime();
-    finish(judgeHook(now, F.biteAt, P.biteWindow));
+    const now = clock.getElapsedTime(), res = judgeHook(now, F.biteAt, P.biteWindow);
+    if (F.rare && res === 'hit' && F.peek) { startReel(); return; }
+    finish(res);
+  }
+  // レア狙い：引き合い（js/play/rarefish.js）。満タンで釣れる・空で逃げる
+  function startReel() {
+    F.state = 'reel'; alert.hidden = true; say(''); fishUi();
+    const pk = F.peek;
+    import('./rarefish.js').then((m) => { F.reel = window.PLAY.reel = m.openReel({ host: stage, fish: { item: pk.item, star: pk.star, name: (items[pk.item] || {}).name || pk.item }, rodLv: F.rodLv || 1, config, onDone: finishRare }); });
+  }
+  async function finishRare(ok) {
+    const pk = F.peek; F.reel = null; F.peek = null;
+    F.state = 'hook'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'hook', k: 0 }; fishUi();
+    F.got = ok ? { item: pk.item, cm: pk.cm, kind: 'fish', big: false, star: pk.star } : null; F.res = ok ? 'hit' : 'escape';
+    try { day = await store.useRare(ok); } catch (e) { say(e.message); }
+    left.textContent = leftText('fish');
+    renderInfo();
   }
   async function finish(res) {
     F.state = 'hook'; F.t0 = clock.getElapsedTime(); H.rod = { phase: 'hook', k: 0 }; alert.hidden = true; fishUi();
@@ -173,6 +194,9 @@ async function main() {
       if (sink > 0 && F.state === 'wait') { F.state = 'bite'; alert.hidden = false; say('今だ！'); }
       bob.position.set(F.land.x, WATER_Y + Math.sin(t * 2.2) * 0.03 - sink * 0.2, F.land.z);
       if (t >= F.biteAt + P.biteWindow + 0.05) finish('late');
+    } else if (F.state === 'reel') { // 引き合いの間：浮きは水の中で暴れ、村人は竿を立てて引く
+      H.rod = { phase: 'hook', k: 0.3 + 0.12 * Math.sin(t * 7) };
+      bob.position.set(F.land.x + Math.sin(t * 9) * 0.1, WATER_Y - 0.14 + Math.sin(t * 13) * 0.04, F.land.z + Math.cos(t * 7) * 0.08);
     } else if (F.state === 'hook') {
       H.rod.k = Math.min(1, k / 0.45);
       const u = Math.min(1, k / 0.6), tip = rodTip(H);
@@ -192,12 +216,12 @@ async function main() {
     const g = F.got;
     const back = () => { H.mode = 'rod'; H.ch.userData.showFish = null; H.rod = { phase: 'ready', k: 0 }; F.state = 'turn'; fishUi(); faceTo(H, S.fishSpot.yaw, () => { F.state = 'ready'; fishUi(); }); };
     onCardClose = back;
-    if (!g) { showCard(`<div class="pc-miss">${icon('waves', { size: 40 })}<h3>${F.res === 'early' ? '早すぎた！' : 'おそかった…'}</h3><p>魚に逃げられました。${F.res === 'early' ? '浮きが沈んでから引こう。' : '浮きが沈んだら、すぐ引こう。'}</p><p class="muted">${leftText('fish')}</p><button type="button" class="btn pc-ok">もう一度</button></div>`); return; }
+    if (!g) { showCard(`<div class="pc-miss">${icon('waves', { size: 40 })}<h3>${F.res === 'early' ? '早すぎた！' : F.res === 'escape' ? '逃げられた…' : 'おそかった…'}</h3><p>魚に逃げられました。${F.res === 'early' ? '浮きが沈んでから引こう。' : F.res === 'escape' ? 'わくを魚に重ねて、ゲージをためよう。' : '浮きが沈んだら、すぐ引こう。'}</p><p class="muted">${leftText('fish')}</p><button type="button" class="btn pc-ok">もう一度</button></div>`); return; }
     const nm = (items[g.item] || {}).name || g.item;
     const best = g.kind === 'fish' && L.fishBest && L.fishBest[g.item] && g.cm > L.fishBest[g.item][0];
     showCard(`<div class="pc-fish"><div class="pc-img"><img class="pixel" src="icons/${esc(g.item)}.png" alt="" width="64" height="64"></div>` +
       `<h3>${esc(nm)}${g.kind === 'fish' ? ` <b class="pc-cm">${g.cm}cm</b>` : ''}</h3>` +
-      `<p class="pc-tags">${g.kind === 'fish' ? `<span class="tag">${esc(sizeWord(g.item, g.cm, config))}</span>` : `<span class="tag">${g.kind === 'treasure' ? '宝物' : '落とし物'}</span>`}${g.big ? '<span class="tag hot">大物！</span>' : ''}${best ? '<span class="tag hot">自己ベスト</span>' : ''}</p>` +
+      `<p class="pc-tags">${g.kind === 'fish' ? `<span class="tag">${esc(sizeWord(g.item, g.cm, config))}</span>` : `<span class="tag">${g.kind === 'treasure' ? '宝物' : '落とし物'}</span>`}${g.star ? `<span class="tag hot">レア ${'★'.repeat(g.star)}</span>` : ''}${g.big ? '<span class="tag hot">大物！</span>' : ''}${best ? '<span class="tag hot">自己ベスト</span>' : ''}</p>` +
       legendLine() +
       `<p class="muted">${W.mode === 'live' ? '記録しました。' : W.mode === 'demo' ? '見本なので記録しません。' : ''}${leftText('fish')}</p><button type="button" class="btn pc-ok">つづける</button></div>`);
   }
@@ -225,6 +249,7 @@ async function main() {
   const T = { found: !!day.treasure, busy: false, near: false, nextBeep: 0, d: 99 };
   const det = makeDetector(); det.visible = false; S.scene.add(det);
   const beeper = makeBeeper();
+  const digR = () => DETECT.dig * toolFx(config, 'shovel', toolsNow.shovel || 1).dig; // スコップのレベル（テスト）で掘れる所が広くなる
   const DIG_R = reachOf(H, 'dig', 'shovel:iron'); // シャベルを振り下ろした時に、いちばん前へ出る所
   // タップした所の印（地面の上の小さな輪。少しずつ消える）
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
@@ -399,9 +424,9 @@ async function main() {
     }
     const f = T.flashAt != null ? Math.max(0, 1 - (t - T.flashAt) / 0.09) : 0;
     det.userData.flash = f;
-    lampEl.style.opacity = 0.25 + 0.75 * f; lampEl.dataset.lv = d <= DETECT.dig ? '3' : d <= 4 ? '2' : d <= 8 ? '1' : '0';
+    lampEl.style.opacity = 0.25 + 0.75 * f; lampEl.dataset.lv = d <= digR() ? '3' : d <= 4 ? '2' : d <= 8 ? '1' : '0';
     wordEl.textContent = detectWord(d);
-    const near = d <= DETECT.dig && !walking && !T.busy;
+    const near = d <= digR() && !walking && !T.busy;
     if (near !== T.near) {
       T.near = near; act.hidden = !near; act.disabled = false;
       if (near) { act.innerHTML = `${icon('shovel', { size: 22 })}<span>掘る</span>`; act.classList.add('hot'); say('この下に何かある！「掘る」を押そう'); }
@@ -442,7 +467,8 @@ async function main() {
         if (kind === 'field') setWet(o, 1); else pop(CH.item, o);
         if (kind === 'bush') { const bs = o.g.userData.berries.children.filter((b) => b.visible); bs.slice(0, 3).forEach((b) => { b.visible = false; }); }
         left.textContent = leftText('chore'); choreBar();
-        say(`${CH.verb}！ ${kind === 'field' ? '' : CH.name + ' +1　'}${leftText('chore')}${store.last && store.last.box ? '　きょうのおてつだいをぜんぶしたので、宝箱を 1 つもらった！' : ''}`);
+        const bn = store.last && store.last.bonus; // 道具のレベル（テスト）のおまけ
+        say(`${CH.verb}！ ${kind === 'field' ? (bn ? `小麦 +${bn[1]}　` : '') : `${CH.name} +${1 + (bn ? bn[1] : 0)}　`}${leftText('chore')}${store.last && store.last.box ? '　きょうのおてつだいをぜんぶしたので、宝箱を 1 つもらった！' : ''}`);
         C.busy = false; renderInfo();
       }, 2200);
     }));
@@ -557,7 +583,7 @@ async function main() {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
-    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game') || 'crane', { host: arcEl, coinClient: coinRelease?.client }); window.PLAY.arcade = arc; }); return; }
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game'), { host: arcEl, staff: !!(W.me && W.me.staff), coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; } // ?game= が無ければ台の一覧から
     if (arc && arc.pause) arc.pause(!on);
   }
   // テニス（テスト。js/tennis/game.js）：コンピューターと 1 セット。記録は localStorage だけ（受け口・KV・D1 に書かない・報酬なし）。はじめて開いた時に読みこむ
@@ -622,7 +648,7 @@ async function main() {
   renderer.setAnimationLoop(frame);
   Object.assign(window.PLAY, { frame, F, T, C, S, H, dig, walkHere, doChore, setTab, cast, hook, chest, det, beeper }); // 確かめ用
   // 防具のくらし「歩く速さ」を自分の村人に効かせる（持ち物が変わったら合わせなおす）
-  const gearSpeed = (s) => { H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
+  const gearSpeed = (s) => { if (s && s.tools) toolsNow = s.tools; H.speedMul = gearBoost(gearStats(config, (s && s.kit) || null), 'walk'); if (s) setArmor(H.ch, kitLook(s)); }; // 着た防具も自分の村人に見せる
   const bagEl = $('bag'), bag = makeBag({ root: bagEl, store, config, L, guest, mode: W.mode, onChange: () => gearSpeed(bag.state) });
   const BAGPAGE = { craft: 'craft', gear: 'gear', exch: 'trade', skill: 'skill' }; // 持ち物の中にあった画面を、それぞれのタイルで開く
   // 宝箱は宝探しの中（3D の下に出す）。持ち物と同じ作りの欄を、宝箱の画面だけで使う
@@ -681,9 +707,13 @@ async function main() {
   const q = new URLSearchParams(location.search).get('tab');
   const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
-  const released = !!config.coin?.on;
-  if (released) { Object.assign(TILE, releaseTiles); okTabs.push(...Object.keys(releaseTiles)); }
   Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'] });
+  // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
+  const coinTiles = !!(config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search);
+  const coinOn = !guest && coinTiles;
+  const toolsOn = !guest && (coinOn || W.mode === 'demo'); // 道具（島コインと素材でレベル上げ。js/play/tools.js）
+  const COIN_TILES = { ...(toolsOn ? { tools: ['pickaxe', '道具'] } : {}), ...(coinTiles ? { mission: ['scroll-text', 'ミッション'], gacha: ['capsule', 'ガチャ'], room: ['armchair', 'インテリア'], wear: ['shirt', '着せ替え'] } : {}) };
+  Object.assign(TILE, COIN_TILES); okTabs.splice(okTabs.indexOf('bag') + 1, 0, ...Object.keys(COIN_TILES));
   // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（3 列。出している遊びだけ）。
   //   押すとその遊び、「遊ぶにもどる」でタイルへ。上のタブの列は出さない（?tab=〇〇 の時はその遊びを直接開く）
   const ptabsEl = document.querySelector('.ptabs'); ptabsEl.hidden = true; ptabsEl.style.display = 'none'; // .ptabs は CSS で grid なので hidden だけでは消えない
@@ -691,12 +721,48 @@ async function main() {
   hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
-  const coinRelease = released && !guest ? mountCoinRelease({ back, config, W, villager: v, store, who }) : null;
+  // ミッション（テストだけ：島コインが on か ?coin=1）：前のデイリーミッションの見た目のまま、島コインの枚数を足す（js/play/coinpanel.js の renderMissions）
+  const misEl = document.createElement('section'); misEl.className = 'card pmission'; misEl.id = 'mission'; misEl.hidden = true; (arcEl || info).after(misEl);
+  // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）
+  const gacEl = document.createElement('section'); gacEl.className = 'card pgacha'; gacEl.id = 'gacha'; gacEl.hidden = true; misEl.after(gacEl);
+  const coinCl = () => (window.PLAY.coin ? Promise.resolve(window.PLAY.coin) : import('./coinpanel.js').then((m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)))); // ミッション・ガチャで同じ数を使う
+  // 12/11 本人「遊ぶのレイアウトをきれいに」：上の名前の行に、コイン（絵＋数）を 1 つだけ出して上に固定する（ゲーセン・ミッション・道具で同じ数）
+  if (coinOn) {
+    const pw = who.querySelector('.pwho'), chip = document.createElement('span'); chip.className = 'pw-coin'; chip.title = 'コイン';
+    chip.innerHTML = '<img src="icons/coin.svg" alt="コイン" width="22" height="22"><b>…</b>';
+    if (pw) { pw.querySelector('.pw-me').before(chip); who.classList.add('pwho-stick'); document.documentElement.classList.add('has-pcoin'); }
+    coinCl().then((cl) => { const show = () => { if (cl.S) chip.querySelector('b').textContent = cl.S.coin; }; cl.subs.push(show); if (cl.S) show(); else cl.call(undefined).catch(() => {}); });
+  }
+  // 道具（テスト。見本か島コインのテストの時だけ）：持ち物とは別の欄。レベル上げに島コインと素材（js/play/tools.js）
+  const toolEl = document.createElement('section'); toolEl.className = 'card ptools'; toolEl.id = 'tools'; toolEl.hidden = true; gacEl.after(toolEl);
+  let toolsUi = null;
+  // 12/11：道具の画面のコインは上の行と同じ数にする（見本の店は 1500 枚を持つので、使った分だけ引いて上の行の数から出す）
+  function toolStore() {
+    if (!coinOn || W.mode !== 'demo') return store; // 本番の島コインは店の数がそのまま正しい
+    let base = null; const ts = Object.create(store);
+    const fix = async (r) => { if (!r || typeof r.coin !== 'number') return r; if (base === null) base = r.coin; const cl = await coinCl(); if (!cl.S) await cl.call(undefined).catch(() => {}); if (cl.S) r.coin = Math.max(0, cl.S.coin - (base - r.coin)); return r; };
+    ts.shop = (...a) => store.shop(...a).then(fix); ts.shopDo = (...a) => store.shopDo(...a).then(fix);
+    return ts;
+  }
+  // インテリア・着せ替え（本番 12/9 の画面 interior.html・gacha_coin.html?mode=wear）：parent.PLAY.coinRelease（数・持ち物の写し）を読む
+  const roomEl = document.createElement('section'); roomEl.className = 'card proom'; roomEl.id = 'room'; roomEl.hidden = true; toolEl.after(roomEl);
+  const wearEl = document.createElement('section'); wearEl.className = 'card pwear'; wearEl.id = 'wear'; wearEl.hidden = true; roomEl.after(wearEl);
+  const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl, room: roomEl, wear: wearEl };
+  const FRAME = { gacha: 'gacha_coin.html?mode=gacha&coin=1', room: 'interior.html', wear: 'gacha_coin.html?mode=wear' };
+  const coinReady = () => coinCl().then(async (cl) => { if (!cl.S) await cl.call(undefined); window.PLAY.coinRelease = { client: cl, scope: W.mode === 'demo' ? 'demo' : String(v.key), skin: Number(v.skin) || 0 }; return cl; });
+  function openPanel(k) {
+    const el = PANEL[k];
+    if (k === 'tools') { import('./tools.js').then((m) => { toolsUi = toolsUi || m.makeTools({ root: toolEl, store: toolStore(), config, onChange: (st) => gearSpeed(st) }); window.PLAY.tools = toolsUi; toolsUi.refresh(); }); return; }
+    if (k === 'mission') { Promise.all([import('./coinpanel.js'), coinCl()]).then(([m, cl]) => m.renderMissions(misEl, { config, W, client: cl })); return; }
+    if (el.querySelector('iframe')) return;
+    el.textContent = '読み込み中…';
+    coinReady().then(() => { const fr = document.createElement('iframe'); fr.title = TILE[k][1]; fr.src = FRAME[k]; fr.style.cssText = 'display:block;width:100%;height:max(640px, calc(100dvh - 160px));border:0;border-radius:12px;background:transparent'; el.replaceChildren(fr); })
+      .catch(() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'もう一度読み込む'; b.onclick = () => { el.replaceChildren(); openPanel(k); }; el.replaceChildren('島コインを読み込めませんでした。', document.createElement('br'), b); });
+  }
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
-    coinRelease?.close();
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl]) if (e) e.hidden = true;
     arcShow(false); tnShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
@@ -704,14 +770,14 @@ async function main() {
   function openTile(k) {
     if (!okTabs.includes(k)) return;
     hub.hidden = true; back.hidden = false;
-    if (coinRelease && Object.hasOwn(releaseTiles, k)) {
-      for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl]) if (el) el.hidden = true;
-      arcShow(false); tnShow(false);
-      renderer.setAnimationLoop(null);
-      coinRelease.open(k);
+    for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl]) if (el) el.hidden = true;
+    if (PANEL[k]) {
+      arcShow(false); tnShow(false); renderer.setAnimationLoop(null);
+      PANEL[k].hidden = false; openPanel(k);
+      const qs = location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '');
+      try { history.replaceState(null, '', location.pathname + qs + (qs ? '&' : '?') + 'tab=' + k); } catch (e) { /* なくてもよい */ }
       return;
     }
-    coinRelease?.close();
     setTab(k);
     renderer.setAnimationLoop(stage.hidden ? null : frame);
     if (!stage.hidden) resize();
@@ -719,14 +785,14 @@ async function main() {
   hub.addEventListener('click', (e) => {
     const tile = e.target.closest('.phub-tile');
     if (!tile) return;
-    if (guest && Object.hasOwn(releaseTiles, tile.dataset.go)) location.assign('login.html');
+    if (guest && Object.hasOwn(COIN_TILES, tile.dataset.go)) location.assign('login.html');
     else openTile(tile.dataset.go);
   });
   back.addEventListener('click', showHub);
   window.PLAY.hub = { el: hub, back, show: showHub, open: openTile }; // 確かめ用
   // ゲーセンの JS は、タイルの一覧を出して手があいた時に先に読んでおく（押してからの待ちを短く。台を作るのは押してから）
   if (okTabs.includes('arcade')) { const pre = () => import('./arcade.js').catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(pre, { timeout: 4000 }); else setTimeout(pre, 2000); }
-  const openRequestedTile = okTabs.includes(q) && (!guest || !Object.hasOwn(releaseTiles, q));
+  const openRequestedTile = okTabs.includes(q) && (!guest || !Object.hasOwn(COIN_TILES, q));
   if (openRequestedTile) openTile(q); else { setTab('fish'); showHub(); }
   addEventListener('pageshow', (e) => { if (e.persisted && !openRequestedTile) showHub(); }); // もどるで戻って来た時も、タイルの一覧から
   if (guest) [...tabs, ...hub.querySelectorAll('.phub-tile')].forEach((b) => { if ((b.dataset.tab || b.dataset.go) !== 'fish') b.title = 'つながると遊べます'; });

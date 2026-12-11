@@ -503,8 +503,11 @@ const PLACE_NAME = { back: '壁ぎわ', free: '床', top: '机の上', wall: '�
 // 持っている家具（このブラウザだけ。ガチャのインテリアガチャと同じ入れ物）。持っている物だけ一覧に出て、置ける
 //   最初は基本の家具（安い「どこでも合う」物）だけ。ほかはインテリアガチャで出た物
 function ownGet() {
-  const recipes = release.client.S?.own?.recipes || [];
-  return Object.fromEntries(recipes.filter(id => id.startsWith('F:')).map(id => [id.slice(2), 1]));
+  // ガチャで当たった家具（受け口の own.furn＝{ 'F:id': 個数 }。12/10 本人「当たった家具をそのまま渡す」）。前のレシピ（own.recipes）も 1 こ持っている扱い
+  const own = release.client.S?.own || {}, out = {};
+  for (const id of own.recipes || []) if (String(id).startsWith('F:')) out[id.slice(2)] = 1;
+  for (const [id, n] of Object.entries(own.furn || {})) if (id.startsWith('F:') && n > 0) out[id.slice(2)] = Math.max(out[id.slice(2)] || 0, n | 0);
+  return out;
 }
 function drawGrid() {
   const own = ownGet(), ids = FURN_IDS.filter((id) => (cat === 'all' || FURN[id].place === cat) && own[id]);
