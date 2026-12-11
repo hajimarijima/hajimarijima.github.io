@@ -1,10 +1,10 @@
 // 島ダッシュ（ゲーセン・テスト。12/11 本人）：5 本の道を、自分の村人（自分のスキンの 3D。js/character.js）が奥へ走る。
 //   左右のスワイプ（1 回で 1 本）・矢印キー（PC はボタンも）で道を移り、岩・丸太・柵をよける。ぶつかると速さが落ちる（止まらない。すぐもどる）。
 //   岩の並びは、続けて左右に動かないとよけられない形（ジグザグ・片側へ寄せる・大きく移る）。どの列にも、前の列から間に合う あいた道が必ずある。
-//   30 秒の時間制。拾う物は時計だけ（+2 秒）。スコア＝走った m ＋ 時計 × 20。終わったら結果とベスト（この端末）を出す。
+//   30 秒の時間制。拾う物は時計（+2 秒）と星（+50 点）。スコア＝走った m ＋ 時計 × 20 ＋ 星 × 50。終わったら結果とベスト（この端末）を出す。
 //   もらえる島コインは走った距離で決める（12 m で 1 枚。受け口の決まり・1 回と 1 日の上限はそのまま。受け口へは終わりに 1 回だけ）。
 //   酔わないように：道の点線はなし・床はほぼ無地でゆっくり流す（速さの感じは横の木・柵で出す）。画面はゆらさない。
-//   軽く：木・しげみ・杭は InstancedMesh（それぞれ 1 回で描く）、障害物・時計は 1 つの形にまとめて使い回す。影は村人と障害物だけ・512。毎コマ new しない。
+//   軽く：木・しげみ・杭は InstancedMesh（それぞれ 1 回で描く）、障害物・時計は 1 つの形にまとめて使い回す。影の地図は村人だけ・512（障害物は足もとのぼかした丸を 1 つの InstancedMesh で）。毎コマ new しない。
 //   村人はいつも進む向きを向く（奥へ走る時は背中がこちら。道を移る時は移る方へ少しだけ向く。横向き・後ろ向きでは走らない）。
 //   世界の方が手前へ流れ、村人は z=0 にいる。物は地面に置く（すき間なし）。ぶつかった物は横へはじけて消える（村人にめり込まない）。
 import * as THREE from 'three';
@@ -100,11 +100,26 @@ export function runnerGame(A) {
     fence: merge([...[-1, 1].flatMap((s) => [part(new THREE.BoxGeometry(0.13, 0.95, 0.13), 0xa86e38, { p: [s * 0.5, 0.475, 0] }), part(new THREE.ConeGeometry(0.1, 0.12, 4), 0xa86e38, { p: [s * 0.5, 1.01, 0], r: [0, Math.PI / 4, 0] })]), ...[0.38, 0.74].map((y) => part(new THREE.BoxGeometry(1.2, 0.12, 0.09), 0xc8894a, { p: [0, y, 0] }))]),
     clock: merge([part(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 20), 0xe8423a, { r: [Math.PI / 2, 0, 0] }), ...[1, -1].flatMap((s) => [part(new THREE.CircleGeometry(0.28, 20), 0xfffaf0, { p: [0, 0, s * 0.061], r: [0, s < 0 ? Math.PI : 0, 0] }), part(new THREE.BoxGeometry(0.04, 0.2, 0.02), 0x333333, { p: [0, 0.09, s * 0.072] }), part(new THREE.BoxGeometry(0.04, 0.14, 0.02), 0x333333, { p: [0.06, 0, s * 0.072], r: [0, 0, -Math.PI / 2] })]), ...[-1, 1].map((s) => part(new THREE.SphereGeometry(0.1, 8, 6), 0xe8423a, { p: [s * 0.2, 0.3, 0] }))]),
   };
-  const SIZE = { rock: { d: 1.0, w: 0.9 }, log: { d: 0.66, w: 0.75 }, fence: { d: 0.3, w: 0.8 }, clock: { d: 0.5, w: 1.0 } };
-  const pool = { rock: [], log: [], fence: [], clock: [] };
+  // 星（拾うと +50 点）：金の五角の星に厚み（表と裏をふくらませた形）
+  {
+    const pts = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.17 : 0.4; pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)); }
+    const star = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.1, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 1 }); star.translate(0, 0, -0.05);
+    GEO.star = merge([part(star, 0xffc928), part(new THREE.SphereGeometry(0.08, 8, 6), 0xfff3b0, { p: [0, 0, 0.13], s: [1, 1, 0.4] })]);
+  }
+  const SIZE = { rock: { d: 1.0, w: 0.9 }, log: { d: 0.66, w: 0.75 }, fence: { d: 0.3, w: 0.8 }, clock: { d: 0.5, w: 1.0 }, star: { d: 0.5, w: 1.0 } };
+  const pool = { rock: [], log: [], fence: [], clock: [], star: [] };
+  const ITEM = { clock: 1, star: 1 };
+  // 足もとの影：障害物の影は日の影（影の地図）を使わず、真下にぼかした丸を置く（12/11 本人「岩の影が動いてる」。影の地図が粗く、流れると影がずれて動いて見えた）。
+  //   丸は 1 つの InstancedMesh で、物といっしょに動く（1 回で描く）
+  const BLOB = { rock: [1.25, 1.05], log: [1.35, 0.85], fence: [1.45, 0.5] };
+  const blobTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(40,30,15,.55)'); gr.addColorStop(0.6, 'rgba(40,30,15,.3)'); gr.addColorStop(1, 'rgba(40,30,15,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, 1, 1);
+  blobTex.wrapS = blobTex.wrapT = THREE.ClampToEdgeWrapping;
+  const blobGeo = new THREE.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
+  const BLOBS = 64, blobs = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, fog: true }), BLOBS);
+  blobs.frustumCulled = false; blobs.renderOrder = 1; blobs.count = 0; scene.add(blobs);
   function take(kind) {
-    const o = pool[kind].pop() || (() => { const m = new THREE.Mesh(GEO[kind], VMAT); m.castShadow = kind !== 'clock'; return { g: m, kind, ...SIZE[kind] }; })();
-    o.flyT = null; o.g.scale.setScalar(1); o.g.rotation.set(0, kind === 'rock' ? Math.random() * 3 : 0, 0); o.g.position.y = kind === 'clock' ? 0.82 : 0; return o;
+    const o = pool[kind].pop() || (() => { const m = new THREE.Mesh(GEO[kind], VMAT); return { g: m, kind, ...SIZE[kind] }; })();
+    o.flyT = null; o.g.scale.setScalar(1); o.g.rotation.set(0, kind === 'rock' ? Math.random() * 3 : 0, 0); o.g.position.y = ITEM[kind] ? 0.82 : 0; return o;
   }
   const objs = [];
   const add = (o, lane, z) => { o.lane = lane; o.x = lane * LANE; o.z = z; o.g.position.x = o.x; o.g.position.z = z; scene.add(o.g); objs.push(o); return o; };
@@ -122,25 +137,28 @@ export function runnerGame(A) {
     return clampL(n);
   }
   // 列の間（m）：前の列から k 本移るのに、いまの速さで (0.45 ＋ 0.27k) 秒 ＋ 少し
-  const gapFor = (k) => Math.max(9, target() * (0.45 + 0.27 * k) + 2.5);
+  //   12/11 本人「間隔狭めていい」→ 0.45＋0.27k＋2.5（最小 9）から 0.36＋0.22k＋1.5（最小 6.5）へ
+  const gapFor = (k) => Math.max(6.5, target() * (0.36 + 0.22 * k) + 1.5);
   function spawnRow(z) {
     const safe = S.pend.safe, extra = Math.random() < Math.max(0.15, 0.55 - S.sec / 50) ? clampL(safe + (Math.random() < 0.5 ? -2 : 2)) : null; // ときどき もう 1 本あける（はじめは多め）
     for (let l = -LANES; l <= LANES; l++) if (l !== safe && l !== extra) { const r = Math.random(); add(take(r < 0.6 ? 'rock' : r < 0.8 ? 'log' : 'fence'), l, z); }
-    if (Math.random() < 0.3) add(take('clock'), safe, z); // 時計はあいた道に（うまくよけるともらえる）
+    const r2 = Math.random();
+    if (r2 < 0.28) add(take('clock'), safe, z); // 時計はあいた道に（うまくよけるともらえる）
+    else if (r2 < 0.68) add(take('star'), extra != null && Math.random() < 0.6 ? extra : safe, z); // 星は、もう 1 本あいた道（遠回り）に置くことが多い
     S.safe = safe; const n = nextSafe(); S.pend = { safe: n, k: Math.abs(n - safe) }; S.nextRow = gapFor(S.pend.k);
   }
 
   // ---------- 状態 ----------
-  const TIME = 30, CLOCK_ADD = 2, CLOCK_PT = 20, M_PER_COIN = 12, BEST_KEY = 'arcade.runner.best';
-  const S = { st: 'idle', dist: 0, sec: 0, left: TIME, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, res: null, safe: 0, pend: { safe: 0, k: 0 }, pat: { left: 0 } };
-  const score = () => Math.floor(S.dist) + S.clocks * CLOCK_PT;
+  const TIME = 30, CLOCK_ADD = 2, CLOCK_PT = 20, STAR_PT = 50, M_PER_COIN = 12, BEST_KEY = 'arcade.runner.best';
+  const S = { st: 'idle', dist: 0, sec: 0, left: TIME, clocks: 0, stars: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, res: null, safe: 0, pend: { safe: 0, k: 0 }, pat: { left: 0 } };
+  const score = () => Math.floor(S.dist) + S.clocks * CLOCK_PT + S.stars * STAR_PT;
   let best = 0; const bestGet = () => { try { const n = Number(localStorage.getItem(BEST_KEY)); best = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; } catch (e) { best = 0; } return best; };
   bestGet();
   // 速さ：時間がたつほど上がる（30 秒で約 1.9 倍、時計でのびた分も 2 倍まで）。いちばん速くても 1 秒 16 m（受け口の maxSpeed と同じ）
   const BASE = 8, MULT_MAX = 2, mult = () => Math.min(MULT_MAX, 1 + (0.9 * S.sec) / TIME);
   const target = () => BASE * mult();
   function reset() {
-    clearObjs(); Object.assign(S, { dist: 0, sec: 0, left: TIME, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9, safe: 0, pend: { safe: 0, k: 0 }, pat: { left: 0 } }); ch.position.x = 0;
+    clearObjs(); Object.assign(S, { dist: 0, sec: 0, left: TIME, clocks: 0, stars: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9, safe: 0, pend: { safe: 0, k: 0 }, pat: { left: 0 } }); ch.position.x = 0;
     let z = -24; while (z > SPAWN_Z) { spawnRow(z); z -= S.nextRow; } S.nextRow = Math.max(1, SPAWN_Z - z); // 最初から奥まで並べる。次の列はその続き
   }
   reset();
@@ -150,7 +168,7 @@ export function runnerGame(A) {
   function resShow() {
     resHide(); const R = S.res, host = document.querySelector('#arcade .arc-view') || document.querySelector('.arc-view'); if (!R || !host) return;
     resEl = document.createElement('div'); resEl.className = 'rn-res';
-    resEl.innerHTML = `<b class="t">けっか</b><b class="s">${R.score} 点</b><span>${R.dist} m・時計 ${R.clocks}</span>` +
+    resEl.innerHTML = `<b class="t">けっか</b><b class="s">${R.score} 点</b><span>${R.dist} m・時計 ${R.clocks}・星 ${R.stars}</span>` +
       `<span class="b">${R.newBest ? 'ベスト更新！' : 'ベスト'} ${R.best} 点</span><span class="c">${R.got == null ? '島コイン…' : `島コイン +${R.got}`}</span>`;
     host.appendChild(resEl);
   }
@@ -196,7 +214,7 @@ export function runnerGame(A) {
     const dist = Math.floor(S.dist), run = { dist, sec: Math.max(0.1, Math.round(S.sec * 10) / 10), coins: Math.floor(dist / M_PER_COIN) }; // 島コインは距離から（受け口の決まりはそのまま）
     A.rank('runner', dist);
     const sc = score(), best0 = bestGet(), newBest = sc > best0; if (newBest) { try { localStorage.setItem(BEST_KEY, String(sc)); } catch (e) { /* 入らなくても遊べる */ } best = sc; }
-    S.res = { score: sc, dist, clocks: S.clocks, best: Math.max(sc, best0), newBest, got: null };
+    S.res = { score: sc, dist, clocks: S.clocks, stars: S.stars, best: Math.max(sc, best0), newBest, got: null };
     A.say(''); if (show) resShow();
     try { const got = await A.payRun(run); if (S.res) { S.res.got = got; if (show && resEl) resShow(); } if (got > 0) sfx('arc-small', { vol: 0.6 }); }
     catch (e) { if (S.res) { S.res.got = 0; if (show && resEl) resShow(); } A.say(e.message || '島コインをもらえませんでした'); }
@@ -240,16 +258,28 @@ export function runnerGame(A) {
       }
       if (run) { o.z += S.speed * dt; o.g.position.z = o.z; }
       if (o.kind === 'clock') { o.g.rotation.y = Math.sin(S.t * 2 + o.z) * 0.6; o.g.position.y = 0.82 + Math.sin(S.t * 4 + o.z) * 0.06; }
+      else if (o.kind === 'star') { o.g.rotation.y = S.t * 3 + o.z * 0.2; o.g.position.y = 0.82 + Math.sin(S.t * 4 + o.z) * 0.06; }
       if (o.z > PASS_Z) { drop(i); continue; }
-      if (!run || Math.abs(o.x - S.x) > o.w) continue; // 時計は道を移る途中でも、体にかかる所なら取る
+      if (!run || Math.abs(o.x - S.x) > o.w) continue; // 時計・星は道を移る途中でも、体にかかる所なら取る
       if (o.kind === 'clock') {
         if (Math.abs(o.z) < 0.6) { S.left += CLOCK_ADD; S.clocks++; sfx('arc-small', { vol: 0.5, rate: 1.2 }); A.pop(`+${CLOCK_ADD} 秒`, p.set(o.x, 1.9, 0), '#4ab0ff'); drop(i); }
+      } else if (o.kind === 'star') {
+        if (Math.abs(o.z) < 0.6) { S.stars++; sfx('arc-small', { vol: 0.5, rate: 1.5 }); A.pop(`+${STAR_PT} 点`, p.set(o.x, 1.9, 0), '#f0a800'); drop(i); }
       } else if (o.z + o.d / 2 > -0.28 && o.z - o.d / 2 < 0.28) { // 体の前の面にふれた所で当たり（中へは入れない。続けて当たった時は速さは落とさず、はじくだけ）
         if (S.t - S.hitT > 0.6) { S.hitT = S.t; S.speed = Math.max(3, S.speed * 0.4); sfx('arc-miss', { vol: 0.55 }); A.pop('ドン！', p.set(S.x, 2.3, 0), '#ff6a4a'); }
         o.flyT = 0; o.vx = (o.x === S.x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(o.x - S.x)) * 1.2; o.vy = 3.4; o.spin = (Math.random() - 0.5) * 8; // 道の上で前へはねて小さくなる（道の外へ飛ばさない）
         o.g.position.z = Math.min(o.g.position.z, -0.3 - o.d / 2);
       }
     }
+    // 足もとの丸い影を物に合わせる（はじかれて浮いた物は影を小さく・うすく）
+    let nb = 0;
+    for (const o of objs) {
+      const b = BLOB[o.kind]; if (!b || nb >= BLOBS) continue;
+      const k = o.g.scale.x * Math.max(0.3, 1 - o.g.position.y * 0.35);
+      dummy.position.set(o.g.position.x, 0.012, o.g.position.z); dummy.rotation.set(0, o.kind === 'rock' ? o.g.rotation.y : 0, 0); dummy.scale.set(b[0] * k, 1, b[1] * k); dummy.updateMatrix();
+      blobs.setMatrixAt(nb++, dummy.matrix);
+    }
+    blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
   }
   // カメラ（12/11 本人「酔いそう」）：高く・後ろ・遠めから、地平線を画面の上 1/3 にいつも固定（向きは毎回同じ・ゆらさない）。
   //   視野角はゲーセンのカメラの 36 度のまま（50 度より狭い）。5 本の道が村人の所でおよそ入る遠さ
