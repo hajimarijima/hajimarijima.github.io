@@ -332,7 +332,7 @@ async function battle() {
       <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
     </div>`;
-  root.innerHTML = `<section class="dg-battle">
+  root.innerHTML = `<section class="dg-battle">${run.mode ? `<button type="button" class="dgc-back dg-bback" id="dgbback">${icon('arrow-left', { size: 18 })}<span>もどる</span></button>` : ''}
     <div class="dg-stage">${[...show.a, ...show.e].map(unit).join('')}</div>
     <div class="dg-roster">${show.a.map(rrow).join('')}${show.e.map(rrow).join('')}</div>
     <div class="dg-pickbar" hidden></div>
@@ -347,6 +347,7 @@ async function battle() {
   root.querySelectorAll('.dg-u').forEach((u) => st3.bindHud(u.dataset.id, u));
   let stop = false;
   $('#dgspd').addEventListener('click', (e) => { speed = speed === 2 ? 1 : 2; ls.set(SPD, speed); st3.speed = speed; e.currentTarget.classList.toggle('on', speed === 2); e.currentTarget.setAttribute('aria-pressed', speed === 2); });
+  $('#dgbback')?.addEventListener('click', () => { stop = true; run.phase = 'prebattle'; save(); CL.goHome(); }); // もどる：この戦いはなかったことにして、はじめの画面へ（つづきから同じ階）
   $('#dgstop').addEventListener('click', () => { if (confirm('戦闘を中止すると、この挑戦は終わります。やめますか？')) { stop = true; run.phase = 'over'; endRun(); save(); render(); } });
   // 手動：仲間の番に、下の列で技を選ぶ → 相手を選ぶ技なら、光っている相手（頭の上の札か体）をタッチ
   const pbar = $('.dg-pickbar');

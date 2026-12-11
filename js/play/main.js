@@ -708,7 +708,7 @@ async function main() {
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', ...(tennisOn ? [] : ['gear']) /* 装備は冒険の「じゅんび」の装備・ストーンに移した。いまは冒険が見える人（管理者・localhost）だけ外す。冒険をみんなに出す時は 'gear' をここから消す */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
   Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], raid: ['crown', 'レイド'], dungeon: ['door-open', '冒険'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
   // レイド（ためし）：村人みんなで 1 体の大きなボスをけずる。管理者だけ（tennisOn と同じ）。押すと raid_test.html を開く。記録は localStorage だけ

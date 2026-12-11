@@ -74,7 +74,7 @@ const bossCount = () => { const d = jstDay(), o = ls().get(BOSSDAY, {}) || {}; l
 
 // ---------- モード（4 つ。別々に進む） ----------
 const MODES = [
-  { m: 'climb', ic: ['arrow-big-down', '2f6fd0'], art: 'b50', name: '通常', d: '終わりなく深くもぐる' },
+  { m: 'climb', ic: ['arrow-big-down', '2f6fd0'], art: 'b75', name: '通常', d: '終わりなく深くもぐる' },
   { m: 'tower', ic: ['arrow-big-up', 'd99a16'], art: 'b100', name: '百階の塔', d: '1 人から仲間と力を集める' },
   { m: 'boss', ic: ['skull', 'd8483a'], art: 'boss', name: 'ボス', d: '大ボス・鍵のボス' },
   { m: 'raid', ic: ['swords', '8a44d8'], art: null, name: 'レイド', d: 'みんなで 1 体をけずる' },
@@ -353,10 +353,11 @@ function tabTool(body) {
 // ストーン：防具の穴にはめる・振り直す・砕く（穴を見せるので防具の絵もここに出す）
 function tabStone(body) {
   const n = (ls().get(BAG, {}) || {}).stone || 0;
-  body.innerHTML = `<p class="dgc-guide">${lic('shield', '3a7ad8', 16)}<span>はめるのは「装備」の防具の穴から</span></p>
-    <div class="dgc-shd"><p class="dgc-shd1">${dIc('stone', 18)}<span>冒険のストーンのかけら</span><b>${n}</b></p>
-      <div class="dgc-shd2"><button type="button" class="dg-btn sub" id="dgcshg"${n ? '' : ' disabled'}>${lic('sparkles', '5ab0ff', 16)}<span>遊ぶのかけらへ</span></button><button type="button" class="dg-btn" id="dgcshs"${n >= 10 ? '' : ' disabled'}>${lic('gem', 'ffffff', 16)}<span>10 個でストーン</span></button></div>
-      <p class="dgc-shd3" id="dgcshm">遊ぶのかけらは振り直しに使える</p></div>${bagBox('stone')}`;
+  const chip = (need) => `<i class="dgc-nd${n >= need ? '' : ' short'}">${dIc('stone', 14)}${n}/${need}</i>`;
+  body.innerHTML = `<div class="dgc-shd"><svg class="dgc-shmc" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="46" stroke-width="1"/><circle r="40" stroke-width="4" stroke-dasharray="1 2 3 1.5" opacity=".7"/><circle r="24" stroke-width=".8"/></g></svg>
+      <p class="dgc-shd1"><span class="dgc-shi">${dIc('stone', 30)}</span><span class="dgc-shn"><b>冒険のかけら</b><small>10 個でストーン 1 つ</small></span><em>${n}</em></p>
+      <div class="dgc-shd2"><button type="button" class="dgc-shb" id="dgcshg"${n ? '' : ' disabled'}>${lic('sparkles', '5ab0ff', 18)}<span>遊ぶのかけらへ</span><i class="dgc-nd">${dIc('stone', 14)}${Math.min(n, 200)} こ送る</i></button><button type="button" class="dgc-shb main" id="dgcshs"${n >= 10 ? '' : ' disabled'}>${lic('gem', 'ffffff', 18)}<span>ストーンを作る</span>${chip(10)}</button></div>
+      <p class="dgc-shd3" id="dgcshm">遊ぶのかけらは振り直しに使う</p></div>${bagBox('stone')}`;
   const go = async (b) => {
     const m = $('#dgcshm'); m.textContent = '送っています…';
     try {
@@ -399,6 +400,7 @@ function tagBag(el) {
     c.dataset.sec = sec;
     if (c.dataset.tool) { const s = c.querySelector('span'); if (s) s.textContent = wear ? '武器' : '道具'; }
   }
+  const sh = b.querySelector('.gr-top .gr-sh'); if (sh && !sh.dataset.n) { sh.dataset.n = '1'; for (const t of sh.childNodes) if (t.nodeType === 3 && t.textContent.includes('かけら')) t.textContent = '遊ぶのかけら '; }
   const hasW = !!b.querySelector('[data-sec=tool] [data-w]');
   b.querySelectorAll('[data-sec=tool]').forEach((c) => c.classList.toggle('dgc-nw', !hasW));
 }
@@ -533,25 +535,27 @@ function viewTowerStart() {
   $('#dgcgo').addEventListener('click', () => { const run = F.newClimb(Date.now().toString(36), { key: twSel, who: '自分' }, [], { mode: 'tower' }); leaveHome(); C.setRun(run); C.save(); C.battle(); });
   done();
 }
-// 3 択のカード：名前・いつ・何が起きる（1 行ずつ）
+// 3 択：1 枚 1 行（アイコン・名前・短い効果・だれの強化か）
+const SKIND = (S) => (S.heal ? '回復' : S.pet ? '呼び出し' : S.shield ? '盾' : S.pow ? '攻撃' : '補助');
 function twCard(run, o) {
   const m = o.uid && run.team.find((x) => x.uid === o.uid);
-  const who = m && run.team.length > 1 ? `<i class="dgc-who">${C.roleBadge(m.key, 12)}${C.esc(m.who)}</i>` : '';
-  if (o.type === 'ally') return { ic: C.spr('a', o.key, 'dgc-tspr'), name: JOB[o.key].name, when: '仲間になる', d: `Lv${o.lv}・${G.ALLIES[o.key].job || ''}`, who: '' };
-  if (o.type === 'ps') { const P = T.PASSIVE[o.p], [n, c] = P.icon.split('#'); return { ic: lic(n, c, 24), name: P.name, when: P.when, d: P.d, who, tag: 'パッシブ' }; }
-  if (o.type === 'learn') { const S = G.SKILLS[o.sk]; return { ic: C.ic(S.icon, 24), name: S.name, when: o.out ? G.SKILLS[o.out].name + 'と入れかえ' : '技の空きに入れる', d: S.d, who, tag: '技' }; }
-  return { ic: lic('star', 'e0a020', 24), name: `Lv +${o.n}`, when: 'すぐ', d: 'HP・攻撃・速さが上がる', who, tag: 'Lv' };
+  const who = m && run.team.length > 1 ? `<i class="dgc-who" title="${C.esc(m.who)}">${C.roleBadge(m.key, 14)}</i>` : '';
+  if (o.type === 'ally') return { ic: C.spr('a', o.key, 'dgc-tspr'), name: JOB[o.key].name, d: `仲間になる・Lv${o.lv}`, who: '' };
+  if (o.type === 'ps') { const P = T.PASSIVE[o.p], [n, c] = P.icon.split('#'); return { ic: lic(n, c, 22), name: P.name, d: P.d, who }; }
+  if (o.type === 'learn') { const S = G.SKILLS[o.sk]; return { ic: C.ic(S.icon, 22), name: S.name, d: `${SKIND(S)}・${TGT[S.target] || ''}`, who }; }
+  return { ic: lic('star', 'e0a020', 22), name: `Lv +${o.n}`, d: 'HP・攻撃・速さ', who };
 }
 function viewTowerPick(run) {
   if (!run.offer) { run.offer = T.rollPick(run); C.save(); }
   let sel = -1;
   const ally = run.offer[0] && run.offer[0].type === 'ally';
-  C.root.innerHTML = `<section class="dg-panel dgc">
-    <div class="dgc-top"><b>${C.icon('check', { size: 18 })}<span>${run.floor}階 クリア</span></b><small>${ally ? '仲間を 1 人' : '3 つから 1 つ'}</small></div>
-    <ul class="dgc-tw">${run.offer.map((o, i) => { const c = twCard(run, o); return `<li><button type="button" data-i="${i}"><span class="dgc-tic">${c.ic}</span><span class="dgc-ttx"><span class="dgc-t1">${c.tag ? `<i class="dgc-tg">${c.tag}</i>` : ''}<b>${c.name}</b>${c.who}</span><span class="dgc-t2"><em>${c.when}</em></span><span class="dgc-t3">${c.d}</span></span></button></li>`; }).join('')}</ul>
-    ${teamList(run)}
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-twp">
+    ${backTop(`${run.floor}階 クリア・${ally ? '仲間を 1 人' : '3 つから 1 つ'}`)}
+    ${floorStat(run)}
+    <ul class="dgc-tw">${run.offer.map((o, i) => { const c = twCard(run, o); return `<li><button type="button" data-i="${i}"><span class="dgc-tic">${c.ic}</span><b>${c.name}</b><span class="dgc-t3">${c.d}</span>${c.who}</button></li>`; }).join('')}</ul>
     <button type="button" class="dg-btn" id="dgctake" disabled>えらんで ${run.floor + 1}階へ</button>
   </section>`;
+  $('#dgcback').addEventListener('click', goHome);
   C.root.querySelectorAll('.dgc-tw button').forEach((b) => b.addEventListener('click', () => { sel = +b.dataset.i; C.root.querySelectorAll('.dgc-tw button').forEach((x) => x.classList.toggle('on', x === b)); $('#dgctake').disabled = false; sfxSoft(); }));
   $('#dgctake').addEventListener('click', () => { if (sel < 0) return; T.takePick(run, run.offer[sel]); F.nextFloor(run); C.save(); C.battle(); });
   done();
@@ -607,6 +611,11 @@ async function viewParty(mode, floor, raid = null) {
 const dropIc = (k) => { const [n, c] = F.DROP[k].icon.split('#'); return lic(n, c, 16); };
 // ---------- 通常・ボスの挑戦の中 ----------
 // 上の帯：今の階・恵みの数・次の大ボス
+// 左上の「もどる」の帯（挑戦は残る。はじめの画面の「つづきから」で同じ所から）
+const backTop = (label) => `<div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>${label}</small></div>`;
+const modeName = (run) => (run.mode === 'tower' ? '百階の塔' : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : '通常');
+// 1 戦ごとの表（1 人 1 行：与ダメ・防御・回復・受けた）と、その階のドロップ
+const floorStat = (run) => { const L = run.last || { dealt: {}, drop: {} }, d = Object.entries(L.drop || {}); return `<div class="dgc-statw" id="dgcstat">${statHtml(run, statOf(L))}</div>${d.length ? `<p class="dgc-drops">${d.map(([k, n]) => `<span>${dropIc(k)}${F.DROP[k].name}${n > 1 ? ' ×' + n : ''}</span>`).join('')}</p>` : ''}`; };
 export function topBar(run) {
   const nb = Math.ceil(run.floor / F.BOSS_EVERY) * F.BOSS_EVERY;
   return `<div class="dgc-top"><b>${C.icon('flag', { size: 18 })}<span>${run.floor}階</span></b><small>${run.mode === 'tower' ? `百階の塔・${run.team.length}人・大ボス ${nb}階` : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : `恵み ${run.bless.length}・大ボス ${nb}階`}</small></div>`;
@@ -620,7 +629,7 @@ export function view(run) {
 }
 // 読みなおした時など：今の階から再開（自動では始めない）
 function viewReady(run) {
-  C.root.innerHTML = `<section class="dg-panel dgc">${topBar(run)}
+  C.root.innerHTML = `<section class="dg-panel dgc">${backTop(`${run.floor}階・${modeName(run)}`)}
     <p class="dgc-big">${run.raid ? G.ENEMIES[run.raid].name : F.floorType(run.floor) === 'boss' ? '大ボスの階' : run.floor + '階へ'}</p>
     <div class="dg-foes dgc-foes">${F.foesOf(run).filter((e) => !e.reserve).map((e) => `<button type="button" class="dg-foe" data-k="${e.key}" data-lv="${e.lv}"><span class="dg-art e">${C.spr('e', e.key)}</span><b>${G.ENEMIES[e.key].name}</b><small>Lv${e.lv}</small></button>`).join('')}</div>
     ${teamList(run)}
@@ -632,6 +641,7 @@ function viewReady(run) {
   C.root.querySelectorAll('.dgc-team li[data-uid]').forEach((b) => b.addEventListener('click', () => { const m = run.team.find((x) => x.uid === b.dataset.uid); if (m) C.hydrate(C.sheet(`<div class="dg-shead">${C.spr('a', m.key, 'dg-sspr')}<div><h2>${C.esc(m.who)}</h2><p>${G.ALLIES[m.key].name} Lv${m.lv}</p></div></div>${C.unitHtml(m, 'a')}`)); }));
   $('#dgcgo').addEventListener('click', () => C.battle());
   $('#dgchome').addEventListener('click', goHome);
+  $('#dgcback').addEventListener('click', goHome);
   $('#dgcquit').addEventListener('click', () => { if (confirm('この挑戦をやめますか？（次は 1 階から）')) { run.phase = 'over'; record(run); C.save(); C.render(); } });
   done();
 }
@@ -649,7 +659,7 @@ function statHtml(run, src) {
     <tbody>${all.map((r) => `<tr><th><div class="dgc-th">${C.roleBadge(r.m.key, 16)}<span class="dgc-tn">${r.m.uid === mvp ? '<i class="dgc-mvp">MVP</i>' : ''}<span>${C.esc(r.m.who)}</span></span></div></th>${cell(r, 'd', 'r')}${cell(r, 'b', 'b')}${cell(r, 'h', 'g')}${cell(r, 't', 'p')}</tr>`).join('')}</tbody></table>`;
 }
 // 長い名前は字を小さくして 1 行に全部入れる（切らない）
-function fitNames() { for (const s of document.querySelectorAll('.dgc-tn>span, .dgc-team li>b, .dgc-sk1 b, .dgc-bag div>small, .dgc-gl span, .dgc-pts span')) { let f = parseFloat(getComputedStyle(s).fontSize) || 12; while (s.scrollWidth > s.clientWidth + 1 && f > 8) s.style.fontSize = --f + 'px'; } }
+function fitNames() { for (const s of document.querySelectorAll('.dgc-tn>span, .dgc-team li>b, .dgc-sk1 b, .dgc-bag div>small, .dgc-gl span, .dgc-pts span, .dgc-tw .dgc-t3, .dgc-tw li>button>b')) { let f = parseFloat(getComputedStyle(s).fontSize) || 12; while (s.scrollWidth > s.clientWidth + 1 && f > 8) s.style.fontSize = --f + 'px'; } }
 const statOf = (L) => L.stat || Object.fromEntries(Object.entries(L.dealt || {}).map(([k, n]) => [k, { d: n }])); // 前の版の記録は攻撃だけ
 // 1 階ごとの表：1 人ずつの活やく・ドロップ。1.5 秒で次の階へ（「止める」で止まる）
 let autoT = null;
@@ -675,12 +685,13 @@ function viewFloor(run, auto) {
 function viewBless(run) {
   if (!run.offer) { run.offer = F.rollBless(run); C.save(); }
   let sel = -1;
-  C.root.innerHTML = `<section class="dg-panel dgc">
-    <div class="dgc-top"><b>${C.ic('lc:sparkles#e0a020', 18)}<span>${run.floor}階 恵みを 1 つ</span></b><small>ずっと効く</small></div>
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-blp">
+    ${backTop(`${run.floor}階 クリア・恵みを 1 つ（ずっと効く）`)}
+    ${floorStat(run)}
     <ul class="dgc-bless">${run.offer.map((k, i) => { const B = F.BLESS[k], n = F.blessCount(run, k); return `<li><button type="button" data-i="${i}">${C.ic('lc:' + B.icon + '#e0a020', 22)}<b>${B.name}${B.max > 1 ? `<small>${n}/${B.max}</small>` : ''}</b><span>${B.d}</span></button></li>`; }).join('')}</ul>
-    ${floorMini(run)}
     <button type="button" class="dg-btn" id="dgctake" disabled>えらぶ</button>
   </section>`;
+  $('#dgcback').addEventListener('click', goHome);
   C.root.querySelectorAll('.dgc-bless button').forEach((b) => b.addEventListener('click', () => { sel = +b.dataset.i; C.root.querySelectorAll('.dgc-bless button').forEach((x) => x.classList.toggle('on', x === b)); $('#dgctake').disabled = false; }));
   $('#dgctake').addEventListener('click', () => { if (sel < 0) return; F.nextFloor(run, run.offer[sel]); C.save(); C.battle(); });
   done();
@@ -699,6 +710,7 @@ function viewEnd(run) {
   const src = run.tot || Object.fromEntries(Object.entries(run.dmg || {}).map(([k, n]) => [k, { d: n }]));
   const drops = Object.entries(run.drops || {});
   C.root.innerHTML = `<section class="dg-panel dgc dgc-res ${clear ? 'win' : 'lose'}">
+    ${backTop(modeName(run) + 'の結果')}
     <div class="dgc-top"><b>${C.icon(clear ? 'crown' : 'flag', { size: 18 })}<span>${clear ? (boss ? (run.raid ? 'レイドに勝った' : '大ボスをたおした') : '百階の塔 踏破！') : boss ? '負けてしまった' : `${run.floor}階で力つきた`}</span></b><small>${boss || clear ? '' : run.mode === 'tower' ? '次は 1 階から' : `最高 ${best().top || 0}階`}</small></div>
     <div class="dgc-statw" id="dgcstat">${statHtml(run, src)}</div>
     <h3 class="dgc-h">手に入れた物</h3>
@@ -707,6 +719,7 @@ function viewEnd(run) {
     <button type="button" class="dg-btn" id="dgcagain">はじめの画面へ</button>
   </section>`;
   $('#dgcagain').addEventListener('click', () => { C.setRun(null); C.save(); viewModes(); });
+  $('#dgcback').addEventListener('click', () => { C.setRun(null); C.save(); viewModes(); });
   done();
 }
 // 手に入れた物がどこに入ったか（1 行）：素材＝装備の「作る」・鍵＝レイドの「鍵」・レイドの素材＝レイドの「ごほうび・セット」
@@ -851,7 +864,7 @@ function addStyle() {
 .dgc-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}.dgc-sub button{font:inherit;font-size:13px;font-weight:700;padding:6px 0;border-radius:9px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}.dgc-sub button.on{background:#e0a020;color:#fff;border-color:#e0a020}
 .dgc-list.dgc-body{align-content:start;grid-auto-rows:max-content}
 .dgc-bag{margin:0!important;padding:8px!important;box-shadow:none!important}.dgc-bag>h2{justify-content:flex-end;margin:0 0 4px;font-size:13px}.dgc-bag>h2>:not(.bg-left){display:none}
-.dgc-bag.stone .gr-hint{display:none}.dgc-bag.wear .gr-hole:not(.full){outline:2px dashed #3a7ad8;outline-offset:1px}
+.dgc-bag.wear .gr-hole:not(.full){outline:2px dashed #3a7ad8;outline-offset:1px}
 .dgc-guide{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;white-space:nowrap}.dgc-guide b{font-size:15px}
 .dgc-pickb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}.dgc-pick{width:min(480px,100%);max-height:70vh;overflow:auto;background:#fffaf0;border-radius:18px 18px 0 0;padding:12px}
 .dgc-pickh{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;white-space:nowrap}.dgc-pickh b{font-size:17px}.dgc-pickh button{font:inherit;padding:4px 12px;border-radius:10px;border:2px solid rgba(0,0,0,.15);background:#fff}
@@ -886,10 +899,10 @@ function addStyle() {
 .dgc-lockl{opacity:.92}.dgc-lk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#f6f2ea;border:2px dashed #d8ccb4}
 .dgc-lki{width:32px;height:32px;flex:none;display:grid;place-items:center;filter:grayscale(.6);opacity:.8}.dgc-lkt{display:grid;gap:1px;min-width:0}.dgc-lkt b{font-size:14px;white-space:nowrap}
 .dgc-lkt small{display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dgc-how{color:#8a6a20}
-.dgc-shd{display:grid;gap:6px;margin:0 0 8px;padding:10px;border-radius:14px;background:linear-gradient(#f4f9ff,#e4f0ff);border:2px solid #b8d4f4;box-shadow:0 3px 0 #a8c4e4}
-.dgc-shd1{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-weight:800}.dgc-shd1 b{margin-left:auto;font-size:20px}
-.dgc-shd2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dgc-shd2 .dg-btn{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:14px;padding:8px 4px;min-width:0}
-.dgc-shd3{margin:0;font-size:12px;opacity:.75;white-space:nowrap;text-align:center}
+
+
+
+
 .dgc-matup{margin:6px 0 0}.dgc-matup .dg-btn{display:flex;align-items:center;gap:4px;width:100%;justify-content:center;white-space:nowrap;font-size:13px;padding:6px 8px!important;min-height:0!important;height:auto!important}
 .dgc-embup{display:grid;gap:4px;margin-top:6px;padding:8px 10px;border-radius:12px;background:#fff8e6;border:2px solid #f0d28a}.dgc-embup p{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-size:13px}
 .dgc-embc2 span{display:inline-flex;align-items:center;gap:2px;font-size:12px}.dgc-embc2 b{margin-left:2px}.dgc-embc2 .dg-btn{margin-left:auto;flex:0 0 auto;width:auto!important;min-width:0;min-height:0!important;height:auto!important;padding:5px 12px!important;font-size:13px;white-space:nowrap}
@@ -983,7 +996,7 @@ function addStyle() {
 .dgc-tw{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .dgc-tw button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:2px solid rgba(0,0,0,.1);background:rgba(255,255,255,.9);font:inherit;color:inherit;text-align:left;transition:transform .1s}
 .dgc-tw button:active{transform:scale(.98)}
-.dgc>.dgc-tw{flex:1 1 auto;min-height:0}.dgc-tw li{flex:1 1 0;display:flex;min-height:0;max-height:220px}.dgc-tw li>button{height:100%;padding:10px 14px;gap:12px}.dgc-tw .dgc-tic{width:56px;height:56px}.dgc-tw .dgc-t1 b{font-size:18px}.dgc-tw .dgc-t3{font-size:14px}
+.dgc-tw li>button{min-height:58px;padding:8px 12px;gap:10px}.dgc-tw .dgc-tic{width:42px;height:42px}.dgc-tw li>button>b{flex:none;font-size:16px;white-space:nowrap}.dgc-tw .dgc-t3{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-align:right;opacity:.85}.dgc-tw .dgc-who{margin-left:0;flex:none}
 .dgc-tw button.on{border-color:#e0a020;box-shadow:0 0 0 3px rgba(224,160,32,.3);background:#fff8e6}
 .dgc-tic{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:rgba(0,0,0,.05);overflow:hidden}
 .dgc-tic .dgc-tspr{width:44px!important;height:44px!important;object-fit:contain}
@@ -999,6 +1012,41 @@ function addStyle() {
 .dgc-jobs b{white-space:nowrap;font-size:14px}
 .dgc-tws .dgc-jobs{flex:1 1 auto;min-height:0;grid-auto-rows:minmax(0,1fr)}.dgc-tws .dgc-jobs li{display:flex;min-height:0}.dgc-tws .dgc-jobs button{height:100%;justify-content:center;padding:8px 4px}.dgc-tws .dgc-jobs .dgc-art{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}.dgc-tws .dgc-jobs .dgc-art>*{height:100%!important;max-height:170px;width:auto!important;max-width:100%;object-fit:contain}.dgc-tws .dgc-jobs b{font-size:16px}
 .dgc-twrule{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.dgc-twrule li{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.dgc-shd{position:relative;overflow:hidden;isolation:isolate;display:grid;gap:8px;margin:0 0 8px;padding:12px;border-radius:16px;color:#fff;background:radial-gradient(80% 120% at 90% 30%,rgba(140,200,255,.55),transparent 60%),linear-gradient(135deg,#1d3a78,#3a7ad8);box-shadow:0 4px 0 #17306a,inset 0 0 0 2px rgba(255,255,255,.2)}
+.dgc-shmc{position:absolute;right:-30px;top:-30px;width:140px;height:140px;color:#fff;opacity:.18;z-index:-1;pointer-events:none;animation:dgcspin 60s linear infinite}
+.dgc-shd1{display:flex;align-items:center;gap:10px;margin:0;min-width:0}
+.dgc-shi{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,.1) 70%);box-shadow:0 0 14px rgba(120,190,255,.7)}
+.dgc-shn{flex:1;min-width:0;display:flex;flex-direction:column}.dgc-shn b{font-size:16px;white-space:nowrap}.dgc-shn small{font-size:11px;opacity:.9;white-space:nowrap;overflow:hidden}
+.dgc-shd1 em{font-style:normal;font-size:28px;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.dgc-shd2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dgc-shb{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 4px;border-radius:12px;border:0;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;color:#1d3a78;background:#fff;box-shadow:0 3px 0 #b8cbe8;transition:transform .1s}
+.dgc-shb.main{color:#fff;background:linear-gradient(#ffae3a,#f08a1c);box-shadow:0 3px 0 #b86010}
+.dgc-shb:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #b8cbe8}
+.dgc-shb:disabled{opacity:.55}
+.dgc-shb>span{display:flex;align-items:center}
+.dgc-shb .dgc-nd{font-style:normal;display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.08)}.dgc-shb.main .dgc-nd{background:rgba(255,255,255,.25)}.dgc-shb .dgc-nd.short{color:#d8483a;background:#fff0ee}
+.dgc-shd3{margin:0;font-size:11px;opacity:.9;white-space:nowrap;text-align:center}
+.dgc-bag.stone .gr-top>span:not(.gr-sh){display:none}
+.dgc-bag.stone .gr-top{display:flex;justify-content:flex-end}
+.dgc-bag.stone .gr-parts{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dgc-bag.stone .gr-part{min-width:0;padding:6px 2px;border-radius:12px;background:linear-gradient(#fff,#f4f0e8);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.dgc-bag.stone .gr-part .gr-an{display:none}
+.dgc-bag .gr-hole.full{box-shadow:0 0 0 2px var(--sc),0 0 10px color-mix(in srgb,var(--sc) 70%,transparent)!important;background:radial-gradient(circle,color-mix(in srgb,var(--sc) 35%,#fff),#fff 75%)!important}
+.dgc-bag.stone .gr-hole.can{outline:2px dashed #3a7ad8;outline-offset:1px;animation:dgclive 1.2s ease-in-out infinite}
+.dgc-bag .gr-stones{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.dgc-bag .gr-st{width:auto!important;height:auto!important;aspect-ratio:1;border-radius:14px!important;border:0!important;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--sc) 45%,#fff),#fff 72%)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--sc) 70%,#fff),0 3px 0 color-mix(in srgb,var(--sc) 50%,#888)!important;display:grid;place-items:center;transition:transform .1s}
+.dgc-bag .gr-st img{width:34px;height:34px}
+.dgc-bag .gr-st.on{transform:translateY(-2px);box-shadow:0 0 0 3px var(--sc),0 0 16px var(--sc),0 4px 0 color-mix(in srgb,var(--sc) 50%,#888)!important}
+.dgc-bag .gr-st:active{transform:translateY(2px)}
+.dgc-bag .gr-sd{border:2px solid var(--sc)!important;box-shadow:0 0 14px color-mix(in srgb,var(--sc) 45%,transparent)!important;background:linear-gradient(color-mix(in srgb,var(--sc) 10%,#fff),#fff)!important}
+.dgc-bag .gr-btns{display:flex!important;flex-wrap:wrap;gap:6px}.dgc-bag .gr-btns .bg-go{flex:1 1 0}
+.dgc-bag .gr-btns .bg-go{white-space:nowrap;min-width:0}
+.dgc-bag .gr-btns .bg-go:not(:disabled){box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.dgc-bag .gr-hint{flex:1 1 100%;white-space:nowrap;font-size:12px}
+.dgc-bag .gr-sets{display:flex;flex-wrap:nowrap;gap:6px}.dgc-bag .gr-set{flex:1;min-width:0;justify-content:center;white-space:nowrap}
+.dg-battle{position:relative}
+.dgc-twp>.dgc-statw,.dgc-blp>.dgc-statw{flex:none!important}.dgc-twp>.dgc-tw{flex:1 1 auto;min-height:0}.dgc-twp .dgc-tw li{flex:1 1 0;display:flex;min-height:0;max-height:130px}.dgc-twp .dgc-tw li>button{height:100%}
+.dg-bback{position:absolute;top:8px;left:8px;z-index:30;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.92);font:inherit;font-weight:800;color:#222;box-shadow:0 2px 0 rgba(0,0,0,.2)}
 `;
   document.head.append(s);
 }

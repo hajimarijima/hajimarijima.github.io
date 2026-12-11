@@ -144,6 +144,7 @@ function makeEye() {
   // まわりを回る 4 色の結晶（白い芯と丸い光）
   const orbs = ELS.map((q) => { const o = new THREE.Group(), rt = new THREE.Euler(0.6, 0, 0.78); const c = box(0.42, 0.42, 0.42, basic(q.c)); c.rotation.copy(rt); c.castShadow = false; o.add(c); const fr = box(0.22, 0.22, 0.22, basic(0xffffff)); fr.rotation.copy(rt); fr.castShadow = false; o.add(fr); o.add(glowSprite(q.c, 1.3)); body.add(o); return o; });
   const pl = new THREE.PointLight(0xff3a2a, 2.5, 8); pl.position.set(0, 2.7, 1.8); body.add(pl);
+  lt.scale.y = lb.scale.y = 0.02; // ふだんは開いて目が見える（まばたきの時だけ閉じる）
   const E = { g, body, head, iris, pupil, irisM, ringM, lt, lb, arms, tents, orbs, pl, h: 3.8, col: 0, blink: 0 };
   E.setCol = (i) => { E.col = i; const c = ELS[i].c; irisM.color.setHex(c); ringM.color.setHex(new THREE.Color(c).multiplyScalar(0.62).getHex()); pl.color.setHex(c); };
   E.setCol(0);
@@ -200,6 +201,7 @@ export function makeBoss(kind) {
       E.body.position.y = Math.sin(t * 1.4) * 0.12;
       (E.orbs || []).forEach((o, i) => { const a = t * 0.9 + (i / 4) * Math.PI * 2; o.position.set(Math.cos(a) * 2.0, 2.7 + Math.sin(t * 1.7 + i) * 0.2, Math.sin(a) * 2.0); });
       const ci = Math.floor(t / 3) % 4; if (E.col !== ci) E.setCol(ci); // 目の色が 3 秒ごとに変わる
+      { const p = t % 4.2, c = p < 0.16 ? Math.sin((p / 0.16) * Math.PI) : 0; E.lt.scale.y = E.lb.scale.y = 0.02 + 0.5 * c; } // 4 秒ごとに 1 回まばたき（上下のまぶたが半分ずつで閉じる）
       inner.position.z = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI) * 0.4;
     };
   } else {
