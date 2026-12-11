@@ -790,24 +790,28 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ov.querySelector('.tn-mk').addEventListener('click', () => { unlock(); netGo('make'); });
     ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
   }
-  function waitScreen(L, kind) {
-    ov.hidden = false;
-    ov.innerHTML = kind === 'random'
-      ? `<div class="tn-card"><h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`
-      : `<div class="tn-card"><h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`;
-    ov.querySelector('.tn-cancel').addEventListener('click', () => { G.lobby = null; L.leave(); kind === 'random' ? startScreen() : friendScreen(); });
+  // つなぐ途中の画面には、どれにも「キャンセル」（ホスト・ゲストとも。部屋を待つ間・つなぐ間・コードで入る途中）。押すと受け口の leave で相手にも伝わる
+  const CANCEL = '<button type="button" class="tn-go sub tn-cancel" style="white-space:nowrap">キャンセル</button>';
+  function lobbyCard(L, kind, html) {
+    ov.hidden = false; ov.innerHTML = `<div class="tn-card">${html}${CANCEL}</div>`;
+    ov.querySelector('.tn-cancel').addEventListener('click', () => { if (G.lobby !== L) return; G.lobby = null; try { if (L.pc) L.pc.close(); } catch (e) { /* もう閉じた */ } L.leave(); kind === 'random' ? startScreen() : friendScreen('', kind === 'join' ? L.joinCode : ''); });
   }
-  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  function waitScreen(L, kind) {
+    lobbyCard(L, kind, kind === 'random'
+      ? `<h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p>`
+      : `<h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p>`);
+  }
+  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: '相手がやめました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
   function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;
-    const L = makeLink(post); G.lobby = L;
-    ov.innerHTML = `<div class="tn-card"><h2 class="sm">つないでいます…</h2></div>`;
+    const L = makeLink(post); G.lobby = L; L.joinCode = kind === 'join' ? code : '';
+    lobbyCard(L, kind, `<h2 class="sm">つないでいます…</h2>`);
     try { if (kind === 'join') await L.join(code, myLook); else await L.make(kind === 'random' ? 'random' : 'friend', myLook); } catch (e) {
       G.lobby = null; return lobbyErr(kind, code, NET_ERR[e && e.code] || ('つながりませんでした' + (e && e.code ? `（${String(e.code).slice(0, 12)}）` : '')));
     }
     if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
-    if (L.side === 0) waitScreen(L, kind); else ov.innerHTML = `<div class="tn-card"><h2 class="sm">相手とつないでいます…</h2></div>`;
+    if (L.side === 0) waitScreen(L, kind); else lobbyCard(L, kind, `<h2 class="sm">相手とつないでいます…</h2>`);
     L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { const w = ov.querySelector('.tn-wait'); if (w && !w.dataset.in) { w.dataset.in = '1'; w.innerHTML = '<i></i>相手が来ました。つないでいます…'; } } };
     // 管理者だけ（対戦は管理者だけ）：右上に合図の段階と ICE の状態。つなぐのが 20 秒を超えたら、理由を 1 行で出す
     const stT = setInterval(() => {

@@ -2981,8 +2981,9 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     const peerOf = (r) => (side === 0 ? { look: (r.g && r.g.look) || null, sdp: r.o || null, bye: !!((r.bye || 0) & 2) } : { look: (r.h && r.h.look) || null, sdp: r.a || null, bye: !!((r.bye || 0) & 1) });
     // 待つ（つなぐ間だけ）：相手の sdp が無ければ、来るか相手が抜けるまで 1 秒ごとに見る（読むだけ・書かない）
     const wait = Math.min(TENNIS.waitMax, Math.max(0, Number(body.wait) || 0));
+    const done = body.until === 'bye' ? (p) => p.bye : (p) => p.sdp || p.bye; // until: 'bye' … 合図のあと、相手がキャンセルしたかだけを待つ
     let pr = peerOf(room);
-    for (let waited = 0; wait > 0 && !pr.sdp && !pr.bye && waited + TENNIS.waitStep <= wait; waited += TENNIS.waitStep) {
+    for (let waited = 0; wait > 0 && !done(pr) && waited + TENNIS.waitStep <= wait; waited += TENNIS.waitStep) {
       await new Promise((r) => setTimeout(r, TENNIS.waitStep));
       room = await readJ(kv, rk(code), null);
       if (!room) return res({ error: 'gone' }, 410);

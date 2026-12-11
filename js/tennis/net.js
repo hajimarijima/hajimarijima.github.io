@@ -162,8 +162,9 @@ export function makeLink(post) {
   L.make = async (mode, look) => { L.look = look; return took(need(await post('/tennis/make', { mode, look, seat })), mode); };
   L.join = async (code, look) => { L.look = look; return took(need(await post('/tennis/join', { code, look, seat })), 'friend'); };
   // 1 回の POST：自分の sdp（ゲストは offer・ホストは answer）を置いて、相手の sdp を受け取る。wait があれば、届くまで受け口で待つ（待つ間、受け口は書かない）
-  L.sync = async (sdp = null, wait = 0) => {
-    const j = await post('/tennis/sync', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait });
+  L.sync = async (sdp = null, wait = 0, until = '') => {
+    if (sdp && L.side === 1) L.sentOffer = true;
+    const j = await post('/tennis/sync', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait, ...(until ? { until } : {}) });
     if (!j || j.error) throw Object.assign(new Error((j && j.error) || 'net'), { code: (j && j.error) || 'net' });
     if (j.peer) { L.peer = j.peer; if (j.peer.look) L.peerLook = j.peer.look; }
     return { peer: j.peer || null, sdp: j.peer && typeof j.peer.sdp === 'string' ? j.peer.sdp : null };
@@ -185,7 +186,8 @@ export function makeLink(post) {
   };
   L.leave = async () => {
     const was = L.alive; L.alive = false;
-    if (was && L.code && L.tok) { try { await post('/tennis/leave', { code: L.code, side: L.side, tok: L.tok }); } catch (e) { /* 消えなくても 10 分で消える */ } }
+    // ゲストが offer を置く前なら、ホストはまだ知らないので伝えない（ホストの部屋はそのまま待てる）
+    if (was && L.code && L.tok && (L.side === 0 || L.sentOffer)) { try { await post('/tennis/leave', { code: L.code, side: L.side, tok: L.tok }); } catch (e) { /* 消えなくても 10 分で消える */ } }
   };
   L.stop = () => { L.alive = false; }; // つながった：受け口はもう使わない（部屋は 10 分で消える）
   return L;
@@ -254,9 +256,11 @@ export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
       L.stage = 'answer 送った';
     }
     if (L.onPeer) L.onPeer({ joined: true });
-    let to = 0;
-    await Promise.race([opened, new Promise((res, rej) => { to = setTimeout(() => rej(fail('ice')), timeoutMs); })]);
-    clearTimeout(to);
+    let to = 0, watch = true;
+    // 合図のあと 3 秒でつながらなければ、相手が「キャンセル」したかを受け口で見る（読むだけ。ふつうは 1 秒もかからずつながるので呼ばない）
+    const bye = new Promise((res, rej) => { setTimeout(async () => { while (watch && L.alive) { try { const r = await L.sync(null, WAIT_MS, 'bye'); if (watch && r.peer && r.peer.bye) return rej(fail('bye')); } catch (e) { return; } } }, 3000); });
+    bye.catch(() => {});
+    try { await Promise.race([opened, bye, new Promise((res, rej) => { to = setTimeout(() => rej(fail('ice')), timeoutMs); })]); } finally { watch = false; clearTimeout(to); }
   } catch (e) { try { pc.close(); } catch (er) { /* もう閉じた */ } throw e; }
   L.stop();
   T.heard = Date.now(); // つながった時から数える（ホストが相手を長く待っていても、始めてすぐ「とぎれた」にしない）
@@ -307,8 +311,9 @@ export function localPost() {
       if (b.sdp && !r.o) { r.o = b.sdp; r.g = { seat: b.seat, look: b.look || null }; put(b.code, r); }
     } else if (b.sdp && !r.a) { r.a = b.sdp; put(b.code, r); }
     const peerOf = (x) => (b.side === 0 ? { look: (x.g && x.g.look) || null, sdp: x.o, bye: !!(x.bye & 2) } : { look: x.h || null, sdp: x.a, bye: !!(x.bye & 1) });
+    const done = b.until === 'bye' ? (x) => x.bye : (x) => x.sdp || x.bye;
     let p = peerOf(r);
-    for (const end = t + Math.min(WAIT_MS, Number(b.wait) || 0); !p.sdp && !p.bye && Date.now() < end;) { await sleep(250); r = get(b.code); if (!r) return { error: 'gone' }; p = peerOf(r); }
+    for (const end = t + Math.min(WAIT_MS, Number(b.wait) || 0); !done(p) && Date.now() < end;) { await sleep(250); r = get(b.code); if (!r) return { error: 'gone' }; p = peerOf(r); }
     return { now: Date.now(), peer: p };
   };
 }

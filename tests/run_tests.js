@@ -5731,6 +5731,11 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     await call('/tennis/leave', null, { code: c, side: 0, tok: mk.j.tok }, now + 600);
     g = await call('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
     assert.ok(g.j.peer.bye, '抜けたのが伝わる');
+    { const r5 = await call('/tennis/make', tA, { mode: 'friend', seat: 'h5' }), j5 = await call('/tennis/join', tB, { code: r5.j.code, seat: 'g5' }); const c5 = r5.j.code;
+      await call('/tennis/sync', null, { proto: 2, code: c5, side: 1, tok: j5.j.tok, seat: 'g5', sdp: 'v=0o' }); await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', sdp: 'v=0a' });
+      const t5 = Date.now(); const q5 = await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', wait: 1200, until: 'bye' }); assert.ok(!q5.j.peer.bye && Date.now() - t5 >= 900, '合図のあとは、相手のキャンセルだけを待つ（sdp があっても待つ）');
+      await call('/tennis/leave', null, { code: c5, side: 1, tok: j5.j.tok }); const t6 = Date.now(); const q6 = await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', wait: 25000, until: 'bye' }); assert.ok(q6.j.peer.bye && Date.now() - t6 < 900, 'ゲストがキャンセルするとホストにすぐ伝わる'); }
+    { const gs3 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'); assert.ok((gs3.match(/lobbyCard\(L, kind, /g) || []).length >= 3 && /bye: '相手がやめました'/.test(gs3) && /CANCEL = '<button[^']*white-space:nowrap[^']*>キャンセル</.test(gs3), 'つなぐ途中の画面は全部キャンセルあり（1 行）・相手には「相手がやめました」'); }
     // 1 日の部屋の数は、書き込みの残りと呼び出しの割り当てから決まる
     assert.ok(W.tnRoomLimit(0, 0) >= 100 && W.tnRoomLimit(0, 0) <= 2000 && W.tnRoomLimit(79990, 3) <= 3 && W.tnRoomLimit(70000, 0) < W.tnRoomLimit(0, 0), '部屋の数は書き込みの残りで減る');
     // 合図（SDP）は大きくても通る・ICE は STUN（鍵が無い時）
