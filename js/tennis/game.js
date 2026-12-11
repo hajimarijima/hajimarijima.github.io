@@ -489,7 +489,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     <div class="tn-stick" hidden><i></i></div>
     <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button><div class="tn-swhint" hidden>スワイプでロブ・スピン</div><div class="tn-swipe" hidden><i></i><b></b></div></div>
     <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン</div>
-    <div class="tn-rp" hidden><input type="range" min="0" max="1000" value="0" aria-label="見返す場所"><div class="row"><button type="button" class="pl">一時停止</button><button type="button" class="sp">速さ ×1</button><span class="t">0:00 / 0:00</span><button type="button" class="bk">もどる</button></div></div>
+    <div class="tn-rp" hidden><input type="range" min="0" max="1000" value="0" aria-label="リプレイの場所"><div class="row"><button type="button" class="pl">一時停止</button><button type="button" class="sp">速さ ×1</button><span class="t">0:00 / 0:00</span><button type="button" class="bk">もどる</button></div></div>
     <div class="tn-ov" hidden></div>`);
   const $ = (s) => root.querySelector(s);
   const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
@@ -785,7 +785,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
-      <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">見返す</button></div>
+      <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">リプレイ</button></div>
       ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
     wireNote(); lobbyCount();
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
@@ -845,7 +845,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const rpLabel = (m) => { const d = new Date(m.at); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　${m.res || '途中まで'} ${(m.g || [0, 0]).join('-')}（${mmss(m.dur || 0)}）`; };
   async function replayScreen() {
     running = false; ov.hidden = false; quitBtn.hidden = true;
-    ov.innerHTML = `<div class="tn-card"><h2>見返す</h2><p class="sub">この端末に残した、さいきんの ${RP_KEEP} 試合</p><div class="tn-rpl"><p class="tn-rec">読みこみ中…</p></div><button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    ov.innerHTML = `<div class="tn-card"><h2>リプレイ</h2><p class="sub">この端末に残した、さいきんの ${RP_KEEP} 試合</p><div class="tn-rpl"><p class="tn-rec">読みこみ中…</p></div><button type="button" class="tn-go sub tn-back">もどる</button></div>`;
     ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
     const list = await listReplays(), box = ov.querySelector('.tn-rpl'); if (!box) return;
     if (!list.length) { box.innerHTML = '<p class="tn-rec">まだありません（オンライン対戦のあとに残ります）</p>'; return; }

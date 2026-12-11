@@ -5861,7 +5861,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       assert.ok(S(1.5).score.pts[0] === 0 && S(2.5).score.pts[0] === 1 && S(99).t === r.dur && S(-1).t === 0, '点数はその時刻の物・はみ出した時刻は端に');
       assert.ok(rp.RP_KEEP >= 3 && rp.RP_KEEP <= 10 && 8 * 60 * rp.RP_HZ * rp.RP_F * 4 < 700e3, '直近の数試合・1 試合 0.7 MB 未満（8 分）');
       const rs = fs.readFileSync(path.join(ROOT, 'js/tennis/replay.js'), 'utf8'), gs7 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8');
-      assert.ok(/indexedDB/.test(rs) && !/fetch\(|\/tennis\//.test(rs) && /tn-m-rp">見返す</.test(gs7) && /tn-m-rk">ランキング</.test(gs7) && /速さ ×/.test(gs7) && /一時停止/.test(gs7) && /saveRec\('/.test(gs7), '見返しは端末だけ（受け口に送らない）・メニューから再生・早送り・一時停止'); }
+      assert.ok(/indexedDB/.test(rs) && !/fetch\(|\/tennis\//.test(rs) && /tn-m-rp">リプレイ</.test(gs7) && !/>見返す</.test(gs7) && /tn-m-rk">ランキング</.test(gs7) && /速さ ×/.test(gs7) && /一時停止/.test(gs7) && /saveRec\('/.test(gs7), '見返しは端末だけ（受け口に送らない）・メニューから再生・早送り・一時停止'); }
   } finally { globalThis.fetch = realFetch; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');
   // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ
