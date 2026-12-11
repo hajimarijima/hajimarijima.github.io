@@ -74,7 +74,7 @@ function fitLine(root) {
   }
 }
 
-Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami().catch(() => null)]).then(([D, WS, ME]) => {
+Promise.all([loadAll(), whoami().catch(() => null)]).then(([D, ME]) => {
   if (!D.active.length) document.getElementById('empty').innerHTML = emptyNote(D.config);
   const me = ME && ME.villager ? ME.villager.key : null;
   const people = D.active.filter((v) => !v.left && !v.gone);
@@ -154,25 +154,37 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     }).join('') + '</div>';
   };
 
-  // ---- 数のランキング（life.json・workshop.json・villagers.json） ----
-  const kept = (D.config.workshop && D.config.workshop.keepDays) || 8;
-  const playN = {};
-  for (const r of Object.values((WS && WS.results) || {})) if (r && r.ok && r.t === 'gain' && r.who) playN[r.who] = (playN[r.who] || 0) + 1;
+  // ---- 数のランキング（life.json・villagers.json） ----
+  // 12/11 本人「ランキングですけど、もう遊ぶいらないです」：「遊ぶ」（遊ぶで手に入れた回数）のタブはなくした
   const refN = {};
   for (const v of D.villagers) if (v.referredBy && !v.left) refN[v.referredBy] = (refN[v.referredBy] || 0) + 1;
   const count = (get, unit, sub) => () => ({ body: listHtml(ranked(people.map((v) => [v.key, get(v), sub ? sub(v) : 0])), { val: (r) => `${num(r.val)}<small>${unit}</small>` }, 'まだ記録がありません。') });
-  // シマコイン：life.json の coin（毎晩の更新が L.coin に入れた数）。受け口に /play/coin-ranking の口はないので読みに行かない（12/11 本人「読み込まれない」の直し）
-  //   12/11 本人「急に取れなくなった」：島コインを本番に出した日は、もらった分がまだ受け口の中だけ（life.json に入るのは毎晩 0 時すぎの更新）で、だれも並ばなかった。
-  //   → だれもいない時はそう書く。つながっている人には、自分のいまの数（受け口の GET /play/coin。読むだけで書かない）を下に出す
+  // シマコイン：受け口のいまの枚数（GET /play/arcade/top?game=coin。/play/coin を開くたびに受け口が上位の表を直す）。st は管理者（admin と出す）
+  //   12/11 本人「なんで 0 時に集計しますって感じなの？常に表示させてくれていい」→ 毎晩の life.json を待たない。
+  //   表にまだいない人（受け口を出し直してから島コインを開いていない人）は life.json の数で並べる。受け口が古い・読めない時は life.json だけ（前の並び）
   const coinOf = (k) => Math.max(0, Math.floor(Number(life(k).coin) || 0));
   const coinRank = async () => {
-    const rows = ranked(people.map((v) => [v.key, coinOf(v.key), 0]));
-    let body = listHtml(rows, { val: (r) => `${num(r.val)}<small>枚</small>` }, '毎晩 0 時すぎの更新でここに並びます。');
-    if (me && ME.mode === 'live') {
-      const j = await api(D.config, '/play/coin').catch(() => null);
-      if (j && Number.isFinite(Number(j.coin))) body += `<ol class="rk-list"><li class="me mine-sep"><span class="rk-no">-</span><span class="rk-who"><span class="l1">${who(me)}${you(me)}</span><span class="l2">いまの数（ランキングは毎晩 0 時すぎに更新）</span></span><span class="rk-val">${num(j.coin)}<small>枚</small></span></li></ol>`;
-    }
-    return { body };
+    const base = apiBase(D.config), meStaff = !!(ME && ME.me && ME.me.staff);
+    let mine = null;
+    if (me && ME.mode === 'live') { const j = await api(D.config, '/play/coin').catch(() => null); if (j && Number.isFinite(Number(j.coin))) mine = Math.max(0, Math.floor(Number(j.coin))); } // 自分の今の数（受け口の表もここで直る）
+    const r = base ? await fetch(base + '/play/arcade/top?game=coin', { cache: 'no-store' }).catch(() => null) : null;
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    const val = new Map(); let stVal = null;
+    for (const v of people) val.set(v.key, coinOf(v.key));
+    if (j && Array.isArray(j.top)) for (const x of j.top) { if (!x || !Number.isFinite(x.s)) continue; if (x.st) stVal = x.s; else if (x.v && byKey.has(x.v)) val.set(x.v, x.s); }
+    if (mine != null) { if (meStaff) stVal = mine; else val.set(me, mine); }
+    const list = [...val].map(([key, n]) => ({ key, st: false, val: n }));
+    if (stVal != null) list.push({ key: null, st: true, val: stVal });
+    list.sort((a, b) => b.val - a.val);
+    let prev = null, no = 0;
+    const rows = list.filter((x) => x.val > 0).map((x, i) => { if (x.val !== prev) { no = i + 1; prev = x.val; } return { ...x, no }; });
+    const isMe = (x) => (x.st ? meStaff : !!me && x.key === me);
+    const line = (x, cls = '') => `<li class="${isMe(x) ? 'me ' : ''}${cls}">${noCell(x.no)}<span class="rk-who"><span class="l1">${x.st ? 'admin' : who(x.key)}${isMe(x) ? you(me) : ''}</span></span><span class="rk-val">${num(x.val)}<small>枚</small></span></li>`;
+    if (!rows.length) return { body: '<ol class="rk-list"><li class="empty">まだだれも島コインを持っていません。</li></ol>' };
+    let h = rows.slice(0, TOP).map((x) => line(x)).join('');
+    const mi = rows.findIndex(isMe);
+    if (mi >= TOP) h += line(rows[mi], 'mine-sep');
+    return { body: `<ol class="rk-list">${h}</ol>` };
   };
 
   // ゲーセンのみんなのランキング（受け口の GET /play/arcade/top?game=台。だれでも読める・60 秒キャッシュ）。st は管理者（admin と出す）
@@ -206,7 +218,6 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     ['build', '大工', 'hammer', '大工', '建てるのを手伝った建物の数', count((v) => (life(v.key).built || []).length, '軒'), false], // 12/10 本人「大工は不要」で出さない
     ['mole', 'もぐらたたき', 'hammer', 'もぐらたたき', 'ゲーセンの 1 回の点の最高', arcRank('mole', '点', 'まだだれも遊んでいません。'), !!apiBase(D.config)],
     ['runner', '島ダッシュ', 'footprints', '島ダッシュ', '1 回の点の最高（距離＋時計×20＋星×50）', arcRank('runner', '点', 'まだだれも走っていません。'), !!apiBase(D.config)],
-    ['play', '遊ぶ', 'gamepad-2', '遊ぶ', `この ${kept} 日に遊ぶで手に入れた回数`, count((v) => playN[v.key] || 0, '回'), true],
     ['ref', '招待', 'user-plus', '招待', '招待のリンクから島に住んだ人の数', count((v) => refN[v.key] || 0, '人'), Object.keys(refN).length > 0],
   ].filter((k) => k[6]);
 
@@ -220,7 +231,7 @@ Promise.all([loadAll(), load('workshop').catch(() => ({ results: {} })), whoami(
     if (location.hash.slice(1) !== K[0]) history.replaceState(null, '', '#' + K[0]);
     const heading = `<h2 class="rk-head">${icon(K[2], { size: 20 })}${K[3]}</h2><p class="muted rk-note">${K[4]}</p>`;
     extra.replaceChildren();
-    if (['mole', 'runner'].includes(K[0])) panel.innerHTML = heading + '<p role="status">読み込み中…</p>'; // 受け口から読む表
+    if (['coin', 'mole', 'runner'].includes(K[0])) panel.innerHTML = heading + '<p role="status">読み込み中…</p>'; // 受け口から読む表
     try {
       const out = await K[5]();
       if (opened !== view) return;

@@ -14,7 +14,7 @@ export function skinTexture(url) {
   }
   return texCache[url];
 }
-// 2 頭身の顔：目を 2 マスの高さにして、1 マス下げる（まゆ→目→目→口。ほおの段をぬく）。帽子の層のめがねも同じだけ下げる
+// 2 頭身の顔：目を 2 マスの高さにして、1 マス下げる（まゆ→目→目→口。ほおの段をぬく）。帽子の層のめがねも同じだけ下げる（めがねの下のふちは口の段へ送る）
 const chibiTexCache = {};
 function chibiTexture(url) {
   if (chibiTexCache[url]) return chibiTexCache[url];
@@ -28,9 +28,11 @@ function chibiTexture(url) {
     // 顔の正面は (8,8)〜(15,15)、帽子の層の正面は (40,8)〜(47,15)。v は顔の中の行
     for (const ox of [8, 40]) {
       const row = (v) => g.getImageData(ox, 8 + v, 8, 1);
-      const r4 = row(4), r6 = row(6), r7 = row(7);
+      const r4 = row(4), r5 = row(5), r6 = row(6), r7 = row(7);
       g.clearRect(ox, 8 + 5, 8, 3);
       g.putImageData(r4, ox, 8 + 5); // 目をもう 1 段（大きく・下に）
+      // 帽子の層の v=5（めがねの下のふち・レンズの下）はぬかずに 1 段下へ。口の段の重ね層があいている所（まん中 6 列）だけ
+      if (ox === 40) for (let u = 1; u <= 6; u++) { const i = u * 4; if (r5.data[i + 3] && !r6.data[i + 3]) for (let k = 0; k < 4; k++) r6.data[i + k] = r5.data[i + k]; }
       g.putImageData(r6, ox, 8 + 6); g.putImageData(r7, ox, 8 + 7);
     }
     t.needsUpdate = true;

@@ -65,6 +65,50 @@ module.exports = function arcrankTests({ at, ROOT }) {
     } finally { globalThis.fetch = realFetch; }
   });
 
+  at('島コインのランキング：受け口（/play/coin で今の枚数を当てる・並びが変わる時だけすぐ書く・admin・/play/arcade/top?game=coin）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const store = new Map(); let puts = 0;
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example' };
+    const C = cfg(); C.coin = { ...(C.coin || {}), on: true };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u) => (String(u).endsWith('/data/config.json') ? new Response(JSON.stringify(C), { status: 200 }) : new Response('{}', { status: 404 }));
+    const call = async (p, tok) => { const r = await W.default.fetch(new Request('https://w.example' + p, { headers: tok ? { Authorization: 'Bearer ' + tok } : {} }), env, { waitUntil() {} }); return { status: r.status, j: await r.json().catch(() => null) }; };
+    const date = W.jstDate();
+    const give = (v, n) => { const k = `pd:${date}:${v}`, d = store.has(k) ? JSON.parse(store.get(k)) : {}; (d.gains = d.gains || []).push({ id: 'g' + Math.random(), t: 'coin', n, src: 'mission', at: new Date().toISOString() }); store.set(k, JSON.stringify(d)); };
+    try {
+      const ta = await W.issueMe(env, 'alice'), tb = await W.issueMe(env, 'bob'), ts = await W.issueMe(env, 'boss');
+      store.set('staff:boss', JSON.stringify({ villager: { key: 'boss' } }));
+      // だれもいない：空の表（game=coin は読める。ほかのない台は 400 のまま）
+      let r = await call('/play/arcade/top?game=coin');
+      assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.j.top, []); assert.strictEqual(r.j.keep, W.COIN_TOP_KEEP);
+      // 0 枚の人は書かない
+      puts = 0; r = await call('/play/coin', ta); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.coin, 0); assert.strictEqual(puts, 0, '0 枚は書かない');
+      give('alice', 30); give('bob', 50); give('boss', 40);
+      for (const t of [ta, tb, ts]) await call('/play/coin', t);
+      let art = JSON.parse(store.get('art:coin'));
+      assert.deepStrictEqual(art.rows.map((x) => [x.v, x.s, !!x.st]), [['bob', 50, false], ['boss', 40, true], ['alice', 30, false]]);
+      // 同じ枚数でもう一度見ても書かない
+      puts = 0; await call('/play/coin', tb); assert.strictEqual(puts, 0, '同じ枚数は書かない');
+      // 並びが変わらない増え方は、少し待つ（書かない）
+      give('bob', 5); puts = 0; await call('/play/coin', tb); assert.strictEqual(puts, 0, '並びが同じで枚数だけ：すぐは書かない');
+      // 並びが変わる時はすぐ書く
+      give('alice', 40); puts = 0; await call('/play/coin', ta); assert.strictEqual(puts, 1, '抜いたらすぐ書く');
+      r = await call('/play/arcade/top?game=coin');
+      assert.deepStrictEqual(r.j.top.map((x) => [x.v, x.s, !!x.st]), [['alice', 70, false], ['bob', 50, false], [null, 40, true]], 'admin の行は v を出さず st だけ（bob の 55 枚はまだ書いていない）');
+      // 表の入れ方（上位に入らない・0 枚で外れる・時間がたてば枚数だけでも書く）
+      const rows = [{ v: 'a', s: 5, at: '1' }, { v: 'b', s: 3, at: '2' }];
+      assert.strictEqual(W.coinTopRank(rows, { v: 'c', s: 2, at: '3' }, 2), null, '上位に入らない');
+      assert.deepStrictEqual(W.coinTopRank(rows, { v: 'b', s: 0, at: '3' }).rows.map((x) => x.v), ['a'], '0 枚は外れる');
+      assert.strictEqual(W.coinTopRank(rows, { v: 'b', s: 4, at: '3' }).must, false, '並びは同じ');
+      assert.strictEqual(W.coinTopRank(rows, { v: 'b', s: 6, at: '3' }).must, true, '抜いた');
+      art = JSON.parse(store.get('art:coin')); art.at = new Date(Date.now() - W.COIN_TOP_STALE_MS - 1000).toISOString(); store.set('art:coin', JSON.stringify(art));
+      give('bob', 1); puts = 0; await call('/play/coin', tb); assert.strictEqual(puts, 1, '時間がたてば枚数だけでも書く');
+      assert.strictEqual(JSON.parse(store.get('art:coin')).rows[1].s, 56);
+    } finally { globalThis.fetch = realFetch; }
+  });
+
   at('ゲーセンのランキング：画面（みんなタブ・台は受け口と同じ・準備中・admin・自分の行・文字は 1 行）', async () => {
     const W = await imp('tools/webhook/worker.mjs');
     const src = fs.readFileSync(path.join(ROOT, 'js', 'play', 'arcade.js'), 'utf8');

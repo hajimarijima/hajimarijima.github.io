@@ -7,9 +7,9 @@ import { esc, lookDataUrl, loadImage } from './common.js';
 import { makeCharacter, animate, setArmor, chibiOf } from './character.js';
 import { LOOK_PARTS, cleanLookOpt } from './skingen.js';
 
-const TAB = { sk: '肌', hs: '髪型', hc: '髪の色', es: '目の形', ec: '目の色', br: 'まゆ', la: 'まつ毛', mo: '口', ch: 'ほっぺ', fa: 'ひげ', gl: 'めがね', ht: '帽子' };
+const TAB = { sk: '肌', hs: '髪型', hc: '髪の色', es: '目の形', ec: '目の色', br: 'まゆ', la: 'まつ毛', mo: '口', ch: 'ほっぺ', fa: 'ひげ', gs: 'めがね', ht: '帽子' }; // めがねの色（gl）は「めがね」のタブの下に出す（タブの字が 1 行に入るように）
 // 選ぶ物の見本の絵：顔だけ（髪型は頭まるごと）。どこを切り取るか
-const FACE_ONLY = new Set(['es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gl']);
+const FACE_ONLY = new Set(['es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gs']);
 
 // 髪型の見本：3D の頭と肩を斜め前から撮った小さな絵（1 つの描き手を使い回す。同じ見た目は覚えておく）
 export const HS_PX = 96, HS_W = 168; // 1 つの絵に 2 つ：左は斜め前、右は斜めうしろ（ポニー・おだんご・三つ編みのうしろも分かる）
@@ -55,7 +55,7 @@ export function renderLookEdit(el, v, { opt0 = null, save } = {}) {
   let opt = { ...(cleanLookOpt(opt0) || {}) }, saved = JSON.stringify(opt), tab = 'hs', wear = '';
   el.innerHTML = `<div class="lk-top"><div class="lk-view" id="lkview"></div>` +
     `<div class="lk-cam" role="group" aria-label="向き"><button type="button" class="lk-b" data-yaw="0">正面</button><button type="button" class="lk-b" data-yaw="1.5708">横</button><button type="button" class="lk-b" data-yaw="3.1416">後ろ</button><button type="button" class="lk-b lk-w" data-wear="crown">かんむり</button><button type="button" class="lk-b lk-w" data-wear="armor">よろい</button></div></div>` +
-    `<div class="lk-side"><div class="lk-tabs" role="tablist">${LOOK_PARTS.map((p) => `<button type="button" role="tab" class="lk-tab" data-k="${p.k}">${esc(TAB[p.k])}</button>`).join('')}</div>` +
+    `<div class="lk-side"><div class="lk-tabs" role="tablist">${LOOK_PARTS.filter((p) => TAB[p.k]).map((p) => `<button type="button" role="tab" class="lk-tab" data-k="${p.k}">${esc(TAB[p.k])}</button>`).join('')}</div>` +
     '<div class="lk-opts" id="lkopts"></div>' +
     '<div class="lk-save"><button type="button" class="btn sub" id="lkreset">もとに戻す</button><button type="button" class="savebtn" id="lksave">保存</button></div><p class="muted lk-msg" id="lkmsg" role="status"></p></div>';
   const opts = el.querySelector('#lkopts'), msg = el.querySelector('#lkmsg');
@@ -111,19 +111,26 @@ export function renderLookEdit(el, v, { opt0 = null, save } = {}) {
   const drawOpts = () => {
     for (const b of el.querySelectorAll('.lk-tab')) { const on = b.dataset.k === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
     const P = LOOK_PARTS.find((p) => p.k === tab), cur = L().cur || {};
-    const items = P.items.filter((it) => !(P.k === 'ht' && !cur.hasHat && it.v === 'none'));
+    const items = P.items.filter((it) => !it.hide && !(P.k === 'ht' && !cur.hasHat && it.v === 'none'));
     opts.className = 'lk-opts' + (P.color ? ' lk-colors' : P.k === 'hs' ? ' lk-hair' : '');
-    opts.innerHTML = (P.k === 'ht' && !cur.hasHat ? '<p class="muted lk-note">この村人のスキンには帽子がありません</p>' : '') + items.map((it) => {
-      const on = cur[P.k] === it.v;
-      const pic = P.color ? `<i class="lk-sw" style="background:${it.c}"></i>` : P.k === 'hs' ? `<canvas class="lk-pic lk-head" width="${HS_W}" height="${HS_PX}"></canvas>` : `<canvas class="pixel lk-pic" width="${FACE_ONLY.has(P.k) ? 32 : 36}" height="${FACE_ONLY.has(P.k) ? 24 : 36}"></canvas>`;
-      return `<button type="button" class="lk-o${on ? ' on' : ''}" data-v="${esc(JSON.stringify(it.v))}" aria-pressed="${on}">${pic}<span>${esc(it.name)}</span></button>`;
-    }).join('');
-    if (!P.color) for (const b of opts.querySelectorAll('.lk-o')) thumb(b.querySelector('canvas'), { ...opt, [P.k]: JSON.parse(b.dataset.v) }, P.k);
+    const btn = (Q, it) => {
+      const on = cur[Q.k] === it.v;
+      const pic = Q.color ? `<i class="lk-sw" style="background:${it.c}"></i>` : Q.k === 'hs' ? `<canvas class="lk-pic lk-head" width="${HS_W}" height="${HS_PX}"></canvas>` : `<canvas class="pixel lk-pic" width="${FACE_ONLY.has(Q.k) ? 32 : 36}" height="${FACE_ONLY.has(Q.k) ? 24 : 36}"></canvas>`;
+      return `<button type="button" class="lk-o${on ? ' on' : ''}" data-k="${Q.k}" data-v="${esc(JSON.stringify(it.v))}" aria-pressed="${on}">${pic}<span>${esc(it.name)}</span></button>`;
+    };
+    const GL = LOOK_PARTS.find((p) => p.k === 'gl');
+    opts.innerHTML = (P.k === 'ht' && !cur.hasHat ? '<p class="muted lk-note">この村人のスキンには帽子がありません</p>' : '') + items.map((it) => btn(P, it)).join('') +
+      (P.k === 'gs' ? '<p class="muted lk-note">ふちの色</p>' + GL.items.filter((it) => !it.hide).map((it) => btn(GL, it)).join('') : ''); // めがねの形の下に色
+    if (!P.color) for (const b of opts.querySelectorAll('.lk-o')) if (b.querySelector('canvas')) thumb(b.querySelector('canvas'), { ...opt, [P.k]: JSON.parse(b.dataset.v) }, P.k);
   };
   for (const b of el.querySelectorAll('.lk-tab')) b.onclick = () => { tab = b.dataset.k; drawOpts(); };
   opts.onclick = (e) => {
     const b = e.target.closest('.lk-o'); if (!b) return;
-    opt = { ...opt, [tab]: JSON.parse(b.dataset.v) };
+    const k = b.dataset.k || tab;
+    opt = { ...opt, [k]: JSON.parse(b.dataset.v) };
+    // めがね：形を選んだら「なし」の色（前の値 -1）を消す。色を選んだ時にめがねがなければ、ふつうの形でかける
+    if (k === 'gs' && opt.gs !== 'none' && opt.gl === -1) delete opt.gl;
+    if (k === 'gl' && (L().cur || {}).gs === 'none') opt.gs = 'std';
     msg.textContent = JSON.stringify(opt) === saved ? '' : 'まだ保存していません';
     build(); drawOpts();
   };

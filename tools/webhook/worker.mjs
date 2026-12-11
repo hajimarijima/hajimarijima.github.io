@@ -852,7 +852,7 @@ const validMe = (t) => typeof t === 'string' && /^[A-Za-z0-9]{32}$/.test(t);
 // 誕生日 'MM-DD'（ありえない日は受け取らない。2/29 はよい）
 const BD_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // 見た目を変えた所（me.html の「見た目を変える」）。js/skingen.js の LOOK_PARTS と同じ値だけ通す。正しい項目だけの物を返す（{} も可）。変な形は null
-const LOOK_OK = { sk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], hs: ['short', 'fshort', 'sidepart', 'spiky', 'curly', 'buzz', 'bald', 'bangs', 'bob', 'hime', 'semilong', 'long', 'longbangs', 'ponytail', 'twintail', 'bun', 'braid', 'braidf'], hc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], es: ['white', 'big', 'tall', 'dot', 'sleepy'], ec: [0, 1, 2, 3, 4, 5, 6, 7], br: ['normal', 'short', 'thick', 'light', 'none'], la: [0, 1], mo: ['line', 'smile', 'small', 'open', 'grin', 'tongue'], ch: ['none', 'pink', 'red', 'freckle', 'both'], fa: ['none', 'mustache', 'beard'], gl: [-1, 0, 1, 2, 3], ht: ['keep', 'none'] };
+const LOOK_OK = { sk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], hs: ['short', 'fshort', 'sidepart', 'spiky', 'curly', 'buzz', 'bald', 'bangs', 'bob', 'hime', 'semilong', 'long', 'longbangs', 'ponytail', 'twintail', 'bun', 'braid', 'braidf'], hc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], es: ['white', 'big', 'tall', 'dot', 'sleepy'], ec: [0, 1, 2, 3, 4, 5, 6, 7], br: ['normal', 'short', 'thick', 'light', 'none'], la: [0, 1], mo: ['line', 'smile', 'small', 'open', 'grin', 'tongue'], ch: ['none', 'pink', 'red', 'freckle', 'both'], fa: ['none', 'mustache', 'beard'], gs: ['none', 'std', 'round', 'square', 'thin', 'half', 'rimless', 'sun', 'heart', 'goggle', 'mono'], gl: [-1, 0, 1, 2, 3], ht: ['keep', 'none'] };
 export function cleanLook(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 20) return null;
   const out = {};
@@ -1646,12 +1646,13 @@ export function arcadeRank(rows, row, keep = ARCADE_KEEP) {
 }
 async function arcadeTop(request, env, kv) {
   const game = new URL(request.url).searchParams.get('game') || '';
-  if (!ARCADE_GAMES[game]) return cors(env, jsonRes({ error: 'bad game' }, 400));
+  if (!ARCADE_GAMES[game] && game !== 'coin') return cors(env, jsonRes({ error: 'bad game' }, 400)); // coin：島コインのいまの枚数（下の coinTopSeen）
+  const keep = game === 'coin' ? COIN_TOP_KEEP : ARCADE_KEEP;
   const cache = arcCache(), ck = arcTopReq(request, game);
   if (cache) { const hit = await cache.match(ck).catch(() => null); if (hit) return hit; }
   const t = await readJ(kv, 'art:' + game, { rows: [] });
-  const top = (Array.isArray(t.rows) ? t.rows : []).slice(0, ARCADE_KEEP).map((r) => (r.st ? { v: null, s: r.s, st: 1 } : { v: r.v, s: r.s }));
-  const r = cors(env, jsonRes({ game, top, keep: ARCADE_KEEP }));
+  const top = (Array.isArray(t.rows) ? t.rows : []).slice(0, keep).map((r) => (r.st ? { v: null, s: r.s, st: 1 } : { v: r.v, s: r.s }));
+  const r = cors(env, jsonRes({ game, top, keep, ...(game === 'coin' && t.at ? { at: t.at } : {}) }));
   r.headers.set('Cache-Control', `public, max-age=${ARCADE_TOP_SEC}`);
   if (cache) await cache.put(ck, r.clone()).catch(() => {});
   return r;
@@ -1676,6 +1677,36 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
   }
   const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
   return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
+}
+// 島コインのみんなのランキング（rank.html の「シマコイン」）：GET /play/arcade/top?game=coin で読む（表は art:coin の 1 キー。ゲーセンと同じ形）
+//   /play/coin（coinApi）で今の枚数を出すたびに coinTopSeen が表を確かめる。書くのは
+//     ・上位 COIN_TOP_KEEP 人に入る・出る時、順位の並びが変わる時（すぐ書く）
+//     ・並びは同じで枚数だけ変わった時は、表を最後に書いてから COIN_TOP_STALE_MS たってから（書き込みを増やしすぎない）
+//   同じ枚数・上位に入らない人は書かない（読むだけ）。管理者用の村人は st: 1（画面は admin と出す）
+export const COIN_TOP_KEEP = 50, COIN_TOP_STALE_MS = 5 * 60e3;
+// 表に自分の今の枚数を当てる。{ rows, must（並びが変わった） } か、変わらなければ null
+export function coinTopRank(rows, row, keep = COIN_TOP_KEEP) {
+  const a = (Array.isArray(rows) ? rows : []).filter((r) => r && r.v).slice(0, keep);
+  const i = a.findIndex((r) => r.v === row.v);
+  if (i >= 0 && a[i].s === row.s && !!a[i].st === !!row.st) return null;
+  const b = a.filter((r) => r.v !== row.v);
+  if (row.s > 0) b.push(row);
+  b.sort((x, y) => y.s - x.s || String(x.at).localeCompare(String(y.at)));
+  const out = b.slice(0, keep);
+  if (i < 0 && !out.some((r) => r.v === row.v)) return null; // 上位に入らない
+  const order = (L) => L.map((r) => r.v).join(',');
+  return { rows: out, must: order(out) !== order(a) };
+}
+async function coinTopSeen(request, kv, v, coin, nowMs) {
+  const s = Math.max(0, Math.floor(Number(coin) || 0)), t = await readJ(kv, 'art:coin', { rows: [] });
+  const old = (Array.isArray(t.rows) ? t.rows : []).find((r) => r && r.v === v);
+  const st = old ? !!old.st : s > 0 && !!(await readJ(kv, 'staff:' + v, null)); // 管理者か読むのは、表に入りそうな人だけ
+  const at = new Date(nowMs).toISOString(), next = coinTopRank(t.rows, { v, s, at: old && old.s === s ? old.at : at, ...(st ? { st: 1 } : {}) });
+  if (!next) return false;
+  if (!next.must && t.at && nowMs - Date.parse(t.at) < COIN_TOP_STALE_MS) return false; // 枚数だけ：少し待つ
+  await kv.put('art:coin', JSON.stringify({ rows: next.rows, at }));
+  const cache = arcCache(); if (cache) await cache.delete(arcTopReq(request, 'coin')).catch(() => {});
+  return true;
 }
 
 // ==== 工房の決まり：ここから（worker.mjs にも同じ物） ====
@@ -2621,8 +2652,9 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   const C = coinCfg(cfg);
   if (!C.on) return res({ error: '島コインはまだ準備中です' }, 403);
   const view = async (extra = {}) => { // own：集めた着せ替えとインテリアのレシピ
-    const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, P.ops).L;
-    return res({ coin: mkHave(L, null, MK_COIN), own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], ms: (coinMissionSlots(cfg, day), day.ms), spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
+    const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, P.ops).L, coin = mkHave(L, null, MK_COIN);
+    await coinTopSeen(request, kv, v, coin, nowMs).catch(() => {}); // 島コインのみんなのランキング（並びが変わる時などだけ書く）
+    return res({ coin, own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], ms: (coinMissionSlots(cfg, day), day.ms), spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
   };
   if (request.method === 'GET') return view();
   const save = () => kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });

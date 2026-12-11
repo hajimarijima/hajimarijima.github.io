@@ -152,6 +152,8 @@ const SKIN_EDIT = [['とても明るい', '#fff0e2'], ['明るい', '#ffe2c8'], 
 const HAIR_EDIT = [['黒', '#2a2428'], ['こげ茶', '#4a3024'], ['茶', '#74492c'], ['くり色', '#8e5530'], ['明るい茶', '#a8784a'], ['金', '#d9b062'], ['赤毛', '#bb5a2a'], ['灰', '#8f9096'], ['白', '#d8d8de'], ['桃', '#e39ab8'], ['水色', '#8fcbe8'], ['紫', '#a88ad8']];
 const EYE_EDIT = [['茶', '#8a5a34'], ['こげ茶', '#6c4630'], ['青', '#3c7ad0'], ['緑', '#3c9256'], ['灰', '#7a8a9c'], ['こはく', '#c4862e'], ['紫', '#7a56b8'], ['赤', '#b8404a']];
 const GLASS_EDIT = [['黒', '#2a2a2e'], ['茶', '#7a4a2a'], ['銀', '#b0b4bc'], ['赤', '#a83a3a']];
+// めがねの形（gs）。std がもとの形。受け口 tools/webhook/worker.mjs の LOOK_OK.gs も同じ並び
+const GLASS_SHAPES = [['none', 'なし'], ['std', 'ふつう'], ['round', 'まる'], ['square', 'しかく'], ['thin', 'ほそぶち'], ['half', '半ぶち'], ['rimless', 'ふちなし'], ['sun', 'サングラス'], ['heart', 'ハート'], ['goggle', 'ゴーグル'], ['mono', '片めがね']];
 const HAIR_IDS = [['short', 'ショート'], ['fshort', '丸ショート'], ['sidepart', '七三'],['curly', 'くせ毛'], ['spiky', 'つんつん'], ['buzz', 'ぼうず'], ['bald', 'つるつる'], ['bangs', 'ぱっつん'], ['bob', 'ボブ'], ['hime', '姫カット'], ['semilong', 'セミロング'], ['long', 'ロング'], ['longbangs', 'ロング前髪'], ['ponytail', 'ポニー'], ['twintail', 'ツイン'], ['bun', 'おだんご'], ['braid', '三つ編み'], ['braidf', '前三つ編み']];
 const VARIANT_BASE = { semilong: 'long', braid: 'long', braidf: 'long', twintail: 'ponytail', hime: 'bangs', fshort: 'short' };
 // 選んだ時だけ、短い髪どうしの違いをはっきりさせる（シードで決まる村人の見た目は変えない）。目の列（v=4）はかくさない：まん中 6 列は 3 段まで、はしの列だけ長く
@@ -178,7 +180,8 @@ export const LOOK_PARTS = [
   { k: 'mo', label: '口', items: nameItems([['line', 'ふつう'], ['smile', 'にっこり'], ['small', '小さい'], ['open', 'あーん'], ['grin', 'にかっ'], ['tongue', 'てへ']]) },
   { k: 'ch', label: 'ほっぺ', items: nameItems([['none', 'なし'], ['pink', 'ピンク'], ['red', '赤め'], ['freckle', 'そばかす'], ['both', '両方']]) },
   { k: 'fa', label: 'ひげ', items: nameItems([['none', 'なし'], ['mustache', '口ひげ'], ['beard', 'あごひげ']]) },
-  { k: 'gl', label: 'めがね', items: [{ v: -1, name: 'なし' }].concat(colorItems(GLASS_EDIT)) },
+  { k: 'gs', label: 'めがね', items: nameItems(GLASS_SHAPES) },
+  { k: 'gl', label: 'めがねの色', color: true, items: [{ v: -1, name: 'なし', hide: true }].concat(colorItems(GLASS_EDIT)) }, // -1 は前の「なし」（保存ずみの値のため残す。選ぶ所には出さない）
   { k: 'ht', label: 'スキンの帽子', items: nameItems([['keep', 'そのまま'], ['none', 'はずす']]) },
 ];
 // 送られた値を確かめて、正しい項目だけ残す（受け口 tools/webhook/worker.mjs・tools/play.js も同じ決まり）。何もなければ null
@@ -268,6 +271,8 @@ export function makeSkin(seed, body = 'none', opt = null) {
   const hat0 = hat, glasses0 = glasses;
   if (X.ht === 'none') hat = 'none';
   if (X.gl != null) { glasses = X.gl >= 0; if (glasses) glassColor = hex(GLASS_EDIT[X.gl][1]); }
+  let glassShape = 'std'; // めがねの形（gs。'none' ははずす。色 gl より先に決める）
+  if (X.gs) { glasses = X.gs !== 'none'; if (glasses) glassShape = X.gs; }
   const watch = R.chance(0.12);
   const hatName = { none: '', cap: '帽子', beanie: 'ニット帽', straw: '麦わら帽子', headband: 'ヘアバンド', bandana: 'バンダナ', flower: '花かざり', ribbon: 'リボン' }[hat];
   const extras = [hatName, glasses ? 'めがね' : '', apron ? 'エプロン' : '', scarf ? 'マフラー' : '', watch ? 'うで時計' : ''].filter(Boolean);
@@ -302,7 +307,7 @@ export function makeSkin(seed, body = 'none', opt = null) {
   const tieC = hat === 'ribbon' || hat === 'flower' ? hatColor : hex('#c8404e');
   // 三つ編みの編み目（明暗が斜めに互い違い）
   const braidPx = (u, v) => ({ c: tone(hair, strand[(v * 3 + u) % 32] * ((u + v) % 2 ? 0.8 : 1.1)), amp: 0.04 });
-  S.paint(P.head, HEAD, (face, u, v) => {
+  const facePx = (face, u, v) => {
     if (face === 'top') {
       if (style.bald) return tone(skin, 1.05);
       let f = strand[(u * 5 + v) % 32];
@@ -357,7 +362,90 @@ export function makeSkin(seed, body = 'none', opt = null) {
       if (face === 'back' && style.tail && (u === 3 || u === 4) && v >= d) return hairPx('back', u, v, 9);
     }
     return { c: tone(c, f), amp: 0.025 };
-  });
+  };
+  S.paint(P.head, HEAD, facePx);
+  // めがね（頭の重ね層＝顔より少し外の殻に描くので、顔にめり込まない）。形は GLASS_SHAPES。
+  //   a は外がわ 0 → 鼻がわ 3（左右で同じ形）。目は a=1,2 の v=4。ふちは 上を明るく・下を暗く（立体感）。
+  //   レンズの色は下の顔の色に色をまぜる（目が透けて見える）。2 頭身は character.js が v=5 の段を 1 段下へ送る
+  const gc = glassColor, white = [255, 255, 255];
+  const rimT = { c: mix(gc, white, 0.22), amp: 0.02 }, rimM = { c: gc, amp: 0.02 }, rimB = { c: tone(gc, 0.74), amp: 0.02 };
+  const under = (u, v) => { const r = facePx('front', u, v); return r ? (Array.isArray(r) ? r : r.c) : skin; };
+  const lens = (u, v, tint, t) => ({ c: mix(under(u, v), tint, t), amp: 0.01 });
+  const thin = (r) => ({ c: mix(r.c, skin, 0.42), amp: 0.01 }); // ほそぶち：肌になじむ細い線
+  const HEART = [236, 96, 140];
+  function glassPx(face, u, v) {
+    if (face === 'front') {
+      const a = u < 4 ? u : 7 - u;
+      switch (glassShape) {
+        case 'round':
+          if (v === 3 && (a === 1 || a === 2)) return rimT;
+          if (v === 4 && (a === 0 || a === 3)) return rimM;
+          if (v === 5 && (a === 1 || a === 2)) return rimB;
+          return null;
+        case 'square':
+          if (v === 3) return rimT;
+          if (v === 4 && (a === 0 || a === 3)) return rimM;
+          if (v === 5) return rimB;
+          return null;
+        case 'thin':
+          if (v === 3 && (a === 1 || a === 2)) return thin(rimT);
+          if (v === 4 && a === 0) return thin(rimM);
+          if (v === 4 && a === 3) return rimM; // 鼻の上の橋だけしっかり
+          if (v === 5 && (a === 1 || a === 2)) return thin(rimB);
+          return null;
+        case 'half': // 半ぶち：上は太く、下は細い線
+          if (v === 3) return a === 3 ? rimM : rimT;
+          if (v === 4 && a === 0) return rimB;
+          if (v === 5 && (a === 1 || a === 2)) return thin(rimB);
+          return null;
+        case 'rimless': // ふちなし：レンズのつやと、鼻の上の橋だけ
+          if (v === 4 && a === 3) return thin(rimM);
+          if ((v === 4 || v === 5) && (a === 1 || a === 2)) return lens(u, v, v === 4 && a === 1 ? white : [196, 222, 250], v === 4 && a === 1 ? 0.42 : 0.24);
+          return null;
+        case 'sun': // サングラス：黒いレンズ（目がうっすら透ける）＋外がわ上につや
+          if (v === 3) return rimT;
+          if (v === 4 && (a === 0 || a === 3)) return rimM;
+          if ((v === 4 || v === 5) && (a === 1 || a === 2)) return v === 4 && a === 1 ? lens(u, v, [120, 140, 172], 0.72) : lens(u, v, [22, 26, 38], v === 5 ? 0.82 : 0.76);
+          return null;
+        case 'heart': { // ハート：上の 2 つの山・まん中・下のとがり
+          const top = mix(HEART, white, 0.3), mid = mix(HEART, gc, 0.15), low = tone(HEART, 0.76);
+          if (v === 3 && (a === 0 || a === 3)) return { c: top, amp: 0.02 };
+          if (v === 4) return a === 0 || a === 3 ? { c: mid, amp: 0.02 } : lens(u, v, mix(HEART, white, 0.15), 0.5);
+          if (v === 5 && (a === 1 || a === 2)) return { c: low, amp: 0.02 };
+          return null;
+        }
+        case 'mono': // 片めがね：右目だけのまるいふち＋たれる金のくさり
+          if (u < 4) return null;
+          if (v === 3 && (u === 5 || u === 6)) return rimT;
+          if (v === 4 && (u === 4 || u === 7)) return rimM;
+          if (v === 4 && u === 5) return lens(u, v, white, 0.3);
+          if (v === 5 && (u === 5 || u === 6)) return rimB;
+          if ((v === 6 && u === 7) || (v === 7 && u === 7)) return { c: v === 6 ? [232, 196, 92] : [196, 156, 64], amp: 0.02 };
+          return null;
+        case 'goggle': // ゴーグル：大きな四角いふち＋水色のレンズ（横とうしろにベルト）
+          if (v === 3) return rimT;
+          if (v === 4 && (a === 0 || a === 3)) return rimM;
+          if (v === 4) return lens(u, v, a === 1 ? white : [150, 214, 236], a === 1 ? 0.45 : 0.32);
+          if (v === 5) return rimB;
+          return null;
+        default: // ふつう（もとの形）
+          if (v === 3 && (a === 1 || a === 2)) return gc;
+          if (v === 4 && (a === 0 || a === 3)) return gc;
+          return null;
+      }
+    }
+    if (face !== 'left' && face !== 'right') {
+      if (glassShape === 'goggle' && face === 'back' && (v === 3 || v === 4)) return tone(mix(gc, [70, 58, 48], 0.5), v === 3 ? 1 : 0.85);
+      return null;
+    }
+    if (glassShape === 'mono') return null;
+    if (glassShape === 'goggle') return (v === 3 || v === 4) ? tone(mix(gc, [70, 58, 48], 0.5), v === 3 ? 1 : 0.85) : null; // ベルトは頭をひと回り
+    const nearFront = face === 'right' ? u >= 5 : u <= 2;
+    if (!nearFront) return null;
+    if (v === 4) return tone(gc, 0.9);
+    if (v === 3 && (glassShape === 'sun' || glassShape === 'half' || glassShape === 'square')) return tone(gc, 1.02); // 太いつる（上のふちにつながる）
+    return null;
+  }
   // 頭の重ね層：帽子・めがね・髪のボリューム
   S.paint(P.hat, HEAD, (face, u, v) => {
     if (face === 'bottom') return null;
@@ -392,11 +480,7 @@ export function makeSkin(seed, body = 'none', opt = null) {
       if (face === 'left' && v === 1 && u === 2) return tone(hatColor, 0.8);
       if (face === 'top' && u === 7 && (v === 3 || v === 4)) return tone(hatColor, 1);
     }
-    if (glasses && face === 'front') {
-      if (v === 3 && (u === 1 || u === 2 || u === 5 || u === 6)) return glassColor;
-      if (v === 4 && (u === 0 || u === 3 || u === 4 || u === 7)) return glassColor;
-    }
-    if (glasses && (face === 'left' || face === 'right') && v === 4) { const nearFront = face === 'right' ? u >= 5 : u <= 2; if (nearFront) return tone(glassColor, 0.9); }
+    if (glasses) { const g = glassPx(face, u, v); if (g) return g; }
     return overHair(face, u, v);
   }, true);
   // 重ね層の髪（マイクラの上手なスキンのように、頭の外側にもう 1 枚の髪をかぶせて厚みを出す）。
@@ -662,7 +746,7 @@ export function makeSkin(seed, body = 'none', opt = null) {
   const hexOf = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
   const idx = (L, c) => { const i = L.findIndex(([, h]) => h === hexOf(c)); return i < 0 ? null : i; };
   const hairKey = X.hs || (style === baseStyle ? baseStyle.id : Object.keys(HAIR_VARIANTS).find((k) => style.name === HAIR_VARIANTS[k].name) || style.id);
-  const cur = { sk: idx(SKIN_EDIT, skin), hs: hairKey, hc: idx(HAIR_EDIT, hair), es: eyeStyle, ec: idx(EYE_EDIT, eye), br: brow, la: lashes ? 1 : 0, mo: mouth, ch: blush && freckles ? 'both' : blush ? (X.ch === 'red' ? 'red' : 'pink') : freckles ? 'freckle' : 'none', fa: facial, gl: glasses ? idx(GLASS_EDIT, glassColor) : -1, ht: hat === 'none' && hat0 !== 'none' ? 'none' : 'keep', hasHat: hat0 !== 'none', hasGlasses: glasses0 };
+  const cur = { sk: idx(SKIN_EDIT, skin), hs: hairKey, hc: idx(HAIR_EDIT, hair), es: eyeStyle, ec: idx(EYE_EDIT, eye), br: brow, la: lashes ? 1 : 0, mo: mouth, ch: blush && freckles ? 'both' : blush ? (X.ch === 'red' ? 'red' : 'pink') : freckles ? 'freckle' : 'none', fa: facial, gs: glasses ? glassShape : 'none', gl: glasses ? idx(GLASS_EDIT, glassColor) : -1, ht: hat === 'none' && hat0 !== 'none' ? 'none' : 'keep', hasHat: hat0 !== 'none', hasGlasses: glasses0 };
   return { px: S.px, traits, style: baseStyle.id, hair: style.id, slim, body, seed, bottom, dress, hat, facial, cur };
 }
 // プロフィールに入れる値（"female:12345"）を読む。だめなら null
