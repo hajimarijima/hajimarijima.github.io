@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeCharacter, animate, setAccent, chibiOf } from '../character.js';
 import { skinSrc, skinSlim, skinUrl } from '../common.js';
-import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
+import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
 
@@ -38,7 +38,16 @@ const CSS = `
 @keyframes tnCall{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 .tn-pop{position:absolute;left:0;top:0;font-weight:900;font-size:18px;white-space:nowrap;pointer-events:none;color:#fff;-webkit-text-stroke:1.2px #1d2433;paint-order:stroke fill;opacity:0}
 .tn-pop.just{color:#ffd23f;font-size:21px}
-.tn-pop.show{animation:tnPop .9s ease-out forwards}
+.tn-pop.perfect{color:#ffd23f;font-size:24px;letter-spacing:.04em}
+.tn-pop.good{color:#8ff07a;font-size:21px}
+.tn-pop.ok{color:#fff;font-size:18px}
+.tn-pop.miss{color:#b9c6dc;font-size:17px}
+.tn-pop.show{animation:tnPop .6s ease-out forwards}
+.tn-pop small{margin-left:6px;font-size:.72em;color:#fff}
+.tn-swipe,.tn-swhint{position:absolute;right:0;bottom:calc(var(--bh,150px) + 8px);white-space:nowrap;pointer-events:none;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px}
+.tn-swipe{padding:6px 14px 6px 10px;font-size:17px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.tn-swipe i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#3fae55;font-size:19px}
+.tn-swhint{padding:4px 10px;font-size:11px;opacity:.9}
 @keyframes tnPop{0%{opacity:0;margin-top:6px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-18px}}
 .tn-ctl{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
 .tn-stick{position:absolute;left:14px;bottom:14px;width:var(--sk,132px);height:var(--sk,132px);border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);pointer-events:none}
@@ -393,26 +402,47 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     <div class="tn-pop"></div>
     <div class="tn-pad"></div>
     <div class="tn-stick" hidden><i></i></div>
-    <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button></div>
-    <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>X</b>スキル</div>
+    <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button><div class="tn-swhint" hidden>スワイプでロブ・スピン</div><div class="tn-swipe" hidden><i></i><b></b></div></div>
+    <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン <b>X</b>スキル</div>
     <div class="tn-ov" hidden></div>`);
   const $ = (s) => root.querySelector(s);
   const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
+  const swipeEl = $('.tn-swipe'), swHint = $('.tn-swhint');
   const hitBtn = $('.tn-hit'), skillBtn = $('.tn-skill'), keysEl = $('.tn-keys'), ov = $('.tn-ov');
   const sbNm = sb.querySelectorAll('.nm'), sbG = sb.querySelectorAll('.g'), sbP = sb.querySelectorAll('.p'), sbSv = sb.querySelectorAll('.sv');
   sbNm[0].textContent = myName; sbNm[1].textContent = 'コーチ';
   for (let i = 0; i < 2; i++) { sbG[i].textContent = '0'; sbP[i].textContent = '0'; }
   stickEl.hidden = !touch; pad.hidden = !touch; keysEl.hidden = touch;
+  let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
   sndUi();
 
   // ---------- 入力 ----------
-  const input = { mx: 0, mz: 0, swing: false, skill: false, keys: new Set(), stick: null };
+  const input = { mx: 0, mz: 0, swing: false, skill: false, shot: 'normal', keys: new Set(), stick: null, sw: null };
   const firstGesture = () => { unlock(); };
   root.addEventListener('pointerdown', firstGesture, { passive: true });
-  const press = (e) => { e.preventDefault(); input.swing = true; hitBtn.classList.add('dn'); setTimeout(() => hitBtn.classList.remove('dn'), 120); };
+  // 「打つ」：押した時に振り始める（タイミングはそのまま）。当たるまでにスワイプした向きで打ち方が変わる
+  const SWIPE = { lob: ['↑', 'ロブ'], slice: ['↓', 'スライス'], topL: ['←', 'スピン'], topR: ['→', 'スピン'] };
+  const press = (e) => {
+    e.preventDefault(); input.swing = true; input.shot = 'normal'; hitBtn.classList.add('dn'); setTimeout(() => hitBtn.classList.remove('dn'), 120);
+    try { hitBtn.setPointerCapture(e.pointerId); } catch (er) { /* 取れなくても打てる */ }
+    input.sw = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
   hitBtn.addEventListener('pointerdown', press);
+  hitBtn.addEventListener('pointermove', (e) => {
+    const s = input.sw; if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.hypot(dx, dy) < 18) return;
+    const k = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'lob' : 'slice') : (dx < 0 ? 'topL' : 'topR');
+    if (input.shot !== k) { input.shot = k; swipeEl.firstElementChild.textContent = SWIPE[k][0]; swipeEl.lastElementChild.textContent = SWIPE[k][1]; }
+    swipeEl.hidden = false; swHint.hidden = true;
+  });
+  const endSwipe = (e) => {
+    const s = input.sw; if (!s || s.id !== e.pointerId) return; input.sw = null;
+    if (input.shot !== 'normal') { swipedN++; lsSet('tennis.swiped', swipedN); }
+    setTimeout(() => { if (!input.sw) swipeEl.hidden = true; }, 380);
+  };
+  hitBtn.addEventListener('pointerup', endSwipe); hitBtn.addEventListener('pointercancel', endSwipe);
   skillBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.skill = true; });
   // バーチャルスティック：左の広い所のどこを押しても、そこが真ん中になる
   const SK = () => stickEl.offsetWidth || 132;
@@ -438,7 +468,9 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     const k = KEYMAP[e.key];
     if (e.type === 'keydown') {
       if (k) { input.keys.add(k); e.preventDefault(); }
-      if (!e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === ' ' || e.key === 'j' || e.key === 'J' || e.key === 'Enter')) { input.swing = true; e.preventDefault(); unlock(); }
+      if (!e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === ' ' || e.key === 'j' || e.key === 'J' || e.key === 'Enter')) { input.swing = true; input.shot = 'normal'; e.preventDefault(); unlock(); }
+      const KS = { c: 'lob', C: 'lob', v: 'slice', V: 'slice', b: 'top', B: 'top' }[e.key];
+      if (!e.repeat && KS) { input.swing = true; input.shot = KS; e.preventDefault(); unlock(); }
       if (!e.repeat && (e.key === 'x' || e.key === 'X' || e.key === 'k' || e.key === 'K')) { input.skill = true; e.preventDefault(); }
     } else if (k) input.keys.delete(k);
   };
@@ -457,7 +489,10 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
         if (G.plan && !(G.plan.out && G.plan.land && Math.abs(G.plan.land.z) > COURT.halfL + 1.5)) { const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
       } else { G.plan = null; const dx = 0 - p.x * 0.6 - p.x * 0.4, dz = COURT.halfL - 0.2 - p.z; const d = Math.hypot(dx, dz); if (d > 0.5 && M.t - M.lastHitT > 0.35) { const k = Math.min(0.8, d / 1.5); mx = dx / d * k; mz = dz / d * k; } }
     }
-    const out = { mx, mz, swing: input.swing, skill: input.skill, aim };
+    // B（スピン）は走っている向き、なければ相手のいない方へ
+    let shot = input.shot;
+    if (shot === 'top') shot = mx < -0.3 ? 'topL' : mx > 0.3 ? 'topR' : (M.players[1].x > 0 ? 'topL' : 'topR');
+    const out = { mx, mz, swing: input.swing, skill: input.skill, aim, shot };
     input.swing = false; input.skill = false;
     return out;
   }
@@ -506,7 +541,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   function pop(text, cls, worldPos) {
     _pv.copy(worldPos).project(camera);
     const r = renderer.domElement, x = (_pv.x * 0.5 + 0.5) * r.clientWidth, y = (-_pv.y * 0.5 + 0.5) * r.clientHeight;
-    popEl.textContent = text; popEl.className = 'tn-pop ' + cls; popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    const [t1, t2] = String(text).split('|'); popEl.textContent = t1; if (t2) { const s = document.createElement('small'); s.textContent = t2; popEl.appendChild(s); } popEl.className = 'tn-pop ' + cls; popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     void popEl.offsetWidth; popEl.classList.add('show');
   }
 
@@ -517,7 +552,9 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
       const sk = e.skill ? SKILLS[e.kind] : null;
       const pos = new THREE.Vector3(e.x, e.y, e.z), pw = Math.min(1.3, e.power || 1);
       const strong = e.kind === 'smash' || pw > 1.05;
-      sfx(strong ? 'tn-smash' : 'tn-hit', { vol: 0.55 + 0.4 * Math.min(1, pw), rate: 0.92 + pw * 0.12 + Math.random() * 0.05, pan: e.x / 9 });
+      const SND = { lob: { v: 0.8, r: 0.84 }, slice: { v: 0.7, r: 1.2 }, top: { v: 1, r: 1.06 } }[e.kind] || { v: 1, r: 1 };
+      sfx(strong ? 'tn-smash' : 'tn-hit', { vol: (0.55 + 0.4 * Math.min(1, pw)) * SND.v, rate: (0.92 + pw * 0.12 + Math.random() * 0.05) * SND.r, pan: e.x / 9 });
+      if (e.kind === 'slice') sfx('tn-whoosh', { vol: 0.35, rate: 1.5, pan: e.x / 9 }); else if (e.kind === 'top') sfx('tn-whoosh', { vol: 0.3, rate: 1.25, pan: e.x / 9 }); else if (e.kind === 'lob') sfx('tn-whoosh', { vol: 0.25, rate: 0.8, pan: e.x / 9 });
       trailPts.length = 0;
       if (sk) {
         trailCol = new THREE.Color(sk.color); trailW = 1.25; trailK = 0.95;
@@ -531,7 +568,8 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
         if (e.timing === 'just') spark(pos, 0xffe36a, 8, 2.6);
       }
       if (e.side === 0) {
-        pop(e.skill ? SKILLS[e.kind].name + '！' : TIMING_WORD[e.timing], e.timing === 'just' || e.skill ? 'just' : '', new THREE.Vector3(M.players[0].x, 2.6, M.players[0].z));
+        const gr = e.grade || (e.timing === 'just' ? 'good' : 'ok'), sn = SHOTS[e.kind] && e.kind !== 'normal' && !e.skill ? ' ' + SHOTS[e.kind] : '';
+        pop(e.skill ? SKILLS[e.kind].name + '！' : (GRADE[gr] || TIMING_WORD[e.timing]) + (sn ? '|' + sn.trim() : ''), e.skill ? 'perfect' : gr, new THREE.Vector3(e.x, e.y + 0.55, e.z));
         if (e.timing === 'just') sfx('tn-just', { vol: 0.35 });
         G.hits++;
       }

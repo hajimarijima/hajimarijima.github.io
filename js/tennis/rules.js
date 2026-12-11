@@ -21,9 +21,9 @@ export const SKILL_KEYS = Object.keys(SKILLS);
 
 // コンピューターの強さ：反応の遅れ（秒）・走る速さ・打ちミス（からぶり・大きくずれる）の確率・ねらいのぶれ・スキルを使う確率
 export const LEVELS = {
-  easy: { name: 'やさしい', react: 0.45, speed: 0.68, miss: 0.24, timing: 0.34, aim: 1.8, skill: 0, deep: 0.55 },
-  normal: { name: 'ふつう', react: 0.26, speed: 0.85, miss: 0.13, timing: 0.2, aim: 1.25, skill: 0.35, deep: 0.8 },
-  hard: { name: 'つよい', react: 0.12, speed: 1.0, miss: 0.06, timing: 0.1, aim: 0.75, skill: 0.7, deep: 1 },
+  easy: { name: 'やさしい', react: 0.45, speed: 0.68, miss: 0.24, timing: 0.34, aim: 1.8, skill: 0, deep: 0.55, shots: { top: 0.06, lob: 0.04, slice: 0.03, lobNet: 0.15 } },
+  normal: { name: 'ふつう', react: 0.26, speed: 0.85, miss: 0.13, timing: 0.2, aim: 1.25, skill: 0.35, deep: 0.8, shots: { top: 0.2, lob: 0.07, slice: 0.08, lobNet: 0.4 } },
+  hard: { name: 'つよい', react: 0.12, speed: 1.0, miss: 0.06, timing: 0.1, aim: 0.75, skill: 0.7, deep: 1, shots: { top: 0.3, lob: 0.08, slice: 0.12, lobNet: 0.55 } },
 };
 export const LEVEL_KEYS = Object.keys(LEVELS);
 
@@ -136,12 +136,18 @@ export function timingOf(phase) {
   return { off, word: off > 0.38 ? 'early' : off < -0.38 ? 'late' : 'just' };
 }
 export const TIMING_WORD = { early: 'はやい', just: 'ジャスト！', late: 'おそい' };
+// 当たりの良さ（打った後に球の近くへ出す文字）。良いほど速い球になる
+export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' };
+export function gradeOf(off) { const a = Math.abs(off); return a <= 0.15 ? 'perfect' : a <= 0.38 ? 'good' : a <= 0.7 ? 'ok' : 'miss'; }
+export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
+// 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
+export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン' };
 
 // 打つ球を決める。side：打つ人、from：当たった所、off：合い方（-1..1）、aim：左右のねらい（-1..1、なければおまかせ）、kind：普通 or スキル名、opp：相手の位置
-export function planHit({ side, from, off = 0, aim = null, kind = 'normal', opp = null, power: pw = 1, rand = Math.random }) {
+export function planHit({ side, from, off = 0, aim = null, kind = 'normal', skill = true, opp = null, power: pw = 1, rand = Math.random }) {
   const s = sideSign(side), toward = -s; // 相手の陣地は z の符号が -s
-  const just = Math.abs(off) <= 0.38;
-  let power = (just ? 1.08 : 1 - 0.42 * Math.abs(off)) * pw;
+  const just = Math.abs(off) <= 0.38, grade = gradeOf(off);
+  let power = (grade === 'perfect' ? 1.16 : just ? 1.06 : 1 - 0.42 * Math.abs(off)) * pw;
   // 左右：ねらい（スティック）があればそれ、なければ相手のいない方へ。早いと打つ人の左、遅いと右へずれる（打つ人から見て）。
   //   打つ人の左は、手前の人（-z を向く）なら -x、奥の人（+z を向く）なら +x
   const left = -s;
@@ -152,7 +158,10 @@ export function planHit({ side, from, off = 0, aim = null, kind = 'normal', opp 
   let T, spin = { top: 0.55, side: 0 }, clear = 0.28;
   const dist = () => Math.hypot(tx - from.x, tz - from.z);
   if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
-  else if (kind === 'lob') { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
+  else if (kind === 'lob' && skill) { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
+  else if (kind === 'lob') { spin = { top: 0.35, side: 0 }; tz = toward * (COURT.halfL - 1.9 - (1 - Math.min(1, power)) * 2.2); T = 1.55 + (grade === 'perfect' ? 0.12 : 0); clear = 1.15; } // スワイプのロブ：高く深く
+  else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (4.2 + rand() * 1.4 + (grade === 'perfect' ? 0.6 : 0)); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い
+  else if (kind === 'top') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.45, side: sd * 0.6 * -toward }; T = dist() / (14.5 + 3 * Math.min(1.1, power)); clear = 0.5; } // 曲がってすとんと落ちる
   else if (kind === 'drop') { spin = { top: -1.4, side: 0 }; tz = toward * (1.3 + rand() * 0.8); T = 1.05; clear = 0.22; }
   else if (kind === 'spin') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.7, side: sd * 0.9 * -toward }; T = dist() / 15.5; clear = 0.45; }
   else T = dist() / (11 + 7 * Math.min(1.1, power));
@@ -160,7 +169,7 @@ export function planHit({ side, from, off = 0, aim = null, kind = 'normal', opp 
   if (kind === 'normal' && !just && Math.abs(off) > 0.75) clear = 0.02 + rand() * 0.3;
   tx = Math.max(-COURT.halfW - 1.4, Math.min(COURT.halfW + 1.4, tx));
   const v = solveShot(from, { x: tx, z: tz }, T, spin, clear);
-  return { v, spin, target: { x: tx, z: tz }, power, just };
+  return { v, spin, target: { x: tx, z: tz }, power, just, grade };
 }
 
 // サーブ：右（デュース）か左（アドバンテージ）のサービスエリアへ。q：合い方の良さ 0..1
