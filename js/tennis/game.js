@@ -193,17 +193,17 @@ function makeRacket(color) {
   const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; tilt.add(inner); // 面は inner の xy（法線 inner z ＝ r の x）
   const B = (w, h, d, x, y, z, m, rz = 0) => { const o = boxm(inner, w, h, d, x, y, z, m); o.rotation.z = rz; return o; };
   // 握り：芯の上にテープを少しずつ傾けて重ね巻き（段々）
-  B(0.054, 0.34, 0.054, 0, -0.02, 0, fCore);
-  for (let i = 0; i < 8; i++) B(0.066, 0.046, 0.066, 0, 0.13 - i * 0.04, 0, fTape, (i % 2 ? 1 : -1) * 0.07);
+  B(0.054, 0.3, 0.054, 0, -0.02, 0, fCore);
+  for (let i = 0; i < 7; i++) B(0.066, 0.046, 0.066, 0, 0.11 - i * 0.04, 0, fTape, (i % 2 ? 1 : -1) * 0.07);
   // おしりのキャップ（2 段で出っぱる）
-  B(0.084, 0.03, 0.084, 0, 0.165, 0, fCap); B(0.064, 0.022, 0.064, 0, 0.19, 0, fCapL);
+  B(0.084, 0.03, 0.084, 0, 0.145, 0, fCap); B(0.064, 0.022, 0.064, 0, 0.17, 0, fCapL);
   // えり（2 段）
-  B(0.074, 0.03, 0.074, 0, -0.205, 0, fCap); B(0.064, 0.03, 0.064, 0, -0.235, 0, fShaft);
+  B(0.074, 0.03, 0.074, 0, -0.18, 0, fCap); B(0.064, 0.03, 0.064, 0, -0.205, 0, fShaft);
   // のど（Y）：芯＋光の当たる面取り（細い明るい角）
   // シャフト（中心線 x=0）→ 二股に分かれて枠の下の左右へ。先は枠の管の中まで入れて、すき間を作らない。間は三角の「のどの穴」
-  const HC = -0.61, AX = 0.15, AY = 0.19, FY = -0.3, JX = 0.1, JY = HC + AY * Math.sqrt(1 - (JX / AX) ** 2);
-  B(0.052, 0.09, 0.046, 0, -0.27, 0, fShaft);
-  for (const zz of [1, -1]) B(0.012, 0.085, 0.012, 0, -0.27, zz * 0.022, fBevel);
+  const HC = -0.695, AX = 0.2, AY = 0.255, FY = -0.265, JX = 0.133, JY = HC + AY * Math.sqrt(1 - (JX / AX) ** 2);
+  B(0.052, 0.08, 0.046, 0, -0.235, 0, fShaft);
+  for (const zz of [1, -1]) B(0.012, 0.075, 0.012, 0, -0.235, zz * 0.022, fBevel);
   for (const sd of [1, -1]) {
     const x0 = sd * 0.012, y0 = FY, x1 = sd * JX, y1 = JY, L = Math.hypot(x1 - x0, y1 - y0), rz = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
     const ux = (x1 - x0) / L, uy = (y1 - y0) / L, ext = 0.018; // 根元はシャフトの中から、先は枠の管の中まで
@@ -212,7 +212,7 @@ function makeRacket(color) {
     for (const zz of [1, -1]) B(0.012, LL - 0.03, 0.012, cx, cy, zz * 0.022, fBevel, rz);
   }
   // 楕円の枠：外の本体（溝つき）＋表裏のふち（一段出す）＋内側の暗い縁
-  const hc = -0.61, ax = 0.15, ay = 0.19, N = 32;
+  const hc = HC, ax = AX, ay = AY, N = 40;
   const P = (t, k = 1) => [Math.sin(t) * ax * k, hc - Math.cos(t) * ay * k];
   for (let i = 0; i < N; i++) {
     const t0 = (i / N) * Math.PI * 2, t1 = ((i + 1) / N) * Math.PI * 2, tm = (t0 + t1) / 2;
