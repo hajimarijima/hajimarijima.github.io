@@ -58,7 +58,7 @@ export function encounter(fl, seed) {
   const lv = foeLv(fl);
   const weak = fl < 4 ? ['zombie', 'skeleton', 'spider'] : ['zombie', 'skeleton', 'spider', 'shroom'];
   const t = floorType(fl);
-  if (t === 'boss') return [{ key: 'boss', lv }];
+  if (t === 'boss') return [{ key: 'boss', lv }, { key: R.pick(weak), lv: lv - 3, reserve: true }, { key: R.pick(weak), lv: lv - 3, reserve: true }]; // ぬし 1 体から。手下 2 体は控え（ぬしが呼ぶと出る・rules.js と同じ形）
   if (t === 'elite') return [{ key: R.pick(['wolf', 'mud']), lv }, { key: R.pick(weak), lv }, { key: R.pick(weak), lv }];
   const n = fl < 3 ? 2 : fl < 6 ? 3 : 4;
   return Array.from({ length: n }, () => ({ key: R.pick(weak), lv }));

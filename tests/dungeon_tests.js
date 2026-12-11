@@ -300,8 +300,9 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const F = await imp('js/dungeon/floors.js');
     const G = await imp('js/dungeon/rules.js');
     assert.strictEqual(F.FLOOR_MAX, 100); assert.deepStrictEqual(F.bossFloors(), [25, 50, 75, 100]);
-    for (const fl of [25, 50, 75, 100]) { const e = F.encounter(fl, 's'); assert.ok(e.length === 1 && G.ENEMIES[e[0].key].boss, '大ボスは 1 体だけ ' + fl); }
+    for (const fl of [25, 50, 75, 100]) { const e = F.encounter(fl, 's'), on = e.filter((x) => !x.reserve); assert.ok(on.length === 1 && G.ENEMIES[on[0].key].boss && e.length - on.length <= 2, '最初は大ボス 1 体だけ（手下は控えから呼ぶ・2 体まで） ' + fl); }
     for (let fl = 1; fl <= 100; fl++) assert.ok(F.encounter(fl, 's').length <= 4, '敵は 4 体まで');
+    { const run = F.newClimb('sm', { key: 'knight', lv: 50, who: '自分' }, []); run.floor = 25; const { a, e } = F.fighters(run); const r = G.simulate(a, e, { seed: 5 }); assert.ok(r.events.some((x) => x.t === 'summon'), '25 階の大ボスは手下を呼ぶ'); }
     assert.strictEqual(F.floorType(10), 'elite'); assert.strictEqual(F.floorType(11), 'battle');
     const me = { key: 'knight', lv: 50, who: '自分', eq: ['taunt', 'bash'] };
     const mates = [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'mage', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }];
