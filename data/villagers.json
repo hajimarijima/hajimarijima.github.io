@@ -2031,5 +2031,22 @@
   "display": "kome.1235",
   "via": "dm",
   "joinedAt": "23:13"
+ },
+ {
+  "key": "505dd95114",
+  "igId": "0c7f7a4f15d768fd",
+  "name": "sasurai_2525",
+  "userHash": "3896c91d65b4bcc5",
+  "skin": 90,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "05-25",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "sasurai_2525",
+  "joinedAt": "23:57"
  }
 ]
