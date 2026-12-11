@@ -1,0 +1,78 @@
+'use strict';
+// ゲーセンのみんなのランキング（js/play/arcade.js の「ランキング」→「みんな」・worker.mjs の /play/arcade/score・/play/arcade/top）。tests/run_tests.js から読む
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+module.exports = function arcrankTests({ at, ROOT }) {
+  const imp = (f) => import(require('url').pathToFileURL(path.join(ROOT, f)).href);
+  const cfg = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
+
+  at('ゲーセンのランキング：受け口（最高記録だけ書く・上位の表は 1 キー・1 日の上限・ありえない記録・admin・だれでも読める）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig();
+    const store = new Map(); let puts = 0;
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example' };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u) => (String(u).endsWith('/data/config.json') ? new Response(JSON.stringify(cfg()), { status: 200 }) : new Response('{}', { status: 404 }));
+    const call = async (p, tok, body) => { const r = await W.default.fetch(new Request('https://w.example' + p, { method: body === undefined ? 'GET' : 'POST', headers: tok ? { Authorization: 'Bearer ' + tok } : {}, body: body === undefined ? undefined : JSON.stringify(body) }), env, { waitUntil() {} }); return { status: r.status, j: await r.json().catch(() => null), h: r.headers }; };
+    try {
+      const ta = await W.issueMe(env, 'alice'), tb = await W.issueMe(env, 'bob'), ts = await W.issueMe(env, 'boss');
+      store.set('staff:boss', JSON.stringify({ villager: { key: 'boss' } }));
+      // だれでも読める（まだだれもいない）。ない台は 400
+      let r = await call('/play/arcade/top?game=mole');
+      assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.j.top, []); assert.strictEqual(r.h.get('Access-Control-Allow-Origin'), 'https://isle.example');
+      assert.ok(/max-age=60/.test(r.h.get('Cache-Control')), '60 秒キャッシュ');
+      assert.strictEqual((await call('/play/arcade/top?game=pinball')).status, 400);
+      // 送るのはログインした人だけ
+      assert.strictEqual((await call('/play/arcade/score', null, { game: 'mole', score: 10 })).status, 401);
+      // ありえない記録ははねる（台ごとの上限・整数だけ・0 より上）。書かない
+      puts = 0;
+      for (const s of [W.ARCADE_GAMES.mole.max + 1, 0, -3, 1.5, '20']) assert.strictEqual((await call('/play/arcade/score', ta, { game: 'mole', score: s })).j.error, 'bad score', String(s));
+      assert.strictEqual((await call('/play/arcade/score', ta, { game: 'nope', score: 3 })).j.error, 'bad game');
+      assert.ok(!store.has('arb:alice') && !store.has('art:mole'), 'はねた記録は書かない');
+      // 最高記録を上げた時だけ書く（自分のキー 1 回＋上位の表 1 回）
+      puts = 0;
+      r = await call('/play/arcade/score', ta, { game: 'mole', score: 40 });
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.saved, true); assert.strictEqual(r.j.rank, 1);
+      const p1 = puts;
+      puts = 0;
+      for (const s of [40, 12]) { r = await call('/play/arcade/score', ta, { game: 'mole', score: s }); assert.strictEqual(r.j.saved, false); assert.strictEqual(r.j.best, 40); }
+      assert.strictEqual(puts, 0, '同じか低い記録は書かない');
+      assert.ok(p1 >= 2 && p1 <= 3, '上げた時は自分のキーと上位の表（＋数える分）：' + p1);
+      r = await call('/play/arcade/score', tb, { game: 'mole', score: 55 }); assert.strictEqual(r.j.rank, 1);
+      r = await call('/play/arcade/score', ts, { game: 'mole', score: 30 }); assert.strictEqual(r.j.rank, 3);
+      r = await call('/play/arcade/score', ta, { game: 'mole', score: 60 }); assert.strictEqual(r.j.rank, 1, '自分を上げると 1 行のまま上がる');
+      r = await call('/play/arcade/top?game=mole');
+      assert.deepStrictEqual(r.j.top.map((x) => [x.v, x.s, !!x.st]), [['alice', 60, false], ['bob', 55, false], [null, 30, true]], 'admin の行は v を出さず st だけ');
+      const art = JSON.parse(store.get('art:mole'));
+      assert.strictEqual(art.rows.length, 3, '上位の表は 1 キー・1 人 1 行');
+      // 台ごとに別の表
+      r = await call('/play/arcade/score', tb, { game: 'crane', score: 3 }); assert.strictEqual(r.j.rank, 1);
+      assert.strictEqual((await call('/play/arcade/top?game=crane')).j.top.length, 1);
+      // 1 人 1 日の上限（上げた回数）。上限の後は 429 limit で書かない
+      const bob = JSON.parse(store.get('arb:bob'));
+      store.set('arb:bob', JSON.stringify({ ...bob, n: W.ARCADE_PER_DAY }));
+      puts = 0;
+      r = await call('/play/arcade/score', tb, { game: 'mole', score: 99 });
+      assert.strictEqual(r.status, 429); assert.strictEqual(r.j.error, 'limit'); assert.strictEqual(puts, 0);
+      // 上位の表の入れ方（同じ記録は先の人が上・あふれたら入らない）
+      const rows = [{ v: 'a', s: 5, at: '1' }, { v: 'b', s: 3, at: '2' }];
+      assert.deepStrictEqual(W.arcadeRank(rows, { v: 'c', s: 3, at: '3' }, 3).map((x) => x.v), ['a', 'b', 'c']);
+      assert.strictEqual(W.arcadeRank(rows, { v: 'c', s: 3, at: '3' }, 2), null, 'あふれたら書かない');
+      assert.strictEqual(W.arcadeRank(rows, { v: 'a', s: 4, at: '3' }), null, '自分の前の記録より低い時は書かない');
+    } finally { globalThis.fetch = realFetch; }
+  });
+
+  at('ゲーセンのランキング：画面（みんなタブ・台は受け口と同じ・準備中・admin・自分の行・文字は 1 行）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'play', 'arcade.js'), 'utf8');
+    const m = /export const ARC_RANK = (\{[^\n]*\});/.exec(src);
+    assert.ok(m, 'arcade.js に ARC_RANK');
+    const ids = [...m[1].matchAll(/(\w+): \{ name/g)].map((x) => x[1]);
+    assert.deepStrictEqual(ids.sort(), Object.keys(W.ARCADE_GAMES).sort(), '台は受け口と同じ');
+    for (const [k, g] of Object.entries(W.ARCADE_GAMES)) assert.ok(new RegExp(`${k}: \\{ name: '[^']+',( short: '[^']+',)? unit: '[^']+', max: ${g.max} \\}`).test(m[1]), k + '：上限は受け口と同じ');
+    for (const s of ['/play/arcade/score', '/play/arcade/top', 'みんな', 'この端末', '準備中', "'admin'", 'arc-rk-me', 'white-space:nowrap']) assert.ok(src.includes(s), 'arcade.js：' + s);
+  });
+};

@@ -1,7 +1,7 @@
 // ゲームセンター（遊ぶの村・テスト。EXTRAS の時だけ village.js から読む）
 //   入口に近づくと「あそぶ」が出て、押すとゲーセンの画面が開く。クレーンゲーム・もぐらたたき・メダルゲーム。
 //   遊ぶ画面では島コインの共通残高を使う。単独のテスト画面の残高は localStorage に置く。
-//   点数・ランキング・取ったものも localStorage だけ（サーバー・data/ には書かない）。
+//   点数・ランキング・取ったものは localStorage。「ランキング」の「みんな」だけ、最高記録を上げた時に受け口（/play/arcade/score）へ送る。
 //   コインの絵はガチャのページのドット絵のコイン（video/chira/island_coin.svg と同じ）。
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -34,6 +34,49 @@ export function addRank(game, score) {
   return r[game].findIndex((e) => e.s === score) + 1;
 }
 const rankOf = (game) => lsGet(KEY.rank, {})[game] || [];
+// クレーンで取った数（取ったものの一覧は 200 こまでなので、数は別に数える）
+const prizeN = { get: () => { const n = lsGet('arcade.prizeN', null); return Number.isInteger(n) && n >= 0 ? n : prizeList.get().length; }, add() { const n = prizeN.get() + 1; lsSet('arcade.prizeN', n); return n; } };
+
+// ---------- みんなのランキング（受け口の /play/arcade/score・/play/arcade/top。台と上限は worker.mjs の ARCADE_GAMES と同じ） ----------
+//   自分の最高記録を上げた時だけ送る（この端末で送った最高は arcade.sent。受け口も同じか低い記録は書かない）。
+//   受け口にまだ口がない・つながっていない時は送らない。「みんな」タブは「準備中」
+export const ARC_RANK = { crane: { name: 'クレーン', unit: 'こ', max: 10000 }, mole: { name: 'もぐらたたき', short: 'もぐら', unit: '点', max: 300 }, medal: { name: 'メダル', unit: '枚', max: 100000 }, roulette: { name: 'ルーレット', unit: '枚', max: 100000 } };
+const ARC_NOTE = { crane: '取った数', mole: '1 回の点の最高', medal: '持ったメダルの最高', roulette: '1 回の当たりの最高' };
+const ARC_ORDER = ['mole', 'crane', 'medal', 'roulette'];
+let rankDep = null, arcOff = false; const arcTimer = {}, arcTopMemo = {};
+const rankDeps = () => (rankDep ||= Promise.all([import('../mine.js'), import('../common.js')]).then(async ([Mi, Co]) => ({ Mi, Co, config: await Co.load('config').catch(() => ({})) })).catch(() => null));
+export function arcReport(game, score) {
+  const g = ARC_RANK[game];
+  if (arcOff || !g || !Number.isInteger(score) || score <= 0 || score > g.max || score <= (lsGet('arcade.sent', {})[game] || 0)) return;
+  clearTimeout(arcTimer[game]); arcTimer[game] = setTimeout(() => arcSend(game, score), 2500); // メダルは何度も増えるので、落ち着いてから 1 回
+}
+async function arcSend(game, score) {
+  const d = await rankDeps();
+  if (!d || d.Mi.isDemo() || !d.Mi.apiBase(d.config) || !d.Mi.getToken(d.config)) return;
+  try {
+    const j = await d.Mi.api(d.config, '/play/arcade/score', { game, score });
+    const s = lsGet('arcade.sent', {}); s[game] = Math.max(s[game] || 0, Number(j.best) || 0); lsSet('arcade.sent', s); delete arcTopMemo[game];
+  } catch (e) { arcOff = true; } // 口がまだない（古い受け口）・きょうの上限：この画面では送らない
+}
+// 上位の表（null＝準備中）。同じ台は 60 秒この画面で覚える
+async function arcTop(game) {
+  const m = arcTopMemo[game]; if (m && Date.now() - m.t < 60e3) return m.j;
+  const d = await rankDeps(); if (!d) return null;
+  if (d.Mi.isDemo()) return arcDemo(game, d);
+  const base = d.Mi.apiBase(d.config); if (!base) return null;
+  const r = await fetch(base + '/play/arcade/top?game=' + game).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!j || !Array.isArray(j.top)) return null;
+  arcTopMemo[game] = { t: Date.now(), j }; return j;
+}
+// 見本（?demo-me=1）：村人の名前で 14 人。自分は 12 位
+async function arcDemo(game, d) {
+  const vs = (await d.Co.load('villagers').catch(() => [])).filter((x) => x && !x.gone), me = (await d.Mi.whoami().catch(() => null))?.villager;
+  const others = vs.filter((x) => !me || x.key !== me.key), mx = { mole: 120, crane: 40, medal: 2400, roulette: 720 }[game];
+  const top = others.slice(0, 13).map((x, i) => ({ v: x.key, s: Math.max(1, Math.round(mx * (1 - i * 0.065))) }));
+  top.splice(1, 0, { v: null, s: Math.round(mx * 0.97), st: 1 }); if (me) top.splice(11, 0, { v: me.key, s: Math.max(1, Math.round(mx * 0.3)) });
+  return { game, top, keep: 100 };
+}
 
 // ---------- 3D の部品 ----------
 const M = {};
@@ -585,7 +628,7 @@ function moleGame(A) {
   function update(dt) {
     if (S.st === 'play') {
       S.left -= dt;
-      if (S.left <= 0) { S.left = 0; S.st = 'idle'; moles.forEach((m) => { if (m.st !== 'down') m.st = 'hide'; }); const r = addRank('mole', S.score); A.say(`おしまい！ ${S.score} 点${r === 1 ? '（1 位）' : ''}`); A.ctlUi(); sfx(r === 1 ? 'arc-small' : 'arc-stop', { vol: 0.8 }); }
+      if (S.left <= 0) { S.left = 0; S.st = 'idle'; moles.forEach((m) => { if (m.st !== 'down') m.st = 'hide'; }); const r = addRank('mole', S.score); arcReport('mole', S.score); A.say(`おしまい！ ${S.score} 点${r === 1 ? '（1 位）' : ''}`); A.ctlUi(); sfx(r === 1 ? 'arc-small' : 'arc-stop', { vol: 0.8 }); }
       S.next -= dt;
       if (S.st === 'play' && S.next <= 0) {
         const free = moles.filter((m) => m.st === 'down'); const sp = 1 - (MOLE_T - S.left) / MOLE_T * 0.45;
@@ -643,7 +686,7 @@ function moleGame(A) {
 const MED = { r: 0.058, h: 0.016 };
 export const medals = {
   get: () => { const n = lsGet('arcade.medals', 0); return Number.isInteger(n) && n >= 0 ? n : 0; },
-  set: (n) => lsSet('arcade.medals', Math.max(0, n | 0)),
+  set: (n) => { const k = Math.max(0, n | 0); lsSet('arcade.medals', k); arcReport('medal', k); },
 };
 function medalGame(A) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfff1d6);
@@ -1511,6 +1554,17 @@ const CSS = `
 .arc-pop .cell{display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff0dc;border-radius:10px;padding:5px 2px;white-space:nowrap;font-size:12px}
 .arc-pop .cell img{width:56px;height:56px}
 .arc-pop .muted{color:#9a7a5a;white-space:nowrap}
+.arc-rk-hd{display:flex;align-items:center;gap:10px;margin:0 0 8px}.arc-rk-hd h3{margin:0}.arc-rk-hd .arc-rk-tabs{flex:1;margin:0}
+.arc-rk-tabs,.arc-rk-games{display:flex;gap:6px;margin:0 0 8px}
+.arc-rk-tabs button,.arc-rk-games button{flex:1;min-width:0;padding:7px 2px;background:#fff;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 0 #e2c49a}
+.arc-rk-tabs button{font-size:14px}.arc-rk-games button{font-size:12px;padding:6px 1px}
+.arc-rk-tabs button.on,.arc-rk-games button.on{background:#ff5fb4;color:#fff;box-shadow:0 2px 0 #c23d86}
+.arc-pop .arc-rk-row{padding:2px}.arc-pop:has(.arc-rk-hd) .close{margin-top:6px;padding:6px 26px}.arc-pop .arc-rk-row b{min-width:3.4em;white-space:nowrap}
+.arc-pop .arc-rk-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arc-pop .arc-rk-row .sc{font-weight:800;white-space:nowrap}
+.arc-pop .arc-rk-you{background:#fff0c8;border-radius:6px}
+.arc-pop .arc-rk-me{margin-top:6px;border-top:2px dashed #e8c89a;background:#fff0c8;border-radius:0 0 6px 6px}
+.arc-pop .arc-rk-note{margin:6px 0 0;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .arc-pop .close{display:block;margin:10px auto 0;padding:8px 26px;background:#ffd84a;box-shadow:0 3px 0 #c99a1a}
 `;
 let cssOn = false;
@@ -1590,7 +1644,8 @@ export function openArcade(first = 'crane', opts = {}) {
     say(t) { msgEl.textContent = t || ''; },
     msgHas: (w) => msgEl.textContent.includes(w),
     ctlUi() { if (game) game.ctl(ctlEl); },
-    prize(p) { prizeList.add(p); przUi(); },
+    prize(p) { prizeList.add(p); przUi(); arcReport('crane', prizeN.add()); },
+    best: (game, n) => arcReport(game, n), // ルーレットの 1 回の当たり など
     pop(text, v3, color) {
       const p = v3.clone().project(cam), d = document.createElement('div'); d.className = 'arc-pt'; d.textContent = text; d.style.color = color || '#fff';
       d.style.left = ((p.x * 0.5 + 0.5) * view.clientWidth) + 'px'; d.style.top = ((-p.y * 0.5 + 0.5) * view.clientHeight) + 'px'; view.append(d);
@@ -1621,15 +1676,44 @@ export function openArcade(first = 'crane', opts = {}) {
     const cnt = {}; for (const p of a) { const k = p.k + '_' + p.col; (cnt[k] ||= { p, n: 0 }).n++; }
     showPop(`<h3>取ったもの（${a.length} こ）</h3><div class="grid">${Object.values(cnt).map(({ p, n }) => `<div class="cell"><img src="${thumb(p)}" alt=""><span>${p.name}${n > 1 ? ` ×${n}` : ''}</span></div>`).join('')}</div>`);
   }
-  function showRank() {
+  // ランキング：「みんな」（受け口の上位 10 人・台ごと）と「この端末」
+  let rkTab = 'all', rkGame = 'mole', rkNo = 0;
+  function showRank(tab = rkTab, g = rkGame) {
+    rkTab = tab; rkGame = ARC_RANK[g] ? g : 'mole';
+    const tabs = `<div class="arc-rk-tabs">${[['all', 'みんな'], ['dev', 'この端末']].map(([k, n]) => `<button type="button" data-rt="${k}"${k === rkTab ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+    if (rkTab === 'dev') { showPop('<div class="arc-rk-hd"><h3>ランキング</h3>' + tabs + '</div>' + devRank()); bindRk(); return; }
+    const games = `<div class="arc-rk-games">${ARC_ORDER.map((k) => `<button type="button" data-rg="${k}"${k === rkGame ? ' class="on"' : ''}>${ARC_RANK[k].short || ARC_RANK[k].name}</button>`).join('')}</div>`;
+    showPop('<div class="arc-rk-hd"><h3>ランキング</h3>' + tabs + '</div>' + games + '<div class="arc-rk-body"><div class="row muted">読み込み中…</div></div>'); bindRk();
+    const no = ++rkNo, game = rkGame;
+    Promise.all([arcTop(game), rankDeps()]).then(async ([j, d]) => {
+      if (no !== rkNo || !pop) return;
+      const body = pop.querySelector('.arc-rk-body'); if (!body) return;
+      if (!j) { body.innerHTML = '<div class="row muted">みんなのランキングは準備中です</div>'; return; }
+      const esc = d ? d.Co.esc : String, vs = d ? await d.Co.load('villagers').catch(() => []) : [], by = Object.fromEntries((vs || []).map((x) => [x.key, x]));
+      const W = d ? await d.Mi.whoami().catch(() => null) : null, me = W && W.villager, meStaff = !!(W && W.me && W.me.staff);
+      const nameOf = (r) => (r.st ? 'admin' : (by[r.v] || {}).display || (me && r.v === me.key ? me.display : '') || '島の人');
+      const isMe = (r) => !!me && (r.st ? meStaff : r.v === me.key);
+      const U = ARC_RANK[game].unit, row = (r, i, cls = '') => `<div class="row arc-rk-row${cls}"><b>${i + 1} 位</b><span class="nm">${esc(nameOf(r))}</span><span class="sc">${r.s} ${U}</span></div>`;
+      const top = j.top.slice(0, 10), mi = j.top.findIndex(isMe);
+      let html = top.length ? top.map((r, i) => row(r, i, isMe(r) ? ' arc-rk-you' : '')).join('') : '<div class="row muted">まだだれもいません</div>';
+      if (me && mi >= 10) html += row(j.top[mi], mi, ' arc-rk-me');
+      else if (me && mi < 0) { const b = lsGet('arcade.sent', {})[game] || 0; if (b) html += `<div class="row arc-rk-row arc-rk-me"><b>${j.keep || 100} 位より下</b><span class="nm">${esc(nameOf({ v: me.key }))}</span><span class="sc">${b} ${U}</span></div>`; }
+      body.innerHTML = html + `<p class="muted arc-rk-note">${ARC_NOTE[game]}（1 分ごとに新しくなります）</p>`;
+    });
+  }
+  function bindRk() {
+    pop.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => showRank(b.dataset.rt, rkGame)));
+    pop.querySelectorAll('[data-rg]').forEach((b) => (b.onclick = () => showRank('all', b.dataset.rg)));
+  }
+  function devRank() {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-    showPop('<h3>ランキング（この端末）</h3>' + ['mole'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
-      `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>` +
-      `<p class="muted" style="margin:10px 0 4px">メダル</p><div class="row"><span>持っているメダル ${medals.get()} 枚</span></div>`);
+    return ['mole'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} 点</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
+      `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeN.get()} こ</span></div>` +
+      `<p class="muted" style="margin:10px 0 4px">メダル</p><div class="row"><span>持っているメダル ${medals.get()} 枚</span></div>`;
   }
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
-  el.querySelector('[data-s="rank"]').onclick = showRank;
+  el.querySelector('[data-s="rank"]').onclick = () => showRank();
   if (testAdd) el.querySelector('[data-s="add"]').onclick = () => { wallet.add(100); coinUi(); api.say('テストのコインを 100 枚足しました'); };
   // タップ（もぐら）
   const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();

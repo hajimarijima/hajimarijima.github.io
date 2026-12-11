@@ -178,7 +178,7 @@ export function rouletteGame(A) {
       S.spinning = false; S.settle = 0;
       const a = ((Math.atan2(B.z, B.x) - S.alpha) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2), n = ORDER[Math.floor(a / SEC) % N]; S.last = n;
       const win = S.bets.reduce((s, b) => s + betWins(b, n), 0), cn = { red: '赤', black: '黒', green: '緑' }[colorOf(n)];
-      if (win) A.medalAdd(win);
+      if (win) { A.medalAdd(win); if (A.best) A.best('roulette', win); }
       S.bets = [];
       A.say(win ? `${n}（${cn}）あたり！ +${win} 枚` : `${n}（${cn}）はずれ`);
       A.pop(win ? `+${win}` : `${n}`, new THREE.Vector3(B.x, 0.12, B.z), win ? '#ffe45a' : '#ffffff');

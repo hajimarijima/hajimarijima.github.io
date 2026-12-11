@@ -950,7 +950,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
 // 画面が古いだけでも起きるので数えない。書き込みを使いすぎないよう、1 人 1 日 SUS_PER_DAY 回まで（それより多い分は数えない）
 //   GET /play/suspects … 管理者用の村人（staff）だけ。[{ v, n, days: { 日付: 回数 }, last: [{ at, path, error }] }]（新しい順）
 export const SUS_PER_DAY = 5;
-export const SUS_ERRORS = ['bad catch', 'bad kind', 'bad op', 'bad layout', 'bad floor', 'bad path', 'bad item'];
+export const SUS_ERRORS = ['bad catch', 'bad kind', 'bad op', 'bad layout', 'bad floor', 'bad path', 'bad item', 'bad score'];
 async function noteSuspect(kv, request, env, path, r, nowMs) {
   try {
     const j = await r.clone().json().catch(() => ({}));
@@ -1015,6 +1015,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     if (cache) await cache.put(ck, r.clone()).catch(() => {});
     return r;
   }
+  if (path === '/play/arcade/top' && request.method === 'GET') return arcadeTop(request, env, kv); // ゲーセンのみんなのランキング（だれでも読める・60 秒キャッシュ）
   const v = await whoIs(request, env);
   if (!v) return cors(env, jsonRes({ error: 'unknown link' }, 401));
   const date = jstDate(nowMs), cfg = await siteConfig(env, nowMs), L = limitsOf(cfg);
@@ -1062,6 +1063,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
   if (path === '/play/farm' && request.method === 'GET') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
+  if (path === '/play/arcade/score') return arcadeScore(request, body, { kv, v, date, nowMs, res }); // ゲーセンの記録（最高記録を上げた時だけ書く）
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
     //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
@@ -1480,6 +1482,61 @@ async function pullVisits(kv, dates, out, each) {
     out.visits[d] = {};
     await each(`vs:${d}:`, async (k) => { out.visits[d][k.slice(4 + d.length)] = (await readJ(kv, k, { visits: [] })).visits || []; });
   }
+}
+
+// ---------- ゲーセンのみんなのランキング（画面は js/play/arcade.js の「ランキング」→「みんな」） ----------
+//   POST /play/arcade/score { game, score } … 自分の最高記録を上げた時だけ書く（同じか低い記録は書かない＝書き込み 0）。
+//     arb:<村人> = { best: { 台: 記録 }, d: 日付, n: その日に上げた回数 }（1 人 1 キー）。上げられるのは 1 人 1 日 ARCADE_PER_DAY 回まで（それより多いと 429 limit）
+//     台ごとの上位 ARCADE_KEEP 人は art:<台> = { rows: [{ v, s, at, st? }], at } の 1 キー。入る・上がる時だけ書く。st は管理者用の村人（画面は admin と出す）
+//     ありえない記録（整数でない・0 以下・台ごとの max より上）は 400 bad score（チート疑いに残す）
+//   GET /play/arcade/top?game=台 … { game, top: [{ v, s, st? }]（上位 ARCADE_KEEP 人・高い順）, keep }。だれでも読める。Cloudflare の場所ごとのキャッシュで 60 秒（D1 の読みを減らす）
+//     管理者用の村人の行は v を出さない（st: 1 だけ）。上位 10 は画面が先頭から出し、10 位より下の自分の順位もこの表から数える
+export const ARCADE_GAMES = { crane: { name: 'クレーン', max: 10000 }, mole: { name: 'もぐらたたき', max: 300 }, medal: { name: 'メダル', max: 100000 }, roulette: { name: 'ルーレット', max: 100000 } };
+export const ARCADE_PER_DAY = 20, ARCADE_KEEP = 100, ARCADE_TOP_SEC = 60;
+const arcCache = () => (typeof caches !== 'undefined' && caches.default ? caches.default : null);
+const arcTopReq = (request, game) => new Request(new URL('/play/arcade/top?game=' + game, request.url).href);
+// 上位の表に入れる（同じ村人は 1 行。同じ記録は先に出した人が上）。変わらなければ null
+export function arcadeRank(rows, row, keep = ARCADE_KEEP) {
+  const a = (Array.isArray(rows) ? rows : []).filter((r) => r && r.v);
+  const i = a.findIndex((r) => r.v === row.v);
+  if (i >= 0 && a[i].s >= row.s) return null;
+  if (i >= 0) a.splice(i, 1);
+  if (a.length >= keep && a[keep - 1].s >= row.s) return null;
+  a.push(row); a.sort((x, y) => y.s - x.s || String(x.at).localeCompare(String(y.at)));
+  return a.slice(0, keep);
+}
+async function arcadeTop(request, env, kv) {
+  const game = new URL(request.url).searchParams.get('game') || '';
+  if (!ARCADE_GAMES[game]) return cors(env, jsonRes({ error: 'bad game' }, 400));
+  const cache = arcCache(), ck = arcTopReq(request, game);
+  if (cache) { const hit = await cache.match(ck).catch(() => null); if (hit) return hit; }
+  const t = await readJ(kv, 'art:' + game, { rows: [] });
+  const top = (Array.isArray(t.rows) ? t.rows : []).slice(0, ARCADE_KEEP).map((r) => (r.st ? { v: null, s: r.s, st: 1 } : { v: r.v, s: r.s }));
+  const r = cors(env, jsonRes({ game, top, keep: ARCADE_KEEP }));
+  r.headers.set('Cache-Control', `public, max-age=${ARCADE_TOP_SEC}`);
+  if (cache) await cache.put(ck, r.clone()).catch(() => {});
+  return r;
+}
+async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
+  const game = body && body.game, s = body && body.score;
+  if (!ARCADE_GAMES[game]) return res({ error: 'bad game' }, 400);
+  if (!Number.isInteger(s) || s <= 0 || s > ARCADE_GAMES[game].max) return res({ error: 'bad score' }, 400);
+  const me = await readJ(kv, 'arb:' + v, { best: {}, d: date, n: 0 });
+  const best = me.best && typeof me.best === 'object' ? me.best : {};
+  if (s <= (best[game] || 0)) return res({ saved: false, best: best[game] || 0 }); // 同じか低い：書かない
+  const n = me.d === date ? me.n || 0 : 0;
+  if (n >= ARCADE_PER_DAY) return res({ error: 'limit', best: best[game] || 0 }, 429);
+  best[game] = s;
+  await kv.put('arb:' + v, JSON.stringify({ best, d: date, n: n + 1 }));
+  const at = new Date(nowMs).toISOString(), tk = 'art:' + game, t = await readJ(kv, tk, { rows: [] });
+  const staff = !!(await readJ(kv, 'staff:' + v, null));
+  const rows = arcadeRank(t.rows, { v, s, at, ...(staff ? { st: 1 } : {}) });
+  if (rows) {
+    await kv.put(tk, JSON.stringify({ rows, at }));
+    const cache = arcCache(); if (cache) await cache.delete(arcTopReq(request, game)).catch(() => {}); // この場所では、すぐ新しい表を読ませる
+  }
+  const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
+  return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
 }
 
 // ==== 工房の決まり：ここから（worker.mjs にも同じ物） ====
