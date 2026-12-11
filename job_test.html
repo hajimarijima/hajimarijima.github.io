@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>html { background: #f6efe2; }
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -612,6 +612,12 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   #stcov { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: var(--bg); opacity: 1; transition: opacity .28s ease; }
   #stcov.in { opacity: 0; } #stcov.out { opacity: 0; pointer-events: none; }
   #stcov b { padding: 10px 26px; border-radius: 999px; background: var(--card); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); font-size: 18px; font-weight: 900; color: var(--ink); white-space: nowrap; }
+  /* 携帯で直接開いた時（body.solo）：見出し＋舞台で画面の高さぴったり。上下はセーフエリアをよける */
+  body.solo { overflow: hidden; } body.solo .wrap { padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
+  body.solo .top { display: flex; margin-bottom: 4px; } body.solo .top h1 { font-size: 17px; } body.solo .top button { padding: 4px 12px; font-size: 12.5px; }
+  body.solo.hud .bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } body.solo.hud .bar button { justify-content: center; white-space: nowrap; min-width: 0; } /* 6 つのボタンを 3 つずつ 2 段に（せまい携帯で右が切れていた） */
+  body.solo .stage { border-radius: 14px; } body.solo .main { gap: 0; } body.solo .main > .side { display: none; } body.solo .prep > .pc0.pjob, body.solo .prep > .pc0.res { align-self: center; height: auto; }
+  body.solo .stage:has(> .prep) > .ov, body.solo .stage:has(> .prep) > .bar { visibility: hidden; } /* 準備の間は、後ろの仮のボスの名前・ボタンを出さない（重なって見えないように） */ /* 右のカードは戦いの中で舞台の上に開く */
   /* 覚えていないスキル：鍵の札 */
   .pick .pc.lock { opacity: 1; background: #f6f1e7; border-style: dashed; } .pick .pc.lock .ic { filter: grayscale(1) opacity(.55); } .pick .pc.lock b { color: #9a8a74; } .pick .pc.lock .tx span { color: #a0702a; font-weight: 800; }
   .pick .pc .lkb { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #fff; background: #8a7a66; display: grid; place-items: center; text-decoration: none; }
@@ -627,6 +633,12 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .pjob .jk { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: var(--sub); white-space: nowrap; } .pjob .jk .ic { width: 22px; height: 22px; margin: 0; flex: none; }
   .pjob .jnote { margin: 8px 0; font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; }
   .pjob .pb [data-pjok] { background: var(--c, #e05a48); border-color: var(--c, #e05a48); color: #fff; }
+  /* Lv5 になるまでの役職えらび：カードは鍵つき */
+  .pjob .jc { position: relative; } .pjob .jc:disabled { cursor: default; transform: none; filter: grayscale(.75); opacity: .62; }
+  .pjob .jlkb { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: #8a7a66; border: 2px solid #fff; display: grid; place-items: center; text-decoration: none; } .pjob .jlkb svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 2.6; }
+  .pjob .jlkn { display: inline-flex; align-items: center; gap: 4px; color: #8a5a1a; } .pjob .jlkn .ic { width: 16px; height: 16px; margin: 0; box-shadow: none; background: none; --c: #8a5a1a; } .pjob .jlkn .ic svg { width: 14px; height: 14px; stroke: #8a5a1a; }
+  .pjob .pb .jhome { background: #2f9a5a; border-color: #2f9a5a; color: #fff; }
+  .bklk { margin-left: 4px; padding: 2px 8px; border-radius: 999px; background: #efe6d6; color: #8a7a66; font-weight: 800; white-space: nowrap; }
   /* 装備の並び（防具・スキル・工房） */
   .ebar.eqrow { justify-content: flex-start; } .ebar.eqrow > span { margin-right: auto; }
   .ebar .esk { background: #2f7ad8; } .ebar .egr { background: #b0702a; }
@@ -799,6 +811,7 @@ const cdOf = (s) => s.cd ?? CDX[s.id] ?? (s.t === '必殺' ? 25 : Math.max(3, Ma
 const MAXS = { HP: 240, MP: 120, 物攻: 100, 魔攻: 100, 物防: 100, 魔防: 100, 素早さ: 100 };
 // 役職Lv：最大 50。JOBS の st は Lv50 の値。Lv1 は 28%（どれも D）から、Lv が上がるほど上がる
 const LVMAX = 50, ST0 = 0.28;
+const JOB_LV = 5; // 村人の Lv（島の Lv。me.html・遊ぶの名前の行と同じ life[key].level）がこれになったら役職をえらべる・転職できる
 const lvSaved = (key) => { try { return (JSON.parse(localStorage.getItem('town.jobtest') || '{}').JL || {})[key] || 10; } catch (e) { return 10; } };
 const setLvSt = (j, lv) => { j.top = j.top || { ...j.st }; const f = ST0 + (1 - ST0) * (Math.max(1, Math.min(lv, LVMAX)) - 1) / (LVMAX - 1); for (const k in j.top) j.st[k] = Math.round(j.top[k] * f); }; // MP も Lv で増える（Lv1 はやさしい技、Lv が上がると大技）
 JOBS.forEach((j) => setLvSt(j, lvSaved(j.key)));
@@ -858,7 +871,11 @@ scene.fog = new THREE.Fog(0xd8f0ff, 18, 40);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
 const CAM0 = new THREE.Vector3(0.2, 4.6, 11.2), LOOK = new THREE.Vector3(0.2, 1.3, 0);
 camera.position.copy(CAM0); camera.lookAt(LOOK);
-const EMB = QS.has('embed'); if (EMB) document.body.classList.add('embed');
+// 携帯で直接開いた時（遊ぶの「役職」から。?island=1・幅 600 以下）：遊ぶページに埋めこんだ時と同じ並び（技の列・仲間のボタンを画面の中に）にして、
+// 舞台を画面の高さいっぱいにする（前は高さ 420 で、下が半分ぐらい空いていた）
+const SOLO = !QS.has('embed') && ISL && !REEL0() && matchMedia('(max-width: 600px)').matches;
+function REEL0() { return QS.has('reel'); }
+const EMB = QS.has('embed') || SOLO; if (EMB) document.body.classList.add('embed'); if (SOLO) document.body.classList.add('solo');
 const REEL = QS.has('reel'); if (REEL) document.body.classList.add('reel'); // ?reel=1：役職紹介のたて動画を撮る（tools/rec_jobs_reel.js）
 // たたかい（?island=1）：1 日 5 回まで。オートが基本で、手動（自分の番に技をえらぶ）と 2 倍速に切りかえられる
 const BAT = { on: false, speed: 1, manual: false, kills: 0, gain: 0, wait: null, me: null, rsv: {} }; // rsv：仲間（自分も）の「次に出す技」の予約
@@ -1250,6 +1267,12 @@ if (EMB) {
   const narrow = () => host.innerWidth <= 600;
   const fit = () => {
     const h = host.innerHeight, ds = document.documentElement.style;
+    if (SOLO) { // 携帯で直接：上の見出しと上下の余白（セーフエリアこみ）をのぞいた高さ全部を舞台に
+      const wr = document.querySelector('.wrap'), cs = getComputedStyle(wr), top = document.querySelector('.top');
+      const tH = top.offsetHeight + parseFloat(getComputedStyle(top).marginBottom || 0), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const vh = (window.visualViewport && visualViewport.height) || innerHeight, a = Math.max(360, Math.floor(vh - tH - pad));
+      document.body.classList.remove('wide', 'mid'); ds.setProperty('--sh', a + 'px'); ds.setProperty('--sh2', a + 'px'); return;
+    }
     // 準備も戦いも同じ高さ（画面が切りかわっても枠の大きさが変わらない）
     // パソコン：島の画面と同じ横長（横：縦 ≒ 2.3：1）。縦を低くして、ボタンはこの横長に合わせて並べる（body.wide）
     // 中くらい（601〜1000）：右の列だとボスの名前やボスに重なるので、携帯と同じ並び（ボタンは下に 1 列）にして、縦を少し高く
@@ -1260,7 +1283,7 @@ if (EMB) {
     // 遊ぶページが枠の高さを決めている時（携帯で 1 画面）：はみ出した分だけ縮めて、次へのボタンが下に隠れないように
     if (narrow() && document.body.classList.contains('embed')) { const over = document.scrollingElement.scrollHeight - innerHeight; if (over > 0) { const b2 = Math.max(340, a - over - 2); ds.setProperty('--sh', b2 + 'px'); ds.setProperty('--sh2', b2 + 'px'); } }
   };
-  fit(); try { host.addEventListener('resize', fit); } catch (e) {} if (host !== window) addEventListener('resize', fit); setTimeout(fit, 800);
+  fit(); try { host.addEventListener('resize', fit); } catch (e) {} if (SOLO && window.visualViewport) visualViewport.addEventListener('resize', fit); if (host !== window) addEventListener('resize', fit); setTimeout(fit, 800);
   // 携帯：タブが画面のいちばん上に来るまで、遊ぶページを下へ送る
   window.fitView = () => { try { if (!narrow() || !frameElement) return; const top = frameElement.getBoundingClientRect().top + parent.scrollY - tabsH(); if (Math.abs(parent.scrollY - top) > 4) parent.scrollTo({ top, behavior: 'smooth' }); } catch (e) {} };
   const wr = document.querySelector('.wrap');
@@ -1642,6 +1665,7 @@ async function pickParty() {
   const jobOf = (v) => { let h = 7; for (const c of String(v.key)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return JOBS[h % JOBS.length]; };
   const pool = (Array.isArray(all) ? all : []).filter((v) => v && v.key && v.key !== me.key && !String(v.key).startsWith('_') && !v.gone);
   pool.forEach((v) => { v._lv = lvOf(v); }); me._lv = lvOf(me);
+  if (/^\d+$/.test(QS.get('lv') || '')) me._lv = +QS.get('lv'); // 管理者のためし：?lv=5 などで村人の Lv を決めて見る
   pool.sort((a, b) => b._lv - a._lv);
   // おすすめ 10 人：まず役職ごとにいちばん Lv の高い人、残りは Lv の高い順。並びは Lv の高い順
   const vs = []; for (const j of JOBS) { const v = pool.find((x) => jobOf(x).key === j.key); if (v) vs.push(v); }
@@ -1716,11 +1740,11 @@ async function pickParty() {
     const draw = () => { drawIn(); if (window.stUncover) stUncover(); };
     const drawIn = () => {
       if (step === 0) { // 0. 役職をえらぶ（はじめの 1 回だけ）
-        const j0 = JOBS.find((x) => x.key === myJob), sm = innerWidth <= 600;
-        box.innerHTML = `<div class="pc0 pjob" style="--c:${pickOn ? j0.col : '#e05a48'}"><h3>役職をえらぶ <small>${sm ? 'はじめに 1 つ' : 'はじめに 1 つ・あとで変えるには転職の書'}</small></h3>
-          <div class="jcs">${JOBS.map((j) => { const s0 = j.sk.filter((s) => s.lv === 1); return `<button class="jc${pickOn && j.key === myJob ? ' on' : ''}" data-pj="${j.key}" style="--c:${j.col}"><span class="jh">${icon(JOBIC[j.key])}<b>${j.name}</b></span><span class="jr">${j.role}</span><span class="jp"><em>とくい</em>${j.pas[0]}</span><span class="jk">${s0.map((s) => icon(SKIC[s.id] || 'sparkles')).join('')}はじめ<span class="lg">のスキル</span></span></button>`; }).join('')}</div>
-          <p class="jnote">${sm ? 'はじめのスキルは 3 つ。役職Lv で増える（12 個）' : 'はじめはスキル 3 つ。役職Lv が上がるたびに増える（ぜんぶで 12 個）'}</p>
-          <div class="pb"><button data-codex="1">役職図鑑</button><button data-pjok="1"${pickOn ? '' : ' disabled'}>${pickOn ? j0.name + 'にする' : '役職をタッチ'}</button></div></div>`;
+        const j0 = JOBS.find((x) => x.key === myJob), sm = innerWidth <= 600, lk = me._lv < JOB_LV; // 村人の Lv が 5 になるまでは鍵つき
+        box.innerHTML = `<div class="pc0 pjob${lk ? ' jlk' : ''}" style="--c:${pickOn ? j0.col : '#e05a48'}"><h3>役職をえらぶ <small>${lk ? `Lv${JOB_LV} で役職がえらべます` : sm ? 'はじめに 1 つ' : 'はじめに 1 つ・あとで変えるには転職の書'}</small></h3>
+          <div class="jcs">${JOBS.map((j) => { const s0 = j.sk.filter((s) => s.lv === 1); return `<button class="jc${pickOn && j.key === myJob ? ' on' : ''}" data-pj="${j.key}" style="--c:${j.col}"${lk ? ' disabled' : ''}>${lk ? '<u class="jlkb"><i data-lucide="lock"></i></u>' : ''}<span class="jh">${icon(JOBIC[j.key])}<b>${j.name}</b></span><span class="jr">${j.role}</span><span class="jp"><em>とくい</em>${j.pas[0]}</span><span class="jk">${s0.map((s) => icon(SKIC[s.id] || 'sparkles')).join('')}はじめ<span class="lg">のスキル</span></span></button>`; }).join('')}</div>
+          <p class="jnote">${lk ? `<b class="jlkn">${icon('lock')}いま Lv${me._lv}。島で遊んで Lv${JOB_LV} にすると役職がえらべます</b>` : sm ? 'はじめのスキルは 3 つ。役職Lv で増える（12 個）' : 'はじめはスキル 3 つ。役職Lv が上がるたびに増える（ぜんぶで 12 個）'}</p>
+          <div class="pb"><button data-codex="1">役職図鑑</button>${lk ? '<button data-home="1" class="jhome">遊ぶへもどる</button>' : `<button data-pjok="1"${pickOn ? '' : ' disabled'}>${pickOn ? j0.name + 'にする' : '役職をタッチ'}</button>`}</div></div>`;
         lucideFix(); return;
       }
       if (step === 1) { // 1. 場面をえらぶ（帯を縦に並べる）
@@ -1744,13 +1768,14 @@ async function pickParty() {
       }
       const used = new Set([myJob, ...mates.map((v) => jobOf(v).key)]);
       box.innerHTML = `<div class="pc0"><h3><button class="pback" data-back="1">${icon('arrow-left')}もどる</button>たたかいの準備 <small>2 / 3　仲間・${BOARDS[BK].name}${STG ? ' ' + STG.n : ''}</small></h3>
-        <div class="pr"><b class="jrow">自分（${escH(nm(me))}<span class="lv">Lv${me._lv}</span>）の役職${!saved ? '<small>はじめに 1 つえらぶ（あとで変えるには転職の書）</small>' : `<span class="book">${icon('scroll-text')}転職の書 ×${books}</span>${changing ? '<button class="bk" data-bk="0">やめる</button>' : books > 0 ? '<button class="bk" data-bk="1">使って変える</button>' : ''}`}</b><div class="pj">${JOBS.map((j) => { const lock = saved && !changing && j.key !== myJob; return `<button data-j="${j.key}" class="${j.key === myJob ? 'on' : ''}" style="--c:${j.col}"${lock || mates.some((v) => jobOf(v).key === j.key) ? ' disabled' : ''} title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</button>`; }).join('')}</div>${changing ? `<p class="bnote">新しい役職をえらんで戦うと、転職の書を 1 冊使います（いまの役職：${JOBS.find((x) => x.key === saved).name}）</p>` : ''}</div>
+        <div class="pr"><b class="jrow">自分（${escH(nm(me))}<span class="lv">Lv${me._lv}</span>）の役職${!saved ? '<small>はじめに 1 つえらぶ（あとで変えるには転職の書）</small>' : `<span class="book">${icon('scroll-text')}転職の書 ×${books}</span>${changing ? '<button class="bk" data-bk="0">やめる</button>' : me._lv < JOB_LV ? `<small class="bklk">Lv${JOB_LV} で転職</small>` : books > 0 ? '<button class="bk" data-bk="1">使って変える</button>' : ''}`}</b><div class="pj">${JOBS.map((j) => { const lock = saved && !changing && j.key !== myJob; return `<button data-j="${j.key}" class="${j.key === myJob ? 'on' : ''}" style="--c:${j.col}"${lock || mates.some((v) => jobOf(v).key === j.key) ? ' disabled' : ''} title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</button>`; }).join('')}</div>${changing ? `<p class="bnote">新しい役職をえらんで戦うと、転職の書を 1 冊使います（いまの役職：${JOBS.find((x) => x.key === saved).name}）</p>` : ''}</div>
         <div class="pr"><b>おすすめの仲間から 3 人 <small>${mates.length}/3・同じ役職は 1 人まで</small></b><div class="pv">${vs.map((v, i) => { const j = jobOf(v), on = mates.includes(v), no = !on && (used.has(j.key) || mates.length >= 3); return `<button data-v="${i}" class="${on ? 'on' : ''}" style="--c:${j.col}"${no ? ' disabled' : ''}><i class="no">${i + 1}</i><span>${escH(nm(v))}<small>Lv${v._lv}</small></span><u>${j.role}</u><em title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</em></button>`; }).join('') || '<p>住人がいません</p>'}</div></div>
         <div class="pb"><small class="pleft">${leftTxt()}</small><button data-auto="1">おまかせ編成</button><button data-go="1"${mates.length && playsLeft() > 0 ? '' : ' disabled'}>${playsLeft() > 0 ? `この ${mates.length + 1} 人で次へ` : 'きょうはもう戦えません'}</button></div></div>`;
       lucide.createIcons();
     };
     box.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.home) { location.href = 'play.html'; return; }
       if (b.dataset.pj) { myJob = b.dataset.pj; pickOn = true; draw(); return; }
       if (b.dataset.codex) { box.hidden = true; openCodex(false).then(() => { box.hidden = false; }); return; }
       if (b.dataset.pjok) { // 役職を決める：この端末に残す。はじめての役職は Lv1（スキルははじめの 3 つ）から
@@ -3381,7 +3406,8 @@ function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.
   // 縦長（携帯）：仲間からボスまで入るよう、カメラを少し引いて真ん中に向ける
   const nar = camera.aspect < 1.1; CAM0.set(nar ? -0.4 : 0.2, nar ? 5.4 : 4.6, nar ? 13.5 : 11.2); LOOK.set(nar ? -0.4 : 0.2, 1.3, 0); camera.fov = Math.min(72, 36 * Math.max(1, 1.75 / camera.aspect) ** 0.85);
   // 携帯の戦い：上はボスの 1 行だけ、下に技の列。上から見下ろして、地面を画面の真ん中より少し上に大きく入れる
-  if (nar && document.body.classList.contains('hud')) { CAM0.set(...(window.HCAM || [-0.4, 9, 13])); LOOK.set(...(window.HLOOK || [-0.4, -0.3, 0])); }
+  if (nar && document.body.classList.contains('hud')) { CAM0.set(...(window.HCAM || [-0.4, 9, 13])); LOOK.set(...(window.HLOOK || [-0.4, -0.3, 0]));
+    if (SOLO && !window.HCAM) { CAM0.set(-0.4, 10, 11.5); camera.fov = Math.min(92, Math.max(camera.fov, 2 * Math.atan(Math.tan(23 * Math.PI / 180) / camera.aspect) * 180 / Math.PI)); } } // 携帯で高さいっぱいの時：縦に細長くても、横の見える幅（左の仲間〜右の敵）は前と同じに
   if (REEL) { CAM0.set(...(window.RCAM || [-0.4, 9.5, 12.5])); LOOK.set(...(window.RLOOK || [-0.4, 2.3, 0])); camera.fov = window.RFOV || 68; } // たて動画：仲間とボスを大きく、上のカードの下に入れる
   camera.updateProjectionMatrix(); }
 window.reCam = () => resize(); // 撮る前のカメラ合わせ用

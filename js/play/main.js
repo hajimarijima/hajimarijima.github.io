@@ -723,6 +723,20 @@ async function main() {
   hub.innerHTML = `<div class="phub" role="list">${okTabs.filter((k) => TILE[k]).map((k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
+  // 役職がえらべるようになった知らせ（ためし・管理者だけ＝tennisOn）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない時に 1 回だけ。
+  //   押すと役職えらび（job_test.html?island=1）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
+  try {
+    const lvT = /^\d+$/.test(qs.get('lv') || '') ? +qs.get('lv') : (L.level || 1);
+    if (tennisOn && !guest && lvT >= 5 && !localStorage.getItem('town.myjob') && (qs.has('lv') || !localStorage.getItem('town.jobInvSeen'))) {
+      localStorage.setItem('town.jobInvSeen', '1');
+      if (!document.getElementById('pjobinv-css')) { const st = document.createElement('style'); st.id = 'pjobinv-css'; st.textContent = '.pjobinv{display:flex;gap:6px;align-items:stretch;margin:0 0 12px}.pjobinv .pji-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #e8b020;border-radius:14px;background:linear-gradient(150deg,#fff3cc,#fffaf0 65%);font:inherit;color:#3a2e22;text-align:left;cursor:pointer;box-shadow:0 3px 0 #ecd9a6;animation:pjiin .45s ease-out}.pjobinv .pji-go>svg:first-child{flex:none;color:#c8902a}.pjobinv .pji-go>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pjobinv b{font-size:min(15px,3.6vw);white-space:nowrap}.pjobinv small{font-size:min(12px,3vw);font-weight:700;color:#8a7a66;white-space:nowrap}.pjobinv .pji-go>svg:last-child{flex:none;color:#c8902a}.pjobinv .pji-x{flex:none;width:44px;border:2px solid #e6d8c0;border-radius:14px;background:#fffaf0;display:grid;place-items:center;cursor:pointer;color:#8a7a66}@media (max-width:420px){.pjobinv .pji-go>svg:last-child{display:none}.pjobinv .pji-go{gap:8px;padding:9px 10px}}@keyframes pjiin{0%{transform:translateY(-6px);opacity:0}100%{transform:none;opacity:1}}'; document.head.append(st); }
+      const jb = document.createElement('div'); jb.className = 'pjobinv'; jb.setAttribute('role', 'status');
+      jb.innerHTML = `<button type="button" class="pji-go">${icon('swords', { size: 26 })}<span><b>役職がえらべるようになりました！</b><small>6 つの役職から 1 つえらぼう</small></span>${icon('chevron-right', { size: 20 })}</button><button type="button" class="pji-x" aria-label="閉じる">${icon('x', { size: 18 })}</button>`;
+      jb.querySelector('.pji-go').onclick = () => location.assign('job_test.html?island=1' + (qs.has('lv') ? '&lv=' + lvT : ''));
+      jb.querySelector('.pji-x').onclick = () => jb.remove();
+      hub.prepend(jb);
+    }
+  } catch (e) { /* 知らせは出なくてもよい */ }
   // ミッション（テストだけ：島コインが on か ?coin=1）：前のデイリーミッションの見た目のまま、島コインの枚数を足す（js/play/coinpanel.js の renderMissions）
   const misEl = document.createElement('section'); misEl.className = 'card pmission'; misEl.id = 'mission'; misEl.hidden = true; (arcEl || info).after(misEl);
   // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）
