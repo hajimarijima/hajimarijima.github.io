@@ -2170,5 +2170,23 @@
    }
   },
   "lookAt": "2026-12-11T15:47:25.508Z"
+ },
+ {
+  "key": "c9b9b20754",
+  "igId": "9a4e5d4d7ec706c1",
+  "name": "airi41014",
+  "userHash": "d26b981f58f319d1",
+  "skin": 163,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "10-14",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "airi41014",
+  "joinedAt": "02:09"
  }
 ]
