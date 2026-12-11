@@ -719,7 +719,7 @@ async function main() {
   const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl };
   if (coinOn || toolsOn) {
     let at = hub.querySelector('[data-go="bag"]') || hub.querySelector('.phub').lastChild;
-    for (const [k, ic, t] of [...(toolsOn ? [['tools', 'hammer', '道具']] : []), ...(coinOn ? [['mission', 'scroll-text', 'ミッション'], ['gacha', 'dices', 'ガチャ']] : [])]) { const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = k; mt.innerHTML = `${icon(ic, { size: 30 })}<span>${t}</span>`; at.after(mt); at = mt; okTabs.push(k); }
+    for (const [k, ic, t] of [...(toolsOn ? [['tools', 'hammer', '道具']] : []), ...(coinOn ? [['mission', 'scroll-text', 'ミッション'], ['gacha', 'capsule', 'ガチャ']] : [])]) { const mt = document.createElement('button'); mt.type = 'button'; mt.className = 'phub-tile'; mt.setAttribute('role', 'listitem'); mt.dataset.go = k; mt.innerHTML = `${icon(ic, { size: 30 })}<span>${t}</span>`; at.after(mt); at = mt; okTabs.push(k); }
   }
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる

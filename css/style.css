@@ -1556,3 +1556,4 @@ html.pg-off-vote a[href^="vote.html"] { pointer-events: none !important; cursor:
 .playpage .card h2, .playpage .card h3 { white-space: nowrap; }
 /* 上の行にコインを出している時は、ゲーセンの見出し・ミッションの「持っている」のコインは出さない（同じ数が 2 つ並ばない） */
 html.has-pcoin .arc-in .arc-coin, html.has-pcoin .playpage .ms2-bal { display: none; }
+@media (max-width: 380px) { .playpage .phub-tile { font-size: 12px; } } /* 360 幅：「おてつだい」「ミッション」をタイルの中に余白をとって 1 行 */

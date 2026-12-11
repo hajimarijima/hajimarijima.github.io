@@ -706,7 +706,7 @@ function medalGame(A) {
   const chase = []; // 流れるライト（{ m, i, n }）
   rb(G, -1.05, 1.05, FY + PH + 0.004, 2.45, -1.5, -0.95, BODY, 0.04); // うしろの柱（下は押し台がもぐる口）
   rb(G, -0.95, 0.95, 2.0, 2.4, -0.95, -0.9, mat(0xc0186a, { r: 0.6 }), 0.02);
-  label(G, 'コイン落とし', 1.6, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
+  label(G, 'メダルゲーム', 1.6, 0.32, 0, 2.2, -0.895, '#ffe45a', 0.9);
   bulbs(G, 15, -0.98, 0.98, 2.45 + 0.034, -1.05, [0xffe45a, 0xff8ad0, 0x7ae8ff]);
   // 抽選の画面（スロット）：壁の穴の奥にはめこみ（厚みのある金のふち・ガラスの光り・まわりに流れるライト）。ルーレットの時は壁の上の細い字幕
   const SLOT = true, OP = { x: 0.62, y0: 1.22, y1: 1.69 }; // 上の投入口の箱にかからない高さ
@@ -1576,7 +1576,7 @@ const CSS = `
 .arc-list h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:18px;font-weight:900;color:var(--ink,#3a2a1a);white-space:nowrap}
 .arc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--pl-gap,12px)}
 .arc-grid .phub-tile{min-height:96px;gap:8px;font-size:14px}
-.arc-grid .phub-tile img{width:30px;height:30px}
+
 .arc-grid .phub-tile svg{width:30px;height:30px}
 @media (max-width:600px){.arc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){.arc-grid{grid-template-columns:repeat(5,minmax(0,170px))}}
@@ -1603,8 +1603,8 @@ function thumb(P) {
   } catch (e) { return COIN_URL; }
 }
 
-const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'コイン落とし', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
-const GICON = { crane: icon('gift', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: `<img src="${COIN_URL}" alt="">`, roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
+const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダルゲーム', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
+const GICON = { crane: icon('hand-grab', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: icon('coins', { size: 30 }), roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
 const RANK_NAME = { mole: 'もぐらたたき', runner: '島ダッシュ' }, RANK_UNIT = { mole: '点', runner: 'm' };
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ
@@ -1706,7 +1706,7 @@ export function openArcade(first = 'crane', opts = {}) {
     const d2 = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
     showPop('<h3>ランキング（この端末）</h3>' + ['mole', 'runner'].map((g) => { const a = rankOf(g); return `<p class="muted" style="margin:10px 0 4px">${RANK_NAME[g]}</p>` + (a.length ? a.map((e, i) => `<div class="row"><b>${i + 1} 位</b><span>${e.s} ${RANK_UNIT[g]}</span><span class="muted">${d2(e.d)}</span></div>`).join('') : '<div class="row muted">まだありません</div>'); }).join('') +
       `<p class="muted" style="margin:10px 0 4px">クレーン</p><div class="row"><span>取ったもの ${prizeList.get().length} こ</span></div>` +
-      `<p class="muted" style="margin:10px 0 4px">コイン落とし</p><div class="row"><span>のこり ${medals.get()} 回</span></div>`);
+      `<p class="muted" style="margin:10px 0 4px">メダルゲーム</p><div class="row"><span>のこり ${medals.get()} 回</span></div>`);
   }
   el.querySelectorAll('.arc-tabs button').forEach((b) => (b.onclick = () => setGame(b.dataset.g)));
   el.querySelector('[data-s="prz"]').onclick = showPrizes;
