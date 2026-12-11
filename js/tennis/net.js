@@ -42,6 +42,11 @@ export function outMsg(e, M) {
   if (e.type === 'fault') return { k: 'flt', r: e.reason };
   return null;
 }
+// オンライン対戦は 8 分まで（ホストの時計が正）。時間切れの勝ちは、ゲーム数 → 今のゲームのポイント。同じなら -1（次の 1 点で決める）
+export const MATCH_MS = 480e3;
+// 手元の確かめ用：localhost だけ ?tnclock=秒 で短くできる（本番は 8 分のまま）
+export function matchMs() { try { if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { const s = Number(new URLSearchParams(location.search).get('tnclock')); if (s > 0) return s * 1000; } } catch (e) { /* node */ } return MATCH_MS; }
+export function timeLeader(sc) { const d = (sc.games[0] - sc.games[1]) || (sc.pts[0] - sc.pts[1]); return d > 0 ? 0 : d < 0 ? 1 : -1; }
 // 届いた物を試合に入れる（座標は相手の向き → 180 度まわす）。点数が決めた側とずれていたら合わせて true
 export function applyMsg(M, m, age = 0) {
   if (!m || typeof m !== 'object') return false;
@@ -194,6 +199,7 @@ export function makeLink(post) {
     try { const j = await post('/tennis/ice', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv }); if (j && j.turn && Array.isArray(j.ice) && pc && pc.signalingState !== 'closed') { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: j.ice }); L.ice = j.ice; return true; } } catch (e) { /* 次の回に */ }
     return false;
   };
+  L.started = () => post('/tennis/start', { proto: PROTO, code: L.code, side: L.side, tok: L.tok }).catch(() => {}); // 試合が始まった（受け口で 1 日の数を 1 回だけ数える）
   L.stop = () => { L.alive = false; }; // つながった：受け口はもう使わない（部屋は 10 分で消える）
   return L;
 }
@@ -307,6 +313,9 @@ export function localPost() {
       if (r.g) return { error: 'full' };
       return join(b.code, r);
     }
+    if (path === '/tennis/lobby') { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^tnlocal:[A-Z0-9]{5}$/.test(k)) { const x = get(k.slice(P.length)); if (x && !x.g && !x.bye && t - x.at < 600e3) n++; } } return { waiting: n }; }
+    if (path === '/tennis/start') return { ok: true };
+    if (path === '/tennis/ice') return { ice: [], turn: false };
     if (b.proto !== PROTO) return { error: 'reload' };
     let r = get(b.code);
     if (!r || b.tok !== (b.side ? r.t1 : r.t0)) return { error: 'gone' };

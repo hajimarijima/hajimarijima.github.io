@@ -7,7 +7,7 @@ import { skinSrc, skinSlim, skinUrl } from '../common.js';
 import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
-import { makeLink, localPost, normCode, okCode, CODE_LEN, peerSync, makeVis, connectRtc, lagParam, PEER_LOST_MS } from './net.js';
+import { makeLink, localPost, normCode, okCode, CODE_LEN, peerSync, makeVis, connectRtc, lagParam, PEER_LOST_MS, MATCH_MS, matchMs, timeLeader } from './net.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
 const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
@@ -32,9 +32,13 @@ const CSS = `
 .tn-sb .row2{border-top:1px solid rgba(255,255,255,.15)}
 .tn-top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
 .tn-dbg{position:absolute;right:8px;top:var(--dbgTop,52px);font-size:11px;line-height:14px;padding:1px 6px;border-radius:6px;background:rgba(18,28,48,.6);color:#fff;white-space:nowrap;pointer-events:none;font-weight:700}
+.tn-clk{position:absolute;left:8px;top:var(--clkTop,60px);font-size:12px;line-height:16px;padding:1px 7px;border-radius:6px;background:rgba(18,28,48,.72);color:#fff;white-space:nowrap;pointer-events:none;font-weight:800}
+.tn-clk.hot{background:#d8452e;color:#fff}
 .tn-ic svg{width:20px;height:20px}
 .tn.tn-max{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:9999;border-radius:0!important}
 .tn:fullscreen{width:100vw!important;height:100vh!important;border-radius:0!important}
+.tn .tn-note{margin:3px 0 0;font-size:11.5px;line-height:1.4;color:#7a6a55;white-space:nowrap;overflow:hidden}
+.tn .tn-note-big{all:unset;cursor:pointer;color:#2f6fb3;text-decoration:underline}
 .tn-ic{height:36px;min-width:36px;padding:0 10px;border:0;border-radius:10px;background:rgba(18,28,48,.72);color:#fff;font:800 13px ${FONT};white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
 .tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:84px;max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
 .tn-call{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;opacity:0}
@@ -454,6 +458,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   root.insertAdjacentHTML('beforeend', `
     <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
     <div class="tn-dbg" hidden></div>
+    <div class="tn-clk" hidden></div>
     <div class="tn-top"><button type="button" class="tn-ic tn-quit" hidden>抜ける</button><button type="button" class="tn-ic tn-snd"></button><button type="button" class="tn-ic tn-big" aria-label="画面いっぱい"></button></div>
     <div class="tn-hint" hidden></div>
     <div class="tn-call"><b></b><small></small></div>
@@ -474,7 +479,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   stickEl.hidden = !touch; pad.hidden = !touch; rpad.hidden = !touch; keysEl.hidden = touch;
   if (touch) { hitBtn.style.pointerEvents = 'none'; btnsEl.classList.add('idle'); } // タッチ：右半分のどこを押しても、指の所に「打つ」が出る（右下のボタンは薄い目印）
   if (NO_SKILL) skillBtn.hidden = true;
-  const quitBtn = $('.tn-quit'), dbgEl = $('.tn-dbg');
+  const quitBtn = $('.tn-quit'), dbgEl = $('.tn-dbg'), clkEl = $('.tn-clk');
   let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
@@ -733,11 +738,12 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const L = G.online;
     if (!L) { const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r); } // 友だちとの対戦は記録しない
     else setTimeout(() => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } }, 3000); // 終わったら少しして切る（最後の点を相手に届けてから）
+    if (L) clkEl.hidden = true;
     if (win) setTimeout(() => clap(0.9), 100);
     running = false;
     setTimeout(() => {
       ov.hidden = false;
-      ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>
+      ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>${L && G.endNote ? `<p class="tn-rec">${esc(G.endNote)}・ポイント ${pointText(M.score).each.join('-')}</p>` : ''}
         <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.smash[0]}</b><small>スマッシュ</small></div></div>
         ${L ? '<button type="button" class="tn-go">メニューへ</button>' : `<button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さを変える</button><p class="tn-rec">${esc(recLine())}</p>`}</div>`;
       if (L) { quitBtn.hidden = true; ov.querySelector('.tn-go').addEventListener('click', () => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } startScreen(); }); return; }
@@ -757,12 +763,26 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
-      <p class="tn-rec">打つ・高い球はスマッシュ（スキルなし）</p></div>`;
+      ${noteHtml()}<p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
+    wireNote(); lobbyCount();
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
   }
-  const NET_ERR = { daily: 'きょうはここまで（あした 5 試合）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  const NET_ERR = { daily: 'きょうはここまで（あした 5 試合）', many: '部屋を作りすぎました（1 時間あけてね）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  // 対戦を始める前の 2 行：ほかのタブ・アプリに移ると切れる／全画面がおすすめ（押すと全画面。右上のボタンと同じ）
+  function noteHtml() { return '<p class="tn-note">ほかのタブやアプリに移ると通信が切れます</p>' + (isBig() ? '' : '<p class="tn-note"><button type="button" class="tn-note-big">全画面がおすすめです（ここか右上のボタン）</button></p>'); }
+  function wireNote() { const b = ov.querySelector('.tn-note-big'); if (b) b.addEventListener('click', () => { bigBtn.click(); b.parentNode.remove(); }); }
+  // いま相手を待っている部屋の数（受け口でまとめて数える。読むだけ。メニューを開いた時と 30 秒ごと）
+  let lobbyT = 0;
+  function lobbyCount() {
+    clearInterval(lobbyT);
+    const upd = async () => {
+      const el = ov.querySelector('.tn-lobby'); if (!el || ov.hidden) { clearInterval(lobbyT); return; }
+      try { const j = await post('/tennis/lobby', {}); if (j && Number.isInteger(j.waiting)) el.textContent = `いま待っている部屋 ${j.waiting}`; else el.textContent = ''; } catch (e) { el.textContent = ''; }
+    };
+    upd(); lobbyT = setInterval(upd, 30000);
+  }
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2>友だちと対戦</h2><p class="sub">フレンドコードで 2 人をつなぐ</p>
@@ -770,7 +790,9 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <p class="tn-or">コードを入れて入る</p>
       <div class="tn-cin"><input class="tn-code-in" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${'・'.repeat(CODE_LEN)}" aria-label="フレンドコード" value="${esc(code)}"><button type="button" class="tn-go tn-jn">入る</button></div>
       <p class="tn-err">${esc(err)}</p>
+      ${noteHtml()}<p class="tn-rec tn-lobby">いま待っている部屋 …</p>
       <button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    wireNote(); lobbyCount();
     const inp = ov.querySelector('.tn-code-in'), jn = ov.querySelector('.tn-jn');
     // 大文字にする・使えない字を落とす。日本語キーボードの変換中（composition）に value を書きかえると、iPhone/iPad で字が 2 回入るので、変換が終わってから直す。カーソルの位置は保つ
     let composing = false;
@@ -844,10 +866,13 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], online: true }); // 部屋を作った人からサーブ
     G.sync = peerSync(G.M, T.send); // 打つ側が決める（自分の操作は自分の画面ですぐ）
     G.npc = { read: () => ({}) };
+    G.tEnd = performance.now() + matchMs(); G.tSd = false; G.tOver = false; G.tClk = 0; G.endNote = ''; clkEl.textContent = ''; clkEl.classList.remove('hot'); clkEl.hidden = false; // 8 分の時計（ホストが正。ゲストはホストの残りに合わせる）
+    if (host) T.send({ k: 'clk', l: Math.round(G.tEnd - performance.now()) }, true);
+    if (host) L.started(); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
     clearInterval(G.iceT); G.iceT = L.turn && L.refreshMs ? setInterval(() => { if (G.online === T) L.refreshIce(T.pc); }, L.refreshMs) : 0; // 中継の資格（10 分）を 8 分ごとに出し直す
     dbgEl.hidden = false; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
     T.onMsg = (m) => G.inbox.push(m);
-    T.onClose = (why) => { if (G.online === T) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
+    T.onClose = (why) => { if (G.online === T && !(G.M && G.M.phase === 'over')) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; quitBtn.hidden = false;
     showHint(host ? (touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。右半分で打つ', 4);
@@ -859,7 +884,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   function netEnd(text) {
     const T = G.online; if (!T) return;
     clearInterval(G.iceT); G.iceT = 0;
-    G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; resize();
+    G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; clkEl.hidden = true; resize();
     ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
     ov.querySelector('.tn-go').addEventListener('click', () => startScreen());
@@ -868,6 +893,10 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   function netStep(dt) {
     const T = G.online, M = G.M, S = G.sync; if (!T || !M || !S) return;
     for (const m of G.inbox.splice(0)) {
+      if (!m || typeof m !== 'object') continue;
+      if (G.tOver && m.k !== 'pi' && m.k !== 'po') continue; // 時間切れのあとに届いた点は入れない（両方ホストの点数で終わる）
+      if (m.k === 'clk') { if (!G.isHost && typeof m.l === 'number' && Number.isFinite(m.l)) { G.tEnd = performance.now() + clamp(m.l, 0, MATCH_MS) - S.rtt * 500; if (m.sd) G.tSd = true; } continue; }
+      if (m.k === 'tend') { if (!G.isHost && (m.w === 0 || m.w === 1)) timeOver(m.w === 0 ? 1 : 0, m); if (G.online !== T || G.tOver) return; continue; }
       M.events = [];
       const r = S.recv(m);
       for (const e of M.events) handle(e);
@@ -876,17 +905,39 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (G.online !== T) return;
     }
     S.tick(dt);
+    if (!G.tOver && M.phase !== 'over') {
+      const left = G.tEnd - performance.now();
+      if (G.isHost) {
+        G.tClk += dt;
+        if (G.tClk >= 5 && left > 0) { G.tClk = 0; T.send({ k: 'clk', l: Math.round(left) }, true); } // 5 秒ごとに残りを送る（ずれ・いじり対策：終わりはホストだけが決める）
+        if (left <= 0 && !M.score.done && M.phase !== 'rally') { // ラリー中の球はその点まで
+          const w = timeLeader(M.score);
+          if (w >= 0) { T.send({ k: 'tend', w, g: [...M.score.games], p: [...M.score.pts] }, true); timeOver(w); return; }
+          if (!G.tSd) { G.tSd = true; T.send({ k: 'clk', l: 0, sd: 1 }, true); } // 同点：次の 1 点で決める
+        }
+      }
+      const s = Math.max(0, Math.ceil(left / 1000));
+      const txt = G.tSd ? '同点・次の 1 点で決まる' : `のこり ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (clkEl.textContent !== txt) { clkEl.textContent = txt; clkEl.classList.toggle('hot', G.tSd || s <= 60); }
+    }
     G.dbgT = (G.dbgT || 0) + dt;
     if (G.dbgT > 0.5) { G.dbgT = 0; dbgEl.textContent = `往復 ${Math.round(S.rtt * 1000)}ms・${T.kind || '?'}・届く ${Math.round(S.gap() * 1000)}ms`; } // 管理者だけ（対戦は管理者だけ）
-    if (Date.now() - T.heard > PEER_LOST_MS) netEnd(T.recvN ? 'あいての通信がとぎれました' : `つながったが相手から届かない（${T.kind || '?'}）`); // つながった直後から 1 通も来ない時は、そう 1 行で
+    if (M.phase !== 'over' && Date.now() - T.heard > PEER_LOST_MS) netEnd(T.recvN ? 'あいての通信がとぎれました' : `つながったが相手から届かない（${T.kind || '?'}）`); // つながった直後から 1 通も来ない時は、そう 1 行で
   }
 
+  // 8 分で時間切れ：ホストが決めた勝ちと点数で、両方同じ結果画面
+  function timeOver(w, m) {
+    const M = G.M; if (!M || G.tOver) return;
+    if (m && Array.isArray(m.g) && Array.isArray(m.p)) { M.score.games = [m.g[1] | 0, m.g[0] | 0]; M.score.pts = [m.p[1] | 0, m.p[0] | 0]; } // ゲストはホストの点数に合わせる
+    G.tOver = true; G.endNote = '時間切れ（8 分）'; clkEl.hidden = true; scoreUi();
+    M.events = []; M.remoteOver(w); for (const e of M.events) handle(e); M.events = [];
+  }
   // ---------- 大きさ・カメラ ----------
   let W = 0, H = 0, portrait = false;
   function resize() {
     if (!standalone && !isBig()) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
     W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
-    { const rr = root.getBoundingClientRect(); let b = 0; const tq = root.querySelector('.tn-top').getBoundingClientRect(); root.style.setProperty('--dbgTop', Math.round(tq.bottom - rr.top + 4) + 'px'); for (const el of [sb, root.querySelector('.tn-top'), root.querySelector('.tn-dbg')]) if (el && !el.hidden) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
+    { const rr = root.getBoundingClientRect(); let b = 0; const tq = root.querySelector('.tn-top').getBoundingClientRect(); root.style.setProperty('--dbgTop', Math.round(tq.bottom - rr.top + 4) + 'px'); root.style.setProperty('--clkTop', Math.round(sb.getBoundingClientRect().bottom - rr.top + 4) + 'px'); for (const el of [sb, root.querySelector('.tn-top'), root.querySelector('.tn-dbg'), clkEl]) if (el && !el.hidden) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
     root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);
     // ボタンの大きさ（たて・よこ・PC）
