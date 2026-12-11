@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { makeHero } from './hero.js';
 import { animate } from '../character.js';
 import { sfx, sfxUnlock, sfxPreload } from './arcsfx.js';
+import { icon } from '../icons.js';
 
 const LANE = 1.7, SPAWN_Z = -56, KILL_Z = 14, PASS_Z = 0.9, SIDE_SPAN = 66; // PASS_Z：道の物は村人の背中をこえたら消す（手前の操作ボタンの下へ流さない）
 const SFX = ['arc-insert', 'arc-tick', 'arc-miss', 'arc-stop', 'arc-small'];
@@ -131,7 +132,7 @@ export function runnerGame(A) {
   const clearObjs = () => { for (const o of objs) scene.remove(o.g); objs.length = 0; };
   // 1 列：障害物は 1〜2 本の道（3 本ぜんぶはふさがない）。あいた道のどれかにコインの列
   function spawnRow(z) {
-    const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), nObs = S.dist > 150 && Math.random() < 0.45 ? 2 : 1;
+    const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), nObs = Math.random() < Math.min(0.75, 0.4 + S.sec / 60) ? 2 : 1; // 12/11 本人「もう少し難しく」：2 本ふさぐ列をふやす（あいた道はいつも 1 本以上）
     for (let i = 0; i < nObs; i++) add(makeObs(['rock', 'log', 'fence'][Math.floor(Math.random() * 3)]), lanes[i], z);
     const free = lanes.slice(nObs), ci = Math.floor(Math.random() * free.length), cl = free[ci];
     if (Math.random() < 0.85) { const n = 4 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) add(makeCoin(k === n - 1 && Math.random() < 0.15), cl, z + 1.6 + k * 2.2); }
@@ -145,7 +146,7 @@ export function runnerGame(A) {
   const bestGet = () => { try { const n = Number(localStorage.getItem(BEST_KEY)); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; } catch (e) { return 0; } };
   // 速さ：時間がたつほど少しずつ上がる（30 秒で約 1.8 倍、時計でのびた分も上がり続けて 2 倍まで。12/11 本人「どんどん早く」）。
   //   いちばん速くても 1 秒 16 m（受け口の maxSpeed と同じ。島コインの決まりはそのまま）
-  const BASE = 8, MULT_MAX = 2, mult = () => Math.min(MULT_MAX, 1 + (0.8 * S.sec) / TIME);
+  const BASE = 8, MULT_MAX = 2, mult = () => Math.min(MULT_MAX, 1 + (0.9 * S.sec) / TIME); // 30 秒で約 1.9 倍
   const target = () => BASE * mult();
   function reset() { clearObjs(); Object.assign(S, { dist: 0, sec: 0, left: TIME, coins: 0, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9 }); ch.position.x = 0; for (let z = -26; z > SPAWN_Z; z -= 17) spawnRow(z); S.nextRow = 17; }
   reset();
@@ -160,11 +161,40 @@ export function runnerGame(A) {
     host.appendChild(resEl);
   }
   if (!document.getElementById('rn-css')) { const st = document.createElement('style'); st.id = 'rn-css'; st.textContent = '.rn-res{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:220px;max-width:calc(100% - 24px);padding:10px 18px;border-radius:16px;background:rgba(255,255,255,.94);box-shadow:0 6px 18px rgba(80,60,30,.25);color:#4a3520;white-space:nowrap;pointer-events:none}.rn-res .t{font-size:14px;color:#c0186a}.rn-res .s{font-size:28px;line-height:1.1}.rn-res span{font-size:14px}.rn-res .b{font-weight:700;color:#b06a00}.rn-res .c{font-weight:700}'; document.head.appendChild(st); }
+  const TOUCH = typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches);
+  const HINT = TOUCH ? '左右にスワイプしてよけよう' : '← → キーでよけよう';
+  // 全画面ボタン（右上）：本当の全画面が使えない時（iPhone など）は、遊ぶ欄を画面いっぱいに広げる
+  const D = document; let bigBtn = null;
+  const viewEl = () => D.querySelector('#arcade .arc-view') || D.querySelector('.arc-view');
+  const isBig = () => { const v = viewEl(); return !!(v && ((D.fullscreenElement || D.webkitFullscreenElement) === v || v.classList.contains('rn-max'))); };
+  const bigUi = () => { if (!bigBtn) return; const on = isBig(); bigBtn.innerHTML = icon(on ? 'minimize' : 'maximize', { size: 22 }); bigBtn.setAttribute('aria-label', on ? 'もとの大きさ' : '全画面'); bigBtn.title = on ? 'もとの大きさ' : '全画面'; };
+  const bigRe = () => { bigUi(); A.reView(); };
+  function bigToggle() {
+    const v = viewEl(); if (!v) return;
+    const real = D.fullscreenElement || D.webkitFullscreenElement;
+    if (real) { (D.exitFullscreen || D.webkitExitFullscreen).call(D); return; }
+    if (v.classList.contains('rn-max')) { v.classList.remove('rn-max'); D.body.style.overflow = ''; bigRe(); return; }
+    const can = (v.requestFullscreen || v.webkitRequestFullscreen) && (D.fullscreenEnabled || D.webkitFullscreenEnabled);
+    const pseudo = () => { v.classList.add('rn-max'); D.body.style.overflow = 'hidden'; bigRe(); };
+    if (!can) { pseudo(); return; }
+    const p = (v.requestFullscreen || v.webkitRequestFullscreen).call(v); if (p && p.catch) p.catch(pseudo);
+  }
+  function bigOff() {
+    const v = viewEl(); if ((D.fullscreenElement || D.webkitFullscreenElement) && (D.exitFullscreen || D.webkitExitFullscreen)) (D.exitFullscreen || D.webkitExitFullscreen).call(D);
+    if (v && v.classList.contains('rn-max')) { v.classList.remove('rn-max'); D.body.style.overflow = ''; }
+    if (bigBtn) { bigBtn.remove(); bigBtn = null; }
+  }
+  function bigMake() {
+    const v = viewEl(); if (!v || bigBtn) return;
+    bigBtn = D.createElement('button'); bigBtn.type = 'button'; bigBtn.className = 'rn-big'; bigBtn.onclick = bigToggle; v.appendChild(bigBtn); bigUi();
+  }
+  if (!D.getElementById('rn-css2')) { const st = D.createElement('style'); st.id = 'rn-css2'; st.textContent = '.rn-big{position:absolute;top:6px;right:6px;z-index:6;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#5a3a1a;box-shadow:0 2px 6px rgba(120,80,40,.3)}.arc-view.rn-max{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw!important;height:100dvh!important;max-height:none!important;min-height:0!important;border-radius:0!important;margin:0!important}.arc-view:fullscreen{border-radius:0}'; D.head.appendChild(st); }
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) D.addEventListener(ev, () => { if (bigBtn) bigRe(); });
   function insert() {
     if (S.st !== 'idle') return;
     if (!A.spend()) { A.say('コインが足りません'); return; }
     resHide(); S.res = null; reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
-    A.say('時計で +2 秒'); setTimeout(() => { if (S.st === 'run' && A.msgHas('時計で')) A.say(''); }, 2200); A.ctlUi();
+    A.say(HINT); setTimeout(() => { if (A.msgHas(HINT)) A.say(''); }, 2000); A.ctlUi();
   }
   async function end(show = true) {
     if (S.st !== 'run') return;
@@ -192,7 +222,7 @@ export function runnerGame(A) {
       const go = S.speed * dt; S.dist += go;
       pathTex.offset.y += (go / 32) * 0.5; grassTex.offset.y += (go / 110) * 8 * 0.5; // 床の模様はゆっくり（酔わないように。速さは横の木・柵で出す）
       for (const g of side) { g.position.z += go; if (g.position.z > KILL_Z) g.position.z -= SIDE_SPAN; }
-      S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = 11 + S.speed * 0.55 + Math.random() * 3; } // 速いほど列の間（m）を広く：よける時間が短くなりすぎないように
+      S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = 8 + S.speed * 0.5 + Math.random() * 3; } // 列の間：いちばん速くても 16 m（1 秒）あるので、2 本となりの道へも移れる // 速いほど列の間（m）を広く：よける時間が短くなりすぎないように
       // 道を移る：横へ寄せる速さはなめらかに。向きは進む向き（前へ S.speed・横へ vx）
       const want = S.lane * LANE, dx = want - S.x; S.vx = Math.sign(dx) * Math.min(Math.abs(dx) / dt, 8.5); S.x += S.vx * dt;
       S.yaw = Math.PI - Math.max(-0.22, Math.min(0.22, Math.atan2(S.vx, Math.max(4, S.speed)) * 0.5)); // 道を移る時も前を向いたまま、移る方へ少しだけ（横向きにしない）。脚と腕は走ったまま
@@ -238,8 +268,8 @@ export function runnerGame(A) {
   //   視野角はゲーセンのカメラの 36 度のまま（50 度より狭い）。村人は画面の下から 3 割ほどの所（操作ボタンにかからない）
   function view(cam, aspect) {
     const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), D = Math.max(10, ((W3 + 1.2) / 2) / (t * aspect));
-    // 地平線（霧で地面が消える所）が上から 1/3：まん中から 1/6 上。村人（胸）は縦の画面でまん中から 0.2 下、横の画面（下が切れやすい）は少し上
-    const k = aspect > 1.2 ? -0.05 : 0.4; let pitch = Math.atan(t / 3), a = 0;
+    // 地平線（霧で地面が消える所）が上から 1/3：まん中から 1/6 上。村人（胸）は縦の画面でまん中から 0.2 下、横の画面（下が切れやすい）は少し上（全画面の時は縦と同じ）
+    const k = aspect > 1.2 && !isBig() ? -0.05 : 0.4; let pitch = Math.atan(t / 3), a = 0;
     for (let i = 0; i < 3; i++) { a = pitch + Math.atan(t * k); pitch = Math.atan(t / 3) + Math.atan((0.9 + D * Math.sin(a)) / 80); }
     a = pitch + Math.atan(t * k);
     cam.aspect = aspect; cam.position.set(0, 0.9 + D * Math.sin(a), D * Math.cos(a));
@@ -248,10 +278,11 @@ export function runnerGame(A) {
   return {
     scene, S, objs, ch, insert, end, move,
     view, update, tap: () => {}, busy: () => false, // 12/11 本人「おわるボタンはなくす」：走っている途中でもほかの遊び・タブへ移れる。移った時（leave・pauseEnd）にそこまでを記録する
-    leave: () => { end(false); resHide(); }, pauseEnd: () => { end(false); resHide(); },
-    swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx > 0 ? 1 : -1); },
+    leave: () => { end(false); resHide(); bigOff(); }, pauseEnd: () => { end(false); resHide(); },
+    swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) { move(dx > 0 ? 1 : -1); if (A.msgHas(HINT)) A.say(''); } },
     ctl(el) {
       if (S.st === 'run') {
+        if (TOUCH) { el.innerHTML = ''; return; } // 12/11 本人：スマホはスワイプだけ
         el.innerHTML = '<button type="button" class="pad rpad" data-d="-1" aria-label="左へ">◀</button><button type="button" class="pad rpad" data-d="1" aria-label="右へ">▶</button>';
         el.querySelectorAll('.pad').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); move(Number(b.dataset.d)); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); }));
       } else { el.innerHTML = `<button type="button" class="big" data-a="ins"><img src="${A.coinUrl}" alt="">1 枚で遊ぶ</button>`; el.querySelector('.big').onclick = insert; }
@@ -263,7 +294,7 @@ export function runnerGame(A) {
       if ((e.key === ' ' || e.key === 'Enter') && S.st === 'idle') { insert(); return true; }
       return false;
     },
-    hud: () => (S.st === 'run' ? `<span>のこり ${Math.ceil(S.left)} 秒</span><span>${score()} 点</span><span>速さ ×${(Math.floor(mult() * 10) / 10).toFixed(1)}</span>` : bestGet() ? `<span>ベスト ${bestGet()} 点</span>` : ''),
-    start: () => A.say('30 秒 よけて走る・コインを取る'),
+    hud: () => (S.st === 'run' ? `<span>${Math.ceil(S.left)} 秒</span><span>${score()} 点</span><span>速さ ×${(Math.floor(mult() * 10) / 10).toFixed(1)}</span>` : bestGet() ? `<span>ベスト ${bestGet()} 点</span>` : ''),
+    start: () => { bigMake(); A.say('30 秒 よけて走る・コインを取る'); },
   };
 }
