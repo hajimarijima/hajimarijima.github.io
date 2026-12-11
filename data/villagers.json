@@ -1995,5 +1995,23 @@
   "titles": [
    "villager_100"
   ]
+ },
+ {
+  "key": "c6b6cbe8a5",
+  "igId": "a31258eb39b57849",
+  "name": "re._.ita20",
+  "userHash": "5be33230f72a3051",
+  "skin": 197,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "03-19",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "re._.ita20",
+  "via": "dm",
+  "joinedAt": "22:08"
  }
 ]
