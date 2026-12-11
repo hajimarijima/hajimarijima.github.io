@@ -2048,5 +2048,23 @@
   "hidden": false,
   "display": "sasurai_2525",
   "joinedAt": "23:57"
+ },
+ {
+  "key": "74d601294b",
+  "igId": "133423b990d01a4b",
+  "name": "sanasanajc",
+  "userHash": "e97543a4e7130dfb",
+  "skin": 135,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "05-05",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "sanasanajc",
+  "via": "dm",
+  "joinedAt": "00:33"
  }
 ]
