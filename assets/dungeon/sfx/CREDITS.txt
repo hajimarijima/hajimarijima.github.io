@@ -1,0 +1,4 @@
+ダンジョンの効果音と曲
+- tap.wav（Light Switch ON / OFF, FillSoko, CC0）・guard.wav（Car peels off, therisingorder / Wooden Chest Lid Latches Open, The_Frisbee_of_Peace, CC0）：Lumina SFX で音量・遠さを整えて書き出し
+- そのほかの効果音（当たり・会心・弓・矢・魔法・回復・呪い・勝ち・踏破・ボスなど）：この作品用に合成した音
+- 曲 assets/dungeon/bgm（title・battle・boss・win）：この作品用に作ったオリジナルのループ曲

@@ -5308,6 +5308,7 @@ require('./cardinfo_tests.js')({ t, at, ROOT, TOWN_DIR }); // 村人カードの
 require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村人の暮らし）と、あそぶ画面の回数
 require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
+require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
 t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {

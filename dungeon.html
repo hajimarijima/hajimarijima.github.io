@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ダンジョン | はじまり島</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dungeon.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e2a4f">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+</head>
+<body class="dgpage">
+<!-- ダンジョン（テスト中）：URL に ?test=1 がある時だけ遊べる。中身は js/dungeon/app.js -->
+<main class="dg-wrap" id="dg"></main>
+<script type="module" src="js/dungeon/app.js"></script>
+</body>
+</html>
