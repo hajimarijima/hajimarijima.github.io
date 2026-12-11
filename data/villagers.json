@@ -2257,5 +2257,23 @@
   "hidden": false,
   "display": "ma.am.ii5994",
   "joinedAt": "08:00"
+ },
+ {
+  "key": "4864a1a085",
+  "igId": "46f5d42940eef1c9",
+  "name": "sora0207",
+  "userHash": "3131cf19f688e2a0",
+  "skin": 184,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "02-07",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "sora0207",
+  "via": "dm",
+  "joinedAt": "08:02"
  }
 ]
