@@ -3076,6 +3076,34 @@ async function main() {
     };
     for (const p of people) if (!p.bubble.hidden) clampX(p.bubble);
     for (const bt of btags) if (bt.element.style.opacity !== '0') clampX(bt.element);
+    // 建物の札（.btag。出来事の建物・釣り場なども）どうしが重なる時は、画面の下の札から順に置き、重なる札は上へずらす。
+    //   ずらしきれない時（札 2 つ分より上）は隠す（競技場の札 js/stadiumtop.js と同じ決まり）。8 コマごと。拠点の候補の札（A・B・C）は上の決まりのまま
+    if ((frame & 7) === 4) {
+      const els = [...labels.domElement.querySelectorAll('.btag:not(.basetag)')];
+      const items = [];
+      for (const el of els) {
+        if (el.style.opacity === '0') { if (el.style.visibility) el.style.visibility = ''; continue; }
+        clampX(el); // btags に入っていない札（釣り場・出来事の建物など）も、画面の端で切れないよう内側へ
+        const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+        const lift = +el.dataset.lift || 0; // いまずらしている分をもどして、もとの場所で比べる
+        items.push({ el, x: r.left, y: r.top + lift, w: r.width, h: r.height, lift });
+      }
+      items.sort((a, b) => b.y - a.y);
+      const placed = [];
+      for (const it of items) {
+        let y = it.y, ok = true;
+        for (let k = 0; ; k++) {
+          const hit = placed.find((p) => it.x < p.x + p.w + 2 && p.x < it.x + it.w + 2 && y < p.y + p.h + 2 && p.y < y + it.h + 2);
+          if (!hit) break;
+          y = hit.y - it.h - 2;
+          if (k >= 4 || it.y - y > it.h * 2 + 6) { ok = false; break; }
+        }
+        const up = ok ? Math.round(it.y - y) : 0;
+        if (up !== it.lift) { it.el.style.marginTop = up ? -up + 'px' : ''; it.el.dataset.lift = up; }
+        it.el.style.visibility = ok ? '' : 'hidden';
+        if (ok) placed.push({ x: it.x, y, w: it.w, h: it.h });
+      }
+    }
   });
 
   function renderClock(h) {

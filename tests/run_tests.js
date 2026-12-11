@@ -60,6 +60,7 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8'), tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
   assert.ok(/export async function tidyOn\(cfg\)/.test(cm) && /m\.body && m\.body\.staff/.test(cm.slice(cm.indexOf('export async function tidyOn'))) && /a\[href="history\.html"\]/.test(cm), '整理：管理者だけメニューから年表を外す');
   assert.ok(!/\['vote\.html', '投票'\]/.test(cm), 'メニューに投票はない');
+  assert.ok(/querySelectorAll\('\.btag:not\(\.basetag\)'\)/.test(tw) && /it\.el\.style\.visibility = ok \? '' : 'hidden'/.test(tw), '建物の札どうしが重なる時は上へずらし、ずらしきれない時は隠す（全員）');
   assert.ok(/class="chip nc-pop"/.test(tw) && /tidyHowtoHtml\(config\)/.test(tw) && !/nowband/.test(tw), '整理：島のいまの住民は管理者だけ隠す・せつめいを短く');
   assert.ok(/okTabs\.filter\(\(k\) => TILE\[k\]\)/.test(m) && /class="phub-tile"/.test(m) && /\.\.\.\(arcadeOn \? \['arcade'\] : \[\]\)/.test(m), 'タイルは出している遊びだけ');
   assert.ok(/craft: \['hammer', 'クラフト'\], gear: \['shield', '装備'\], exch: \['arrow-left-right', '交換所'\], skill: \['award', bagStaff \? '記録' : '熟練度'\]/.test(m), '持ち物の中の画面をクラフト・装備・交換所・熟練度（管理者は記録）のタイルに');
