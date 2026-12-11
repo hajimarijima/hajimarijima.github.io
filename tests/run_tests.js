@@ -5686,22 +5686,23 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const jn = await tc('/tennis/join', tB, { code: c, look: { skin: 9 }, seat: 'guestb1' });
     assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.peerLook.skin === 7 && jn.j.tok !== mk.j.tok, '入れる・相手の見た目');
     assert.strictEqual(ins, 2, '作る時は部屋と数の 2 回・入るだけでは書かない');
-    const t2 = Date.now(); let g = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 1200 }, now + 100);
+    const t2 = Date.now(); let g = await call('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 1200 }, now + 100);
     assert.ok(g.s === 200 && !g.j.peer.sdp && Date.now() - t2 >= 900 && ins === 2, '無ければ少し待ってから返る（待つ間は書かない＝生きている書き込みはしない）');
-    g = await tc('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', look: { skin: 9 }, sdp: 'v=0' + 'x'.repeat(3000) }, now + 200);
+    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', look: { skin: 9 }, sdp: 'v=0' + 'x'.repeat(3000) }, now + 200);
     assert.ok(g.s === 200 && !g.j.peer.sdp, 'ゲストが offer（大きくても通る）を置く＝席を取る');
     assert.strictEqual((await call('/tennis/join', tA, { code: c, seat: 'zz' })).s, 409, '3 人目は入れない');
-    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'other9', sdp: 'v=0y' })).s, 409, '別の席からは席を取れない');
-    const t1 = Date.now(); g = await tc('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 25000 }, now + 300);
+    assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'other9', sdp: 'v=0y' })).s, 409, '別の席からは席を取れない');
+    const t1 = Date.now(); g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 25000 }, now + 300);
     assert.ok(g.j.peer.sdp.length > 3000 && g.j.peer.look.skin === 9 && Date.now() - t1 < 900, '届いている offer はすぐ受け取れる・ゲストの見た目');
-    await tc('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', sdp: 'v=0ans' }, now + 400);
-    g = await tc('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', wait: 25000 }, now + 500); // 本物は offer と同じ呼び出しで待つので、ここは 1 回少ない
+    await tc('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', sdp: 'v=0ans' }, now + 400);
+    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', wait: 25000 }, now + 500); // 本物は offer と同じ呼び出しで待つので、ここは 1 回少ない
     assert.strictEqual(g.j.peer.sdp, 'v=0ans', 'answer が届く');
     assert.ok(ins <= 4 && calls - 1 <= 5, `1 試合の書き込みは 4 回・呼び出しは 5 回（書き込み ${ins}・呼び出し ${calls - 1}）`);
-    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 0, tok: 'x'.repeat(32) })).s, 410, 'ちがう印');
+    assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: 'x'.repeat(32) })).s, 410, 'ちがう印');
+    { const t3 = Date.now(), o3 = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0, wait: 25000 }); assert.ok(o3.s === 409 && o3.j.error === 'reload' && Date.now() - t3 < 900 && mk.j.proto === 2 && jn.j.proto === 2, '前の合図の形（古い画面）はすぐ「読み込み直して」で断る（待ち続けない）'); }
     assert.ok(rows.get('tn:' + c).exp - (now + 400) <= 600e3 && ![...rows.keys()].some((k) => /^tn:\w{5}:[01]$/.test(k)), '部屋は 1 行・10 分で消える');
     await call('/tennis/leave', null, { code: c, side: 0, tok: mk.j.tok }, now + 600);
-    g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
+    g = await call('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
     assert.ok(g.j.peer.bye, '抜けたのが伝わる');
     // 1 日の部屋の数は、書き込みの残りと呼び出しの割り当てから決まる
     assert.ok(W.tnRoomLimit(0, 0) >= 100 && W.tnRoomLimit(0, 0) <= 2000 && W.tnRoomLimit(79990, 3) <= 3 && W.tnRoomLimit(70000, 0) < W.tnRoomLimit(0, 0), '部屋の数は書き込みの残りで減る');

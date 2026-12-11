@@ -9,6 +9,7 @@ export const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 0・O・1・I �
 export const CODE_LEN = 5;
 export const WAIT_MS = 25000; // 受け口で待つ長さ（1 回の POST）
 export const SNAP_HZ = 30; // 立ち位置を送る回数（1 秒）
+export const PROTO = 2; // 合図の形（受け口の TENNIS.proto と同じ。ちがえば「読み込み直して」）
 export const RANDOM_WAIT_MS = 165e3; // ランダムで相手を待つ長さ（受け口の tnq は 3 分）
 export const PEER_LOST_MS = 4000; // データチャネルで便りがこれより長く無いと「とぎれた」
 export const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }]; // 受け口から ICE が来ない時
@@ -155,13 +156,14 @@ export function makeLink(post) {
   // 席 ID：ページを開くごと（タブを複製すると sessionStorage も写されて同じ席になるので、保存しない）。管理者が同じアカウントの 2 タブ・2 台で対戦できるように受け口へ送る
   const seat = SEAT;
   // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
-  const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); return j; };
+  const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); if (j.proto !== PROTO) throw Object.assign(new Error('old'), { code: 'old' }); return j; }; // 受け口の合図の形がちがう（受け口が古い）
+  L.stage = ''; L.gotSig = false; L.t1 = 0; L.pc = null; // 管理者の表示用：合図の段階
   const took = (j, mode) => { Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null, ice: Array.isArray(j.ice) && j.ice.length ? j.ice : STUN, turn: !!j.turn, alive: true }); return j; };
   L.make = async (mode, look) => { L.look = look; return took(need(await post('/tennis/make', { mode, look, seat })), mode); };
   L.join = async (code, look) => { L.look = look; return took(need(await post('/tennis/join', { code, look, seat })), 'friend'); };
   // 1 回の POST：自分の sdp（ゲストは offer・ホストは answer）を置いて、相手の sdp を受け取る。wait があれば、届くまで受け口で待つ（待つ間、受け口は書かない）
   L.sync = async (sdp = null, wait = 0) => {
-    const j = await post('/tennis/sync', { code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait });
+    const j = await post('/tennis/sync', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait });
     if (!j || j.error) throw Object.assign(new Error((j && j.error) || 'net'), { code: (j && j.error) || 'net' });
     if (j.peer) { L.peer = j.peer; if (j.peer.look) L.peerLook = j.peer.look; }
     return { peer: j.peer || null, sdp: j.peer && typeof j.peer.sdp === 'string' ? j.peer.sdp : null };
@@ -226,22 +228,30 @@ export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
   });
   opened.catch(() => {}); // 待つ前に失敗しても、下の race で受ける
   const hook = (ch) => { wire(ch); ch.addEventListener('open', () => T._check()); };
+  L.pc = pc;
   try {
     if (L.side === 1) {
+      L.t1 = Date.now(); L.stage = 'offer 作る';
       hook(pc.createDataChannel('f', { ordered: false, maxRetransmits: 0 }));
       hook(pc.createDataChannel('r', { ordered: true }));
       await pc.setLocalDescription(await pc.createOffer());
       await gather(pc);
+      L.stage = 'offer 送った';
       const r = await L.sendSig({ t: 'o', sdp: pc.localDescription.sdp }, WAIT_MS);
       const a = await L.waitSig('a', 45000, r);
+      L.gotSig = true; L.stage = 'answer 受けた';
       await pc.setRemoteDescription({ type: 'answer', sdp: a.sdp });
     } else {
+      L.stage = '相手を待つ';
       pc.ondatachannel = (e) => hook(e.channel);
       const o = await L.waitSig('o', L.mode === 'random' ? RANDOM_WAIT_MS : 10 * 60e3); // ランダムは待つ部屋が 3 分で見えなくなるので、それまで
+      L.t1 = Date.now(); L.gotSig = true; L.stage = 'offer 受けた';
+      if (L.onPeer) L.onPeer({ joined: true });
       await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
       await pc.setLocalDescription(await pc.createAnswer());
       await gather(pc);
       await L.sendSig({ t: 'a', sdp: pc.localDescription.sdp }, 0);
+      L.stage = 'answer 送った';
     }
     if (L.onPeer) L.onPeer({ joined: true });
     let to = 0;
@@ -273,7 +283,7 @@ export function localPost() {
     await sleep(40 + Math.random() * 40);
     const t = Date.now();
     const open = (r) => r && !r.g && !r.bye && t - r.at < 600e3;
-    const join = (code, r) => ({ code, side: 1, tok: r.t1, peerLook: r.h || null, ice: [] }); // 書かない（席は offer を置いた時に取る）
+    const join = (code, r) => ({ code, side: 1, tok: r.t1, peerLook: r.h || null, ice: [], proto: PROTO }); // 書かない（席は offer を置いた時に取る）
     if (path === '/tennis/make') {
       if (b.mode === 'random') {
         const q = get('q'), r = q && get(q.code);
@@ -281,13 +291,14 @@ export function localPost() {
       }
       const code = rnd(CODE_LEN); put(code, { at: t, kind: b.mode, seat: b.seat, t0: tok(), t1: tok(), h: b.look || null, g: null, o: null, a: null, bye: 0 });
       if (b.mode === 'random') put('q', { code, at: t, seat: b.seat });
-      return { code, side: 0, tok: get(code).t0, ice: [] };
+      return { code, side: 0, tok: get(code).t0, ice: [], proto: PROTO };
     }
     if (path === '/tennis/join') {
       const r = get(b.code); if (!r || r.kind !== 'friend' || r.bye || t - r.at > 600e3) return { error: 'nocode' };
       if (r.g) return { error: 'full' };
       return join(b.code, r);
     }
+    if (b.proto !== PROTO) return { error: 'reload' };
     let r = get(b.code);
     if (!r || b.tok !== (b.side ? r.t1 : r.t0)) return { error: 'gone' };
     if (path === '/tennis/leave') { r.bye |= 1 << b.side; put(b.code, r); return { ok: true }; }

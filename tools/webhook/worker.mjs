@@ -2929,7 +2929,7 @@ async function pullShop(kv, dates, out, each) {
 // 1 試合の書き込み：make 2（部屋・数）＋ offer 1 ＋ answer 1 ＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer ＝ 約 5
 // 1 日の部屋の数は、その日の書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
 // 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）
-export const TENNIS = { ttl: 600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
+export const TENNIS = { ttl: 600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600, proto: 2, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
 // きょう作れる部屋の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
 export const tnRoomLimit = (writes, made) => Math.max(0, Math.min(Math.floor(TENNIS.callShare / TENNIS.callsPerRoom), made + Math.floor((PLAY_WRITE_MAX_D1 - TENNIS.writeReserve - writes) / TENNIS.writesPerRoom)));
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
@@ -2967,6 +2967,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
   const rk = (c) => 'tn:' + c, ttl = { expirationTtl: TENNIS.ttl };
   if (path === '/tennis/sync' || path === '/tennis/leave') {
     const { code, side, tok } = body;
+    if (path === '/tennis/sync' && body.proto !== TENNIS.proto) return res({ error: 'reload' }, 409); // 画面が古い（前の合図の形）：待ち続けないよう、すぐ断る
     if (!tnOkCode(code) || (side !== 0 && side !== 1) || typeof tok !== 'string') return res({ error: 'bad' }, 400);
     let room = await readJ(kv, rk(code), null);
     if (!room || !room.key || tok !== (await tnSide(room, side))) return res({ error: 'gone' }, 410);
@@ -2997,7 +2998,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
   const seat = tnSeat(body.seat); // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
   const selfRoom = (hv, hs) => hv === v && (!seat || !hs || hs === seat);
   const open = (room) => room && room.key && !room.g && !room.bye;
-  const join = async (code, room) => res({ code, side: 1, tok: await tnSide(room, 1), peerLook: (room.h && room.h.look) || null, ...(await tnIce(env)) }); // 書かない
+  const join = async (code, room) => res({ code, side: 1, tok: await tnSide(room, 1), peerLook: (room.h && room.h.look) || null, proto: TENNIS.proto, ...(await tnIce(env)) }); // 書かない
   if (path === '/tennis/join') {
     const code = String(body.code || '');
     if (!tnOkCode(code)) return res({ error: 'bad code' }, 400);
@@ -3024,7 +3025,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
   await kv.put(rk(code), JSON.stringify(room), ttl);
   await kv.put(dk, String(made + 1), { expirationTtl: 2 * 86400 });
   if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: TENNIS.qTtl });
-  return res({ code, side: 0, tok: await tnSide(room, 0), ...(await tnIce(env)) });
+  return res({ code, side: 0, tok: await tnSide(room, 0), proto: TENNIS.proto, ...(await tnIce(env)) });
 }
 
 export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上で export

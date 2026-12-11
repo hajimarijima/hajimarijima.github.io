@@ -797,7 +797,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       : `<div class="tn-card"><h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`;
     ov.querySelector('.tn-cancel').addEventListener('click', () => { G.lobby = null; L.leave(); kind === 'random' ? startScreen() : friendScreen(); });
   }
-  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね',bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
   function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;
@@ -809,6 +809,17 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
     if (L.side === 0) waitScreen(L, kind); else ov.innerHTML = `<div class="tn-card"><h2 class="sm">相手とつないでいます…</h2></div>`;
     L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { const w = ov.querySelector('.tn-wait'); if (w && !w.dataset.in) { w.dataset.in = '1'; w.innerHTML = '<i></i>相手が来ました。つないでいます…'; } } };
+    // 管理者だけ（対戦は管理者だけ）：右上に合図の段階と ICE の状態。つなぐのが 20 秒を超えたら、理由を 1 行で出す
+    const stT = setInterval(() => {
+      if (G.lobby !== L) { clearInterval(stT); if (!G.online) { dbgEl.hidden = true; resize(); } return; }
+      if (dbgEl.hidden) { dbgEl.hidden = false; resize(); }
+      dbgEl.textContent = `合図 ${L.stage || '-'}・ICE ${L.pc ? L.pc.iceConnectionState : '-'}`;
+      if (L.t1 && Date.now() - L.t1 > 20000) {
+        const card = ov.querySelector('.tn-card'); let why = ov.querySelector('.tn-why');
+        if (card && !why) { why = document.createElement('p'); why.className = 'sub tn-why'; why.style.cssText = 'white-space:nowrap;font-size:12px'; card.insertBefore(why, card.querySelector('.tn-cancel')); }
+        if (why) why.textContent = L.gotSig ? '合図は届いたが直接つながらない（ネットの種類）' : '合図が届かない（相手の画面が古い・通信）';
+      }
+    }, 500);
     let T;
     try { T = await connectRtc(L, { lag: lagParam() }); } catch (e) {
       if (G.lobby !== L) return;
