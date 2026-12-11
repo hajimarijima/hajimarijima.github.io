@@ -43,22 +43,10 @@ const CSS = `.cr-bub{display:flex;align-items:center;gap:4px;font:800 13px/1.3 "
 .cr-btn.sub{background:#efe4d0;color:#6a5236}.cr-btn:disabled{background:#e4ddd0;color:#9a8a76;cursor:default}
 .cr-row{display:flex;align-items:center;gap:8px;white-space:nowrap;min-height:40px}.cr-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.cr-row small{flex:none;color:#8a7a66;font-size:12px}
 .cr-row .cr-btn{flex:none;height:34px;min-width:72px;font-size:13px}
-.pxm{flex:none;display:flex;align-items:center;gap:3px}.pxm svg{display:block}.pxm b{font-size:12px;min-width:26px;font-weight:800}.cr-px .sb{margin-left:6px}.cr-px .cr-btn{min-width:62px}
 .cr-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#3a7a3a;min-height:19px}.cr-msg.err{color:#b8452a}
 .cr-h{font-size:12px;color:#8a7a66;margin-top:2px}
 @media (max-width:380px){.cr-box{font-size:13px}.cr-bar span{width:62px;font-size:12px}.cr-btn{font-size:13px}.cr-top b{font-size:17px}}`;
 function addCss() { if (document.getElementById('cr-css')) return; const s = document.createElement('style'); s.id = 'cr-css'; s.textContent = CSS; document.head.append(s); }
-
-// 値段の動きの印：小さな折れ線（点線が基準の値段）＋ きのうの同じ時刻より ↑ 上がった（赤）/ ↓ 下がった（青）/ → 同じ
-function pxMark(f) {
-  const h = (f.hist && f.hist.length ? f.hist : [f.price]).slice(-8), lo = Math.min(...h, f.base), hi = Math.max(...h, f.base), W = 40, H = 18;
-  const x = (i) => (h.length < 2 ? W - 3 : 3 + i * (W - 6) / (h.length - 1)), y = (v) => (hi === lo ? H / 2 : H - 3 - (v - lo) / (hi - lo) * (H - 6));
-  const col = f.dir > 0 ? '#d0482a' : f.dir < 0 ? '#2a72c8' : '#9a8a76', d = Math.abs(f.price - f.y);
-  const pts = h.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' '), by = y(f.base).toFixed(1);
-  return `<span class="pxm" title="きのう ${f.y}・ふだん ${f.base}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${by}" y2="${by}" stroke="#d6c9b2" stroke-dasharray="2 2"/>` +
-    `${h.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>` : ''}<circle cx="${x(h.length - 1).toFixed(1)}" cy="${y(h[h.length - 1]).toFixed(1)}" r="2.3" fill="${col}"/></svg>` +
-    `<b style="color:${col}">${f.dir > 0 ? '↑' : f.dir < 0 ? '↓' : '→'}${f.dir ? d : ''}</b></span>`;
-}
 
 // ---------- 見本（手元）：受け口と同じ決まりで、この画面の中だけ ----------
 function localApi(config) {
@@ -361,12 +349,10 @@ export async function startCare({ config, VT }) {
     sheet('スーパー', { body: (P) => {
       const el = P.el; el.innerHTML = '';
       if (!S) { el.innerHTML = `<div class="cr-msg${err ? ' err' : ''}">${esc(err || '読みこんでいます…')}</div>`; return; }
-      const nx = S.pxNext ? new Date(S.pxNext + 9 * 3600e3) : null;
-      el.insertAdjacentHTML('beforeend', `<div class="cr-h">値段は売れ行きで変わる・↑↓はきのう比${nx ? `・次は ${nx.getUTCHours()}時` : ''}</div>`);
-      const rows = [...S.shop.map((f) => ({ ...f, sub: `おなか+${f.full}` })), { ...S.medicine, sub: '風邪に' }];
+      const rows = [...S.shop.map((f) => ({ ...f, sub: `おなか +${f.full}` })), { ...S.medicine, sub: '風邪が治る' }];
       for (const f of rows) {
-        const r = document.createElement('div'); r.className = 'cr-row cr-px'; const n = (S.have || {})[f.item] || 0;
-        r.innerHTML = `${img(f.item)}<span class="nm">${esc(f.name)}${n ? `<small> 持${n}</small>` : ''}<small class="sb">${esc(f.sub)}</small></span>${pxMark(f)}`;
+        const r = document.createElement('div'); r.className = 'cr-row'; const n = (S.have || {})[f.item] || 0;
+        r.innerHTML = `${img(f.item)}<span class="nm">${esc(f.name)}${n ? `<small> 持 ${n}</small>` : ''}</span><small>${esc(f.sub)}</small>`;
         r.append(btn(`${f.price}`, () => run({ t: 'buy', item: f.item, n: 1, price: f.price }, `${f.name}を買った`), { ic: 'coins', dis: S.coin < f.price }));
         el.append(r);
       }
@@ -391,7 +377,6 @@ export async function startCare({ config, VT }) {
       const el = P.el; el.innerHTML = '';
       if (!S) { el.innerHTML = `<div class="cr-msg">${esc(err || '読みこんでいます…')}</div>`; return; }
       el.insertAdjacentHTML('beforeend', `<div class="cr-say">入ると、せいけつ 100・たいちょうと すいみんも戻ります</div>`);
-      el.insertAdjacentHTML('beforeend', `<div class="cr-row cr-px"><span class="nm">きょうの入浴料<small class="sb">きのう ${S.onsen.y}・ふだん ${S.onsen.base}</small></span>${pxMark(S.onsen)}</div>`);
       el.append(btn(`${S.onsen.price} 島コインで入る`, () => run({ t: 'onsen' }, () => { soak = performance.now() + 15000; return 'ぽかぽか、さっぱりした！'; }), { ic: 'waves', dis: S.coin < S.onsen.price || !!S.care.sl }));
       el.insertAdjacentHTML('beforeend', `<div class="cr-msg${msg.err ? ' err' : ''}">${esc(msg.text)}</div>`);
     } });
