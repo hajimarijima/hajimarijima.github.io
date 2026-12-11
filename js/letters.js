@@ -67,7 +67,6 @@ const TOPIC = {
   smith: ['鍛冶屋で、新しい道具を打ったよ。', '金づちの音、聞こえた？'],
   rain: ['雨の日は、家で手紙を書くのにちょうどいいね。', '雨の音を聞きながら書いています。'],
   sun: ['いい天気で、海がきらきらしてたね。', 'お日さまがあったかい一日だったね。'],
-  built: ['{built}ができたね。いっしょに見に行こう。', '{built}、すてきだね。'],
   any: ['島の暮らしにも、だいぶ慣れてきたよ。', 'きょうも一日おつかれさま。', '夕やけがきれいだったね。'],
 };
 const CLOSE = {
@@ -84,7 +83,7 @@ const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] == null ? '' : o[
 export function villagerLetter(kind, ctx, R) {
   const k = OPEN[kind] ? kind : 'known';
   const topics = [];
-  if (ctx.built) topics.push(...TOPIC.built);
+  // 「{built}ができたね」は書かない（12/12 本人「〇〇が建った、はいらない」）
   if (ctx.weather === '雨') topics.push(...TOPIC.rain);
   else if (ctx.weather === '晴れ') topics.push(...TOPIC.sun);
   if (TOPIC[ctx.job]) topics.push(...TOPIC[ctx.job]);

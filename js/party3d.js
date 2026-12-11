@@ -649,8 +649,9 @@ function start() {
 function stop() { if (P.fwView) { P.fwView = false; endFireworksView(); } release(); clearScene(); P.events = []; showNotes([]); }
 window.TOWN_PARTY = { state: P, start, stop, bursts };
 
-// 町ができるのを待つ
+// 町ができるのを待つ。ふだんは始めない（12/12 本人「誕生日パーティ・行事の飾りと『今日は〇〇』はいらない」）。確かめ用の ?party=… の時と TOWN_PARTY.start() だけ
 (function wait(n = 0) {
+  if (!new URLSearchParams(location.search).get('party')) return;
   const TW = T();
   if (TW && TW.walk && TW.people && TW.state && TW.solids) { start(); return; }
   if (n < 600) setTimeout(() => wait(n + 1), 100);

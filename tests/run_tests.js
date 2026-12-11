@@ -3692,7 +3692,7 @@ t('対決投票：join.js（一時フォルダ）で数えて締め、画面の�
     for (const w of ['きのこ', 'たけのこ', 'キノコ', 'タケノコ']) assert.ok(!src.includes(w), `${f} に「${w}」`);
   }
   for (const f of ['js/versus.js', 'tools/versus.js', 'tools/jobs.js']) assert.ok(!/マイクラ|マインクラフト/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f);
-  assert.ok(/versusBand\(state, config\)/.test(fs.readFileSync(path.join(ROOT, 'js/town.js'), 'utf8')), '町の画面に帯');
+  assert.ok(!/versusBand\(/.test(fs.readFileSync(path.join(ROOT, 'js/town.js'), 'utf8')), '町の画面には帯を出さない（12/12 本人「いらない」）');
   assert.ok(/versusBand\(state, config, \{ big: true \}\)/.test(fs.readFileSync(path.join(ROOT, 'vote.html'), 'utf8')), '投票の画面に帯');
 });
 at('対決投票：instagram.js は対決の投稿のコメントを versusComments に入れる（URL が空なら読まない）', async () => {

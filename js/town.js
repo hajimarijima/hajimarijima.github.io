@@ -26,7 +26,6 @@ import { tagName, igUrl, searchVillagers, findExact } from './search.js';
 import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtml, latestLinesHtml, setupTabs } from './islandpanel.js'; // 上のカードと下のパネル
 import { goalHtml, chestHtml, projectList, projectCardHtml } from './chestview.js';
 import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコン（Lucide の形）
-import { bandHtml as versusBand } from './versus.js'; // 一週間の対決投票の赤と青の割合バー
 // 動画の書き出し（?video=1）で開いた時
 let IS_VIDEO = false;
 // 小屋の番号札（小屋 1 号・2 号…）：ふだんは出さない（css の body:not(.showhuttag) .btag.huttag）。
@@ -55,7 +54,6 @@ import { decorOn } from './decor.js';
 import { TENT, MAT, tentExit, tentPlan, tentSites, tentBed, tentFront, tentPoint, inTent } from './tents.js';
 import { islandAt, isOpen, randomLand, radiusAt, onLand, MAIN, shoreDist } from './island.js';
 import { makeClouds } from './clouds.js';
-import { profileUrlOf } from './account.js'; // インスタのプロフィール（config.account の 1 か所から）
 import { getMoveRange, moveRadius, movesAt, setupMoveSettings } from './moverange.js'; // 村人を動かす範囲（設定。人が多い時だけ効く）
 import { planOn, plazaOf, hallOf, soonSites, zoneOf, homeRoads, streetOf, streetLink } from './townplan.js'; // 町割り（config.townPlan）：広場の石畳
 import { pickSlot as tpPickSlot } from './townplan.js'; // 博物館の建設中の場所（見本の ?museum=site だけ。ふだんは state.museum.site）
@@ -159,10 +157,9 @@ async function main() {
   // 拠点の場所の投票中（0 日目）：チェスト・たき火・広場はまだ無く、地図に A/B/C の候補が出る
   const baseVote = (state.votes || []).find((v) => v.kind === 'base') || null;
   const CHEST_ON = chestOn(config) && !!(world.chest && world.chest.day); // 町のチェストを出すか（js/chestshow.js）
-  // 地図の上の帯（上から：対決投票の割合バー → 拠点の投票 → 村人がいない時の案内）。重ならないように 1 つの箱に縦に並べる
+  // 地図の上の帯：村人がいない時の案内だけ（対決投票の割合バー・「投票中！」の帯は出さない。12/12 本人「いらない」。投票そのものと投票のページはそのまま）
   const bands = document.createElement('div');
   bands.className = 'mapbands';
-  bands.innerHTML = versusBand(state, config);
   document.querySelector('.map').append(bands);
   if (baseVote) {
     // 旗の場所・名前は config.json の候補に合わせる（sim の tools/base.js と同じ）。旗のまわりの木と岩は描かない（古いデータでも旗が木にうまらない）
@@ -170,13 +167,7 @@ async function main() {
     baseVote.options.forEach((o, i) => { const c = cands[i]; if (c) Object.assign(o, { x: c.x, z: c.z, name: c.name, desc: c.desc || '' }); });
     const nearFlag = (o) => baseVote.options.some((f) => Math.hypot(o.x - f.x, o.z - f.z) < 5.2); // 旗の輪（3.5 × 1.35）の中
     world.trees = world.trees.filter((t) => !nearFlag(t)); world.rocks = world.rocks.filter((r) => !nearFlag(r));
-    // baseVote.needPost の時は、投票の投稿の URL を貼るまで「投票中」の帯を出さない（旗だけ出す）
-    const postReady = /instagram\.com\//.test(String(config.votePostUrl || ''));
-    if (!(config.baseVote || {}).needPost || postReady) bands.insertAdjacentHTML('beforeend', baseBanner(baseVote, config));
   }
-  // 「何を建てる？」「どこに建てる？」なども、受付中なら同じ帯（A・B・C と今の票）を出す
-  const liveVote = openVoteOf(state);
-  if (!baseVote && liveVote) bands.insertAdjacentHTML('beforeend', baseBanner(liveVote, config));
   if (!active.length) bands.insertAdjacentHTML('beforeend', emptyNote(config));
   renderPanel(D);
 
@@ -2209,18 +2200,7 @@ async function main() {
       if (runConvo(c, time)) { c.round++; c.t0 = time + 8 + (hash(c.A.v.key + c.round) % 8); fillConvo(c, null, false); }
     }
   }
-  // 誕生日の人：名札に印、家の前にケーキと旗
-  for (const k of (state.today && state.today.birthdays) || []) {
-    const p = byKey[k]; if (!p) continue;
-    p.label.classList.add('bday'); p.label.textContent = '誕生日 ' + tagName(p.v, { video: IS_VIDEO, cfg: config });
-    const g = new THREE.Group();
-    box(0.9, 0.45, 0.9, 0xfaf3e8, 0, 0.6, 0, g); box(0.92, 0.1, 0.92, 0xd9506a, 0, 0.86, 0, g); box(0.08, 0.25, 0.08, 0xfff1a8, 0, 1.03, 0, g);
-    box(1.2, 0.55, 1.0, 0x9b6b3d, 0, 0.27, 0, g);
-    for (const s of [-1.6, 1.6]) box(0.1, 2.2, 0.1, 0x8a5a33, s, 1.1, -0.6, g);
-    for (let i = 0; i < 7; i++) box(0.3, 0.3, 0.05, [0xd9506a, 0xe2c04e, 0x4b9a5e, 0x3f78b8][i % 4], -1.35 + i * 0.45, 1.9 - Math.sin((i / 6) * Math.PI) * 0.3, -0.6, g).rotation.z = Math.PI / 4;
-    const at = pushOut({ x: p.home.x + 1.2, z: p.home.z + 0.4 });
-    g.position.set(at.x, 0, at.z); g.rotation.y = Math.atan2(-(at.x - CTR.x), -(at.z - CTR.z)); scene.add(g);
-  }
+  // 誕生日の人の名札の印・家の前のケーキと旗は出さない（12/12 本人「誕生日パーティ・行事の飾りはいらない」）
 
   // 0:家→仕事場 1:仕事 2:仕事場→置き場 3:置く 4:置き場→仕事場 5:立ち話へ 6:立ち話 7:仕事場へもどる
   const SPEED = 2.6; // 村人の背 3.8 で、人がふつうに歩く速さ（1 秒に 2 歩ほど・脚の動きと合う）
@@ -3289,23 +3269,6 @@ async function main() {
     if (stLocal) stGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) stGo(); }).catch(() => {}); }
 }
 
-// 拠点の場所の投票中の帯（地図の上）。票はコメントを数えた数（15 分ごとの受付で数え直す）
-function baseBanner(v, cfg) {
-  const n = v.votes || {};
-  const tally = v.options.map((o) => `<span class="bv-opt"><i class="bv-k bv-${o.key}">${esc(o.key)}</i>${esc(o.name)} <b>${n[o.key] || 0}</b>票</span>`).join('');
-  // 投票の投稿の URL があれば、帯を押すとインスタの投稿（コメント欄）へ。なければ投票のページへ
-  // 投稿の URL が空なら、インスタのプロフィール（config.account。js/account.js）へ
-  const IG = /^https:\/\/(www\.)?instagram\.com\//;
-  const post = !cfg ? '' : IG.test(cfg.votePostUrl || '') ? cfg.votePostUrl : IG.test(profileUrlOf(cfg)) ? profileUrlOf(cfg) : '';
-  // スマホでも 1 行に収まる長さ（拠点のほかは「「何を建てる？」投票中！ コメントに A・B・C」）
-  const title = v.kind === 'base' ? '拠点の場所を投票中！ コメントに A・B・C のどれかを書いてね' : `<span class="bv-nw">「${esc(v.question || '')}」投票中！</span> <span class="bv-nw">コメントに A・B・C</span>`; // 問いが長くてせまい時は「コメントに A・B・C」ごと次の行へ（とちゅうで切らない）
-  return `<a class="basevote" href="${post ? esc(post) + '" target="_blank" rel="noopener' : 'vote.html'}"><span class="bv-title">${title}</span><span class="bv-tally">${tally}</span></a>`;
-}
-// いま受付中の投票（拠点のほか。始まる前・締めた後は出さない）
-function openVoteOf(state) {
-  const now = Date.now();
-  return (state.votes || []).find((v) => v.kind !== 'base' && (!v.opensAt || Date.parse(v.opensAt) <= now) && (!v.closesAt || Date.parse(v.closesAt) > now)) || null;
-}
 
 function renderPanel(D) {
   const { state, history, active, life, config, world } = D;
@@ -3362,10 +3325,7 @@ function renderPanel(D) {
   set('tab-timeline', timelineHtml(config, history, D.villagers));
   set('nowchips', `<span class="chip day">${state.day}日目</span><span class="chip" id="clocknow"></span><span class="chip">${esc(state.weather)}</span><span class="chip">住民 <b>${active.length}</b></span>` +
     (state.followers != null ? `<span class="chip">フォロワー <b>${esc(state.followers)}</b></span>` : ''));
-  const bv = (state.votes || []).find((v) => v.kind === 'base');
-  const bvOn = bv && (!(config.baseVote || {}).needPost || /instagram\.com\//.test(String(config.votePostUrl || ''))); // 地図の帯と同じ決まり
-  const ov = !bv && openVoteOf(state);
-  set('nowband', versusBand(state, config) + (bvOn ? baseBanner(bv, config) : ov ? baseBanner(ov, config) : ''));
+  set('nowband', ''); // 対決投票の割合バー・「投票中！」の帯は出さない（12/12 本人「いらない」）
   set('bldlist', buildOrderHtml(world, config)); // 島の建物（建った順。前の歴史のページの「建った順」）
   const info = document.getElementById('info'); if (info) setupTabs(info);
 }
