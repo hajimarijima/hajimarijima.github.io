@@ -95,6 +95,12 @@
   #shClose { grid-column: 1 / -1; background: #e8e0cc !important; color: var(--ink) !important; }
   .sh .note { font-size: 11px; color: var(--sub); margin-top: 8px; white-space: nowrap; overflow: hidden; }
 </style>
+<style>
+/* 12/11 本人「文字を選べなくする・タップで拡大するのをやめて」：画面全体で文字を選ばない・ダブルタップで拡大しない（入力欄は選べる） */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+</style>
 </head>
 <body>
 <div class="page">

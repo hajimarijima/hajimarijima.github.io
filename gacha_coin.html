@@ -212,6 +212,12 @@
   @keyframes hop { 0% { transform: translate(0,-10px) scale(.3) rotate(var(--r)); opacity: 0; } 12% { opacity: 1; transform: translate(10px,-34px) scale(1) rotate(calc(var(--r) + 15deg)); } 35% { transform: translate(48px,22px) rotate(calc(var(--r) + 40deg)); } 52% { transform: translate(84px,-8px) rotate(calc(var(--r) + 55deg)); } 70% { transform: translate(120px,32px) rotate(calc(var(--r) + 75deg)); } 100% { transform: translate(240px,90px) rotate(calc(var(--r) + 110deg)); opacity: 0; } }
 </style>
 <style id="nosel">*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}img,canvas,svg{-webkit-user-drag:none}</style><script>addEventListener('contextmenu',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()});addEventListener('dragstart',function(e){var t=e.target;if(t&&(t.tagName==='IMG'||t.tagName==='CANVAS'||t.tagName==='A'))e.preventDefault()});addEventListener('selectstart',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()})</script>
+<style>
+/* 12/11 本人「文字を選べなくする・タップで拡大するのをやめて」：画面全体で文字を選ばない・ダブルタップで拡大しない（入力欄は選べる） */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+</style>
 </head>
 <body>
 <script>/* 開いた時から画面の形を決める（着せ替えでガチャの画面が一瞬出ないように） */ (function () { var m = new URLSearchParams(location.search).get('mode'); if (m) document.body.classList.add('m-' + m); })();</script>

@@ -7,6 +7,12 @@
 <!-- 相関図のページはやめた（人が増えると見づらく重いので）。関係はそれぞれの村人ページで見る。前のリンクは村人の一覧へ -->
 <meta http-equiv="refresh" content="0; url=people.html">
 <link rel="canonical" href="people.html">
+<style>
+/* 12/11 本人「文字を選べなくする・タップで拡大するのをやめて」：画面全体で文字を選ばない・ダブルタップで拡大しない（入力欄は選べる） */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+</style>
 </head>
 <body><p><a href="people.html">村人の一覧へ</a></p></body>
 </html>
