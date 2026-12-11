@@ -35,7 +35,7 @@ const SHOTS = ['normal', 'lob', 'slice', 'topL', 'topR'];
 //   点は番号（n）つきで送り、受けた側は番号の順に入れて、点数表を送った側（決めた側）に合わせる。
 export function outMsg(e, M) {
   if (!e || e.remote) return null;
-  if (e.type === 'hit' && e.side === 0 && e.ball) return { k: 'hit', b: packBall(e.ball), kind: e.kind, tm: e.timing, g: e.grade, pw: r2(e.power || 1), sv: e.serve ? 1 : 0 };
+  if (e.type === 'hit' && e.side === 0 && e.ball) return { k: 'hit', b: packBall(e.ball), kind: e.kind, tm: e.timing, g: e.grade, pw: r2(e.power || 1), sv: e.serve ? 1 : 0, ...(e.skill ? { sk: 1 } : {}) }; // sk：ひっさつスマッシュ（相手の画面でも同じ演出）
   if (e.type === 'swing' && e.side === 0) return { k: 'sw', h: e.hand, ty: M.players[0].swing ? M.players[0].swing.type : 'rally' };
   if ((e.type === 'toss' || e.type === 'retoss') && e.side === 0) return { k: e.type };
   if (e.type === 'point') return { k: 'pt', n: M.stats.points[0] + M.stats.points[1], w: e.winner, r: e.reason, sc: { g: [...M.score.games], p: [...M.score.pts], sv: M.score.server } };
@@ -50,7 +50,7 @@ export function timeLeader(sc) { const d = (sc.games[0] - sc.games[1]) || (sc.pt
 // 届いた物を試合に入れる（座標は相手の向き → 180 度まわす）。点数が決めた側とずれていたら合わせて true
 export function applyMsg(M, m, age = 0) {
   if (!m || typeof m !== 'object') return false;
-  if (m.k === 'hit' && m.b && m.b.p && m.b.v) M.remoteHit(flipBall(m.b), { kind: m.kind, timing: m.tm, grade: m.g, power: m.pw, serve: !!m.sv }, age);
+  if (m.k === 'hit' && m.b && m.b.p && m.b.v) M.remoteHit(flipBall(m.b), { kind: m.kind, timing: m.tm, grade: m.g, power: m.pw, serve: !!m.sv, skill: m.sk === 1 }, age);
   else if (m.k === 'sw') M.remoteSwing(m.h, m.ty);
   else if (m.k === 'toss') M.remoteToss();
   else if (m.k === 'retoss') M.remoteRetoss();

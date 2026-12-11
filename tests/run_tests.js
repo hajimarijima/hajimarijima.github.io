@@ -5737,6 +5737,34 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const land = (off) => { const p = TR.planHit({ side: 0, from: { x: 1, y: 0.9, z: 11 }, off, kind: 'slice', skill: false, rand: () => 0.5 }), tr = TR.trajectory(TR.newBall({ x: 1, y: 0.9, z: 11 }, p.v, p.spin), 4, 1 / 120, true), b = tr.pts.find((q) => q.bounces === 1); return { g: p.grade, z: b ? b.z : null }; };
     const lp = land(0), lg = land(0.3);
     assert.ok(lp.g === 'perfect' && lg.g === 'good' && lp.z != null && lg.z != null && lp.z < 0 && lp.z > -4.4 && Math.abs(lp.z) < Math.abs(lg.z) - 0.8, 'PERFECT のカットはネット寄り：' + lp.z.toFixed(2) + ' / ' + lg.z.toFixed(2));
+    // ロブとスライスの差：PERFECT のロブはベースライン近く・スライスはネットすれすれ。さらに真ん中（sweet・表示は同じ PERFECT）はもっと奥／手前で少し速い
+    const fall = (kind, off, from = { x: 1, y: 0.9, z: 11 }) => { const p = TR.planHit({ side: 0, from, off, kind, skill: false, rand: () => 0.5 }), tr = TR.trajectory(TR.newBall(from, p.v, p.spin), 5, 1 / 120, true), b = tr.pts.find((q) => q.bounces === 1); return { g: p.grade, sw: p.sweet, z: b ? -b.z : null, net: !!tr.net, v: Math.hypot(p.v.x, p.v.y, p.v.z) }; };
+    for (const fr of [{ x: 1, y: 0.9, z: 11 }, { x: -2, y: 1.1, z: 8 }, { x: 0.5, y: 0.6, z: 10.5 }]) {
+      const ls = fall('lob', 0, fr), lp2 = fall('lob', 0.12, fr), lg2 = fall('lob', 0.3, fr), ss = fall('slice', 0, fr), sp2 = fall('slice', 0.12, fr), sg = fall('slice', 0.3, fr);
+      assert.ok(ls.g === 'perfect' && ls.sw && lp2.g === 'perfect' && !lp2.sw && ss.sw && !sp2.sw, '真ん中は sweet（表示は PERFECT のまま）');
+      assert.ok([ls, lp2, lg2, ss, sp2, sg].every((x) => x.z != null && !x.net && x.z > 0 && x.z <= TR.COURT.halfL), 'どれもネットをこえてコートに入る');
+      assert.ok(ls.z > lp2.z + 0.25 && lp2.z > 8.9 && lp2.z > lg2.z + 0.6, 'PERFECT のロブはベースライン近く・真ん中はさらに奥：' + [ls.z, lp2.z, lg2.z].map((x) => x.toFixed(2)));
+      assert.ok(ss.z < sp2.z - 0.25 && sp2.z < 2.6 && sp2.z < sg.z - 2, 'PERFECT のスライスはネットすれすれ・真ん中はさらに手前：' + [ss.z, sp2.z, sg.z].map((x) => x.toFixed(2)));
+      assert.ok(fall('normal', 0, fr).v > fall('normal', 0.12, fr).v + 0.4, '真ん中は少し速い');
+    }
+    // ひっさつスマッシュ：打ち返すたびにたまる（時間ではたまらない）→ 満タンの知らせ → 押すと次の 1 球が速く奥の隅へ（入る）
+    { const S = TM.makeMatch({ seed: 4 }), p0 = S.players[0]; for (let i = 0; i < 600; i++) S.step(1 / 60, [{}, {}]); assert.strictEqual(p0.charge, 0, '時間ではたまらない');
+      let full = 0; const A = TM.makeNpc('hard', 2), B = TM.makeNpc('easy', 9);
+      for (let i = 0; i < 60 * 120 && !full; i++) { const a = A.read(S, 0); a.skill = false; S.step(1 / 60, [a, B.read(S, 1)]); if (S.events.some((e) => e.type === 'full' && e.side === 0)) full = S.stats.points[0] + S.stats.points[1] + 1; }
+      assert.ok(full && p0.charge === 1, '6 回打ち返すと満タン（知らせが出る）');
+      let sk = null; for (let i = 0; i < 60 * 60 && !sk; i++) { const a = A.read(S, 0); a.skill = true; S.step(1 / 60, [a, B.read(S, 1)]); sk = S.events.find((e) => e.type === 'hit' && e.side === 0 && e.skill) || null; }
+      assert.ok(sk && sk.kind === 'smash' && p0.charge === 0 && !p0.armed && Math.hypot(sk.ball.v.x, sk.ball.v.y, sk.ball.v.z) > 22, '押すと次の 1 球がひっさつスマッシュ（速い）・たまりは 0 に');
+      for (const from of [{ x: 1, y: 0.9, z: 9 }, { x: -2, y: 1.4, z: 11 }, { x: 0, y: 2.6, z: 5 }, { x: 3, y: 0.7, z: 10.5 }]) { const p = TR.planHit({ side: 0, from, off: 0.5, kind: 'smash', skill: true, opp: { x: 1, z: -9 }, rand: () => 0.5 }), tr = TR.trajectory(TR.newBall(from, p.v, p.spin), 5, 1 / 120, true), b = tr.pts.find((q) => q.bounces === 1); assert.ok(b && !tr.net && b.z < -7.5 && b.x < -2.5 && Math.abs(b.x) < TR.COURT.halfW, 'ひっさつスマッシュは相手のいない奥の隅に入る（合い方でずれない）'); } }
+    // コンピューター同士：スマッシュは決まりやすいが、返される時もある（ラリーが長引きすぎない）
+    { let sm = 0, won = 0, ret = 0, pts = 0; for (let seed = 1; seed <= 2; seed++) { const S = TM.makeMatch({ seed: seed * 7 }), A = TM.makeNpc('hard', seed), B = TM.makeNpc('hard', seed + 50); let pend = null, smr = null;
+        for (let n = 0; S.phase !== 'over' && n < 60 * 60 * 20; n++) { S.step(1 / 60, [A.read(S, 0), B.read(S, 1)]); for (const e of S.events) { if (e.type === 'hit') { if (pend != null && e.side !== pend) ret++; pend = null; if (e.skill) { sm++; pend = e.side; smr = e.side; } } if (e.type === 'point') { pts++; if (smr != null && e.winner === smr) won++; pend = null; smr = null; } } } }
+      assert.ok(sm >= 10 && won / sm > 0.5 && ret / sm > 0.05, `スマッシュ ${sm} 本・その点を取った ${won}・打ち返された ${ret}`); }
+    // オンライン：ひっさつスマッシュの印（sk）を送り、相手の画面でも同じ演出（球は届いた形のまま）
+    { const A2 = TM.makeMatch({ seed: 1, online: true }), B2 = TM.makeMatch({ seed: 1, online: true });
+      const m = N.outMsg({ type: 'hit', side: 0, kind: 'smash', skill: true, timing: 'just', grade: 'perfect', power: 1.3, ball: TR.newBall({ x: 1, y: 1, z: 9 }, { x: 0, y: 1, z: -28 }) }, A2);
+      N.applyMsg(B2, JSON.parse(JSON.stringify(m)), 0); const h = B2.events.find((e) => e.type === 'hit');
+      assert.ok(m.sk === 1 && h && h.side === 1 && h.kind === 'smash' && h.skill === true && B2.lastShot.skill, '相手の画面でもひっさつスマッシュ');
+      const m2 = N.outMsg({ type: 'hit', side: 0, kind: 'normal', skill: false, ball: TR.newBall({ x: 1, y: 1, z: 9 }, { x: 0, y: 1, z: -20 }) }, A2); assert.ok(!('sk' in m2), 'ふつうの球には付けない'); }
     assert.ok(/tn-myrec/.test(gs2) && /自分の記録：\$\{m\.g \|\| 0\}試合 \$\{m\.w \|\| 0\}勝 \$\{\(m\.g \|\| 0\) - \(m\.w \|\| 0\)\}敗・レート \$\{m\.r\}/.test(gs2) && /myRk = null;/.test(gs2), 'メニューに自分の記録（試合・勝ち・負け・レート）を 1 行。試合のあとは読み直す'); }
   // 受け口：管理者だけ・コード・ランダム・取りこぼさない・ちがう印は通さない・点数は書かない
   const W = await import(href('tools/webhook/worker.mjs'));
@@ -5916,9 +5944,9 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       assert.ok(/indexedDB/.test(rs) && !/fetch\(|\/tennis\//.test(rs) && /tn-m-rp">リプレイ</.test(gs7) && !/>見返す</.test(gs7) && /tn-m-rk">ランキング</.test(gs7) && /速さ ×/.test(gs7) && /一時停止/.test(gs7) && /saveRec\('/.test(gs7), '見返しは端末だけ（受け口に送らない）・メニューから再生・早送り・一時停止'); }
   } finally { globalThis.fetch = realFetch; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');
-  // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ
+  // 特技はひっさつスマッシュだけ（ボタンは満タンで光る・打つ時は魔法陣）。対戦は管理者（staff）だけにつなぐ
   const gsrc = fs.readFileSync(path.join(ROOT, 'js', 'tennis', 'game.js'), 'utf8');
-  assert.ok(/const NO_SKILL = true;/.test(gsrc) && /if \(NO_SKILL\) skillBtn\.hidden = true;/.test(gsrc));
+  assert.ok(/const NO_SKILL = false;/.test(gsrc) && /const npcSkill = 'smash';/.test(gsrc) && /\.tn-skill\.full\{animation:tnFull/.test(gsrc) && /e\.type === 'full'/.test(gsrc) && /magicCircle\(new THREE\.Vector3\(hp\.x, 0, hp\.z\)/.test(gsrc), 'ひっさつスマッシュ：満タンで光る・知らせる・魔法陣');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
   assert.ok(/const tnNet = \(\) => \(W\.mode === 'live' && W\.me && W\.me\.staff \?/.test(m), '対戦は管理者だけ');
 });

@@ -16,7 +16,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NPC_SKIN = 41;
-const NO_SKILL = true; // スキルは今は無し（打つ・高い球のスマッシュ・スワイプの打ち方だけ）。スキルのボタン・ためる表示を出さない
+const tnAutoLocal = () => { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('tnauto') === '1'; } catch (e) { return false; } };
+const NO_SKILL = false; // スキルはひっさつスマッシュだけ（打ち返すたびにたまる。満タンでボタンが光る）。ロブ・スピンはスワイプの打ち方
 
 const CSS = `
 .tn{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;background:#9fd3f2;border-radius:var(--radius,16px);touch-action:none;user-select:none;-webkit-user-select:none;font-family:${FONT};color:#1d2433;-webkit-tap-highlight-color:transparent}
@@ -99,6 +100,8 @@ const CSS = `
 .tn-skill em i{font-style:normal;color:var(--sc,#b06cf5);margin-left:4px}
 .tn-skill.full span{background:radial-gradient(circle at 36% 28%,#fff,var(--sc,#b06cf5) 70%);color:#fff;box-shadow:0 0 16px var(--sc,#b06cf5)}
 .tn-skill.full em i,.tn-skill.armed em i{color:#ffe14a}
+.tn-skill.full{animation:tnFull .7s ease-in-out infinite alternate}
+@keyframes tnFull{from{box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 0 0 rgba(255,180,70,0)}to{box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 22px 6px rgba(255,180,70,.95)}}
 .tn-skill.armed{animation:tnArm .5s ease-in-out infinite alternate}
 .tn-skill.armed span{background:var(--sc,#b06cf5);color:#fff}
 @keyframes tnArm{from{transform:scale(1)}to{transform:scale(1.1)}}
@@ -475,6 +478,28 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const sparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06), sparks = [];
   function spark(pos, color, n = 10, sp = 3) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(pos); const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1; const v = new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - u * u), Math.abs(u) * 0.8 + 0.3, Math.sin(a) * Math.sqrt(1 - u * u)).multiplyScalar(sp * (0.5 + Math.random() * 0.6)); scene.add(m); sparks.push({ m, v, t0: curT }); } }
 
+  // ひっさつスマッシュの魔法陣（足もとに広がって回る・打った所にも小さく）。二重の輪・ルーン文字の帯・六芒星・小さな円
+  const mcTex = canvasTex(256, 256, (g, w) => {
+    const c = w / 2; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round';
+    const ring = (r, lw) => { g.lineWidth = lw; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke(); };
+    ring(122, 5); ring(110, 2); ring(78, 3); ring(70, 1.5);
+    for (let i = 0; i < 24; i++) { // ルーンの帯（手書き風の短い線）
+      const a = (i / 24) * Math.PI * 2, x = c + Math.cos(a) * 94, y = c + Math.sin(a) * 94;
+      g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); g.lineWidth = 2.4; g.beginPath();
+      const k = i % 4; if (k === 0) { g.moveTo(-5, 7); g.lineTo(0, -7); g.lineTo(5, 7); g.moveTo(-3, 1); g.lineTo(3, 1); } else if (k === 1) { g.moveTo(-4, -7); g.lineTo(-4, 7); g.moveTo(-4, -2); g.quadraticCurveTo(6, -6, -4, 2); } else if (k === 2) { g.moveTo(0, -7); g.lineTo(0, 7); g.moveTo(-5, -3); g.lineTo(5, 3); } else { g.arc(0, 0, 5, 0.3, Math.PI * 1.7); g.moveTo(0, -7); g.lineTo(0, 7); }
+      g.stroke(); g.restore();
+    }
+    g.lineWidth = 3; for (const off of [0, Math.PI]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = off - Math.PI / 2 + (i / 3) * Math.PI * 2, x = c + Math.cos(a) * 70, y = c + Math.sin(a) * 70; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI * 2; g.lineWidth = 2; g.beginPath(); g.arc(c + Math.cos(a) * 116, c + Math.sin(a) * 116, 7, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.stroke(); }
+    ring(18, 2.5); g.beginPath(); g.arc(c, c, 6, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  });
+  const mcGeo = new THREE.PlaneGeometry(1, 1), circles = [];
+  function magicCircle(pos, color, { size = 3, life = 1.1, flat = true } = {}) {
+    const m = new THREE.Mesh(mcGeo, new THREE.MeshBasicMaterial({ map: mcTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    m.position.copy(pos); if (flat) { m.rotation.x = -Math.PI / 2; m.position.y = 0.04; }
+    m.renderOrder = 5; scene.add(m); circles.push({ m, t0: curT, life, size, flat });
+  }
+
   // ---------- 画面の部品 ----------
   root.insertAdjacentHTML('beforeend', `
     <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
@@ -622,9 +647,10 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     G.online = null; oppName = 'コーチ'; quitBtn.hidden = true;
     lsSet('tennis.pref', { level: G.level, skill: G.skill, assist: G.assist });
     const seed = (Date.now() & 0xffff) + 1;
-    const npcSkill = SKILL_KEYS[(seed >> 3) % SKILL_KEYS.length];
+    const npcSkill = 'smash'; // 特技はひっさつスマッシュだけ
     G.M = makeMatch({ seed, firstServer: 0, skills: [G.skill, npcSkill], speedMul: [1, LEVELS[G.level].speed], easy: [true, false] }); // 人だけゆるく
     G.npc = makeNpc(G.level, seed * 7 + 3); // ← オンラインの時はここをネットの相手に差しかえる
+    G.autoMe = tnAutoLocal() ? makeNpc('hard', seed * 5 + 1) : null; // 手元（localhost）の確かめだけ：?tnauto=1 で自分もコンピューターに
     sbNm[1].textContent = `${oppName}（${LEVELS[G.level].name}）`;
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; showHint(touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ', 4);
@@ -684,6 +710,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
         burst(pos, { color: sk.color, size: 1.25, life: 0.42 }); burst(pos, { color: 0xffffff, size: 0.7, life: 0.28 });
         burst(new THREE.Vector3(e.x, 0, e.z), { color: sk.color, size: 2.2, life: 0.55, flat: true, op: 0.7 });
         spark(pos, sk.color, 16, 4.2); sfx('tn-whoosh', { vol: 0.8, rate: 1.15 });
+        const hp = M.players[e.side]; magicCircle(new THREE.Vector3(hp.x, 0, hp.z), 0xffb347, { size: 3.4, life: 1.2 }); magicCircle(pos, 0xffd27a, { size: 1.7, life: 0.8, flat: false }); // 魔法陣（両方の画面で同じ）
         if (e.side === 0) shake = 0.18;
       } else {
         trailCol = new THREE.Color(e.kind === 'smash' ? 0xffb070 : e.timing === 'just' ? 0xfff0a0 : 0xffffff); trailW = strong ? 1.5 : 1; trailK = e.kind === 'smash' ? 0.8 : e.timing === 'just' ? 0.6 : 0.38;
@@ -715,6 +742,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (k > 0.25) burst(new THREE.Vector3(e.x, 0, e.z), { color: 0xffffff, size: 0.55, life: 0.35, flat: true, op: 0.55 });
     } else if (e.type === 'net') {
       sfx('tn-net', { vol: 0.9 }); netWob = 1;
+    } else if (e.type === 'full') {
+      if (e.side === 0) { setSkillUi(); sfx('tn-just', { vol: 0.4, rate: 0.8 }); showHint('スマッシュ OK！光るボタンで次の 1 球', 2.2); }
     } else if (e.type === 'arm') {
       if (e.side === 0) { sfx('tn-whoosh', { vol: 0.5, rate: 0.85 }); setSkillUi(); showHint(`${SKILLS[M.players[0].skill].name}：次に打つ球が強くなる`, 2); }
     } else if (e.type === 'fault') {
@@ -1178,6 +1207,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true; }
     // 輪と粒
     for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], k = (t - r.t0) / r.life; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); continue; } const s = 0.15 + r.size * (1 - Math.pow(1 - k, 2.2)); r.m.scale.setScalar(s); r.m.material.opacity = r.op * (1 - k); if (!r.flat) r.m.quaternion.copy(camera.quaternion); }
+    for (let i = circles.length - 1; i >= 0; i--) { const r = circles[i], k = (t - r.t0) / r.life; if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); circles.splice(i, 1); continue; } r.m.scale.setScalar(r.size * (0.35 + 0.65 * (1 - Math.pow(1 - Math.min(1, k * 2.5), 3)))); r.m.material.opacity = Math.min(1, k * 6) * (1 - Math.max(0, (k - 0.55) / 0.45)); if (r.flat) r.m.rotation.z = k * 2.2; else { r.m.quaternion.copy(camera.quaternion); r.m.rotateZ(-k * 2.6); } }
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i], k = (t - s.t0) / 0.6; if (k >= 1) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); continue; } s.v.y -= 9 * dt; s.m.position.addScaledVector(s.v, dt); s.m.material.opacity = 1 - k; }
     // ネットのゆれ
     if (netWob > 0) { court.netMesh.position.z = Math.sin(t * 45) * 0.06 * netWob; netWob = Math.max(0, netWob - dt * 2.2); } else court.netMesh.position.z = 0;

@@ -9,7 +9,12 @@ export const GAMES_TO_WIN = 3;
 export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ（コンピューター）
 // 人が打つ時はゆるく：当たる間を広く・届く遠さを長く・ずれの割りを大きく（ジャストの幅が広い）。コンピューターの強さは変えない
 export const EASY = { win0: 0.08, win1: 0.94, reach: 1.95, reachHigh: 3.25, div: 0.44, just: 0.42 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
-export const SKILL_CHARGE = 7; // スキルがたまる秒
+export const SKILL_CHARGE = 7; // （前の版：時間でたまる秒。今は使わない）
+// ひっさつスマッシュ：自分が打ち返すたびに 1/hits たまる（サーブ・とびつきは数えない）。満タンでボタンが光り、押すと次の 1 球がスマッシュ
+//   速く、相手のいない奥の隅へ。決まりやすいが、相手の近くに来れば返せる（コンピューターも少しは返す）
+export const SMASH = { hits: 6, speed: 29, tough: 0.32, npcMiss: { easy: 0.85, normal: 0.7, hard: 0.55 } }; // npcMiss：コンピューターが返しそこねる割合
+// PERFECT のさらに真ん中（表示は同じ PERFECT）：ロブはさらに奥・スライスはさらに手前・速さも少し上がる
+export const SWEET = 0.07;
 export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
 // とびつき：届く遠さの少し外（extra まで）でも、振れば飛びついて打てる（返る球はゆるい）。slide 秒すべって、recover 秒は動けない
 //   low：この高さまで低い球も打てる（はねた直後のすくい上げ）。pickY より低い球は「すくい」（返る球は少しゆるい）
@@ -155,8 +160,8 @@ export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth = null, kind = 'normal', skill = true, opp = null, power: pw = 1, rand = Math.random }) {
   const s = sideSign(side), toward = -s; // 相手の陣地は z の符号が -s
-  const just = Math.abs(off) <= justW, grade = gradeOf(off);
-  let power = (grade === 'perfect' ? 1.16 : just ? 1.06 : 1 - 0.42 * Math.abs(off)) * pw;
+  const just = Math.abs(off) <= justW, grade = gradeOf(off), sweet = grade === 'perfect' && Math.abs(off) <= SWEET; // sweet：PERFECT のさらに真ん中（表示は同じ）
+  let power = (sweet ? 1.22 : grade === 'perfect' ? 1.16 : just ? 1.06 : 1 - 0.42 * Math.abs(off)) * pw;
   // 左右：ねらい（スティック）があればそれ、なければ相手のいない方へ。早いと打つ人の左、遅いと右へずれる（打つ人から見て）。
   //   打つ人の左は、手前の人（-z を向く）なら -x、奥の人（+z を向く）なら +x
   const left = -s;
@@ -165,21 +170,21 @@ export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth =
   if (!just) tx += (rand() - 0.5) * 1.2 * Math.abs(off);
   let tz = toward * (COURT.halfL - 1.6 - (1 - Math.min(1, power)) * 3.2);
   let T, spin = { top: 0.55, side: 0 }, clear = 0.28;
-  const dist = () => Math.hypot(tx - from.x, tz - from.z);
-  if (kind === 'smash' && skill) { spin = { top: 0.7, side: 0 }; tz = toward * (COURT.halfL - 1.5); T = dist() / 31; clear = 0.06; power = Math.max(power, 1.3); } // 特技のスマッシュ：速く鋭い
+  const dist = () => Math.hypot(tx - from.x, tz - from.z), spd = () => Math.min(1.1, power) + (sweet ? 0.1 : 0); // 真ん中は少し速い
+  if (kind === 'smash' && skill) { tx = clamp(aim != null ? aim * 3.3 : opp ? (opp.x > 0 ? -3.2 : 3.2) : (from.x > 0 ? -3 : 3), -COURT.halfW + 0.4, COURT.halfW - 0.4); spin = { top: 0.7, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / SMASH.speed; clear = 0.06; power = Math.max(power, 1.3); depth = null; } // ひっさつスマッシュ：速く鋭く、相手のいない奥の隅へ（合い方でずれない）
   else if (kind === 'smash') { spin = { top: 0.5, side: 0 }; tz = toward * (COURT.halfL - 1.3); T = dist() / 27; clear = 0.08; power = Math.max(power, 1.2); }
   else if (kind === 'lob' && skill) { spin = { top: 0.2, side: 0 }; tz = toward * (COURT.halfL - 1.2); T = 2.0; clear = 1.5; }
-  else if (kind === 'lob') { spin = { top: 0.35, side: 0 }; tz = toward * (COURT.halfL - 1.9 - (1 - Math.min(1, power)) * 2.2); T = 1.55 + (grade === 'perfect' ? 0.12 : 0); clear = 1.15; } // スワイプのロブ：高く深く
-  else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (grade === 'perfect' ? 3.0 + rand() * 0.8 : 4.2 + rand() * 1.4); T = dist() / (11.5 + 2 * Math.min(1.1, power)); clear = 0.12; } // 低く短く・はねが低い。PERFECT はもっとネット寄りに落ちる
-  else if (kind === 'top') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.45, side: sd * 0.6 * -toward }; T = dist() / (14.5 + 3 * Math.min(1.1, power)); clear = 0.5; } // 曲がってすとんと落ちる
+  else if (kind === 'lob') { spin = { top: 0.35, side: 0 }; tz = toward * (grade === 'perfect' ? COURT.halfL - (sweet ? 0.45 : 0.85) : COURT.halfL - 1.9 - (1 - Math.min(1, power)) * 2.2); T = sweet ? 1.55 : grade === 'perfect' ? 1.62 : 1.55; clear = 1.15; } // スワイプのロブ：高く深く。PERFECT はベースライン近く（真ん中はさらに奥・少し速い）
+  else if (kind === 'slice') { spin = { top: -0.95, side: 0 }; tz = toward * (sweet ? 1.55 + rand() * 0.25 : grade === 'perfect' ? 1.9 + rand() * 0.5 : 4.2 + rand() * 1.4); T = dist() / (11.5 + 2 * spd()); clear = 0.12; } // 低く短く・はねが低い。PERFECT はネットすれすれの手前（真ん中はさらに手前）
+  else if (kind === 'top') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.45, side: sd * 0.6 * -toward }; T = dist() / (14.5 + 3 * spd()); clear = 0.5; } // 曲がってすとんと落ちる
   else if (kind === 'drop') { spin = { top: -1.4, side: 0 }; tz = toward * (1.3 + rand() * 0.8); T = 1.05; clear = 0.22; }
   else if (kind === 'dive') { tx = (rand() - 0.5) * 1.6; tz = toward * (COURT.halfL - 5.2 + rand() * 1.0); spin = { top: 0.2, side: 0 }; T = 1.45 + rand() * 0.15; clear = 1.3; power = 0.6; } // とびつき：まん中へ高くふわっと（相手が返しやすい・打ちこまれやすい）
   else if (kind === 'pick') { tx = tx * 0.6; tz = toward * (COURT.halfL - 3.6 + rand() * 1.2); spin = { top: 0.35, side: 0 }; T = dist() / 11.5; clear = 0.55; power = Math.min(power, 0.85); } // すくい：低い所から持ち上げる（少しゆるい）
   else if (kind === 'spin') { const sd = tx >= 0 ? 1 : -1; spin = { top: 1.7, side: sd * 0.9 * -toward }; T = dist() / 15.5; clear = 0.45; }
-  else T = dist() / (11 + 7 * Math.min(1.1, power));
+  else T = dist() / (11 + 7 * spd());
   // 遅れ・早すぎで高く浮く／ネットに近くなる
   if (kind === 'normal' && !just && Math.abs(off) > 0.75) clear = 0.02 + rand() * 0.3;
-  if (kind === 'dive') depth = null; // とびつきはねらえない
+  if (kind === 'dive' || (grade === 'perfect' && (kind === 'lob' || kind === 'slice'))) depth = null; // とびつきはねらえない・PERFECT のロブ／スライスは自分で一番奥／手前へ
   // ② 前後のねらい（スティックを前＝深く、後ろ＝浅く）。速さは変えない（時間を道のりに合わせる）
   if (depth != null && kind !== 'drop') {
     const d0 = dist(), az = Math.abs(tz);
@@ -190,7 +195,7 @@ export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth =
   }
   tx = Math.max(-COURT.halfW - 1.4, Math.min(COURT.halfW + 1.4, tx));
   const v = solveShot(from, { x: tx, z: tz }, T, spin, clear);
-  return { v, spin, target: { x: tx, z: tz }, power, just, grade };
+  return { v, spin, target: { x: tx, z: tz }, power, just, grade, sweet };
 }
 
 // サーブ：右（デュース）か左（アドバンテージ）のサービスエリアへ。q：合い方の良さ 0..1
