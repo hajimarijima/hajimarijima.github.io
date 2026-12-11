@@ -11,6 +11,8 @@ import { createStage } from './stage3d.js';
 import { pix } from './pix.js';
 import { lic } from './lic.js';
 import { sfx, bgm, unlockSfx, sfxMuted, setSfxMuted } from './sfx.js';
+import * as CL from './climb.js'; // 入口（モード 3 つ・役職・技）と「通常」（1→100 階）・「ボス」の画面。run.mode があればこちらの挑戦
+import * as FL from './floors.js';
 
 const KEY = 'town.dungeon.run', BEST = 'town.dungeon.best', SPD = 'town.dungeon.spd', MAN = 'town.dungeon.manual';
 const root = document.getElementById('dg');
@@ -27,7 +29,7 @@ const ls = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 残せなくても遊べる */ } },
 };
 let run = ls.get(KEY, null);
-if (run && (run.v !== 3 || !run.team.every((m) => G.ALLIES[m.key]))) run = null; // 前の版（遺物・前の役職）が残っていたら始めから
+if (run && ((run.mode ? run.v !== 1 : run.v !== 3) || !run.team.every((m) => G.ALLIES[m.key]))) run = null; // 前の版（遺物・前の役職）が残っていたら始めから
 const save = () => ls.set(KEY, run);
 let speed = ls.get(SPD, 1) === 2 ? 2 : 1;
 
@@ -79,7 +81,7 @@ const hpCls = (p) => (p > 50 ? 'hi' : p > 25 ? 'mid' : 'lo');
 // 太いわくの HP バー：減った所は白く残って、少しおくれて縮む
 const hpBar = (hp, mx, sm = false) => { const p = hpPct(hp, mx); return `<span class="dg-hpb${sm ? ' sm' : ''} ${hpCls(p)}"><i class="lag" style="width:${p}%"></i><i class="fill" style="width:${p}%"></i></span>`; };
 const hpPct = (hp, mx) => Math.max(0, Math.min(100, (hp / mx) * 100));
-const nodeOf = () => (run ? G.stepOf(run) : null);
+const nodeOf = () => (run ? (run.mode ? FL.nodeOf(run) : G.stepOf(run)) : null);
 const stars = (lv) => `<span class="dg-star">${'★'.repeat(lv)}<i>${'★'.repeat(G.SKILL_MAX - lv)}</i></span>`;
 const memberOf = (uid) => run.team.find((m) => m.uid === uid);
 
@@ -90,7 +92,8 @@ function render() {
   document.body.classList.remove('dg-inbattle');
   if (OK) bgm(run && run.phase === 'clear' ? 'win' : 'title'); // 曲：選ぶ画面はタイトルの曲、踏破は勝ちの曲
   if (!OK) { root.innerHTML = '<section class="dg-panel dg-soon"><p class="dg-soon1">ダンジョンは準備中です <a href="play.html">遊ぶへ</a></p></section>'; return; }
-  if (!run) return viewStart();
+  if (!run) { CL.viewModes(); scrollTo(0, 0); return; }
+  if (run.mode) { CL.view(run); scrollTo(0, 0); return; } // 通常・ボス（js/dungeon/climb.js）
   const V = { prebattle: viewPre, reward: viewReward, rest: viewRest, restup: viewReward, over: viewEnd, clear: viewEnd }[run.phase] || viewPre;
   V();
   hydrate();
@@ -134,7 +137,9 @@ function viewStart() {
     <div class="dg-cards6">${G.STARTERS.map((k) => `<button type="button" class="dg-card" data-k="${k}" style="--jc:${G.ALLIES[k].col}">${roleTag(k)}<span class="dg-art">${spr('a', k)}</span><b>${G.ALLIES[k].name}</b></button>`).join('')}</div>
     <div class="dg-info" id="dginfo"></div>
     <button type="button" class="dg-btn" id="dggo">この役職で始める</button>
+    <p class="dg-quit"><button type="button" class="dg-link" id="dgback">入口へもどる</button></p>
   </section>`;
+  $('#dgback').addEventListener('click', render);
   const pick = (k) => { sel = k; root.querySelectorAll('.dg-card').forEach((c) => c.classList.toggle('on', c.dataset.k === k)); $('#dginfo').innerHTML = `<p class="dg-job">${roleBadge(k, 14)}<b>${G.ALLIES[k].name}</b><span>${G.ALLIES[k].job}</span></p>${unitHtml(G.addAlly({ team: [], pick: [], nextUid: 1 }, k, 1), 'a')}`; };
   root.querySelectorAll('.dg-card').forEach((c) => c.addEventListener('click', () => pick(c.dataset.k)));
   pick(sel);
@@ -262,6 +267,7 @@ function quitRun() {
 // 最高記録を残す
 function endRun() {
   if (!run) return;
+  if (run.mode) return CL.record(run);
   const b = ls.get(BEST, { row: 0, clears: 0 }), n = nodeOf();
   b.row = Math.max(b.row, Math.min(G.FLOORS, n.row + 1));
   if (run.phase === 'clear' && !run.counted) { b.clears++; run.counted = true; }
@@ -299,10 +305,10 @@ function viewPre() {
 async function battle() {
   const n = nodeOf();
   const team = G.fieldTeam(run);
-  const mk = () => ({ a: team.map((m, i) => G.makeFighter(m, 'a', i)), e: G.encounter(n.row, n.type, run.seed).map((e, i) => G.makeFighter(e, 'e', i)) });
+  const mk = () => (run.mode ? FL.fighters(run) : { a: team.map((m, i) => G.makeFighter(m, 'a', i)), e: G.encounter(n.row, n.type, run.seed).map((e, i) => G.makeFighter(e, 'e', i)) });
   const show = mk(), sim = mk();
   // 1 番ずつ進める（G.fight）。オートの時は毎回 null を渡す＝G.simulate と同じ結果。手動の時は仲間の番に技と相手を選ぶ
-  const gen = G.fight(sim.a, sim.e, { seed: run.seed + ':' + run.step + ':' + run.wins });
+  const gen = G.fight(sim.a, sim.e, { seed: run.mode ? FL.seedOf(run) : run.seed + ':' + run.step + ':' + run.wins });
   let step = gen.next(), res = step.done ? step.value : null;
   const ev = step.value.events;
   let manual = ls.get(MAN, false) === true;
@@ -537,10 +543,11 @@ async function battle() {
     else if (e.t === 'end') { root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
   }
   if (stop || st3.S.dead) return;
-  if (boss && res.win) { sfx('clear'); await st3.banner('踏破！'); } else if (res.win) sfx('win');
+  if (boss && res.win) { sfx('clear'); await st3.banner(run.mode && run.floor < FL.FLOOR_MAX ? '大ボス撃破！' : '踏破！'); } else if (res.win) sfx('win');
   await stage.wait(0.4);
   if (stop) return;
   stage.dispose(); stage = null;
+  if (run.mode) { CL.after(res); return; } // 通常・ボス：だれが何ダメージ・ドロップ・次の階（js/dungeon/climb.js）
   G.applyBattle(run, res);
   if (run.phase === 'over' || run.phase === 'clear') endRun();
   save();
@@ -656,5 +663,6 @@ function viewEnd() {
   $('#dgagain').addEventListener('click', () => { endRun(); run = null; ls.set(KEY, null); render(); });
 }
 
+CL.init({ root, ic, icon, spr, hydrate, sheet, roleBadge, hpBar, esc, ls, getRun: () => run, setRun: (v) => { run = v; }, save: () => (run ? save() : ls.set(KEY, null)), render, battle, startStrong: () => { viewStart(); hydrate(); } });
 render();
 window.DUNGEON = { get run() { return run; }, set run(v) { run = v; }, get stage() { return stage; }, G, render, battle, openUnit: (uid) => openUnit(memberOf(uid)), save: () => save() }; // 確かめ用

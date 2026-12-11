@@ -709,29 +709,25 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage'), ov = $('ov');
 
 // ───────── 役職 ─────────
+const { JOB: JOBD } = await import('./js/jobs/data.js'); // 役職の元データ（名前・色・スキン・能力・特性・セット）は js/jobs/data.js。MP はない（技は待ち時間だけで回す）
+const JB = (k) => ({ key: k, name: JOBD[k].name, col: JOBD[k].col, skin: JOBD[k].skin, role: JOBD[k].role, st: { ...JOBD[k].st }, pas: JOBD[k].pas.slice(), set: JOBD[k].set.slice() });
 const JOBS = [
-  { key: 'sword', name: '剣士', col: '#e05a48', skin: 12, role: '前に出て斬り込む', st: { HP: 170, MP: 40, 物攻: 85, 魔攻: 15, 物防: 70, 魔防: 35, 素早さ: 55 },
-    pas: ['不屈', '体力が減るほど物攻が上がる'], set: ['剣士セット', '物攻+10%'],
+  { ...JB('sword'),
     sk: [{ id: 'spin', name: '回転斬り', d: 'まわりを全部斬る', t: '範囲', k: '物', c: 15 }, { id: 'guard', name: '鉄壁のかまえ', d: '仲間のダメージ減', t: '守り', c: 20 },
          { id: 'dash', name: '突進斬り', d: '走って斬り上げ', t: '単体', k: '物', c: 10 }, { id: 'quake', name: '大地割り', d: '跳んで地面を割る', t: '範囲', k: '物', c: 25 }] },
-  { key: 'knight', name: '騎士', col: '#3a7ad8', skin: 21, role: '盾で仲間を守る', st: { HP: 220, MP: 50, 物攻: 55, 魔攻: 45, 物防: 100, 魔防: 65, 素早さ: 30 },
-    pas: ['鉄の守り', '体力が多く、物理にとても強い'], set: ['騎士セット', '物防+10%'],
+  { ...JB('knight'),
     sk: [{ id: 'cover', name: 'かばう', d: '仲間の攻撃を受ける', t: '守り', c: 15 }, { id: 'taunt', name: '挑発', d: 'ボスの攻撃を集める', t: '守り', c: 10 },
          { id: 'bash', name: '盾打ち', d: '殴って気絶させる', t: '単体', k: '物', c: 10 }, { id: 'holyblade', name: '聖剣', d: '光の剣で斬る', t: 'ボス', k: '魔', c: 25 }] },
-  { key: 'mage', name: '魔法使い', col: '#8a6ae8', skin: 33, role: '遠くから大きな魔法', st: { HP: 90, MP: 120, 物攻: 20, 魔攻: 100, 物防: 30, 魔防: 80, 素早さ: 55 },
-    pas: ['魔力の泉', '魔法を使うたびに次が少し強く'], set: ['魔法使いセット', '魔攻+10%'],
+  { ...JB('mage'),
     sk: [{ id: 'fire', name: 'ファイアボール', d: '当たると大爆発', t: '単体', k: '魔', c: 10 }, { id: 'thunder', name: 'いかずち', d: '雷が3回落ちる', t: 'ボス', k: '魔', c: 25 },
          { id: 'ice', name: '氷の槍', d: '凍らせて足止め', t: '範囲', k: '魔', c: 15 }, { id: 'meteor', name: 'メテオ', d: '隕石を落とす', t: '必殺', k: '魔', c: 60 }] },
-  { key: 'bow', name: '弓使い', col: '#4cb85c', skin: 57, role: '速く何度も撃つ', st: { HP: 110, MP: 50, 物攻: 80, 魔攻: 25, 物防: 45, 魔防: 40, 素早さ: 95 },
-    pas: ['鷹の目', '会心（大ダメージ）が出やすい'], set: ['狩人セット', '素早さ+10%'],
+  { ...JB('bow'),
     sk: [{ id: 'triple', name: '三連射', d: '3本つづけて撃つ', t: '単体', k: '物', c: 5 }, { id: 'rain', name: '矢の雨', d: '空から矢がふる', t: '範囲', k: '物', c: 20 },
          { id: 'pierce', name: '貫く矢', d: 'ためて強い一撃', t: '単体', k: '物', c: 15 }, { id: 'leap', name: '跳び撃ち', d: '宙返りして撃つ', t: '単体', k: '物', c: 10 }] },
-  { key: 'cleric', name: '僧侶', col: '#e8b020', skin: 88, role: '回復と守りの支え', st: { HP: 120, MP: 100, 物攻: 30, 魔攻: 75, 物防: 50, 魔防: 90, 素早さ: 50 },
-    pas: ['やすらぎ', 'となりの仲間が少しずつ回復'], set: ['天使セット', '回復+10%'],
+  { ...JB('cleric'),
     sk: [{ id: 'heal', name: 'ヒール', d: '弱った仲間を回復', t: '回復', c: 15 }, { id: 'bless', name: '祝福', d: 'みんなの攻撃↑', t: '強化', c: 25 },
          { id: 'allheal', name: '癒しの雨', d: 'みんなを回復', t: '回復', c: 35 }, { id: 'holy', name: '聖なる十字', d: '光の十字で攻撃', t: 'ボス', k: '魔', c: 25 }] },
-  { key: 'hex', name: '呪術師', col: '#7a3aa8', skin: 45, role: '敵を弱らせ、味方を速くする', st: { HP: 105, MP: 110, 物攻: 20, 魔攻: 85, 物防: 40, 魔防: 85, 素早さ: 65 },
-    pas: ['呪いの心得', '弱らせた敵へのダメージ+20%'], set: ['呪術師セット', '魔防+10%'],
+  { ...JB('hex'),
     sk: [{ id: 'cslow', name: '鈍足の呪い', d: '敵の攻撃を遅く', t: '弱体', k: '魔', c: 12, fx: { shape: 'circle', tg: 'boss', base: 25, col: 0x7a8aff, after: ['slow'] } },
          { id: 'cweak', name: '弱化の呪い', d: '敵の攻撃力↓', t: '弱体', k: '魔', c: 12, fx: { shape: 'circle', tg: 'boss', base: 25, col: 0xff6a8a, after: ['weak'] } },
          { id: 'cbreak', name: '鎧くだき', d: '敵の防御↓', t: '弱体', k: '魔', c: 15, fx: { shape: 'pillar', tg: 'boss', base: 40, col: 0xffb040, after: ['brk'] } },
@@ -757,14 +753,14 @@ const MORE = {
     { id: 'mguard', name: '魔法の盾', d: 'みんなの魔防↑', t: '強化', c: 20, lv: 8, fx: { shape: 'support', tg: 'party', eff: { mguard: 8 }, col: 0xb08aff, word: '魔防↑' } },
     { id: 'counter', name: '反撃のかまえ', d: '受けたら斬り返す', t: '守り', c: 15, lv: 12, fx: { shape: 'support', tg: 'self', eff: { counter: 10 }, col: 0xffe0a0, word: '反撃' } },
     { id: 'judge', name: '裁きの光', d: '光が敵に降る', t: '範囲', k: '魔', c: 25, lv: 16, fx: { shape: 'pillar', tg: 'all', base: 80, bb: 110, col: 0xfff0a0, pose: 'raise' } },
-    { id: 'rally', name: '鼓舞', d: 'みんなのMP回復', t: '強化', c: 10, lv: 20, fx: { shape: 'support', tg: 'party', eff: { mp: 20 }, col: 0x7ab8ff } },
+    { id: 'rally', name: '鼓舞', d: 'みんなの待ち短く', t: '強化', c: 10, lv: 20, fx: { shape: 'support', tg: 'party', eff: { mp: 4 }, col: 0x7ab8ff } },
     { id: 'fortress', name: '不動の城', d: 'しばらく全部無効', t: '必殺', c: 50, lv: '秘', fx: { shape: 'support', tg: 'party', eff: { immune: 6 }, col: 0xffd27a, word: '無敵' } },
     { id: 'lance', name: '聖槍', d: '天から光の槍', t: '必殺', k: '魔', c: 50, lv: '秘', fx: { shape: 'sky', tg: 'boss', hits: 3, base: 150, col: 0xfff6c0, size: 0.6, pose: 'raise' } },
   ],
   mage: [
     { id: 'gale', name: 'かまいたち', d: '風の刃で全体', t: '範囲', k: '魔', c: 12, lv: 3, fx: { shape: 'blade', tg: 'all', base: 60, col: 0x8af0a0 } },
     { id: 'rockfall', name: 'ロックフォール', d: '岩を落とす', t: '単体', k: '魔', c: 15, lv: 5, fx: { shape: 'sky', base: 130, col: 0xb08a6a, size: 0.7 } },
-    { id: 'mana', name: 'マナの泉', d: '自分のMP回復', t: '強化', c: 0, lv: 8, fx: { shape: 'support', tg: 'self', eff: { mp: 40 }, col: 0x7ab8ff } },
+    { id: 'mana', name: 'マナの泉', d: '自分の待ち短く', t: '強化', c: 0, lv: 8, fx: { shape: 'support', tg: 'self', eff: { mp: 6 }, col: 0x7ab8ff } },
     { id: 'slow', name: 'スロウ', d: '敵の動きを止める', t: '弱体', k: '魔', c: 15, lv: 12, fx: { shape: 'circle', tg: 'all', base: 20, col: 0xc0a0ff, after: ['stun'] } },
     { id: 'flare', name: 'フレア', d: '大きな火柱', t: '単体', k: '魔', c: 30, lv: 16, fx: { shape: 'pillar', hits: 2, base: 120, col: 0xff7a2a } },
     { id: 'blizzard', name: 'ブリザード', d: '吹雪で全員凍る', t: '範囲', k: '魔', c: 35, lv: 20, fx: { shape: 'tornado', tg: 'all', hits: 1, base: 120, col: 0xd0f0ff, after: ['freeze'] } },
@@ -776,7 +772,7 @@ const MORE = {
     { id: 'firearrow', name: '火矢', d: '燃える魔法の矢', t: '単体', k: '魔', c: 12, lv: 5, fx: { shape: 'orb', hits: 2, base: 60, col: 0xff7a3a, size: 0.18 } },
     { id: 'snipe', name: '狙い撃ち', d: '必ず会心になる', t: 'ボス', k: '物', c: 18, lv: 8, fx: { shape: 'arrow', tg: 'boss', base: 90, col: 0xffffff, after: ['crit'] } },
     { id: 'trap', name: 'わな', d: '敵を足止め', t: '弱体', k: '物', c: 10, lv: 12, fx: { shape: 'circle', base: 30, col: 0xc89a55, after: ['stun'] } },
-    { id: 'haste', name: '風の加護', d: 'MP回復が2倍', t: '強化', c: 15, lv: 16, fx: { shape: 'support', tg: 'party', eff: { haste: 10 }, col: 0x8af0c0, word: '速さ↑' } },
+    { id: 'haste', name: '風の加護', d: 'みんなの速さ↑', t: '強化', c: 15, lv: 16, fx: { shape: 'support', tg: 'party', eff: { haste: 10 }, col: 0x8af0c0, word: '速さ↑' } },
     { id: 'bombarrow', name: '爆弾矢', d: '当たると爆発', t: '単体', k: '物', c: 22, lv: 20, fx: { shape: 'arrow', base: 110, col: 0xff9a4a, after: ['boom'] } },
     { id: 'storm', name: '嵐の矢', d: '矢の竜巻', t: '必殺', k: '物', c: 45, lv: '秘', fx: { shape: 'tornado', tg: 'all', hits: 4, base: 45, bb: 70, col: 0xc0ffe0 } },
     { id: 'meteorarrow', name: '流星の矢', d: '空から光の矢', t: '必殺', k: '魔', c: 50, lv: '秘', fx: { shape: 'stars', tg: 'all', hits: 12, base: 38, bb: 55, col: 0xa0d8ff, size: 0.2 } },
@@ -785,14 +781,14 @@ const MORE = {
     { id: 'regen', name: 'リジェネ', d: '少しずつ回復', t: '回復', c: 15, lv: 3, fx: { shape: 'support', tg: 'party', eff: { regen: 10 }, col: 0x8affa0, word: 'リジェネ' } },
     { id: 'barrier', name: '光の壁', d: 'みんなの魔防↑', t: '強化', c: 20, lv: 5, fx: { shape: 'support', tg: 'party', eff: { mguard: 8 }, col: 0xfff0a0, word: '魔防↑' } },
     { id: 'smite', name: '光の玉', d: '光の玉を撃つ', t: '単体', k: '魔', c: 10, lv: 8, fx: { shape: 'orb', hits: 2, base: 55, col: 0xfff6b0 } },
-    { id: 'prayer', name: '祈り', d: 'みんなのMP回復', t: '強化', c: 20, lv: 12, fx: { shape: 'support', tg: 'party', eff: { mp: 25 }, col: 0x7ab8ff } },
+    { id: 'prayer', name: '祈り', d: 'みんなの待ち短く', t: '強化', c: 20, lv: 12, fx: { shape: 'support', tg: 'party', eff: { mp: 5 }, col: 0x7ab8ff } },
     { id: 'bigheal', name: 'ハイヒール', d: '大きく回復', t: '回復', c: 25, lv: 16, fx: { shape: 'support', tg: 'low', eff: { heal: 120 }, col: 0x8affa0 } },
     { id: 'banish', name: '退魔の光', d: '光の柱で攻撃', t: 'ボス', k: '魔', c: 30, lv: 20, fx: { shape: 'pillar', tg: 'boss', hits: 2, base: 140, col: 0xfff0c0 } },
     { id: 'angelsong', name: '天使の歌', d: 'みんな全回復', t: '必殺', c: 60, lv: '秘', fx: { shape: 'support', tg: 'party', eff: { full: 1, regen: 6 }, col: 0xffe0f0, word: '全回復' } },
     { id: 'grace', name: '女神の加護', d: 'しばらく全部無効', t: '必殺', c: 70, lv: '秘', fx: { shape: 'support', tg: 'party', eff: { immune: 8, buff: 8 }, col: 0xffd0ff, word: '加護' } },
   ],
   hex: [
-    { id: 'drain', name: '魂すい', d: '吸ってMP回復', t: '単体', k: '魔', c: 0, lv: 3, fx: { shape: 'orb', hits: 1, base: 55, col: 0x9a4ae0, after: ['mpdrain'] } },
+    { id: 'drain', name: '魂すい', d: '吸ってシールド', t: '単体', k: '魔', c: 0, lv: 3, fx: { shape: 'orb', hits: 1, base: 55, col: 0x9a4ae0, after: ['mpdrain'] } },
     { id: 'quick', name: '加速の歌', d: 'みんなの攻撃速度↑', t: '強化', c: 20, lv: 5, fx: { shape: 'support', tg: 'party', eff: { quick: 10 }, col: 0x60e0c0, word: '速さ↑' } },
     { id: 'might', name: '力の歌', d: 'みんなの攻撃力↑', t: '強化', c: 20, lv: 8, fx: { shape: 'support', tg: 'party', eff: { buff: 10 }, col: 0xff8a5a, word: '攻撃↑' } },
     { id: 'fog', name: '呪いの霧', d: '敵全部を遅く・弱く', t: '弱体', k: '魔', c: 25, lv: 12, fx: { shape: 'tornado', tg: 'all', hits: 1, base: 40, col: 0x9a7ac0, after: ['slow', 'weak'] } },
@@ -813,13 +809,13 @@ const ATK = {
   cleric: { name: '光の粒', k: '魔', cd: 3, fx: { shape: 'orb', hits: 1, base: 24, col: 0xfff6b0, size: 0.12 } },
   hex: { name: '呪いの粒', k: '魔', cd: 2.5, fx: { shape: 'orb', hits: 1, base: 28, col: 0xb070ff, size: 0.13 } },
 };
-JOBS.forEach((j) => { const a = ATK[j.key]; j.atk = { id: 'atk_' + j.key, name: a.name, d: 'MP を使わない', t: '通常', k: a.k, c: 0, lv: 1, cd: a.cd, fx: a.fx }; });
+JOBS.forEach((j) => { const a = ATK[j.key]; j.atk = { id: 'atk_' + j.key, name: a.name, d: 'いつでも使える', t: '通常', k: a.k, c: 0, lv: 1, cd: a.cd, fx: a.fx }; });
 const skOf = (H, id) => H.j.sk.find((x) => x.id === id) || (H.j.atk.id === id ? H.j.atk : null);
 // 技の待ち時間（秒）。使い終わってから数える。強い技・守りの技ほど長い
 const CDX = { fortress: 40, grace: 45, angelsong: 40, immune: 40, rage: 8, parry: 10, counter: 12, guard: 14, cover: 10, taunt: 10, mana: 18, rally: 16, prayer: 18, haste: 20, regen: 14, heal: 5, bigheal: 9, allheal: 14, bless: 16, wall: 16, mguard: 16, barrier: 16, quick: 18, might: 16, ward: 16, requiem: 40, bind: 14, chain: 18, cslow: 8, cweak: 8, cbreak: 9 };
 const cdOf = (s) => s.cd ?? CDX[s.id] ?? (s.t === '必殺' ? 25 : Math.max(3, Math.round(2 + s.c / 4)));
 // 役職のカード・図鑑で使う、アイコンとステータスの絵（準備の画面より前に使うので、ここで決める）
-const MAXS = { HP: 240, MP: 120, 物攻: 100, 魔攻: 100, 物防: 100, 魔防: 100, 素早さ: 100 };
+const MAXS = { HP: 240, 物攻: 100, 魔攻: 100, 物防: 100, 魔防: 100, 素早さ: 100 };
 // 役職Lv：最大 50。JOBS の st は Lv50 の値。Lv1 は 28%（どれも D）から、Lv が上がるほど上がる
 const LVMAX = 50, ST0 = 0.28;
 const JOB_LV = 5; // 村人の Lv（島の Lv。me.html・遊ぶの名前の行と同じ life[key].level）がこれになったら役職をえらべる・転職できる
@@ -841,7 +837,7 @@ Object.assign(SKIC, { // 増やした技のアイコン
 const icon = (name) => `<span class="ic"><i data-lucide="${name}"></i></span>`;
 const lucideFix = () => { lucide.createIcons(); const bad = document.querySelectorAll('i[data-lucide]'); if (bad.length) { bad.forEach((i) => i.setAttribute('data-lucide', 'sparkles')); lucide.createIcons(); } };
 // スキルの札（準備の 3/3・スキルの設定・右のカードで同じ形）。覚えていないスキルは鍵の札で「Lv○で覚える」
-const skGrid = (j, eq, ok) => `<div class="pick">${j.sk.map((s) => { const o = ok(s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${o ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}${o ? '' : '<u class="lkb"><i data-lucide="lock"></i></u>'}</span><span class="tx"><b>${s.name}</b><span>${o ? `MP${s.c}・待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
+const skGrid = (j, eq, ok) => `<div class="pick">${j.sk.map((s) => { const o = ok(s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${o ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}${o ? '' : '<u class="lkb"><i data-lucide="lock"></i></u>'}</span><span class="tx"><b>${s.name}</b><span>${o ? `待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
 const skNext = (j, lv) => { const s = j.sk.find((x) => typeof x.lv === 'number' && x.lv > lv); return s ? `次は 役職Lv${s.lv} で「${s.name}」を覚える` : '役職Lv で覚えるスキルは全部覚えた'; };
 // スキルの設定（戦いに持っていく 4 つ）。T：{ JL, EQ, HIDEN, save }（準備の画面と戦いの画面で、同じ town.jobtest の中身を渡す）
 function openSkills(j, T, emb = false) { // emb：自分の村人（me.html）の装備に埋めこむ時（決めるボタンなし・押すたびに残す）
@@ -854,7 +850,7 @@ function openSkills(j, T, emb = false) { // emb：自分の村人（me.html）�
         <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv()}</span></b><small>覚えた ${got}/12・Lv が上がると増える</small></div></div>
         <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4</small></b><span class="pnx">${skNext(j, lv())}</span>
         ${skGrid(j, eq, ok)}
-        <b class="pkh">持っていく技の力</b><ul class="skd">${eq.map((id, i) => { const s = j.sk.find((x) => x.id === id); return `<li><i>${i + 1}</i>${icon(SKIC[s.id] || 'sparkles')}<b>${s.name}</b><small>MP${s.c}・待ち${cdOf(s)}秒</small><em class="skx">${s.d}</em></li>`; }).join('')}</ul>
+        <b class="pkh">持っていく技の力</b><ul class="skd">${eq.map((id, i) => { const s = j.sk.find((x) => x.id === id); return `<li><i>${i + 1}</i>${icon(SKIC[s.id] || 'sparkles')}<b>${s.name}</b><small>待ち${cdOf(s)}秒</small><em class="skx">${s.d}</em></li>`; }).join('')}</ul>
         ${emb ? '<small class="sksv">押すとすぐ入れかわります・戦いの準備と同じ記録</small>' : '<div class="pb"><button data-close="1" class="skok">決める</button></div>'}</div>`;
       lucideFix(); };
     box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return;
@@ -1211,9 +1207,9 @@ const FOES = {
     sl: [['ほのおスライム', 0xff8a2a, 'flame', { 物: 1.2, 魔: 0.8 }], ['マグマスライム', 0xd8402a, 'lava', null]] },
 };
 // ボスの技（場面ごと）：atk＝物理（たたきつけ）、mag＝魔法（全員）。eff＝魔法が当たった仲間に付く効果
-//   drain：MP を 15 うばう / chill：技の待ち時間 +2 秒 / blind：8 秒 攻撃が 35% 外れる / burn：6 秒 毎秒 5 ずつ減る
+//   drain：技の待ち +2 秒 / chill：技の待ち時間 +2 秒 / blind：8 秒 攻撃が 35% 外れる / burn：6 秒 毎秒 5 ずつ減る
 Object.assign(FOES.grass, { atk: { name: '地ならし', ring: '#ff6a4a', dust: 0x9a8a7a, wave: 0xffa070 }, mag: { name: '岩の火柱', ring: '#c04aff', col: 0xff6a3a, eye: 0xd04aff } });
-Object.assign(FOES.cave, { atk: { name: '水晶くだき', ring: '#a070ff', dust: 0xb890ff, wave: 0x60e0ff }, mag: { name: '水晶の光', ring: '#60e0ff', col: 0xa070ff, eye: 0x60e0ff, eff: 'drain', say: 'MP をうばう' } });
+Object.assign(FOES.cave, { atk: { name: '水晶くだき', ring: '#a070ff', dust: 0xb890ff, wave: 0x60e0ff }, mag: { name: '水晶の光', ring: '#60e0ff', col: 0xa070ff, eye: 0x60e0ff, eff: 'drain', say: '技の待ちがのびる' } });
 Object.assign(FOES.snow, { atk: { name: '氷のツメ', ring: '#9ad8ff', dust: 0xffffff, wave: 0xd8f4ff }, mag: { name: 'ふぶき', ring: '#bfe6ff', col: 0x9ad8ff, eye: 0x2a6aff, eff: 'chill', say: 'こごえてスキルがおそくなる' } });
 Object.assign(FOES.desert, { atk: { name: 'はさみ打ち', ring: '#e0a040', dust: 0xe6c47a, wave: 0xffd890 }, mag: { name: '砂あらし', ring: '#d8b070', col: 0xe6c47a, eye: 0x30e0c0, eff: 'blind', say: '攻撃が外れやすくなる' } });
 Object.assign(FOES.volcano, { atk: { name: '炎のツメ', ring: '#ff5a1a', dust: 0x3a3430, wave: 0xff7a2a }, mag: { name: 'ふんか', ring: '#ff3a1a', col: 0xff5a1a, eye: 0xffe040, eff: 'burn', say: 'やけどで体力が減る' } });
@@ -1656,7 +1652,7 @@ function openCodex(first = false) {
       const j = JOBS.find((x) => x.key === cur), ks = Object.keys(j.st), NA = ks.length, vals = ks.map((k) => j.st[k] / MAXS[k]);
       const grid = [1, 0.66, 0.33].map((s) => `<polygon class="gr" points="${rpt(Array(NA).fill(s))}"/>`).join('') + ks.map((k, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / NA; return `<line class="ax" x1="${RC[0]}" y1="${RC[1]}" x2="${RC[0] + Math.cos(a) * RR}" y2="${RC[1] + Math.sin(a) * RR}"/>`; }).join('');
       const lab = ks.map((k, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / NA; return `<text x="${(RC[0] + Math.cos(a) * 60).toFixed(1)}" y="${(RC[1] + Math.sin(a) * 58 + 4).toFixed(1)}">${k}</text>`; }).join('');
-      const skc = (s, extra) => `<div class="cs"><span class="iw">${icon(SKIC[s.id] || (s === j.atk ? (j.key === 'bow' ? 'arrow-up-right' : s.k === '魔' ? 'sparkle' : 'sword') : 'sparkles'))}</span><div class="tx"><b>${s.name}<em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</b><span>${s.d}</span><small>MP${s.c}・待ち${cdOf(s)}秒・${extra}</small></div></div>`;
+      const skc = (s, extra) => `<div class="cs"><span class="iw">${icon(SKIC[s.id] || (s === j.atk ? (j.key === 'bow' ? 'arrow-up-right' : s.k === '魔' ? 'sparkle' : 'sword') : 'sparkles'))}</span><div class="tx"><b>${s.name}<em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</b><span>${s.d}</span><small>待ち${cdOf(s)}秒・${extra}</small></div></div>`;
       box.innerHTML = `<div class="pc0 cdx" style="--c:${j.col}"><h3>役職図鑑 <small>役職の特徴と、覚えるスキル</small></h3>
         <div class="tabs">${JOBS.map((x) => `<button data-c="${x.key}" class="${x.key === cur ? 'on' : ''}" style="--c:${x.col}" title="${x.name}" aria-label="${x.name}">${icon(JOBIC[x.key])}</button>`).join('')}</div>
         <div class="card cdc"><div class="hd">${icon(JOBIC[j.key])}<div><h2>${j.name}</h2><p>${j.role}</p></div></div>
@@ -2217,7 +2213,7 @@ FZ.sl.forEach(([nm, col, deco, res], i) => { const s = slime(i ? 2.2 : 2.0, i ? 
 
 // ───────── 頭の上の体力と、ダメージの数字（画面の上に重ねる） ─────────
 const tags = [];
-function tag(obj, name, foe, h) { const d = document.createElement('div'); d.className = 'hp' + (foe ? ' foe' : ''); d.innerHTML = `<div class="nm">${name}</div><div class="g"><i></i></div>${foe ? '' : '<div class="g mp"><i></i></div>'}<span class="bf"></span>`; ov.appendChild(d); tags.push({ obj, d, h }); return d; }
+function tag(obj, name, foe, h) { const d = document.createElement('div'); d.className = 'hp' + (foe ? ' foe' : ''); d.innerHTML = `<div class="nm">${name}</div><div class="g"><i></i></div><span class="bf"></span>`; ov.appendChild(d); tags.push({ obj, d, h }); return d; }
 // 島では名前が長いので、うしろの列の名札は少し高くして重ならないようにする
 Object.values(heroes).forEach((H) => { H.tag = tag(H, H.who ? escH(H.who) + `<small>Lv${H.lv}</small>` : H.j.name, false, 2.06 + ({ cleric: 0.6, knight: 0.32 }[H.j.key] || 0)); }); // 名札が重ならないよう高さをずらす
 foes.filter((f) => f.kind !== 'boss').forEach((f) => { f.tag = tag(f, f.name, true, 0.98); });
@@ -2334,7 +2330,7 @@ function updateBars() {
     if (f.tag) f.tag.querySelector('i').style.width = (f.hp / f.max * 100) + '%'; });
   Object.values(heroes).forEach((H) => { H.tag.querySelector('i').style.width = (H.hp / H.max * 100) + '%'; const bfh = (isWard(H) ? bfMark('castle', '#4a78c8') : '') + (H.shield >= 1 ? bfMark('shield-plus', '#2fae6a') : '') +(H.immune > NOW ? bfMark('sparkles', '#e8a020') : '') + (H.guard > NOW ? bfMark('shield', '#8a6a3a') : '') + (H.mguard > NOW ? bfMark('shield', '#7a4ae8') : '') + (H.buff > NOW || H.rage > NOW ? bfMark('swords', '#d8352c') : '') + (H.regen > NOW ? bfMark('heart-pulse', '#2fbf4a') : '') + (H.haste > NOW ? bfMark('wind', '#2a9ab8') : '') + (H.quick > NOW ? bfMark('fast-forward', '#1aa890') : '') + (H.parry > NOW ? bfMark('shield-half', '#5a7ab8') : '') + (H.counter > NOW ? bfMark('repeat', '#e0604a') : '') + (H.chill > NOW ? bfMark('snowflake', '#3a8ad8') : '') + (H.blind > NOW ? bfMark('eye-off', '#b8862a') : '') + (H.burn > NOW ? bfMark('flame', '#e8501a') : '');
     const bf = H.tag.querySelector('.bf'); if (bf.dataset.h !== bfh) { bf.dataset.h = bfh; bf.innerHTML = bfh; } const m = H.tag.querySelector('.mp i'); if (m) m.style.width = (H.mp / H.mmax * 100) + '%'; });
-  document.querySelectorAll('.sk button').forEach((b) => { const H = heroes[b.dataset.k], sk = H && H.j.sk.find((x) => x.id === b.dataset.s); if (sk) b.classList.toggle('low', H.mp < sk.c); });
+  document.querySelectorAll('.sk button').forEach((b) => { const H = heroes[b.dataset.k], sk = H && H.j.sk.find((x) => x.id === b.dataset.s); if (sk) b.classList.remove('low'); });
 }
 const dmg = (H, base) => { if (H.blind > NOW && Math.random() < 0.35) return { n: 0, crit: false, k: H.kind || '物', miss: true }; const k = H.kind || '物', st = H.j.st[k === '魔' ? '魔攻' : '物攻']; const g = H.gs || {}, crit = H.star || Math.random() < (H.j.key === 'bow' ? 0.35 : 0.1) + (g.crit || 0) / 100; H.star = crit && g.u_star && Math.random() < g.u_star / 100 ? 1 : 0; const two = Math.random() < (g.multi || 0) / 100, echo = !!g.u_twice && Math.random() < g.u_twice / 100, last = g.u_last && H.hp < H.max * 0.3 ? 1 + g.u_last / 100 : 1;
   const n = Math.round((base * (st / 80) + (g.atkf || 0)) * (0.9 + Math.random() * 0.2) * (H.buff > NOW ? 1.3 : 1) * (H.rage > NOW ? 1.6 : 1) * (crit ? 1.8 + (g.critd || 0) / 100 : 1) * (1 + (g.atk || 0) / 100) * (1 + (g.boss || 0) / 100) * (two ? 2 : 1) * last * cbMul(H, g));
@@ -2413,7 +2409,7 @@ function bossEff(got) {
   got.forEach((n, H) => {
     if (H.down) return;
     const at = H.ch.position.clone().setY(2.75);
-    if (e === 'drain') { H.mp = Math.max(0, H.mp - 15); pop(at, 'MP-15', 'word'); }
+    if (e === 'drain') { for (const s of [...H.j.sk, H.j.atk]) if (s) H.cd[s.id] = Math.max(H.cd[s.id] || 0, NOW) + 2; pop(at, '待ち+2秒', 'word'); } // 前は MP をうばう
     else if (e === 'chill') { H.chill = NOW + 6; for (const s of [...H.j.sk, H.j.atk]) if (s) H.cd[s.id] = Math.max(H.cd[s.id] || 0, NOW) + 2; pop(at, 'こごえた', 'word'); }
     else if (e === 'blind') { H.blind = NOW + 8; pop(at, '目つぶし', 'word'); }
     else if (e === 'burn') { H.burn = NOW + 6; pop(at, 'やけど', 'word'); }
@@ -2928,7 +2924,7 @@ function afterHit(f, X, H) {
     if (af.includes('slow')) { f.slow = NOW + dur; w.push('鈍足'); } if (af.includes('weak')) { f.weak = NOW + dur; w.push('攻撃↓'); } if (af.includes('brk')) { f.brk = NOW + dur; w.push('防御↓'); }
     if (af.includes('bind')) { f.stun = NOW + (f.kind === 'boss' ? 4 : 3); w.push('金縛り'); chains(f); if (f.ang && f.pray > 0) { f.pray = 0; w.push('祈りが止まった'); } }
     w.forEach((x, i) => setTimeout(() => pop(fpos(f, 1.1).add(new THREE.Vector3(0, i * 0.45, 0)), x, 'word'), i * 120)); }
-  if (af.includes('mpdrain') && H) { H.mp = Math.min(H.mmax, H.mp + 12); pop(H.ch.position.clone().setY(2.6), 'MP+12', 'word'); }
+  if (af.includes('mpdrain') && H) { H.shield = Math.min(H.max * 0.5, (H.shield || 0) + Math.round(H.max * 0.12)); pop(H.ch.position.clone().setY(2.6), 'シールド', 'word'); // 魂すい：前は MP 回復 }
   if (af.includes('freeze') && !f.dead) freeze(f);
   if (af.includes('knock')) knock(f, 0.5);
   if (af.includes('dot')) for (let i = 1; i <= 3; i++) setTimeout(() => { if (!f.dead) { hurt(f, Math.round(18 * H.j.st.物攻 / 80), { k: '物' }); burst(fpos(f), 5, 0x9a4ae0, 1.5); } }, i * 800);
@@ -2991,9 +2987,9 @@ async function support(H, X) {
     for (let i = 0; i < 8; i++) mote(o.ch.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.1, (Math.random() - 0.5) * 0.7)), { col, v: [0, 1.4 + Math.random() * 1.2, 0], life: 1, size: 0.08 });
     if (E.heal) heroHeal(o, E.heal * H.j.st.魔攻 / 80, H);
     if (E.full) heroHeal(o, o.max - o.hp, H);
-    if (E.mp) { o.mp = Math.min(o.mmax, o.mp + E.mp); }
+    if (E.mp) { for (const k in o.cd) o.cd[k] = Math.max(NOW, o.cd[k] - E.mp); } // 前の MP 回復：いまは技の待ちを E.mp 秒短く
     for (const key of ['guard', 'mguard', 'buff', 'regen', 'immune', 'haste', 'counter', 'rage', 'parry', 'quick']) if (E[key]) o[key] = NOW + E[key];
-    const w = X.word || (E.mp ? 'MP+' + E.mp : ''); if (w) pop(o.ch.position.clone().setY(E.heal || E.full ? 2.85 : 2.6), w, 'word');
+    const w = X.word || (E.mp ? '待ち-' + E.mp + '秒' : ''); if (w) pop(o.ch.position.clone().setY(E.heal || E.full ? 2.85 : 2.6), w, 'word');
   }
   if (E.full || E.immune) { pillar(H.ch.position.clone(), col, 4, 1.2, 1.2); flash(); }
   await wait(0.6); await pose(H, X, 1);
@@ -3008,8 +3004,7 @@ async function useSkill(key, id) {
   const H = heroes[key]; const s = skOf(H, id);
   if (H.down) return;
   if (cdLeft(H, id) > 0) { pop(H.ch.position.clone().setY(2.7), 'あと ' + Math.ceil(cdLeft(H, id)) + ' 秒', 'word'); return; }
-  if (H.mp < s.c) { pop(H.ch.position.clone().setY(2.7), 'MPが足りない', 'word'); return; }
-  busy = true; setBtns(); H.mp -= s.c; H.kind = s.k || '物'; updateBars();
+  busy = true; setBtns(); H.kind = s.k || '物'; updateBars();
   if (!document.querySelector(`.tabs button.on[data-t="${key}"]`)) showJob(key);
   const btn = document.querySelector(`.sk button[data-s="${id}"]`); if (btn) btn.classList.add('using');
   const norm = s === H.j.atk; if (!norm) cutin(H.j, s.name); // 通常攻撃は大きな文字を出さない
@@ -3065,7 +3060,7 @@ function showJob(key) {
     <div class="vt"><button data-v="st" class="${VIEW === 'st' ? 'on' : ''}">ステータス</button><button data-v="pick" class="${VIEW === 'pick' ? 'on' : ''}">スキル <small>覚えた ${got}/12</small></button><label><input type="checkbox" id="hiden"${HIDEN ? ' checked' : ''}>秘伝書</label></div>
     ${view}
     <div class="sk sk1"><button data-k="${j.key}" data-s="${j.atk.id}"><span class="iw">${icon(j.key === 'bow' ? 'arrow-up-right' : j.atk.k === '魔' ? 'sparkle' : 'sword')}<i class="cdv"></i></span><span class="tx"><b>通常攻撃　${j.atk.name}<small>MP0</small></b><span>スキルを待つ間に。${j.atk.cd}秒ごとに撃てる</span></span></button></div>
-    <div class="sk">${eq.map((id) => j.sk.find((x) => x.id === id)).map((s) => `<button data-k="${j.key}" data-s="${s.id}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}<i class="cdv"></i><em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</span><span class="tx"><b>${s.name}<small>MP${s.c}</small></b><span>${s.d}</span></span></button>`).join('')}</div>
+    <div class="sk">${eq.map((id) => j.sk.find((x) => x.id === id)).map((s) => `<button data-k="${j.key}" data-s="${s.id}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}<i class="cdv"></i><em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</span><span class="tx"><b>${s.name}<small>${cdOf(s)}秒</small></b><span>${s.d}</span></span></button>`).join('')}</div>
     <div class="setc">おすすめ<b>${j.set[0]}</b><span>${j.set[1]}</span></div>`;
   fixIcons();
   if (VIEW === 'st' && fresh) {
@@ -3092,7 +3087,6 @@ function pressSk(b) {
     if (!BAT.on || !H) return;
     if (H.down) { hint(H.j.name + 'はたおれています', 1.2); return; }
     const s = skOf(H, b.dataset.s); if (!s) return;
-    if (H.mp < s.c) { hint('MPが足りない', 1.2); return; }
     if (BAT.wait && H === BAT.me) { if (cdLeft(H, s.id) > 0) { hint('まだ待ち時間です', 1.2); return; } BAT.wait(s.id); return; }
     BAT.rsv[H.j.key] = BAT.rsv[H.j.key] === s.id ? null : s.id; markRsv(); // もう一度押すと予約をやめる
     hint(BAT.rsv[H.j.key] ? `${H.j.name}の次の番：${s.name}` : '予約をやめました', 1.3); return;
@@ -3120,7 +3114,7 @@ $('auto').onclick = async () => {
     if (boss.dead) { await wait(1.2); $('reset').onclick(); }
     const od = order(); const [k, s] = od[i++ % od.length];
     if (k === 'boss') await bossAct(s);
-    else { const H = heroes[k], sk = H.j.sk.find((x) => x.id === s); if (H.mp < sk.c || cdLeft(H, s) > 0) { if (cdLeft(H, H.j.atk.id) <= 0) await useSkill(k, H.j.atk.id); else await wait(0.1); continue; } await useSkill(k, s); } // 技が待ちなら通常攻撃
+    else { const H = heroes[k], sk = H.j.sk.find((x) => x.id === s); if (cdLeft(H, s) > 0) { if (cdLeft(H, H.j.atk.id) <= 0) await useSkill(k, H.j.atk.id); else await wait(0.1); continue; } await useSkill(k, s); } // 技が待ちなら通常攻撃
     await wait(0.5);
   }
 };
@@ -3144,7 +3138,7 @@ function standUp(H) {
 // オートの技えらび：だれかが弱っていたら回復、ときどき強化・守り、ふだんは強い攻撃から。技が全部待ちなら通常攻撃
 const HEALS = ['heal', 'allheal', 'bigheal', 'angelsong', 'regen'];
 function pick(H) {
-  const ok = (s) => s && cdLeft(H, s.id) <= 0 && H.mp >= s.c;
+  const ok = (s) => s && cdLeft(H, s.id) <= 0;
   const eq = (EQ[H.j.key] || []).map((id) => skOf(H, id)).filter(ok), hs = Object.values(heroes);
   if (hs.some((x) => x.down || x.hp / x.max < 0.5)) { const h = eq.find((s) => HEALS.includes(s.id)); if (h) return h.id; }
   const db = eq.find((s) => s.fx && (s.fx.after || []).some((a) => ['slow', 'weak', 'brk', 'bind'].includes(a) && !((a === 'bind' ? boss.stun : boss[a]) > NOW))); if (db && !boss.dead) return db.id;
@@ -3159,8 +3153,7 @@ function markRsv() {
   document.querySelectorAll('.qt button').forEach((b) => b.classList.toggle('rsv', !!BAT.rsv[b.dataset.t]));
 }
 async function heroTurn(H) {
-  const r = BAT.rsv[H.j.key], rs = r && skOf(H, r); // 予約した技：出せる時に出す（待ち時間中なら次の番まで残す。MP が足りなければやめる）
-  if (rs && H.mp < rs.c) { BAT.rsv[H.j.key] = null; markRsv(); }
+  const r = BAT.rsv[H.j.key], rs = r && skOf(H, r); // 予約した技：出せる時に出す（待ち時間中なら次の番まで残す。）
   else if (rs && cdLeft(H, r) <= 0) { BAT.rsv[H.j.key] = null; markRsv(); await useSkill(H.j.key, r); return; }
   if (BAT.manual && H === BAT.me) {
     if (CUR !== H.j.key) showJob(H.j.key); if (window.drawQs) drawQs(H.j.key); // 自分の番：技の列を自分の技にもどす
@@ -3310,7 +3303,7 @@ if (ISL) {
     qt.innerHTML = [me.j.key, ...Object.keys(heroes).filter((k) => k !== me.j.key)].map((k, n) => { const J = heroes[k].j; return `<button data-t="${k}" style="--c:${J.col}">${icon(JOBIC[k])}<b>${n ? J.name : 'じぶん'}</b></button>`; }).join('');
     const drawQs = (k) => {
       const j = heroes[k].j;
-      const qb = (s, ic) => `<button data-k="${j.key}" data-s="${s.id}" style="--c:${j.col}" title="${s.name}（MP${s.c || 0}）"><span class="iw">${icon(ic)}<i class="cdv"></i></span><b>${s.name}</b><small>MP${s.c || 0}</small></button>`;
+      const qb = (s, ic) => `<button data-k="${j.key}" data-s="${s.id}" style="--c:${j.col}" title="${s.name}（待ち${cdOf(s)}秒）"><span class="iw">${icon(ic)}<i class="cdv"></i></span><b>${s.name}</b><small>${cdOf(s)}秒</small></button>`;
       qs.innerHTML = qb(j.atk, j.key === 'bow' ? 'arrow-up-right' : j.atk.k === '魔' ? 'sparkle' : 'sword') + EQ[j.key].map((id) => j.sk.find((x) => x.id === id)).filter(Boolean).map((s) => qb(s, SKIC[s.id] || 'sparkles')).join('');
       lucide.createIcons();
       qs.querySelectorAll('b').forEach((t) => { const w = t.scrollWidth, m = t.clientWidth; if (w > m) t.style.fontSize = Math.max(7, Math.floor(10 * m / w)) + 'px'; }); // 名前は 1 行。入らない時だけ字を小さくする
@@ -3482,7 +3475,7 @@ function frame() {
   for (let i = motes.length - 1; i >= 0; i--) { const o = motes[i]; o.age += dt; o.v.y -= o.grav * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.spin * dt; o.m.rotation.y += o.spin * dt; o.m.material.opacity = 1 - o.age / o.life; if (o.grow) o.m.scale.multiplyScalar(1 + o.grow); if (o.age >= o.life) { scene.remove(o.m); o.m.material.dispose(); motes.splice(i, 1); } }
   // 仲間：息をする・歩く時は手足をふる・攻撃を受けたら赤く光ってのけぞる
   for (const H of Object.values(heroes)) {
-    const P = H.P, ph = t * 2 + H.phase; H.mp = Math.min(H.mmax, H.mp + dt * 4 * (H.haste > t ? 2 : 1)); if (H.regen > t && !H.down) H.hp = Math.min(H.max, H.hp + dt * 7); if (BAT.on && !H.down && H.gs && H.gs.regen) H.hp = Math.min(H.max, H.hp + dt * H.max * H.gs.regen / 2000); if (H === BAT.me && BAT.on && !H.down && angSet() >= 4) H.hp = Math.min(H.max, H.hp + dt * 2.5); // 天翼の聖装 4 部位
+    const P = H.P, ph = t * 2 + H.phase; if (H.haste > t) for (const k in H.cd) H.cd[k] -= dt * 0.5; // 風の加護：待ちが 1.5 倍の速さで減る（前は MP 回復 2 倍） if (H.regen > t && !H.down) H.hp = Math.min(H.max, H.hp + dt * 7); if (BAT.on && !H.down && H.gs && H.gs.regen) H.hp = Math.min(H.max, H.hp + dt * H.max * H.gs.regen / 2000); if (H === BAT.me && BAT.on && !H.down && angSet() >= 4) H.hp = Math.min(H.max, H.hp + dt * 2.5); // 天翼の聖装 4 部位
     if (H.burn > t && !H.down) { H.hp = Math.max(ISL ? 0 : 1, H.hp - dt * 5); if (H.hp <= 0) downHero(H); if ((t * 4 | 0) !== H.bT) { H.bT = t * 4 | 0; updateBars(); if (Math.random() < 0.5) mote(H.ch.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.6 + Math.random(), 0)), { col: 0xff7a2a, v: [0, 1.2, 0], life: 0.6, size: 0.06, spin: 3 }); } }
     if (H.down && H.hp > 0) standUp(H); // 回復をもらうと起き上がる
     if (H.noBob) {} else if (H.walk) { const s = Math.sin(t * 16) * 0.9; P.rleg.rotation.x = s; P.lleg.rotation.x = -s; P.body.position.y = Math.abs(Math.sin(t * 16)) * 0.06; }

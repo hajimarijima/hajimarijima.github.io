@@ -6,6 +6,8 @@
 //   遊びは端末の中だけ（js/dungeon/app.js が localStorage に残す）。受け口・data/ は使わない。
 // アイコンの名前：js/icons.js にある名前はそのまま（Lucide）、'cx:' は assets/dungeon/*.png（線の絵）、'px:' は js/dungeon/pix.js（ドット絵）。
 
+import { JOB } from '../jobs/data.js';
+
 export const TEAM_MAX = 4;   // 仲間の枠
 export const FIELD_MAX = 4;  // 1 回の戦闘に出る数（4 対 4）
 export const SLOTS = 2;      // 技の枠（通常攻撃のほかに戦闘で使う技）
@@ -110,19 +112,21 @@ export const SKILLS = {
 // name・col・skin・job（役わりの言葉）・st（能力）・pas（特性）は job_test.html の JOBS と同じ。
 // role：ROLES のキー（カードの札）。pasIcon：特性の色つきアイコン（js/dungeon/lic.js）。icon：役職の小さなアイコン（js/dungeon/pix.js）。atk：通常攻撃。skills：4 つの技（はじめに覚えているのは最初の 2 つ）
 // look：見た目（js/dungeon/gear.js が raid_gear.js と同じ鎧・武器・盾を着せる）
+// name・col・job（役わりの言葉）・st（能力。MP はない）・pas（特性）は js/jobs/data.js（job_test.html・raid_jobs.js と同じ元）
+const J = (k) => ({ name: JOB[k].name, col: JOB[k].col, job: JOB[k].role, st: { ...JOB[k].st }, pas: JOB[k].pas.slice() });
 export const ALLIES = {
-  sword: { name: '剣士', col: '#e05a48', role: 'dps', job: '前に出て斬り込む', icon: 'px:sword', st: { HP: 170, MP: 40, 物攻: 85, 魔攻: 15, 物防: 70, 魔防: 35, 素早さ: 55 },
-    pasIcon: 'lc:flame', pas: ['不屈', '体力が減るほど物攻が上がる'], atk: 'atk_sword', skills: ['dash', 'spin', 'guard', 'quake'], look: { kind: 'villager', skin: 12, gear: 'sword' } },
-  knight: { name: '騎士', col: '#3a7ad8', role: 'tank', job: '盾で仲間を守る', icon: 'px:shield', st: { HP: 220, MP: 50, 物攻: 55, 魔攻: 45, 物防: 100, 魔防: 65, 素早さ: 30 },
-    pasIcon: 'lc:shield', pas: ['鉄の守り', '体力が多く、物理にとても強い'], atk: 'atk_knight', skills: ['bash', 'taunt', 'cover', 'holyblade'], look: { kind: 'villager', skin: 21, gear: 'knight' } },
-  mage: { name: '魔法使い', col: '#8a6ae8', role: 'dps', job: '遠くから大きな魔法', icon: 'px:staff', st: { HP: 90, MP: 120, 物攻: 20, 魔攻: 100, 物防: 30, 魔防: 80, 素早さ: 55 },
-    pasIcon: 'lc:sparkles', pas: ['魔力の泉', '魔法を使うたびに次が少し強く'], atk: 'atk_mage', skills: ['fire', 'ice', 'thunder', 'meteor'], look: { kind: 'villager', skin: 33, gear: 'mage' } },
-  bow: { name: '弓使い', col: '#4cb85c', role: 'dps', job: '速く何度も撃つ', icon: 'px:bow', st: { HP: 110, MP: 50, 物攻: 80, 魔攻: 25, 物防: 45, 魔防: 40, 素早さ: 95 },
-    pasIcon: 'lc:eye', pas: ['鷹の目', '会心（大ダメージ）が出やすい'], atk: 'atk_bow', skills: ['triple', 'pierce', 'rain', 'leap'], look: { kind: 'villager', skin: 57, gear: 'bow' } },
-  cleric: { name: '僧侶', col: '#e8b020', role: 'heal', job: '回復と守りの支え', icon: 'px:holy', st: { HP: 120, MP: 100, 物攻: 30, 魔攻: 75, 物防: 50, 魔防: 90, 素早さ: 50 },
-    pasIcon: 'lc:sun', pas: ['やすらぎ', 'となりの仲間が少しずつ回復'], atk: 'atk_cleric', skills: ['heal', 'holy', 'bless', 'allheal'], look: { kind: 'villager', skin: 88, gear: 'cleric' } },
-  hex: { name: '呪術師', col: '#7a3aa8', role: 'debuff', job: '敵を弱らせ、味方を速くする', icon: 'px:skull', st: { HP: 105, MP: 110, 物攻: 20, 魔攻: 85, 物防: 40, 魔防: 85, 素早さ: 65 },
-    pasIcon: 'lc:skull', pas: ['呪いの心得', '弱らせた敵へのダメージ+20%'], atk: 'atk_hex', skills: ['cweak', 'cbreak', 'cslow', 'bind'], look: { kind: 'villager', skin: 45, gear: 'hex' } },
+  sword: { ...J('sword'), role: 'dps', icon: 'px:sword',
+    pasIcon: 'lc:flame', atk: 'atk_sword', skills: ['dash', 'spin', 'guard', 'quake'], look: { kind: 'villager', skin: 12, gear: 'sword' } },
+  knight: { ...J('knight'), role: 'tank', icon: 'px:shield',
+    pasIcon: 'lc:shield', atk: 'atk_knight', skills: ['bash', 'taunt', 'cover', 'holyblade'], look: { kind: 'villager', skin: 21, gear: 'knight' } },
+  mage: { ...J('mage'), role: 'dps', icon: 'px:staff',
+    pasIcon: 'lc:sparkles', atk: 'atk_mage', skills: ['fire', 'ice', 'thunder', 'meteor'], look: { kind: 'villager', skin: 33, gear: 'mage' } },
+  bow: { ...J('bow'), role: 'dps', icon: 'px:bow',
+    pasIcon: 'lc:eye', atk: 'atk_bow', skills: ['triple', 'pierce', 'rain', 'leap'], look: { kind: 'villager', skin: 57, gear: 'bow' } },
+  cleric: { ...J('cleric'), role: 'heal', icon: 'px:holy',
+    pasIcon: 'lc:sun', atk: 'atk_cleric', skills: ['heal', 'holy', 'bless', 'allheal'], look: { kind: 'villager', skin: 88, gear: 'cleric' } },
+  hex: { ...J('hex'), role: 'debuff', icon: 'px:skull',
+    pasIcon: 'lc:skull', atk: 'atk_hex', skills: ['cweak', 'cbreak', 'cslow', 'bind'], look: { kind: 'villager', skin: 45, gear: 'hex' } },
 };
 export const STARTERS = ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex'];
 // 能力（job_test の数字）を戦闘の大きさへ：HP・物攻・魔攻・速さ。物防・魔防は受けるダメージを減らす（100 で 25%）
@@ -223,11 +227,13 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const ev = [];
   const alive = (side) => F.filter((f) => f.side === side && f.hp > 0 && !f.off);
   const foes = (f) => alive(f.side === 'a' ? 'e' : 'a');
-  const effSpd = (f) => f.spd * (f.st.haste ? 1.4 : 1) * (f.st.slow ? 0.6 : 1);
+  // 階の恵み（js/dungeon/floors.js が戦いの前に付ける。無ければ何もしない）：spdMul・atkMul（倍）・stack（自分の番ごとに攻撃・防御 +1%、30 まで）・stk（たまった数）
+  //   sh（シールド：HP の前に減る）・buffHeal（よい状態を受けるたびに HP の割合を回復）・critAdd・critMul・poisonMul・endure（1 回だけ HP 1 で耐える）
+  const effSpd = (f) => f.spd * (f.st.haste ? 1.4 : 1) * (f.st.slow ? 0.6 : 1) * (f.spdMul || 1);
   // 攻撃の強さ：物攻か魔攻・攻撃アップ・攻撃ダウン・特性（剣士の不屈・魔法使いの魔力の泉）
   const effAtk = (f, S) => {
     let a = S.k === '魔' ? f.matk : f.patk;
-    a *= (f.st.power ? 1.3 : 1) * (f.st.atkdown ? 0.7 : 1);
+    a *= (f.st.power ? 1.3 : 1) * (f.st.atkdown ? 0.7 : 1) * (f.atkMul || 1) * (1 + 0.01 * (f.stk || 0));
     if (f.side === 'a' && f.key === 'sword') a *= 1 + 0.5 * (1 - f.hp / f.maxHp);
     if (f.side === 'a' && f.key === 'mage' && S.k === '魔') a *= 1 + 0.06 * f.mana;
     return a;
@@ -236,12 +242,14 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const give = (who, v, k, turns, by) => {
     if (v.hp <= 0) return;
     const old = v.st[k];
-    if (k === 'poison') { const per = Math.max(2, Math.round(by.patk * 0.35 * PACE.v)); v.st[k] = { t: Math.max(turns, old ? old.t : 0), v: Math.max(per, old ? old.v : 0) }; }
+    if (k === 'poison') { const per = Math.max(2, Math.round(by.patk * 0.35 * PACE.v * (by.poisonMul || 1))); v.st[k] = { t: Math.max(turns, old ? old.t : 0), v: Math.max(per, old ? old.v : 0) }; }
     else if (k === 'cover') v.st[k] = { t: turns, by: by.id };
     else v.st[k] = { t: Math.max(turns, old && k !== 'stun' ? old.t : 0) };
     ev.push({ t: 'status', u: who.id, v: v.id, k, turns: v.st[k].t });
+    if (v.buffHeal && STATUS[k] && STATUS[k].good) healTo(who, v, Math.max(1, Math.round(v.maxHp * v.buffHeal))); // 恵みの雨
   };
   const hurt = (v, dmg) => {
+    if (v.endure && dmg >= v.hp && v.hp > 1) { v.endure = false; dmg = v.hp - 1; ev.push({ t: 'endure', v: v.id }); } // 不屈の心：1 回だけ HP 1 で耐える
     v.hp -= dmg;
     if (v.hp <= 0) { v.hp = 0; v.st = {}; ev.push({ t: 'down', v: v.id }); }
   };
@@ -265,6 +273,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       if (f.side === 'a' && f.key === 'cleric') for (const m of alive('a')) if (Math.abs(+m.id.slice(1) - +f.id.slice(1)) === 1 && m.hp < m.maxHp) healTo(f, m, Math.max(1, Math.round(m.maxHp * 0.04)));
       if (f.hp > 0 && f.st.poison) { const d = Math.min(f.hp, f.st.poison.v); ev.push({ t: 'tick', v: f.id, k: 'poison', dmg: d, hp: f.hp - d }); hurt(f, d); }
       if (f.hp <= 0) continue;
+      if (f.stack) f.stk = Math.min(30, (f.stk || 0) + 1); // 積み上げ：自分の番ごとに攻撃・防御 +1%（その戦いだけ）
       for (const s of f.skills) if (s.left > 0) s.left--;
       if (f.st.stun) { delete f.st.stun; ev.push({ t: 'stunned', u: f.id }); tickSt(f); continue; }
       // ぬしの手下よび：最初の番に 1 体、HP が 70%・40% を切った時に 1 体ずつ（あいている所に）。同時に 2 体まで（倒された所にまた呼ぶ）
@@ -312,7 +321,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       else if (S.target === 'strong') targets = [opp.slice().sort((x, y) => y.hp - x.hp)[0]];
       else { const tn = opp.filter((o) => o.st.taunt); targets = [tn.length ? tn[0] : R.pick(opp)]; }
       const mul = skillMul(use.lv), atk = effAtk(f, S), k = S.k || '物';
-      const crit = CRIT0 + (f.side === 'a' && f.key === 'bow' ? CRIT_HAWK : 0) + (S.crit || 0);
+      const crit = CRIT0 + (f.side === 'a' && f.key === 'bow' ? CRIT_HAWK : 0) + (S.crit || 0) + (f.critAdd || 0);
       for (let v of targets) {
         if (S.heal) healTo(f, v, Math.round(atk * S.heal * mul * PACE.v * (0.9 + R() * 0.2)));
         else if (S.pow) {
@@ -321,14 +330,19 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
           for (let h = 0; h < (S.hits || 1) && v.hp > 0; h++) {
             const c = R() < crit;
             const hexed = f.side === 'a' && f.key === 'hex' && bad(v) ? 1.2 : 1; // 呪術師の特性（呪いの心得）
-            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL : 1) * (v.st.defdown ? 1.35 : 1) * hexed));
+            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL * (f.critMul || 1) : 1) * (v.st.defdown ? 1.35 : 1) * hexed));
             const def = (k === '魔' ? v.mdef : v.pdef) / 400;
-            const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard ? 0.6 : 1)));
-            const real = Math.min(v.hp, dmg);
+            const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard ? 0.6 : 1) * (1 - 0.01 * (v.stk || 0))));
+            // シールド：HP の前に減る（減った分は数字に出す。HP は残りだけ減る）
+            const abs = Math.min(v.sh || 0, dmg); if (abs) v.sh -= abs;
+            let hd = dmg - abs;
+            if (v.endure && hd >= v.hp && v.hp > 1) { v.endure = false; hd = v.hp - 1; ev.push({ t: 'endure', v: v.id }); }
+            const real = Math.min(v.hp, hd) + abs;
             f.stats.dealt += real;
             if (dmg < raw) v.stats.blocked += raw - dmg;
-            ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - dmg), n: h });
-            hurt(v, dmg);
+            v.stats.blocked += abs;
+            ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - hd), n: h, ...(abs || v.sh ? { sh: Math.round(v.sh || 0), abs } : {}) });
+            hurt(v, hd);
           }
         }
         for (const [key, turns, p] of S.st || []) if (v.hp > 0 && (p == null || R() < p)) give(f, v, key, stTurns(turns, use.lv), f);

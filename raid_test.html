@@ -225,7 +225,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   <div class="pop" id="pop"></div>
   <div class="win" id="win">討伐！</div>
   <div class="bact fonly">
-    <div class="hpw"><div class="r"><em id="jn"></em><small id="sD"></small></div><div class="r"><span>HP</span><div class="mhp"><i id="mhp"></i></div></div><div class="r"><span>MP</span><div class="mhp mp"><i id="mmp"></i></div></div><div class="sts" id="sts"></div></div>
+    <div class="hpw"><div class="r"><em id="jn"></em><small id="sD"></small></div><div class="r"><span>HP</span><div class="mhp"><i id="mhp"></i></div></div><div class="sts" id="sts"></div></div>
     <div class="sks" id="sks"></div>
     <button class="sb atk" id="bA"></button>
     <button class="sb grd" id="bG"></button>
@@ -716,7 +716,7 @@ function jobConfirm(k) {
   showCard(`<h3>${j.name}にする？</h3><div class="jobs" style="grid-template-columns:1fr"><div class="job on" style="--c:${j.col}"><span class="ji">${ci(JOBIC[j.key] || 'user', j.col)}</span><b>${j.name}</b><span class="js">${eqOf(j).map((s) => ci(SKIC[s.id] || 'sparkles', j.col)).join('')}</span></div></div><p class="cfm">あとから変えられません</p><div class="cbtns"><button id="cb2" class="subb">えらび直す</button><button id="cb">決める</button></div>`, () => { S.job = k; save(); hideCard(); startBattle(); });
   $('cb2').onclick = jobCard;
 }
-const mpBadge = (s) => `<em class="mp">${s.c}</em>`;
+const mpBadge = () => ''; // MP はなくした（技は待ち時間だけ）
 function startBattle() {
   dayCheck(); if (S.left <= 0 || S.down || B2) return;
   const job = jobOf(S.job); makeMe(job);
@@ -734,12 +734,11 @@ function startBattle() {
   $('sts').innerHTML = ''; document.querySelector('.bact').classList.remove('stun'); me.rotation.x = 0;
   updBtns(B2);
 }
-// ボタンの見た目：待ち時間は暗い扇形が減っていく、MP が足りないスキルは暗く
+// ボタンの見た目：待ち時間は暗い扇形が減っていく（MP はない）
 function updBtns(b) {
   const a = $('bA'), ac = cdOf(b.job.atk) || 2; a.classList.toggle('cool', b.atkCd > 0); a.style.setProperty('--p', b.atkCd / ac); a.classList.toggle('bonus', b.bonus > 1);
-  b.sks.forEach((s, i) => { const el = $('s' + i); if (!el) return; const cd = b.cds[i], mx = cdOf(s); el.classList.toggle('cool', cd > 0); el.style.setProperty('--p', cd / mx); el.querySelector('.cdv').textContent = cd > 0 ? Math.ceil(cd) : ''; el.classList.toggle('low', b.mp < s.c); });
+  b.sks.forEach((s, i) => { const el = $('s' + i); if (!el) return; const cd = b.cds[i], mx = cdOf(s); el.classList.toggle('cool', cd > 0); el.style.setProperty('--p', cd / mx); el.querySelector('.cdv').textContent = cd > 0 ? Math.ceil(cd) : ''; });
   const g = $('bG'); g.classList.toggle('cool', b.gcd > 0); g.style.setProperty('--p', b.gcd / GCD); g.querySelector('.cdv').textContent = b.gcd > 0 ? Math.ceil(b.gcd) : '';
-  $('mmp').style.width = (b.mp / b.mpMax) * 100 + '%';
 }
 function heroHand() { return me.position.clone().add(new THREE.Vector3(0.25, 1.35, -0.4)); }
 function dealMine(p, n, crit, big) { if (!ok()) return; popDmg(p, n, crit ? 'c' : 'm'); hit(n, ''); if (big) circleFx(TEX.gold, p, 2.4, { dur: 0.5 }); }
@@ -767,15 +766,14 @@ function shapeOf(J, s) {
 }
 function useSkill(i) {
   if (!ok() || stunned()) return; const s = B2.sks[i]; if (!s || B2.cds[i] > 0) return;
-  if (B2.mp < s.c) { showPop('MP が足りない', 'o'); return; }
-  const J = B2.job; B2.mp -= s.c; B2.cds[i] = cdOf(s); B2.strike = 0; B2.strikeSp = 1.6;
+  const J = B2.job; B2.cds[i] = cdOf(s); B2.strike = 0; B2.strikeSp = 1.6;
   const fxo = s.fx || {}, col = fxo.col || jcolN(J), tex = texFor(col), shape = shapeOf(J, s);
   const feet = me.position.clone().setY(0.05), front = new THREE.Vector3(HX, 1.7, HZ - 1.1), C = new THREE.Vector3(0, 6.4, HITZ);
   circleFx(tex, feet, 2.6, { ground: true, dur: 1.0, spin: 3 });
   // 回復・守り・強化
   if (s.t === '回復') { circleFx(TEX.green, feet.clone().setY(0.3), 2.2, { ground: true, dur: 1.0, spin: -2, rise: 1.6 }); const heal = Math.min(15 + s.c, 100 - B2.hp); B2.hp += heal; setHp(); popDmg(new THREE.Vector3(HX, 2.3, HZ), '+' + Math.round(heal), 'g'); return; }
   if (s.t === '守り') { B2.st.defup = 15; circleFx(TEX.blue, new THREE.Vector3(HX, 1.4, HZ - 0.8), 2.3, { dur: 1.0, spin: 5, grow: 0.15 }); showPop('次の攻撃を防ぐ', 'g'); return; }
-  if (s.t === '強化' || shape === 'support') { B2.buffT = 10; if (s.c === 0) B2.mp = B2.mpMax; circleFx(tex, feet.clone().setY(0.3), 2.2, { ground: true, dur: 1.0, spin: -2, rise: 1.6 }); showPop(s.c === 0 ? 'MP 回復・攻撃UP' : '攻撃UP', 'p'); return; }
+  if (s.t === '強化' || shape === 'support') { B2.buffT = 10; circleFx(tex, feet.clone().setY(0.3), 2.2, { ground: true, dur: 1.0, spin: -2, rise: 1.6 }); showPop('攻撃UP', 'p'); return; }
   // こうげき
   const bonus = takeBonus(), hits = Math.max(1, fxo.hits || 1), base = fxo.base || 30 + s.c * 2.5;
   const total = base * hits * 120 * (s.t === '必殺' ? 1.5 : 1) * powMul() * bonus, shots = Math.min(6, hits), per = total / shots;
@@ -1083,7 +1081,7 @@ applyRaid(); updUI(); lucide.createIcons();
 prepAllies();
 // 大きな文字（ガード！・ガード成功・討伐！など）も、はじめて出す時に字の形を作ってカクつくので、見えないほど薄く 1 回描いておく
 {
-  const pops = ['パーフェクト！', 'ガード成功', '回避！', '半分ガード', 'くらった！', '守りで防いだ', 'MP が足りない', '弱体！', '次の攻撃を防ぐ', '攻撃UP', 'MP 回復・攻撃UP', ...Object.values(STD).map((x) => x.n + '！'), ...ELS.map((x) => x.say)];
+  const pops = ['パーフェクト！', 'ガード成功', '回避！', '半分ガード', 'くらった！', '守りで防いだ', '弱体！', '次の攻撃を防ぐ', '攻撃UP', ...Object.values(STD).map((x) => x.n + '！'), ...ELS.map((x) => x.say)];
   const w = document.createElement('div'); w.setAttribute('aria-hidden', 'true');
   w.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;pointer-events:none;z-index:9;display:flex;flex-wrap:wrap;width:100vw;overflow:hidden;max-height:100vh';
   const sp = (cls, t) => `<span class="${cls}" style="position:static;opacity:1;transform:none;animation:none;display:inline-block">${esc(t)}</span>`;
