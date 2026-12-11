@@ -70,11 +70,11 @@ export const BOSS_EMB_P = 0.12;
 export const embOpen = (E, top) => (top || 0) >= E.at;
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
 export const FORGE = {
-  fang: { part: '武器', mat: 'b_fang', icon: ['claw', 'c87a3a'], name: (w) => ['ぬしの牙' + w, 'ぬしの大牙' + w], d: ['攻撃 +8%', '攻撃 +16%'], cost: [{ b_fang: 2, stone: 10 }, { b_fang: 6, hiden: 1 }],
+  fang: { part: '武器', mat: 'b_fang', icon: ['claw', 'c87a3a'], name: (w) => ['ぬしの牙' + w, 'ぬしの大牙' + w], d: ['攻撃 +8%', '攻撃 +16%'], cost: [{ b_fang: 2, shard: 10 }, { b_fang: 6, hiden: 1 }],
     on: (f, l) => { f.atkMul = (f.atkMul || 1) * (1 + 0.08 * l); }, look: () => ({}), tint: ['#efe2c4', '#f6d88a'] },
   wing: { part: 'よろい', mat: 'b_wing', icon: ['feather', '6a4ab0'], name: () => ['闇羽のよろい', '夜王のよろい'], d: ['速さ +6%', '速さ +12%'], cost: [{ b_wing: 2, shard: 10 }, { b_wing: 6, hiden: 1 }],
     on: (f, l) => { f.spdMul = (f.spdMul || 1) * (1 + 0.06 * l); }, look: (l) => ({ body: l > 1 ? 'chain#3a2a68' : 'chain#5a4a90' }) },
-  slime: { part: 'すねあて', mat: 'b_slime', icon: ['droplet', '4cb85c'], name: () => ['ねばりのすねあて', '大王のすねあて'], d: ['HP 8% のシールド', 'HP 16% のシールド'], cost: [{ b_slime: 2, stone: 10 }, { b_slime: 6, hiden: 1 }],
+  slime: { part: 'すねあて', mat: 'b_slime', icon: ['droplet', '4cb85c'], name: () => ['ねばりのすねあて', '大王のすねあて'], d: ['HP 8% のシールド', 'HP 16% のシールド'], cost: [{ b_slime: 2, shard: 10 }, { b_slime: 6, hiden: 1 }],
     on: (f, l) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * 0.08 * l); }, look: (l) => ({ legs: l > 1 ? 'leather#2f9a48' : 'leather#4cb85c', feet: l > 1 ? 'leather#247a38' : 'leather#3a9a4a' }) },
   sand: { part: 'かんむり', mat: 'b_sand', icon: ['sparkles', 'e0a020'], name: () => ['金砂のかんむり', '黄金のかんむり'], d: ['会心率 +5%', '会心率 +10%'], cost: [{ b_sand: 2, shard: 10 }, { b_sand: 6, hiden: 2 }],
     on: (f, l) => { f.critAdd = (f.critAdd || 0) + 0.05 * l; }, look: () => ({ head: 'gold#f2c230', crown: 1 }) },
@@ -115,6 +115,24 @@ export function applyKit(me, allies, kit) {
   if (B && st > 1) for (const f of B.team ? allies : [me]) { f.atkMul = (f.atkMul || 1) * (1 + 0.05 * (st - 1)); f.healMul = (f.healMul || 1) * (1 + 0.05 * (st - 1)); }
   for (const [fk, l] of Object.entries(kit.forge || {})) if (FORGE[fk] && l > 0) FORGE[fk].on(me, Math.min(2, l | 0)); // 冒険の装備
   const R = RAIDSET[kit.wear]; if (R && (kit.arm || []).length) R.on(me, kit.arm.length); // 持っていない装備は効かない
+  applyPlayGear(me, kit.play);
+}
+
+// ホームの装備（防具の穴にはめたストーン）を冒険でも効かせる：kit.play＝js/workshop.js の gearStats の sum（戦いのモッドだけ）
+export const PLAY_MODS = ['atk', 'aspd', 'crit', 'critd', 'boss', 'hp', 'armor', 'bosshp', 'regen', 'leech'];
+export function applyPlayGear(f, s) {
+  if (!f || !s) return;
+  const v = (k) => Math.max(0, Math.min(200, +s[k] || 0)) / 100;
+  if (v('atk')) f.atkMul = (f.atkMul || 1) * (1 + v('atk'));
+  if (v('aspd')) f.spdMul = (f.spdMul || 1) * (1 + v('aspd'));
+  if (v('crit')) f.critAdd = (f.critAdd || 0) + v('crit');
+  if (v('critd')) f.critMul = (f.critMul || 1) * (1 + v('critd'));
+  if (v('boss')) f.bossx = (f.bossx || 0) + v('boss');
+  if (v('hp')) { const m = 1 + v('hp'), full = f.hp >= f.maxHp; f.maxHp = Math.round(f.maxHp * m); f.hp = full ? f.maxHp : Math.round(f.hp * m); }
+  if (v('armor')) f.defMul = (f.defMul || 1) * Math.max(0.5, 1 - v('armor'));
+  if (v('bosshp')) f.bossDef = (f.bossDef || 1) * Math.max(0.5, 1 - v('bosshp'));
+  if (v('regen')) f.regen = (f.regen || 0) + v('regen');
+  if (v('leech')) f.drainAll = (f.drainAll || 0) + v('leech');
 }
 
 // ---------- 役職 Lv（ダンジョンで上がる。town.jobtest の JL と同じ所） ----------

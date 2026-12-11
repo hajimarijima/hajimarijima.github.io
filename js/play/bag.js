@@ -16,7 +16,7 @@ const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるは
 
 // 管理者だけ（ためし）：持ち物は枠ではなく、種類ごとの一覧（名前・アイコン・数。0 個は出さない）。熟練度は「記録」の中へ
 export const INV_MAX = 999; // 1 種類に持てる数（一覧の「いっぱい」）
-export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false, staff = false }) {
+export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false, staff = false, gearNew = false }) { // gearNew：ホームの装備・クラフトの作り直し（管理者だけ。材料は「持っている/いる」・ストーンのかけら）
   const W = wsCfg(config), BG = config.badges || {}, TN = BG.tierNames || ['銅', '銀', '金', 'ダイヤ'];
   const nm = (k) => (WS_GROUPS[k] || wsName(config, k));
   const img = (k, s = 32) => `<img class="pixel" src="icons/${esc(k)}.png" alt="" width="${s}" height="${s}" loading="lazy" onerror="this.style.visibility='hidden'">`;
@@ -178,7 +178,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const A = armorOf(sel);
     if (A) {
       const cost = armorCost(config, A.part, A.mat), t = tryOp({ t: 'armor', part: A.part, mat: A.mat, holes: 0, aid: 'tryxx' });
-      const mats = Object.entries(cost).map(([k, n]) => `<span class="bg-mat${(c[k] || 0) >= n ? ' ok' : ''}">${img(k, 20)}${esc(nm(k))} ${n}<small>（${c[k] || 0}）</small></span>`).join('');
+      const mats = Object.entries(cost).map(([k, n]) => matHtml(k, n, c)).join('');
       return craftHead() + `<div class="bg-rgrid">${rows}${arows}</div>` +
         `<div class="bg-rd"><span class="bg-ic big">${img(armorIcon(A.part, A.mat), 40)}</span><div><b>${esc(armorName(config, A.part, A.mat))}<small class="gr-def">守り +${armorDef(config, A.part, A.mat)}</small></b><div class="bg-mats">${mats}</div>` +
         `<p class="gr-holesp">穴の数 ${GC.holes.map((p, i) => `<span>${holeDots(i)}${pct(p)}</span>`).join('')}</p>` +
@@ -186,13 +186,15 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
         `<button type="button" class="btn bg-go" data-act="armor"${t.ok ? '' : ' disabled'}>${icon('hammer', { size: 18 })}<span>作る…</span></button></div></div>`;
     }
     const r = R[sel], lock = recipeLock(config, sel, L), p = craftUse(c, r, CC), t = tryOp({ t: 'craft', recipe: sel });
-    const mats = Object.entries(r.from).map(([k, n]) => `<span class="bg-mat${(c[k] || 0) >= n ? ' ok' : ''}">${img(k, 20)}${esc(nm(k))} ${n}<small>（${c[k] || 0}）</small></span>`).join('');
+    const mats = Object.entries(r.from).map(([k, n]) => matHtml(k, n, c)).join('');
     return craftHead() +
       `<div class="bg-rgrid">${rows}${arows}</div>` +
       `<div class="bg-rd${isLegend(config, sel) ? ' r-legend' : ''}"><span class="bg-ic big">${img(sel, 40)}</span><div><b>${esc(nm(sel))}</b><div class="bg-mats">${mats}</div>` +
       (lock ? `<p class="bg-why">${esc(lock.text)}</p>` : !p.ok ? `<p class="bg-why">材料が足りない：${esc(Object.entries(p.missing).map(([k, n]) => `${nm(k)} あと ${n}`).join('・'))}</p>` : !t.ok ? `<p class="bg-why">${esc(t.why)}</p>` : '') +
       `<button type="button" class="btn bg-go" data-act="craft"${lock || !t.ok ? ' disabled' : ''}>${icon('hammer', { size: 18 })}<span>作る…</span></button></div></div>`;
   }
+  // 材料 1 つ：前の形は「名前 いる数（持っている数）」。gearNew は「アイコン 持っている/いる」（足りない時は赤）
+  const matHtml = (k, n, c) => (gearNew ? `<span class="bg-mat bg-gn${(c[k] || 0) >= n ? ' ok' : ' no'}" title="${esc(nm(k))}">${img(k, 20)}<b>${c[k] || 0}/${n}</b></span>` : `<span class="bg-mat${(c[k] || 0) >= n ? ' ok' : ''}">${img(k, 20)}${esc(nm(k))} ${n}<small>（${c[k] || 0}）</small></span>`);
   function armorOf(k) { const m = /^armor:(head|chest|legs|feet):(\w+)$/.exec(k || ''); return m && GC.mats[m[2]] ? { part: m[1], mat: m[2] } : null; }
   const craftHead = () => '<p class="muted">持ち物の材料で道具や防具を作ります。板・棒が足りない時は原木から作ります（原木 1 → 板 4・板 2 → 棒 4）。良い道具は、熟練度（バッジ）が上がると作れるようになります。防具は材料があればいつでも作れます。</p>';
   const holeDots = (n) => `<i class="gr-hd">${Array.from({ length: 3 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</i>`;
@@ -233,7 +235,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const spareHtml = spare.length ? `<h3 class="gr-h">${icon('package', { size: 16 })}<span>しまってある防具</span></h3><ul class="bg-list">${spare.map((a) => `<li class="bg-row gr-spare"><span class="bg-ic">${img(armorIcon(a.part, a.mat), 28)}</span><span class="bg-nm">${esc(armorName(config, a.part, a.mat))}<small>穴 ${a.holes}${a.st.some(Boolean) ? `・石 ${a.st.filter(Boolean).length}` : ''}</small></span><span class="gr-sb"><button type="button" class="btn sub bg-go" data-act="wear" data-id="${esc(a.id)}">つける</button><button type="button" class="btn sub bg-go" data-act="scrap" data-id="${esc(a.id)}">手放す</button></span></li>`).join('')}</ul>` : '';
     const odds = GC.colors.map(([c, p]) => `<span><i class="bg-dot" style="background:${(TIER_LOOK[c] || {}).color}"></i>${esc((TIER_LOOK[c] || {}).name || c)} ${pct(p)}</span>`).join('') + `<span><i class="bg-dot" style="background:#ff7a3d"></i>ユニーク ${pct(GC.uniqueP)}</span>`;
     return `<p class="muted">防具の穴にストーンをはめると、モッドの力がつきます。同じ系統の石を 3 つはめるとセット効果。戦いはまだないので、攻め・守りは数だけ持っておけます（くらしの一部は今も効きます）。</p>` +
-      `<div class="gr-top"><span>${icon('heart', { size: 16 })}守り <b>${st.def}</b></span><span>${icon('gem', { size: 16 })}はめた石 <b>${st.n}</b></span><span class="gr-sh">${img('stone_shard', 20)}かけら <b>${G.shards}</b></span></div>` +
+      `<div class="gr-top"><span>${icon('heart', { size: 16 })}守り <b>${st.def}</b></span><span>${icon('gem', { size: 16 })}はめた石 <b>${st.n}</b></span><span class="gr-sh">${img('stone_shard', 20)}${gearNew ? 'ストーンのかけら' : 'かけら'} <b>${G.shards}</b></span></div>` +
       `<div class="gr-parts">${GEAR_PARTS.map(part).join('')}</div>` +
       `<div class="gr-sets">${sets}</div>` +
       (fx ? `<ul class="gr-fx">${fx}</ul>` : '') +

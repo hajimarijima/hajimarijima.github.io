@@ -2153,11 +2153,12 @@ export function applyOp(config, L, op, store = null) {
     text = Object.entries(T.get || {}).map(([it, n]) => `${nm(it)}${n * times > 1 ? ` ${n * times} 個` : ''}`).join('・');
   } else if (op.t === 'gain') { // 遊ぶで手に入れた（釣れた・宝箱をもらった・激レア）。受け口が積む。入らない分は島のチェストへ（できないことはない）
     const list = Array.isArray(op.items) ? op.items : [];
-    const sh = op.shards == null ? 0 : op.shards; // かけら（冒険のストーンのかけら。受け口が数を確かめて積む）
+    const sh = op.shards == null ? 0 : op.shards; // ストーンのかけら（冒険で出た分。受け口が数を確かめて積む）
     if (op.shards != null && (!Number.isInteger(sh) || sh < 1 || sh > 200)) return fail('形がちがう');
     if ((!list.length && !(Array.isArray(op.stones) && op.stones.length) && !sh) || list.length > 12) return fail('形がちがう');
     if (!addStones(op.stones)) return fail('形がちがう'); // 遊びで見つけたストーン
     if (sh) { gear = gear || gearOf(L); gear.shards += sh; }
+    if (op.spend != null) { const sp = op.spend; if (!Number.isInteger(sp) || sp < 1 || sp > 100) return fail('形がちがう'); gear = gear || gearOf(L); if (gear.shards < sp) return fail(`ストーンのかけらが足りない（あと ${sp - gear.shards} 個）`); gear.shards -= sp; } // ストーンのかけらを使う（10 個でストーン 1 つ。受け口の /shop/dgshard だけが積む）
     for (const [it, n] of list) {
       if (!wsItem(config, it) || wsTool(it) || !Number.isInteger(n) || n < 1 || n > 99) return fail('形がちがう');
       const left = addTo(inv, slots, it, n, config);
@@ -3102,7 +3103,7 @@ async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
 const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
 // 戦いの石（POST /shop/battle・管理者だけ）：1 日 perDay 回まで・gapMs あけて。src ごとに石の数（n）・いちばん下の色（min）・戦いのユニークの見こみ（uq）
 //   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
-const DG_SHARD = { givePerDay: 200, stonePerDay: 5, cost: 10, uq: 0.02 }; // 冒険のストーンのかけら：1 日に遊ぶへ入れられる数・作れるストーンの数・1 つに使うかけら
+const DG_SHARD = { givePerDay: 200, stonePerDay: 5, cost: 10, uq: 0.02 }; // ストーンのかけら：1 日に冒険から入れられる数・作れるストーンの数・1 つに使うかけら・ユニークの割合
 const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
   src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
 const wsAsked = (m) => { const seen = new Set(); return (m.ops || []).filter((o) => o && o.t !== 'gain' && !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length; }; // まとめて保存（o.b が同じ）は 1 回と数える // トレードは別に数える（8.5)） // きょう頼んだ数（もらった物は数えない）
@@ -3194,11 +3195,11 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     if (nowMs - last < B.gapMs) return res({ error: 'cannot', why: '少し待ってね' }, 429);
     const rnd = wsRnd(env);
     op = { t: 'gain', items: [], stones: Array.from({ length: R.n }, () => rollBattleStone(cfg, rnd, rid(), R.min, R.uq)), src: 'battle', from: src };
-  } else if (path === '/shop/dgshard') { // 冒険のストーンのかけら（端末で集めた物・管理者だけ）：遊ぶのかけらへ入れる／10 個でストーン 1 つ。1 日の上限で止める
+  } else if (path === '/shop/dgshard') { // ストーンのかけら（管理者だけ）：冒険で出たかけらを持ち物のかけらへ入れる（give）／持ち物のかけら 10 個でストーン 1 つ（stone）。1 日の上限で止める
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
     const D = DG_SHARD, done = today.ops.filter((o) => o && o.src === 'dg'), given = done.reduce((s, o) => s + (o.shards || 0), 0), made = done.filter((o) => o.stones && o.stones.length).length;
     if (body.do === 'give') { const n = body.n; if (!Number.isInteger(n) || n < 1) return res({ error: 'cannot', why: '数がちがう' }, 400); if (given + n > D.givePerDay) return res({ error: 'limit', why: `きょうはあと ${Math.max(0, D.givePerDay - given)} 個まで`, left: 0 }, 429); op = { t: 'gain', items: [], shards: n, src: 'dg' }; }
-    else if (body.do === 'stone') { if (made >= D.stonePerDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429); op = { t: 'gain', items: [], stones: [rollBattleStone(cfg, wsRnd(env), rid(), 0, D.uq)], src: 'dg' }; }
+    else if (body.do === 'stone') { if (made >= D.stonePerDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429); op = { t: 'gain', items: [], stones: [rollBattleStone(cfg, wsRnd(env), rid(), 0, D.uq)], spend: D.cost, src: 'dg' }; }
     else return res({ error: 'bad op' }, 400);
   } else return res({ error: 'not found' }, 404);
   if (op.src !== 'battle' && op.src !== 'dg' && (WS_FREE.includes(op.t) ? wsFree(today) >= WS_FREE_MAX : wsAsked(today) >= W.perDay)) return res({ error: 'limit', left: 0 }, 429);

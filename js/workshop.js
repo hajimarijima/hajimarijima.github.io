@@ -377,11 +377,12 @@ export function applyOp(config, L, op, store = null) {
     text = Object.entries(T.get || {}).map(([it, n]) => `${nm(it)}${n * times > 1 ? ` ${n * times} 個` : ''}`).join('・');
   } else if (op.t === 'gain') { // 遊ぶで手に入れた（釣れた・宝箱をもらった・激レア）。受け口が積む。入らない分は島のチェストへ（できないことはない）
     const list = Array.isArray(op.items) ? op.items : [];
-    const sh = op.shards == null ? 0 : op.shards; // かけら（冒険のストーンのかけら。受け口が数を確かめて積む）
+    const sh = op.shards == null ? 0 : op.shards; // ストーンのかけら（冒険で出た分。受け口が数を確かめて積む）
     if (op.shards != null && (!Number.isInteger(sh) || sh < 1 || sh > 200)) return fail('形がちがう');
     if ((!list.length && !(Array.isArray(op.stones) && op.stones.length) && !sh) || list.length > 12) return fail('形がちがう');
     if (!addStones(op.stones)) return fail('形がちがう'); // 遊びで見つけたストーン
     if (sh) { gear = gear || gearOf(L); gear.shards += sh; }
+    if (op.spend != null) { const sp = op.spend; if (!Number.isInteger(sp) || sp < 1 || sp > 100) return fail('形がちがう'); gear = gear || gearOf(L); if (gear.shards < sp) return fail(`ストーンのかけらが足りない（あと ${sp - gear.shards} 個）`); gear.shards -= sp; } // ストーンのかけらを使う（10 個でストーン 1 つ。受け口の /shop/dgshard だけが積む）
     for (const [it, n] of list) {
       if (!wsItem(config, it) || wsTool(it) || !Number.isInteger(n) || n < 1 || n > 99) return fail('形がちがう');
       const left = addTo(inv, slots, it, n, config);
