@@ -2188,5 +2188,22 @@
   "hidden": false,
   "display": "airi41014",
   "joinedAt": "02:09"
+ },
+ {
+  "key": "aff137bc68",
+  "igId": "0711b30107378a39",
+  "name": "mm_wak",
+  "userHash": "d344446334f357ee",
+  "skin": 51,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "05-30",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "mm_wak",
+  "joinedAt": "04:09"
  }
 ]
