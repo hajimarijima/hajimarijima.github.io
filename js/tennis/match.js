@@ -260,6 +260,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     M.lastShot = { side: 1, kind: o.kind || 'normal', skill: false, t: M.t, power: o.power || 1, timing: o.timing || 'ok', grade: o.grade };
     emit({ type: 'hit', side: 1, kind: o.kind || 'normal', skill: false, serve: !!o.serve, timing: o.timing || 'ok', grade: o.grade, power: o.power || 1, x: ball.p.x, y: ball.p.y, z: ball.p.z, remote: true });
     let left = clamp(age, 0, 0.6);
+    M.remoteVis = { ball: cloneBall(M.ball), age: left, n: ((M.remoteVis && M.remoteVis.n) || 0) + 1 }; // 見た目用：打点から少し速めに再生して追いつく（game.js の visBall）
     while (left > 1e-4 && M.judging) { // 遅れた分を進める（はねた・ネットも見る）
       const h = Math.min(1 / 60, left); left -= h;
       for (const e of stepBall(M.ball, h, true)) { if (e.type === 'net') M.netTouched = true; if (e.type === 'bounce') judgeBounce(e); }

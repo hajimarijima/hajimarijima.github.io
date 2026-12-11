@@ -106,7 +106,10 @@ export function localPost() {
   const put = (k, v) => localStorage.setItem(P + k, JSON.stringify(v));
   const rnd = (n) => Array.from({ length: n }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
   const tok = () => Array.from({ length: 32 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
-  const wait = () => new Promise((r) => setTimeout(r, 40 + Math.random() * 40)); // 通信の遅れのまね
+  // 通信の遅れのまね。確かめ用に ?lag=300-800 で、その間の遅れ（ms）をわざと入れる
+  const lagQ = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('lag')) || '';
+  const [lag0, lag1] = lagQ ? lagQ.split('-').map(Number).concat([NaN]).slice(0, 2).map((v, i, a) => (Number.isFinite(v) ? v : a[0] || 0)) : [0, 0];
+  const wait = () => new Promise((r) => setTimeout(r, 40 + Math.random() * 40 + (lag0 + Math.random() * Math.max(0, lag1 - lag0)) / 2));
   return async (path, b) => {
     await wait();
     const t = Date.now();

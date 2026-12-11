@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeCharacter, animate, setAccent, chibiOf } from '../character.js';
 import { skinSrc, skinSlim, skinUrl } from '../common.js';
-import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
+import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt, cloneBall, stepBall } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
 import { makeLink, localPost, normCode, okCode, outMsg, applyMsg, RATE, CODE_LEN } from './net.js';
@@ -57,7 +57,11 @@ const CSS = `
 .tn-ctl{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
 .tn-stick{position:absolute;left:14px;bottom:14px;width:var(--sk,132px);height:var(--sk,132px);border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);pointer-events:none}
 .tn-stick i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.tn-pad{position:absolute;left:0;bottom:0;width:52%;height:62%;pointer-events:auto}
+.tn-pad,.tn-rpad{position:absolute;top:var(--padTop,64px);bottom:0;width:50%;pointer-events:auto;touch-action:none}
+.tn-pad{left:0}
+.tn-rpad{right:0}
+.tn-btns.idle{opacity:.55}
+.tn-btns.moved{right:auto;bottom:auto}
 .tn-btns{position:absolute;right:12px;bottom:14px;width:var(--bw,190px);height:var(--bh,150px);pointer-events:none}
 .tn-hit,.tn-skill{position:absolute;border:0;padding:0;border-radius:50%;font:900 17px ${FONT};white-space:nowrap;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1;touch-action:none;-webkit-tap-highlight-color:transparent}
 .tn-hit{right:0;bottom:0;width:var(--hb,92px);height:var(--hb,92px);background:radial-gradient(circle at 36% 28%,#8fe08a,#3fae55 52%,#24803c);color:#fff;border:4px solid #fff7e0;box-shadow:0 5px 0 #1d6a31,0 8px 14px rgba(0,0,0,.28);text-shadow:0 2px 0 rgba(0,0,0,.28)}
@@ -98,6 +102,11 @@ const CSS = `
 @keyframes tnBlink{from{opacity:.25}to{opacity:1}}
 .tn-or{margin:14px 0 6px;font-size:12px;font-weight:800;color:#6a6f7c;white-space:nowrap;text-align:left}
 .tn-cin{display:flex;gap:6px}
+.tn *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tn button{touch-action:manipulation}
+.tn canvas{touch-action:none}
+html.tn-lock,html.tn-lock body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.tn .tn-cin input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:manipulation}
 .tn-cin input{flex:1;min-width:0;height:48px;border:2px solid #e3d7c0;border-radius:14px;font:900 24px ${FONT};letter-spacing:.22em;text-align:center;text-transform:uppercase;color:#1d2433;background:#fff;padding:0 4px}
 .tn-cin input:focus{outline:none;border-color:#f08a24}
 .tn-cin .tn-go{width:92px;margin:0;flex:none}
@@ -353,6 +362,30 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
+  // ズームさせない：viewport を拡大なしに（閉じたら元へ）。iOS Safari は viewport を見ないので、2 本指・ジェスチャー・すばやい 2 回目のタップも止める（入力欄だけは文字を打てるまま）
+  const vpMeta = document.querySelector('meta[name="viewport"]'), vpOld = vpMeta ? vpMeta.getAttribute('content') : null;
+  if (vpMeta && !/user-scalable=no/.test(vpOld || '')) vpMeta.setAttribute('content', (vpOld ? vpOld + ', ' : '') + 'maximum-scale=1, user-scalable=no');
+  document.documentElement.classList.add('tn-lock');
+  const isField = (el) => !!(el && el.closest && el.closest('input, textarea, [contenteditable="true"]'));
+  let lastTouchEnd = 0;
+  const noZoom = {
+    gesture: (e) => e.preventDefault(),
+    touchend: (e) => { const now = Date.now(); if (now - lastTouchEnd < 300 && !isField(e.target)) e.preventDefault(); lastTouchEnd = now; },
+    touchmove: (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); },
+    dblclick: (e) => { if (!isField(e.target)) e.preventDefault(); },
+    selectstart: (e) => { if (!isField(e.target) && root.contains(e.target)) e.preventDefault(); },
+  };
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, noZoom.gesture, { passive: false });
+  document.addEventListener('touchend', noZoom.touchend, { passive: false });
+  document.addEventListener('touchmove', noZoom.touchmove, { passive: false });
+  document.addEventListener('dblclick', noZoom.dblclick, { passive: false });
+  document.addEventListener('selectstart', noZoom.selectstart);
+  const unZoomLock = () => {
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.removeEventListener(g, noZoom.gesture);
+    document.removeEventListener('touchend', noZoom.touchend); document.removeEventListener('touchmove', noZoom.touchmove);
+    document.removeEventListener('dblclick', noZoom.dblclick); document.removeEventListener('selectstart', noZoom.selectstart);
+    document.documentElement.classList.remove('tn-lock'); if (vpMeta && vpOld != null) vpMeta.setAttribute('content', vpOld);
+  };
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const meV = me || { display: 'あなた', skin: 7 };
   const myName = String(meV.display || 'あなた').slice(0, 10);
@@ -424,6 +457,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     <div class="tn-call"><b></b><small></small></div>
     <div class="tn-pop"></div>
     <div class="tn-pad"></div>
+    <div class="tn-rpad"></div>
     <div class="tn-stick" hidden><i></i></div>
     <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button><div class="tn-swhint" hidden>スワイプでロブ・スピン</div><div class="tn-swipe" hidden><i></i><b></b></div></div>
     <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン</div>
@@ -431,11 +465,12 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const $ = (s) => root.querySelector(s);
   const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
   const swipeEl = $('.tn-swipe'), swHint = $('.tn-swhint');
-  const hitBtn = $('.tn-hit'), skillBtn = $('.tn-skill'), keysEl = $('.tn-keys'), ov = $('.tn-ov');
+  const hitBtn = $('.tn-hit'), btnsEl = $('.tn-btns'), rpad = $('.tn-rpad'), skillBtn = $('.tn-skill'), keysEl = $('.tn-keys'), ov = $('.tn-ov');
   const sbNm = sb.querySelectorAll('.nm'), sbG = sb.querySelectorAll('.g'), sbP = sb.querySelectorAll('.p'), sbSv = sb.querySelectorAll('.sv');
   sbNm[0].textContent = myName; sbNm[1].textContent = 'コーチ';
   for (let i = 0; i < 2; i++) { sbG[i].textContent = '0'; sbP[i].textContent = '0'; }
-  stickEl.hidden = !touch; pad.hidden = !touch; keysEl.hidden = touch;
+  stickEl.hidden = !touch; pad.hidden = !touch; rpad.hidden = !touch; keysEl.hidden = touch;
+  if (touch) { hitBtn.style.pointerEvents = 'none'; btnsEl.classList.add('idle'); } // タッチ：右半分のどこを押しても、指の所に「打つ」が出る（右下のボタンは薄い目印）
   if (NO_SKILL) skillBtn.hidden = true;
   const quitBtn = $('.tn-quit');
   let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
@@ -468,13 +503,25 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     input.sw = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   hitBtn.addEventListener('pointerdown', press);
-  hitBtn.addEventListener('pointermove', (e) => {
+  // 右半分：押した所に「打つ」を出して振る。指を動かすとスワイプ（ロブ・スピン）。はなすと右下へもどる
+  rpad.addEventListener('pointerdown', (e) => {
+    const r = root.getBoundingClientRect(), hb = hitBtn.offsetWidth || 92, bw = btnsEl.offsetWidth, bh = btnsEl.offsetHeight;
+    const x = clamp(e.clientX - r.left, hb / 2 + 4, r.width - hb / 2 - 4), y = clamp(e.clientY - r.top, hb / 2 + 4, r.height - hb / 2 - 4);
+    btnsEl.classList.add('moved'); btnsEl.classList.remove('idle'); btnsEl.style.left = (x - bw + hb / 2) + 'px'; btnsEl.style.top = (y - bh + hb / 2) + 'px';
+    press(e); try { hitBtn.releasePointerCapture(e.pointerId); } catch (er) { /* なし */ }
+    try { rpad.setPointerCapture(e.pointerId); } catch (er) { /* 取れなくても打てる */ } // 指が右半分の外へ出ても、はなすまでスワイプを読む
+  });
+  rpad.addEventListener('pointermove', (e) => onSwipeMove(e));
+  const rpadEnd = (e) => { const s = input.sw; if (!s || s.id !== e.pointerId) return; endSwipe(e); btnsEl.classList.remove('moved'); btnsEl.classList.add('idle'); btnsEl.style.left = ''; btnsEl.style.top = ''; };
+  rpad.addEventListener('pointerup', rpadEnd); rpad.addEventListener('pointercancel', rpadEnd);
+  const onSwipeMove = (e) => {
     const s = input.sw; if (!s || s.id !== e.pointerId) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.hypot(dx, dy) < 18) return;
     const k = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'lob' : 'slice') : (dx < 0 ? 'topL' : 'topR');
     if (input.shot !== k) { input.shot = k; swipeEl.firstElementChild.textContent = SWIPE[k][0]; swipeEl.lastElementChild.textContent = SWIPE[k][1]; }
     swipeEl.hidden = false; swHint.hidden = true;
-  });
+  };
+  hitBtn.addEventListener('pointermove', (e) => onSwipeMove(e));
   const endSwipe = (e) => {
     const s = input.sw; if (!s || s.id !== e.pointerId) return; input.sw = null;
     if (input.shot !== 'normal') { swipedN++; lsSet('tennis.swiped', swipedN); }
@@ -551,7 +598,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     G.npc = makeNpc(G.level, seed * 7 + 3); // ← オンラインの時はここをネットの相手に差しかえる
     sbNm[1].textContent = `${oppName}（${LEVELS[G.level].name}）`;
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
-    ov.hidden = true; running = true; showHint(touch ? '右の「サーブ」でトス → もう一度押して打つ' : 'Z でトス → もう一度 Z で打つ', 4);
+    ov.hidden = true; running = true; showHint(touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ', 4);
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     setSkillUi(); scoreUi();
   }
@@ -654,8 +701,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (e.match == null) setTimeout(() => { if (G.M === M && M.phase !== 'over') { scoreUi(); } }, 900);
     } else if (e.type === 'serveReady') {
       scoreUi(); VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; }); trailPts.length = 0;
-      if (e.server === 0 && G.hits < 2) showHint(touch ? '「サーブ」でトス → 球が上で止まる頃に「打つ」' : 'Z でトス → 球が上で止まる頃にもう一度 Z', 3.5);
-      else if (e.server === 1 && G.hits < 3) showHint(touch ? '左で走って、球が来たら「打つ」' : '矢印で走って、球が来たら Z', 3);
+      if (e.server === 0 && G.hits < 2) showHint(touch ? '右半分でトス → 球が止まる頃にもう一度' : 'Z でトス → 球が上で止まる頃にもう一度 Z', 3.5);
+      else if (e.server === 1 && G.hits < 3) showHint(touch ? '左半分で走って、右半分で打つ' : '矢印で走って、球が来たら Z', 3);
     } else if (e.type === 'toss') {
       sfx('tn-whoosh', { vol: 0.15, rate: 1.6 });
     } else if (e.type === 'over') {
@@ -776,7 +823,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     L.onPeer = (p) => { if (p && p.bye && G.online === L && G.M && G.M.phase !== 'over') netEnd('あいてが抜けました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; quitBtn.hidden = false;
-    showHint(L.side === 0 ? (touch ? '「サーブ」でトス → もう一度押して打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。球が来たら「打つ」', 4);
+    showHint(L.side === 0 ? (touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。右半分で打つ', 4);
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     setSkillUi(); scoreUi();
   }
@@ -819,6 +866,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   function resize() {
     if (!standalone && !isBig()) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
     W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
+    { const rr = root.getBoundingClientRect(); let b = 0; for (const el of [sb, root.querySelector('.tn-top')]) if (el) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
     root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);
     // ボタンの大きさ（たて・よこ・PC）
@@ -840,6 +888,52 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     camera.position.copy(camPos);
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 0.8); }
     camera.lookAt(camTgt);
+  }
+
+  // ---------- オンラインの球の見え方 ----------
+  // 球の物理は毎コマ自分の画面で進める（送るのは「打った」出来事だけ：打点・速さ・回転）。届くのが遅れると、
+  //   ・自分が打った球が相手の所まで行っても、相手の「打った」がまだ来ない → 相手のラケットの前で球をほぼ止めて待つ（最大 1.5 秒）
+  //   ・相手の「打った」が来た → 物理は遅れた分だけ先へ進めるが、見た目は打点から 1.6 倍の速さで同じ道すじを再生して追いつく（瞬間移動しない）
+  const VIS = { lh: -1, n: 0, rb: null, lag: 0, off: null, t0: 0, hold: null, holdT: 0, used: false, shown: null, last: 0 };
+  function visBall(M, bp, t) {
+    const dt = Math.min(0.05, Math.max(0, t - VIS.last)); VIS.last = t;
+    if (!(G.online && M)) { VIS.rb = null; VIS.off = null; VIS.hold = null; VIS.shown = null; VIS.lh = M ? M.lastHitter : -1; VIS.n = M && M.remoteVis ? M.remoteVis.n : 0; return bp; }
+    const from = (q) => { if (VIS.shown) { VIS.off = { x: VIS.shown.x - q.x, y: VIS.shown.y - q.y, z: VIS.shown.z - q.z }; VIS.t0 = t; } };
+    if (M.remoteVis && M.remoteVis.n !== VIS.n) { // 相手の打球が届いた
+      VIS.n = M.remoteVis.n; VIS.hold = null; VIS.off = null;
+      if (M.remoteVis.age > 0.02) { VIS.rb = cloneBall(M.remoteVis.ball); VIS.lag = M.remoteVis.age; } else VIS.rb = null;
+      from(VIS.rb ? VIS.rb.p : bp); // 待っていた所から打点へも、ひと続きに寄せる
+    }
+    if (M.lastHitter !== VIS.lh || M.held) {
+      if (M.lastHitter === 0 && M.lastHitter !== VIS.lh && !M.held) from(bp); // 自分が打った：再生の途中でも、見えている所からつなぐ
+      VIS.used = false; VIS.lh = M.lastHitter; VIS.hold = null; if (M.lastHitter !== 1 || M.held) VIS.rb = null;
+    }
+    let p = bp;
+    if (VIS.rb) {
+      if (!M.live || M.phase !== 'rally') VIS.rb = null;
+      else {
+        const rate = 1.6, step = dt * rate; VIS.lag -= dt * (rate - 1);
+        for (let left = step; left > 1e-4;) { const h = Math.min(1 / 60, left); left -= h; stepBall(VIS.rb, h, true); }
+        if (VIS.lag <= 0) { VIS.rb = null; } else p = VIS.rb.p;
+        if (!VIS.rb && VIS.shown) from(bp); // 追いついた：ほぼ同じ所なので、小さな差だけ寄せる
+      }
+    }
+    const o = M.players[1];
+    const near = Math.hypot(bp.x - o.x, bp.z - o.z) < 3.2;
+    const wait = M.lastHitter === 0 && M.live && M.phase === 'rally' && !M.held && M.ball.v.z < 0 && bp.z < o.z + 0.7 && near;
+    if (wait && !VIS.hold && !VIS.used) { VIS.hold = { x: bp.x, y: Math.max(0.3, bp.y), z: bp.z }; VIS.holdT = t; VIS.used = true; }
+    if (VIS.hold) {
+      if (wait && t - VIS.holdT < 1.5) { const k = Math.min(1, (t - VIS.holdT) / 1.5) * 0.08; p = { x: VIS.hold.x + (bp.x - VIS.hold.x) * k, y: VIS.hold.y + (bp.y - VIS.hold.y) * k, z: VIS.hold.z + (bp.z - VIS.hold.z) * k }; }
+      else if (M.lastHitter === 0) { VIS.hold = null; from(bp); } // 待ちきれない・点が決まった：見えている所から本当の所へ寄せる
+      else VIS.hold = null;
+    }
+    if (VIS.off) {
+      const k = (t - VIS.t0) / 0.35;
+      if (k >= 1 || k < 0) VIS.off = null;
+      else { const e = 1 - k * k * (3 - 2 * k); p = { x: p.x + VIS.off.x * e, y: p.y + VIS.off.y * e, z: p.z + VIS.off.z * e }; }
+    }
+    VIS.shown = { x: p.x, y: p.y, z: p.z };
+    return p;
   }
 
   // ---------- 毎コマ ----------
@@ -889,7 +983,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ball.visible = showBall; shadow.visible = showBall;
     if (M && M.held) { // 手に持っている時は、左手の先に
       const sv = VS[M.score.server], lh = sv.ch.userData.parts.larm; sv.ch.updateMatrixWorld(true); _a.set(0, -0.72, 0.06); lh.localToWorld(_a); ball.position.copy(_a);
-    } else ball.position.set(bp.x, bp.y, bp.z);
+    } else { const vp = visBall(M, bp, t); ball.position.set(vp.x, vp.y, vp.z); }
     if (M) { const v = M.ball.v, sp = Math.hypot(v.x, v.z); ball.rotation.x -= (v.z / COURT.ballR) * dt * 0.25; ball.rotation.z += (v.x / COURT.ballR) * dt * 0.25; void sp; }
     shadow.position.set(ball.position.x, 0.016, ball.position.z);
     { const h = Math.max(0, ball.position.y - COURT.ballR); shadow.material.opacity = clamp(0.45 - h * 0.08, 0.12, 0.45); shadow.scale.setScalar(1 + h * 0.18); }
@@ -928,9 +1022,9 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   renderer.setAnimationLoop(frame);
   startScreen();
   const api = {
-    get M() { return G.M; }, G, get VS() { return VS; }, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
+    get M() { return G.M; }, G, get VS() { return VS; }, ball, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
-    destroy() { if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
+    destroy() { unZoomLock(); if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
   };
   window.TENNIS = api; // 確かめ用
   return api;
