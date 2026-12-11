@@ -21,7 +21,52 @@ export const EMB = {
   phoenix: { name: '不死の紋章', icon: 'sun#ffb040', when: '倒れそうな時', d: '1 回だけ HP 1 で耐える', at: 40, on: (f) => { f.endure = true; f.regen = (f.regen || 0) + 0.01; } },
   banner: { name: '軍旗の紋章', icon: 'megaphone#ffcf5a', when: '戦いの始め', d: '仲間みんなの攻撃 +8%', at: 50, team: true, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.08; } },
   star: { name: '星詠みの紋章', icon: 'star#ffd84a', when: 'いつも', d: '会心率 +15%・会心 +20%', at: 75, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.15; f.critMul = (f.critMul || 1) * 1.2; } },
+  // ---- 大ボスの宝箱からまれに出る（boss：その敵のキー） ----
+  e_nushi: { name: '洞窟の主の紋章', icon: 'claw#c87a3a', when: '大ボスに', d: '受けるダメージ -15%', boss: 'boss', on: (f) => { f.bossDef = (f.bossDef || 1) * 0.85; } },
+  e_bat: { name: '闇翼の紋章', icon: 'feather#6a4ab0', when: 'いつも', d: '速さ +10%・会心率 +5%', boss: 'b50', on: (f) => { f.spdMul = (f.spdMul || 1) * 1.1; f.critAdd = (f.critAdd || 0) + 0.05; } },
+  e_slime: { name: '大王の紋章', icon: 'droplet#4cb85c', when: '戦いの始め', d: 'HP 15% のシールド', boss: 'b75', on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.15); } },
+  e_pharaoh: { name: '黄金の紋章', icon: 'sparkles#e0a020', when: 'いつも', d: '攻撃 +10%・会心 +10%', boss: 'b100', on: (f) => { f.atkMul = (f.atkMul || 1) * 1.1; f.critMul = (f.critMul || 1) * 1.1; } },
+  e_eye: { name: '魔眼の紋章', icon: 'eye#9a4ee0', when: '弱体した時', d: '弱体が 1 ターン長い', boss: 'r_eye', on: (f) => { f.stPlus = 1; } },
+  e_angel: { name: '天翼の紋章', icon: 'sun#c8a040', when: '自分の番ごと', d: 'HP 2% 回復', boss: 'r_angel', on: (f) => { f.regen = (f.regen || 0) + 0.02; } },
+  // ---- 記録の達成（rec：k の数が n 以上。島の記録と、この端末の冒険の記録） ----
+  r_fish: { name: '釣り人の紋章', icon: 'heart#3aa0e0', when: '回復する時', d: '回復の量 +12%', rec: { k: 'fished', n: 100, t: '魚を 100 匹釣る' }, on: (f) => { f.healMul = (f.healMul || 1) * 1.12; } },
+  r_clear: { name: '踏破の紋章', icon: 'sword#e0a020', when: 'いつも', d: '攻撃 +10%', rec: { k: 'clears', n: 1, t: '100 階まで上りきる' }, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.1; } },
+  r_kill: { name: '討伐の紋章', icon: 'skull#e05a48', when: '大ボスに', d: '与えるダメージ +15%', rec: { k: 'bkills', n: 10, t: '大ボスを 10 体倒す' }, on: (f) => { f.bossx = (f.bossx || 0) + 0.15; } },
+  r_raid: { name: '連帯の紋章', icon: 'swords#9a4ee0', when: '戦いの始め', d: '仲間みんなの速さ +5%', team: true, rec: { k: 'raid', n: 3, t: 'レイドで 3 体倒す' }, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.05; } },
+  // ---- 役職の専用（job の役職だけ・役職 Lv で手に入る） ----
+  j_sw1: { name: '剣気の紋章', icon: 'sword#ff6a5a', when: 'いつも', d: '攻撃 +12%', job: 'sword', lv: 10, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.12; } },
+  j_sw2: { name: '連撃の紋章', icon: 'zap#ffb040', when: 'いつも', d: '会心率 +10%', job: 'sword', lv: 20, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.1; } },
+  j_sw3: { name: '剣聖の紋章', icon: 'flame#ff4030', when: 'HP が半分より下', d: '攻撃 +45%', job: 'sword', lv: 30, on: (f) => { f.lowAtk = (f.lowAtk || 0) + 0.45; } },
+  j_kn1: { name: '鉄壁の紋章', icon: 'shield#7cb8ff', when: '戦いの始め', d: 'HP 20% のシールド', job: 'knight', lv: 10, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.2); } },
+  j_kn2: { name: '守護騎士の紋章', icon: 'shield#4a7ad8', when: '3回受けた時', d: '最大 HP 35% のシールド', job: 'knight', lv: 20, on: (f) => { f.hitStack = 0.35; } },
+  j_kn3: { name: '不屈の紋章', icon: 'sun#ffcf5a', when: '倒れそうな時', d: '1 回だけ HP 1 で耐える', job: 'knight', lv: 30, on: (f) => { f.endure = true; } },
+  j_mg1: { name: '魔力の紋章', icon: 'wand#b070ff', when: 'いつも', d: '攻撃 +12%', job: 'mage', lv: 10, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.12; } },
+  j_mg2: { name: '詠唱の紋章', icon: 'zap#8fd8ff', when: '戦いの始め', d: 'ゲージ +40 で先に動く', job: 'mage', lv: 20, on: (f) => { f.g0 = Math.min(90, (f.g0 || 0) + 40); } },
+  j_mg3: { name: '大魔導の紋章', icon: 'meteor#ff8a40', when: 'いつも', d: '会心率 +8%・会心 +25%', job: 'mage', lv: 30, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.08; f.critMul = (f.critMul || 1) * 1.25; } },
+  j_bw1: { name: '鷹の目の紋章', icon: 'crosshair#8fd8ff', when: 'いつも', d: '会心率 +12%', job: 'bow', lv: 10, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.12; } },
+  j_bw2: { name: '早撃ちの紋章', icon: 'wind#86e8a0', when: 'いつも', d: '速さ +15%', job: 'bow', lv: 20, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.15; } },
+  j_bw3: { name: '狩人の紋章', icon: 'triple#ffcf5a', when: '大ボスに', d: '与えるダメージ +20%', job: 'bow', lv: 30, on: (f) => { f.bossx = (f.bossx || 0) + 0.2; } },
+  j_cl1: { name: '祈りの紋章', icon: 'cross#e0b840', when: '回復する時', d: '回復の量 +20%', job: 'cleric', lv: 10, on: (f) => { f.healMul = (f.healMul || 1) * 1.2; } },
+  j_cl2: { name: '慈愛の紋章', icon: 'heart#ff8aa8', when: '戦いの始め', d: '仲間みんなの回復 +10%', job: 'cleric', lv: 20, team: true, on: (f) => { f.healMul = (f.healMul || 1) * 1.1; } },
+  j_cl3: { name: '聖域の紋章', icon: 'sun#f0d060', when: '自分の番ごと', d: 'HP 2% 回復', job: 'cleric', lv: 30, on: (f) => { f.regen = (f.regen || 0) + 0.02; } },
+  j_hx1: { name: '呪詛の紋章', icon: 'droplet#86e85a', when: '毒にした時', d: '毒のダメージ +60%', job: 'hex', lv: 10, on: (f) => { f.poisonMul = (f.poisonMul || 1) * 1.6; } },
+  j_hx2: { name: '衰弱の紋章', icon: 'web#a080ff', when: '弱体した時', d: '弱体が 1 ターン長い', job: 'hex', lv: 20, on: (f) => { f.stPlus = 1; } },
+  j_hx3: { name: '怨念の紋章', icon: 'moon#c08aff', when: '仲間が倒れた時', d: '攻撃と速さ +20%', job: 'hex', lv: 30, on: (f) => { f.mourn = 0.2; } },
 };
+// 持っているか：at（その階に着いた）・boss（宝箱から出た＝got）・rec（記録の数）・job（その役職の Lv）
+export function embHave(k, { top = 0, job = null, lv = 0, got = [], rec = {} } = {}) {
+  const E = EMB[k]; if (!E) return false;
+  if (E.job) return E.job === job && lv >= E.lv;
+  if (E.boss) return got.includes(k);
+  if (E.rec) return (rec[E.rec.k] || 0) >= E.rec.n;
+  return (top || 0) >= (E.at || 0);
+}
+// 使える紋章のキー（役職の専用はその役職だけ）
+export const embKeysFor = (job) => Object.keys(EMB).filter((k) => !EMB[k].job || EMB[k].job === job);
+// 大ボスの宝箱から出る紋章（敵のキー → 紋章のキー）と出る割合
+export const BOSS_EMB = Object.fromEntries(Object.entries(EMB).filter(([, E]) => E.boss).map(([k, E]) => [E.boss, k]));
+export const BOSS_EMB_P = 0.12;
+
 export const embOpen = (E, top) => (top || 0) >= E.at;
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
 export const FORGE = {

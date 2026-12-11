@@ -8,7 +8,7 @@
 import * as G from './rules.js';
 import { JOB_KEYS, jobOfName } from '../jobs/data.js';
 import { learned, recSkills } from './skills20.js';
-import { applyKit, KEYP } from './kit.js';
+import { applyKit, KEYP, EMB, BOSS_EMB, BOSS_EMB_P } from './kit.js';
 
 export const FLOOR_MAX = 100;   // 100 階で踏破
 export const BOSS_EVERY = 25;   // 大ボスの階
@@ -148,10 +148,12 @@ export const DROP = {
   a_ring: { name: '光輪のかけら', icon: 'sun#e0a020', set: 'angel', mat: 'ring' },
   a_core: { name: '天の心核', icon: 'heart#3aa0e0', set: 'angel', mat: 'core' },
 };
+for (const [k, E] of Object.entries(EMB)) if (E.boss) DROP['emb_' + k] = { name: E.name, icon: E.icon, emb: k }; // 宝箱から出る紋章
 export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材
 export function rollDrop(run) {
   const R = G.makeRng('drop:' + run.seed + ':' + run.floor + ':' + run.wins), t = floorType(run.floor), out = {};
   const add = (k, n) => { if (n > 0) out[k] = (out[k] || 0) + n; };
+  { const bk = run.raid || (t === 'boss' ? bossOf(run.floor) : null), ek = bk && BOSS_EMB[bk]; if (ek && R() < BOSS_EMB_P) add('emb_' + ek, 1); } // そのボスの紋章（まれに・宝箱で光る）
   if (run.raid === 'r_eye') { add('e_shard', 4 + R.int(3)); if (R() < 0.6) add('e_tear', 1); if (R() < 0.15) add('e_core', 1); add('stone', 3); } // 魔眼の素材（job_test.html と同じ割合）
   else if (run.raid === 'r_angel') { add('a_feather', 4 + R.int(3)); if (R() < 0.6) add('a_ring', 1); if (R() < 0.15) add('a_core', 1); add('stone', 3); }
   else if (run.raid) { add('stone', 5); add('shard', 8); add('hiden', 1); }

@@ -50,7 +50,11 @@ const setEq = (k, eq) => { const o = ls().get(EQK, {}) || {}; o[k] = eq; ls().se
 const best = () => ls().get(BEST, { top: 0, clears: 0 });
 const ROLE = { sword: 'dps', knight: 'tank', mage: 'dps', bow: 'dps', cleric: 'heal', hex: 'debuff' };
 // 紋章：役職ごとに 1 つ（手に入れていない物は おすすめ にもどす）
-const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && K.embOpen(K.EMB[x], top) ? x : K.recEmb(ROLE[k], top); };
+const EMBGOT = 'town.dg.embgot', BKILLS = 'town.dg.bkills';
+let islandRec = null; // 島の記録（魚の数など）。持ち物の画面を開いた時か、紋章のタブで 1 度だけ読む
+const embCtx = (k = myJob()) => { const b = best(); let rl = 0; try { rl = Math.max(0, ((JSON.parse(localStorage.getItem('town.raidTest')) || {}).lvl | 0) - 1); } catch (e) { rl = 0; } return { top: b.top || 0, job: k, lv: myLv(k), got: ls().get(EMBGOT, []) || [], rec: { clears: b.clears || 0, bkills: ls().get(BKILLS, 0) | 0, raid: rl, ...(islandRec || {}) } }; };
+const embOwn = (x, k = myJob()) => K.embHave(x, embCtx(k));
+const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && (!K.EMB[x].job || K.EMB[x].job === k) && embOwn(x, k) ? x : K.recEmb(ROLE[k], top); };
 const setEmb = (k, x) => { const o = ls().get(EMB, {}) || {}; o[k] = x; ls().set(EMB, o); };
 // 技の★：修行（道場）で技を使うと稽古の数がたまり、★2・3・4 になる（どのモードでも効く）
 const MAST_T = [8, 24, 50];
@@ -238,17 +242,36 @@ function tabSkill(body, k) {
 }
 // 紋章：1 人 1 つ。録画のパッシブと同じ形（名前・いつ・何が起きる）のカード。手に入れていない物は暗く
 function tabEmb(body, k) {
-  const top = best().top || 0, cur = myEmb(k), keys = Object.keys(K.EMB), have = keys.filter((x) => K.embOpen(K.EMB[x], top)), locked = keys.filter((x) => !have.includes(x));
+  const top = best().top || 0, cur = myEmb(k), keys = K.embKeysFor(k), have = keys.filter((x) => embOwn(x, k)), locked = keys.filter((x) => !have.includes(x));
+  if (!islandRec) loadIslandRec().then((r) => { if (r && $('#dgcbody') && tab === 'emb') viewPrep('emb'); });
   const E = K.EMB[cur], [n0, c0] = E.icon.split('#');
   body.innerHTML = `<div class="dgc-bar1"><span>${JOB[k].name}の紋章（1 つ）</span><button type="button" class="dg-btn sub dgc-rec" id="dgcrec">${lic('star', 'e0a020', 16)}おすすめ</button></div>
     <div class="dgc-embc" style="--ec:#${c0}"><span class="dgc-embi">${lic(n0, c0, 34)}</span><span class="dgc-embt"><b>${E.name}</b><span><i>いつ</i>${E.when}</span><span><i>効果</i>${E.d}</span></span></div>
     ${embUpHtml(cur)}
     <ul class="dgc-list">${have.map((x) => { const M = K.EMB[x], [n, c] = M.icon.split('#'); return row(`data-e="${x}"`, `<i class="dgc-no${x === cur ? '' : ' off'}">${x === cur ? '✓' : ''}</i>${lic(n, c, 22)}`, M.name, `<i class="dgc-when">${M.when}</i>${M.d}`, '', x === cur ? 'on' : ''); }).join('')}
-      ${locked.slice(0, 2).map((x) => row('disabled', `<i class="dgc-no off"></i>${lic('lock', '888', 20)}`, K.EMB[x].name, `<i class="dgc-when">${K.EMB[x].when}</i>${K.EMB[x].d}`, `${K.EMB[x].at}階で`, 'lock')).join('')}</ul>
-    ${locked.length > 2 ? `<p class="dgc-hint">ほかに ${locked.length - 2} こ（上の階で出る）</p>` : ''}`;
+    </ul>
+    <h3 class="dgc-h">${lic('lock', '888', 16)}<span>まだ持っていない紋章 ${locked.length}</span></h3>
+    <ul class="dgc-list dgc-lockl">${locked.map((x) => { const M = K.EMB[x], [n, c] = M.icon.split('#'); return `<li class="dgc-lk"><span class="dgc-lki">${lic(n, c, 20)}</span><span class="dgc-lkt"><b>${M.name}</b><small><i class="dgc-when">${M.when}</i>${M.d}</small><small class="dgc-how">${lic('key', 'c8a040', 12)}${embHow(x)}</small></span></li>`; }).join('')}</ul>`;
   body.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => { setEmb(k, b.dataset.e); viewPrep('emb'); }));
   $('#dgcrec').addEventListener('click', () => { setEmb(k, K.recEmb(ROLE[k], top)); viewPrep('emb'); });
   $('#dgcembup')?.addEventListener('click', () => { const s = embStar(cur), c = EMB_COST[s]; if (!c) return; const bag = ls().get(BAG, {}) || {}; if (!Object.entries(c).every(([m, x]) => (bag[m] || 0) >= x)) return; for (const [m, x] of Object.entries(c)) bag[m] -= x; ls().set(BAG, bag); const o = ls().get(EMBSTAR, {}) || {}; o[cur] = s + 1; ls().set(EMBSTAR, o); sfxSoft(); viewPrep('emb'); });
+}
+// 手に入れ方（1 行）
+function embHow(x) {
+  const E = K.EMB[x];
+  if (E.job) return `${JOB[E.job].name} Lv${E.lv} で手に入る`;
+  if (E.boss) return `${(G.ENEMIES[E.boss] || {}).name || '大ボス'}の宝箱からまれに`;
+  if (E.rec) { const v = embCtx().rec[E.rec.k] || 0; return `${E.rec.t}（今 ${Math.min(v, E.rec.n)}/${E.rec.n}）`; }
+  return `${E.at} 階に着くと手に入る`;
+}
+// 島の記録（村人の暮らし）を 1 度だけ読む。書き込みはしない
+async function loadIslandRec() {
+  try {
+    const [{ whoami }, { load }] = await Promise.all([import('../mine.js'), import('../common.js')]);
+    const W = await whoami(), v = W.villager || { key: 'sample' }, life = await load('life').catch(() => ({})), L = (life && life[v.key]) || (W.me && W.me.life) || {};
+    const f = L.fished; islandRec = { fished: Array.isArray(f) ? f.length : f && typeof f === 'object' ? f.total | 0 : f | 0 };
+  } catch (e) { islandRec = { fished: 0 }; }
+  return islandRec;
 }
 // 大ボスの素材の使い道：技の稽古（1 つで +MAT_PTS）と、紋章の★（★2・★3。★ごとに 攻撃・回復 +5%）
 const MAT_PTS = 8, BOSS_MATS = ['b_fang', 'b_wing', 'b_slime', 'b_sand'], EMBSTAR = 'town.dg.embstar';
@@ -700,7 +723,7 @@ const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAw
 function popItems(drops, sfx) {
   const panel = [...document.querySelectorAll('.cfx-panel')].pop(); if (!panel) return;
   const box = document.createElement('ul'); box.className = 'dgc-pop';
-  box.innerHTML = drops.map(([k, n]) => `<li>${dIc(k, 26)}<b>${F.DROP[k].name}</b><em>×${n}</em></li>`).join('');
+  box.innerHTML = drops.sort((a, b) => (a[0].startsWith('emb_') ? 1 : 0) - (b[0].startsWith('emb_') ? 1 : 0)).map(([k, n]) => k.startsWith('emb_') ? `<li class="emb">${dIc(k, 40)}<b>${F.DROP[k].name}</b><em>紋章</em></li>` : `<li>${dIc(k, 26)}<b>${F.DROP[k].name}</b><em>×${n}</em></li>`).join(''); // 紋章はいちばん最後に・光る
   panel.appendChild(box); C.hydrate && C.hydrate();
   const li = [...box.children], t0 = 3900; // 光がはじけたあと（chestfx の TB＝2.75 秒 ＋ 名前が出るまで）
   setTimeout(() => box.classList.add('on'), t0 - 200);
@@ -735,6 +758,7 @@ export function record(run) {
   for (const [k, n] of Object.entries(run.drops || {})) {
     const D = F.DROP[k];
     if (D && D.set) { const o = rsGet(D.set); if (D.keyOf) o.keys += n; else o.m[D.mat] = (o.m[D.mat] || 0) + n; rsSet(D.set, o); continue; } // 鍵・レイドの素材は job_test.html と同じ所へ
+    if (D && D.emb) { const got = ls().get(EMBGOT, []) || []; if (!got.includes(D.emb)) { got.push(D.emb); ls().set(EMBGOT, got); } else { const m = BOSS_MATS[(Object.keys(K.BOSS_EMB).indexOf(K.EMB[D.emb].boss)) % 4]; bag[m] = (bag[m] || 0) + 3; } continue; } // もう持っている紋章は大ボスの素材 3 つに
     bag[k] = (bag[k] || 0) + n;
   }
   ls().set(BAG, bag);
@@ -750,7 +774,7 @@ async function recApi() {
 async function report(run, end) {
   const A = await recApi(); if (!A) return;
   const sent = run.sent || {}, drops = {};
-  for (const [k, n] of Object.entries(run.drops || {})) { const d = n - (sent[k] || 0); if (d > 0) drops[k] = d; }
+  for (const [k, n] of Object.entries(run.drops || {})) { const d = n - (sent[k] || 0); if (d > 0 && !k.startsWith('emb_')) drops[k] = d; }
   run.sent = { ...(run.drops || {}) }; C.save();
   const body = { run: run.seed.replace(/[^a-z0-9]/g, '').slice(0, 24).padEnd(4, '0'), mode: run.mode === 'boss' ? 'boss' : 'climb', floor: run.floor, end: !!end, won: run.phase === 'clear', drops };
   try { await A.api(A.config, '/play/dungeon', body); } catch (e) { console.warn('ダンジョンの記録', e && (e.code || e.message)); }
@@ -762,6 +786,7 @@ export function after(res) {
   const out = F.applyClimb(run, res);
   if (out.win && run.mode === 'boss' && !run.raid) { // 大ボス：1 日 2 体まで宝箱。こえた分は何も出ない
     if (bossLeft() > 0) { bossCount(); run.chest = 1; } else { run.drops = {}; run.capped = 1; }
+    ls().set(BKILLS, (ls().get(BKILLS, 0) | 0) + 1); // 記録：倒した大ボスの数（この端末）
   }
   if (out.win) { const r = gainXp(myJob(), run.raid || F.floorType(out.floor) === 'boss' ? 6 : 1); if (r.lv > (run.lvShown || 0)) run.lvShown = r.lv; } // 役職の経験：1 階で 1・大ボスで 6
   if (out.win && run.phase !== 'clear' && run.mode !== 'boss' && out.floor % F.BLESS_EVERY === 0) report(run, false); // 10 階ごとのまとめ送り
@@ -856,6 +881,11 @@ function addStyle() {
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
 .dgc-embuph{margin-top:12px!important}
+.dgc-pop li.emb{background:radial-gradient(circle,#fff6c8 0,#ffe08a 60%,#f0c050 100%)!important;box-shadow:0 0 0 2px #f0c050,0 0 18px 4px rgba(255,214,90,.85)!important;animation:dgcEmbGlow 1.4s ease-in-out infinite}.dgc-pop li.emb b{font-size:17px}
+@keyframes dgcEmbGlow{50%{box-shadow:0 0 0 2px #f0c050,0 0 28px 8px rgba(255,214,90,1)}}
+.dgc-lockl{opacity:.92}.dgc-lk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#f6f2ea;border:2px dashed #d8ccb4}
+.dgc-lki{width:32px;height:32px;flex:none;display:grid;place-items:center;filter:grayscale(.6);opacity:.8}.dgc-lkt{display:grid;gap:1px;min-width:0}.dgc-lkt b{font-size:14px;white-space:nowrap}
+.dgc-lkt small{display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dgc-how{color:#8a6a20}
 .dgc-shd{display:grid;gap:6px;margin:0 0 8px;padding:10px;border-radius:14px;background:linear-gradient(#f4f9ff,#e4f0ff);border:2px solid #b8d4f4;box-shadow:0 3px 0 #a8c4e4}
 .dgc-shd1{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-weight:800}.dgc-shd1 b{margin-left:auto;font-size:20px}
 .dgc-shd2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dgc-shd2 .dg-btn{display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:14px;padding:8px 4px;min-width:0}
