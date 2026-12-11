@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>レイド（ためし）</title><link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }</script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#1a0e0a;font-family:'BIZ UDPGothic','Yu Gothic UI',sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#st{position:fixed;inset:0}
+canvas{display:block}
+button{font-family:inherit;border:0;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+.hud button{pointer-events:auto}
+.top{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(92%,760px);text-align:center}
+.tt{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.tag{background:#e0402a;border:2px solid #ffd23f;border-radius:999px;padding:2px 12px;font-weight:900;font-size:15px}
+.nm{font-weight:900;font-size:22px;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.bar{margin-top:6px;height:18px;border-radius:9px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.8);overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#ff5a2a,#ffb03a);transition:width .25s}
+.bar b{position:absolute;inset:0;font-size:12px;line-height:14px;font-weight:900;text-shadow:0 1px 2px #000;white-space:nowrap}
+.sub{display:flex;justify-content:space-between;margin-top:5px;font-size:13px;font-weight:800;white-space:nowrap;text-shadow:0 1px 2px #000}
+.left{position:absolute;left:12px;top:96px;background:rgba(20,10,8,.66);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:800;width:max-content;min-width:178px;max-width:300px;box-sizing:border-box}
+.left h4{margin:0 0 5px;font-size:13px;color:#ffd23f;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.left #rk>div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;padding:2px 0}
+.left #rk>div span,.left #rk>div b{flex:none}/* 名前は「…」で切らない：入らない時は updRank で行の字を小さくする */
+.me{color:#8affc0}
+.feed{position:absolute;right:12px;top:96px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+.feed span{display:flex;gap:4px;background:rgba(20,10,8,.66);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;white-space:nowrap;animation:fin .3s}
+.feed span em{font-style:normal}
+.feed b{color:#ffd23f}
+@keyframes fin{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.bot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;white-space:nowrap}
+.cnt{background:rgba(20,10,8,.7);border-radius:999px;padding:7px 14px;font-weight:900;font-size:14px}
+.go{background:linear-gradient(#ffcf3f,#f29a1a);color:#4a2a08;border-radius:999px;padding:9px 22px;font-weight:900;font-size:17px;box-shadow:0 3px 0 #b86a10}
+.go:disabled{background:linear-gradient(#9a948e,#6e6862);color:#2a2622;box-shadow:0 3px 0 #4a4642;cursor:default}
+.reset{position:absolute;right:12px;bottom:14px;background:rgba(20,10,8,.6);color:#d8c8c0;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800}
+.reset.toplay{right:auto;left:12px}
+#dm{position:absolute;inset:0;overflow:hidden}
+.dmg{position:absolute;left:0;top:0;font-weight:900;font-size:15px;color:#fff;text-shadow:0 2px 0 #7a3a1a,0 0 5px #000;white-space:nowrap;will-change:transform,opacity}
+.dmg.m{font-size:22px;text-shadow:0 2px 0 #b8401a,0 0 6px #000}
+.dmg.c{color:#ffd23f;font-size:30px;text-shadow:0 2px 0 #a8401a,0 0 8px #ff6a1a}
+.dmg.h{color:#ff6a6a;font-size:22px;text-shadow:0 2px 0 #5a0a0a,0 0 5px #000}
+.dmg small{display:block;font-size:10px;line-height:1.1;color:#fff;text-align:center;text-shadow:0 1px 2px #000,0 0 3px #000}
+.alab{position:absolute;left:0;top:0;font-size:10px;font-weight:900;padding:1px 6px;border-radius:8px;background:rgba(20,10,8,.62);border:1px solid var(--c);color:#fff;white-space:nowrap;pointer-events:none;display:none}
+.alab.on{display:block}
+.cfm{margin:4px 0 10px;text-align:center;font-size:14px;font-weight:900;color:#ffb0a0;white-space:nowrap}
+.cfm2{display:flex;gap:8px;justify-content:center}
+.dmg.g{color:#8affa8;font-size:22px;text-shadow:0 2px 0 #0a4a1a,0 0 5px #000}
+/* 戦い中 */
+.bonly,.fonly{display:none}
+body.battle .ionly{display:none}
+body.battle .bonly{display:flex}
+body.fight .fonly{display:flex}
+.binfo{position:absolute;left:50%;top:94px;transform:translateX(-50%);gap:14px;background:rgba(20,10,8,.7);border-radius:999px;padding:5px 16px;font-weight:900;font-size:15px;white-space:nowrap}
+.binfo b{color:#ffd23f}
+.warn{position:absolute;left:50%;top:27%;transform:translate(-50%,-50%);font-weight:900;font-size:44px;color:#ff3a2a;-webkit-text-stroke:2px #fff;text-shadow:0 0 14px #ff2a00,0 4px 0 #5a0a00;white-space:nowrap;opacity:0;transition:opacity .1s}
+.warn.on{opacity:1;animation:shake .18s infinite}
+.warn{z-index:6;padding:2px 20px 6px;border-radius:16px;background:rgba(40,4,0,.62);box-shadow:0 0 0 2px rgba(255,90,40,.5)} /* ダメージ数字の上にはっきり出す（重なって読めないため） */
+@keyframes shake{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,-50%) scale(1.06)}}
+.gm{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:5px;background:rgba(20,10,8,.72);border-radius:14px;padding:6px 14px 8px;white-space:nowrap}
+.gm.on{display:flex}
+.gm b{font-size:22px;font-weight:900;color:#9adfff}
+.gbar{width:170px;height:12px;border-radius:6px;background:rgba(0,0,0,.6);border:1.5px solid rgba(255,255,255,.85);overflow:hidden}
+.gbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3a8aff,#9adfff)}
+.gbar i.full{background:linear-gradient(90deg,#ffd23f,#fff2a0)}
+.tr{position:absolute;left:0;top:0;width:0;height:0;display:none}
+.tr.on{display:block}
+.tr .tg,.tr .sh{position:absolute;left:-50px;top:-50px;width:100px;height:100px;border-radius:50%;box-sizing:border-box}
+.tr .tg{border:5px solid rgba(255,230,120,.95);box-shadow:0 0 12px #ffb000,inset 0 0 10px #ffb000}
+.tr .sh{border:4px solid #fff;box-shadow:0 0 10px #ff6a2a}
+.dodge{position:absolute;top:52%;transform:translateY(-50%);width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.85)!important;color:#fff;font-size:34px;font-weight:900;display:none;align-items:center;justify-content:center;touch-action:manipulation}
+.dodge.on{display:flex;animation:dpulse .5s infinite alternate}
+@keyframes dpulse{to{background:rgba(255,255,255,.34)}}
+#dl{left:16px}#dr{right:16px}
+.pop{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);font-weight:900;font-size:30px;white-space:nowrap;opacity:0}
+.pop.on{animation:popa 1s forwards}
+@keyframes popa{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}70%{opacity:1;transform:translate(-50%,-60%) scale(1)}100%{opacity:0;transform:translate(-50%,-75%)}}
+.pop.g{color:#9adfff;text-shadow:0 0 10px #3a8aff,0 3px 0 #0a2a5a}
+.pop.p{color:#ffe04a;text-shadow:0 0 12px #ffb000,0 3px 0 #5a2a00;font-size:34px}
+.pop.o{color:#ffb86a;text-shadow:0 0 10px #ff7a00,0 3px 0 #4a2000}
+.pop.r{color:#ff8a7a;text-shadow:0 0 10px #ff2a00,0 3px 0 #5a0a00}
+.flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,30,0,.55));opacity:0;transition:opacity .35s}
+.flash.on{opacity:1;transition:none}
+.bact{position:absolute;left:0;right:0;bottom:0;height:0}
+.hpw{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;background:rgba(20,10,8,.72);border-radius:12px;padding:6px 10px;font-weight:900;font-size:12px;white-space:nowrap}
+.hpw div.r{display:flex;align-items:center;gap:6px}.hpw div.r span{width:20px}
+.mhp.mp i{background:linear-gradient(90deg,#3a7aff,#7ad0ff)}
+.hpw em{font-style:normal;color:var(--jc,#ffd23f)}
+.mhp{width:120px;height:9px;border-radius:5px;background:rgba(0,0,0,.6);border:1.5px solid rgba(255,255,255,.85);overflow:hidden}
+.mhp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3adf7a,#b0ff6a);transition:width .2s}
+.mhp i.low{background:linear-gradient(90deg,#ff4a2a,#ffa03a)}
+.hpw small{font-size:11px;font-weight:800;color:rgba(255,255,255,.78)}
+.ci{display:grid;place-items:center;border-radius:50%;background:var(--c);color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.16),0 0 0 2px #fff,0 0 0 3.5px var(--c)}
+.ci svg{width:56%;height:56%;stroke-width:2.3}
+.ci .rw{display:grid;place-items:center;width:100%;height:100%;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}
+.ci .rimg{display:block;width:72%;height:72%;background:#fff;-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
+.sb{position:absolute;display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0!important;padding:0;color:#fff;font:inherit;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
+.sb .iw{position:relative;width:var(--d);height:var(--d);transition:transform .08s}
+.sb .ci{position:absolute;inset:0;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 2.5px #fff,0 0 0 4.5px var(--c),0 5px 12px rgba(0,0,0,.55)}
+.sb:active .iw,.sb.held .iw{transform:scale(.92)}
+.sb .cdv{position:absolute;inset:0;border-radius:50%;display:none;place-items:center;font-style:normal;font-size:16px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;background:conic-gradient(rgba(12,8,6,.7) calc(var(--p,0)*1turn),transparent 0)}
+.sb.cool .cdv{display:grid}
+.sb.low .ci{filter:brightness(.42) saturate(.5)}
+.sb .mp{position:absolute;right:-7px;top:-7px;min-width:24px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#2a5ad8;border:1.5px solid #fff;font-style:normal;font-size:11px;font-weight:900;line-height:15px;text-align:center;color:#fff}
+.sb.low .mp{background:#d8352c}
+.sb .sn{font-size:11px;font-weight:900;white-space:nowrap;line-height:1;text-shadow:0 1px 2px #000,0 0 5px #000,0 0 2px #000}
+.sks{position:absolute;right:6px;bottom:140px;display:flex}
+.sks .sb{position:relative;width:86px;--d:54px}
+.atk{right:18px;bottom:26px;--d:84px} .grd{left:18px;bottom:26px;--d:66px}
+.atk .sn,.grd .sn{font-size:13px}
+.atk.bonus .ci{box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 2.5px #fff,0 0 0 4.5px #ffd23f,0 0 22px #ffb000}
+.grd.held .ci{box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 0 0 2.5px #fff,0 0 0 4.5px #9ad8ff,0 0 24px #4aa8ff}
+/* リザルト */
+.res{position:relative;width:min(90vw,340px);box-sizing:border-box;margin-top:20px;padding:36px 18px 14px;border-radius:18px;background:linear-gradient(170deg,#261c3e,#140e24 58%,#0c0816);border:1.5px solid #d8b25a;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 18px 44px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08);text-align:center;color:#fff;animation:cin .35s}
+.res.rwin::before{content:'';position:absolute;left:50%;top:0;width:460px;height:460px;transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(rgba(255,214,110,.22) 0 7deg,transparent 7deg 18deg);-webkit-mask:radial-gradient(circle,#000 22%,transparent 68%);mask:radial-gradient(circle,#000 22%,transparent 68%);z-index:-1;animation:rays 14s linear infinite;pointer-events:none}
+@keyframes rays{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.rban{position:absolute;left:50%;top:-24px;transform:translateX(-50%);padding:10px 38px 12px;font-size:24px;font-weight:900;letter-spacing:.04em;white-space:nowrap;clip-path:polygon(0 0,100% 0,93% 50%,100% 100%,0 100%,7% 50%)}
+.res.rwin .rban{background:linear-gradient(#fff0a0,#f2b632 52%,#c27a12);color:#4a2400;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.res.rlose .rban{background:linear-gradient(#41539e,#3b2a7c);color:#ebe6ff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.rboss{font-size:12px;font-weight:800;color:rgba(255,255,255,.5);white-space:nowrap;margin-bottom:10px}
+.rhead{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
+.rface{width:46px;height:46px;image-rendering:pixelated;border-radius:9px;border:2px solid var(--jc);box-shadow:0 0 12px var(--jc);background:#000}
+.rhead div{text-align:left;white-space:nowrap}
+.rhead b{display:block;font-size:17px;font-weight:900;color:var(--jc);line-height:1.2}
+.rhead small,.rbig small,.rcell small{display:block;font-size:11px;font-weight:800;color:rgba(255,255,255,.5);letter-spacing:.04em;white-space:nowrap}
+.rbig{margin-top:6px}
+.rcell small,.rbig small{margin-bottom:3px}
+.rbig b{display:block;font-size:40px;font-weight:900;line-height:1.1;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0;border-top:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1)}
+.rcell{padding:8px 2px;min-width:0}
+.rcell+.rcell{border-left:1px solid rgba(255,255,255,.1)}
+.rcell b{font-size:18px;font-weight:900;white-space:nowrap}
+.rrew{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 7px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);white-space:nowrap}
+.chip b{font-size:18px;font-weight:900;color:#ffe080}
+.chip small{font-size:11px;font-weight:800;color:rgba(255,255,255,.6)}
+.chip.rare b{font-size:14px;color:#e2bcff}
+.chip.acc img{width:22px;height:22px;image-rendering:pixelated}.chip.acc b{font-size:14px;color:#ffd0a0}
+.chip svg{width:20px;height:20px;fill:none;stroke:#e2bcff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.coin{flex:none;width:22px;height:22px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;image-rendering:pixelated;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.rgo{display:block;width:100%;margin-top:14px;padding:13px 0;border-radius:14px;font-size:19px;font-weight:900;color:#3a1c00;background:linear-gradient(#ffe27a,#f5a524);box-shadow:0 4px 0 #a8620e,0 0 18px rgba(255,180,40,.3)}
+.rsub{display:block;margin:8px auto 0;background:none;color:rgba(255,255,255,.6);font-size:13px;font-weight:800;padding:4px 14px}
+/* カード */
+.modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(14,8,26,.62),rgba(4,2,10,.88));/* ぼかし（backdrop-filter）は 3D の上だと重くてカード表示がカクつくので使わない */pointer-events:auto;z-index:2}
+.modal.on{display:flex}
+.card{width:min(88vw,330px);box-sizing:border-box;background:linear-gradient(170deg,#261c3e,#140e24 58%,#0c0816);border:1.5px solid #d8b25a;border-radius:16px;padding:16px 16px 18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6);animation:cin .35s}
+@keyframes cin{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.card h3{margin:0 0 10px;font-size:22px;color:#ffd23f;white-space:nowrap}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px dashed rgba(255,255,255,.18);font-weight:800;font-size:15px;white-space:nowrap}
+.card .row b{color:#fff;font-size:18px}
+.card .row b.y{color:#ffd23f}
+.card .row b.p{color:#d8a8ff}
+.card .row span{display:flex;align-items:center;gap:5px}
+.cbtns{display:flex;gap:10px;justify-content:center;align-items:center}
+.card>button,.cbtns button{margin-top:14px;background:linear-gradient(#ffcf3f,#f29a1a);color:#4a2a08;border-radius:999px;padding:9px 26px;font-weight:900;font-size:17px;box-shadow:0 3px 0 #b86a10}
+.cbtns button:disabled{background:linear-gradient(#9a948e,#6e6862);color:#2a2622;box-shadow:0 3px 0 #4a4642}
+.card>button.subb,.cbtns button.subb{background:rgba(255,255,255,.12);color:#e8d8d0;box-shadow:none;font-size:14px;padding:7px 22px}
+.jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.job{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px;border-radius:12px;background:rgba(255,255,255,.07);border:2px solid var(--c)!important;color:#fff;min-width:0}
+.job.on{background:color-mix(in srgb,var(--c) 35%,transparent);box-shadow:0 0 12px var(--c)}
+.job .ji .ci{width:34px;height:34px;margin:4px 0 3px}.job .js{display:flex;gap:7px;margin-top:5px}.job .js .ci{width:20px;height:20px;box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px var(--c)}
+.jn2{margin:8px 0 0;font-size:12px;font-weight:800;color:#e8d8d0;text-align:center;white-space:nowrap}
+.job b{font-size:17px;font-weight:900;color:color-mix(in srgb,var(--c) 60%,#fff);text-shadow:0 1px 0 #000}
+.win{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);font-weight:900;font-size:64px;color:#ffe04a;-webkit-text-stroke:2px #7a3a08;text-shadow:0 0 24px #ffb000,0 5px 0 #5a2a00;white-space:nowrap;display:none;z-index:3}
+.win.on{display:block;animation:wina .6s}
+@keyframes wina{0%{transform:translate(-50%,-50%) scale(2.2);opacity:0}60%{transform:translate(-50%,-50%) scale(.92);opacity:1}100%{transform:translate(-50%,-50%) scale(1)}}
+.ic{display:inline-flex;width:15px;height:15px}.ic svg{width:15px;height:15px}
+@media (max-width:600px){
+  .nm{font-size:18px} .left{top:auto;bottom:64px;min-width:150px;max-width:calc(100vw - 112px);font-size:12px} .feed{top:92px}
+  .go{font-size:15px;padding:8px 16px} .cnt{font-size:12px;padding:6px 10px} .reset{right:8px;bottom:66px} .reset.toplay{left:8px;bottom:20px} /* 遊ぶへ：ランキングの下、下の列の左（重ならない） */
+  .binfo{top:90px;font-size:14px} body.battle .feed{display:none}
+  .mhp{width:92px}
+  .warn{font-size:38px} .win{font-size:54px} .dodge{width:68px;height:68px;font-size:30px} #dl{left:10px}#dr{right:10px}
+}
+/* 操作は下の 1 行（ガード・スキル・通常攻撃）。HP・MP は左上 */
+body.fight .bact{display:flex}
+.bact{left:0;right:0;bottom:8px;height:auto;align-items:flex-end;justify-content:center;gap:4px;padding:0 6px;pointer-events:none}
+.bact .sb{pointer-events:auto}
+.bact .sb.atk,.bact .sb.grd{position:relative;left:auto;right:auto;bottom:auto}
+.grd{order:0}.sks{order:1;position:relative;right:auto;bottom:auto;display:flex;gap:4px}.atk{order:2}
+.sks .sb{width:78px;--d:56px} .atk{--d:72px;width:86px} .grd{--d:60px;width:74px}
+.hpw{position:fixed;left:10px;top:136px;bottom:auto;transform:none;gap:3px;padding:5px 9px}
+.sb.grd.cool .ci{filter:brightness(.5) saturate(.4)} .sb.grd .cdv{font-size:20px}
+@media (max-width:600px){
+  .bact{gap:0;padding:0 2px;bottom:6px}
+  .sks{gap:0} .sks .sb{width:58px;--d:44px} .atk{--d:54px;width:66px} .grd{--d:46px;width:56px}
+  .sb{gap:5px} .sb .sn{font-size:10px} .atk .sn,.grd .sn{font-size:11.5px} .sb .mp{right:-6px;top:-6px;min-width:20px;height:16px;font-size:10px;line-height:13px}
+  .sb .cdv{font-size:14px} .sb.grd .cdv{font-size:17px}
+  .hpw{left:6px;top:126px;font-size:11px;padding:4px 8px} .hpw .mhp{width:76px;height:8px} .hpw small{font-size:10px}
+}
+/* 状態（バフ・状態異常）：HP・MP の下に小さな絵と残り秒。HP 欄の幅の中で折り返す（欄を広げない） */
+.sts{display:flex;flex-wrap:wrap;gap:5px 4px;width:0;min-width:100%;padding-top:2px}
+.sts:empty{display:none}
+.sti{position:relative;flex:none;width:24px;height:24px;border-radius:6px;background:rgba(0,0,0,.5);box-shadow:0 0 0 1.5px var(--c)}
+.sti img{display:block;width:24px;height:24px;image-rendering:pixelated}
+.sti i{position:absolute;right:-4px;bottom:-5px;min-width:11px;font-style:normal;font-size:9.5px;font-weight:900;line-height:11px;padding:0 2px;border-radius:5px;background:rgba(10,6,4,.9);color:#fff;text-align:center}
+.bact.stun .sb{filter:grayscale(.85) brightness(.55)}
+/* ボスの属性（名前の横の小さな札） */
+.elc{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:7px;background:var(--c);color:#fff;font-size:13px;font-weight:900;text-shadow:0 1px 1px rgba(0,0,0,.6);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 10px var(--c)}
+.elc.chg{animation:elcg .6s}
+@keyframes elcg{0%{transform:scale(1.7)}100%{transform:none}}
+.pop.e{color:color-mix(in srgb,var(--c) 45%,#fff);text-shadow:0 0 10px var(--c),0 2px 0 rgba(0,0,0,.8);font-size:24px;padding:2px 16px 4px;border-radius:14px;background:rgba(12,6,22,.72);box-shadow:0 0 0 2px var(--c)}
+.warn.ko{animation:none;color:#ff8a7a}
+@media (max-width:600px){ .elc{min-width:20px;height:20px;font-size:12px} .sti,.sti img{width:22px;height:22px} }
+</style><style>
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+</style><style id="nosel">*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}img,canvas,svg{-webkit-user-drag:none}</style><script>addEventListener('contextmenu',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()});addEventListener('dragstart',function(e){var t=e.target;if(t&&(t.tagName==='IMG'||t.tagName==='CANVAS'||t.tagName==='A'))e.preventDefault()});addEventListener('selectstart',function(e){var t=e.target;if(!(t&&t.closest&&t.closest('input,textarea,[contenteditable]')))e.preventDefault()})</script>
+<style id="gate">#st,.hud{visibility:hidden}</style><!-- 管理者か確かめるまで中身を見せない（下の module の最初で外す） -->
+</head><body><div id="st"></div>
+<div class="hud">
+  <div id="dm"></div>
+  <div class="flash" id="flash"></div>
+  <div class="tr" id="tr"><div class="tg"></div><div class="sh" id="trs"></div></div>
+  <div class="top"><div class="tt"><span class="tag">レイド</span><span class="nm" id="bn">業火の巨人</span><span class="elc" id="bel">火</span></div>
+    <div class="bar"><i id="hpI"></i><b id="hpT"></b></div>
+    <div class="sub"><span>参加 <b id="np">0</b> 人</span><span id="rest"></span></div></div>
+  <div class="left ionly"><h4><span class="ic"><i data-lucide="trophy"></i></span>ダメージ ランキング</h4><div id="rk"></div></div>
+  <div class="feed" id="fd"></div>
+  <div class="bot ionly"><span class="cnt" id="cnt"></span><button class="go" id="go">戦いに行く</button></div>
+  <button class="reset ionly" id="reset">はじめから</button>
+  <button class="reset toplay ionly" id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button>
+  <div class="binfo bonly"><span>のこり <b id="tm">30</b> 秒</span><span>今回 <b id="bd">0</b></span></div>
+  <div class="warn" id="warn">ガード！</div>
+  <button class="dodge" id="dl">←</button><button class="dodge" id="dr">→</button>
+  <div class="pop" id="pop"></div>
+  <div class="win" id="win">討伐！</div>
+  <div class="bact fonly">
+    <div class="hpw"><div class="r"><em id="jn"></em><small id="sD"></small></div><div class="r"><span>HP</span><div class="mhp"><i id="mhp"></i></div></div><div class="r"><span>MP</span><div class="mhp mp"><i id="mmp"></i></div></div><div class="sts" id="sts"></div></div>
+    <div class="sks" id="sks"></div>
+    <button class="sb atk" id="bA"></button>
+    <button class="sb grd" id="bG"></button>
+  </div>
+  <div class="modal" id="modal"><div class="card" id="card"></div></div>
+</div>
+<script type="module">
+// 村人みんなで 1 体の大きなボスをけずる「レイド」のためし。1 日 3 回 30 秒の戦い。職業をえらび、ボスの攻撃はガードの種類ごとに防ぐ。記録は localStorage（town.raidTest）
+import * as THREE from 'three';
+import { makeCharacter, animate } from './js/character.js';
+import { load, skinSrc, skinSlim, meOnce, esc } from './js/common.js';
+import { makeMob, animMob } from './js/battle_mobs.js';
+import { JOBS, cdOf, JOBIC, SKIC } from './raid_jobs.js';
+import { dressJob } from './raid_gear.js';
+import { ACC_DROP, accAdd, rollAcc } from './js/acc_test.js'; // アクセ（job_test の装備と同じ持ち物）
+
+// 管理者（staff）でログインしている時と、手元の確かめ（localhost）の時だけ開く。ほかの人には案内だけ（job_test.html と同じ判定）。
+// 記録は localStorage だけ（受け口・KV・D1 に書かない。「1 日 3 回」も端末だけ）
+{
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  let ok = local;
+  if (!ok) { try { const { whoami } = await import('./js/mine.js'); const W = await whoami(); ok = !!(W && W.me && W.me.staff); } catch (e) { ok = false; } }
+  if (!ok) { document.body.innerHTML = '<p style="font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap;color:#f0e2d6">レイドは準備中です <a href="play.html" style="color:#ffb070">遊ぶへ</a></p>'; await new Promise(() => {}); } // ここで止める（下は動かさない）
+  document.getElementById('gate').remove();
+}
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a), ease = (u) => u * u * (3 - 2 * u), cl = (u) => Math.max(0, Math.min(1, u));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
+const pctTxt = (p) => (p <= 0 ? '0%' : p >= 1 ? p.toFixed(1) + '%' : p >= 0.01 ? p.toFixed(2) + '%' : p >= 0.0001 ? p.toFixed(4) + '%' : '0.0001%未満'); // 体力が大きいので、小さい割合も見えるように
+
+// ---- 職業とスキル：job_test.html と同じ（raid_jobs.js に写したもの）。付けるスキルは job_test で選んだ 4 つ（town.jobtest）、なければ最初に使える 4 つ ----
+const OLDK = { archer: 'bow', priest: 'cleric' };
+const jobOf = (k) => JOBS.find((j) => j.key === (OLDK[k] || k)) || JOBS[0];
+const atkIc = (j) => (j.key === 'bow' ? 'arrow-up-right' : j.atk.k === '魔' ? 'sparkle' : 'sword');
+// job_test の記録の形が変わっても止まらないよう、読めない所は無視して既定（最初に使える 4 つ）にする
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const readJT = () => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); return { JL: isObj(o && o.JL) ? o.JL : {}, EQ: isObj(o && o.EQ) ? o.EQ : {}, HIDEN: !!(o && o.HIDEN) }; } catch (e) { return { JL: {}, EQ: {}, HIDEN: false }; } };
+function eqOf(j) {
+  try {
+    const JT = readJT(), lv = Number(JT.JL[j.key]) || 10, okSk = (s) => (s.lv === '秘' ? JT.HIDEN : !(typeof s.lv === 'number') || lv >= s.lv);
+    const oldK = Object.keys(OLDK).find((k2) => OLDK[k2] === j.key), raw = JT.EQ[j.key] != null ? JT.EQ[j.key] : oldK ? JT.EQ[oldK] : null;
+    const ids = (Array.isArray(raw) ? raw : []).map((x) => (x && typeof x === 'object' ? x.id : x)).filter((x) => typeof x === 'string');
+    let e = [...new Set(ids)].filter((id) => { const s = j.sk.find((x) => x.id === id); return s && okSk(s); });
+    if (!e.length) e = j.sk.filter(okSk).slice(0, 4).map((s) => s.id);
+    if (!e.length) e = j.sk.slice(0, 4).map((s) => s.id);
+    return e.slice(0, 4).map((id) => j.sk.find((x) => x.id === id));
+  } catch (e) { return j.sk.slice(0, 4); }
+}
+// 絵のあるボタンは icons/raid/<id>.png（白い絵の形だけ。CSS mask で白く塗る）。ないものは lucide のアイコン
+const RIMG = new Set(['gbtn', 'atk_sword', 'spin', 'guard', 'dash', 'quake', 'atk_knight', 'cover', 'taunt', 'bash', 'holyblade', 'atk_mage', 'fire', 'thunder', 'ice', 'meteor', 'atk_bow', 'triple', 'rain', 'pierce', 'leap', 'atk_cleric', 'heal', 'bless', 'allheal', 'holy', 'atk_hex', 'cslow', 'cweak', 'cbreak', 'bind']);
+const ci = (ic, c, extra = '', id = '') => `<span class="ci" style="--c:${c}">${RIMG.has(id) ? `<b class="rw"><i class="rimg" style="--u:url(icons/raid/${id}.png)"></i></b>` : `<i data-lucide="${ic}"></i>`}</span>${extra}`;
+
+// ---- 記録 ----
+const KEY = 'town.raidTest', BASE = 1200000000, TRIES = 3; // ボスの体力：12 億から（倒すたび 1.6 倍）
+const jstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const maxOf = (lvl) => Math.round(BASE * Math.pow(1.6, lvl - 1) / 10000) * 10000;
+const fresh = (lvl = 1, keep = null) => ({ lvl, max: maxOf(lvl), hp: maxOf(lvl), my: 0, day: keep ? keep.day : jstDay(), left: keep ? keep.left : TRIES, others: {}, down: false, job: keep ? keep.job : null });
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || typeof S !== 'object' || !(S.max > 0)) S = fresh();
+S.lvl = Math.max(1, S.lvl | 0); S.hp = Math.max(0, Math.min(S.max, +S.hp || 0)); S.my = +S.my || 0; S.others = S.others && typeof S.others === 'object' ? S.others : {}; S.left = Math.max(0, Math.min(TRIES, S.left | 0));
+if (S.max < maxOf(S.lvl)) { const u = S.hp / S.max; S.max = maxOf(S.lvl); S.hp = Math.round(S.max * u); } // 前の小さい体力の記録は、同じ割合のまま今の体力へ
+if (S.hp <= 0) S.down = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できない時はその場だけ */ } };
+const dayCheck = () => { const d = jstDay(); if (S.day !== d) { S.day = d; S.left = TRIES; save(); updUI(); } };
+// ---- レイドのボス：倒すと次のボスへ（業火の巨人 → 七色の魔眼 → 氷獄の雪鬼 → 毒沼の大蛇 → また業火の巨人 Lv.5 …） ----
+//   el：攻撃の属性（色・魔法陣・付く状態異常）。魔眼は目の色で属性が変わる（ELS）
+//   st：攻撃をくらった時に付く状態異常 [種類, 秒]。重い攻撃（連打・長押し）を受けそこねると、スタンも
+const ELS = [
+  { k: 'fire', n: '火', c: 0xff3a2a, css: '#ff4a2a', tex: 'red', st: [['burn', 6]], say: '目が赤に！ 火の力' },
+  { k: 'water', n: '水', c: 0x3a8aff, css: '#3a8aff', tex: 'blue', st: [['defdown', 8]], say: '目が青に！ 水の力' },
+  { k: 'thunder', n: '雷', c: 0xffd23a, css: '#e8b81a', tex: 'gold', st: [['paralyze', 6]], say: '目が黄に！ 雷の力' },
+  { k: 'wind', n: '風', c: 0x3ad85a, css: '#2ab84a', tex: 'green', st: [['slow', 8]], say: '目が緑に！ 風の力' },
+];
+const RAIDS = [
+  { key: 'fiend', name: '業火の巨人', mob: 'fiend', bs: 3.3, el: { n: '火', c: 0xff6a1a, css: '#ff5a1a', tex: 'red', st: [['burn', 6], ['atkdown', 8]] },
+    sky: ['#1a0806', '#6a2414', '#c8582a'], fog: 0x5a2014, lava: 0xff6a1a, spot: 0xff8a3a, floor: [0x4c4642, 0x403a36], rock: [0x3a3430, 0x302a26], light: 0xff6a2a, rare: ['業火のかけら', '溶岩の王冠', '魔人の角', '炎の宝珠'] },
+  { key: 'eye', name: '七色の魔眼', eye: true, bs: 2.4, el: ELS[0],
+    sky: ['#0a0614', '#2a1450', '#6a3a9a'], fog: 0x2a1840, lava: 0x9a4aff, spot: 0xc08aff, floor: [0x46405a, 0x3c364e], rock: [0x3a3450, 0x302a44], light: 0xb070ff, rare: ['魔眼のかけら', '七色の涙', '魔眼の核', '虹の宝珠'] },
+  { key: 'yeti', name: '氷獄の雪鬼', mob: 'yeti', bs: 3.7, el: { n: '氷', c: 0x9ad8ff, css: '#4ab0f0', tex: 'blue', st: [['slow', 8], ['paralyze', 6]] },
+    sky: ['#0a1424', '#2a5a8a', '#a8d8f0'], fog: 0x6a8aa8, lava: 0x9adfff, spot: 0xc8f0ff, floor: [0xb8c6d4, 0xa8b6c4], rock: [0x8a9aac, 0x7a8a9c], light: 0x8ad0ff, rare: ['氷獄の牙', '雪鬼の毛皮', '永久氷晶', '氷の宝珠'] },
+  { key: 'snake', name: '毒沼の大蛇', mob: 'snake', bs: 5.4, dz: -3, /* かみつきで前へ出るので、少し奥に置く（仲間に重ならない） */ el: { n: '毒', c: 0x8adf3a, css: '#5ab82a', tex: 'green', st: [['poison', 8], ['defdown', 8]] },
+    sky: ['#08140a', '#1e4a24', '#5a8a3a'], fog: 0x2a4a2a, lava: 0x7adf3a, spot: 0xa8ff5a, floor: [0x3e4a3a, 0x343e30], rock: [0x2e3a2a, 0x263022], light: 0x8aff5a, rare: ['大蛇のうろこ', '毒の牙', '毒沼の真珠', '翠の宝珠'] },
+];
+const raidOf = (lvl) => RAIDS[(Math.max(1, lvl) - 1) % RAIDS.length];
+const bossName = () => (S.lvl <= RAIDS.length ? raidOf(S.lvl).name : `${raidOf(S.lvl).name} Lv.${S.lvl}`);
+
+// ---- 画面 ----
+const st = $('st');
+let Wd = innerWidth, Hd = innerHeight, tall = Hd > Wd;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(Wd, Hd); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; st.appendChild(r.domElement);
+const sc = new THREE.Scene();
+const skyTex = (c3) => { const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, c3[0]); gr.addColorStop(0.6, c3[1]); gr.addColorStop(1, c3[2]); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+sc.background = skyTex(['#1a0806', '#6a2414', '#c8582a']);
+sc.fog = new THREE.Fog(0x5a2014, 26, 60);
+sc.add(new THREE.HemisphereLight(0xffe0d0, 0x4a2a20, 1.1));
+const sun = new THREE.DirectionalLight(0xffc8a0, 1.4); sun.position.set(6, 14, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 }); sc.add(sun);
+const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
+// 床：火山の岩の広場（市松は 2 色の InstancedMesh で軽く）。奥に溶岩の川と火山。色はボスごとに変える（setArena）
+const spotM = basic(0xff8a3a), floorM = [lam(0x4c4642), lam(0x403a36)], rockM = [lam(0x3a3430), lam(0x302a26)], pillarM = lam(0x2a2422);
+{
+  const geo = new THREE.BoxGeometry(1, 0.5, 1), cells = [[], []], spotG = new THREE.BoxGeometry(0.3, 0.04, 0.3);
+  for (let x = -14; x <= 14; x++) for (let z = -20; z <= 8; z++) { cells[Math.abs(x + z) % 2 ? 0 : 1].push([x, z]); if ((x * 7 + z * 13) % 11 === 0) { const s = new THREE.Mesh(spotG, spotM); s.position.set(x + 0.2, 0.02, z + 0.2); sc.add(s); } }
+  [0x4c4642, 0x403a36].forEach((c, i) => { const im = new THREE.InstancedMesh(geo, floorM[i], cells[i].length), m4 = new THREE.Matrix4(); cells[i].forEach(([x, z], j) => { m4.makeTranslation(x, -0.25, z); im.setMatrixAt(j, m4); }); im.receiveShadow = true; sc.add(im); });
+}
+const lava = new THREE.Mesh(new THREE.PlaneGeometry(80, 6), basic(0xff6a1a)); lava.rotation.x = -Math.PI / 2; lava.position.set(0, -0.2, -24); sc.add(lava);
+const vol = new THREE.Group(); vol.position.set(4, -0.5, -40); sc.add(vol); for (let i = 0; i < 9; i++) vol.add(box(30 - i * 3.2, 2.2, 14 - i * 1.4, rockM[i % 2 ? 0 : 1], 0, i * 2.2, 0)); vol.add(box(3, 0.6, 2, spotM, 0, 19.6, 0));
+for (const [x, z, h] of [[-11, -14, 5], [-9, -17, 7], [11, -15, 6], [9, -18, 4], [-13, -8, 3], [13, -9, 3.5]]) { sc.add(box(1.6, h, 1.6, pillarM, x, h / 2, z)); sc.add(box(0.4, 0.06, 0.4, spotM, x + 0.9, 0.03, z + 0.9)); }
+// 奥のボス：ほのおの魔人を大きく。体の前の面は z≒-13.4、当たりの光はそれより手前（z=-12.4）に出す
+const BZ = -15, HITZ = -12.4;
+const bl = new THREE.PointLight(0xff6a2a, 6, 30); bl.position.set(0, 6, -7); sc.add(bl);
+// 丸い光の絵（弾・火球のまわりの光）。四角い板に見えないよう、ふちは完全に透明
+const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const glowSprite = (col, s) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.setScalar(s); return sp; };
+const ballG = new THREE.IcosahedronGeometry(0.5, 1);
+
+// 魔眼：宙に浮く大きな目玉（前が +z＝こちら向き）。まわりを 4 色の玉が回り、いまの色の玉が大きく光る。下に触手
+function makeEye() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const wh = lam(0xf0ecf4), lid = lam(0x5a3a7a), lid2 = lam(0x46285e), vein = basic(0xd84a6a), tm = lam(0x6a4a8a), tm2 = lam(0x8a5aa8);
+  const head = new THREE.Group(); head.position.y = 2.7; body.add(head);
+  head.add(box(1.9, 1.9, 1.9, wh));
+  for (const [x, y, w, r] of [[-0.6, 0.55, 0.5, 0.6], [0.6, -0.55, 0.45, -0.5], [0.62, 0.5, 0.35, -0.9], [-0.6, -0.6, 0.4, 0.8]]) { const v = box(w, 0.04, 0.02, vein, x, y, 0.96); v.rotation.z = r; v.castShadow = false; head.add(v); }
+  const ringM = basic(0xb02a1a), irisM = basic(0xff3a2a);
+  const nc = (m) => { m.castShadow = false; return m; };
+  head.add(nc(box(1.16, 1.16, 0.04, ringM, 0, 0, 0.965)));
+  const iris = nc(box(0.96, 0.96, 0.05, irisM, 0, 0, 0.975)); head.add(iris);
+  const pupil = nc(box(0.36, 0.5, 0.06, basic(0x0a0a12), 0, 0, 0.99)); head.add(pupil);
+  head.add(nc(box(0.16, 0.16, 0.03, basic(0xffffff), -0.24, 0.24, 1.01)));
+  // まぶた：上下の厚い縁と、まばたきで下りてくる前のまぶた（scale.y 0→1 で閉じる）
+  head.add(box(2.05, 0.3, 2.05, lid, 0, 1.0, 0)); head.add(box(2.05, 0.12, 0.08, lid2, 0, 0.84, 1.0)); head.add(box(2.05, 0.3, 2.05, lid, 0, -1.0, 0));
+  const lt = new THREE.Group(); lt.position.set(0, 0.95, 1.02); head.add(lt); lt.add(box(1.94, 0.96, 0.06, lid, 0, -0.48, 0));
+  const lb = new THREE.Group(); lb.position.set(0, -0.95, 1.02); head.add(lb); lb.add(box(1.94, 0.96, 0.06, lid, 0, 0.48, 0));
+  for (const [x, z, h] of [[-0.5, -0.2, 0.6], [0.2, -0.4, 0.8], [0.55, 0.1, 0.5], [-0.1, 0.3, 0.55]]) { const sp = box(0.18, h, 0.18, lid2, x, 1.15 + h / 2, z); sp.rotation.x = -0.3; head.add(sp); }
+  const arms = [], tents = [];
+  for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 0.75, 1.7, 0.2); for (let i = 0; i < 4; i++) a.add(box(0.34 - i * 0.05, 0.42, 0.34 - i * 0.05, i % 2 ? tm2 : tm, 0, -0.2 - i * 0.38, i * 0.08)); a.add(box(0.2, 0.22, 0.2, lid2, 0, -1.7, 0.36)); body.add(a); arms.push(a); }
+  for (const [x, z] of [[-0.4, -0.4], [0.35, -0.5], [0, -0.1], [-0.5, 0.1], [0.5, 0.1]]) { const t = new THREE.Group(); t.position.set(x, 1.65, z); for (let i = 0; i < 3; i++) t.add(box(0.2 - i * 0.04, 0.34, 0.2 - i * 0.04, i % 2 ? tm2 : tm, 0, -0.17 - i * 0.3, 0)); body.add(t); tents.push(t); }
+  // まわりを回る 4 色の結晶（白い芯と丸い光）
+  const orbs = ELS.map((q) => { const o = new THREE.Group(), rt = new THREE.Euler(0.6, 0, 0.78); const c = box(0.42, 0.42, 0.42, basic(q.c)); c.rotation.copy(rt); c.castShadow = false; o.add(c); const fr = box(0.22, 0.22, 0.22, basic(0xffffff)); fr.rotation.copy(rt); fr.castShadow = false; o.add(fr); o.add(glowSprite(q.c, 1.3)); body.add(o); return o; });
+  const pl = new THREE.PointLight(0xff3a2a, 2.5, 8); pl.position.set(0, 2.7, 1.8); body.add(pl);
+  const E = { g, body, head, iris, pupil, irisM, ringM, lt, lb, arms, tents, orbs, pl, h: 3.8, col: 0, blink: 0 };
+  E.setCol = (i) => { E.col = i; const c = ELS[i].c; irisM.color.setHex(c); ringM.color.setHex(new THREE.Color(c).multiplyScalar(0.62).getHex()); pl.color.setHex(c); };
+  E.setCol(0);
+  return E;
+}
+function animEye(E, t, ka) {
+  const { body, head, lt, lb, arms, tents, orbs } = E;
+  body.position.y = Math.sin(t * 1.4) * 0.18; body.rotation.y = Math.sin(t * 0.5) * 0.12;
+  head.rotation.x = Math.sin(t * 0.9) * 0.05;
+  // まばたき（色が変わる時：E.blink 0→1→0）と、ときどきのまばたき
+  const auto = (t % 4.3) > 4.15 ? Math.sin(((t % 4.3) - 4.15) / 0.15 * Math.PI) : 0, b = Math.max(auto, E.blink);
+  lt.scale.y = Math.max(0.001, b); lb.scale.y = Math.max(0.001, b);
+  tents.forEach((q, i) => { q.rotation.x = Math.sin(t * 2.2 + i) * 0.35; q.rotation.z = Math.cos(t * 1.8 + i * 1.3) * 0.25; });
+  // 攻撃：ためる（触手を上げ、瞳が大きく光る）→ 放つ → もどる
+  const k = ka == null ? -1 : ka, up = k < 0 ? 0 : k < 0.35 ? k / 0.35 : k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+  arms.forEach((a, i) => { a.rotation.x = Math.sin(t * 2 + i * 2) * 0.15 - up * 0.3; a.rotation.z = (i ? 1 : -1) * (0.15 + up * 1.5); }); // 触手は横へ広げて上げる（目の前をふさがない）
+  E.iris.scale.setScalar(1 + up * 0.18); E.pupil.scale.set(1 - up * 0.4, 1 + up * 0.1, 1);
+  orbs.forEach((o, i) => { const a = t * 0.9 + (i / orbs.length) * Math.PI * 2; o.position.set(Math.cos(a) * 2.1, 2.7 + Math.sin(t * 2 + i) * 0.3, Math.sin(a) * 1.1 - 0.2); o.rotation.y = t * 1.6; o.scale.setScalar(i === E.col ? 1.7 + Math.sin(t * 6) * 0.15 : 0.85); });
+}
+// ボスを作る（レイドの種類ごと）。B.anim(t, ka) で動かし、B.orbAt(v) で弾の出る所を v に入れる
+let B = null, BS = 3.3, BOSSKEY = '';
+const BCACHE = new Map();
+const orbBall = new THREE.Mesh(ballG, basic(0xffb040)); orbBall.add(glowSprite(0xff7a2a, 3.4)); orbBall.visible = false; sc.add(orbBall); // 投げる前の火球（丸）
+// ボスによって体に点の明かりを持つもの（魔眼・業火の巨人）と持たないものがある。明かりの数が変わると全部の材質の
+// シェーダーを作り直してカクつくので、足りない分は明るさ 0 の明かりで埋めて、いつも同じ数（GHOSTN 個）にする
+const GHOSTN = 2, ghostPL = Array.from({ length: GHOSTN }, () => { const l = new THREE.PointLight(0xffffff, 0, 1); l.position.set(0, -50, 0); return l; });
+const lightsIn = (g) => { let n = 0; g.traverse((o) => { if (o.isPointLight) n++; }); return n; };
+function setBoss(def) {
+  if (B && BOSSKEY === def.key) return;
+  if (B) sc.remove(B.g);
+  BS = def.bs; BOSSKEY = def.key;
+  if (BCACHE.has(def.key)) B = BCACHE.get(def.key); // 一度作ったボスは使い回す（次のボスへ行く時に作り直して止まらないように）
+  else if (def.eye) { const E = makeEye(); B = { g: E.g, E, h: E.h, anim: (t, ka) => animEye(E, t, ka), orbAt: (v) => { E.head.localToWorld(v.set(0, 0, 1.1)); return true; } }; }
+  else {
+    const M = makeMob(THREE, def.mob); B = { g: M.g, M, P: M.P, h: M.h, anim: (t, ka) => { animMob(M, t, ka); if (M.P.boom) M.P.boom.visible = false; if (M.P.orb) M.P.orb.visible = false; }, orbAt: (v) => { if (!M.P.orb) { v.set(0, BS * M.h * 0.78, BZ + 2.2); return false; } M.P.orb.getWorldPosition(v); return true; } };
+    B.g.rotation.y = Math.PI / 2;
+  }
+  if (!B.pls) { B.pls = []; B.g.traverse((o) => { if (o.isPointLight) B.pls.push([o, o.intensity]); }); } // 体の明かりと、もとの明るさ
+  BCACHE.set(def.key, B); B.g.visible = true;
+  const need = Math.max(0, GHOSTN - lightsIn(B.g)); ghostPL.forEach((l, i) => (i < need ? sc.add(l) : sc.remove(l)));
+  B.g.scale.setScalar(BS); B.g.position.set(0, def.eye ? -0.4 : 0, (def.eye ? BZ - 1 : BZ) + (def.dz || 0)); sc.add(B.g);
+}
+// 場所の色：空・霧・川・床・岩・明かりをボスに合わせる
+function setArena(def) {
+  sc.background = skyTex(def.sky); sc.fog.color.setHex(def.fog); lava.material.color.setHex(def.lava); spotM.color.setHex(def.spot);
+  def.floor.forEach((c, i) => floorM[i].color.setHex(c)); def.rock.forEach((c, i) => rockM[i].color.setHex(c)); pillarM.color.setHex(new THREE.Color(def.rock[1]).multiplyScalar(0.8).getHex());
+  bl.color.setHex(def.light);
+}
+let EL = RAIDS[0].el, eyeT = 7; // いまの攻撃の属性。魔眼は eyeT 秒ごとに色が変わる
+function setEl(el, say) {
+  EL = el; const c = $('bel'); c.textContent = el.n; c.style.setProperty('--c', el.css); c.classList.remove('chg'); void c.offsetWidth; c.classList.add('chg');
+  if (say && B2 && B2.ph === 'fight' && !B2.tel) { const p = $('pop'); p.style.setProperty('--c', el.css); showPop(el.say, 'e'); }
+}
+function applyRaid() { const def = raidOf(S.lvl); setBoss(def); setArena(def); if (def.eye) { B.E.setCol(0); setEl(ELS[0]); } else setEl(def.el); eyeT = 7; }
+
+// ---- 魔法陣の絵（ルーン文字の帯・六芒星・小さな円）----
+function circleTex(col, glow) {
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d'); g.translate(N / 2, N / 2); g.strokeStyle = col; g.fillStyle = col; g.shadowColor = glow; g.shadowBlur = 14; g.lineCap = 'round'; g.lineJoin = 'round';
+  const ring = (rr, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke(); };
+  ring(244, 7); ring(228, 2.5); ring(184, 4); ring(100, 3); ring(76, 2);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    g.save(); g.rotate((i / 26) * Math.PI * 2); g.translate(0, -206); g.lineWidth = 3.4; g.beginPath();
+    g.moveTo(0, -11); g.lineTo(0, 11);
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let s = 0; s < n; s++) { const y = -9 + rnd() * 16, sd = rnd() < 0.5 ? -1 : 1; g.moveTo(0, y); g.lineTo(sd * (5 + rnd() * 5), y + (rnd() < 0.5 ? -6 : 6)); }
+    if (rnd() < 0.3) { g.moveTo(-6, 0); g.arc(0, 0, 6, Math.PI, Math.PI * 2); }
+    g.stroke(); g.restore();
+  }
+  g.lineWidth = 3;
+  for (const o of [0, Math.PI / 3]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = o + (i * 2 * Math.PI) / 3 - Math.PI / 2; const x = Math.cos(a) * 184, y = Math.sin(a) * 184; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 - Math.PI / 2; g.lineWidth = 2.5; g.beginPath(); g.arc(Math.cos(a) * 184, Math.sin(a) * 184, 15, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(Math.cos(a) * 184, Math.sin(a) * 184, 5, 0, Math.PI * 2); g.fill(); }
+  for (let i = 0; i < 12; i++) { g.save(); g.rotate((i / 12) * Math.PI * 2); g.translate(0, -88); g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, -6); g.lineTo(0, 6); g.moveTo(-4, i % 2 ? -3 : 3); g.lineTo(4, i % 2 ? 3 : -3); g.stroke(); g.restore(); }
+  g.lineWidth = 2.6; g.beginPath(); for (let i = 0; i <= 5; i++) { const a = (i * 4 * Math.PI) / 5 - Math.PI / 2; const x = Math.cos(a) * 62, y = Math.sin(a) * 62; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  ring(22, 3);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const TEX = { red: circleTex('#ff5a3a', '#ff2000'), gold: circleTex('#ffd860', '#ff9a00'), blue: circleTex('#9ad8ff', '#2a8aff'), violet: circleTex('#d8a8ff', '#8a4aff'), green: circleTex('#a8ffb8', '#2adf6a') };
+const planeG = new THREE.PlaneGeometry(1, 1);
+const mkCircle = (tex, size, op = 1) => { const m = new THREE.Mesh(planeG, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.scale.setScalar(size); m.renderOrder = 5; sc.add(m); return m; };
+const drop = (m) => { sc.remove(m); m.material.dispose(); };
+const fx = []; // 1 フレームごとに呼ぶ関数。false を返したら消す
+const later = []; // [のこり秒, fn]
+const after = (s, fn) => later.push([s, fn]);
+// 魔法陣を出して、回しながら広げて消す。ground=true は床に寝かせる（床より少し上 y=0.05）
+function circleFx(tex, pos, size, { dur = 0.7, ground = false, spin = 2.5, grow = 0.25, rise = 0 } = {}) {
+  const m = mkCircle(tex, size, 0); m.position.copy(pos); if (ground) m.rotation.x = -Math.PI / 2;
+  let t = 0;
+  fx.push((dt) => { t += dt; const u = t / dur; if (u >= 1) { drop(m); return false; } const a = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85; m.material.opacity = a; m.scale.setScalar(size * (0.6 + 0.4 * ease(Math.min(1, u / 0.15))) * (1 + grow * u)); m.rotation.z += spin * dt; if (rise) m.position.y += rise * dt; return true; });
+  return m;
+}
+// 光の弾（丸い芯＋まわりの丸い光）。arrow=true は細長い矢
+//   もとは四角い箱の芯と、2.3 倍の半透明の箱の光だった。カメラの近く（うしろの列から飛ぶ弾）を通ると、
+//   プレイヤーの右上・左上に大きな四角い板が浮いて見えたので、丸い芯＋ふちが透明な光（Sprite）にした
+const projG = new THREE.BoxGeometry(1, 1, 1);
+function shoot(a, b, col, { dur = 0.45, arc = 1.2, size = 0.26, arrow = false, onHit } = {}) {
+  const core = new THREE.Mesh(arrow ? projG : ballG, basic(col)); if (arrow) core.scale.set(0.08, 0.08, 0.9); else core.scale.setScalar(size * 1.15);
+  const halo = glowSprite(col, arrow ? 0.9 : size * 4.2); if (arrow) sc.add(halo); else core.add(halo); halo.material.opacity = 0.8; sc.add(core);
+  if (!arrow) halo.scale.setScalar(4.2); // 芯の大きさに対する倍率（芯の子なので）
+  const A = a.clone(), Bv = b.clone(); let t = 0;
+  core.position.copy(A);
+  fx.push((dt) => { t += dt; const u = Math.min(1, t / dur); core.position.lerpVectors(A, Bv, u); core.position.y += Math.sin(u * Math.PI) * arc; if (arrow) { core.lookAt(Bv); halo.position.copy(core.position); } if (u >= 1) { sc.remove(core); if (arrow) sc.remove(halo); core.material.dispose(); halo.material.dispose(); if (onHit) onHit(); return false; } return true; });
+}
+const hitPoint = () => new THREE.Vector3(rand(-2.0, 2.0), rand(4.2, 8.6), HITZ);
+
+// ---- 村人 ----
+const all = await load('villagers').catch(() => []);
+const vsAll = (Array.isArray(all) ? all : []).filter((v) => v && v.key && !String(v.key).startsWith('_') && !v.gone);
+const vs = vsAll.slice(0, 34);
+const nm = (v) => String(v.display || v.name || v.key);
+const nameOf = new Map(vsAll.map((v) => [v.key, nm(v)]));
+const rows = tall ? [[-3.4, 1.4, 6], [-2.4, 3.4, 7], [-1.2, 5.4, 6]] : [[-6.5, 0.5, 9], [-5.5, 2.6, 10], [-4.5, 4.7, 9]];
+const heroes = [], heroByKey = new Map(); let k = 0;
+for (const [x0, z, n] of rows) for (let i = 0; i < n && k < vs.length; i++, k++) {
+  const v = vs[k], ch = makeCharacter(skinSrc(v), { slim: skinSlim(v) }), sp = (-x0 * 2) / (n - 1);
+  ch.position.set(x0 + i * sp + ((z * 13) % 1) * 0.3, 0, z + (i % 2) * 0.35); ch.rotation.y = Math.PI + (ch.position.x / 14); sc.add(ch);
+  const h = { ch, v, ph: k * 0.7, strike: -1 }; heroes.push(h); heroByKey.set(v.key, h);
+}
+// じぶん：専用のリンクの印があれば自分の村人、なければ職業の見た目
+let meV = null;
+try { const m = await meOnce(); const b = m && m.status === 200 && m.body; meV = (b && (b.villager || (b.staff && b.staff.villager))) || null; } catch (e) { meV = null; }
+let me = null, meLook = '';
+function makeMe(job) {
+  const look = (meV ? 'me:' : '') + job.key; if (me && meLook === look) return;
+  if (me) sc.remove(me);
+  const src = meV ? skinSrc(meV) : skinSrc(job.skin);
+  me = makeCharacter(src, { slim: meV ? skinSlim(meV) : false }); dressJob(me, job.key); me.visible = false; sc.add(me); meLook = look; makeFace(src);
+}
+// リザルトに出す顔：スキンの顔（8×8）と上着の層を重ねて小さな絵にする
+let faceURL = '';
+function makeFace(src) {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 8, 8, 8, 8, 0, 0, 8, 8); g.drawImage(im, 40, 8, 8, 8, 0, 0, 8, 8); faceURL = c.toDataURL(); } catch (e) { faceURL = ''; } };
+  im.src = src;
+}
+makeMe(jobOf((() => { try { return localStorage.getItem('town.myjob') || S.job; } catch (e) { return S.job; } })())); // job_test で決めた職業の見た目で先に作る（戦いの始まりで作り直してカクつかないように）
+const HX = 0, HZ = -10, HZ0 = -0.8; // 戦う場所と、列の前の出入り口
+// ガードの魔法陣（押している間だけ光る）
+const shield = mkCircle(TEX.blue, 2.0, 0); shield.position.set(HX, 1.3, HZ - 0.8);
+
+// ---- カメラ ----
+const cam = new THREE.PerspectiveCamera(44, Wd / Hd, 0.1, 120);
+const VIEW = () => (tall
+  ? { idle: [new THREE.Vector3(0, 5.4, 14), new THREE.Vector3(0, 5.6, -10), 56], fight: [new THREE.Vector3(0, 6.5, 3), new THREE.Vector3(0, 4.66, -12), 70] }
+  : { idle: [new THREE.Vector3(0, 5.0, 13), new THREE.Vector3(0, 4.6, -10), 44], fight: [new THREE.Vector3(0, 7, 1.5), new THREE.Vector3(0, 5.0, -12), 70] });
+let camK = 0, camGoal = 0;
+const lookV = new THREE.Vector3();
+function placeCam() { const V = VIEW(), e = ease(camK); cam.position.lerpVectors(V.idle[0], V.fight[0], e); lookV.lerpVectors(V.idle[1], V.fight[1], e); cam.fov = V.idle[2] + (V.fight[2] - V.idle[2]) * e; cam.aspect = Wd / Hd; cam.updateProjectionMatrix(); cam.lookAt(lookV); }
+const scr = (p) => { const q = p.clone().project(cam); return [(q.x + 1) / 2 * Wd, (1 - q.y) / 2 * Hd, q.z]; };
+addEventListener('resize', () => { Wd = innerWidth; Hd = innerHeight; tall = Hd > Wd; r.setSize(Wd, Hd); });
+
+// ---- 表示 ----
+$('np').textContent = vsAll.length;
+const feed = [];
+function addFeed(name, skill, n) { feed.unshift(`<span><em>${esc(name)}</em>が <b>${esc(skill)}</b> ${fmt(n)}</span>`); feed.length = Math.min(feed.length, 4); $('fd').innerHTML = feed.join(''); }
+function ranking() { const a = Object.entries(S.others).map(([k2, d]) => ({ k: k2, n: nameOf.get(k2) || k2, d })); a.push({ k: '', n: 'じぶん', d: S.my }); a.sort((x, y) => y.d - x.d); return a; }
+function updRank() {
+  const a = ranking(), mi = a.findIndex((x) => x.k === '');
+  const row = (x, i) => `<div${x.k === '' ? ' class="me"' : ''}><span>${i + 1}. ${esc(x.n)}</span><b>${fmt(x.d)}</b></div>`;
+  const rk = $('rk'); rk.innerHTML = a.slice(0, 4).map(row).join('') + (mi >= 4 ? row(a[mi], mi) : '');
+  // 長い名前：枠いっぱいでも入らない行だけ、字を少しずつ小さくして 1 行に収める（最小 8px）
+  for (const d of rk.children) { let fs = parseFloat(getComputedStyle(d).fontSize); while (d.scrollWidth > d.clientWidth + 0.5 && fs > 8) { fs -= 0.5; d.style.fontSize = fs + 'px'; } }
+}
+function restText() { const now = Date.now(), j = new Date(now + 9 * 3600e3), dow = j.getUTCDay(), add = ((8 - dow) % 7) || 7; const end = Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate() + add) - 9 * 3600e3, d = end - now; return `のこり ${Math.floor(d / 864e5)} 日 ${Math.floor((d % 864e5) / 36e5)} 時間`; }
+function updBar() { const p = S.hp / S.max; $('hpI').style.width = (p * 100).toFixed(2) + '%'; $('hpT').textContent = `${fmt(S.hp)} / ${fmt(S.max)}`; }
+function updUI() {
+  $('bn').textContent = bossName(); updBar(); updRank(); $('rest').textContent = restText();
+  $('cnt').textContent = `きょう あと ${S.left} 回`;
+  const go = $('go'); go.disabled = S.left <= 0 || S.down; go.textContent = S.down ? '討伐ずみ' : S.left <= 0 ? 'また あした' : '戦いに行く';
+}
+const SKILLS = ['メテオ', '聖剣', '大呪縛', '雷撃', '氷の矢', '火炎斬', '光の槍', '連続斬り', '星くず'];
+const SK_COL = [0xffe060, 0x9ad8ff, 0xc8a0ff, 0x8affa0, 0xffffff, 0xff9a5a];
+const SK_TEX = ['gold', 'blue', 'violet', 'green', 'gold', 'red'];
+const lvlMul = () => 1 + 0.25 * (S.lvl - 1);
+
+// ダメージの数字（3D の点から画面へ。上へ浮いて消える）
+const pops = [];
+const short = (t) => String(t); // 名前は切らない（「…」で切れるのは禁止）
+function popDmg(p, n, cls, who) {
+  const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = typeof n === 'number' ? fmt(n) : n; if (who) d.insertAdjacentHTML('afterbegin', `<small>${esc(short(who))}</small>`); $('dm').appendChild(d);
+  pops.push({ d, p: p.clone(), t: 0, dx: rand(-0.3, 0.3), oy: 0, w: d.offsetWidth * 1.2, h: d.offsetHeight }); if (pops.length > 28) pops.shift().d.remove();
+}
+// 数字どうしが重ならないよう、あとから出た数字を上へずらす（ずれは減らさない）
+function updPops(dt) {
+  for (let i = pops.length - 1; i >= 0; i--) { const o = pops[i]; o.t += dt; if (o.t >= 1) { o.d.remove(); pops.splice(i, 1); } }
+  pops.forEach((o, i) => {
+    const u = o.t / 1.0;
+    const [x, y0] = scr(o.p.clone().add(new THREE.Vector3(o.dx * u, u * 1.4, 0)));
+    let y = y0 - o.oy;
+    for (let j = 0; j < i; j++) { const q = pops[j]; if (Math.abs(q.x - x) < (q.w + o.w) / 2 && Math.abs(q.y - y) < (q.h + o.h) / 2) { const need = Math.min((q.h + o.h) / 2 - (q.y - y) + 1, 80 - o.oy); if (need > 0) { o.oy += need; y -= need; } } } // 上へずらすのは 80px まで（上の表示へ入りこまない）
+    o.x = x; o.y = y;
+    const s = u < 0.12 ? 0.6 + (u / 0.12) * 0.6 : u < 0.25 ? 1.2 - ((u - 0.12) / 0.13) * 0.2 : 1;
+    o.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s})`; o.d.style.opacity = u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1;
+  });
+}
+let shakeT = 0;
+// ダメージを入れる（だれが：'' はじぶん、ほかは村人の key）
+function hit(n, who) {
+  if (S.down) return;
+  n = Math.min(n, S.hp); S.hp -= n;
+  if (who === '') { S.my += n; if (B2) B2.dmg += n; } else S.others[who] = (S.others[who] || 0) + n;
+  shakeT = 0.14; save(); updBar();
+  if (S.hp <= 0) defeat(); else updRank();
+}
+
+// ---- 村人が自分で攻撃する ----
+let autoT = 1.2;
+function villagerAttack() {
+  if (!vsAll.length || S.down) return;
+  const v = vsAll[Math.floor(Math.random() * vsAll.length)], si = Math.floor(Math.random() * SKILLS.length), crit = Math.random() < 0.15;
+  const n = Math.round(rand(4000, 16000) * lvlMul() * (crit ? 2 : 1));
+  const h = heroByKey.get(v.key) || heroes[Math.floor(Math.random() * heroes.length)];
+  const p = hitPoint(), ci = si % SK_COL.length;
+  if (h && camGoal > 0) { // 戦いのカメラでは、うしろの列はカメラより手前（画面の外）。弾がカメラの前を横切らないよう、空の魔法陣から降らせる
+    const sky = new THREE.Vector3(p.x + rand(-1.5, 1.5), 14.5, HITZ + 0.6); h.strike = 0;
+    circleFx(TEX[SK_TEX[ci]], sky, 1.8, { dur: 0.8, spin: 3 }).rotation.x = -Math.PI / 2;
+    after(0.3, () => shoot(sky, p, SK_COL[ci], { dur: 0.4, arc: 0, size: 0.32, onHit: () => { circleFx(TEX[SK_TEX[ci]], p, 1.4, { dur: 0.5 }); if (S.down) return; popDmg(p, n, crit ? 'c' : ''); addFeed(nm(v), SKILLS[si], n); hit(n, v.key); } }));
+  } else if (h) {
+    h.strike = 0; circleFx(TEX[SK_TEX[ci]], h.ch.position.clone().setY(0.05), 1.6, { ground: true, dur: 0.9 });
+    shoot(h.ch.position.clone().setY(1.5), p, SK_COL[ci], { dur: 0.7, arc: 2, onHit: () => { circleFx(TEX[SK_TEX[ci]], p, 1.4, { dur: 0.5 }); if (S.down) return; popDmg(p, n, crit ? 'c' : ''); addFeed(nm(v), SKILLS[si], n); hit(n, v.key); } });
+  } else { popDmg(p, n, crit ? 'c' : ''); addFeed(nm(v), SKILLS[si], n); hit(n, v.key); }
+}
+
+// ---- いっしょに戦う仲間：本物の村人 4〜6 人が自分の左右・後ろに並び、自分で攻撃・ガードし、ボスの攻撃でよろける ----
+let allies = [];
+const hashOf = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+function clearAllies() {
+  for (const a of allies) { sc.remove(a.ch); a.lab.remove(); const h = heroByKey.get(a.v.key); if (h) h.ch.visible = true; }
+  allies = [];
+}
+// 仲間は戦いの前に作っておく（その場で作ると、絵の読みこみとシェーダー作りで始まりがカクつく）。
+// 先に作った組は見えない所（地面の下）に置いて温め、戦いが始まったら前へ出す
+let preAllies = null, preT = 0;
+function makeAllies() {
+  clearAllies();
+  const list = preAllies && preAllies.tall === tall ? preAllies.list : buildAllies(); preAllies = null;
+  for (const a of list) { a.ch.position.y = 0; const h = heroByKey.get(a.v.key); if (h) h.ch.visible = false; } // 列にいた人は、列からぬけて前へ
+  allies = list; moveAllies(0, 1); // 次の組は戦いが終わってから（endFight）作る。歩いて入る間に作るとカクつく
+}
+function prepAllies(wait = 800) {
+  clearTimeout(preT);
+  preT = setTimeout(() => {
+    if (preAllies && preAllies.tall === tall) return;
+    if (preAllies) for (const a of preAllies.list) { sc.remove(a.ch); a.lab.remove(); }
+    const list = buildAllies(); for (const a of list) a.ch.position.set(0, -60, 0);
+    preAllies = { tall, list };
+    setTimeout(() => { try { for (const ch of [...list.map((a) => a.ch), me]) ch.traverse((o) => { const m = o.material; for (const q of Array.isArray(m) ? m : m ? [m] : []) if (q.map && q.map.image) r.initTexture(q.map); }); r.compile(sc, cam); } catch (e) { /* 温められなくても遊べる */ } }, 1200); // 絵が読みこまれてから
+  }, wait);
+}
+function buildAllies() {
+  const out = [];
+  const spots = tall ? [[-1.4, -10.1], [1.4, -10.1], [-2.6, -11.0], [2.6, -11.0]] : [[-1.9, -10.3], [1.9, -10.3], [-3.7, -10.0], [3.7, -10.0], [-2.8, -8.1], [2.8, -8.1]];
+  const meKey = meV && meV.key, crowd = new Set(heroes.map((h) => h.v.key));
+  const sh = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const pool = sh(vsAll.filter((v) => v.key !== meKey && !crowd.has(v.key))).concat(sh(vsAll.filter((v) => v.key !== meKey && crowd.has(v.key))));
+  pool.slice(0, spots.length).forEach((v, i) => {
+    const job = JOBS[hashOf(v.key) % JOBS.length], ch = makeCharacter(skinSrc(v), { slim: skinSlim(v) }); dressJob(ch, job.key); sc.add(ch);
+    const [x, z] = spots[i], a0 = new THREE.Vector3(Math.sign(x) * (0.9 + (i >> 1) * 0.5), 0, HZ0 + 0.5 + (i >> 1) * 0.7), a1 = new THREE.Vector3(x, 0, z);
+    const lab = document.createElement('div'); lab.className = 'alab'; lab.style.setProperty('--c', job.col); lab.textContent = short(nm(v)); document.querySelector('.hud').appendChild(lab);
+    out.push({ ch, v, job, name: nm(v), a0, a1, u: 0, dir: 1, atkT: rand(0.6, 2.4) + i * 0.3, strike: -1, guard: false, hurtT: 0, lab });
+  });
+  return out;
+}
+function moveAllies(u, dir) { for (const a of allies) { a.u = u; a.dir = dir; a.ch.position.lerpVectors(a.a0, a.a1, ease(u)); } }
+const DMG_T = ['単体', '範囲', 'ボス', '必殺', '弱体'];
+function allyAttack(a) {
+  const J = a.job, list = J.sk.filter((s) => DMG_T.includes(s.t) && s.lv !== '秘'), s = list.length ? pick(list) : J.atk;
+  const col = (s.fx && s.fx.col) || jcolN(J), tex = texFor(col), shape = s === J.atk ? (J.key === 'bow' ? 'arrow' : 'orb') : shapeOf(J, s);
+  const crit = Math.random() < 0.15, n = Math.round(rand(3000, 7000) * lvlMul() * (crit ? 2 : 1)), p = hitPoint();
+  const pos = a.ch.position, hand = pos.clone().add(new THREE.Vector3(0.25, 1.35, -0.4)), front = pos.clone().add(new THREE.Vector3(0, 1.6, -0.9));
+  a.strike = 0; circleFx(tex, pos.clone().setY(0.05), 1.6, { ground: true, dur: 0.9, spin: 3 });
+  const land = () => { circleFx(tex, p, 1.6, { dur: 0.5, spin: 4 }); if (!ok()) return; popDmg(p, n, crit ? 'c' : '', a.name); addFeed(a.name, s.name, n); hit(n, a.v.key); };
+  if (shape === 'slash' || shape === 'blade') { circleFx(tex, front, 1.4, { dur: 0.6, spin: 4 }); after(0.15, () => shoot(front, p, col, { dur: 0.3, arc: 0, size: 0.4, onHit: land })); }
+  else if (shape === 'sky' || shape === 'stars' || shape === 'pillar') { const sky = new THREE.Vector3(p.x, 14.5, HITZ + 0.6); circleFx(tex, sky, 2.4, { dur: 1.0, spin: 2 }).rotation.x = -Math.PI / 2; after(0.35, () => shoot(sky, p, col, { dur: 0.38, arc: 0, size: 0.55, onHit: land })); }
+  else if (shape === 'tornado' || shape === 'vortex' || shape === 'circle') { after(0.2, () => { circleFx(tex, p, 3, { dur: 0.7, spin: 6 }); land(); }); }
+  else shoot(hand, p, col, { dur: 0.32, arc: shape === 'arrow' ? 0.15 : 0.6, size: 0.3, arrow: shape === 'arrow', onHit: land });
+}
+function tickAllies(dt, b) {
+  const T = b.tel;
+  if (T && !T.allyDone && T.e > T.dur * 0.45) { T.allyDone = true; for (const a of allies) a.guard = Math.random() < 0.65; }
+  for (const a of allies) {
+    a.hurtT = Math.max(0, a.hurtT - dt); if (a.strike >= 0) { a.strike += dt * 2.2; if (a.strike >= 1) a.strike = -1; }
+    if (a.guard || a.hurtT > 0) continue;
+    a.atkT -= dt; if (a.atkT <= 0) { allyAttack(a); a.atkT = rand(1.8, 3.4); }
+  }
+}
+// ボスの攻撃が落ちた時：ガードした人は青い魔法陣、しなかった人はよろける
+function allyResolve() {
+  for (const a of allies) {
+    const pos = a.ch.position;
+    if (a.guard) circleFx(TEX.blue, pos.clone().add(new THREE.Vector3(0, 1.3, -0.7)), 1.5, { dur: 0.6, spin: 5, grow: 0.15 });
+    else { a.hurtT = 0.45; circleFx(TEX.red, pos.clone().setY(0.05), 1.8, { ground: true, dur: 0.5, grow: 0.4 }); a.atkT = Math.max(a.atkT, 0.8); }
+    a.guard = false;
+  }
+}
+function drawAllies(t) {
+  const fight = B2 && B2.ph === 'fight';
+  for (const a of allies) {
+    const P = a.ch.userData.parts, walk = B2 && (B2.ph === 'in' || B2.ph === 'out') && a.u > 0 && a.u < 1;
+    if (walk) { const d = B2.ph === 'in' ? a.a1.clone().sub(a.a0) : a.a0.clone().sub(a.a1); a.ch.rotation.y = Math.atan2(d.x, d.z); animate(a.ch, 'walk', t + a.a1.x); }
+    else { a.ch.rotation.y = Math.PI; if (a.strike >= 0) animate(a.ch, 'strike', t, a.strike); else animate(a.ch, 'idle', t + a.a1.x); }
+    if (!P) continue;
+    if (S.down && a.strike < 0) { const s2 = Math.sin(t * 8 + a.a1.x) * 0.25; P.rarm.rotation.x = -2.8 + s2; P.larm.rotation.x = -2.8 - s2; }
+    else if (fight && a.guard) { P.rarm.rotation.set(-1.45, 0, 0); P.larm.rotation.set(-1.45, 0, 0); }
+    else if (fight && a.job.key === 'bow' && a.strike < 0) P.larm.rotation.set(-1.45, 0, 0);
+    P.body.rotation.x = a.hurtT > 0 ? -0.3 * (a.hurtT / 0.45) : 0;
+    a.ch.position.x = a.a0.x + (a.a1.x - a.a0.x) * ease(a.u);
+    if (a.hurtT > 0) a.ch.position.x += Math.sin(t * 60) * 0.04;
+    const show = !!B2 && B2.ph !== 'out' && $('modal').className.indexOf('on') < 0;
+    a.lab.classList.toggle('on', show);
+    a.show = show; if (show) { const [x, y] = scr(a.ch.position.clone().setY(2.35)); a.lx = x; a.ly = y; if (!a.lw) { a.lw = a.lab.offsetWidth; a.lh = a.lab.offsetHeight; } }
+  }
+  // 名札が重なる時は、上の段へずらす（手前の人から順に置く）
+  const on = allies.filter((a) => a.show && a.lw).sort((p, q) => q.ly - p.ly), put = [];
+  for (const a of on) {
+    let y = a.ly;
+    for (let k = 0; k < 6; k++) { const hitL = put.find((q) => Math.abs(q.x - a.lx) < (q.w + a.lw) / 2 + 2 && Math.abs(q.y - y) < (q.h + a.lh) / 2 + 1); if (!hitL) break; y = hitL.y - (hitL.h + a.lh) / 2 - 2; }
+    put.push({ x: a.lx, y, w: a.lw, h: a.lh });
+    a.lab.style.transform = `translate(${a.lx}px,${y}px) translate(-50%,-100%)`;
+  }
+}
+
+// ---- 戦い ----
+let B2 = null;
+const ok = () => B2 && B2.ph === 'fight';
+function setBody() { document.body.classList.toggle('battle', !!B2 && B2.ph !== 'out'); document.body.classList.toggle('fight', !!B2 && B2.ph === 'fight'); requestAnimationFrame(fitSn); }
+// ボタンの名前が幅に入らない時は字を小さく（1 行のまま）
+function fitSn() { document.querySelectorAll('.bact .sb .sn').forEach((e) => { e.style.fontSize = ''; e.style.letterSpacing = ''; let f = parseFloat(getComputedStyle(e).fontSize); const W = e.parentElement.clientWidth; if (!W) return; while (e.scrollWidth > W && f > 8) { f -= 0.5; e.style.fontSize = f + 'px'; } if (e.scrollWidth > W) e.style.letterSpacing = '-0.5px'; }); }
+addEventListener('resize', () => requestAnimationFrame(fitSn));
+function setHp() { $('mhp').style.width = B2.hp + '%'; $('mhp').classList.toggle('low', B2.hp <= 30); }
+// 職業：job_test で決めた職業（town.myjob）があればそれ。なければ最初の 1 回だけえらぶ（あとから変えられない。「はじめから」でだけ消える）
+const savedJob = () => { try { let k = localStorage.getItem('town.myjob'); k = k && (OLDK[k] || k); return k && JOBS.some((j) => j.key === k) ? k : null; } catch (e) { return null; } };
+function goFight() {
+  dayCheck(); if (S.left <= 0 || S.down || B2) return;
+  const k = savedJob() || (S.job && jobOf(S.job).key);
+  if (k) { if (S.job !== k) { S.job = k; save(); } startBattle(); } else jobCard();
+}
+function jobCard() {
+  dayCheck(); if (S.left <= 0 || S.down || B2) return;
+  showCard(`<h3>職業をえらぶ</h3><div class="jobs">${JOBS.map((j) => `<button class="job" data-k="${j.key}" style="--c:${j.col}"><span class="ji">${ci(JOBIC[j.key] || 'user', j.col)}</span><b>${j.name}</b><span class="js">${eqOf(j).map((s) => ci(SKIC[s.id] || 'sparkles', j.col)).join('')}</span></button>`).join('')}</div><p class="jn2">スキルは 付けている 4 つで戦う</p><button id="cb" class="subb">やめる</button>`, hideCard);
+  document.querySelectorAll('.job').forEach((b) => (b.onclick = () => jobConfirm(b.dataset.k)));
+}
+function jobConfirm(k) {
+  const j = jobOf(k);
+  showCard(`<h3>${j.name}にする？</h3><div class="jobs" style="grid-template-columns:1fr"><div class="job on" style="--c:${j.col}"><span class="ji">${ci(JOBIC[j.key] || 'user', j.col)}</span><b>${j.name}</b><span class="js">${eqOf(j).map((s) => ci(SKIC[s.id] || 'sparkles', j.col)).join('')}</span></div></div><p class="cfm">あとから変えられません</p><div class="cbtns"><button id="cb2" class="subb">えらび直す</button><button id="cb">決める</button></div>`, () => { S.job = k; save(); hideCard(); startBattle(); });
+  $('cb2').onclick = jobCard;
+}
+const mpBadge = (s) => `<em class="mp">${s.c}</em>`;
+function startBattle() {
+  dayCheck(); if (S.left <= 0 || S.down || B2) return;
+  const job = jobOf(S.job); makeMe(job);
+  S.left--; save(); updUI();
+  const sks = eqOf(job), mpMax = job.st.MP || 60;
+  B2 = { ph: 'in', t: 0, time: 30, dmg: 0, hp: 100, job, sks, cds: sks.map(() => 0), mp: mpMax, mpMax, atkCd: 0, gcd: 0, guardT: 0, holding: false, bonus: 1, buffT: 0, weakT: 0, st: {}, stKey: '', koT: -1, next: rand(3.5, 5), tel: null, nAtk: 0, bossE: -1, bossDur: 1.3, strike: -1, strikeSp: 2.8, hurtT: 0, mx: 0, dx: 0, backT: -1, orb: new THREE.Vector3(3, 10, -13.5) };
+  me.visible = true; me.position.set(HX, 0, HZ0); me.rotation.y = Math.PI; camGoal = 1; setBody(); makeAllies();
+  $('tm').textContent = 30; $('bd').textContent = 0; setHp();
+  $('jn').textContent = job.name; $('jn').style.setProperty('--jc', job.col); $('sD').textContent = '';
+  $('bA').innerHTML = `<span class="iw">${ci(atkIc(job), job.col, '', job.atk.id)}<i class="cdv"></i></span><span class="sn">${job.atk.name}</span>`;
+  $('sks').innerHTML = sks.map((s, i) => `<button class="sb" id="s${i}" data-i="${i}"><span class="iw">${ci(SKIC[s.id] || 'sparkles', job.col, '', s.id)}<i class="cdv"></i>${mpBadge(s)}</span><span class="sn">${s.name}</span></button>`).join('');
+  $('bG').innerHTML = `<span class="iw">${ci('shield', '#2f7ae0', '', 'gbtn')}<i class="cdv"></i></span><span class="sn">ガード</span>`;
+  lucide.createIcons();
+  $('sks').querySelectorAll('.sb').forEach((el) => press(el, () => useSkill(+el.dataset.i)));
+  $('sts').innerHTML = ''; document.querySelector('.bact').classList.remove('stun'); me.rotation.x = 0;
+  updBtns(B2);
+}
+// ボタンの見た目：待ち時間は暗い扇形が減っていく、MP が足りないスキルは暗く
+function updBtns(b) {
+  const a = $('bA'), ac = cdOf(b.job.atk) || 2; a.classList.toggle('cool', b.atkCd > 0); a.style.setProperty('--p', b.atkCd / ac); a.classList.toggle('bonus', b.bonus > 1);
+  b.sks.forEach((s, i) => { const el = $('s' + i); if (!el) return; const cd = b.cds[i], mx = cdOf(s); el.classList.toggle('cool', cd > 0); el.style.setProperty('--p', cd / mx); el.querySelector('.cdv').textContent = cd > 0 ? Math.ceil(cd) : ''; el.classList.toggle('low', b.mp < s.c); });
+  const g = $('bG'); g.classList.toggle('cool', b.gcd > 0); g.style.setProperty('--p', b.gcd / GCD); g.querySelector('.cdv').textContent = b.gcd > 0 ? Math.ceil(b.gcd) : '';
+  $('mmp').style.width = (b.mp / b.mpMax) * 100 + '%';
+}
+function heroHand() { return me.position.clone().add(new THREE.Vector3(0.25, 1.35, -0.4)); }
+function dealMine(p, n, crit, big) { if (!ok()) return; popDmg(p, n, crit ? 'c' : 'm'); hit(n, ''); if (big) circleFx(TEX.gold, p, 2.4, { dur: 0.5 }); }
+function takeBonus() { const b = B2.bonus; B2.bonus = 1; return b; }
+const powMul = () => lvlMul() * (B2.buffT > 0 ? 1.4 : 1) * (B2.weakT > 0 ? 1.25 : 1) * (B2.st.atkdown > 0 ? 0.7 : 1);
+const stunned = () => !!B2 && B2.st.stun > 0; // スタンの間はボタンが効かない
+// 色（数）から近い魔法陣の色をえらぶ
+function texFor(col) { const h = new THREE.Color(col).getHSL({}).h * 360; return h < 18 || h >= 330 ? TEX.red : h < 66 ? TEX.gold : h < 170 ? TEX.green : h < 255 ? TEX.blue : TEX.violet; }
+const jcolN = (j) => new THREE.Color(j.col).getHex();
+function attack() {
+  if (!ok() || B2.atkCd > 0 || stunned()) return;
+  const J = B2.job, A = J.atk, cd = cdOf(A) || 2; B2.atkCd = cd; B2.strike = 0; B2.strikeSp = 3.2;
+  const p = hitPoint(), bonus = takeBonus(), bow = J.key === 'bow', col = (A.fx && A.fx.col) || jcolN(J);
+  const crit = bonus > 1 || Math.random() < 0.2, n = Math.round(rand(1800, 3200) * (cd / 2) * powMul() * (crit ? 2.2 : 1) * bonus);
+  shoot(heroHand(), p, crit ? 0xffe060 : col, { dur: bow ? 0.24 : 0.32, arc: bow ? 0.2 : 0.6, size: 0.22, arrow: bow, onHit: () => { circleFx(texFor(col), p, crit ? 2.2 : 1.5, { dur: 0.45 }); dealMine(p, n, crit); } });
+}
+// 形がないもとの 4 つのスキルは、種類から形を決める
+function shapeOf(J, s) {
+  if (s.fx && s.fx.shape) return s.fx.shape;
+  if (['回復', '強化', '守り'].includes(s.t)) return 'support';
+  if (s.t === '必殺') return 'sky';
+  if (s.t === 'ボス') return 'pillar';
+  if (s.t === '範囲') return J.key === 'bow' ? 'sky' : 'circle';
+  return J.key === 'bow' ? 'arrow' : J.key === 'sword' || J.key === 'knight' ? 'slash' : 'orb';
+}
+function useSkill(i) {
+  if (!ok() || stunned()) return; const s = B2.sks[i]; if (!s || B2.cds[i] > 0) return;
+  if (B2.mp < s.c) { showPop('MP が足りない', 'o'); return; }
+  const J = B2.job; B2.mp -= s.c; B2.cds[i] = cdOf(s); B2.strike = 0; B2.strikeSp = 1.6;
+  const fxo = s.fx || {}, col = fxo.col || jcolN(J), tex = texFor(col), shape = shapeOf(J, s);
+  const feet = me.position.clone().setY(0.05), front = new THREE.Vector3(HX, 1.7, HZ - 1.1), C = new THREE.Vector3(0, 6.4, HITZ);
+  circleFx(tex, feet, 2.6, { ground: true, dur: 1.0, spin: 3 });
+  // 回復・守り・強化
+  if (s.t === '回復') { circleFx(TEX.green, feet.clone().setY(0.3), 2.2, { ground: true, dur: 1.0, spin: -2, rise: 1.6 }); const heal = Math.min(15 + s.c, 100 - B2.hp); B2.hp += heal; setHp(); popDmg(new THREE.Vector3(HX, 2.3, HZ), '+' + Math.round(heal), 'g'); return; }
+  if (s.t === '守り') { B2.st.defup = 15; circleFx(TEX.blue, new THREE.Vector3(HX, 1.4, HZ - 0.8), 2.3, { dur: 1.0, spin: 5, grow: 0.15 }); showPop('次の攻撃を防ぐ', 'g'); return; }
+  if (s.t === '強化' || shape === 'support') { B2.buffT = 10; if (s.c === 0) B2.mp = B2.mpMax; circleFx(tex, feet.clone().setY(0.3), 2.2, { ground: true, dur: 1.0, spin: -2, rise: 1.6 }); showPop(s.c === 0 ? 'MP 回復・攻撃UP' : '攻撃UP', 'p'); return; }
+  // こうげき
+  const bonus = takeBonus(), hits = Math.max(1, fxo.hits || 1), base = fxo.base || 30 + s.c * 2.5;
+  const total = base * hits * 120 * (s.t === '必殺' ? 1.5 : 1) * powMul() * bonus, shots = Math.min(6, hits), per = total / shots;
+  if (s.t === '弱体') { B2.weakT = 8; B2.next += 2; showPop('弱体！', 'o'); }
+  const big = s.t === '必殺' || s.t === 'ボス', dmgN = () => Math.round(per * rand(0.85, 1.15));
+  if (shape === 'slash' || shape === 'blade') {
+    circleFx(tex, front, 2.4, { dur: 0.9, spin: 4, grow: 0.15 });
+    for (let k = 0; k < shots; k++) after(0.25 + k * 0.16, () => { const p = hitPoint(), n = dmgN(); shoot(front, p, col, { dur: 0.3, arc: 0, size: shape === 'blade' ? 0.8 : 0.55, onHit: () => { circleFx(tex, p, 3, { dur: 0.6, spin: -4 }); dealMine(p, n, true, big && k === shots - 1); } }); });
+  } else if (shape === 'orb' || shape === 'arrow') {
+    circleFx(tex, front, 2.0, { dur: 0.9, spin: 5 });
+    for (let k = 0; k < shots; k++) after(0.15 + k * 0.12, () => { const p = hitPoint(), n = dmgN(); shoot(heroHand(), p, col, { dur: 0.3, arc: shape === 'arrow' ? 0.15 : 0.6, size: 0.4, arrow: shape === 'arrow', onHit: () => { circleFx(tex, p, 1.9, { dur: 0.5 }); dealMine(p, n, big || Math.random() < 0.3, false); } }); });
+  } else if (shape === 'sky' || shape === 'stars' || shape === 'pillar') {
+    const sky = new THREE.Vector3(0, 15.5, HITZ + 0.6);
+    circleFx(tex, sky, shape === 'pillar' ? 3.5 : 5, { dur: 1.3, spin: 2, grow: 0.1 }).rotation.x = -Math.PI / 2;
+    for (let k = 0; k < shots; k++) after(0.45 + k * 0.13, () => { const p = shape === 'pillar' ? C.clone() : hitPoint(), from = shape === 'pillar' ? sky.clone() : new THREE.Vector3(p.x + rand(-1, 1), 15.5, HITZ + 0.6), n = dmgN(); shoot(from, p, col, { dur: 0.42, arc: 0, size: shape === 'stars' ? 0.45 : 1.0, onHit: () => { circleFx(tex, p, shape === 'stars' ? 2.2 : 4.5, { dur: 0.8, spin: 3 }); dealMine(p, n, true, big && k === shots - 1); } }); });
+  } else { // tornado / vortex / circle：ボスの前で大きな魔法陣が回って何度も当たる
+    const c2 = C.clone().setZ(HITZ + 0.3); circleFx(tex, c2, 6, { dur: 0.6 + shots * 0.2, spin: shape === 'vortex' ? -6 : 5, grow: 0.1 });
+    for (let k = 0; k < shots; k++) after(0.3 + k * 0.18, () => { const p = hitPoint(), n = dmgN(); circleFx(tex, p, 2.2, { dur: 0.5, spin: 6 }); dealMine(p, n, big || Math.random() < 0.25, big && k === shots - 1); });
+  }
+}
+function showPop(text, cls) { const p = $('pop'); p.className = 'pop'; void p.offsetWidth; p.textContent = text; p.className = 'pop on ' + cls; }
+
+// ---- ボスの攻撃とガードの種類 ----
+// tap：1 回押す / mash：時間内に N 回 / timing：ちぢむ輪が目印に重なった時に押す / hold：長押しでゲージを満たす / dodge：赤い側の反対へよける
+const GT = { tap: 'ガード！', mash: '連打！', timing: 'タイミング！', hold: '長押し！', dodge: 'よけろ！' };
+function startTele(force) {
+  const n = B2.nAtk++, df = n + (S.lvl - 1), f = Math.max(0.65, 1 - 0.06 * df);
+  const type = force || (n === 0 ? 'tap' : pick(['tap', 'mash', 'timing', 'hold', 'dodge']));
+  const dur = Math.max(type === 'hold' ? 1.7 : 0.9, { tap: 1.3, mash: 2.2, timing: 1.7, hold: 2.1, dodge: 1.5 }[type] * f);
+  const need = type === 'mash' ? Math.min(15, 8 + Math.floor(df / 2)) : type === 'hold' ? HOLD_NEED : 1; // 連打 8〜15 回・長押し：ガードの 1.5 秒のうち 1.2 秒おしつづける（はなすと減る）
+  const side = Math.random() < 0.5 ? -1 : 1, cx = type === 'dodge' ? HX + side * 1.3 : HX;
+  const size = type === 'dodge' ? 4.4 : 4.6, et = TEX[EL.tex] || TEX.red; // 予告の魔法陣は攻撃の属性の色
+  const outer = mkCircle(et, size, 0); outer.rotation.x = -Math.PI / 2; outer.position.set(cx, 0.05, HZ);
+  const inner = mkCircle(type === 'timing' ? (et === TEX.gold ? TEX.violet : TEX.gold) : et, 0.2, 0.9); inner.rotation.x = -Math.PI / 2; inner.position.set(cx, 0.06, HZ);
+  B2.tel = { type, e: 0, dur, need, cnt: 0, hold: 0, grade: null, side, cx, size, outer, inner, shot: false, el: EL };
+  B2.bossE = 0; B2.bossDur = dur;
+  $('warn').textContent = GT[type]; $('warn').classList.add('on'); fitWarn();
+  $('tr').classList.toggle('on', type === 'timing'); $('trs').style.borderColor = '';
+  ['dl', 'dr'].forEach((id) => $(id).classList.toggle('on', type === 'dodge'));
+}
+// 大きな文字（ガード！など）が左上の HP 欄（状態の絵）に重なる時は、重ならない所まで下げる
+function fitWarn() {
+  const w = $('warn'); w.style.top = ''; const hp = document.querySelector('.hpw').getBoundingClientRect(); if (!hp.width) return;
+  const top0 = parseFloat(getComputedStyle(w).top), half = w.offsetHeight / 2, left = innerWidth / 2 - w.offsetWidth / 2;
+  if (left < hp.right + 4 && top0 - half < hp.bottom + 6) w.style.top = hp.bottom + 6 + half + 'px';
+}
+function endTele() {
+  const T = B2 && B2.tel; if (!T) return; drop(T.outer); drop(T.inner); B2.tel = null;
+  $('warn').classList.remove('on'); $('tr').classList.remove('on'); ['dl', 'dr'].forEach((id) => $(id).classList.remove('on'));
+}
+const ringScale = (T) => 2.6 * (1 - T.e / T.dur); // ちぢむ輪：目印（1）に重なるのは 0.62 の所
+const GCD = 5; // ガード成功のあと、使えない秒数（次の攻撃は 3.5〜5.5 秒後なので、続けて守れない時もある）
+// ガード：押してから GUARD_T 秒だけ続いて消える（押しっぱなしでも延びない。消えたあとにまた押すと、もう 1 回）
+//   長押し型は「ガードが出ている 1.5 秒のうち、押しつづけた時間」が HOLD_NEED 秒をこえれば成功
+const GUARD_T = 1.5, HOLD_NEED = 1.2;
+function guardDown() {
+  if (!ok() || B2.gcd > 0 || stunned()) return;
+  B2.holding = true; if (B2.guardT <= 0) B2.guardT = GUARD_T; $('bG').classList.add('held');
+  const T = B2.tel; if (!T || T.e > T.dur) return;
+  if (T.type === 'tap' || T.type === 'mash') T.cnt++;
+  if (T.type === 'timing' && !T.grade) { const d = Math.abs(ringScale(T) - 1); T.grade = d < 0.1 ? 'perfect' : d < 0.25 ? 'ok' : d < 0.45 ? 'half' : 'fail'; $('trs').style.borderColor = { perfect: '#ffe04a', ok: '#9adfff', half: '#ffb86a', fail: '#ff6a5a' }[T.grade]; }
+}
+function guardUp() { if (B2) B2.holding = false; if (!B2 || B2.guardT <= 0 || B2.ph !== 'fight') $('bG').classList.remove('held'); } // 光る輪はガードが出ている間（押してから 1.5 秒）
+function dodge(dir) {
+  const T = ok() && !stunned() && B2.tel; if (!T || T.type !== 'dodge' || T.grade) return;
+  T.grade = dir === -T.side ? 'ok' : 'fail'; B2.dx = dir * 2.4;
+}
+function gradeOf(T) {
+  if (T.type === 'tap') return T.cnt > 0 ? 'ok' : 'fail';
+  if (T.type === 'mash') return T.cnt >= T.need ? 'ok' : T.cnt >= T.need / 2 ? 'half' : 'fail';
+  if (T.type === 'hold') return T.hold >= T.need ? 'ok' : T.hold >= T.need / 2 ? 'half' : 'fail';
+  return T.grade || 'fail';
+}
+function resolveTele(T) {
+  if (!ok() || B2.tel !== T) return;
+  let g = gradeOf(T); const dodgeT = T.type === 'dodge', cx = T.cx; endTele(); allyResolve();
+  if (B2.st.defup > 0 && g !== 'perfect' && g !== 'ok') { delete B2.st.defup; showPop('守りで防いだ', 'g'); circleFx(TEX.blue, new THREE.Vector3(HX, 1.4, HZ - 0.8), 2.3, { dur: 0.7, spin: 5, grow: 0.15 }); if (dodgeT) B2.backT = 0.45; return; }
+  if (dodgeT) { circleFx(TEX.red, new THREE.Vector3(cx, 0.05, HZ), 4.2, { ground: true, dur: 0.6, grow: 0.3 }); B2.backT = 0.45; }
+  if (!dodgeT && (g === 'perfect' || g === 'ok')) { B2.gcd = GCD; B2.holding = false; B2.guardT = 0; $('bG').classList.remove('held'); }
+  if (g === 'perfect') { showPop('パーフェクト！', 'p'); B2.bonus = 2; circleFx(TEX.gold, new THREE.Vector3(HX, 1.4, HZ - 0.8), 2.3, { dur: 0.8, spin: 6, grow: 0.15 }); return; }
+  if (g === 'ok') { showPop(dodgeT ? '回避！' : 'ガード成功', 'g'); B2.bonus = 1.5; if (!dodgeT) circleFx(TEX.blue, new THREE.Vector3(HX, 1.4, HZ - 0.8), 2.3, { dur: 0.7, spin: 5, grow: 0.15 }); return; }
+  const full = 20 + 5 * (S.lvl - 1) + Math.min(10, B2.nAtk), d = Math.round((g === 'half' ? full / 2 : full) * (B2.st.defdown > 0 ? 1.5 : 1));
+  B2.hp = Math.max(0, B2.hp - d); B2.hurtT = 0.35; setHp();
+  if (!dodgeT) circleFx(TEX[T.el.tex] || TEX.red, new THREE.Vector3(HX, 0.05, HZ), 3.6, { ground: true, dur: 0.6, grow: 0.5 });
+  popDmg(new THREE.Vector3(me.position.x, 2.2, HZ), '-' + d, 'h');
+  const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
+  if (B2.hp <= 0) return; // 倒れた時は、状態異常を付けずに倒れる演出へ（tickBattle）
+  // 状態異常：くらうと（半分ガードでも）ときどき付く。重い攻撃（連打・長押し）を受けそこねるとスタン
+  const heavy = (T.type === 'mash' || T.type === 'hold') && g === 'fail', got = [];
+  if (Math.random() < (g === 'half' ? 0.4 : 0.75)) { const [k2, s2] = pick(T.el.st); addSt(k2, s2); got.push(k2); }
+  if (heavy && Math.random() < 0.7) { addSt('stun', 1.5); got.push('stun'); }
+  showPop(got.length ? STD[got[got.length - 1]].n + '！' : g === 'half' ? '半分ガード' : 'くらった！', g === 'half' && !got.length ? 'o' : 'r');
+}
+// ---- 状態（バフ・状態異常）：B2.st[種類] = 残り秒。絵は icons/st_<種類>.png ----
+//   atkup 攻撃力アップ（強化スキル。B2.buffT）／defup 守り（次の 1 回を防ぐ）／defdown 防御力ダウン（受けるダメージ 1.5 倍）
+//   slow 攻撃速度低下（攻撃・スキルの待ちが 1.6 倍）／paralyze 麻痺（すべての速さ 30% 低下）／stun スタン（ボタンが効かない）
+//   poison 毒（1 秒に 1.5 ずつ減る）／burn やけど（1 秒に 3 ずつ減る）／atkdown 攻撃力ダウン（与えるダメージ 0.7 倍）
+const STD = {
+  atkup: { n: '攻撃力アップ', good: true }, defup: { n: '守り', good: true }, defdown: { n: '防御力ダウン' }, slow: { n: '攻撃速度低下' },
+  paralyze: { n: '麻痺' }, stun: { n: 'スタン' }, poison: { n: '毒' }, burn: { n: 'やけど' }, atkdown: { n: '攻撃力ダウン' },
+};
+function addSt(k2, sec) { if (!B2) return; if (k2 === 'atkup') { B2.buffT = Math.max(B2.buffT, sec); return; } B2.st[k2] = Math.max(B2.st[k2] || 0, sec); if (k2 === 'stun') { B2.holding = false; $('bG').classList.remove('held'); } }
+function updSt() {
+  const b = B2; if (!b) return;
+  const list = Object.keys(STD).map((k2) => [k2, k2 === 'atkup' ? b.buffT : b.st[k2] || 0]).filter((x) => x[1] > 0);
+  const key = list.map(([k2, s]) => k2 + Math.ceil(s)).join(',');
+  document.querySelector('.bact').classList.toggle('stun', stunned());
+  if (key === b.stKey) return; b.stKey = key;
+  $('sts').innerHTML = list.map(([k2, s]) => `<span class="sti" style="--c:${STD[k2].good ? '#7adf8a' : '#ff6a5a'}" title="${STD[k2].n}"><img src="icons/st_${k2}.png" alt="${STD[k2].n}"><i>${Math.ceil(s)}</i></span>`).join('');
+  if ($('warn').classList.contains('on')) fitWarn(); // 絵の数が変わって HP 欄の高さが変わった時も、大きな文字と重ならないように
+}
+// 倒れた：たおれる演出（赤く光って、うしろへ倒れる）のあと、たおれた画面を出す
+function endFight() {
+  if (!ok()) return;
+  const ko = B2.hp <= 0;
+  prepAllies(1500); // 次の戦いの仲間を、リザルトを見ている間に作っておく
+  B2.guardT = 0; endTele(); guardUp(); B2.ph = 'done'; B2.strike = -1; B2.dx = 0; B2.st = {}; B2.buffT = 0; updSt(); setBody();
+  if (ko) { B2.koT = 0; $('warn').textContent = 'たおれた…'; $('warn').classList.add('on', 'ko'); fitWarn(); after(1.1, () => $('warn').classList.remove('on', 'ko')); const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 400); after(1.1, () => { if (B2 && B2.ph === 'done' && !S.down) resultCard('ko'); }); }
+  else resultCard('time');
+}
+// リザルト：勝ち（win）・時間切れ（time）・たおれた（ko）を同じ形で。数字は大きく白、項目名は小さく薄く、主ボタンは 1 つ
+function resultCard(kind) {
+  const J = jobOf(S.job), win = kind === 'win', dmg = B2 ? B2.dmg : S.my, a = ranking(), rank = a.findIndex((x) => x.k === '') + 1;
+  const coin = win ? 100 : 5 + Math.round((dmg / S.max) * 100) * 2, again2 = !win && S.left > 0 && !S.down;
+  const title = win ? '討伐成功！' : kind === 'ko' ? 'たおれた…撤退' : '時間切れ…撤退';
+  const acc = win && Math.random() < ACC_DROP.raidWin ? rollAcc() : null; if (acc) accAdd(acc.id); // 勝つと、ときどきアクセ
+  showCard(`<div class="res ${win ? 'rwin' : 'rlose'}" style="--jc:${J.col}">
+    <div class="rban">${title}</div>
+    <div class="rboss">${esc(bossName())}</div>
+    <div class="rhead">${faceURL ? `<img class="rface" src="${faceURL}" alt="">` : ''}<div><b>${J.name}</b><small>${B2 ? '今回の戦い' : 'じぶんの合計'}</small></div></div>
+    <div class="rbig"><small>与えたダメージ</small><b>${fmt(dmg)}</b></div>
+    <div class="rgrid"><div class="rcell"><small>削ったHP</small><b>${pctTxt(dmg / S.max * 100)}</b></div><div class="rcell"><small>順位</small><b>${rank}位/${a.length}人</b></div><div class="rcell"><small>きょう あと</small><b>${S.left}回</b></div></div>
+    <div class="rrew"><span class="chip"><span class="coin"></span><b>+${coin}</b><small>島コイン</small></span>${win ? `<span class="chip rare">${'<i data-lucide="gem"></i>'}<b>${raidOf(S.lvl).rare[Math.floor((S.lvl - 1) / RAIDS.length) % 4]}</b></span>` : ''}${acc ? `<span class="chip acc"><img src="icons/eq_${acc.id}.png" alt=""><b>${acc.n}</b></span>` : ''}</div>
+    <button class="rgo" id="cb">${win ? '次のボス' : again2 ? 'もう一度' : 'もどる'}</button>
+    ${again2 ? '<button class="rsub" id="cb2">もどる</button>' : ''}
+  </div>`, win ? nextBoss : again2 ? again : backHome, '');
+  if ($('cb2')) $('cb2').onclick = backHome;
+}
+function backHome() { hideCard(); if (!B2) return; B2.ph = 'out'; B2.t = 0; camGoal = 0; setBody(); updUI(); }
+// もう一度：その場で次の 30 秒を始める（回数が残っている時だけ）
+function again() {
+  dayCheck(); if (S.left <= 0 || S.down) return;
+  hideCard(); B2 = null; startBattle(); B2.ph = 'fight'; me.position.z = HZ; moveAllies(1, 1); setBody();
+}
+function tickBattle(dt) {
+  const b = B2; if (!b) return;
+  const spd = b.st.paralyze > 0 ? 0.7 : 1, aspd = spd * (b.st.slow > 0 ? 0.625 : 1); // 麻痺：すべて 30% おそく／攻撃速度低下：攻撃の待ちが 1.6 倍
+  b.t += dt; b.hurtT = Math.max(0, b.hurtT - dt); b.guardT = Math.max(0, b.guardT - dt); b.gcd = Math.max(0, (b.gcd || 0) - dt);
+  if (b.guardT <= 0) $('bG').classList.remove('held'); // 1.5 秒すぎたら、押したままでもガードは消える
+  if (b.koT >= 0) b.koT += dt;
+  if (b.strike >= 0) { b.strike += dt * b.strikeSp * spd; if (b.strike >= 1) b.strike = -1; }
+  if (b.bossE >= 0) { b.bossE += dt; if (b.bossE > b.bossDur + 0.55) b.bossE = -1; }
+  // 横によける：速く横へ動いて、当たり終わったら歩いて戻る
+  if (b.backT >= 0) { b.backT -= dt; if (b.backT < 0) b.dx = 0; }
+  const sp = (Math.abs(b.dx) > 0 ? 10 : 4) * spd; b.mx += Math.sign(b.dx - b.mx) * Math.min(Math.abs(b.dx - b.mx), sp * dt);
+  if (b.ph === 'in') { const u = cl(b.t / 1.6); moveAllies(u, 1); me.position.z = HZ0 + (HZ - HZ0) * u; if (u >= 1) { b.ph = 'fight'; b.t = 0; setBody(); } return; }
+  if (b.ph === 'out') { const u = cl(b.t / 1.6); moveAllies(1 - u, -1); me.position.z = HZ + (HZ0 - HZ) * u; if (u >= 1) { me.visible = false; B2 = null; clearAllies(); setBody(); } return; }
+  if (b.ph !== 'fight') return;
+  b.time -= dt; b.atkCd = Math.max(0, b.atkCd - dt * aspd); b.cds = b.cds.map((c) => Math.max(0, c - dt * aspd)); b.mp = Math.min(b.mpMax, b.mp + (b.mpMax / 8) * dt * spd); b.buffT = Math.max(0, b.buffT - dt); b.weakT = Math.max(0, b.weakT - dt);
+  // 状態の残り秒を減らす。毒・やけどは少しずつ HP が減る
+  for (const k2 of Object.keys(b.st)) { b.st[k2] -= dt; if (b.st[k2] <= 0) delete b.st[k2]; }
+  const dot = (b.st.poison > 0 ? 1.5 : 0) + (b.st.burn > 0 ? 3 : 0);
+  if (dot) { b.hp = Math.max(0, b.hp - dot * dt); setHp(); }
+  updSt();
+  $('tm').textContent = Math.max(0, Math.ceil(b.time)); $('bd').textContent = fmt(b.dmg);
+  updBtns(b);
+  tickAllies(dt, b);
+  const T = b.tel;
+  if (T) {
+    T.e += dt; const u = cl(T.e / T.dur);
+    T.outer.material.opacity = Math.min(1, T.e / 0.15) * (0.75 + 0.25 * Math.sin(T.e * 22)); T.outer.rotation.z += dt * 1.6;
+    if (T.type === 'timing') { const s = Math.max(0.05, ringScale(T)); T.inner.scale.setScalar(T.size * 0.4 * s); T.inner.material.opacity = 0.9; }
+    else T.inner.scale.setScalar(0.2 + (T.size - 0.2) * u);
+    T.inner.rotation.z -= dt * 3;
+    if (T.type === 'hold' && T.e <= T.dur && b.guardT > 0) { if (b.holding) T.hold += dt; else T.hold = Math.max(0, T.hold - dt * 1.5); } // ガードが消えたあとは増えも減りもしない
+    if (T.type === 'timing') $('trs').style.transform = `scale(${Math.max(0.05, ringScale(T))})`;
+    if (T.e >= T.dur - 0.35 && !T.shot) { T.shot = true; const tgt = T.type === 'dodge' ? new THREE.Vector3(T.cx, 1.0, HZ) : new THREE.Vector3(HX, 1.2, HZ - 0.3); B.orbAt(b.orb); shoot(b.orb, tgt, T.el.c, { dur: 0.35, arc: 0.4, size: 0.7, onHit: () => resolveTele(T) }); }
+  } else { b.next -= dt; if (b.next <= 0 && b.time > 2.8 && !(B && B.E && eyeT < 0.4 && eyeT > -0.35)) { startTele(); b.next = rand(3.5, 5.5); } } // 魔眼がまばたきで色を変えている間は予告を出さない（予告の色と目の色がずれるため）
+  if (b.time <= 0 || b.hp <= 0) endFight();
+}
+
+// ---- 討伐 ----
+let downE = -1, upE = -1;
+function defeat() {
+  S.down = true; S.hp = 0; save(); prepAllies(2600);
+  if (B2) { endTele(); guardUp(); if (B2.ph === 'fight' || B2.ph === 'in') { B2.ph = 'done'; B2.dx = 0; setBody(); } }
+  downE = 0; updUI();
+  circleFx(TEX.gold, new THREE.Vector3(0, 0.05, BZ), 9, { ground: true, dur: 2.2, spin: 1.2, grow: 0.3 });
+  for (let i = 0; i < 4; i++) after(0.2 + i * 0.25, () => circleFx(TEX.gold, new THREE.Vector3(0, 0.3 + i * 0.4, BZ), 5 + i, { ground: true, dur: 1.4, spin: i % 2 ? 2 : -2, rise: 3.5 }));
+  after(0.3, () => $('win').classList.add('on'));
+  after(1.8, rewardCard);
+}
+function rewardCard() { $('win').classList.remove('on'); resultCard('win'); }
+function nextBoss() {
+  hideCard(); $('win').classList.remove('on');
+  if (B2) { me.visible = false; B2 = null; camGoal = 0; clearAllies(); setBody(); }
+  S = fresh(S.lvl + 1, S); save(); downE = -1; upE = 0; applyRaid(); B.g.visible = true; B.g.scale.setScalar(0.01);
+  circleFx(TEX.red, new THREE.Vector3(0, 0.05, BZ), 8, { ground: true, dur: 1.6, spin: -1.5 });
+  feed.length = 0; $('fd').innerHTML = ''; updUI();
+}
+function showCard(html, onBtn, cls = 'card') { $('card').className = cls; $('card').innerHTML = html; $('modal').classList.add('on'); lucide.createIcons(); $('cb').onclick = onBtn; }
+function hideCard() { $('modal').classList.remove('on'); }
+
+// ---- ボタン ----
+$('go').onclick = goFight;
+$('reset').onclick = () => { if (B2) return; S = fresh(); save(); downE = -1; applyRaid(); B.g.visible = true; B.g.scale.setScalar(BS); hideCard(); $('win').classList.remove('on'); feed.length = 0; $('fd').innerHTML = ''; updUI(); };
+const press = (el, fn) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
+press($('bA'), attack); press($('bG'), guardDown); press($('dl'), () => dodge(-1)); press($('dr'), () => dodge(1));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bG').addEventListener(ev, guardUp);
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.repeat) return; const c = e.key.toLowerCase(); if (c === ' ' || c === 'j') attack(); else if (c >= '1' && c <= '4') useSkill(+c - 1); else if (c === 'l' || c === 'shift') guardDown(); else if (c === 'arrowleft' || c === 'a') dodge(-1); else if (c === 'arrowright' || c === 'd') dodge(1); });
+addEventListener('keyup', (e) => { const c = e.key.toLowerCase(); if (c === 'l' || c === 'shift') guardUp(); });
+
+// ---- 1 フレーム ----
+let simT = 0;
+function tick(dt) {
+  simT += dt; dayCheck();
+  for (let i = later.length - 1; i >= 0; i--) { later[i][0] -= dt; if (later[i][0] <= 0) { const f = later[i][1]; later.splice(i, 1); f(); } }
+  if (!S.down) { autoT -= dt; if (autoT <= 0) { villagerAttack(); autoT = rand(2, 4); } }
+  tickBattle(dt);
+  heroes.forEach((h) => { if (h.strike >= 0) { h.strike += dt * 2; if (h.strike >= 1) h.strike = -1; } });
+  for (let i = fx.length - 1; i >= 0; i--) if (!fx[i](dt)) fx.splice(i, 1);
+  camK += Math.sign(camGoal - camK) * Math.min(Math.abs(camGoal - camK), dt / 0.9);
+  shakeT = Math.max(0, shakeT - dt);
+  if (downE >= 0) downE += dt;
+  if (upE >= 0) { upE += dt; if (upE > 1.2) upE = -1; }
+  // 魔眼：数秒ごとに、まばたきして目の色（＝攻撃の属性）が変わる。攻撃の予告中は変えない
+  if (B && B.E && !S.down) {
+    const E = B.E, busy = B2 && B2.tel;
+    if (busy && eyeT > 0.35 && eyeT - dt <= 0.35) eyeT = 0.351; else eyeT -= dt;
+    E.blink = eyeT < 0.35 ? Math.sin(cl((0.35 - eyeT) / 0.7) * Math.PI) : 0;
+    if (eyeT <= 0 && !E.sw) { E.sw = true; let n = Math.floor(Math.random() * (ELS.length - 1)); if (n >= E.col) n++; E.setCol(n); setEl(ELS[n], true); }
+    if (eyeT <= -0.35) { eyeT = B2 && B2.ph === 'fight' ? rand(5, 7) : rand(7, 9); E.sw = false; E.blink = 0; }
+  }
+  updPops(dt);
+}
+function draw(t) {
+  placeCam();
+  // ボス：予告中は火球をふりかぶる → 投げる → もどる。自前の火球を飛ばすので、もとの火球と炎の輪は消す
+  const e = B2 ? B2.bossE : -1, D = B2 ? B2.bossDur : 1.3, wu = D - 0.35;
+  const ka = e < 0 ? null : e < wu ? 0.35 * (e / wu) : e < D ? 0.35 + 0.2 * ((e - wu) / 0.35) : Math.min(0.999, 0.55 + 0.45 * ((e - D) / 0.55));
+  B.anim(t, ka);
+  // ためている間は、弾の出る所に丸い光の玉（属性の色）が育つ。もとの四角い火球は出さない
+  if (ka !== null && ka < 0.36 && !S.down) { B.g.updateMatrixWorld(true); B.orbAt(orbBall.position); const u = cl(ka / 0.35); orbBall.visible = true; orbBall.scale.setScalar(0.5 + u * 1.1); orbBall.material.color.setHex(EL.c); orbBall.children[0].material.color.setHex(EL.c); }
+  else orbBall.visible = false;
+  B.g.position.x = shakeT > 0 ? Math.sin(t * 90) * 0.12 : 0;
+  const ry0 = B.E ? 0 : Math.PI / 2;
+  if (S.down) { const u = downE < 0 ? 1 : cl((downE - 0.2) / 1.4); B.g.scale.setScalar(Math.max(0.001, BS * (1 - ease(u)))); B.g.rotation.y = ry0 + ease(u) * 3; for (const [l, i0] of B.pls) l.intensity = i0 * (1 - ease(u)); } // 消す時も visible は切らない（体の明かりの数が変わってシェーダーを作り直すため）。大きさ 0.001 で見えなくする
+  else { for (const [l, i0] of B.pls) l.intensity = i0; B.g.rotation.y = ry0; B.g.scale.setScalar(upE >= 0 ? BS * ease(cl(upE / 1.0)) + 0.001 : BS); }
+  // 村人：ふだんは立つ。攻撃した人は振る。討伐後は両手を上げて喜ぶ
+  heroes.forEach((h) => {
+    const P = h.ch.userData.parts; if (!P) return;
+    if (h.strike >= 0) animate(h.ch, 'strike', t, h.strike); else animate(h.ch, 'idle', t + h.ph);
+    if (S.down && h.strike < 0) { const s = Math.sin(t * 8 + h.ph) * 0.25; P.rarm.rotation.x = -2.8 + s; P.larm.rotation.x = -2.8 - s; P.body.position.y = Math.abs(Math.sin(t * 6 + h.ph)) * 0.12; }
+  });
+  // じぶん：歩く・よける時は進む向きを向く。攻撃は振る、ガードは両腕を前に
+  if (me.visible && B2) {
+    const P = me.userData.parts, side = Math.abs(B2.dx - B2.mx) > 0.02 ? Math.sign(B2.dx - B2.mx) : 0;
+    if (B2.ph === 'in') { me.rotation.y = Math.PI; animate(me, 'walk', t); }
+    else if (B2.ph === 'out') { me.rotation.y = 0; animate(me, 'walk', t); }
+    else if (side) { me.rotation.y = side * Math.PI / 2; animate(me, 'walk', t * 1.6); }
+    else { me.rotation.y = Math.PI; if (B2.strike >= 0) animate(me, 'strike', t, B2.strike); else animate(me, 'idle', t); }
+    if (P && B2.job.key === 'bow' && !side && B2.ph === 'fight' && B2.strike < 0) P.larm.rotation.set(-1.45, 0, 0);
+    if (P && B2.guardT > 0 && !side && B2.ph === 'fight') { P.rarm.rotation.set(-1.45, 0, 0); P.larm.rotation.set(-1.45, 0, 0); }
+    if (P && B2.hurtT > 0) P.body.rotation.x = -0.25 * (B2.hurtT / 0.35);
+    if (P && B2.st.stun > 0 && B2.ph === 'fight') { P.head.rotation.z = Math.sin(t * 9) * 0.25; P.body.rotation.z = Math.sin(t * 9 + 1) * 0.06; } // スタン：ふらふら
+    me.rotation.x = B2.koT >= 0 && B2.ph === 'done' ? ease(cl(B2.koT / 0.5)) * 1.45 : 0; // 倒れた：うしろへ倒れる
+    me.position.x = HX + B2.mx + (B2.hurtT > 0 ? Math.sin(t * 70) * 0.05 : 0);
+  }
+  drawAllies(t);
+  // ガードの魔法陣と、タイミングの輪の位置
+  const gOn = B2 && B2.ph === 'fight' && B2.guardT > 0;
+  shield.material.opacity += ((gOn ? 0.95 : 0) - shield.material.opacity) * 0.35; shield.rotation.z = t * 3; shield.position.x = me ? me.position.x : HX;
+  if (B2 && B2.tel && B2.tel.type === 'timing') { const [x, y] = scr(new THREE.Vector3(HX, 1.0, HZ)); $('tr').style.transform = `translate(${x}px,${y}px)`; }
+  r.render(sc, cam);
+}
+// 止め絵用：t 秒の見た目を 1 枚描く
+window.render = (t) => draw(t);
+let last = null;
+r.setAnimationLoop((ms) => {
+  if (window.PAUSED) { last = null; return; }
+  const dt = last === null ? 0 : Math.min(0.1, (ms - last) / 1000); last = ms;
+  tick(dt); draw(simT);
+});
+window.RAID = { state: () => S, battle: () => B2, result: (k) => resultCard(k), allies: () => allies, tele: (ty) => ok() && !B2.tel && startTele(ty),
+  addSt: (k2, s) => ok() && addSt(k2, s), setLvl: (l) => { if (B2) return; S = fresh(l, S); save(); downE = -1; applyRaid(); updUI(); }, eye: (i) => { if (B && B.E) { B.E.setCol(i); setEl(ELS[i], true); } } };
+applyRaid(); updUI(); lucide.createIcons();
+// 先にシェーダーを温める：魔法陣・弾・光・ためる火球を見えない所で 1 回描いておき、ボスの攻撃や最初のスキルで止まらないようにする
+{
+  const tmp = [], at = (o) => { o.position.set(0, -30, 0); sc.add(o); tmp.push(o); return o; };
+  for (const t of Object.values(TEX)) { const m = mkCircle(t, 1, 0.01); sc.remove(m); at(m); }
+  at(new THREE.Mesh(ballG, basic(0xffffff))).add(glowSprite(0xffffff, 1));
+  at(new THREE.Mesh(projG, basic(0xffffff))); at(glowSprite(0xffffff, 1));
+  const ov = orbBall.visible, oy = orbBall.position.y; orbBall.visible = true; orbBall.position.y = -30;
+  try {
+    placeCam(); for (const t of [...Object.values(TEX), glowTex]) r.initTexture(t);
+    for (const d of RAIDS) { setBoss(d); r.compile(sc, cam); } // 4 体のボスも先に作って温める（魔眼は明かりの数がちがうので、それぞれで）
+    applyRaid(); const mv = me.visible; me.visible = true; r.compile(sc, cam); me.visible = mv; r.render(sc, cam);
+  } catch (e) { /* 温められなくても遊べる */ }
+  orbBall.visible = ov; orbBall.position.y = oy;
+  // 材質は捨てない（dispose しない）。捨てると、魔法陣・弾が 1 つもない時にシェーダーごと消え、次の攻撃で作り直してカクつくため
+  for (const o of tmp) sc.remove(o);
+  window.__raidKeep = tmp;
+}
+prepAllies();
+// 大きな文字（ガード！・ガード成功・討伐！など）も、はじめて出す時に字の形を作ってカクつくので、見えないほど薄く 1 回描いておく
+{
+  const pops = ['パーフェクト！', 'ガード成功', '回避！', '半分ガード', 'くらった！', '守りで防いだ', 'MP が足りない', '弱体！', '次の攻撃を防ぐ', '攻撃UP', 'MP 回復・攻撃UP', ...Object.values(STD).map((x) => x.n + '！'), ...ELS.map((x) => x.say)];
+  const w = document.createElement('div'); w.setAttribute('aria-hidden', 'true');
+  w.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;pointer-events:none;z-index:9;display:flex;flex-wrap:wrap;width:100vw;overflow:hidden;max-height:100vh';
+  const sp = (cls, t) => `<span class="${cls}" style="position:static;opacity:1;transform:none;animation:none;display:inline-block">${esc(t)}</span>`;
+  w.innerHTML = [...Object.values(GT), 'たおれた…'].map((t) => sp('warn', t)).join('') + pops.map((t) => sp('pop p', t) + sp('pop g', t)).join('') + sp('win', '討伐！')
+    + sp('rban', '討伐成功！時間切れ…撤退たおれた') + sp('dmg c', '0123456789,+-') + sp('dmg m', '0123456789,') + sp('dmg h', '-0123456789');
+  document.body.appendChild(w); requestAnimationFrame(() => requestAnimationFrame(() => w.remove()));
+  // 状態の絵・ボタンの絵も先に読んでおく（はじめてくらった時に読みこみで止まらないように）
+  for (const k2 of Object.keys(STD)) { const im = new Image(); im.src = `icons/st_${k2}.png`; im.decode && im.decode().catch(() => {}); }
+  for (const id of RIMG) { const im = new Image(); im.src = `icons/raid/${id}.png`; im.decode && im.decode().catch(() => {}); }
+}
+if (S.down) { downE = 99; $('win').classList.add('on'); rewardCard(); }
+const T0 = new URLSearchParams(location.search).get('t'); if (T0) draw(+T0);
+window.RAIDREADY = true;
+</script></body></html>

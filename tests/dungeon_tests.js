@@ -188,7 +188,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
 
   at('ダンジョン：入り口のタイルは管理者だけ（役職の隣）・ページは管理者か手元でないと遊べない・データは端末だけ・アイコンの絵がある', async () => {
     const main = rd('js/play/main.js');
-    assert.ok(main.includes("...(tennisOn ? ['tennis', 'jobs', 'dungeon'] : [])"), 'タイルは管理者だけ（tennisOn）・役職の隣');
+    assert.ok(/\.\.\.\(tennisOn \? \['tennis', 'jobs', (?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（tennisOn）・役職の近く（あいだにレイドなど管理者だけのタイルが入ってもよい）');
     assert.ok(main.includes("dungeon: ['door-open', 'ダンジョン']") && main.includes("if (k === 'dungeon') { location.assign('dungeon.html'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
