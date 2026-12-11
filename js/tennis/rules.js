@@ -144,7 +144,7 @@ export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' 
 export function gradeOf(off) { const a = Math.abs(off); return a <= 0.18 ? 'perfect' : a <= 0.42 ? 'good' : a <= 0.74 ? 'ok' : 'miss'; }
 export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
 // 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
-export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン' };
+export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン', smash: 'スマッシュ' };
 
 // 打つ球を決める。side：打つ人、from：当たった所、off：合い方（-1..1）、aim：左右のねらい（-1..1、なければおまかせ）、kind：普通 or スキル名、opp：相手の位置
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

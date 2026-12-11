@@ -7,6 +7,7 @@ import { skinSrc, skinSlim, skinUrl } from '../common.js';
 import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
+import { makeLink, localPost, normCode, okCode, outMsg, applyMsg, RATE, CODE_LEN } from './net.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
 const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
@@ -14,6 +15,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NPC_SKIN = 41;
+const NO_SKILL = true; // スキルは今は無し（打つ・高い球のスマッシュ・スワイプの打ち方だけ）。スキルのボタン・ためる表示を出さない
 
 const CSS = `
 .tn{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;background:#9fd3f2;border-radius:var(--radius,16px);touch-action:none;user-select:none;-webkit-user-select:none;font-family:${FONT};color:#1d2433;-webkit-tap-highlight-color:transparent}
@@ -89,6 +91,18 @@ const CSS = `
 .tn-chk input{width:20px;height:20px;accent-color:#f08a24}
 .tn-go{margin-top:12px;width:100%;height:48px;border:0;border-radius:14px;background:#f08a24;color:#fff;font:900 18px ${FONT};white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 #b8620c}
 .tn-go.sub{background:#fff;color:#1d2433;border:2px solid #e3d7c0;box-shadow:none;margin-top:8px;height:42px;font-size:15px}
+.tn-go.alt{background:#3a72b8;box-shadow:0 3px 0 #24508a}
+.tn-code{margin:4px 0 8px;line-height:1.1;font:900 46px ${FONT};letter-spacing:.2em;padding-left:.2em;white-space:nowrap;color:#1d2433}
+.tn-wait{margin:10px 0 0;font-size:14px;font-weight:800;color:#3a72b8;white-space:nowrap}
+.tn-wait i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3a72b8;margin-right:6px;vertical-align:1px;animation:tnBlink 1s ease-in-out infinite alternate}
+@keyframes tnBlink{from{opacity:.25}to{opacity:1}}
+.tn-or{margin:14px 0 6px;font-size:12px;font-weight:800;color:#6a6f7c;white-space:nowrap;text-align:left}
+.tn-cin{display:flex;gap:6px}
+.tn-cin input{flex:1;min-width:0;height:48px;border:2px solid #e3d7c0;border-radius:14px;font:900 24px ${FONT};letter-spacing:.22em;text-align:center;text-transform:uppercase;color:#1d2433;background:#fff;padding:0 4px}
+.tn-cin input:focus{outline:none;border-color:#f08a24}
+.tn-cin .tn-go{width:92px;margin:0;flex:none}
+.tn-err{min-height:1.3em;margin:6px 0 0;font-size:12px;font-weight:800;color:#d04a2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-card h2.sm{font-size:20px}
 .tn-rec{margin:8px 0 0;font-size:12px;color:#6a6f7c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tn-res{font-size:40px;font-weight:900;margin:2px 0 0;white-space:nowrap}
 .tn-res.win{color:#e0582a}.tn-res.lose{color:#4f6aa8}
@@ -334,7 +348,9 @@ function legs(P, crouch, spread) {
 }
 
 // ---------- 開く ----------
-export function openTennis({ host, me = null, standalone = false } = {}) {
+// net：友だちとの対戦（ためし・管理者だけ）。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
+export function openTennis({ host, me = null, standalone = false, net = null } = {}) {
+  const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -403,14 +419,14 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   // ---------- 画面の部品 ----------
   root.insertAdjacentHTML('beforeend', `
     <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
-    <div class="tn-top"><button type="button" class="tn-ic tn-snd"></button><button type="button" class="tn-ic tn-big" aria-label="画面いっぱい"></button></div>
+    <div class="tn-top"><button type="button" class="tn-ic tn-quit" hidden>抜ける</button><button type="button" class="tn-ic tn-snd"></button><button type="button" class="tn-ic tn-big" aria-label="画面いっぱい"></button></div>
     <div class="tn-hint" hidden></div>
     <div class="tn-call"><b></b><small></small></div>
     <div class="tn-pop"></div>
     <div class="tn-pad"></div>
     <div class="tn-stick" hidden><i></i></div>
     <div class="tn-btns"><button type="button" class="tn-skill" aria-label="特技"><span></span><em><b></b><i></i></em></button><button type="button" class="tn-hit">${ICON.racket}<b>打つ</b></button><div class="tn-swhint" hidden>スワイプでロブ・スピン</div><div class="tn-swipe" hidden><i></i><b></b></div></div>
-    <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン <b>X</b>スキル</div>
+    <div class="tn-keys" hidden><b>←↑↓→</b>走る <b>Z</b>打つ <b>C</b>ロブ <b>V</b>スライス <b>B</b>スピン</div>
     <div class="tn-ov" hidden></div>`);
   const $ = (s) => root.querySelector(s);
   const sb = $('.tn-sb'), sndBtn = $('.tn-snd'), hintEl = $('.tn-hint'), callEl = $('.tn-call'), popEl = $('.tn-pop'), pad = $('.tn-pad'), stickEl = $('.tn-stick'), knob = stickEl.firstElementChild;
@@ -420,6 +436,8 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   sbNm[0].textContent = myName; sbNm[1].textContent = 'コーチ';
   for (let i = 0; i < 2; i++) { sbG[i].textContent = '0'; sbP[i].textContent = '0'; }
   stickEl.hidden = !touch; pad.hidden = !touch; keysEl.hidden = touch;
+  if (NO_SKILL) skillBtn.hidden = true;
+  const quitBtn = $('.tn-quit');
   let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
@@ -491,12 +509,12 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
       if (!e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === ' ' || e.key === 'j' || e.key === 'J' || e.key === 'Enter')) { input.swing = true; input.shot = 'normal'; e.preventDefault(); unlock(); }
       const KS = { c: 'lob', C: 'lob', v: 'slice', V: 'slice', b: 'top', B: 'top' }[e.key];
       if (!e.repeat && KS) { input.swing = true; input.shot = KS; e.preventDefault(); unlock(); }
-      if (!e.repeat && (e.key === 'x' || e.key === 'X' || e.key === 'k' || e.key === 'K')) { input.skill = true; e.preventDefault(); }
+      if (!NO_SKILL && !e.repeat && (e.key === 'x' || e.key === 'X' || e.key === 'k' || e.key === 'K')) { input.skill = true; e.preventDefault(); }
     } else if (k) input.keys.delete(k);
   };
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   function readMe(M) {
-    if (G.autoMe) { const a = G.autoMe.read(M, 0); input.swing = false; input.skill = false; return a; } // 確かめ用：自分もコンピューターに
+    if (G.autoMe) { const a = G.autoMe.read(M, 0); if (NO_SKILL) a.skill = false; input.swing = false; input.skill = false; return a; } // 確かめ用：自分もコンピューターに
     let mx = 0, mz = 0;
     if (input.stick) { mx = input.stick.x; mz = input.stick.y; }
     else { if (input.keys.has('l')) mx -= 1; if (input.keys.has('r')) mx += 1; if (input.keys.has('u')) mz -= 1; if (input.keys.has('d')) mz += 1; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } }
@@ -513,7 +531,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     // B（スピン）は走っている向き、なければ相手のいない方へ
     let shot = input.shot;
     if (shot === 'top') shot = mx < -0.3 ? 'topL' : mx > 0.3 ? 'topR' : (M.players[1].x > 0 ? 'topL' : 'topR');
-    const out = { mx, mz, swing: input.swing, skill: input.skill, aim, depth, shot };
+    const out = { mx, mz, swing: input.swing, skill: !NO_SKILL && input.skill, aim, depth, shot };
     input.swing = false; input.skill = false;
     return out;
   }
@@ -523,12 +541,14 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   let running = false, paused = false;
   const clock = new THREE.Clock();
   function startMatch() {
+    if (G.oppOnline) { setOpp(npcV, 0x2a62d8); G.oppOnline = false; }
+    G.online = null; oppName = 'コーチ'; quitBtn.hidden = true;
     lsSet('tennis.pref', { level: G.level, skill: G.skill, assist: G.assist });
     const seed = (Date.now() & 0xffff) + 1;
     const npcSkill = SKILL_KEYS[(seed >> 3) % SKILL_KEYS.length];
     G.M = makeMatch({ seed, firstServer: 0, skills: [G.skill, npcSkill], speedMul: [1, LEVELS[G.level].speed], easy: [true, false] }); // 人だけゆるく
     G.npc = makeNpc(G.level, seed * 7 + 3); // ← オンラインの時はここをネットの相手に差しかえる
-    sbNm[1].textContent = `コーチ（${LEVELS[G.level].name}）`;
+    sbNm[1].textContent = `${oppName}（${LEVELS[G.level].name}）`;
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; showHint(touch ? '右の「サーブ」でトス → もう一度押して打つ' : 'Z でトス → もう一度 Z で打つ', 4);
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
@@ -572,11 +592,13 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
 
   function handle(e) {
     const M = G.M;
+    if (G.online && !e.remote) netOut(e);
     if (e.type === 'hit') {
       if (hintEl.textContent.includes('トス')) { clearTimeout(hintTimer); hintEl.hidden = true; }
       const sk = e.skill ? SKILLS[e.kind] : null;
       const pos = new THREE.Vector3(e.x, e.y, e.z), pw = Math.min(1.3, e.power || 1);
       const strong = e.kind === 'smash' || pw > 1.05;
+      if (e.kind === 'smash' && !sk) { burst(pos, { color: 0xff6a3d, size: 1.5, life: 0.4 }); spark(pos, 0xffb040, 12, 3.6); if (e.side === 0) shake = 0.14; } // スマッシュ（高い球を上から）
       const SND = { lob: { v: 0.8, r: 0.84 }, slice: { v: 0.7, r: 1.2 }, top: { v: 1, r: 1.06 } }[e.kind] || { v: 1, r: 1 };
       sfx(strong ? 'tn-smash' : 'tn-hit', { vol: (0.55 + 0.4 * Math.min(1, pw)) * SND.v, rate: (0.92 + pw * 0.12 + Math.random() * 0.05) * SND.r, pan: e.x / 9 });
       if (e.kind === 'slice') sfx('tn-whoosh', { vol: 0.35, rate: 1.5, pan: e.x / 9 }); else if (e.kind === 'top') sfx('tn-whoosh', { vol: 0.3, rate: 1.25, pan: e.x / 9 }); else if (e.kind === 'lob') sfx('tn-whoosh', { vol: 0.25, rate: 0.8, pan: e.x / 9 });
@@ -588,7 +610,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
         spark(pos, sk.color, 16, 4.2); sfx('tn-whoosh', { vol: 0.8, rate: 1.15 });
         if (e.side === 0) shake = 0.18;
       } else {
-        trailCol = new THREE.Color(e.timing === 'just' ? 0xfff0a0 : 0xffffff); trailW = strong ? 1.5 : 1; trailK = e.timing === 'just' ? 0.6 : 0.38;
+        trailCol = new THREE.Color(e.kind === 'smash' ? 0xffb070 : e.timing === 'just' ? 0xfff0a0 : 0xffffff); trailW = strong ? 1.5 : 1; trailK = e.kind === 'smash' ? 0.8 : e.timing === 'just' ? 0.6 : 0.38;
         burst(pos, { color: e.timing === 'just' ? 0xffe36a : 0xffffff, size: e.timing === 'just' ? 1.4 : 0.9, life: 0.3, op: 0.8 });
         if (e.timing === 'just') spark(pos, 0xffe36a, 8, 2.6);
       }
@@ -623,7 +645,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
       call(e.reason === 'ネット' ? 'ネット' : 'フォルト', 'セカンドサーブ'); sfx('tn-net', { vol: 0.3, rate: 1.3 });
     } else if (e.type === 'point') {
       const won = e.winner === 0, pt = pointText(M.score);
-      const sub = e.game != null ? (e.match != null ? '' : `ゲーム ${e.game === 0 ? myName : 'コーチ'}　${M.score.games[0]}-${M.score.games[1]}`) : pt.call || `${pt.each[0]}-${pt.each[1]}`;
+      const sub = e.game != null ? (e.match != null ? '' : `ゲーム ${e.game === 0 ? myName : oppName}　${M.score.games[0]}-${M.score.games[1]}`) : pt.call || `${pt.each[0]}-${pt.each[1]}`;
       call(e.reason, sub);
       sfx('tn-point', { vol: won ? 0.6 : 0.35, rate: won ? 1 : 0.78 });
       if (won || e.rally >= 4) setTimeout(() => clap(clamp(0.25 + e.rally * 0.06 + (e.game != null ? 0.3 : 0), 0.2, 0.9)), 160);
@@ -643,16 +665,15 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   // ---------- 始め・終わりの画面 ----------
   const rec = () => lsGet('tennis.rec', {});
   function recLine() { const r = rec(); return LEVEL_KEYS.map((k) => `${LEVELS[k].name} ${(r[k] && r[k].w) || 0}勝`).join('・') + ((r.rally || 0) ? `・最長ラリー ${r.rally}` : ''); }
-  function startScreen() {
+  function cpuScreen() {
     running = false; ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2>テニス</h2><p class="sub">コーチと 1 セット（${3} ゲーム先取）</p>
       <div class="tn-cols"><div><div class="tn-row"><p>相手の強さ</p><div class="tn-seg tn-lv">${LEVEL_KEYS.map((k) => `<button type="button" data-k="${k}" class="${k === G.level ? 'on' : ''}">${LEVELS[k].name}</button>`).join('')}</div></div>
       <div class="tn-row"><label class="tn-chk"><input type="checkbox" class="tn-as" ${G.assist ? 'checked' : ''}>球の所へ自動で走る</label></div></div>
-      <div><div class="tn-row"><p>特技（ためて 1 回）</p><div class="tn-seg tn-sk"><button type="button" class="on"><i style="background:${SKILLS.smash.css}"></i>${SKILLS.smash.name}</button></div><p class="tn-desc"></p></div>
+      <div><div class="tn-row"><p>打ち方</p><p class="tn-desc">「打つ」で返す・高い球はスマッシュ</p></div>
       <div class="tn-row"><p class="tn-desc">ロブ・スピンは「打つ」のスワイプで</p></div></div></div>
-      <button type="button" class="tn-go">はじめる</button><p class="tn-rec">${esc(recLine())}</p></div>`;
-    const desc = ov.querySelector('.tn-desc'); const sd = () => { desc.textContent = SKILLS[G.skill].desc; };
-    sd();
+      <button type="button" class="tn-go">はじめる</button>${post ? '<button type="button" class="tn-go sub tn-back">もどる</button>' : ''}<p class="tn-rec">${esc(recLine())}</p></div>`;
+    if (post) ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
     ov.querySelectorAll('.tn-lv button').forEach((b) => b.addEventListener('click', () => { G.level = b.dataset.k; ov.querySelectorAll('.tn-lv button').forEach((x) => x.classList.toggle('on', x === b)); }));
     ov.querySelector('.tn-as').addEventListener('change', (e) => { G.assist = e.target.checked; });
     ov.querySelector('.tn-go').addEventListener('click', () => { unlock(); startMatch(); });
@@ -660,17 +681,125 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   }
   function endScreen(winner) {
     const M = G.M, win = winner === 0;
-    const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r);
+    const L = G.online;
+    if (!L) { const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r); } // 友だちとの対戦は記録しない
+    else setTimeout(() => { if (G.online === L) { G.online = null; L.leave(); } }, 3000); // 終わったら少しして抜ける（最後の点を相手に届けてから）
     if (win) setTimeout(() => clap(0.9), 100);
     running = false;
     setTimeout(() => {
       ov.hidden = false;
       ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>
-        <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.skills[0]}</b><small>スキル</small></div></div>
-        <button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さ・スキルを変える</button><p class="tn-rec">${esc(recLine())}</p></div>`;
+        <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.smash[0]}</b><small>スマッシュ</small></div></div>
+        ${L ? '<button type="button" class="tn-go">メニューへ</button>' : `<button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さを変える</button><p class="tn-rec">${esc(recLine())}</p>`}</div>`;
+      if (L) { quitBtn.hidden = true; ov.querySelector('.tn-go').addEventListener('click', () => { if (G.online === L) { G.online = null; L.leave(); } startScreen(); }); return; }
       ov.querySelector('.tn-go').addEventListener('click', () => startMatch());
-      ov.querySelector('.tn-go.sub').addEventListener('click', () => startScreen());
+      ov.querySelector('.tn-go.sub').addEventListener('click', () => cpuScreen());
     }, 900);
+  }
+
+  // ---------- 友だちと対戦（ためし・管理者だけ。通信は net.js） ----------
+  let oppName = 'コーチ';
+  const myLook = { skin: meV.skin, look: meV.look || undefined, skinBody: meV.skinBody || undefined, body: meV.body || undefined, color: (meV.profile && meV.profile.color) || undefined };
+  function setOpp(v, color) { scene.remove(VS[1].ch); VS[1] = mkV(v, color); }
+  function startScreen() {
+    if (!post) return cpuScreen();
+    G.online = null; running = false; ov.hidden = false; quitBtn.hidden = true;
+    ov.innerHTML = `<div class="tn-card"><h2>テニス</h2><p class="sub">だれと打ち合う？</p>
+      <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
+      <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
+      <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
+      <p class="tn-rec">打つ・高い球はスマッシュ（スキルなし）</p></div>`;
+    ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
+    ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
+    ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
+  }
+  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください' };
+  function friendScreen(err = '', code = '') {
+    running = false; ov.hidden = false;
+    ov.innerHTML = `<div class="tn-card"><h2>友だちと対戦</h2><p class="sub">フレンドコードで 2 人をつなぐ</p>
+      <button type="button" class="tn-go tn-mk">部屋を作る</button>
+      <p class="tn-or">コードを入れて入る</p>
+      <div class="tn-cin"><input class="tn-code-in" maxlength="${CODE_LEN}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${'・'.repeat(CODE_LEN)}" aria-label="フレンドコード" value="${esc(code)}"><button type="button" class="tn-go tn-jn">入る</button></div>
+      <p class="tn-err">${esc(err)}</p>
+      <button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    const inp = ov.querySelector('.tn-code-in'), jn = ov.querySelector('.tn-jn');
+    const fix = () => { const c = normCode(inp.value); if (inp.value !== c) inp.value = c; jn.disabled = !okCode(c); jn.style.opacity = jn.disabled ? '.5' : '1'; };
+    inp.addEventListener('input', fix); fix();
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && okCode(inp.value)) { unlock(); netGo('join', inp.value); } });
+    jn.addEventListener('click', () => { if (okCode(inp.value)) { unlock(); netGo('join', inp.value); } });
+    ov.querySelector('.tn-mk').addEventListener('click', () => { unlock(); netGo('make'); });
+    ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
+  }
+  function waitScreen(L, kind) {
+    ov.hidden = false;
+    ov.innerHTML = kind === 'random'
+      ? `<div class="tn-card"><h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`
+      : `<div class="tn-card"><h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`;
+    ov.querySelector('.tn-cancel').addEventListener('click', () => { G.lobby = null; L.leave(); kind === 'random' ? startScreen() : friendScreen(); });
+  }
+  async function netGo(kind, code) {
+    if (G.lobby) return;
+    const L = makeLink(post); G.lobby = L;
+    ov.innerHTML = `<div class="tn-card"><h2 class="sm">つないでいます…</h2></div>`;
+    try { if (kind === 'join') await L.join(code, myLook); else await L.make(kind === 'random' ? 'random' : 'friend', myLook); } catch (e) {
+      G.lobby = null; const msg = NET_ERR[e && e.code] || 'つながりませんでした';
+      return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : '');
+    }
+    if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
+    if (L.side === 1) { G.lobby = null; startOnline(L); return; }
+    waitScreen(L, kind);
+    L.onError = () => { if (G.lobby === L) { G.lobby = null; friendScreen('部屋が消えました（10 分）'); } };
+    L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { G.lobby = null; startOnline(L); } };
+  }
+  function startOnline(L) {
+    const pl = L.peerLook || {};
+    setOpp({ display: 'あいて', skin: Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl.look, skinBody: pl.skinBody, body: pl.body, profile: pl.color ? { color: pl.color } : undefined }, 0x2a62d8); G.oppOnline = true;
+    oppName = 'あいて'; sbNm[1].textContent = oppName;
+    G.online = L; G.inbox = []; G.netAt = 0;
+    G.M = makeMatch({ seed: 1, firstServer: L.side === 0 ? 0 : 1, skills: ['smash', 'smash'], easy: [true, false], online: true }); // 部屋を作った人からサーブ
+    G.npc = { read: () => ({}) };
+    L.rate = RATE.play;
+    L.onMsg = (m, age) => G.inbox.push([m, age]);
+    L.onError = (e) => netEnd(e && e.code === 'long' ? '長すぎたので終わりました' : 'つながりがとぎれました');
+    L.onPeer = (p) => { if (p && p.bye && G.online === L && G.M && G.M.phase !== 'over') netEnd('あいてが抜けました'); };
+    G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
+    ov.hidden = true; running = true; quitBtn.hidden = false;
+    showHint(L.side === 0 ? (touch ? '「サーブ」でトス → もう一度押して打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。球が来たら「打つ」', 4);
+    VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
+    setSkillUi(); scoreUi();
+  }
+  quitBtn.addEventListener('click', () => { if (G.online) netEnd('対戦を抜けました'); });
+  addEventListener('pagehide', () => { if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); });
+  function netEnd(text) {
+    const L = G.online; if (!L) return;
+    G.online = null; L.leave(); running = false; quitBtn.hidden = true;
+    ov.hidden = false;
+    ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
+    ov.querySelector('.tn-go').addEventListener('click', () => startScreen());
+  }
+  // 自分の出来事を送る・届いた出来事を入れる（中身は net.js の outMsg・applyMsg）
+  function netOut(e) { const m = outMsg(e, G.M); if (m) G.online.send(m); }
+  function netIn(m, age) {
+    const M = G.M; if (!M) return;
+    M.events = [];
+    if (applyMsg(M, m, age)) scoreUi();
+    for (const e of M.events) handle(e); // 相手の分は remote つき（送り返さない）。遅れを進める間にこちらで決めた点は送る
+    M.events = [];
+  }
+  const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function netStep(dt) {
+    const L = G.online, M = G.M; if (!L || !M) return;
+    for (const [m, age] of G.inbox.splice(0)) { netIn(m, age); if (G.online !== L) return; }
+    // 相手の立ち位置：受け取った所へなめらかに寄せる（向きは相手が進む向き＝送られた向き）
+    const st = L.peer && L.peer.st, p = M.players[1];
+    if (st) {
+      const k = Math.min(1, dt * 10);
+      p.x += (-st.x - p.x) * k; p.z += (-st.z - p.z) * k; p.yaw += wrapA(st.y + Math.PI - p.yaw) * Math.min(1, dt * 14); p.run = st.r; p.auto = null;
+    }
+    const me = M.players[0], r2 = (x) => Math.round(x * 100) / 100;
+    L.st = { x: r2(me.x), z: r2(me.z), y: r2(wrapA(me.yaw)), r: r2(me.run) };
+    L.rate = M.phase === 'serve' || M.phase === 'rally' ? RATE.play : RATE.pause;
+    if (L.peerLost()) netEnd('あいての通信がとぎれました');
   }
 
   // ---------- 大きさ・カメラ ----------
@@ -716,9 +845,11 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
       while (G.acc >= STEP) {
         G.acc -= STEP;
         const inMe = readMe(M), inNpc = G.npc.read(M, 1);
+        if (NO_SKILL) inNpc.skill = false;
         M.step(STEP, [inMe, inNpc]);
         for (const e of M.events) handle(e);
       }
+      if (G.online) netStep(dt);
       setSkillUi(); hitLabel();
     } else if (M && M.phase === 'over') {
       // 終わったあとも、村人は少し動く（止まった画面にしない）
@@ -785,9 +916,9 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   renderer.setAnimationLoop(frame);
   startScreen();
   const api = {
-    get M() { return G.M; }, G, VS, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
+    get M() { return G.M; }, G, get VS() { return VS; }, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
-    destroy() { renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
+    destroy() { if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
   };
   window.TENNIS = api; // 確かめ用
   return api;

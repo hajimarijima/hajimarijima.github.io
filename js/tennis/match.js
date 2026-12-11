@@ -2,7 +2,7 @@
 //   2 人の「相手」（自分のキー操作・コンピューター・あとでネットの相手）は、毎コマ同じ形の入力を渡すだけ：
 //     { mx, mz（走りたい向き。長さ 0..1）, swing（振る。押した時だけ true）, skill（スキルをためた分で使う）, aim（左右のねらい -1..1 か null）, skillKind（コンピューターだけ） }
 //   オンライン（WebRTC）にする時は、片方（ホスト）だけがこの step を回し、相手の入力を受けて、snapshot() と events を送り返す形にする。
-import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, newBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, sideSign, sideOf, rng, PHYS } from './rules.js';
+import { COURT, SWING, EASY, SKILL_CHARGE, MOVE, LEVELS, newBall, cloneBall, stepBall, trajectory, planHit, planServe, serveBox, inServeBox, inCourt, newScore, addPoint, isDeuceCourt, timingOf, serveGrade, sideSign, sideOf, rng, PHYS } from './rules.js';
 
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -12,16 +12,19 @@ function mkPlayer(side, skill, speedMul, easy = false) {
   return { side, x: 0, z: sideSign(side) * (COURT.halfL + 0.4), yaw: facingYaw(side), run: 0, swing: null, skill, charge: 0.35, armed: false, speedMul, easy, auto: null };
 }
 
-export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['spin', 'spin'], speedMul = [1, 1], easy = [false, false] } = {}) {
+// online：友だちとの対戦（js/tennis/net.js）。自分はいつも side 0（手前）、相手は side 1。相手の動き・打った球・判定は受け取って再生する。
+//   判定は「球を受ける側」だけがする（相手が打った球が自分の方へ来ている間＝ lastHitter が 1 の時）。自分が打った球の判定は相手から届く
+export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['spin', 'spin'], speedMul = [1, 1], easy = [false, false], online = false } = {}) {
   const rand = rng(seed);
   const M = {
     t: 0, phase: 'serve', phaseT: 0, ball: newBall(), live: false, held: true, toss: false,
     lastHitter: null, lastHitT: -1, bounces: 0, netTouched: false, serving: true, serveTry: 1, rally: 0,
     score: newScore(firstServer, gamesToWin), players: [mkPlayer(0, skills[0], speedMul[0], easy[0]), mkPlayer(1, skills[1], speedMul[1], easy[1])],
     events: [], pred: null, rand, judging: false, pointWinner: null, pointReason: '', lastShot: null,
-    stats: { rallyMax: 0, just: [0, 0], skills: [0, 0], points: [0, 0], aces: [0, 0] },
+    stats: { rallyMax: 0, just: [0, 0], skills: [0, 0], smash: [0, 0], points: [0, 0], aces: [0, 0] }, online,
   };
   const emit = (e) => { M.events.push({ ...e, t: M.t }); };
+  const mine = () => !online || M.lastHitter === 1; // この端末で判定してよいか
   const predict = () => { const tr = trajectory(M.ball, 4); M.pred = tr.land ? { x: tr.land.x, z: tr.land.z, t: M.t + tr.land.t } : null; if (M.pred) { const side = 1 - M.lastHitter; M.pred.in = M.serving ? inServeBox(serveBox(M.score.server, isDeuceCourt(M.score)), M.pred.x, M.pred.z) : inCourt(M.pred.x, M.pred.z, side); } };
 
   // サーブの位置へ
@@ -42,24 +45,25 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     const p = M.players[M.score.server], s = sideSign(p.side);
     M.ball = newBall({ x: p.x + s * 0.12, y: 1.0, z: p.z - s * 0.42 });
   }
-  function point(winner, reason) {
+  function point(winner, reason, remote = false) {
     if (M.phase === 'point' || M.phase === 'over') return;
     M.judging = false; M.phase = 'point'; M.phaseT = 0; M.pointWinner = winner; M.pointReason = reason; M.pred = null;
     M.stats.points[winner]++; M.stats.rallyMax = Math.max(M.stats.rallyMax, M.rally);
     if (reason === 'エース') M.stats.aces[winner]++;
     const res = addPoint(M.score, winner);
     M.serveTry = 1;
-    emit({ type: 'point', winner, reason, game: res.game, match: res.match, rally: M.rally });
+    emit({ type: 'point', winner, reason, game: res.game, match: res.match, rally: M.rally, remote });
     // 次のサーブの位置へ歩いてもどる（自動）
     if (!M.score.done) for (const s of servePos()) M.players[s.side].auto = { x: s.x, z: s.z };
     else for (const p of M.players) p.auto = { x: p.x * 0.6, z: sideSign(p.side) * (COURT.halfL - 2) };
   }
-  function fault(reason) {
+  function fault(reason, remote = false) {
+    if (M.phase === 'point' || M.phase === 'over') return;
     if (M.serveTry === 1) {
       M.serveTry = 2; M.judging = false; M.phase = 'point'; M.phaseT = 0.9; M.pointWinner = null; M.pointReason = reason; M.pred = null; // 少し間をおいて、セカンドサーブ
-      emit({ type: 'fault', reason, server: M.score.server });
+      emit({ type: 'fault', reason, server: M.score.server, remote });
       for (const s of servePos()) M.players[s.side].auto = { x: s.x, z: s.z };
-    } else point(1 - M.score.server, 'ダブルフォルト');
+    } else point(1 - M.score.server, 'ダブルフォルト', remote);
   }
 
   // 打てるか：相手が打った球が自分の陣地にあって、まだ 2 回はねていない。サーブはワンバウンドしてから
@@ -83,9 +87,10 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     M.lastHitter = p.side; M.lastHitT = M.t; M.bounces = 0; M.netTouched = false; M.serving = false; M.rally++;
     if (skill) { p.armed = false; p.charge = 0; M.stats.skills[p.side]++; }
     if (tm.word === 'just') M.stats.just[p.side]++;
+    if (kind === 'smash') M.stats.smash[p.side]++;
     sw.hit = true; sw.contact = phase;
     M.lastShot = { side: p.side, kind, skill, t: M.t, power: pl.power, timing: tm.word, grade: pl.grade };
-    emit({ type: 'hit', side: p.side, kind, skill, timing: tm.word, grade: pl.grade, power: pl.power, x: from.x, y: from.y, z: from.z, target: pl.target });
+    emit({ type: 'hit', side: p.side, kind, skill, timing: tm.word, grade: pl.grade, power: pl.power, x: from.x, y: from.y, z: from.z, target: pl.target, ball: cloneBall(b) });
     predict();
   }
   function doServe(p, inp) {
@@ -101,7 +106,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     const word = q > 0.78 ? 'just' : y > 2.55 ? 'early' : 'late', grade = serveGrade(q);
     if (word === 'just') M.stats.just[p.side]++;
     M.lastShot = { side: p.side, kind: kind === 'smash' ? 'smash' : 'serve', skill: kind === 'smash', t: M.t, power: 0.6 + q * 0.5, timing: word };
-    emit({ type: 'hit', side: p.side, kind: M.lastShot.kind, skill: kind === 'smash', serve: true, timing: word, grade, power: M.lastShot.power, x: b.p.x, y: b.p.y, z: b.p.z, target: pl.target });
+    emit({ type: 'hit', side: p.side, kind: M.lastShot.kind, skill: kind === 'smash', serve: true, timing: word, grade, power: M.lastShot.power, x: b.p.x, y: b.p.y, z: b.p.z, target: pl.target, ball: cloneBall(b) });
     predict();
   }
 
@@ -158,7 +163,8 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     if (M.toss) {
       stepBall(M.ball, dt, false);
       const server = P[M.score.server];
-      if (!(server.swing && server.swing.type === 'serve') && M.ball.v.y < 0 && M.ball.p.y < 1.05) { M.toss = false; M.held = true; holdBall(); emit({ type: 'retoss' }); }
+      if (online && M.score.server === 1) { if (M.ball.v.y < 0 && M.ball.p.y < 1.05) { M.ball.p.y = 1.05; M.ball.v.y = 0; } } // 相手のサーブ：打つか、もう一度のトスが届くまで待つ
+      else if (!(server.swing && server.swing.type === 'serve') && M.ball.v.y < 0 && M.ball.p.y < 1.05) { M.toss = false; M.held = true; holdBall(); emit({ type: 'retoss', side: M.score.server }); }
     } else if (M.held) holdBall();
     else if (M.live) {
       const ev = stepBall(M.ball, dt, true);
@@ -166,12 +172,13 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
         if (e.type === 'net') { M.netTouched = true; emit({ type: 'net', x: e.x, y: e.y }); predict(); }
         if (e.type === 'bounce') { emit({ type: 'bounce', x: e.x, z: e.z, speed: Math.hypot(M.ball.v.x, M.ball.v.y, M.ball.v.z) }); if (M.judging) judgeBounce(e); }
       }
-      if (M.judging && M.ball.rolling) point(M.lastHitter, '2バウンド');
+      if (M.judging && M.ball.rolling && mine()) point(M.lastHitter, '2バウンド');
     }
     // 当たり
     P.forEach((p, i) => {
       const sw = p.swing; if (!sw) return;
       const ph = (M.t - sw.t0) / SWING.dur;
+      if (online && i === 1) { if (ph >= 1) p.swing = null; return; } // 相手の振りは見た目だけ（当たりは相手の端末から届く）
       if (sw.type === 'serve') {
         if (!sw.hit && ph >= 0.5) {
           if (M.toss && M.ball.p.y > 1.2) doServe(p, inputs[i]);
@@ -187,7 +194,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
     });
     // 体に当たった（打てずに）
     if (M.live && M.judging) for (const p of P) {
-      if (M.lastHitter === p.side) continue;
+      if (M.lastHitter === p.side || (online && p.side === 1)) continue;
       const b = M.ball.p, d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < SWING.body && b.y < 2.0 && b.y > 0.1 && sideOf(b.z) === p.side) {
         M.ball.v.x *= -0.25; M.ball.v.z *= -0.25; M.ball.v.y = Math.min(M.ball.v.y, 0); M.ball.spin = { top: 0, side: 0 };
@@ -196,7 +203,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
       }
     }
     // 長い間はねない球（念のため）
-    if (M.phase === 'rally' && M.t - M.lastHitT > 7 && M.judging) point(M.lastHitter == null ? 0 : 1 - M.lastHitter, 'ミス');
+    if (M.phase === 'rally' && M.t - M.lastHitT > 7 && M.judging && mine()) point(M.lastHitter == null ? 0 : 1 - M.lastHitter, 'ミス');
     // 点のあと
     if (M.phase === 'point') {
       if (M.live && !M.ball.rolling) stepBall(M.ball, 0, false);
@@ -208,6 +215,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   }
   function judgeBounce(e) {
     M.bounces++;
+    if (!mine()) return; // 自分が打った球：判定は相手の端末から届く
     const bs = sideOf(e.z), hitter = M.lastHitter;
     if (M.bounces === 1) {
       if (M.serving) {
@@ -238,8 +246,36 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sp
   function snapshot() {
     return { t: M.t, phase: M.phase, ball: { p: { ...M.ball.p }, v: { ...M.ball.v }, spin: { ...M.ball.spin } }, live: M.live, held: M.held, score: JSON.parse(JSON.stringify(M.score)), players: M.players.map((p) => ({ x: p.x, z: p.z, yaw: p.yaw, run: p.run, swing: p.swing && { t0: p.swing.t0, type: p.swing.type, hand: p.swing.hand }, charge: p.charge, armed: p.armed, skill: p.skill })) };
   }
+  // ---------- 相手の端末から届いた事（online の時だけ使う）。物の座標はもう自分の向き（相手は奥）に直してある ----------
+  // 相手が打った：球の形をそのまま入れて、届くまでにかかった age 秒だけ先へ進める（はねた・ネットはここで判定）
+  function remoteHit(ball, o = {}, age = 0) {
+    if (M.phase === 'over') return;
+    if (o.serve && M.phase === 'point') setupServe(); // 点のあとの間がこちらだけ長かった時
+    M.ball = cloneBall(ball); M.live = true; M.judging = true; M.toss = false; M.held = false;
+    M.lastHitter = 1; M.lastHitT = M.t; M.bounces = 0; M.netTouched = false; M.serving = !!o.serve; M.phase = 'rally'; M.phaseT = 0;
+    if (o.serve) M.rally = 0; else M.rally++;
+    const p = M.players[1]; if (p.swing) { p.swing.hit = true; p.swing.contact = 0.5; }
+    if (o.timing === 'just') M.stats.just[1]++;
+    if (o.kind === 'smash') M.stats.smash[1]++;
+    M.lastShot = { side: 1, kind: o.kind || 'normal', skill: false, t: M.t, power: o.power || 1, timing: o.timing || 'ok', grade: o.grade };
+    emit({ type: 'hit', side: 1, kind: o.kind || 'normal', skill: false, serve: !!o.serve, timing: o.timing || 'ok', grade: o.grade, power: o.power || 1, x: ball.p.x, y: ball.p.y, z: ball.p.z, remote: true });
+    let left = clamp(age, 0, 0.6);
+    while (left > 1e-4 && M.judging) { // 遅れた分を進める（はねた・ネットも見る）
+      const h = Math.min(1 / 60, left); left -= h;
+      for (const e of stepBall(M.ball, h, true)) { if (e.type === 'net') M.netTouched = true; if (e.type === 'bounce') judgeBounce(e); }
+    }
+    if (M.judging) predict();
+  }
+  function remoteSwing(hand, type) { const p = M.players[1]; p.swing = { t0: M.t, type: type === 'serve' ? 'serve' : 'rally', hand: hand || 'fore', hit: false, prevD: Infinity, jump: false }; emit({ type: 'swing', side: 1, hand: p.swing.hand, remote: true }); }
+  function remoteToss() {
+    if (M.phase === 'point') setupServe();
+    if (M.phase !== 'serve' || M.score.server !== 1) return;
+    const p = M.players[1], s = sideSign(1);
+    M.held = false; M.toss = true; M.ball = newBall({ x: p.x + s * 0.2, y: 1.35, z: p.z - s * 0.42 }, { x: 0, y: 5.3, z: 0 }); emit({ type: 'toss', side: 1, remote: true });
+  }
+  function remoteRetoss() { if (M.phase === 'serve' && M.score.server === 1) { M.toss = false; M.held = true; holdBall(); } }
   setupServe();
-  return Object.assign(M, { step, snapshot, setupServe, point });
+  return Object.assign(M, { step, snapshot, setupServe, point, fault, remoteHit, remoteSwing, remoteToss, remoteRetoss });
 }
 
 // 球を打ちに行く所（コンピューターと「おまかせ移動」で使う）。はねたあと、打ちやすい高さに下りてくる所。

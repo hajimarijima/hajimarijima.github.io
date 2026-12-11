@@ -5604,6 +5604,81 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 
+at('テニスの対戦（ためし）：2 台の試合が出来事のやりとりだけで同じ点数で終わる・コード 5 字・受け口は管理者だけ・点数は記録しない・スキルなし', async () => {
+  const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
+  const TM = await import(href('js/tennis/match.js'));
+  const N = await import(href('js/tennis/net.js'));
+  assert.ok(N.CODE_LEN === 5 && !/[0O1I]/.test(N.CODE_CHARS), 'コードは 5 字・まぎらわしい字なし');
+  assert.strictEqual(N.normCode('ab-c2d9z'), 'ABC2D'); assert.ok(N.okCode('ABC2D') && !N.okCode('ABC0D') && !N.okCode('ABC2'));
+  // 2 台：どちらも自分が手前（side 0）。0.2 秒遅れて出来事と立ち位置が届く。どちらもコンピューターが打つ
+  const lag = 12, A = TM.makeMatch({ seed: 3, firstServer: 0, easy: [true, false], online: true }), B = TM.makeMatch({ seed: 4, firstServer: 1, easy: [true, false], online: true });
+  const np = [TM.makeNpc('hard', 5), TM.makeNpc('hard', 9)], pipe = [[], []], hist = [[], []], Ms = [A, B];
+  let f = 0, hits = 0, fixes = 0, msgs = 0;
+  while (!(A.phase === 'over' && B.phase === 'over') && f++ < 60 * 60 * 30) {
+    for (let i = 0; i < 2; i++) {
+      const M = Ms[i], out = pipe[i], inp = np[i].read(M, 0);
+      M.step(1 / 60, [inp, {}]);
+      const send = () => { for (const e of M.events) { const m = N.outMsg(e, M); if (m) { out.push({ at: f + lag, m }); msgs++; } if (e.type === 'hit' && e.side === 0) hits++; } };
+      send();
+      const inc = pipe[1 - i];
+      while (inc.length && inc[0].at <= f) { M.events = []; if (N.applyMsg(M, inc.shift().m, lag / 60)) fixes++; send(); }
+      const me = M.players[0]; hist[i][f] = { x: me.x, z: me.z, yaw: me.yaw, run: me.run };
+      const q = hist[1 - i][f - lag], p = M.players[1];
+      if (q) { p.x = -q.x; p.z = -q.z; p.yaw = q.yaw + Math.PI; p.run = q.run; p.auto = null; }
+    }
+  }
+  assert.ok(A.phase === 'over' && B.phase === 'over', '2 台とも試合が終わる');
+  assert.deepStrictEqual(A.score.games, [B.score.games[1], B.score.games[0]], '点数が同じ（向きは逆）');
+  assert.strictEqual(fixes, 0, '点数の合わせ直しはいらない');
+  assert.ok(hits > 20 && Math.max(A.stats.rallyMax, B.stats.rallyMax) >= 3, '打ち合いになる');
+  assert.ok(msgs / (f / 60) < 6, '出来事は 1 秒に数回まで');
+  // 受け口：管理者だけ・コード・ランダム・取りこぼさない・ちがう印は通さない・点数は書かない
+  const W = await import(href('tools/webhook/worker.mjs'));
+  W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable();
+  const rows = new Map();
+  const db = { prepare: (sql) => { let a = []; const st = { bind: (...x) => { a = x; return st; },
+    first: async () => { const r = rows.get(a[0]); return r ? { v: r.v, exp: r.exp } : null; },
+    all: async () => ({ results: [...rows.entries()].filter(([k]) => k >= a[0] && k < a[1]).map(([k, r]) => ({ k, v: r.v, exp: r.exp })) }),
+    run: async () => { if (/^CREATE TABLE/.test(sql)) return { meta: {} }; if (/^INSERT INTO play/.test(sql)) { rows.set(a[0], { v: a[1], exp: a[2], at: a[3] }); return { meta: { changes: 1 } }; } throw new Error('知らない文 ' + sql); } }; return st; } };
+  const env = { PLAY_DB: db, STORE_MODE: 'd1', SITE_ORIGIN: 'https://isle.example' };
+  const realFetch = globalThis.fetch; globalThis.fetch = async () => new Response('{}', { status: 404 });
+  try {
+    const now = Date.parse('2026-12-11T03:00:00Z');
+    const kv = await W.kvOf(env, now);
+    for (const k of ['alice', 'bob']) await kv.put('staff:' + k, JSON.stringify({ villager: { key: k } }));
+    const tA = await W.issueMe(env, 'alice', now), tB = await W.issueMe(env, 'bob', now), tC = await W.issueMe(env, 'carol', now);
+    const call = async (p, tok, b, t = now) => { const r = await W.tennisApi(new Request('https://w.example' + p, { method: 'POST', headers: { ...(tok ? { Authorization: 'Bearer ' + tok } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), env, t); return { s: r.status, j: await r.json() }; };
+    assert.strictEqual((await call('/tennis/make', tC, { mode: 'friend' })).s, 403, '管理者でない人は作れない');
+    assert.strictEqual((await call('/tennis/make', null, { mode: 'friend' })).s, 401);
+    const mk = await call('/tennis/make', tA, { mode: 'friend', look: { skin: 7 } });
+    assert.ok(mk.s === 200 && N.okCode(mk.j.code) && mk.j.side === 0 && mk.j.tok, 'コードが出る');
+    assert.strictEqual((await call('/tennis/join', tB, { code: 'ZZZZZ' })).s, 404, 'ない部屋');
+    const jn = await call('/tennis/join', tB, { code: mk.j.code, look: { skin: 9 } });
+    assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.peerLook.skin === 7, '入れる・相手の見た目');
+    assert.strictEqual((await call('/tennis/join', tA, { code: mk.j.code })).s, 409, '3 人目は入れない');
+    const c = mk.j.code;
+    await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, st: { x: 1, z: 9, y: 3.1, r: 0 }, msgs: [{ s: 1, k: 'toss', d: 50 }], ack: 0 }, now + 100);
+    let g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, st: null, msgs: [], ack: 0 }, now + 200);
+    assert.ok(g.j.peer && g.j.peer.st.x === 1 && g.j.msgs.length === 1 && g.j.msgs[0].k === 'toss' && g.j.msgs[0].at === now + 50, '相手の立ち位置と出来事が届く');
+    g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 0 }, now + 300);
+    assert.strictEqual(g.j.msgs.length, 1, '受け取ったと言うまで残る');
+    await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 1 }, now + 400);
+    await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0 }, now + 500);
+    assert.strictEqual(JSON.parse(rows.get(`tn:${c}:0`).v).q.length, 0, '受け取った分は消える');
+    assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 0, tok: 'x'.repeat(32), msgs: [], ack: 0 })).s, 410, 'ちがう印');
+    assert.ok(rows.get(`tn:${c}:0`).exp - (now + 500) <= 600e3, '10 分で消える');
+    // ランダム：待っている部屋に入る
+    const r1 = await call('/tennis/make', tA, { mode: 'random' }), r2 = await call('/tennis/make', tB, { mode: 'random' });
+    assert.ok(r1.j.side === 0 && r2.j.side === 1 && r1.j.code === r2.j.code, 'ランダムでつながる');
+    assert.ok([...rows.keys()].every((k) => /^(tn|tnq|tnday:|me:|mev:|staff:|wc:)/.test(k)), '点数・記録は書かない');
+  } finally { globalThis.fetch = realFetch; }
+  // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ
+  const gsrc = fs.readFileSync(path.join(ROOT, 'js', 'tennis', 'game.js'), 'utf8');
+  assert.ok(/const NO_SKILL = true;/.test(gsrc) && /if \(NO_SKILL\) skillBtn\.hidden = true;/.test(gsrc));
+  const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
+  assert.ok(/const tnNet = \(\) => \(W\.mode === 'live' && W\.me && W\.me\.staff \?/.test(m), '対戦は管理者だけ');
+});
+
 at('新しい建物と村人の出来事（ためし）：管理者か手元だけ・日付と村人で決まる（同じ日は同じ）・admin を出さない・警察署は 1_t324 さんが署長→次の日に警察庁・サーバーに書かない', async () => {
   const R = await import(require('url').pathToFileURL(path.join(ROOT, 'js', 'townevents_rules.js')).href);
   const vs = [{ key: 'a1', name: '1_t324', display: '1_t324' }, { key: 'a2', name: 'kuu40932', display: 'kuu40932' }, { key: 'a3', name: '____ayu.s2zt', display: '____ayu.s2zt' }, { key: 'w', name: '_winter0203', display: '_winter0203' }, { key: 'h', name: 'hidden_one', display: 'hidden_one', hidden: true }];

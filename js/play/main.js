@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { nav, esc, showError, load } from '../common.js';
 import { icon } from '../icons.js';
 import { setTool, holdCan, setArmor } from '../character.js';
-import { whoami, atName, faceEl, withDemo } from '../mine.js';
+import { whoami, atName, faceEl, withDemo, api } from '../mine.js';
 import { buildScene, tickScene, fadeLeaves, WATER_Y, setWet } from './scene.js';
 import { makeHero, reachOf, place, walkTo, tickHero, faceTo, rodTip } from './hero.js';
 import { makeStore } from './store.js';
@@ -590,9 +590,11 @@ async function main() {
   const tnEl = $('tennis'); let tn = null;
   // テニスの欄の上を、上の見出し（固定の帯）の下にそろえる（得点板が帯に隠れない）
   const tnTop = () => { const hd = document.querySelector('.site-head'); const hh = hd && getComputedStyle(hd).position.match(/sticky|fixed/) ? hd.getBoundingClientRect().height : 0; scrollTo({ top: Math.max(0, tnEl.getBoundingClientRect().top + scrollY - hh - 6) }); };
+  // 友だちとの対戦（フレンドコード・ランダム）：管理者（staff）でログインしている時だけ受け口とつなぐ。手元の確かめは ?net=local（同じブラウザの 2 つのタブ）
+  const tnNet = () => (W.mode === 'live' && W.me && W.me.staff ? (p, b) => api(config, p, b) : /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('net') === 'local' ? 'local' : null);
   function tnShow(on) {
     if (!tnEl) return;
-    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet() }); window.PLAY.tennis = tn; tnTop(); }); return; }
     if (on && tn && tn.pause) tnTop();
     if (tn && tn.pause) tn.pause(!on);
   }
