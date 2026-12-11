@@ -377,14 +377,17 @@ export function applyOp(config, L, op, store = null) {
     text = Object.entries(T.get || {}).map(([it, n]) => `${nm(it)}${n * times > 1 ? ` ${n * times} 個` : ''}`).join('・');
   } else if (op.t === 'gain') { // 遊ぶで手に入れた（釣れた・宝箱をもらった・激レア）。受け口が積む。入らない分は島のチェストへ（できないことはない）
     const list = Array.isArray(op.items) ? op.items : [];
-    if ((!list.length && !(Array.isArray(op.stones) && op.stones.length)) || list.length > 12) return fail('形がちがう');
+    const sh = op.shards == null ? 0 : op.shards; // かけら（冒険のストーンのかけら。受け口が数を確かめて積む）
+    if (op.shards != null && (!Number.isInteger(sh) || sh < 1 || sh > 200)) return fail('形がちがう');
+    if ((!list.length && !(Array.isArray(op.stones) && op.stones.length) && !sh) || list.length > 12) return fail('形がちがう');
     if (!addStones(op.stones)) return fail('形がちがう'); // 遊びで見つけたストーン
+    if (sh) { gear = gear || gearOf(L); gear.shards += sh; }
     for (const [it, n] of list) {
       if (!wsItem(config, it) || wsTool(it) || !Number.isInteger(n) || n < 1 || n > 99) return fail('形がちがう');
       const left = addTo(inv, slots, it, n, config);
       if (left) toStore[it] = (toStore[it] || 0) + left;
     }
-    text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).concat((op.stones || []).map(() => 'ストーン')).join('・');
+    text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).concat((op.stones || []).map(() => 'ストーン'), sh ? [`かけら ${sh} 個`] : []).join('・');
   } else if (op.t === 'eat') { // 村人のお世話（受け口の /play/care だけが積む）：持ち物の食べ物・お薬を 1 つ使う
     const it = op.item, K = careCfg(config);
     if (!(careFood(config, it) || it === K.medicine.item) || !wsItem(config, it)) return fail('形がちがう');

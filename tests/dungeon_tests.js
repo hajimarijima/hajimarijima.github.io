@@ -394,6 +394,9 @@ module.exports = function dungeonTests({ at, ROOT }) {
       assert.ok(d25.b_fang >= 2 && d100.b_sand >= 5 && !d25.b_sand, '大ボスの宝箱にはその大ボスの素材');
       assert.ok(Object.keys({ ...d25, ...d100 }).every((k) => !F.DROP[k].set || F.DROP[k].keyOf), 'レイドの素材は大ボスから出ない');
       assert.ok(d100.stone > d25.stone && d100.shard > d25.shard, '深い階ほど多い'); assert.strictEqual(F.DROP.stone.name, 'ストーンのかけら'); }
+    { const K2 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href); const a = { atkMul: 1 }, b = { atkMul: 1 }; K2.applyKit(a, [a], { emb: 'aegis' }); K2.applyKit(b, [b], { emb: 'aegis', embStar: 3 }); assert.ok(Math.abs(b.atkMul - 1.1) < 1e-9 && a.atkMul === 1, '紋章の★3 は 攻撃 +10%'); }
+    { const K3 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href); const a = { atkMul: 1, maxHp: 100 }; K3.applyKit(a, [a], { emb: 'aegis', forge: { fang: 2, slime: 1 } }); assert.ok(Math.abs(a.atkMul - 1.16) < 1e-9 && a.sh === 25 + 8, '冒険の装備は戦いで効く'); assert.ok(Object.values(K3.FORGE).every((f) => Object.keys(f.cost[0]).every((m) => F.DROP[m])), '冒険の装備は今ある素材で作る'); assert.ok(!fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8').includes("['tennis', 'raid', 'dungeon']"), 'レイドは冒険から（遊ぶの別入口なし）'); }
+    assert.ok(fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('dgShard') && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes("'town.dg.embstar'") && fs.readFileSync(path.join(ROOT, 'js/dungeon/climb.js'), 'utf8').includes('MAT_PTS = 8'), '冒険のかけらを遊ぶへ・大ボスの素材は技と紋章の★に');
     const bm = rd('js/dungeon/bossmodels.js'), st = rd('js/dungeon/stage3d.js'), sp = rd('js/dungeon/sprites.js');
     assert.ok(bm.includes('function angelBoss()') && bm.includes('function makeEye()') && bm.includes('makeMob(THREE, kind)'), '天使・魔眼・battle_mobs の模型');
     assert.ok(st.includes("kind === 'boss3'") && sp.includes("look.kind === 'boss3'"), '戦いとカードの絵で出る');

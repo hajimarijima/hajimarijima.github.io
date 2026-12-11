@@ -2,8 +2,8 @@
 //   正面を向いた 1 枚の絵（PNG の dataURL）にして使う。仲間も敵も顔が見えるように正面を向く。
 //   絵は 1 度作ったら覚えておく（同じ見た目・向きはもう作らない）。
 import * as THREE from 'three';
-import { makeCharacter, setTool, setShield, skinTexture, animate } from '../character.js';
-import { dress, holdPose, thicken } from './gear.js';
+import { makeCharacter, setTool, setShield, skinTexture, animate, setArmor } from '../character.js';
+import { dress, holdPose, thicken, GEAR } from './gear.js';
 import { makeAnimal } from '../farm3d.js';
 import { makeMob } from '../mobs.js';
 import { makeFoe } from '../nightfoes.js';
@@ -64,6 +64,8 @@ export async function spriteOf(look, face = 'right') {
         holdPose(obj, 'idle', 0);
         const P = obj.userData.parts;
         if (look.gear === 'sword' || look.gear === 'knight') { P.rarm.rotation.x = -0.55; P.hand.rotation.set(0, 0, 0); if (P.tool) P.tool.rotation.x = Math.PI / 2 - 0.3; }
+        if (look.armor && Object.keys(look.armor).length) setArmor(obj, { ...((GEAR[look.gear] || {}).armor || {}), ...look.armor }); // 冒険で着ている防具
+        if (look.tint) for (const t of [P.tool, P.bow]) if (t) t.traverse((o) => { if (o.isMesh && o.material && o.material.color) { const c = o.material.color, l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15; if (l > 0.35) { o.material = o.material.clone(); o.material.color.set(look.tint).multiplyScalar(0.6 + l * 0.5); } } }); // 作った武器の色（明るい所＝刃や玉だけ）
       } else {
         if (look.tool === 'bow') { const b = makeBow(); b.position.set(0, -0.02, 0.02); obj.userData.parts.hand.add(b); }
         else if (look.tool) setTool(obj, look.tool);
