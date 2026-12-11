@@ -19,10 +19,19 @@
 <!-- テニス（テスト）を単体で開く画面。記録は localStorage だけ。?skin=番号 で自分の見た目を変えられる -->
 <div id="court"></div>
 <script type="module">
-import { openTennis } from './js/tennis/game.js';
+// 管理者（staff）でログインしている時と、手元の確かめ（localhost）の時だけ開く。ほかの人には案内だけ
+import { whoami } from './js/mine.js';
 const q = new URLSearchParams(location.search);
-const skin = Number.isInteger(+q.get('skin')) && q.get('skin') !== null ? +q.get('skin') : 7;
-openTennis({ host: document.getElementById('court'), me: { display: q.get('name') || 'あなた', skin }, standalone: true });
+const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const W = local ? null : await whoami().catch(() => null);
+if (local || (W && W.me && W.me.staff)) {
+  const { openTennis } = await import('./js/tennis/game.js');
+  const skin = Number.isInteger(+q.get('skin')) && q.get('skin') !== null ? +q.get('skin') : 7;
+  const v = W && W.villager;
+  openTennis({ host: document.getElementById('court'), me: v ? { ...v, display: 'admin' } : { display: q.get('name') || 'あなた', skin }, standalone: true });
+} else {
+  document.getElementById('court').innerHTML = '<p style="color:#fff;font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap">テニスは準備中です <a href="play.html" style="color:#ffe14a">遊ぶへ</a></p>';
+}
 </script>
 </body>
 </html>

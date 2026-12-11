@@ -5488,7 +5488,10 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/fetch\(\s*[^)]*(apiUrl|api\(|\/play\/|workers\.dev)/.test(src) && !/from '\.\.\/mine\.js'|from '\.\.\/play\/store\.js'/.test(src), '受け口・記録の仕組みを使わない');
   assert.ok(/p\.x \+= Math\.sin\(p\.yaw\) \* sp \* dt; p\.z \+= Math\.cos\(p\.yaw\) \* sp \* dt;/.test(src), '体の向きにだけ進む（横歩き・後ろ歩きしない）');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-  assert.ok(/const tennisOn = W\.mode === 'demo' \|\| qs\.get\('tennis'\) === '1'/.test(m), 'テニスは見本・?tennis=1 の時だけ');
+  assert.ok(/const tennisOn = !!\(W\.me && W\.me\.staff\) \|\| \(tnLocal && /.test(m), 'テニスは管理者だけ（手元の確かめは localhost だけ）');
+  assert.ok(!/config\.tennis/.test(m), '設定だけでみんなに出さない');
+  const th = fs.readFileSync(path.join(ROOT, 'tennis_test.html'), 'utf8');
+  assert.ok(/W\.me && W\.me\.staff/.test(th) && /準備中/.test(th), 'テニス単体ページも管理者と手元だけ');
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 

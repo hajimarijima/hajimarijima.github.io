@@ -669,7 +669,9 @@ async function main() {
   const arcTab = tabs.find((b) => b.dataset.tab === 'arcade');
   if (arcTab) arcTab.hidden = !arcadeOn;
   // テニスのタブ（テスト）：見本・?tennis=1・?tab=tennis・config.tennis.on の時だけ（本番の config には入れていない）
-  const tennisOn = W.mode === 'demo' || qs.get('tennis') === '1' || qs.get('tab') === 'tennis' || !!(config.tennis && config.tennis.on);
+  // テニス：管理者（staff）でログインしている時だけ。手元の確かめ（localhost）では見本・?tennis=1 でも出す。本番の ?tab=tennis だけでは出ない
+  const tnLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const tennisOn = !!(W.me && W.me.staff) || (tnLocal && (W.mode === 'demo' || qs.get('tennis') === '1' || qs.get('tab') === 'tennis'));
   const tnTab = tabs.find((b) => b.dataset.tab === 'tennis');
   if (tnTab) tnTab.hidden = !tennisOn;
   const nTabs = 4 + (arcadeOn ? 1 : 0) + (tradeOn ? 1 : 0) + (caveOn ? 1 : 0) + (farmOn ? 1 : 0) + (V ? 1 : 0);
