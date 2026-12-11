@@ -7,6 +7,8 @@
 //   遊びは端末の中だけ（localStorage）。受け口へは送らない（段階 3 で 10 階ごとのまとめ送りにする）
 import * as G from './rules.js';
 import { JOB_KEYS, jobOfName } from '../jobs/data.js';
+import { learned, recSkills } from './skills20.js';
+import { applyKit, KEYP } from './kit.js';
 
 export const FLOOR_MAX = 100;   // 100 階で踏破
 export const BOSS_EVERY = 25;   // 大ボスの階
@@ -17,6 +19,17 @@ export const LV_MAX = 50;       // 役職 Lv の上限（job_test.html の LVMAX
 
 export const floorType = (fl) => (fl % BOSS_EVERY === 0 ? 'boss' : fl % ELITE_EVERY === 0 ? 'elite' : 'battle');
 export const bossFloors = () => Array.from({ length: FLOOR_MAX / BOSS_EVERY }, (_, i) => (i + 1) * BOSS_EVERY);
+// 大ボス：階ごとに別のボス（見た目も別）
+export const BOSS_AT = { 25: 'boss', 50: 'b50', 75: 'b75', 100: 'b100' };
+export const bossOf = (fl) => BOSS_AT[fl] || 'boss';
+// レイドのボス（ボスのモードで戦える）。key：入る時に鍵を 1 つ使う（job_test.html と同じ 魔眼の鍵・天翼の鍵）。top：その階の大ボスをたおすと出る
+export const RAIDS = {
+  r_fiend: { lv: 32, top: 25 },
+  r_yeti: { lv: 42, top: 50 },
+  r_snake: { lv: 50, top: 75 },
+  r_eye: { lv: 52, key: 'eye' },
+  r_angel: { lv: 48, key: 'angel' },
+};
 
 // ---------- 階の恵み（10 階ごとに 3 つから 1 つ） ----------
 //   max：同じ物を何回まで重ねられるか。on(f, n)：戦いの前に、仲間 f に n 回分を付ける（rules.js の fight() が読む欄）
@@ -53,12 +66,14 @@ export function applyBless(run, a, e) {
 
 // ---------- 敵 ----------
 // fl：階（1〜100）。敵の Lv＝階。ふつうの階は 2〜4 体、5 の倍数は強い敵、25 の倍数は大ボス 1 体だけ（手下は戦いの中でボスが呼ぶ）
-export function encounter(fl, seed) {
+export function encounter(fl, seed, raid) {
   const R = G.makeRng('fl:' + seed + ':' + fl);
-  const lv = foeLv(fl);
+  const lv = raid && RAIDS[raid] ? RAIDS[raid].lv : foeLv(fl);
   const weak = fl < 4 ? ['zombie', 'skeleton', 'spider'] : ['zombie', 'skeleton', 'spider', 'shroom'];
   const t = floorType(fl);
-  if (t === 'boss') return [{ key: 'boss', lv }, { key: R.pick(weak), lv: lv - 3, reserve: true }, { key: R.pick(weak), lv: lv - 3, reserve: true }]; // ぬし 1 体から。手下 2 体は控え（ぬしが呼ぶと出る・rules.js と同じ形）
+  const mk = raid === 'r_eye' ? 'eyelet' : raid === 'r_angel' ? 'lightling' : null; // 魔眼は目玉の分身・天使は光の使いを呼ぶ
+  if (raid && RAIDS[raid]) return [{ key: raid, lv }, { key: mk || R.pick(weak), lv: lv - 3, reserve: true }, { key: mk || R.pick(weak), lv: lv - 3, reserve: true }]; // レイドのボス 1 体から（手下は呼ぶ）
+  if (t === 'boss') return [{ key: bossOf(fl), lv }, { key: R.pick(weak), lv: lv - 3, reserve: true }, { key: R.pick(weak), lv: lv - 3, reserve: true }]; // ぬし 1 体から。手下 2 体は控え（ぬしが呼ぶと出る・rules.js と同じ形）
   if (t === 'elite') return [{ key: R.pick(['wolf', 'mud']), lv }, { key: R.pick(weak), lv }, { key: R.pick(weak), lv }];
   const n = fl < 3 ? 2 : fl < 6 ? 3 : 4;
   return Array.from({ length: n }, () => ({ key: R.pick(weak), lv }));
@@ -67,10 +82,11 @@ export function encounter(fl, seed) {
 // ---------- 仲間（自分＋3 人） ----------
 // me：{ key（役職）, lv, eq（技の枠 2 つ）, who（名前） }。mates：[{ id（村人の key）, who, key（役職）, lv }]
 //   仲間は全部の技を覚えている（通常モードは育てるモードではない）。技の枠は自分だけ自分で決める
+//   技は役職 Lv で覚えた物（skills20.js）。自分は自分で決めた枠、ほかの人はおすすめの 2 つ
 export function member(src, uid) {
-  const sk = G.ALLIES[src.key].skills;
+  const lv = Math.max(1, Math.min(LV_MAX, src.lv | 0 || 1)), sk = learned(src.key, lv);
   const eq = (src.eq || []).filter((k) => sk.includes(k)).slice(0, G.SLOTS);
-  const m = { uid, key: src.key, lv: Math.max(1, Math.min(LV_MAX, src.lv | 0 || 1)), up: {}, known: sk.slice(), eq: eq.length ? eq : sk.slice(0, G.SLOTS), hp: null, who: src.who || G.ALLIES[src.key].name, vid: src.id || null, me: !!src.me };
+  const m = { uid, key: src.key, lv, up: {}, known: sk.slice(), eq: eq.length ? eq : recSkills(src.key, lv), hp: null, who: src.who || G.ALLIES[src.key].name, vid: src.id || null, me: !!src.me };
   m.hp = G.maxHpOf(m);
   return m;
 }
@@ -80,21 +96,24 @@ export const foeLv = (fl) => Math.max(1, Math.round(fl * TUNE.FOE_K));
 export const runLv = (m, fl) => m.lv + Math.floor((fl - 1) / TUNE.GROW);
 
 // 新しい挑戦。mode：'climb'（1 階から）・'boss'（floor の大ボス 1 戦）
-export function newClimb(seed, me, mates, { mode = 'climb', floor = 1 } = {}) {
+//   kit：自分の紋章と装備（{ emb: { b, s }, wear, arm }。始めた時の形を写して持つ）。raid：ボスのモードのレイドのボス
+export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = null, kit = null } = {}) {
   const team = [member({ ...me, me: true }, 'u1'), ...mates.slice(0, PARTY - 1).map((v, i) => member(v, 'u' + (i + 2)))];
-  return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
+  return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, raid: mode === 'boss' && RAIDS[raid] ? raid : null, kit: kit || null, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
 }
 // rules.js の形（app.js の戦いの画面がそのまま使える）：今の階を { row, type }
-export const nodeOf = (run) => ({ row: run.floor - 1, type: floorType(run.floor) });
+export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : floorType(run.floor) });
 // 戦いに出る形。Lv は挑戦の中の伸びを足し、名前はプレイヤーの名前にする
 export function fighters(run) {
+  let me = null;
   const a = run.team.filter((m) => m.hp > 0).map((m, i) => {
     const lv = run.mode === 'boss' ? m.lv : runLv(m, run.floor);
     const f = G.makeFighter({ ...m, lv, hp: m.hp == null ? null : Math.round(m.hp * G.maxHpOf({ ...m, lv }) / G.maxHpOf(m)) }, 'a', i);
-    f.name = m.who; return f;
+    f.name = m.who; if (m.me) me = f; return f;
   });
-  const e = encounter(run.floor, run.seed).map((x, i) => G.makeFighter(x, 'e', i));
+  const e = encounter(run.floor, run.seed, run.raid).map((x, i) => G.makeFighter(x, 'e', i));
   applyBless(run, a, e);
+  applyKit(me, a, run.kit); // 自分の紋章と装備
   return { a, e };
 }
 // 戦いの種（同じ挑戦・同じ階なら同じ戦い）
@@ -102,14 +121,26 @@ export const seedOf = (run) => run.seed + ':fl' + run.floor + ':' + run.wins;
 
 // ---------- ドロップ（いまは端末の中だけ。数字は受け口に移す時もこの表） ----------
 export const DROP = {
-  stone: { name: 'ストーン', icon: 'gem' },
-  shard: { name: '紋章のかけら', icon: 'sparkles' },
-  hiden: { name: '秘伝のかけら', icon: 'book-open' },
+  // icon：js/dungeon/lic.js の名前＋色
+  stone: { name: 'ストーン', icon: 'gem#5ab0ff' },
+  shard: { name: '紋章のかけら', icon: 'sparkles#9a4ee0' },
+  hiden: { name: '秘伝のかけら', icon: 'star#e0a020' },
+  ekey: { name: '魔眼の鍵', icon: 'key#d8a000', set: 'eye', keyOf: true },
+  akey: { name: '天翼の鍵', icon: 'key#4aa0e0', set: 'angel', keyOf: true },
+  e_shard: { name: '魔眼のかけら', icon: 'gem#9a4ee0', set: 'eye', mat: 'shard' },
+  e_tear: { name: '七色の涙', icon: 'droplet#3a8aff', set: 'eye', mat: 'tear' },
+  e_core: { name: '魔眼の核', icon: 'eye#e05a48', set: 'eye', mat: 'core' },
+  a_feather: { name: '天使の羽根', icon: 'feather#c8a040', set: 'angel', mat: 'feather' },
+  a_ring: { name: '光輪のかけら', icon: 'sun#e0a020', set: 'angel', mat: 'ring' },
+  a_core: { name: '天の心核', icon: 'heart#3aa0e0', set: 'angel', mat: 'core' },
 };
 export function rollDrop(run) {
   const R = G.makeRng('drop:' + run.seed + ':' + run.floor + ':' + run.wins), t = floorType(run.floor), out = {};
   const add = (k, n) => { if (n > 0) out[k] = (out[k] || 0) + n; };
-  if (t === 'boss') { add('stone', 3); add('shard', 5); add('hiden', 1); }
+  if (run.raid === 'r_eye') { add('e_shard', 4 + R.int(3)); if (R() < 0.6) add('e_tear', 1); if (R() < 0.15) add('e_core', 1); add('stone', 3); } // 魔眼の素材（job_test.html と同じ割合）
+  else if (run.raid === 'r_angel') { add('a_feather', 4 + R.int(3)); if (R() < 0.6) add('a_ring', 1); if (R() < 0.15) add('a_core', 1); add('stone', 3); }
+  else if (run.raid) { add('stone', 5); add('shard', 8); add('hiden', 1); }
+  else if (t === 'boss') { add('stone', 3); add('shard', 5); add('hiden', 1); if (R() < KEYP) add('ekey', 1); if (R() < KEYP) add('akey', 1); } // 大ボスの宝箱から、まれに鍵
   else if (t === 'elite') { add('stone', 1); add('shard', 2); }
   else { if (R() < 0.35) add('stone', 1); if (R() < 0.5) add('shard', 1); }
   return out;
@@ -117,14 +148,17 @@ export function rollDrop(run) {
 
 // 戦いの結果を挑戦にもどす。res：fight() の結果。返す：{ win, dealt:{uid:n}, drop }
 export function applyClimb(run, res) {
-  const dealt = {};
+  const dealt = {}, stat = {};
+  run.tot = run.tot || {};
   for (const f of res.fighters.filter((x) => x.side === 'a')) {
     const m = run.team.find((x) => x.uid === f.uid); if (!m) continue;
     const lv = run.mode === 'boss' ? m.lv : runLv(m, run.floor), mx = G.maxHpOf({ ...m, lv });
     m.hp = Math.round(f.hp * G.maxHpOf(m) / mx); // 伸びる前の HP の大きさにもどして残す
     dealt[m.uid] = f.stats.dealt; run.dmg[m.uid] = (run.dmg[m.uid] || 0) + f.stats.dealt;
+    const s = { d: f.stats.dealt, b: f.stats.blocked, h: f.stats.healed, t: f.stats.taken || 0 }; stat[m.uid] = s; // 攻撃・守り（シールド・かばう・防御）・回復・受けた
+    const T = run.tot[m.uid] || (run.tot[m.uid] = { d: 0, b: 0, h: 0, t: 0 }); for (const k of Object.keys(s)) T[k] += s[k];
   }
-  const out = { floor: run.floor, win: res.win, dealt, drop: {} };
+  const out = { floor: run.floor, win: res.win, dealt, stat, drop: {} };
   if (!res.win) { run.phase = 'over'; run.last = out; return out; }
   run.wins++;
   out.drop = rollDrop(run);

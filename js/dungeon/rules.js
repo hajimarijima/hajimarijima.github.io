@@ -7,6 +7,7 @@
 // アイコンの名前：js/icons.js にある名前はそのまま（Lucide）、'cx:' は assets/dungeon/*.png（線の絵）、'px:' は js/dungeon/pix.js（ドット絵）。
 
 import { JOB } from '../jobs/data.js';
+import { NEW_SKILLS, FOE_SKILLS, TREE } from './skills20.js'; // 役職ごとの技 20 種類・大ボスとレイドのボスの技
 
 export const TEAM_MAX = 4;   // 仲間の枠
 export const FIELD_MAX = 4;  // 1 回の戦闘に出る数（4 対 4）
@@ -107,6 +108,7 @@ export const SKILLS = {
   summon: { name: '手下よび', icon: 'lc:skull#c8b0ff', d: '魔法陣から手下を呼ぶ（同時に 2 体まで）', target: 'self', cd: 0 },
   donguri: { name: 'ずつき', icon: 'lc:chevrons-right#d4d8e4', d: '頭からぶつかる', target: 'one', pow: 0.9, cd: 0 },
 };
+Object.assign(SKILLS, NEW_SKILLS, FOE_SKILLS);
 
 // ---------- 仲間（はじまり島の役職）と敵（洞窟のモンスター） ----------
 // name・col・skin・job（役わりの言葉）・st（能力）・pas（特性）は job_test.html の JOBS と同じ。
@@ -128,6 +130,7 @@ export const ALLIES = {
   hex: { ...J('hex'), role: 'debuff', icon: 'px:skull',
     pasIcon: 'lc:skull', atk: 'atk_hex', skills: ['cweak', 'cbreak', 'cslow', 'bind'], look: { kind: 'villager', skin: 45, gear: 'hex' } },
 };
+for (const k of Object.keys(ALLIES)) ALLIES[k].tree = TREE[k]; // 20 の技（はじめの 4 つは skills と同じ。覚える Lv は skills20.js の LV_REQ）
 export const STARTERS = ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex'];
 // 能力（job_test の数字）を戦闘の大きさへ：HP・物攻・魔攻・速さ。物防・魔防は受けるダメージを減らす（100 で 25%）
 // スピード（ゲージのたまる速さ）：いちばん遅い 55 といちばん速い 100 で、同じ戦いの行動回数がおよそ 1：1.8 になる
@@ -145,6 +148,17 @@ export const ENEMIES = {
   wolf: { name: 'かげオオカミ', hp: 120, atk: 14, spd: 95, skills: ['hikkaki', 'tooboe'], look: { kind: 'foe', foe: 'wolf' }, elite: true },
   mud: { name: 'どろんこ', hp: 170, atk: 14, spd: 50, skills: ['doro', 'jinari'], look: { kind: 'foe', foe: 'mud' }, elite: true },
   boss: { name: '洞窟のぬし', hp: 340, atk: 60, spd: 80, skills: ['doro', 'taiho', 'jinari', 'tooboe'], look: { kind: 'foe', foe: 'mud', big: true }, boss: true },
+  // 大ボス（50・75・100 階）とレイドのボス。見た目は js/dungeon/bossmodels.js（look.kind 'boss3'）。どれも手下を呼ぶ（boss）
+  b50: { name: '闇の大コウモリ', hp: 300, atk: 58, spd: 95, skills: ['hikkaki', 'kyuuketsu', 'chouonpa', 'kamitsuki'], look: { kind: 'boss3', boss: 'bigbat', big: true }, boss: true },
+  b75: { name: '大王スライム', hp: 420, atk: 56, spd: 60, skills: ['sl_spit', 'noshikakari', 'nenneki', 'jinari'], look: { kind: 'boss3', boss: 'kingslime', big: true }, boss: true },
+  b100: { name: '深淵のファラオ', hp: 380, atk: 64, spd: 80, skills: ['tsue', 'ph_ray', 'noroi_o', 'sunaarashi'], look: { kind: 'boss3', boss: 'pharaoh', big: true }, boss: true },
+  r_fiend: { name: '業火の巨人', hp: 400, atk: 62, spd: 70, skills: ['kobushi', 'kaen', 'jinari', 'ot_roar'], look: { kind: 'boss3', boss: 'fiend', big: true }, boss: true, raid: true },
+  r_yeti: { name: '氷獄の雪鬼', hp: 420, atk: 60, spd: 65, skills: ['kobushi', 'hyouga', 'tsukami', 'jinari'], look: { kind: 'boss3', boss: 'yeti', big: true }, boss: true, raid: true },
+  r_snake: { name: '毒沼の大蛇', hp: 380, atk: 58, spd: 85, skills: ['kamitsuki', 'dokuga2', 'dokumist', 'shime'], look: { kind: 'boss3', boss: 'snake', big: true }, boss: true, raid: true },
+  r_eye: { name: '七色の魔眼', hp: 360, atk: 66, spd: 90, skills: ['ey_glare', 'ey_blink', 'ey_stop', 'ey_prism'], look: { kind: 'boss3', boss: 'eye', big: true }, boss: true, raid: true },
+  eyelet: { name: '目玉の分身', hp: 50, atk: 11, spd: 85, skills: ['ey_glare'], look: { kind: 'boss3', boss: 'eyelet' } }, // 魔眼が呼ぶ手下
+  r_angel: { name: '天翼の守護者', hp: 360, atk: 62, spd: 85, skills: ['an_lance', 'an_wind', 'an_judge', 'an_shield'], look: { kind: 'boss3', boss: 'angel', big: true }, boss: true, raid: true },
+  lightling: { name: '光の使い', hp: 60, atk: 10, spd: 70, skills: ['an_lance'], look: { kind: 'boss3', boss: 'angelet' } }, // 天使が呼ぶ手下
 };
 
 // ---------- マスの種類 ----------
@@ -173,7 +187,7 @@ export function skillNum(sk, lv, f) {
   return 0;
 }
 // 戦闘で使う技：通常攻撃＋枠の技（覚えた順に枠へ）
-export const eqOf = (m) => (m.eq || []).filter((k) => ALLIES[m.key].skills.includes(k)).slice(0, SLOTS);
+export const eqOf = (m) => (m.eq || []).filter((k) => (ALLIES[m.key].tree || ALLIES[m.key].skills).includes(k)).slice(0, SLOTS);
 
 // 敵の組み合わせ：row（0〜9）と種類から
 export function encounter(row, type, seed) {
@@ -196,7 +210,7 @@ export function makeFighter(src, side, i) {
       maxHp, hp: Math.max(0, Math.min(maxHp, src.hp == null ? maxHp : src.hp)),
       patk: B.patk * mul, matk: B.matk * mul, atk: Math.max(B.patk, B.matk) * mul, pdef: B.pdef, mdef: B.mdef, spd: B.spd,
       skills: list.map((k) => ({ k, lv: skillLv(src, k), cd: SKILLS[k].cd, left: Math.ceil(SKILLS[k].cd / 2) })),
-      st: {}, mana: 0, stats: { dealt: 0, blocked: 0, healed: 0 },
+      st: {}, mana: 0, stats: { dealt: 0, blocked: 0, healed: 0, taken: 0 },
     };
   }
   const D = ENEMIES[src.key], mul = 1 + 0.08 * (src.lv - 1), atk = D.atk * mul;
@@ -204,7 +218,7 @@ export function makeFighter(src, side, i) {
     id: side + i, side, key: src.key, uid: null, name: D.name, lv: src.lv, reserve: !!src.reserve, off: !!src.reserve, // off：まだ呼ばれていない控え（いない人と同じ）
     maxHp: Math.round(D.hp * mul), hp: Math.round(D.hp * mul), patk: atk, matk: atk, atk, pdef: 0, mdef: 0, spd: D.spd,
     skills: D.skills.map((k) => ({ k, lv: 1, cd: SKILLS[k].cd, left: Math.ceil(SKILLS[k].cd / 2) })),
-    st: {}, mana: 0, stats: { dealt: 0, blocked: 0, healed: 0 },
+    st: {}, mana: 0, stats: { dealt: 0, blocked: 0, healed: 0, taken: 0 },
   };
 }
 
@@ -220,7 +234,7 @@ export function simulate(allies, enemies, { seed = 1 } = {}) {
 // 1 番ずつ進む戦闘（手動の時に使う）。仲間の番の前に { need: 'pick', u, skills, events } を返して止まる。
 //   next(null) ならオートと同じ選び方（乱数の使い方も同じなので、オートの記録は simulate と同じ）。
 //   next({ k, v }) なら技 k を使う（v は狙う相手の id。選べない技・相手の時はオートの選び方にもどす）
-export const pickTargets = (S) => (S.target === 'ally' || S.target === 'other' ? 'mate' : S.target === 'self' || S.target === 'allies' || S.target === 'all' ? null : 'foe');
+export const pickTargets = (S) => (S.target === 'ally' || S.target === 'other' ? 'mate' : S.target === 'self' || S.target === 'allies' || S.target === 'all' || S.target === 'dead' ? null : 'foe');
 export function* fight(allies, enemies, { seed = 1 } = {}) {
   const R = makeRng('battle:' + seed);
   const F = [...allies, ...enemies];
@@ -256,7 +270,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const healTo = (f, v, h) => { h = Math.min(v.maxHp - v.hp, h); if (h <= 0) return; v.hp += h; f.stats.healed += h; ev.push({ t: 'heal', u: f.id, v: v.id, amt: h, hp: v.hp }); };
   // ゲージ（ATB）：みんなのゲージが 0 から GAUGE へ、スピードに比例してたまる。いっぱいになった人から動く（動いたら 0 へ）
   //   同時なら、ゲージの多い順・スピードの速い順・仲間が先・id の順。'turn' には、その時のみんなのゲージ（g）をのせる（画面のバー用）
-  for (const f of F) f.gauge = 0;
+  for (const f of F) f.gauge = Math.max(0, Math.min(GAUGE - 1, f.g0 || 0)); // 先手の紋章：はじめのゲージ
   let acts = 0;
   const ACT_MAX = MAX_ROUNDS * F.length;
   while (alive('a').length && alive('e').length && acts < ACT_MAX) {
@@ -273,6 +287,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       if (f.side === 'a' && f.key === 'cleric') for (const m of alive('a')) if (Math.abs(+m.id.slice(1) - +f.id.slice(1)) === 1 && m.hp < m.maxHp) healTo(f, m, Math.max(1, Math.round(m.maxHp * 0.04)));
       if (f.hp > 0 && f.st.poison) { const d = Math.min(f.hp, f.st.poison.v); ev.push({ t: 'tick', v: f.id, k: 'poison', dmg: d, hp: f.hp - d }); hurt(f, d); }
       if (f.hp <= 0) continue;
+      if (f.regen && f.hp < f.maxHp) healTo(f, f, Math.max(1, Math.round(f.maxHp * f.regen))); // 紋章・装備：番ごとに少し回復
       if (f.stack) f.stk = Math.min(30, (f.stk || 0) + 1); // 積み上げ：自分の番ごとに攻撃・防御 +1%（その戦いだけ）
       for (const s of f.skills) if (s.left > 0) s.left--;
       if (f.st.stun) { delete f.st.stun; ev.push({ t: 'stunned', u: f.id }); tickSt(f); continue; }
@@ -293,7 +308,8 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       // 技を選ぶ：待ち時間が終わった枠の技（回復は弱った仲間がいる時だけ・かばうは仲間がいる時だけ）→ なければ通常攻撃
       const mates = alive(f.side), others = mates.filter((m) => m !== f);
       const hurtMate = mates.some((m) => m.hp < m.maxHp * 0.7);
-      const can = (s) => { const S = SKILLS[s.k]; return (!S.heal || hurtMate) && (S.target !== 'other' || others.length > 0); };
+      const downMate = F.some((x) => x.side === f.side && x.hp <= 0 && !x.off);
+      const can = (s) => { const S = SKILLS[s.k]; return (!S.heal || hurtMate) && (S.target !== 'other' || others.length > 0) && (S.target !== 'dead' || downMate); };
       const ready = (s) => (s.cd === 0 || s.left === 0) && can(s);
       let pick = null;
       if (f.side === 'a') pick = yield { need: 'pick', u: f.id, skills: f.skills.map((s) => ({ k: s.k, ready: ready(s), left: s.left })), events: ev };
@@ -314,6 +330,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       else if (okMate && pickTargets(S) === 'mate') targets = [want];
       else if (S.target === 'self') targets = [f];
       else if (S.target === 'allies') targets = mates;
+      else if (S.target === 'dead') targets = F.filter((x) => x.side === f.side && x.hp <= 0 && !x.off).slice(0, 1);
       else if (S.target === 'ally') targets = [mates.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0]];
       else if (S.target === 'other') targets = others.length ? [others.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0]] : [];
       else if (S.target === 'all') targets = opp;
@@ -322,32 +339,46 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       else { const tn = opp.filter((o) => o.st.taunt); targets = [tn.length ? tn[0] : R.pick(opp)]; }
       const mul = skillMul(use.lv), atk = effAtk(f, S), k = S.k || '物';
       const crit = CRIT0 + (f.side === 'a' && f.key === 'bow' ? CRIT_HAWK : 0) + (S.crit || 0) + (f.critAdd || 0);
+      let dealt = 0;
       for (let v of targets) {
-        if (S.heal) healTo(f, v, Math.round(atk * S.heal * mul * PACE.v * (0.9 + R() * 0.2)));
+        if (S.revive) { if (v.hp <= 0) { v.hp = Math.max(1, Math.round(v.maxHp * S.revive)); v.st = {}; v.gauge = 0; ev.push({ t: 'summon', u: f.id, v: v.id, hp: v.hp, revive: true }); } continue; } // 倒れた仲間を起こす（画面は「呼ぶ」と同じく魔法陣から）
+        if (S.heal) healTo(f, v, Math.round(atk * S.heal * mul * PACE.v * (f.healMul || 1) * (0.9 + R() * 0.2)));
         else if (S.pow) {
           // かばう：ねらわれた仲間の代わりに騎士が受ける
-          if (v.st.cover) { const c = F.find((x) => x.id === v.st.cover.by); if (c && c.hp > 0 && c !== v) { ev.push({ t: 'cover', u: c.id, v: v.id }); v = c; } }
+          let cov = false;
+          if (v.st.cover) { const c = F.find((x) => x.id === v.st.cover.by); if (c && c.hp > 0 && c !== v) { ev.push({ t: 'cover', u: c.id, v: v.id }); v = c; cov = true; } }
           for (let h = 0; h < (S.hits || 1) && v.hp > 0; h++) {
             const c = R() < crit;
             const hexed = f.side === 'a' && f.key === 'hex' && bad(v) ? 1.2 : 1; // 呪術師の特性（呪いの心得）
-            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL * (f.critMul || 1) : 1) * (v.st.defdown ? 1.35 : 1) * hexed));
-            const def = (k === '魔' ? v.mdef : v.pdef) / 400;
-            const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard ? 0.6 : 1) * (1 - 0.01 * (v.stk || 0))));
+            const isBoss = v.side === 'e' && ENEMIES[v.key] && ENEMIES[v.key].boss, fromBoss = f.side === 'e' && ENEMIES[f.key] && ENEMIES[f.key].boss;
+            const extra = (S.exec && v.hp < v.maxHp * 0.35 ? 1 + S.exec : 1) * (isBoss ? 1 + (S.bossx || 0) + (f.bossx || 0) : 1); // とどめ・大ボスへ
+            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL * (f.critMul || 1) : 1) * (v.st.defdown ? 1.35 : 1) * hexed * extra));
+            const def = S.pierce ? 0 : (k === '魔' ? v.mdef : v.pdef) / 400; // 鎧通し：防御を無視
+            const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard && !S.pierce ? 0.6 : 1) * (1 - 0.01 * (v.stk || 0)) * (v.defMul || 1) * (fromBoss ? v.bossDef || 1 : 1)));
             // シールド：HP の前に減る（減った分は数字に出す。HP は残りだけ減る）
             const abs = Math.min(v.sh || 0, dmg); if (abs) v.sh -= abs;
             let hd = dmg - abs;
             if (v.endure && hd >= v.hp && v.hp > 1) { v.endure = false; hd = v.hp - 1; ev.push({ t: 'endure', v: v.id }); }
             const real = Math.min(v.hp, hd) + abs;
-            f.stats.dealt += real;
+            f.stats.dealt += real; dealt += real;
             if (dmg < raw) v.stats.blocked += raw - dmg;
             v.stats.blocked += abs;
+            v.stats.taken = (v.stats.taken || 0) + Math.max(0, real - abs); if (cov) v.stats.blocked += Math.max(0, real - abs); // 受けたダメージ・かばった分は守りにも
             ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - hd), n: h, ...(abs || v.sh ? { sh: Math.round(v.sh || 0), abs } : {}) });
             hurt(v, hd);
           }
         }
-        for (const [key, turns, p] of S.st || []) if (v.hp > 0 && (p == null || R() < p)) give(f, v, key, stTurns(turns, use.lv), f);
+        if (S.shield && v.hp > 0) { v.sh = Math.min(v.maxHp, (v.sh || 0) + Math.round(v.maxHp * S.shield * (1 + 0.15 * (use.lv - 1)))); ev.push({ t: 'shield', u: f.id, v: v.id, sh: v.sh }); }
+        if (S.cleanse && v.hp > 0) { let n = 0; for (const s of Object.keys(v.st)) if (STATUS[s] && !STATUS[s].good) { delete v.st[s]; n++; } if (n) ev.push({ t: 'st', u: v.id, st: JSON.parse(JSON.stringify(v.st)) }); }
+        if (S.dispel && v.hp > 0) { let n = 0; for (const s of Object.keys(v.st)) if (STATUS[s] && STATUS[s].good) { delete v.st[s]; n++; } if (n) ev.push({ t: 'st', u: v.id, st: JSON.parse(JSON.stringify(v.st)) }); }
+        for (const [key, turns, p] of S.st || []) if (v.hp > 0 && (p == null || R() < p)) give(f, v, key, stTurns(turns, use.lv) + (STATUS[key] && !STATUS[key].good ? f.stPlus || 0 : 0), f);
       }
+      const suck = (S.drain || 0) + (S.pow ? f.drainAll || 0 : 0); // 吸血：与えたダメージの割合だけ回復
+      if (suck && dealt > 0 && f.hp > 0) healTo(f, f, Math.max(1, Math.round(dealt * suck)));
+      for (const [key, turns] of S.selfst || []) give(f, f, key, turns, f);
+      if (S.gaugeAll) for (const m of alive(f.side)) if (m !== f) m.gauge = Math.min(GAUGE - 1, m.gauge + GAUGE * S.gaugeAll);
       if (f.side === 'a' && f.key === 'mage' && S.k === '魔' && use.cd > 0) f.mana = Math.min(5, f.mana + 1);
+      if (S.quick) f.gauge = GAUGE * S.quick; // 早撃ち：すぐ次の番
       tickSt(f);
     }
   }

@@ -7,6 +7,7 @@ import { dress, holdPose, thicken } from './gear.js';
 import { makeAnimal } from '../farm3d.js';
 import { makeMob } from '../mobs.js';
 import { makeFoe } from '../nightfoes.js';
+import { makeBoss } from './bossmodels.js';
 
 const W = 192, H = 224; // 絵の大きさ（表示は半分くらい）
 let R = null, scene = null, cam = null;
@@ -77,13 +78,14 @@ export async function spriteOf(look, face = 'right') {
       tex.needsUpdate = true; // 読みこみ終わった絵を GPU へ送る（まだなら黒くなる）
     } else if (look.kind === 'animal') { obj = makeAnimal(look.animal); fwd = 'x'; }
     else if (look.kind === 'mob') { obj = makeMob(look.mob); thicken(obj); obj.scale.setScalar(1); }
+    else if (look.kind === 'boss3') { obj = makeBoss(look.boss); } // 大ボス・レイドのボス（正面 +z）
     else { obj = makeFoe(look.foe); fwd = 'x'; }
     // 正面を向かせて顔を見せる（役職えらび・報酬・出る仲間のカードもアイコンも）
     const base = fwd === 'z' ? 0 : -Math.PI / 2;
     obj.rotation.y = base;
     holder.add(obj);
     // ボス：頭に金の王冠（箱を輪に並べる）
-    if (look.big) {
+    if (look.big && look.kind !== 'boss3') {
       obj.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3());
       const gold = new THREE.MeshLambertMaterial({ color: 0xf2c440, emissive: 0x3a2a00 }), gem = new THREE.MeshLambertMaterial({ color: 0xe0303a });

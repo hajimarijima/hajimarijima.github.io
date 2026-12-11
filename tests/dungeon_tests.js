@@ -188,7 +188,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
 
   at('ダンジョン：入り口のタイルは管理者だけ（役職の隣）・ページは管理者か手元でないと遊べない・データは端末だけ・アイコンの絵がある', async () => {
     const main = rd('js/play/main.js');
-    assert.ok(/\.\.\.\(tennisOn \? \['tennis', 'jobs', (?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（tennisOn）・役職の近く（あいだにレイドなど管理者だけのタイルが入ってもよい）');
+    assert.ok(/\.\.\.\(tennisOn \? \['tennis', (?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（tennisOn）。役職のタイルはダンジョンにまとめた');
     assert.ok(main.includes("dungeon: ['door-open', 'ダンジョン']") && main.includes("if (k === 'dungeon') { location.assign('dungeon.html'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
@@ -328,6 +328,113 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.strictEqual(F.newClimb('t3', me, mates).floor, 1, '次は 1 階から');
     const app = rd('js/dungeon/app.js'), cl = rd('js/dungeon/climb.js');
     assert.ok(app.includes('CL.viewModes()') && app.includes('FL.fighters(run)') && app.includes('CL.after(res)'), '入口はモードえらび・戦いは app.js の battle() を使い回す');
-    assert.ok(cl.includes('data-m="climb"') && cl.includes('data-m="boss"') && cl.includes('data-m="strong"'), 'モードは 通常・ボス・強化 の 3 つ');
+    assert.ok(cl.includes("m: 'climb'") && cl.includes("m: 'boss'") && cl.includes("m: 'strong'") && cl.includes("name: '修行'") && !cl.includes("'強化'"), 'モードは 通常・ボス・修行 の 3 つ（「強化」の名前はやめた）');
+    assert.ok(app.includes('CL.atHome()') && cl.includes('つづきから') && cl.includes('やめて'), '続きがあっても はじめの画面から（つづきから／やめて別のモード）');
+  });
+
+  at('ダンジョン：技は役職ごとに 20（特殊な力つき・Lv で覚える・おすすめ 1 押し）', async () => {
+    const G = await imp('js/dungeon/rules.js'), T = await imp('js/dungeon/skills20.js'), F = await imp('js/dungeon/floors.js');
+    for (const k of G.STARTERS) {
+      const tr = T.TREE[k];
+      assert.strictEqual(tr.length, 20, k + ' は 20');
+      assert.deepStrictEqual(tr.slice(0, 4), G.ALLIES[k].skills, 'はじめの 4 つは今までの技');
+      assert.strictEqual(new Set(tr).size, 20, '同じ技はない');
+      for (const s of tr) { const S = G.SKILLS[s]; assert.ok(S, s); assert.ok(S.d && S.d.length <= 12, s + ' の説明は 1 行（12 字まで）'); assert.ok(/^lc:[a-z-]+#[0-9a-f]{6}$/.test(S.icon), s + ' の絵'); }
+      assert.deepStrictEqual(T.learned(k, 1), tr.slice(0, 4), 'Lv1 は 4 つ');
+      assert.strictEqual(T.learned(k, 50).length, 20, 'Lv50 で全部');
+      const r = T.recSkills(k, 1); assert.strictEqual(r.length, 2); assert.ok(r.every((s) => T.learned(k, 1).includes(s)), 'おすすめは覚えた物から');
+      assert.ok(T.recSkills(k, 50).every((s) => !G.ALLIES[k].skills.includes(s)) || k === 'knight', 'Lv が高いと新しい技がおすすめ');
+    }
+    const lic = rd('js/dungeon/lic.js');
+    for (const s of Object.keys(T.NEW_SKILLS)) { const n = G.SKILLS[s].icon.slice(3).split('#')[0]; assert.ok(lic.includes(`  ${n}: {`) || lic.includes(`'${n}': {`), s + ' の絵 ' + n + ' が lic.js にある'); }
+    // 特殊な力が戦いで働く
+    const one = (key, eq, foe = 'boss', flv = 30) => { const a = [G.makeFighter({ key, lv: 50, eq, up: {}, known: T.TREE[key], hp: null }, 'a', 0)]; const e = [G.makeFighter({ key: foe, lv: flv }, 'e', 0)]; return G.simulate(a, e, { seed: 3 }); };
+    let r = one('sword', ['sw_drain', 'sw_exec']); assert.ok(r.events.some((x) => x.t === 'heal' || x.t === 'hp'), '吸血で回復する');
+    r = one('knight', ['kn_wall', 'kn_fort']); assert.ok(r.events.some((x) => x.t === 'shield'), 'シールドをはる');
+    // たおれた仲間を起こす
+    { const a = [G.makeFighter({ key: 'cleric', lv: 50, eq: ['cl_revive', 'heal'], up: {}, known: T.TREE.cleric, hp: null }, 'a', 0), G.makeFighter({ key: 'sword', lv: 50, up: {}, hp: 0 }, 'a', 1)];
+      a[1].hp = 0; const e = [G.makeFighter({ key: 'boss', lv: 20 }, 'e', 0)];
+      const r2 = G.simulate(a, e, { seed: 2 }); assert.ok(r2.events.some((x) => x.t === 'summon' && x.revive), 'リザレクトで起きる'); }
+    // 仲間（ほかのプレイヤー）はおすすめの技
+    const run = F.newClimb('r20', { key: 'mage', lv: 50, who: '自分' }, [{ id: 'a', who: 'あ', key: 'bow', lv: 50 }]);
+    assert.deepStrictEqual(run.team[1].eq, T.recSkills('bow', 50));
+  });
+
+  at('ダンジョン：紋章（大 1＋小 2・セット 3・たどり着いた階で手に入る・おすすめ）とレイドの装備', async () => {
+    const G = await imp('js/dungeon/rules.js'), K = await imp('js/dungeon/kit.js'), F = await imp('js/dungeon/floors.js');
+    assert.strictEqual(K.SETS, 3);
+    for (const M of [...Object.values(K.EMB_BIG), ...Object.values(K.EMB_SMALL)]) assert.ok(M.d.length <= 16 && /^[a-z-]+#[0-9a-f]{6}$/.test(M.icon), M.name);
+    assert.ok(Object.values(K.EMB_BIG).some((M) => M.at > 0) && Object.values(K.EMB_BIG).some((M) => M.at === 0), '最初から使える物と、上の階で出る物');
+    const r0 = K.recEmb('tank', 0); assert.ok(r0.b && K.EMB_BIG[r0.b].at === 0 && r0.s.length === 2, 'おすすめは手に入れた物から');
+    assert.deepStrictEqual(K.cleanSet({ b: 'star', s: ['pow', 'life', 'pow'] }, 0), { b: null, s: ['pow'] }, 'まだの物・重なりは外す');
+    // 紋章と装備が戦いの形に付く
+    const run = F.newClimb('k1', { key: 'sword', lv: 30, who: '自分' }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 30 }], { kit: { emb: { b: 'blaze', s: ['pow', 'def'] }, wear: 'angel', arm: ['head', 'chest', 'legs', 'feet'] } });
+    const { a } = F.fighters(run); const me = a[0];
+    assert.ok(Math.abs(me.atkMul - 1.2 * 1.06) < 1e-9 && me.defMul === 0.94 && me.regen === 0.03 && me.bossDef === 0.9, '紋章と天翼の 4 部位');
+    assert.ok(!a[1].atkMul || a[1].atkMul === 1, '仲間には付かない（軍旗だけ仲間にも）');
+    // 役職 Lv
+    assert.deepStrictEqual(K.addXp(1, 0, 3), { lv: 2, xp: 1 }); assert.strictEqual(K.addXp(50, 0, 99).lv, 50);
+  });
+
+  at('ダンジョン：大ボスは 4 体とも別の見た目・ボスのモードにレイドのボス（魔眼・天翼は鍵で入る）', async () => {
+    const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js');
+    const looks = F.bossFloors().map((fl) => { const e = F.encounter(fl, 's'); assert.strictEqual(e.length, 3); assert.ok(e[1].reserve && e[2].reserve, '大ボス 1 体から（手下は呼ぶ）'); return JSON.stringify(G.ENEMIES[e[0].key].look); });
+    assert.strictEqual(new Set(looks).size, 4, '25・50・75・100 階で見た目が別');
+    for (const k of Object.keys(F.RAIDS)) {
+      const e = F.encounter(25, 's', k); assert.strictEqual(e[0].key, k); assert.ok(G.ENEMIES[k].boss && G.ENEMIES[k].look.kind === 'boss3', k);
+      for (const s of G.ENEMIES[k].skills) assert.ok(G.SKILLS[s], k + ' の技 ' + s);
+    }
+    assert.ok(F.RAIDS.r_eye.key === 'eye' && F.RAIDS.r_angel.key === 'angel', '魔眼・天翼は鍵');
+    const run = F.newClimb('rd', { key: 'knight', lv: 50, who: '自分' }, [], { mode: 'boss', floor: 25, raid: 'r_eye' });
+    assert.strictEqual(F.fighters(run).e[0].key, 'r_eye');
+    run.phase = 'prebattle'; const d = F.rollDrop(run); assert.ok(d.e_shard >= 4, '魔眼の素材が出る');
+    const bm = rd('js/dungeon/bossmodels.js'), st = rd('js/dungeon/stage3d.js'), sp = rd('js/dungeon/sprites.js');
+    assert.ok(bm.includes('function angelBoss()') && bm.includes('function makeEye()') && bm.includes('makeMob(THREE, kind)'), '天使・魔眼・battle_mobs の模型');
+    assert.ok(st.includes("kind === 'boss3'") && sp.includes("look.kind === 'boss3'"), '戦いとカードの絵で出る');
+  });
+
+  at('ダンジョン：役職の入口はダンジョンへまとめた（遊ぶのタイル・知らせ・job_test.html）', async () => {
+    const pm = rd('js/play/main.js'), jt = rd('job_test.html');
+    assert.ok(!pm.includes("'jobs', 'raid'") && !pm.includes("jobs: ['swords'"), '遊ぶに「役職」のタイルはない');
+    assert.ok(pm.includes("location.assign('dungeon.html?prep=job')") && !pm.includes("location.assign('job_test.html"), '知らせはダンジョンのじゅんびへ');
+    assert.ok(/location\.replace\('dungeon\.html\?from=job'\)/.test(jt.slice(0, 1500)), 'job_test.html はダンジョンへ案内');
+  });
+
+  at('ダンジョン：受け口の記録（POST /play/dungeon）は 10 階ごとのまとめ 1 回・ありえない階やドロップは 400', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    const ok = (me, b, t) => W.dungeonCheck(me, b, t);
+    const me0 = { top: 0, run: null };
+    let c = ok(me0, { run: 'abc123', mode: 'climb', floor: 10, drops: { stone: 4, shard: 6 } }, 1e6); assert.ok(!c.bad && c.step === 10, JSON.stringify(c));
+    assert.strictEqual(ok(me0, { run: 'abc123', mode: 'climb', floor: 11 }, 1e6).bad, 'bad floor', '1 回で 10 階より多くは進めない');
+    assert.strictEqual(ok(me0, { run: 'abc123', mode: 'climb', floor: 10, drops: { stone: 999 } }, 1e6).bad, 'bad item', 'ドロップが多すぎ');
+    assert.strictEqual(ok(me0, { run: 'abc123', mode: 'climb', floor: 10, drops: { gold: 1 } }, 1e6).bad, 'bad item', 'ない物');
+    const me1 = { top: 10, run: { id: 'abc123', fl: 10, at: 1e6 } };
+    assert.strictEqual(ok(me1, { run: 'abc123', mode: 'climb', floor: 20 }, 1e6 + 3000).bad, 'bad floor', '早すぎる');
+    assert.ok(!ok(me1, { run: 'abc123', mode: 'climb', floor: 20 }, 1e6 + 20000).bad);
+    assert.ok(!ok(me1, { run: 'abc123', mode: 'climb', floor: 10, end: true }, 1e6 + 20000).bad, '同じ階で終わり（負け）は送れる');
+    assert.strictEqual(ok(me1, { run: 'abc123', mode: 'climb', floor: 9 }, 1e6 + 20000).bad, 'bad floor', 'もどる');
+    const cl = rd('js/dungeon/climb.js');
+    assert.ok(cl.includes('% F.BLESS_EVERY === 0) report(run, false)') && cl.includes('report(run, true)'), '画面は 10 階ごとと終わりだけ送る');
+    const src = rd('tools/webhook/worker.mjs'), fn = src.slice(src.indexOf('async function dungeonRec'), src.indexOf('// 島コインのみんなのランキング'));
+    assert.strictEqual((fn.match(/kv\.put\(/g) || []).length, 1, '1 回の頼みで書くのは 1 回');
+  });
+  at('ダンジョン：大ボスは見た目に合う技だけ（泥はぬしだけ）・天使と魔眼は専用の技と動き・手下は分身／光の使い', async () => {
+    const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js'), st = rd('js/dungeon/stage3d.js');
+    const MUD = ['doro', 'taiho'];
+    for (const [k, E] of Object.entries(G.ENEMIES)) {
+      if (!E.boss || k === 'boss') continue;
+      for (const s of E.skills) { assert.ok(!MUD.includes(s), k + ' が泥の技 ' + s); assert.ok(new RegExp('\\b' + s + ': \'').test(st), k + ' の技 ' + s + ' の動きが stage3d.js にある'); }
+    }
+    assert.deepStrictEqual(G.ENEMIES.r_angel.skills, ['an_lance', 'an_wind', 'an_judge', 'an_shield']);
+    assert.deepStrictEqual(G.ENEMIES.r_eye.skills, ['ey_glare', 'ey_blink', 'ey_stop', 'ey_prism']);
+    for (const kd of ['lightlance', 'wingwind', 'judgement', 'holyshield', 'glare', 'blinkcurse', 'stopgaze', 'prism']) assert.ok(st.includes(`kind === '${kd}'`), kd);
+    assert.strictEqual(F.encounter(25, 's', 'r_eye')[1].key, 'eyelet'); assert.strictEqual(F.encounter(25, 's', 'r_angel')[1].key, 'lightling');
+    // 1 人ずつの表：攻撃・守り・回復・受けた
+    const run = F.newClimb('st', { key: 'knight', lv: 30, who: '自分', eq: ['kn_wall', 'taunt'] }, [{ id: 'a', who: 'a', key: 'cleric', lv: 30 }, { id: 'b', who: 'b', key: 'mage', lv: 30 }, { id: 'c', who: 'c', key: 'sword', lv: 30 }]);
+    run.floor = 5; const { a, e } = F.fighters(run); const out = F.applyClimb(run, G.simulate(a, e, { seed: 4 }));
+    const S = Object.values(out.stat); assert.strictEqual(S.length, 4);
+    assert.ok(S.every((s) => ['d', 'b', 'h', 't'].every((k) => Number.isFinite(s[k]))), '4 つの数');
+    assert.ok(S.some((s) => s.t > 0) && S.some((s) => s.d > 0), '受けた・攻撃');
+    const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes("['b', '守り'") && cl.includes('dgc-mvp'), '切りかえタブと MVP');
   });
 };

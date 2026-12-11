@@ -707,9 +707,9 @@ async function main() {
   document.querySelector('.ptabs').classList.toggle('six', nTabs === 6);
   document.querySelector('.ptabs').classList.toggle('seven', nTabs === 7);
   const q = new URLSearchParams(location.search).get('tab');
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'jobs', 'raid', 'dungeon'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear', 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'raid', 'dungeon'] : []), ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   const TILE = Object.fromEntries(tabs.map((b) => [b.dataset.tab, [b.dataset.icon, b.textContent.trim()]]));
-  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'], jobs: ['swords', '役職'], raid: ['crown', 'レイド'], dungeon: ['door-open', 'ダンジョン'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
+  Object.assign(TILE, { craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', '熟練度'], raid: ['crown', 'レイド'], dungeon: ['door-open', 'ダンジョン'] }); // 役職（ためし）：島の住人と 4 人でボスにいどむ。管理者だけ（tennisOn と同じ）。押すと job_test.html?island=1 を開く。記録は localStorage だけ
   // レイド（ためし）：村人みんなで 1 体の大きなボスをけずる。管理者だけ（tennisOn と同じ）。押すと raid_test.html を開く。記録は localStorage だけ
   // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（tennisOn と同じ）。押すと dungeon.html を開く。記録は localStorage だけ
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
@@ -726,14 +726,14 @@ async function main() {
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   ptabsEl.after(hub, back);
   // 役職がえらべるようになった知らせ（ためし・管理者だけ＝tennisOn）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
-  //   押すと役職えらび（job_test.html?island=1）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
+  //   押すとダンジョンの「じゅんび」の役職（dungeon.html?prep=job）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
   try {
     const lvT = /^\d+$/.test(qs.get('lv') || '') ? +qs.get('lv') : (L.level || 1);
     if (tennisOn && !guest && lvT >= 5 && !localStorage.getItem('town.myjob')) { // 12/11 本人「× はなくていい。選ぶまで出てくるように」：役職を決めるまで毎回出す（閉じるボタンなし）
       if (!document.getElementById('pjobinv-css')) { const st = document.createElement('style'); st.id = 'pjobinv-css'; st.textContent = '.pjobinv{display:flex;gap:6px;align-items:stretch;margin:0 0 12px}.pjobinv .pji-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #e8b020;border-radius:14px;background:linear-gradient(150deg,#fff3cc,#fffaf0 65%);font:inherit;color:#3a2e22;text-align:left;cursor:pointer;box-shadow:0 3px 0 #ecd9a6;animation:pjiin .45s ease-out}.pjobinv .pji-go>svg:first-child{flex:none;color:#c8902a}.pjobinv .pji-go>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pjobinv b{font-size:min(15px,3.6vw);white-space:nowrap}.pjobinv small{font-size:min(12px,3vw);font-weight:700;color:#8a7a66;white-space:nowrap}.pjobinv .pji-go>svg:last-child{flex:none;color:#c8902a}.pjobinv .pji-x{flex:none;width:44px;border:2px solid #e6d8c0;border-radius:14px;background:#fffaf0;display:grid;place-items:center;cursor:pointer;color:#8a7a66}@media (max-width:420px){.pjobinv .pji-go>svg:last-child{display:none}.pjobinv .pji-go{gap:8px;padding:9px 10px}}@keyframes pjiin{0%{transform:translateY(-6px);opacity:0}100%{transform:none;opacity:1}}'; document.head.append(st); }
       const jb = document.createElement('div'); jb.className = 'pjobinv'; jb.setAttribute('role', 'status');
       jb.innerHTML = `<button type="button" class="pji-go">${icon('swords', { size: 26 })}<span><b>役職がえらべるようになりました！</b><small>6 つの役職から 1 つえらぼう</small></span>${icon('chevron-right', { size: 20 })}</button>`;
-      jb.querySelector('.pji-go').onclick = () => location.assign('job_test.html?island=1' + (qs.has('lv') ? '&lv=' + lvT : ''));
+      jb.querySelector('.pji-go').onclick = () => location.assign('dungeon.html?prep=job'); // 役職はダンジョンの「じゅんび」にまとめた（12/11）
       hub.prepend(jb);
     }
   } catch (e) { /* 知らせは出なくてもよい */ }
@@ -785,7 +785,7 @@ async function main() {
   // 島の 3D を回すのは、その画面を出す遊び（釣り・宝探し・おてつだい など）の時だけ。ゲーセン・持ち物などの間は止めて軽くする（12/8）
   function openTile(k) {
     if (!okTabs.includes(k)) return;
-    if (k === 'jobs') { location.assign('job_test.html?island=1'); return; } // 役職（ためし）は別のページ
+    // 役職の入口はダンジョンへまとめた（12/11。job_test.html を開いてもダンジョンへ案内する）
     if (k === 'raid') { location.assign('raid_test.html'); return; } // レイド（ためし）：村人みんなで大きなボスをけずる。管理者だけ（tennisOn と同じ）。記録は localStorage だけ
     if (k === 'dungeon') { location.assign('dungeon.html'); return; } // ダンジョン（ためし）も別のページ
     hub.hidden = true; back.hidden = false;

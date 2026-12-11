@@ -92,7 +92,7 @@ function render() {
   document.body.classList.remove('dg-inbattle');
   if (OK) bgm(run && run.phase === 'clear' ? 'win' : 'title'); // 曲：選ぶ画面はタイトルの曲、踏破は勝ちの曲
   if (!OK) { root.innerHTML = '<section class="dg-panel dg-soon"><p class="dg-soon1">ダンジョンは準備中です <a href="play.html">遊ぶへ</a></p></section>'; return; }
-  if (!run) { CL.viewModes(); scrollTo(0, 0); return; }
+  if (!run || CL.atHome()) { CL.viewModes(); scrollTo(0, 0); return; } // はじめの画面（続きがあっても、読みこんだ時はここから。「つづきから」で戻る）
   if (run.mode) { CL.view(run); scrollTo(0, 0); return; } // 通常・ボス（js/dungeon/climb.js）
   const V = { prebattle: viewPre, reward: viewReward, rest: viewRest, restup: viewReward, over: viewEnd, clear: viewEnd }[run.phase] || viewPre;
   V();
@@ -495,6 +495,7 @@ async function battle() {
       else if (e.t === 'status') { const v = live[e.v]; v.st[e.k] = { t: e.turns }; setSt(v); if (!G.STATUS[e.k].good) sfx('debuff', 0.8); float(e.v, `${ic(G.STATUS[e.k].icon, 14)}${G.STATUS[e.k].name}`, 'st ' + (G.STATUS[e.k].good ? 'good' : 'bad')); }
       else if (e.t === 'st') { const f = live[e.u]; if (f.hp > 0) { f.st = e.st; setSt(f); } }
       else if (e.t === 'cover') float(e.u, 'かばう', 'st good');
+      else if (e.t === 'shield') float(e.v, 'シールド', 'st good'); // 盾の技・紋章（js/dungeon/skills20.js）
       else if (e.t === 'summon') { const v = live[e.v]; v.off = false; v.hp = e.hp; v.st = {}; UU(e.v).forEach((x) => { x.classList.remove('off', 'down'); const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; } }); setHp(v); setSt(v); st3.summon(e.v); } // ぬしが呼んだ手下：札と一覧を出して、魔法陣から出す
       else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); UU(e.v).forEach((x) => { x.classList.add('down'); const b = x.querySelector('.dg-gb i'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; } }); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
     }
@@ -539,7 +540,7 @@ async function battle() {
       await st3.wait(0.1);
     } else if (e.t === 'tick') { const v = live[e.v]; v.hp = e.hp; setHp(v); float(e.v, `${ic('px:poison', 14)}<b>${e.dmg}</b>`, 'poison'); st3.hurt(e.v, false, true); sfx('poison'); await st3.wait(0.35); }
     else if (e.t === 'stunned') { const f = live[e.u]; delete f.st.stun; setSt(f); float(e.u, '気絶', 'st bad'); await st3.wait(0.45); }
-    else if (['heal', 'st', 'down', 'status', 'hit', 'cover', 'summon'].includes(e.t)) { apply([e]); await st3.wait(e.t === 'heal' ? 0.3 : 0.05); }
+    else if (['heal', 'st', 'down', 'status', 'hit', 'cover', 'summon', 'shield'].includes(e.t)) { apply([e]); await st3.wait(e.t === 'heal' ? 0.3 : 0.05); }
     else if (e.t === 'end') { root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
   }
   if (stop || st3.S.dead) return;

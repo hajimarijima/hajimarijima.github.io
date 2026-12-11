@@ -16,6 +16,8 @@ import { makeFoe, animateFoe, makeFoeSmoke, smokeAt } from '../nightfoes.js';
 import { floorTile, wallTile, caveScene } from './cavebg.js';
 import { dress, holdPose, thicken } from './gear.js';
 import { sfx } from './sfx.js';
+import { makeBoss, BOSS_H } from './bossmodels.js'; // 大ボス・レイドのボスの見た目（look.kind 'boss3'）
+import { SKILLS } from './rules.js';
 
 const V3 = THREE.Vector3;
 const tmp = new V3();
@@ -45,6 +47,10 @@ const ANIM = {
   atk_hex: 'curseball', cslow: 'hex', cweak: 'hex', cbreak: 'hex', bind: 'hex',
   kamitsuki: 'melee', tsukami: 'melee', dokuga: 'melee', hikkaki: 'melee', donguri: 'melee',
   hone: 'shoot', nerai: 'shoot', ito: 'web', doro: 'throw', jinari: 'slam', taiho: 'charge', tooboe: 'howl', hoshi: 'spores', summon: 'summon',
+  // 大ボス・レイドのボス（js/dungeon/skills20.js の FOE_SKILLS。見た目に合う物だけ）
+  kyuuketsu: 'melee', chouonpa: 'sonic', sl_spit: 'throw', noshikakari: 'melee', nenneki: 'mist', tsue: 'melee', ph_ray: 'glare', noroi_o: 'curse', sunaarashi: 'sand',
+  kobushi: 'melee', kaen: 'flame', ot_roar: 'roar', hyouga: 'frost', dokuga2: 'melee', dokumist: 'mist', shime: 'melee',
+  ey_glare: 'glare', ey_blink: 'blinkcurse', ey_stop: 'stopgaze', ey_prism: 'prism', an_lance: 'lightlance', an_wind: 'wingwind', an_judge: 'judgement', an_shield: 'holyshield',
 };
 // 振り方：strike（片手で振り下ろす）・chop（おのの大振り）・dig（つるはし・くわを地面へ）。H＝当たる所（0..1）
 // 立った時の背の高さ（村人は 2）。島の模型は敵が大きめなので、ここで村人と並ぶ大きさにそろえる
@@ -126,16 +132,17 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       if (look.gear) dress(obj, look.gear); // 役職の服・帽子・武器（js/dungeon/gear.js）
       else { if (look.tool) setTool(obj, look.tool); if (look.shield) setShield(obj, true); }
     } else if (kind === 'mob') { obj = makeMob(look.mob); thicken(obj); }
+    else if (kind === 'boss3') { obj = makeBoss(look.boss); } // 正面は +z にそろえてある
     else { obj = makeFoe(look.foe); fwdX = true; kind = 'foe'; }
     const model = new THREE.Group(); model.add(obj); model.rotation.y = fwdX ? -Math.PI / 2 : 0;
     const lean = new THREE.Group(); lean.add(model);
     const root = new THREE.Group(); root.add(lean);
     scene.add(root);
     // 待つ形にしてから大きさを測る（前の端・うしろの厚み・背の高さ）
-    const u = { id: f.id, side: f.side, kind, type: look.mob || look.foe || look.gear || look.tool, look, obj, model, lean, root, sc: 1, mode: 'idle', phase: 0, swing: 'strike', react: null, die: null, hopY: 0, lift: 0, leanX: 0, push: 0, fade: 1, extra: 0, aim: 0, left: false, seed: Math.random() * 10 };
+    const u = { id: f.id, side: f.side, kind, type: look.mob || look.foe || look.boss || look.gear || look.tool, look, obj, model, lean, root, sc: 1, mode: 'idle', phase: 0, swing: 'strike', react: null, die: null, hopY: 0, lift: 0, leanX: 0, push: 0, fade: 1, extra: 0, aim: 0, left: false, seed: Math.random() * 10 };
     pose(u, 0);
     root.updateMatrixWorld(true);
-    const b0 = new THREE.Box3().setFromObject(lean), want = HEIGHT[u.type];
+    const b0 = new THREE.Box3().setFromObject(lean), want = HEIGHT[u.type] || (kind === 'boss3' ? BOSS_H[look.boss] : 0);
     if (want) model.scale.setScalar(want / Math.max(0.1, b0.max.y)); // 模型ごと縮める（のけぞり・倒れる軸は足元のまま）
     u.sc = look.big ? 2 : 1; root.scale.setScalar(u.sc); // ボスはほかの敵の 2 倍
     root.updateMatrixWorld(true);
@@ -143,7 +150,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     u.h = bb.max.y; u.front = Math.max(0.3, bb.max.z); u.back = Math.max(0.15, -bb.min.z); u.half = Math.max(Math.abs(bb.min.x), bb.max.x, 0.3);
     u.bodyH = kind === 'villager' ? Math.min(u.h, 2.05) : u.h; // 胸の高さは帽子をのぞいた背で
     if (kind === 'villager') u.front = Math.min(u.front, 0.9); // 武器の先は体の前の端に入れない（すき間はほかで取る）
-    if (look.big) addCrown(u, bb);
+    if (look.big && kind !== 'boss3') addCrown(u, bb); // 新しい大ボスは王冠なし（それぞれの形を見せる）
     // 光る・消えるための材質（ほかの敵と共有しないよう写す）
     u.mats = [];
     obj.traverse((o) => {
@@ -216,6 +223,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
         if (u.type === 'skeleton') { M.armL.rotation.x += Math.sin(t * 1.6 + u.seed) * 0.06; M.torso.position.y = 0.8 + Math.sin(t * 2.2 + u.seed) * 0.012; }
         if (u.type === 'spider') M.body.position.y = 0.235 + Math.abs(Math.sin(t * 2.4 + u.seed)) * 0.03;
       }
+    } else if (u.kind === 'boss3') {
+      u.obj.userData.bossm.anim(t, u.mode === 'swing' ? u.phase : null);
     } else {
       animateFoe(u.obj, t, u.mode === 'walk' ? 1 : u.mode === 'swing' ? 0.6 : 0.12);
       const F = u.obj.userData.foe;
@@ -633,7 +642,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     const ts = targetIds.map((t) => S.units[t]).filter(Boolean);
     const v = ts.find((x) => x.side !== u.side) || ts[0];
     const foesT = ts.filter((x) => x.side !== u.side), mates = ts.filter((x) => x.side === u.side);
-    const kind = ANIM[skill] || 'melee';
+    const kind = ANIM[skill] || (SKILLS[skill] && ANIM[SKILLS[skill].like]) || 'melee'; // 20 の技：見た目は like の技を借りる
     let hit = false; const fire = () => { if (!hit) { hit = true; impact(); mark('impact'); } };
     const part = (i) => { if (!hit) { impact(i); if (i === 0) mark('impact'); } };
     if ((kind === 'combo' || kind === 'dual') && v && v !== u) {
@@ -946,7 +955,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
         if (kind === 'web') return Promise.all([line(() => from, (k) => from.clone().lerp(to, Math.min(1, k * 1.6)), 0.5, 0xffffff), wait(0.3)]);
         if (kind === 'sparks') return Promise.all([0, 1, 2, 3, 4].map((j) => wait(j * 0.04).then(() => shot(cube(0.12, boxMat(j % 2 ? 0xffb03a : 0xfff1a0)), from, to.clone().add(new V3(0, (j - 2) * 0.08, 0)), 0.32, 0.5 + j * 0.1))));
         if (kind === 'spores') return wait(i * 0.05).then(() => shot(cube(0.24, boxMat(0xb27ad8, { opacity: 0.85 })), from.clone().add(new V3(0, 0.6, 0)), to, 0.5, 1.4));
-        const ball = cube(0.2, new THREE.MeshLambertMaterial({ color: u.kind === 'villager' ? 0xe0303a : 0x6b4a2a }));
+        const ball = cube(skill === 'sl_spit' ? 0.34 : 0.2, new THREE.MeshLambertMaterial({ color: u.kind === 'villager' ? 0xe0303a : skill === 'sl_spit' ? 0x5ad86e : 0x6b4a2a, ...(skill === 'sl_spit' ? { transparent: true, opacity: 0.85 } : {}) })); // スライム玉は緑のすける玉
         if (u.kind === 'villager') { const leaf = cube(0.08, boxMat(0x5ad86e, { transparent: false })); leaf.position.y = 0.13; ball.add(leaf); }
         return shot(ball, from, to, 0.34, 0.9);
       });
@@ -954,7 +963,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       await tween(0.5 * (1 - rel) * 0.4, (k) => { u.phase = rel + k * (1 - rel) * 0.4; });
       await Promise.all(flights);
       fire();
-      if (kind === 'web' && v) { sfx('chain', 0.5); stars(v, 0.8); } else if (kind === 'throw') sfx('squish');
+      if (kind === 'web' && v) { sfx('chain', 0.5); stars(v, 0.8); } else if (kind === 'throw') { sfx('squish'); if (skill === 'sl_spit') for (const t of targets) drops(t, 0x5ad86e, 6); }
       for (const t of targets) burst(chest(t), kind === 'sparks' ? [0xffb03a, 0xfff1a0, 0xff6a2a] : kind === 'spores' ? [0xb27ad8, 0xe0c0ff] : kind === 'web' ? [0xffffff, 0xd8d8e8] : [0xffffff, 0xffe08a], 8, 0.5, 0.35);
       await tween(0.2, (k) => { u.phase = rel + (1 - rel) * (0.4 + k * 0.6); u.leanX *= 0.7; u.hopY = 0; });
       u.mode = 'idle'; u.leanX = 0; u.hopY = 0; u.yawTo = u.baseYaw; await wait(0.08);
@@ -1000,7 +1009,10 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       u.leanX = 0; u.yawTo = u.baseYaw; await wait(0.1);
     } else if (kind === 'summon') {
       // 手下よび：ぬしが身をそらしてうなる → 手下の立ち位置に紫の魔法陣が開き、光の柱の中から手下が出てくる（app が summon(id) を呼ぶ）
-      sfx('dark'); magicCircle(u.pos.clone(), 1.4 * u.sc, 0xb070ff, 1.3);
+      // 天使は金の光の輪を空に開いて呼ぶ（鐘の音）・魔眼は目をまたたかせて赤紫の魔法陣から分身を呼ぶ
+      const bk = u.look.boss, sc = bk === 'angel' ? 0xffe8a0 : bk === 'eye' ? 0xff4a8a : 0xb070ff;
+      sfx(bk === 'angel' ? 'holy' : bk === 'eye' ? 'blink' : 'dark'); magicCircle(u.pos.clone(), 1.4 * u.sc, sc, 1.3);
+      if (bk === 'angel') skyCircle(new V3(u.pos.x, 0, u.pos.z), 1.6 * u.sc, 0xffe8a0, (BOSS_H[bk] || 2) * u.sc + 0.5, 1.3);
       await tween(0.5, (k) => { u.leanX = -0.3 * bell(k); u.hopY = 0.3 * bell(k); });
       mark('swing'); fire();
       await wait(1.1); u.leanX = 0; u.hopY = 0;
@@ -1013,6 +1025,111 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       for (const t of mates) rise(t.pos.clone(), [0xff5a4a, 0xffb03a, 0xffffff], 10, 0.7);
       burst(chest(u), [0xb27ad8, 0xffffff], 10, 0.7, 0.45, 1); fire();
       await wait(0.25); u.leanX = 0; u.hopY = 0;
+    } else if (kind === 'lightlance') {
+      // 天使の光の槍：少し身を引いて、胸の前に金の立てた魔法陣 → 白く光る槍が飛んで刺さる（金の光の粒と輪）
+      const tg = foesT.length ? foesT : v ? [v] : [];
+      if (v) faceTo(u, v); sfx('holy', 0.6);
+      const from = chest(u).add(new V3(0, 0.5 * u.sc, 0));
+      await tween(0.32, (k) => { u.leanX = -0.22 * ease(k); u.hopY = 0.2 * ease(k); });
+      mark('swing');
+      for (const t of tg) {
+        const to = chest(t), yw = Math.atan2(to.x - from.x, to.z - from.z);
+        vCircle(from.clone(), yw, 0.9 * Math.min(2, u.sc), 0xffe8a0, 0.6); sfx('beam', 0.5);
+        await fx(0.24, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), glow(0xffffff))); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 1.8), glow(0xffd27a, 0.45))); const tip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), glow(0xfff6c0)); tip.position.z = 0.95; tip.rotation.set(Math.PI / 4, Math.PI / 4, 0); g.add(tip); return g; }, (g, k) => { g.position.lerpVectors(from, to, ease(k)); g.lookAt(to); });
+        burst(to, [0xffffff, 0xfff0a0, 0xffd27a], 12, 0.7, 0.4, 0.8); shock(new V3(t.pos.x, 0, t.pos.z), 1.4, 0xffe8a0, 0.35);
+      }
+      fire();
+      await tween(0.25, (k) => { u.leanX = -0.22 * (1 - k); u.hopY = 0.2 * (1 - k); }); u.leanX = 0; u.hopY = 0; u.yawTo = u.baseYaw;
+    } else if (kind === 'wingwind') {
+      // 天使の翼の風：足元に白緑の魔法陣、3 回大きく羽ばたいて浮く → 風の輪が広がり、相手のまわりを羽根の粒がうずを巻く
+      sfx('flap'); magicCircle(u.pos.clone(), 1.5 * u.sc, 0xd8fff0, 1.4);
+      for (let i = 0; i < 3; i++) { await tween(0.22, (k) => { u.hopY = 0.35 * Math.sin(k * Math.PI) + i * 0.08; u.leanX = -0.15 * Math.sin(k * Math.PI); }); shock(new V3(u.pos.x, 0.2, u.pos.z), 3 * u.sc, 0xe8fff4, 0.45); }
+      mark('swing'); sfx('wind', 0.9);
+      await Promise.all(foesT.map((t, i) => wait(i * 0.06).then(() => { burst(chest(t), [0xffffff, 0xfff6c0, 0xd8fff0], 10, 0.9, 0.5, 0.4); return swirl(t, [0xffffff, 0xe8fff4, 0xfff6c0], false, 0.8); })).concat(wait(0.25).then(fire)));
+      await tween(0.25, (k) => { u.hopY = 0.16 * (1 - k); u.leanX = 0; }); u.hopY = 0;
+    } else if (kind === 'judgement') {
+      // 天使の聖なる裁き：両手をかかげて浮き、敵の上の空に大きな金の魔法陣 → 1 人ずつ天から光の柱。地面がゆれる
+      sfx('holy'); await tween(0.4, (k) => { u.hopY = 0.5 * ease(k); u.leanX = -0.25 * ease(k); });
+      const c = center(foesT.slice()); skyCircle(c, 3.2, 0xffe8a0, 7, 1.7); magicCircle(u.pos.clone(), 1.5 * u.sc, 0xffe8a0, 1.6);
+      await wait(0.4); mark('swing'); S.shake = Math.max(S.shake, 0.45); sfx('boom', 0.6);
+      await Promise.all(foesT.map((t, i) => wait(i * 0.12).then(() => lightPillar(t))).concat(wait(0.3).then(fire)));
+      await tween(0.3, (k) => { u.hopY = 0.5 * (1 - k); u.leanX = -0.25 * (1 - k); }); u.hopY = 0; u.leanX = 0;
+    } else if (kind === 'holyshield') {
+      // 天使の光の盾：金の魔法陣の上で、光の半球が自分と仲間を包む（鐘の音）
+      const tg = mates.length ? mates : [u];
+      sfx('chime', 0.7); sfx('guard', 0.6);
+      await tween(0.3, (k) => { u.hopY = 0.25 * Math.sin(k * Math.PI); });
+      mark('swing');
+      await Promise.all(tg.map((t) => dome(t, 0xffe8a0)).concat(wait(0.3).then(fire)));
+    } else if (kind === 'glare' || kind === 'stopgaze') {
+      // 魔眼のにらみ：目が光をためて（赤い粒が目へ集まる）、目の前に立てた魔法陣 → 太い光線。止めの視線は紫の細い光線とくさり
+      const tg = v ? [v] : foesT; if (v) faceTo(u, v);
+      const col = skill === 'ph_ray' ? 0xe0c060 : kind === 'stopgaze' ? 0xc08aff : 0xff4a6a;
+      const from = chest(u).add(new V3(0, 0.3 * u.sc, 0));
+      sfx('gaze', 0.7);
+      for (let i = 0; i < 3; i++) wait(i * 0.12).then(() => burst(from.clone(), [col, 0xffffff], 6, 0.9, 0.3, -0.4));
+      await tween(0.45, (k) => { u.leanX = -0.12 * ease(k); });
+      mark('swing');
+      for (const t of tg) {
+        const to = chest(t), yw = Math.atan2(to.x - from.x, to.z - from.z), w = kind === 'stopgaze' ? 0.12 : 0.3;
+        vCircle(from.clone(), yw, 0.8 * Math.min(2, u.sc), col, 0.7); sfx('beam', 0.7);
+        fx(0.5, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(w * 0.4, w * 0.4, 1), glow(0xffffff))); g.add(new THREE.Mesh(new THREE.BoxGeometry(w, w, 1), glow(col, 0.55))); return g; }, (g, k) => { g.position.copy(from).lerp(to, 0.5); g.lookAt(to); g.scale.set(1, 1, from.distanceTo(to) * Math.min(1, k * 4)); g.children.forEach((m, j) => { m.material.opacity = (j ? 0.55 : 1) * (k > 0.6 ? (1 - k) / 0.4 : 1); }); });
+        await wait(0.15);
+        if (kind === 'stopgaze') { sfx('chain', 0.6); chains(t, 0xd8b8ff); stars(t, 1.0); } else { burst(to, [0xffffff, col], 12, 0.7, 0.4, 0.6); shock(new V3(t.pos.x, 0, t.pos.z), 1.3, col, 0.35); }
+      }
+      fire(); await tween(0.2, (k) => { u.leanX = -0.12 * (1 - k); }); u.leanX = 0; u.yawTo = u.baseYaw;
+    } else if (kind === 'blinkcurse') {
+      // 魔眼のまばたき：目をぎゅっと閉じて開く（体が縦につぶれる） → 相手の足元に紫の魔法陣と黒い霧
+      sfx('blink'); const sy = u.lean.scale.y;
+      await tween(0.35, (k) => { u.lean.scale.y = sy * (1 - 0.45 * Math.sin(k * Math.PI)); });
+      u.lean.scale.y = sy; mark('swing'); sfx('dark', 0.6);
+      await Promise.all(foesT.map((t, i) => wait(i * 0.06).then(() => hexOn(t))).concat(wait(0.3).then(fire)));
+    } else if (kind === 'prism') {
+      // 魔眼の七色の光：まわりの 4 色のオーブが光り、1 人ずつ色ちがいの光の玉が飛ぶ
+      const cols = [0xff3a2a, 0x3a8aff, 0xffd23a, 0x3ad85a];
+      magicCircle(u.pos.clone(), 1.4 * u.sc, 0xffffff, 1.3); sfx('mbolt', 0.8);
+      await tween(0.35, (k) => { u.hopY = 0.25 * Math.sin(k * Math.PI); });
+      mark('swing');
+      await Promise.all(foesT.map((t, i) => { const a = i * Math.PI / 2, from = chest(u).add(new V3(Math.cos(a) * 1.2, 0.8 + (i % 2) * 0.4, Math.sin(a) * 0.8)); return wait(i * 0.08).then(() => orb(from, chest(t), [cols[i % 4], 0xffffff], 0.45, 0.9)); }));
+      fire();
+    } else if (kind === 'curse') {
+      // ファラオの王の呪い：杖をかかげ、足元に金の魔法陣 → 相手の足元に紫の魔法陣と黒い霧
+      sfx('dark'); magicCircle(u.pos.clone(), 1.3 * u.sc, 0xe0c060, 1.3);
+      await tween(0.4, (k) => { u.leanX = -0.2 * ease(k); }); mark('swing');
+      await Promise.all(foesT.map((t, i) => wait(i * 0.06).then(() => hexOn(t))).concat(wait(0.3).then(fire)));
+      u.leanX = 0;
+    } else if (kind === 'sand') {
+      // ファラオの砂嵐：金の魔法陣から砂の粒がうずを巻き、相手を包む（ざーっという音）
+      sfx('sand'); magicCircle(u.pos.clone(), 1.5 * u.sc, 0xd8b878, 1.5);
+      await tween(0.35, (k) => { u.leanX = -0.2 * ease(k); }); mark('swing');
+      await Promise.all(foesT.map((t, i) => wait(i * 0.05).then(() => { shock(new V3(t.pos.x, 0.1, t.pos.z), 1.6, 0xd8b878, 0.5); return swirl(t, [0xd8b878, 0xc8a058, 0xf0dca0], false, 1.0); })).concat(wait(0.35).then(fire)));
+      u.leanX = 0;
+    } else if (kind === 'flame') {
+      // 業火の巨人の火炎：体を反らして力をため、相手の足元の魔法陣から火柱が上がる
+      sfx('fire'); await tween(0.45, (k) => { u.leanX = -0.3 * ease(k); }); mark('swing'); S.shake = Math.max(S.shake, 0.3);
+      await Promise.all(foesT.map((t, i) => wait(i * 0.1).then(() => firePillar(t))).concat(wait(0.35).then(fire)));
+      await tween(0.2, (k) => { u.leanX = -0.3 * (1 - k); }); u.leanX = 0;
+    } else if (kind === 'frost') {
+      // 雪鬼の氷河：両腕をふり上げてたたきつけ、相手の上から氷の槍がささる
+      sfx('wind', 0.6); await tween(0.4, (k) => { u.hopY = 0.4 * Math.sin(k * Math.PI); u.leanX = -0.25 * Math.sin(k * Math.PI); }); mark('swing'); S.shake = Math.max(S.shake, 0.3); sfx('ice');
+      await Promise.all(foesT.map((t, i) => wait(i * 0.08).then(() => iceSpear(t))).concat(wait(0.3).then(fire)));
+      u.hopY = 0; u.leanX = 0;
+    } else if (kind === 'mist') {
+      // 毒の霧・ねばねば：口を開けて緑の霧を吐く → 相手の足元に緑の魔法陣、緑のしずくがふる（しゅーっという音）
+      sfx('hiss'); magicCircle(u.pos.clone(), 1.2 * u.sc, 0x86e85a, 1.2);
+      await tween(0.4, (k) => { u.leanX = -0.25 * ease(k); }); mark('swing');
+      await Promise.all(foesT.map((t, i) => wait(i * 0.06).then(() => { magicCircle(t.pos.clone(), 0.9 * t.sc, 0x86e85a, 1.0); return drops(t, 0x86e85a, 8); })).concat(wait(0.3).then(fire)));
+      u.leanX = 0;
+    } else if (kind === 'sonic' || kind === 'roar') {
+      // 超音波（コウモリ）：うすい音の輪が 3 つ相手へ広がる。おたけび（巨人）：赤い魔法陣でほえ、仲間に赤い力の粒
+      const col = kind === 'roar' ? 0xff6a2a : 0xc8b0ff;
+      sfx(kind === 'roar' ? 'shout' : 'gaze', 0.8); if (kind === 'roar') sfx('rumble', 0.6);
+      magicCircle(u.pos.clone(), 1.3 * u.sc, col, 1.2);
+      await tween(0.4, (k) => { u.leanX = -0.3 * bell(k); u.hopY = 0.2 * bell(k); }); mark('swing');
+      for (let i = 0; i < 3; i++) wait(i * 0.12).then(() => shock(new V3(u.pos.x, 0.6 + i * 0.3, u.pos.z), (3 + i) * u.sc, col, 0.5));
+      if (kind === 'roar') for (const t of mates) rise(t.pos.clone(), [0xff5a4a, 0xffb03a, 0xffffff], 10, 0.7);
+      else for (const t of foesT) swirl(t, [col, 0xffffff], true, 0.7);
+      await wait(0.25); fire(); u.leanX = 0; u.hopY = 0;
     } else { fire(); await wait(0.3); }
     if (!hit) fire();
   }
@@ -1093,9 +1210,10 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   async function summon(id) {
     const u = S.units[id]; if (!u) return;
     u.pos.copy(u.home); u.yaw = u.yawTo = u.baseYaw; u.react = null; u.hopY = 0; u.leanX = 0; u.push = 0; u.mode = 'idle'; u.charge = 0;
-    sfx('dark', 0.7); magicCircle(u.home.clone(), Math.max(1.1, Math.max(u.half, u.front) * u.sc * 1.6), 0xb070ff, 1.6);
+    const ty = u.look.boss, col = ty === 'angelet' ? 0xffe8a0 : ty === 'eyelet' ? 0xff4a8a : 0xb070ff; // 光の使いは金・目玉の分身は赤紫
+    sfx(ty === 'angelet' ? 'chime' : 'dark', 0.7); magicCircle(u.home.clone(), Math.max(1.1, Math.max(u.half, u.front) * u.sc * 1.6), col, 1.6);
     await wait(0.25);
-    sfx('boom', 0.5); lightPillar(u, 0xc89cff, 0.7);
+    sfx('boom', 0.5); lightPillar(u, ty === 'angelet' ? 0xffe8a0 : ty === 'eyelet' ? 0xff8ab0 : 0xc89cff, 0.7);
     u.die = null; u.off = false; u.fade = 0; u.root.visible = true; u.shadow.visible = true;
     rise(u.pos.clone(), [0xb070ff, 0xe0c0ff, 0x5a2a8a], 14, 0.8);
     await tween(0.5, (k) => { u.fade = k; });

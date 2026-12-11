@@ -35,7 +35,8 @@ export function unlockSfx() {
   addEventListener('pointerdown', go, { capture: true }); addEventListener('keydown', go, { capture: true });
 }
 // その場で作る音（ファイルなし）：技ごとの音。剣のひゅっ・盾のかーん・地鳴り・鐘・おたけび・くさり・遠ぼえ・どろ・呪い・風・ひび割れ・どーん
-const SYN = { swish: 0.5, clang: 0.36, rumble: 0.6, chime: 0.34, shout: 0.32, chain: 0.4, howl: 0.3, squish: 0.45, dark: 0.42, wind: 0.42, crack: 0.45, boom: 0.55 };
+const SYN = { swish: 0.5, clang: 0.36, rumble: 0.6, chime: 0.34, shout: 0.32, chain: 0.4, howl: 0.3, squish: 0.45, dark: 0.42, wind: 0.42, crack: 0.45, boom: 0.55,
+  holy: 0.3, beam: 0.3, gaze: 0.3, blink: 0.4, flap: 0.45, sand: 0.4, hiss: 0.35 }; // 大ボスの技の音（天使の光・光線・にらみ・まばたき・羽ばたき・砂嵐・しゅーっ）
 let noiseBuf = null;
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -59,6 +60,13 @@ function synth(name, v) {
   else if (name === 'howl') { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t); o.frequency.linearRampToValueAtTime(620, t + 0.4); o.frequency.linearRampToValueAtTime(470, t + 1.2); const lf = ctx.createOscillator(), lg = ctx.createGain(); lf.frequency.value = 6; lg.gain.value = 12; lf.connect(lg); lg.connect(o.frequency); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; o.connect(f); env(f, 0.15, 0.6, 1.25, 'lin'); o.start(t); lf.start(t); o.stop(t + 1.3); lf.stop(t + 1.3); }
   else if (name === 'squish') { nz(0.25, 'lowpass', 1200, 200, 2, 1.2, 0.005); osc('sine', 260, 90, 0.2, 0.6); }
   else if (name === 'dark') { osc('sawtooth', 110, 55, 0.9, 0.35, 0.08); osc('sine', 220, 110, 0.9, 0.4, 0.08); nz(0.8, 'bandpass', 500, 200, 2, 0.5, 0.2); }
+  else if (name === 'holy') { [523, 659, 784, 1047, 1319].forEach((f, i) => osc('sine', f, f * 1.002, 1.4, 0.35, 0.05, i * 0.05)); nz(1.0, 'highpass', 6000, 9000, 0.7, 0.25, 0.2); }
+  else if (name === 'beam') { osc('sawtooth', 1800, 400, 0.35, 0.35, 0.005); osc('sine', 900, 200, 0.4, 0.5, 0.005); }
+  else if (name === 'gaze') { const o = osc('sine', 180, 260, 0.9, 0.6, 0.15); const lf = ctx.createOscillator(), lg = ctx.createGain(); lf.frequency.value = 9; lg.gain.value = 25; lf.connect(lg); lg.connect(o.frequency); lf.start(t); lf.stop(t + 1); osc('triangle', 720, 980, 0.8, 0.2, 0.2); }
+  else if (name === 'blink') { osc('sine', 420, 120, 0.12, 0.8, 0.003); osc('sine', 160, 520, 0.14, 0.6, 0.003, 0.16); }
+  else if (name === 'flap') { for (let i = 0; i < 3; i++) { const s = ctx.createBufferSource(); s.buffer = noise(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; s.connect(f); const e = ctx.createGain(); e.gain.setValueAtTime(0.0001, t + i * 0.22); e.gain.linearRampToValueAtTime(1, t + i * 0.22 + 0.05); e.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.22 + 0.2); f.connect(e); e.connect(g); s.start(t + i * 0.22); s.stop(t + i * 0.22 + 0.25); } }
+  else if (name === 'sand') nz(1.2, 'bandpass', 2500, 900, 0.6, 1, 0.25);
+  else if (name === 'hiss') nz(0.8, 'highpass', 4000, 6500, 0.8, 1, 0.08);
   else if (name === 'crack') { nz(0.12, 'highpass', 2500, 1200, 0.8, 1.3, 0.002); osc('square', 900, 300, 0.15, 0.3); osc('sine', 150, 60, 0.3, 0.7, 0.003, 0.02); }
 }
 // 鳴らす。v は音量の倍率（1 がふつう）

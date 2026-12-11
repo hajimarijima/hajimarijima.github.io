@@ -1195,6 +1195,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path === '/play/coin') return coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 島コイン（config.coin）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/play/arcade/score') return arcadeScore(request, body, { kv, v, date, nowMs, res }); // ゲーセンの記録（最高記録を上げた時だけ書く）
+  if (path === '/play/dungeon') return dungeonRec(body, { kv, v, date, nowMs, res }); // ダンジョンの最高階・ドロップ（10 階ごとのまとめ 1 回・管理者だけ）
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
     //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
@@ -1689,6 +1690,41 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
   }
   const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
   return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
+}
+// ---------- ダンジョンの記録（dungeon.html の「通常」「ボス」。決まりは js/dungeon/floors.js） ----------
+//   POST /play/dungeon … { run: 挑戦の名前, mode: 'climb'|'boss', floor: その時の階, end: 終わった, won: 勝って終わった, drops: { 物: 数 } }
+//   画面は 10 階ごと（10・20・…）と、挑戦が終わった時だけ送る（1 回の頼みで書くのは dgr:<村人> の 1 キー＝D1 に 1 回）
+//   照合：階は 1〜100・前に送った階より先・1 回で進むのは 10 階まで・1 階に 1 秒以上・ドロップは進んだ階の数でありえる量まで。1 日 DG_PER_DAY 回まで
+//   まだ管理者（staff）だけ
+export const DG_PER_DAY = 60, DG_FLOOR_MS = 1000;
+export const DG_DROP_MAX = { stone: 5, shard: 8, hiden: 1, ekey: 1, akey: 1, e_shard: 6, e_tear: 1, e_core: 1, a_feather: 6, a_ring: 1, a_core: 1 }; // 1 階で出る数の上限
+export function dungeonCheck(me, body, nowMs) {
+  const run = String((body && body.run) || '').slice(0, 24), mode = body && body.mode, fl = body && body.floor;
+  if (!/^[a-z0-9]{4,24}$/.test(run) || !['climb', 'boss'].includes(mode) || !Number.isInteger(fl) || fl < 1 || fl > 100) return { bad: 'bad floor' };
+  const last = me.run && me.run.id === run ? me.run : { id: run, fl: 0, at: 0 };
+  const step = mode === 'boss' ? 1 : fl - last.fl;
+  if (mode === 'climb' && (step < 0 || step > 10 || (step === 0 && !body.end))) return { bad: 'bad floor' };
+  if (last.at && step > 0 && nowMs - last.at < step * DG_FLOOR_MS) return { bad: 'bad floor' };
+  const drops = {}, d = body.drops && typeof body.drops === 'object' ? body.drops : {};
+  for (const [k, n] of Object.entries(d)) {
+    if (!DG_DROP_MAX[k] || !Number.isInteger(n) || n < 0 || n > DG_DROP_MAX[k] * Math.max(1, step)) return { bad: 'bad item' };
+    if (n) drops[k] = n;
+  }
+  return { run, mode, fl, step, drops };
+}
+async function dungeonRec(body, { kv, v, date, nowMs, res }) {
+  if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+  const me = await readJ(kv, 'dgr:' + v, { top: 0, clears: 0, bag: {}, run: null, d: date, n: 0 });
+  const c = dungeonCheck(me, body, nowMs);
+  if (c.bad) return res({ error: c.bad }, 400);
+  const n = me.d === date ? me.n || 0 : 0;
+  if (n >= DG_PER_DAY) return res({ error: 'limit', top: me.top || 0 }, 429);
+  const reached = c.mode === 'climb' ? (body.end && !body.won ? c.fl - 1 : c.fl) : 0;
+  const bag = me.bag && typeof me.bag === 'object' ? me.bag : {};
+  for (const [k, x] of Object.entries(c.drops)) bag[k] = (bag[k] || 0) + x;
+  const out = { top: Math.max(me.top || 0, reached), clears: (me.clears || 0) + (c.mode === 'climb' && body.end && body.won && c.fl === 100 ? 1 : 0), bag, run: body.end ? null : { id: c.run, fl: c.fl, at: nowMs }, d: date, n: n + 1, at: new Date(nowMs).toISOString() };
+  await kv.put('dgr:' + v, JSON.stringify(out));
+  return res({ saved: true, top: out.top, clears: out.clears, left: DG_PER_DAY - n - 1 });
 }
 // 島コインのみんなのランキング（rank.html の「島コイン」）：GET /play/arcade/top?game=coin で読む（表は art:coin の 1 キー。ゲーセンと同じ形）
 //   /play/coin（coinApi）で今の枚数を出すたびに coinTopSeen が表を確かめる。書くのは
