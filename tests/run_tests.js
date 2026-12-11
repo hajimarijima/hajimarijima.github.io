@@ -5732,7 +5732,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     assert.ok(ins <= 4 && calls - 1 <= 6, `1 試合の書き込みは 4 回・呼び出しは 6 回（書き込み ${ins}・呼び出し ${calls - 1}）`);
     { // ランキング：ホストは印だけ（書かない）→ ゲストが印＋自分の結果 → 合えば 2 人分を 1 回で書く
       const hb = { proto: 2, code: c, side: 0, tok: mk.j.tok }, gb = { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok }, sc = { w: 0, g: [3, 1], p: [0, 0] };
-      assert.strictEqual(W.tnElo(1000, 1000, 1), 16); assert.ok(W.tnElo(1000, 1400, 1) > 25 && W.tnElo(1400, 1000, 1) < 6, '強い相手に勝つほど多く上がる');
+      assert.strictEqual(W.tnElo(1000, 1000, 1), 16); assert.ok(W.tnFast(16, 60e3) === 7 && W.tnFast(16, 1) === 8 && W.tnFast(16, 480e3) === 0 && W.tnFast(16, 900e3) === 0 && W.tnFast(16, NaN) === 0 && W.tnFast(40, 1) === 20, '早勝ちは早いほど多く・上限は上がり分の 50%'); assert.ok(W.tnElo(1000, 1400, 1) > 25 && W.tnElo(1400, 1000, 1) < 6, '強い相手に勝つほど多く上がる');
       assert.strictEqual((await call('/tennis/result', null, { ...hb, ...sc }, now + 30e3)).j.error, 'short', '1 分たたない結果は数えない');
       assert.strictEqual((await call('/tennis/result', null, { ...hb, w: 0, g: [3, 3], p: [0, 0] }, now + 300e3)).s, 400, 'ありえない点数');
       rows.set('tnrank', { v: JSON.stringify({ u: { x1: [1200, 9, 9], x2: [1100, 9, 9], bob: [1010, 3, 2] } }) });
@@ -5743,13 +5743,13 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       assert.strictEqual((await call('/tennis/result', null, { ...gb, w: 1, g: [1, 3], p: [0, 0], rc: h.j.rc }, now + 301e3)).s, 409, 'ゲストの結果がホストとちがう（自分の勝ちにした）→ 点は動かない');
       const i1 = ins, gr = await call('/tennis/result', null, { ...gb, ...sc, rc: h.j.rc }, now + 301e3);
       const rk = JSON.parse(rows.get('tnrank').v);
-      assert.ok(gr.s === 200 && gr.j.rated && gr.j.d === 16 && rk.u.alice[0] === 1016 && rk.u.bob[0] === 994 && rk.u.alice[2] === 1 && rk.u.bob[1] === 4, '2 人の結果が合えば 2 人分の点を動かす');
+      assert.ok(gr.s === 200 && gr.j.rated && gr.j.d === 16 && gr.j.b === 3 && rk.u.alice[0] === 1019 && rk.u.bob[0] === 994 && rk.u.alice[2] === 1 && rk.u.bob[1] === 4, '2 人の結果が合えば 2 人分の点を動かす');
       const gone = (k) => !rows.has(k) || rows.get(k).v == null;
       assert.ok(gone('tnrp:bob:0') && gr.j.up[0] === true && gr.j.up[1] === false, '4 位に落ちた人の預けた記録は消す');
       assert.strictEqual(ins - i1, 2, '点は 2 人分で 1 回書く（ここは 4 位に落ちた人の記録を消す 1 回が足される）');
       assert.strictEqual((await call('/tennis/result', null, { ...gb, ...sc, rc: h.j.rc }, now + 302e3)).j.rated, false, '同じ試合は 2 度数えない');
       const r1 = await call('/tennis/rank', tC, {}, now + 303e3);
-      assert.ok(r1.s === 200 && r1.j.top.length === 4 && r1.j.top[2].nm === 'むらびと' && r1.j.top[2].r === 1016 && r1.j.me.rk === 0 && r1.j.top.every((x) => !x.rp), '順位はだれでも見られる・「見る」は出さない');
+      assert.ok(r1.s === 200 && r1.j.top.length === 4 && r1.j.top[2].nm === 'むらびと' && r1.j.top[2].r === 1019 && r1.j.me.rk === 0 && r1.j.top.every((x) => !x.rp), '順位はだれでも見られる・「見る」は出さない');
       const z = Buffer.from('x'.repeat(900)).toString('base64');
       assert.strictEqual((await call('/tennis/rpup', null, { ...gb, z }, now + 304e3)).s, 403, '3 位以内でない人は預けられない');
       const up = await call('/tennis/rpup', null, { ...hb, z: z.repeat(500) }, now + 304e3);
@@ -5819,7 +5819,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       const H6 = 6 * 3600e3, S = (e, t) => W.tnStamina(e, t);
       assert.deepStrictEqual([S([4, now], now).s, S([4, now], now + H6 - 1).s, S([4, now], now + H6).s, S([0, now], now + 4 * H6 + 5).s, S([0, now], now + 24 * 3600e3).s], [4, 4, 5, 4, 4], '6 時間で 1 回復・1 日で 4 まで');
       assert.ok(S([2, now], now + H6 + 1000).next === H6 - 1000 && S([5, now], now).next === 0 && S(undefined, now).s === 5, '次の回復までの時間・満タン・初めての人は 5');
-      assert.ok(S([1, now + 30 * H6], now).s === 1 && S([1, now + 30 * H6], now + H6).s === 1 && S([99, now], now).s === 55 && S(['x', 'y'], now).s === 5 && S([-3, now], now).s === 0, '未来の時刻は今として扱う（回復しない）・変な値は丸める');
+      assert.ok(S([1, now + 30 * H6], now).s === 1 && S([1, now + 30 * H6], now + H6).s === 1 && S([99, now], now).s === 5 && S(['x', 'y'], now).s === 5 && S([-3, now], now).s === 0, '未来の時刻は今として扱う（回復しない）・変な値は丸める');
       const tA0 = now + 3000; await kv.put('tnst', JSON.stringify({ d: '2026-12-11', n: 3, u: { alice: [0, tA0] } }));
       const dm = await call('/tennis/make', tA, { mode: 'friend' }, tA0 + 1000); assert.ok(dm.s === 429 && dm.j.error === 'daily' && dm.j.next === H6 - 1000, 'スタミナ 0 では作れない');
       const dr = await call('/tennis/make', tB, { mode: 'friend', seat: 'bb9' }, tA0 + 1000); assert.strictEqual((await call('/tennis/join', tA, { code: dr.j.code, seat: 'aa9' }, tA0 + 1000)).s, 429, 'スタミナ 0 では入れない');
@@ -5833,7 +5833,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       const sa = await startOf(tA0 + 2000), sb = await startOf(tA0 + 2100);
       assert.strictEqual((await sa()).s, 200); const s2 = await sb(); assert.ok(s2.s === 429 && s2.j.error === 'daily', '残り 1 で 2 試合目は始まらない');
       assert.strictEqual(JSON.parse(rows.get('tnst').v).u.alice[0], 0, '1 だけ減る');
-      await kv.put('tnst', JSON.stringify({ d: '2026-12-11', n: 3, u: { alice: [7, tA0] } })); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend', seat: 'c7' }, tA0 + 5000)).s, 200, '島コインで足した分（5 より多い残り）も使える');
+      assert.strictEqual(W.tnStamina([7, tA0], tA0 + 5000).s, 5, '島コインで増やす口はない（5 より多くは持てない）'); assert.ok(!('bonusMax' in W.TN_ST));
       const gs4 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'); assert.ok(/daily: 'スタミナ切れ（6 時間で 1 回復）'/.test(gs4) && /次の回復まで \$\{hms\(left\)\}/.test(gs4) && /tn-st/.test(gs4), 'スタミナ切れは 1 行で知らせる・メニューに残りと回復まで'); }
     await kv.put('tnst', JSON.stringify({ d: '2026-12-11', n: 2000, u: {} })); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend' })).s, 429, 'きょうの部屋の上限');
     await kv.put('tnst', JSON.stringify({ d: '2026-12-10', n: 2000, u: {} })); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend', seat: 'nd' })).s, 200, 'きょうの数は日付が変わると 0 から');

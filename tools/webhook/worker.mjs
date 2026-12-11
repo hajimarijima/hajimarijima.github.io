@@ -2962,7 +2962,7 @@ async function pullShop(kv, dates, out, each) {
 //   POST /tennis/leave { code, side, tok, gv }             … 抜ける・キャンセル（相手に伝わる）
 // キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。1 時間で消える）・tnq（ランダムで待っている部屋。3 分）
 //   tnst（スタミナ。全員で 1 行：{ d: 日付, n: きょう始まった試合の数, u: { 村人: [残り, 最後に数えた時刻] } }。つながって試合が始まった時に 1 回だけ書く。
-//         回復（6 時間で 1・最大 5）は読む時に計算して、回復のためには書かない。満タンに戻った人は次に書く時に消す。島コインで買う口は、残りを 5 より多く書く）
+//         回復（6 時間で 1・最大 5）は読む時に計算して、回復のためには書かない。満タンに戻った人は次に書く時に消す。島コインで増やす口はない。r＝{ 部屋: 試合が始まった時刻 }（早勝ちボーナスの試合時間に使う。20 分で消す））
 //   tnturn（TURN の今月の送り出し量。5 分に 1 回まで読む）・tnturn:off（950 GB で TURN キーを消した印。消えない）
 //   印（tok）は部屋の秘密（key）から作る（sha256。ゲストは村人も入れる）。ゲストの分は書かずに渡せる
 // 1 試合の書き込み：make 1（部屋）＋ offer 1 ＋ answer 1 ＋ start 1（きょうの数。つながって試合が始まった時）＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer・start ＝ 約 6
@@ -2978,12 +2978,12 @@ export const TENNIS = { ttl: 3600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRST
 // 中継（Cloudflare Realtime TURN）の上限：資格は 10 分・今月の送り出しが 900 GB で新しい資格を出さない・950 GB で TURN キーを消す（もう作らない）
 //   送り出し量は Cloudflare の GraphQL（callsTurnUsageAdaptiveGroups の sum.egressBytes）から。請求の区切りが分からないので、直近 31 日分を多めに数える
 //   secret：TURN_KEY_ID・TURN_KEY_API_TOKEN（資格を出す）・CF_API_TOKEN（Account Analytics Read と Realtime/Calls の編集）・CF_ACCOUNT_ID。どれかが無い・集計が読めない時は中継を出さない
-export const TN_ST = { max: 5, everyMs: 6 * 3600e3, bonusMax: 50 };
+export const TN_ST = { max: 5, everyMs: 6 * 3600e3 };
 // 今のスタミナ（読む時に計算・書かない）。e＝[残り, 最後に数えた時刻]。ずれ・いじり対策：時刻はすべて受け口の時計。未来の時刻は今として扱う（回復しない側）
 export function tnStamina(e, nowMs) {
   let s = Array.isArray(e) ? Math.floor(Number(e[0])) : TN_ST.max, t = Array.isArray(e) ? Number(e[1]) : nowMs;
   if (!Number.isFinite(s)) s = TN_ST.max;
-  s = Math.max(0, Math.min(TN_ST.max + TN_ST.bonusMax, s));
+  s = Math.max(0, Math.min(TN_ST.max, s));
   if (!Number.isFinite(t) || t > nowMs) t = nowMs;
   if (s >= TN_ST.max) return { s, t: nowMs, next: 0 };
   const k = Math.floor((nowMs - t) / TN_ST.everyMs), s2 = Math.min(TN_ST.max, s + k);
@@ -2991,11 +2991,13 @@ export function tnStamina(e, nowMs) {
   const t2 = t + k * TN_ST.everyMs;
   return { s: s2, t: t2, next: t2 + TN_ST.everyMs - nowMs };
 }
-const tnStRow = (x, nowMs) => { const d = jstDate(nowMs), o = x && typeof x === 'object' ? x : {}; return { d, n: o.d === d ? Number(o.n) || 0 : 0, u: o.u && typeof o.u === 'object' && !Array.isArray(o.u) ? o.u : {} }; };
+const tnStRow = (x, nowMs) => { const d = jstDate(nowMs), o = x && typeof x === 'object' ? x : {}; return { d, n: o.d === d ? Number(o.n) || 0 : 0, u: o.u && typeof o.u === 'object' && !Array.isArray(o.u) ? o.u : {}, r: o.r && typeof o.r === 'object' && !Array.isArray(o.r) ? o.r : {} }; };
 export const TN_TURN = { credTtl: 600, refreshMs: 480e3, stopGB: 900, killGB: 950, readEvery: 300e3, msg: '今月は中継が混んでいます' };
 // きょう始められる試合の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
 export const tnRoomLimit = (writes, made) => Math.max(0, Math.min(Math.floor(TENNIS.callShare / TENNIS.callsPerRoom), made + Math.floor((PLAY_WRITE_MAX_D1 - TENNIS.writeReserve - writes) / TENNIS.writesPerRoom)));
-export const TN_RANK = { start: 1000, k: 32, pairPerDay: 3, keepDone: 80, cache: 60e3, top: 10, rpKeep: 3, rpMax: 1200e3, rpChunk: 400e3, rpParts: 3 };
+export const TN_RANK = { fastMax: 0.5, matchMs: 480e3, start: 1000, k: 32, pairPerDay: 3, keepDone: 80, cache: 60e3, top: 10, rpKeep: 3, rpMax: 1200e3, rpChunk: 400e3, rpParts: 3 };
+// 早勝ちボーナス：勝った人の上がり分 up に、8 分のうち早く終わるほど足す（最大 up の 50%）。durMs は受け口の時計（試合開始〜結果）。分からない時は 0
+export function tnFast(up, durMs) { if (!(up > 0) || !Number.isFinite(durMs) || durMs <= 0) return 0; const f = Math.max(0, Math.min(1, 1 - durMs / TN_RANK.matchMs)); return Math.min(Math.round(up * TN_RANK.fastMax), Math.round(up * TN_RANK.fastMax * f)); }
 export function tnElo(ra, rb, sa, k = TN_RANK.k) { return Math.round(k * (sa - 1 / (1 + Math.pow(10, (rb - ra) / 400)))); }
 const tnRankRow = (x) => { const o = x && typeof x === 'object' ? x : {}; return { u: o.u && typeof o.u === 'object' && !Array.isArray(o.u) ? o.u : {}, pd: o.pd && typeof o.pd === 'object' ? o.pd : {}, done: Array.isArray(o.done) ? o.done : [] }; };
 const tnOrder = (rk) => Object.entries(rk.u).sort((a, b) => (b[1][0] - a[1][0]) || (b[1][2] - a[1][2]) || (a[0] < b[0] ? -1 : 1)).map(([v]) => v);
@@ -3120,12 +3122,14 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       const eh = ent(H), eg = ent(Gv);
       let dh = 0;
       if (pn < TN_RANK.pairPerDay) { rk.pd[d][pk] = pn + 1; dh = tnElo(eh[0], eg[0], w === 0 ? 1 : 0); } // 同じ 2 人は 1 日 3 試合まで点が動く
-      rk.u[H] = [eh[0] + dh, eh[1] + 1, eh[2] + (w === 0 ? 1 : 0)]; rk.u[Gv] = [eg[0] - dh, eg[1] + 1, eg[2] + (w === 1 ? 1 : 0)];
+      let fb = 0; // 早勝ち：3 ゲーム取って決まった時だけ（時間切れはなし）。試合時間は受け口が見た「始まった時刻〜今」
+      if (dh && g[w] === 3) { const t0 = Number((await readJ(kv, 'tnst', null))?.r?.[code]); fb = t0 > 0 ? tnFast(Math.abs(dh), nowMs - t0) : 0; }
+      rk.u[H] = [eh[0] + dh + (w === 0 ? fb : 0), eh[1] + 1, eh[2] + (w === 0 ? 1 : 0)]; rk.u[Gv] = [eg[0] - dh + (w === 1 ? fb : 0), eg[1] + 1, eg[2] + (w === 1 ? 1 : 0)]; // 負けた側は今のまま
       const after = tnOrder(rk).slice(0, TN_RANK.rpKeep);
       await kv.put('tnrank', JSON.stringify(rk)); // 2 人分を 1 回で
       for (const v of before) if (!after.includes(v)) await tnRpDrop(kv, v); // 4 位以下になった人の預けた記録は消す
       tnRankMem = null;
-      return res({ ok: true, rated: pn < TN_RANK.pairPerDay, d: dh, up: [after.includes(H), after.includes(Gv)] });
+      return res({ ok: true, rated: pn < TN_RANK.pairPerDay, d: dh, b: fb, up: [after.includes(H), after.includes(Gv)] });
     }
     if (path === '/tennis/rpup') { // 上位 3 人の記録を預ける（結果を数えた部屋・いま 3 位以内の人だけ。1 人 1 試合・上書き）
       const v = side === 0 ? room.host : room.g && room.g.v;
@@ -3148,6 +3152,8 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       if (cur.some((c) => c.s < 1)) return res({ error: 'daily' }, 429); // 部屋をいくつも同時に作って、残り 1 で何試合も始めるのを止める（始める時にもう一度見る）
       tnStarted.add(code); if (tnStarted.size > 500) tnStarted.clear();
       for (const [w, e] of Object.entries(st.u)) if (!who.includes(w) && tnStamina(e, nowMs).s >= TN_ST.max) delete st.u[w]; // 満タンに戻った人は消す（行を小さく）
+      for (const [k, t] of Object.entries(st.r)) if (!(nowMs - Number(t) < 20 * 60e3)) delete st.r[k];
+      st.r[code] = nowMs; // 試合が始まった時刻（受け口の時計。早勝ちボーナスの試合時間はここから数える。同じ 1 回の書き込みに入れる）
       st.n++; who.forEach((w, i) => { const c = cur[i]; st.u[w] = [c.s - 1, c.s >= TN_ST.max ? nowMs : c.t]; }); // 満タンから減った時は、そこから 6 時間を数える
       await kv.put('tnst', JSON.stringify(st), { expirationTtl: 2 * 86400 }); // 2 日だれも遊ばなければ消える（全員満タン）
       return res({ ok: true });

@@ -805,7 +805,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   // ---------- ランキング：ホストは結果を送って「受け取りの印」をもらい、試合の線でゲストへ。ゲストは自分の見た結果＋印を送る（2 人の結果が合えば受け口が点を書く） ----------
   function hostView(win) { const S = G.M.score, host = G.isHost; return { w: host ? (win ? 0 : 1) : (win ? 1 : 0), g: host ? [...S.games] : [S.games[1], S.games[0]], p: host ? [...S.pts] : [S.pts[1], S.pts[0]] }; }
   function rkShow(t) { G.rkText = t; const el = ov.querySelector('.tn-rkd'); if (el) el.textContent = t; }
-  const rkLine = (j, mine) => (!j || !j.ok ? '' : !j.rated ? (j.why === 'self' ? '' : '同じ相手は 1 日 3 試合まで点が動きます') : `ランキングの点 ${mine >= 0 ? '+' : ''}${mine}`);
+  const rkLine = (j, mine) => { const b = G.rkWin && Number(j && j.b) > 0 ? Number(j.b) : 0, t = mine + b; return !j || !j.ok ? '' : !j.rated ? (j.why === 'self' ? '' : '同じ相手は 1 日 3 試合まで点が動きます') : `ランキングの点 ${t >= 0 ? '+' : ''}${t}${b ? `（早勝ち +${b}）` : ''}`; }; // 早勝ちボーナスは勝った人だけ（合計にふくめて出す）
   async function rkUp(L, r) { const z = r && (await packReplay(r).catch(() => null)); if (z) await L.rpup(z, null); }
   async function rankAfter(L, T, win, r) {
     G.rkText = ''; G.rkRec = r; G.rkWin = win;
@@ -819,7 +819,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (m.k === 'rc' && L.side === 1 && typeof m.rc === 'string') {
       const j = await L.result({ ...hostView(G.rkWin), rc: m.rc });
       rkShow(rkLine(j, j && typeof j.d === 'number' ? -j.d : 0));
-      try { T.send({ k: 'rk', j: j && j.ok ? { ok: 1, rated: j.rated, why: j.why, d: j.d, up: !!(j.up && j.up[0]) } : null }, true); } catch (e) { /* もう閉じた */ }
+      try { T.send({ k: 'rk', j: j && j.ok ? { ok: 1, rated: j.rated, why: j.why, d: j.d, b: j.b, up: !!(j.up && j.up[0]) } : null }, true); } catch (e) { /* もう閉じた */ }
       if (j && j.up && j.up[1]) rkUp(L, G.rkRec);
     } else if (m.k === 'rk' && L.side === 0 && m.j) {
       rkShow(rkLine(m.j, Number(m.j.d) || 0));
