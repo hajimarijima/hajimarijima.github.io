@@ -2205,5 +2205,23 @@
   "hidden": false,
   "display": "mm_wak",
   "joinedAt": "04:09"
+ },
+ {
+  "key": "f644ec1dc4",
+  "igId": "1e20a519c9286f3f",
+  "name": "kj_5zux347",
+  "userHash": "66770bedecbd6e37",
+  "skin": 56,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "12-18",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "kj_5zux347",
+  "via": "dm",
+  "joinedAt": "07:01"
  }
 ]
