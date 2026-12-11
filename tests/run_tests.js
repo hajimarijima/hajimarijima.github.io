@@ -5712,29 +5712,29 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const c = mk.j.code;
     const jn = await tc('/tennis/join', tB, { code: c, look: { skin: 9 }, seat: 'guestb1' });
     assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.peerLook.skin === 7 && jn.j.tok !== mk.j.tok, '入れる・相手の見た目');
-    assert.strictEqual(ins, 2, '作る時は部屋と数の 2 回・入るだけでは書かない');
+    assert.strictEqual(ins, 1, '作る時は部屋の 1 回だけ・入るだけでは書かない');
     const t2 = Date.now(); let g = await call('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 1200 }, now + 100);
-    assert.ok(g.s === 200 && !g.j.peer.sdp && Date.now() - t2 >= 900 && ins === 2, '無ければ少し待ってから返る（待つ間は書かない＝生きている書き込みはしない）');
-    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', look: { skin: 9 }, sdp: 'v=0' + 'x'.repeat(3000) }, now + 200);
+    assert.ok(g.s === 200 && !g.j.peer.sdp && Date.now() - t2 >= 900 && ins === 1, '無ければ少し待ってから返る（待つ間は書かない＝生きている書き込みはしない）');
+    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok, seat: 'guestb1', look: { skin: 9 }, sdp: 'v=0' + 'x'.repeat(3000) }, now + 200);
     assert.ok(g.s === 200 && !g.j.peer.sdp, 'ゲストが offer（大きくても通る）を置く＝席を取る');
     assert.strictEqual((await call('/tennis/join', tA, { code: c, seat: 'zz' })).s, 409, '3 人目は入れない');
-    assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'other9', sdp: 'v=0y' })).s, 409, '別の席からは席を取れない');
+    assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok, seat: 'other9', sdp: 'v=0y' })).s, 409, '別の席からは席を取れない');
     const t1 = Date.now(); g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', wait: 25000 }, now + 300);
     assert.ok(g.j.peer.sdp.length > 3000 && g.j.peer.look.skin === 9 && Date.now() - t1 < 900, '届いている offer はすぐ受け取れる・ゲストの見た目');
     await tc('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: mk.j.tok, seat: 'hosta1', sdp: 'v=0ans' }, now + 400);
-    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1', wait: 25000 }, now + 500); // 本物は offer と同じ呼び出しで待つので、ここは 1 回少ない
+    g = await tc('/tennis/sync', null, { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok, seat: 'guestb1', wait: 25000 }, now + 500); // 本物は offer と同じ呼び出しで待つので、ここは 1 回少ない
     assert.strictEqual(g.j.peer.sdp, 'v=0ans', 'answer が届く');
     assert.ok(ins <= 4 && calls - 1 <= 5, `1 試合の書き込みは 4 回・呼び出しは 5 回（書き込み ${ins}・呼び出し ${calls - 1}）`);
     assert.strictEqual((await call('/tennis/sync', null, { proto: 2, code: c, side: 0, tok: 'x'.repeat(32) })).s, 410, 'ちがう印');
     { const t3 = Date.now(), o3 = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0, wait: 25000 }); assert.ok(o3.s === 409 && o3.j.error === 'reload' && Date.now() - t3 < 900 && mk.j.proto === 2 && jn.j.proto === 2, '前の合図の形（古い画面）はすぐ「読み込み直して」で断る（待ち続けない）'); }
-    assert.ok(rows.get('tn:' + c).exp - (now + 400) <= 600e3 && ![...rows.keys()].some((k) => /^tn:\w{5}:[01]$/.test(k)), '部屋は 1 行・10 分で消える');
+    assert.ok(rows.get('tn:' + c).exp - (now + 400) <= 3600e3 && ![...rows.keys()].some((k) => /^tn:\w{5}:[01]$/.test(k)), '部屋は 1 行・1 時間で消える');
     await call('/tennis/leave', null, { code: c, side: 0, tok: mk.j.tok }, now + 600);
-    g = await call('/tennis/sync', null, { proto: 2, code: c, side: 1, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
+    g = await call('/tennis/sync', null, { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok, seat: 'guestb1' }, now + 700);
     assert.ok(g.j.peer.bye, '抜けたのが伝わる');
     { const r5 = await call('/tennis/make', tA, { mode: 'friend', seat: 'h5' }), j5 = await call('/tennis/join', tB, { code: r5.j.code, seat: 'g5' }); const c5 = r5.j.code;
-      await call('/tennis/sync', null, { proto: 2, code: c5, side: 1, tok: j5.j.tok, seat: 'g5', sdp: 'v=0o' }); await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', sdp: 'v=0a' });
+      await call('/tennis/sync', null, { proto: 2, code: c5, side: 1, gv: j5.j.gv, tok: j5.j.tok, seat: 'g5', sdp: 'v=0o' }); await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', sdp: 'v=0a' });
       const t5 = Date.now(); const q5 = await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', wait: 1200, until: 'bye' }); assert.ok(!q5.j.peer.bye && Date.now() - t5 >= 900, '合図のあとは、相手のキャンセルだけを待つ（sdp があっても待つ）');
-      await call('/tennis/leave', null, { code: c5, side: 1, tok: j5.j.tok }); const t6 = Date.now(); const q6 = await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', wait: 25000, until: 'bye' }); assert.ok(q6.j.peer.bye && Date.now() - t6 < 900, 'ゲストがキャンセルするとホストにすぐ伝わる'); }
+      await call('/tennis/leave', null, { code: c5, side: 1, gv: j5.j.gv, tok: j5.j.tok }); const t6 = Date.now(); const q6 = await call('/tennis/sync', null, { proto: 2, code: c5, side: 0, tok: r5.j.tok, seat: 'h5', wait: 25000, until: 'bye' }); assert.ok(q6.j.peer.bye && Date.now() - t6 < 900, 'ゲストがキャンセルするとホストにすぐ伝わる'); }
     { const gs3 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'); assert.ok((gs3.match(/lobbyCard\(L, kind, /g) || []).length >= 3 && /bye: '相手がやめました'/.test(gs3) && /CANCEL = '<button[^']*white-space:nowrap[^']*>キャンセル</.test(gs3), 'つなぐ途中の画面は全部キャンセルあり（1 行）・相手には「相手がやめました」'); }
     // 1 日の部屋の数は、書き込みの残りと呼び出しの割り当てから決まる
     assert.ok(W.tnRoomLimit(0, 0) >= 100 && W.tnRoomLimit(0, 0) <= 2000 && W.tnRoomLimit(79990, 3) <= 3 && W.tnRoomLimit(70000, 0) < W.tnRoomLimit(0, 0), '部屋の数は書き込みの残りで減る');
@@ -5742,10 +5742,27 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     assert.ok(Array.isArray(mk.j.ice) && mk.j.ice.length && mk.j.turn === false && JSON.stringify(mk.j.ice).includes('stun:'), '鍵が無ければ STUN だけ');
     { const ns = fs.readFileSync(path.join(ROOT, 'js/tennis/net.js'), 'utf8'); assert.ok(/L\.stop\(\);\s*T\.heard = Date\.now\(\);/.test(ns) && !/sessionStorage\.getItem\('tn\.seat'\)/.test(ns), 'つながった時から便りを数える（待っていた分で切らない）・席はページごと（複製したタブも別の席）'); }
     assert.ok(/waitMax: 25e3/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '待つのは 25 秒まで');
-    // TURN の鍵（secret）があれば、Cloudflare の TURN の資格を返す（53 番は外す）。鍵は返事に出さない
-    globalThis.fetch = async (u, o) => (String(u).includes('/turn/keys/KID/credentials/generate-ice-servers') && o.headers.Authorization === 'Bearer SECRET' ? new Response(JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }), { status: 201 }) : new Response('{}', { status: 404 }));
-    const ti = await W.tennisApi(new Request('https://w.example/tennis/make', { method: 'POST', headers: { Authorization: 'Bearer ' + tA, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'friend' }) }), { ...env, TURN_KEY_ID: 'KID', TURN_KEY_API_TOKEN: 'SECRET' }, now + 900).then((r) => r.json());
-    assert.ok(ti.turn === true && !JSON.stringify(ti).includes(':53') && !JSON.stringify(ti).includes('SECRET') && JSON.stringify(ti).includes('turns:'), 'TURN の資格（53 番なし・鍵は出さない）');
+    // TURN（中継）：資格は 10 分・今月の送り出し 900 GB で出さない・950 GB でキーを消す（もう出さない）・集計が読めない／secret が無いと出さない・集計は 5 分に 1 回まで。鍵は返事に出さない
+    { let gq = 0, del = 0, gen = 0, gb = 100, bad = false, ttlSeen = 0;
+      globalThis.fetch = async (u, o) => { const s = String(u);
+        if (s.includes('/client/v4/graphql')) { gq++; if (bad) return new Response(JSON.stringify({ errors: [{ message: 'no' }] }), { status: 200 }); const q = JSON.parse(o.body); assert.ok(/callsTurnUsageAdaptiveGroups/.test(q.query) && /egressBytes/.test(q.query) && /date_geq/.test(q.query) && q.variables.a === 'ACC' && o.headers.Authorization === 'Bearer CFTOK', 'GraphQL の集計（callsTurnUsageAdaptiveGroups・egressBytes）'); return new Response(JSON.stringify({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [{ sum: { egressBytes: gb * 1e9 / 2 } }, { sum: { egressBytes: gb * 1e9 / 2 } }] }] } } }), { status: 200 }); }
+        if (s.includes('/accounts/ACC/calls/turn_keys/KID') && o.method === 'DELETE' && o.headers.Authorization === 'Bearer CFTOK') { del++; return new Response('{}', { status: 200 }); }
+        if (s.includes('/turn/keys/KID/credentials/generate-ice-servers') && o.headers.Authorization === 'Bearer SECRET') { gen++; ttlSeen = JSON.parse(o.body).ttl; return new Response(JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }), { status: 201 }); }
+        return new Response('{}', { status: 404 }); };
+      const tenv = { ...env, TURN_KEY_ID: 'KID', TURN_KEY_API_TOKEN: 'SECRET', CF_API_TOKEN: 'CFTOK', CF_ACCOUNT_ID: 'ACC' };
+      const mkT = async (t, e = tenv) => (await W.tennisApi(new Request('https://w.example/tennis/make', { method: 'POST', headers: { Authorization: 'Bearer ' + tA, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'friend' }) }), e, t)).json();
+      const clear = () => { W._resetTurnUsage(); rows.delete('tnturn'); };
+      clear(); let ti = await mkT(now + 900);
+      assert.ok(ti.turn === true && ttlSeen === 600 && ti.refreshMs === 480000 && !JSON.stringify(ti).includes(':53') && !/SECRET|CFTOK/.test(JSON.stringify(ti)) && JSON.stringify(ti).includes('turns:'), 'TURN の資格は 10 分（8 分ごとに出し直す・53 番なし・鍵は出さない）');
+      await mkT(now + 60e3); assert.strictEqual(gq, 1, '集計を読むのは 5 分に 1 回まで');
+      W._resetTurnUsage(); await mkT(now + 120e3); assert.strictEqual(gq, 1, '5 分の内なら D1 に置いた分を使う（ほかの isolate でも読み直さない）');
+      clear(); gb = 900; ti = await mkT(now + 400e3); assert.ok(!ti.turn && ti.turnMsg === '今月は中継が混んでいます' && del === 0, '900 GB で新しい資格を出さない');
+      clear(); bad = true; ti = await mkT(now + 800e3); assert.ok(!ti.turn, '集計が読めないと中継を出さない'); bad = false;
+      clear(); ti = await mkT(now + 1200e3, { ...env, TURN_KEY_ID: 'KID', TURN_KEY_API_TOKEN: 'SECRET' }); assert.ok(!ti.turn, '集計の secret が無いと中継を出さない');
+      clear(); gb = 950; ti = await mkT(now + 1600e3); assert.ok(!ti.turn && del === 1 && JSON.parse(rows.get('tnturn:off').v).deleted === true, '950 GB で TURN キーを消す');
+      clear(); gb = 10; const g0 = gen; ti = await mkT(now + 2000e3); assert.ok(!ti.turn && gen === g0, '消したあとは、量が減っても二度と資格を出さない');
+      rows.delete('tnturn:off'); clear();
+    }
     globalThis.fetch = async () => new Response('{}', { status: 404 });
     // ランダム：待っている部屋に入る
     const r1 = await call('/tennis/make', tA, { mode: 'random' }), r2 = await call('/tennis/make', tB, { mode: 'random' });
@@ -5756,6 +5773,12 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     const s2 = await call('/tennis/join', tA, { code: s1.j.code, seat: 'bbb222' });
     assert.ok(s2.s === 200 && s2.j.side === 1, '同じアカウントでも別の席なら入れる');
     assert.ok([...rows.keys()].every((k) => /^(tn|tnq|tnday:|me:|mev:|staff:|wc:)/.test(k)), '点数・記録は書かない');
+    { const d0 = JSON.parse(rows.get('tnday:2026-12-11').v); assert.ok(d0.u.alice >= 1 && d0.u.bob >= 1 && d0.n >= 1, 'offer を置いた時に、2 人の試合の数を数える（部屋と一緒に書く）');
+      await kv.put('tnday:2026-12-11', JSON.stringify({ n: 3, u: { alice: 5 } }));
+      const dm = await call('/tennis/make', tA, { mode: 'friend' }); assert.ok(dm.s === 429 && dm.j.error === 'daily', '1 人 1 日 5 試合まで（6 試合目は作れない）');
+      const dr = await call('/tennis/make', tB, { mode: 'friend', seat: 'bb9' }); assert.strictEqual((await call('/tennis/join', tA, { code: dr.j.code, seat: 'aa9' })).s, 429, '6 試合目は入れない');
+      await kv.put('tnplus:2026-12-11:alice', '1'); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend' })).s, 200, '足した分（島コインで買う口）だけ増える');
+      const gs4 = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'); assert.ok(/daily: 'きょうはここまで（あした 5 試合）'/.test(gs4), '6 試合目は 1 行で知らせる'); }
     await kv.put('tnday:2026-12-11', '2000'); assert.strictEqual((await call('/tennis/make', tA, { mode: 'friend' })).s, 429, 'きょうの部屋の上限');
   } finally { globalThis.fetch = realFetch; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');

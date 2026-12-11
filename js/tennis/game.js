@@ -762,7 +762,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
   }
-  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  const NET_ERR = { daily: 'きょうはここまで（あした 5 試合）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2>友だちと対戦</h2><p class="sub">フレンドコードで 2 人をつなぐ</p>
@@ -821,14 +821,14 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (L.t1 && Date.now() - L.t1 > 20000) {
         const card = ov.querySelector('.tn-card'); let why = ov.querySelector('.tn-why');
         if (card && !why) { why = document.createElement('p'); why.className = 'sub tn-why'; why.style.cssText = 'white-space:nowrap;font-size:12px'; card.insertBefore(why, card.querySelector('.tn-cancel')); }
-        if (why) why.textContent = L.gotSig ? '合図は届いたが直接つながらない（ネットの種類）' : '合図が届かない（相手の画面が古い・通信）';
+        if (why) why.textContent = L.gotSig ? (L.turn ? '合図は届いたが中継でもつながらない' : L.turnMsg || '合図は届いたが直接つながらない（中継なし）') : '合図が届かない（相手の画面が古い・通信）';
       }
     }, 500);
     let T;
     try { T = await connectRtc(L, { lag: lagParam() }); } catch (e) {
       if (G.lobby !== L) return;
       G.lobby = null; L.leave();
-      const c = e && e.code, msg = c === 'ice' && !L.turn ? '相手とつながりません（ネットの種類。中継なし）' : RTC_ERR[c] || NET_ERR[c] || ('つながりませんでした' + (c ? `（${String(c).slice(0, 12)}）` : ''));
+      const c = e && e.code, msg = c === 'ice' && !L.turn ? (L.turnMsg || '相手とつながりません（ネットの種類。中継なし）') : RTC_ERR[c] || NET_ERR[c] || ('つながりませんでした' + (c ? `（${String(c).slice(0, 12)}）` : ''));
       return lobbyErr(kind === 'join' ? 'join' : kind, code, msg);
     }
     if (G.lobby !== L) { T.close(); return; }
@@ -844,6 +844,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], online: true }); // 部屋を作った人からサーブ
     G.sync = peerSync(G.M, T.send); // 打つ側が決める（自分の操作は自分の画面ですぐ）
     G.npc = { read: () => ({}) };
+    clearInterval(G.iceT); G.iceT = L.turn && L.refreshMs ? setInterval(() => { if (G.online === T) L.refreshIce(T.pc); }, L.refreshMs) : 0; // 中継の資格（10 分）を 8 分ごとに出し直す
     dbgEl.hidden = false; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
     T.onMsg = (m) => G.inbox.push(m);
     T.onClose = (why) => { if (G.online === T) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
@@ -857,6 +858,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   addEventListener('pagehide', () => { if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); });
   function netEnd(text) {
     const T = G.online; if (!T) return;
+    clearInterval(G.iceT); G.iceT = 0;
     G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; resize();
     ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;

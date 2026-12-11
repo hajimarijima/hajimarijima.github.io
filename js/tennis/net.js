@@ -8,7 +8,7 @@ import { stepBall, cloneBall } from './rules.js';
 export const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 0・O・1・I は使わない
 export const CODE_LEN = 5;
 export const WAIT_MS = 25000; // 受け口で待つ長さ（1 回の POST）
-export const SNAP_HZ = 30; // 立ち位置を送る回数（1 秒）
+export const SNAP_HZ = 20; // 立ち位置を送る回数（1 秒。30 → 20 で送る量を減らす。球は打った時だけ送る）
 export const PROTO = 2; // 合図の形（受け口の TENNIS.proto と同じ。ちがえば「読み込み直して」）
 export const RANDOM_WAIT_MS = 165e3; // ランダムで相手を待つ長さ（受け口の tnq は 3 分）
 export const PEER_LOST_MS = 4000; // データチャネルで便りがこれより長く無いと「とぎれた」
@@ -64,7 +64,7 @@ export function applyMsg(M, m, age = 0) {
 }
 // send(m, sure)：sure は確かな道（r）、そうでなければ速い道（f）。now()：壁の時計（秒）
 export function peerSync(M, send, now = () => performance.now() / 1000) {
-  const S = { rtt: 0.06, rttN: 0, buf: [], acc: 0, pingAcc: 0.4, gaps: [], lastSt: 0, fixes: 0, delay: 0.05 };
+  const S = { rtt: 0.06, rttN: 0, buf: [], acc: 0, pingAcc: 0.4, gaps: [], lastSt: 0, fixes: 0, delay: 0.075 }; // 相手は 75ms 前の所（送る間隔 50ms の 1.5 倍。1 通落ちても補間できる）
   S.after = (events) => { for (const e of events) { const m = outMsg(e, M); if (m) send(m, true); } };
   S.recv = (m) => {
     if (!m || typeof m !== 'object') return null;
@@ -82,7 +82,7 @@ export function peerSync(M, send, now = () => performance.now() / 1000) {
     return m.k === 'pt' || m.k === 'flt' ? 'score' : m.k === 'hit' ? 'hit' : null;
   };
   S.gap = () => (S.gaps.length ? S.gaps.reduce((a, b) => a + b, 0) / S.gaps.length : 0);
-  // 毎フレーム：自分の立ち位置（1 秒 30 回）と ping を送る。相手は 50ms 前の所を、届いた 2 つの間でなめらかに
+  // 毎フレーム：自分の立ち位置（1 秒 20 回）と ping を送る。相手は 75ms 前の所を、届いた 2 つの間でなめらかに
   S.tick = (dt) => {
     S.acc += dt; S.pingAcc += dt;
     const me = M.players[0];
@@ -158,13 +158,13 @@ export function makeLink(post) {
   // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
   const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); if (j.proto !== PROTO) throw Object.assign(new Error('old'), { code: 'old' }); return j; }; // 受け口の合図の形がちがう（受け口が古い）
   L.stage = ''; L.gotSig = false; L.t1 = 0; L.pc = null; // 管理者の表示用：合図の段階
-  const took = (j, mode) => { Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null, ice: Array.isArray(j.ice) && j.ice.length ? j.ice : STUN, turn: !!j.turn, alive: true }); return j; };
+  const took = (j, mode) => { Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null, ice: Array.isArray(j.ice) && j.ice.length ? j.ice : STUN, turn: !!j.turn, turnMsg: j.turnMsg || '', refreshMs: Number(j.refreshMs) || 0, gv: typeof j.gv === 'string' ? j.gv : '', alive: true }); return j; };
   L.make = async (mode, look) => { L.look = look; return took(need(await post('/tennis/make', { mode, look, seat })), mode); };
   L.join = async (code, look) => { L.look = look; return took(need(await post('/tennis/join', { code, look, seat })), 'friend'); };
   // 1 回の POST：自分の sdp（ゲストは offer・ホストは answer）を置いて、相手の sdp を受け取る。wait があれば、届くまで受け口で待つ（待つ間、受け口は書かない）
   L.sync = async (sdp = null, wait = 0, until = '') => {
     if (sdp && L.side === 1) L.sentOffer = true;
-    const j = await post('/tennis/sync', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait, ...(until ? { until } : {}) });
+    const j = await post('/tennis/sync', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv, ...(sdp ? { sdp, look: L.look || null, seat } : { seat }), wait, ...(until ? { until } : {}) });
     if (!j || j.error) throw Object.assign(new Error((j && j.error) || 'net'), { code: (j && j.error) || 'net' });
     if (j.peer) { L.peer = j.peer; if (j.peer.look) L.peerLook = j.peer.look; }
     return { peer: j.peer || null, sdp: j.peer && typeof j.peer.sdp === 'string' ? j.peer.sdp : null };
@@ -187,7 +187,12 @@ export function makeLink(post) {
   L.leave = async () => {
     const was = L.alive; L.alive = false;
     // ゲストが offer を置く前なら、ホストはまだ知らないので伝えない（ホストの部屋はそのまま待てる）
-    if (was && L.code && L.tok && (L.side === 0 || L.sentOffer)) { try { await post('/tennis/leave', { code: L.code, side: L.side, tok: L.tok }); } catch (e) { /* 消えなくても 10 分で消える */ } }
+    if (was && L.code && L.tok && (L.side === 0 || L.sentOffer)) { try { await post('/tennis/leave', { code: L.code, side: L.side, tok: L.tok, gv: L.gv }); } catch (e) { /* 消えなくても 10 分で消える */ } }
+  };
+  // 中継（TURN）の資格の出し直し（試合中 8 分ごと。資格は 10 分で切れる）：新しい ICE サーバーに差し替える。中継が止まった・失敗した時はそのまま
+  L.refreshIce = async (pc) => {
+    try { const j = await post('/tennis/ice', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv }); if (j && j.turn && Array.isArray(j.ice) && pc && pc.signalingState !== 'closed') { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: j.ice }); L.ice = j.ice; return true; } } catch (e) { /* 次の回に */ }
+    return false;
   };
   L.stop = () => { L.alive = false; }; // つながった：受け口はもう使わない（部屋は 10 分で消える）
   return L;

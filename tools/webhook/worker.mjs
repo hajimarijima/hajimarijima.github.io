@@ -2917,40 +2917,92 @@ async function pullShop(kv, dates, out, each) {
 
 // ---------- テニスの対戦（ためし・管理者だけ。js/tennis/net.js） ----------
 // フレンドコード（5 字。0・O・1・I は使わない）か、ランダムで 2 人をつなぐ。試合は WebRTC（端末どうしを直接）で、受け口は「つなぐまでの合図」だけ。
-//   WebSocket・Durable Objects は使わず、POST と D1（表 play）だけ。1 試合の呼び出しは数回（試合中は 0）
+//   WebSocket・Durable Objects は使わず、POST と D1（表 play）だけ。1 試合の呼び出しは数回（試合中は中継の資格の出し直しだけ）
 //   POST /tennis/make  { mode: 'friend' | 'random', look, seat } … 管理者（staff）だけ。部屋を作る（random は待っている部屋があれば、書かずにそこへ入る）→ { code, side, tok, ice, turn }
-//   POST /tennis/join  { code, look, seat }              … 管理者（staff）だけ。コードの部屋に入る（書かない。席は offer を置いた時に取る）→ { code, side: 1, tok, peerLook, ice, turn }
-//   POST /tennis/sync  { code, side, tok, sdp, look, seat, wait } … sdp を置き（ゲストは offer＝席を取る・ホストは answer）、相手の sdp を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の sdp が来るまで待つ（1 秒ごとに見る）
+//   POST /tennis/join  { code, look, seat }              … 管理者（staff）だけ。コードの部屋に入る（書かない。席は offer を置いた時に取る）→ { code, side: 1, tok, gv, peerLook, ice, turn }
+//   POST /tennis/sync  { code, side, tok, gv, sdp, look, seat, wait, until } … sdp を置き（ゲストは offer＝席を取る・ホストは answer）、相手の sdp を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の sdp が来るまで待つ（1 秒ごとに見る）
 //     → { now, peer: { look, sdp, bye } }。待っている間は何も書かない（生きているかは、この長く待つ呼び出しが続いていることで分かる）
-//   ice：STUN と、TURN の鍵（Worker の secret：TURN_KEY_ID・TURN_KEY_API_TOKEN）があれば Cloudflare の TURN の短い期限（1 時間）の資格。鍵の値は返事・ログに出さない
-//   POST /tennis/leave { code, side, tok }                … 抜ける（相手に伝わる）
-// キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。10 分で消える）・tnq（ランダムで待っている部屋。3 分）・tnday:<日付>（きょう作った部屋の数）
-//   印（tok）は部屋の秘密（key）から作る（sha256）。ゲストの分は書かずに渡せる
-// 1 試合の書き込み：make 2（部屋・数）＋ offer 1 ＋ answer 1 ＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer ＝ 約 5
-// 1 日の部屋の数は、その日の書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
+//   POST /tennis/ice   { code, side, tok, gv }             … 中継（TURN）の資格の出し直し（試合中 8 分ごと。資格の期限は 10 分）。書かない
+//   POST /tennis/leave { code, side, tok, gv }             … 抜ける・キャンセル（相手に伝わる）
+// キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。1 時間で消える）・tnq（ランダムで待っている部屋。3 分）
+//   tnday:<日付>（{ n: きょう始まった試合の数, u: { 村人: 試合の数 } }。offer を置いた時に、部屋と一緒に書く）
+//   tnplus:<日付>:<村人>（その日に足す試合の数。島コインで買う口。まだだれも書かない）
+//   tnturn（TURN の今月の送り出し量。5 分に 1 回まで読む）・tnturn:off（950 GB で TURN キーを消した印。消えない）
+//   印（tok）は部屋の秘密（key）から作る（sha256。ゲストは村人も入れる）。ゲストの分は書かずに渡せる
+// 1 試合の書き込み：make 1（部屋）＋ offer 2（部屋・きょうの数）＋ answer 1 ＝ 4（ランダムは＋1）。呼び出し：make・join・offer（待つ）・ホストの待つ sync・answer ＝ 約 5
+// 1 人 1 日 TENNIS.perPerson 試合まで（日本の日付。コンピューター戦は数えない）。1 日の試合の数は、書き込みの残りと呼び出しの割り当てから決まる（tnRoomLimit）
 // 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）
-export const TENNIS = { ttl: 600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600, proto: 2, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
-// きょう作れる部屋の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
+export const TENNIS = { ttl: 3600, qTtl: 180, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, proto: 2, perPerson: 5, writesPerRoom: 5, callsPerRoom: 10, callShare: 20000, writeReserve: 20000 };
+// 中継（Cloudflare Realtime TURN）の上限：資格は 10 分・今月の送り出しが 900 GB で新しい資格を出さない・950 GB で TURN キーを消す（もう作らない）
+//   送り出し量は Cloudflare の GraphQL（callsTurnUsageAdaptiveGroups の sum.egressBytes）から。請求の区切りが分からないので、直近 31 日分を多めに数える
+//   secret：TURN_KEY_ID・TURN_KEY_API_TOKEN（資格を出す）・CF_API_TOKEN（Account Analytics Read と Realtime/Calls の編集）・CF_ACCOUNT_ID。どれかが無い・集計が読めない時は中継を出さない
+export const TN_TURN = { credTtl: 600, refreshMs: 480e3, stopGB: 900, killGB: 950, readEvery: 300e3, msg: '今月は中継が混んでいます' };
+// きょう始められる試合の数：書き込みは島の分（writeReserve）を残した残りから・呼び出しは 1 日 10 万回のうちテニスの割り当て（callShare）から
 export const tnRoomLimit = (writes, made) => Math.max(0, Math.min(Math.floor(TENNIS.callShare / TENNIS.callsPerRoom), made + Math.floor((PLAY_WRITE_MAX_D1 - TENNIS.writeReserve - writes) / TENNIS.writesPerRoom)));
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
-// TURN の資格（Cloudflare Realtime TURN）。鍵が無い・失敗した時は STUN だけ（同じネットでなければ、つながらない人が出る）
-async function tnIce(env) {
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { ice: TN_STUN, turn: false };
+let tnU = { at: -1e15, gb: null };
+export function _resetTurnUsage() { tnU = { at: -1e15, gb: null }; }
+// 今月（直近 31 日）の TURN の送り出し量（GB）。読めなければ null。読むのは 5 分に 1 回まで（メモリと D1 の tnturn に置く）
+async function tnUsage(env, kv, nowMs) {
+  if (nowMs - tnU.at < TN_TURN.readEvery) return tnU.gb;
+  const saved = await readJ(kv, 'tnturn', null);
+  if (saved && typeof saved.at === 'number' && nowMs - saved.at < TN_TURN.readEvery) { tnU = { at: saved.at, gb: typeof saved.gb === 'number' ? saved.gb : null }; return tnU.gb; }
+  if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return null;
+  let gb = null;
   try {
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: TENNIS.turnTtl }) });
-    if (!r.ok) return { ice: TN_STUN, turn: false };
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const query = 'query($a: String!, $f: Date!, $t: Date!) { viewer { accounts(filter: { accountTag: $a }) { callsTurnUsageAdaptiveGroups(limit: 10000, filter: { date_geq: $f, date_leq: $t }) { sum { egressBytes } } } } }';
+    const r = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: 'Bearer ' + env.CF_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { a: env.CF_ACCOUNT_ID, f: day(nowMs - 31 * 86400e3), t: day(nowMs + 86400e3) } }) });
+    const j = r.ok ? await r.json() : null;
+    const acc = j && !(Array.isArray(j.errors) && j.errors.length) && j.data && j.data.viewer && Array.isArray(j.data.viewer.accounts) ? j.data.viewer.accounts[0] : null;
+    const rows = acc && acc.callsTurnUsageAdaptiveGroups;
+    if (Array.isArray(rows)) gb = rows.reduce((s, x) => s + (Number(x && x.sum && x.sum.egressBytes) || 0), 0) / 1e9; // 1e9 で割る（GiB より多めに数える）
+  } catch (e) { gb = null; }
+  tnU = { at: nowMs, gb };
+  try { await kv.put('tnturn', JSON.stringify(tnU), { expirationTtl: 3600 }); } catch (e) { /* 書けなくても、メモリには置いた */ }
+  return gb;
+}
+// 950 GB：TURN キーそのものを消す（先に印を書くので、消すのに失敗しても資格は出さない。失敗したら 5 分あけて消し直す）
+async function tnKill(env, kv, nowMs) {
+  let deleted = false;
+  try {
+    if (env.CF_API_TOKEN && env.CF_ACCOUNT_ID && env.TURN_KEY_ID) {
+      await kv.put('tnturn:off', JSON.stringify({ at: nowMs, deleted: false }));
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(env.CF_ACCOUNT_ID)}/calls/turn_keys/${encodeURIComponent(env.TURN_KEY_ID)}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + env.CF_API_TOKEN } });
+      deleted = r.ok || r.status === 404;
+    }
+  } catch (e) { deleted = false; }
+  await kv.put('tnturn:off', JSON.stringify({ at: nowMs, deleted }));
+}
+// ICE：STUN と、上限の内なら TURN の短い期限（10 分）の資格。鍵の値は返事・ログに出さない
+async function tnIce(env, kv, nowMs) {
+  const stun = (msg) => ({ ice: TN_STUN, turn: false, ...(msg ? { turnMsg: msg } : {}) });
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return stun();
+  const off = await readJ(kv, 'tnturn:off', null);
+  if (off) { if (!off.deleted && nowMs - (off.at || 0) >= TN_TURN.readEvery) await tnKill(env, kv, nowMs); return stun(TN_TURN.msg); }
+  const gb = await tnUsage(env, kv, nowMs);
+  if (gb == null) return stun(); // 集計が読めない・secret が無い：中継は出さない（安全側）
+  if (gb >= TN_TURN.killGB) { await tnKill(env, kv, nowMs); return stun(TN_TURN.msg); }
+  if (gb >= TN_TURN.stopGB) return stun(TN_TURN.msg);
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: TN_TURN.credTtl }) });
+    if (!r.ok) return stun();
     const j = await r.json();
     const ice = (Array.isArray(j && j.iceServers) ? j.iceServers : [j && j.iceServers]).filter((x) => x && x.urls).map((x) => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => typeof u === 'string' && !/:53(\?|$)/.test(u)) })).filter((x) => x.urls.length); // 53 番は止められやすく、つなぐのが遅くなるので使わない
-    return ice.length ? { ice, turn: ice.some((x) => x.urls.some((u) => /^turns?:/.test(u))) } : { ice: TN_STUN, turn: false };
-  } catch (e) { return { ice: TN_STUN, turn: false }; }
+    const turn = ice.some((x) => x.urls.some((u) => /^turns?:/.test(u)));
+    return ice.length ? { ice, turn, ...(turn ? { refreshMs: TN_TURN.refreshMs } : {}) } : stun();
+  } catch (e) { return stun(); }
 }
 const tnOkCode = (c) => typeof c === 'string' && c.length === TENNIS.len && [...c].every((ch) => TENNIS.chars.includes(ch));
 const tnRand = (n) => { const r = new Uint8Array(n); crypto.getRandomValues(r); return r; };
 const tnCode = () => [...tnRand(TENNIS.len)].map((x) => TENNIS.chars[x % TENNIS.chars.length]).join(''); // 256 は 32 で割り切れるので片寄らない
 const tnTok = () => [...tnRand(16)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const tnSide = async (room, side) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(room.key + ':' + side)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+const tnSide = async (room, side, gv = '') => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(room.key + ':' + side + (side === 1 ? ':' + gv : ''))))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
 const tnSeat = (s) => (typeof s === 'string' ? s.replace(/[^0-9a-z]/gi, '').slice(0, 24) : '');
 const tnLook = (l) => { if (!l || typeof l !== 'object') return null; const s = JSON.stringify(l); return s.length <= 400 ? JSON.parse(s) : null; };
+const tnDay = (x) => (x && typeof x === 'object' ? { n: Number(x.n) || 0, u: x.u && typeof x.u === 'object' ? x.u : {} } : { n: Number(x) || 0, u: {} });
+// その人がきょう遊べる試合の数（5 ＋ 島コインで足した分。足す口 tnplus はまだだれも書かない）
+async function tnDailyMax(kv, v, date) { return TENNIS.perPerson + Math.max(0, Math.min(50, Number(await readJ(kv, `tnplus:${date}:${v}`, 0)) || 0)); }
 export async function tennisApi(request, env, nowMs = Date.now()) {
   const res = (o, s = 200) => cors(env, jsonRes(o, s));
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
@@ -2965,18 +3017,26 @@ export async function tennisApi(request, env, nowMs = Date.now()) {
 }
 async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) {
   const rk = (c) => 'tn:' + c, ttl = { expirationTtl: TENNIS.ttl };
-  if (path === '/tennis/sync' || path === '/tennis/leave') {
+  const dk = 'tnday:' + jstDate(nowMs);
+  if (path === '/tennis/sync' || path === '/tennis/leave' || path === '/tennis/ice') {
     const { code, side, tok } = body;
-    if (path === '/tennis/sync' && body.proto !== TENNIS.proto) return res({ error: 'reload' }, 409); // 画面が古い（前の合図の形）：待ち続けないよう、すぐ断る
+    if (path !== '/tennis/leave' && body.proto !== TENNIS.proto) return res({ error: 'reload' }, 409); // 画面が古い（前の合図の形）：待ち続けないよう、すぐ断る
     if (!tnOkCode(code) || (side !== 0 && side !== 1) || typeof tok !== 'string') return res({ error: 'bad' }, 400);
+    const gv = side === 1 && typeof body.gv === 'string' ? body.gv.slice(0, 64) : '';
     let room = await readJ(kv, rk(code), null);
-    if (!room || !room.key || tok !== (await tnSide(room, side))) return res({ error: 'gone' }, 410);
+    if (!room || !room.key || tok !== (await tnSide(room, side, gv))) return res({ error: 'gone' }, 410);
     if (path === '/tennis/leave') { room.bye = (room.bye || 0) | (1 << side); await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 60 }); return res({ ok: true }); }
+    if (path === '/tennis/ice') return res({ ...(await tnIce(env, kv, nowMs)) }); // 試合中の資格の出し直し（書かない。tnturn は 5 分に 1 回まで）
     const sdp = typeof body.sdp === 'string' && body.sdp.length <= TENNIS.sigMax ? body.sdp : null;
-    if (side === 1) { // ゲスト：offer を置いた人が席を取る（join では書かない）
+    if (side === 1) { // ゲスト：offer を置いた人が席を取る（join では書かない）。きょうの試合の数もここで（部屋と一緒に）書く
       const seat = tnSeat(body.seat);
       if (room.g && room.g.seat !== seat) return res({ error: 'full' }, 409);
-      if (sdp && !room.o) { room.o = sdp; room.g = { seat, look: tnLook(body.look) }; await kv.put(rk(code), JSON.stringify(room), ttl); }
+      if (sdp && !room.o) {
+        room.o = sdp; room.g = { seat, look: tnLook(body.look), v: gv }; await kv.put(rk(code), JSON.stringify(room), ttl);
+        const day = tnDay(await readJ(kv, dk, null));
+        day.n++; for (const who of new Set([room.host, gv].filter(Boolean))) day.u[who] = (Number(day.u[who]) || 0) + 1;
+        await kv.put(dk, JSON.stringify(day), { expirationTtl: 2 * 86400 });
+      }
     } else if (sdp && !room.a) { room.a = sdp; await kv.put(rk(code), JSON.stringify(room), ttl); } // ホスト：answer
     const peerOf = (r) => (side === 0 ? { look: (r.g && r.g.look) || null, sdp: r.o || null, bye: !!((r.bye || 0) & 2) } : { look: (r.h && r.h.look) || null, sdp: r.a || null, bye: !!((r.bye || 0) & 1) });
     // 待つ（つなぐ間だけ）：相手の sdp が無ければ、来るか相手が抜けるまで 1 秒ごとに見る（読むだけ・書かない）
@@ -2995,11 +3055,13 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
   const v = await whoIs(request, env);
   if (!v) return res({ error: 'unknown link' }, 401);
   if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403); // 今は管理者だけ
+  const day = tnDay(await readJ(kv, dk, null));
+  if ((Number(day.u[v]) || 0) >= (await tnDailyMax(kv, v, jstDate(nowMs)))) return res({ error: 'daily', max: TENNIS.perPerson }, 429); // 1 人 1 日 5 試合まで
   const look = tnLook(body.look);
   const seat = tnSeat(body.seat); // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
   const selfRoom = (hv, hs) => hv === v && (!seat || !hs || hs === seat);
   const open = (room) => room && room.key && !room.g && !room.bye;
-  const join = async (code, room) => res({ code, side: 1, tok: await tnSide(room, 1), peerLook: (room.h && room.h.look) || null, proto: TENNIS.proto, ...(await tnIce(env)) }); // 書かない
+  const join = async (code, room) => res({ code, side: 1, tok: await tnSide(room, 1, v), gv: v, peerLook: (room.h && room.h.look) || null, proto: TENNIS.proto, ...(await tnIce(env, kv, nowMs)) }); // 書かない
   if (path === '/tennis/join') {
     const code = String(body.code || '');
     if (!tnOkCode(code)) return res({ error: 'bad code' }, 400);
@@ -3017,16 +3079,14 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       if (open(room) && nowMs - (room.at || 0) < TENNIS.qTtl * 1000 - 10e3) return join(w.code, room);
     }
   }
-  const dk = 'tnday:' + jstDate(nowMs), made = Number(await readJ(kv, dk, 0)) || 0;
-  if (made >= tnRoomLimit(writes, made)) return res({ error: 'limit' }, 429); // 1 日に作れる部屋の数（書き込みの残り・呼び出しの割り当てから）
+  if (day.n >= tnRoomLimit(writes, day.n)) return res({ error: 'limit' }, 429); // 1 日の試合の数（書き込みの残り・呼び出しの割り当てから）
   let code = '';
   for (let i = 0; i < 6 && !code; i++) { const c = tnCode(); if (!(await readJ(kv, rk(c), null))) code = c; }
   if (!code) return res({ error: 'busy' }, 503);
   const room = { kind: mode, host: v, hostSeat: seat, at: nowMs, key: tnTok() + tnTok(), h: { look }, g: null, o: null, a: null, bye: 0 };
   await kv.put(rk(code), JSON.stringify(room), ttl);
-  await kv.put(dk, String(made + 1), { expirationTtl: 2 * 86400 });
   if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: TENNIS.qTtl });
-  return res({ code, side: 0, tok: await tnSide(room, 0), proto: TENNIS.proto, ...(await tnIce(env)) });
+  return res({ code, side: 0, tok: await tnSide(room, 0), proto: TENNIS.proto, ...(await tnIce(env, kv, nowMs)) });
 }
 
 export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上で export
