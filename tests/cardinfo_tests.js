@@ -62,7 +62,7 @@ module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }
     assert.deepStrictEqual([r2.registered.length, r2.replies[0].kind, S.villagers.length], [0, 'ignore', 1]);
   });
 
-  at('受け口はプロフィールの名札で始まる DM も積む・説明文に書き方がある', async () => {
+  at('受け口はプロフィールの名札で始まる DM も積む・説明文には送る案内を出さない（プロフィールで設定）', async () => {
     const W = await imp('tools/webhook/worker.mjs');
     assert.ok(W.dmProfileHit('性別 女の子') && W.dmProfileHit('ひとこと よろしく') && W.dmProfileHit('色 水色') && W.dmProfileHit('MBTI ENFP'));
     assert.ok(!W.dmProfileHit('こんにちは') && !W.dmProfileHit('今日の色がきれい'));
@@ -70,8 +70,9 @@ module.exports = ({ t, at, ROOT, TOWN_DIR = require('path').join(ROOT, 'data') }
     assert.ok(!W.dmProfileHit('女の子と遊んだ') && !W.dmProfileHit('INFPです？教えて'));
     const C = await imp('js/common.js');
     const j = C.joinText(cfg);
-    assert.ok(/性別/.test(j) && /ひとこと/.test(j) && /趣味/.test(j) && /色 水色/.test(j));
-    assert.ok(/性別/.test(cfg.dm.howTo) && /ひとこと/.test(cfg.dm.howTo));
+    // 12/11 本人：ピッケル・誕生日・好きな食べ物などを送ってと促す表示は出さない
+    assert.ok(!/ピッケル|誕生日 12|好きな食べ物もいっしょ|性別 ひみつ/.test(j), j);
+    assert.ok(!/ピッケル|「誕生日/.test(cfg.dm.howTo) && /自分の村人/.test(cfg.dm.howTo));
   });
 
   at('カードの値：星座・誕生日まで・住んで何日目・気分・宝物（激レアが先）・仲のよい人・好きな色', async () => {

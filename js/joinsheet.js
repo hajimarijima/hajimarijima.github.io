@@ -39,7 +39,7 @@ export function joinSheetHtml(config, mode, refBy) {
       ['clock', '15 分ほどで家が建ちます。上の欄で @ユーザー名 をさがすと、あなたの家へ行けます。']];
   const opt = ref && mode === 'dm'
     ? `「紹介 ${esc(ref.key)}」は消さずに送ってね（${esc(ref.name || ref.key)}さんの招待になります）。`
-    : `道具・誕生日・好きな食べ物もいっしょに書けます（例「${esc(word0)} ピッケル 12/11 りんご」）。`;
+    : ''; // 道具・誕生日・好きな食べ物の書き方の案内はなくした（プロフィールで設定できる）
   const main = !acct
     ? (dm ? '' : `<button type="button" class="js-sub" id="js-copy">${icon('copy', { size: 20 })}<span>『${esc(word)}』をコピー</span></button>`)
     : dm

@@ -249,8 +249,6 @@ export function howCommentHtml(config) {
   const job = !(config && config.jobChange && config.jobChange.enabled === false);
   const rows = [ // 印は js/icons.js の線のアイコン
     ['message-circle', `「${w}」`, '町に住む（フォローしてから）'],
-    ['backpack', `「${w} ピッケル 12/11 りんご」`, '最初の道具・誕生日・好きな食べ物もいっしょに'],
-    ['cake', '「誕生日 12/11」', 'あとから誕生日を変える'],
     ...(job ? [['fish', '「作業 釣り」', '作業を変える（1 日の回数に決まりあり）']] : []),
     ['vote', '「A」「B」', '投票の投稿に書くと 1 票'],
   ];

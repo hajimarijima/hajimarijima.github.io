@@ -54,7 +54,7 @@ async function run() {
     `<section class="card mecard"><form id="setf"><fieldset class="me-set me-bday"><legend>誕生日</legend>` +
     `<div class="me-bdrow"><label><select id="bdm" aria-label="誕生日の月">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select><span>月</span></label>` +
     `<label><select id="bdd" aria-label="誕生日の日"></select><span>日</span></label></div>` +
-    '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。コメント「誕生日 3/14」でも変えられます。</small>' +
+    '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。</small>' +
     `</fieldset><fieldset class="me-set me-bday"><legend>好きな食べ物・MBTI</legend>` +
     `<div class="me-bdrow"><label class="me-food"><span>食べ物</span><select id="pfood" aria-label="好きな食べ物"><option value="">えらぶ</option>${listOf('food').map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>` +
     `</div><div class="me-mbti"><span class="me-mbk">MBTI</span><div class="mbgrid" role="group" aria-label="MBTI">${['E', 'N', 'T', 'J', 'I', 'S', 'F', 'P'].map((c, i) => `<label class="mbbtn"><input type="radio" name="mb${i % 4}" value="${c}"><span>${c}</span></label>`).join('')}</div><b class="mbnow" id="mbnow"></b></div>` +
@@ -108,7 +108,6 @@ async function run() {
     if (!confirm('この端末から出ますか？（もう一度遊ぶには、DM のリンクを開き直します）')) return;
     forget(); location.replace('me.html');
   };
-  if ((W.me && W.me.staff) || (demo && /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) gearSkills(main, demo); // 手元の見本でも確かめられるように // 管理者だけ（ためし）：装備の「スキル」
   viewer(document.getElementById('meview'), v, L, config);
   // 見た目を変える（js/lookedit.js）。今の値：web で保存した見た目（島に入る前でも）→ 島の村人の見た目
   const SL = (W.me && W.me.settings) || {};
@@ -125,16 +124,6 @@ async function run() {
   if (W.me && W.me.staff) import('./playtime.js').then((m) => m.renderPlaytime(main, W)).catch((e) => console.warn('プレイ時間', e)); // 管理者だけ
 }
 let demoBd = null, demoFood = null, demoMbti = null, demoLook = null;
-
-// 装備（管理者だけ・ためし）：「スキル」は役職の 4 つの入れかえと技の力（job_test.html?view=skills を中に置く。記録は town.jobtest／town.myjob＝戦いの準備と同じ）。
-//   「防具・ストーン」は遊ぶの持ち物の装備（play.html?tab=gear）へ
-function gearSkills(main, demo) {
-  if (!document.getElementById('megear-css')) { const st = document.createElement('style'); st.id = 'megear-css'; st.textContent = '.megear{padding:10px}.me-gtabs{display:flex;gap:6px;margin:0 0 8px}.me-gtabs>*{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;border:1.5px solid #e2d3b4;background:#fff;color:#5a4a36;font:800 13px/1.2 inherit;text-decoration:none;white-space:nowrap}.me-gtabs>.on{background:#c0662a;border-color:#c0662a;color:#fff}.me-skf{display:block;width:100%;height:420px;border:0;background:transparent}'; document.head.append(st); }
-  const box = document.createElement('div');
-  box.innerHTML = `<h2 class="me-h">${icon('shield', { size: 20 })}<span>装備</span></h2><section class="card mecard megear"><div class="me-gtabs"><button type="button" class="on" aria-pressed="true">${icon('sparkles', { size: 16 })}<span>スキル</span></button><a href="${withDemo('play.html?tab=gear')}">${icon('gem', { size: 16 })}<span>防具・ストーン</span></a></div>` +
-    `<iframe class="me-skf" src="job_test.html?view=skills&embed=1${demo ? '&demo-me=1' : ''}" title="スキル"></iframe></section>`;
-  main.querySelector('.meprof').after(...box.children);
-}
 const MBTI16 = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
 
 // 村人の 3D の姿（ゆっくり回る。ドラッグで回せる）
