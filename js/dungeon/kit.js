@@ -1,52 +1,33 @@
-// 自分のじゅんび：紋章（大 1＋小 2、セット 1〜3）と、レイドの装備（魔眼・天翼）。DOM を使わない（tests からも読む）。
+// 自分のじゅんび：紋章（1 人 1 つ）と、レイドの装備（魔眼・天翼）。DOM を使わない（tests からも読む）。
 //   紋章は「たどり着いた階」（best.top）で手に入る。効果は戦いの前に自分（と仲間）の形に付ける（applyKit）。
 //   付ける力（rules.js の fight() が使う）：atkMul・spdMul（倍）・critAdd・critMul・sh（シールド）・endure・stack・poisonMul
 //     drainAll（与えたダメージの割合を回復）・healMul（回復の倍）・bossx（大ボスへ＋割合）・defMul（受けるダメージの倍）
 //     bossDef（大ボスから受けるダメージの倍）・regen（自分の番ごとに最大 HP の割合を回復）・g0（はじめのゲージ 0〜100）・stPlus（弱体を何ターン長く）
-export const EMB_BIG = {
-  blaze: { name: '烈火の紋章', icon: 'flame#ff6a5a', d: '攻撃 +20%', at: 0, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.2; } },
-  aegis: { name: '守護の紋章', icon: 'shield#7cb8ff', d: 'HP 25% のシールドで始まる', at: 0, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.25); } },
-  gale: { name: '疾風の紋章', icon: 'wind#8fd8ff', d: '速さ +20%', at: 10, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.2; } },
-  vamp: { name: '吸命の紋章', icon: 'heart#ff8aa8', d: '与えたダメージの 8% 回復', at: 20, on: (f) => { f.drainAll = (f.drainAll || 0) + 0.08; } },
-  slayer: { name: '王殺しの紋章', icon: 'crosshair#ffcf5a', d: '大ボスへのダメージ +25%', at: 25, on: (f) => { f.bossx = (f.bossx || 0) + 0.25; } },
-  phoenix: { name: '不死の紋章', icon: 'sun#ffb040', d: '1回耐える・番ごとに2%回復', at: 40, on: (f) => { f.endure = true; f.regen = (f.regen || 0) + 0.02; } },
-  banner: { name: '軍旗の紋章', icon: 'megaphone#ffcf5a', d: '仲間みんなの攻撃 +8%', at: 50, team: true, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.08; } },
-  star: { name: '星詠みの紋章', icon: 'star#ffd84a', d: '会心率 +15%・会心 +20%', at: 75, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.15; f.critMul = (f.critMul || 1) * 1.2; } },
+// 紋章は 1 人 1 つだけ（12/12。録画のキャラのパッシブと同じ形：名前・「いつ」・「何が起きる」）。役職ごとに 1 つ付ける
+//   when：いつ（短く）・d：何が起きる（1 行）。at：その階までたどり着くと手に入る
+export const EMB = {
+  blaze: { name: '烈火の紋章', icon: 'flame#ff6a5a', when: 'いつも', d: '攻撃 +20%', at: 0, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.2; } },
+  aegis: { name: '守護の紋章', icon: 'shield#7cb8ff', when: '戦いの始め', d: 'HP 25% のシールド', at: 0, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.25); } },
+  mender: { name: '癒し手の紋章', icon: 'heart#7be08a', when: '回復する時', d: '回復の量 +25%', at: 0, on: (f) => { f.healMul = (f.healMul || 1) * 1.25; } },
+  first: { name: '先手の紋章', icon: 'chevrons-right#8fd8ff', when: '戦いの始め', d: 'ゲージ +50 で先に動く', at: 5, on: (f) => { f.g0 = Math.min(90, (f.g0 || 0) + 50); } },
+  gale: { name: '疾風の紋章', icon: 'wind#8fd8ff', when: 'いつも', d: '速さ +20%', at: 10, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.2; } },
+  venom: { name: '毒牙の紋章', icon: 'droplet#86e85a', when: '毒にした時', d: '毒のダメージ +50%', at: 10, on: (f) => { f.poisonMul = (f.poisonMul || 1) * 1.5; } },
+  backwater: { name: '背水の紋章', icon: 'flame#ffb040', when: 'HP が半分より下', d: '攻撃 +35%', at: 15, on: (f) => { f.lowAtk = (f.lowAtk || 0) + 0.35; } },
+  vamp: { name: '吸命の紋章', icon: 'heart#ff8aa8', when: '攻撃した時', d: '与えたダメージの 8% 回復', at: 20, on: (f) => { f.drainAll = (f.drainAll || 0) + 0.08; } },
+  bulwark: { name: '不動の紋章', icon: 'shield-plus#b49cff', when: '3回受けた時', d: '最大 HP 30% のシールド', at: 20, on: (f) => { f.hitStack = 0.3; } },
+  slayer: { name: '王殺しの紋章', icon: 'crosshair#ffcf5a', when: '大ボスに', d: '与えるダメージ +25%', at: 25, on: (f) => { f.bossx = (f.bossx || 0) + 0.25; } },
+  stack: { name: '積み上げの紋章', icon: 'arrow-big-up#ffb040', when: '自分の番ごと', d: '攻撃・守り +1%（30 まで）', at: 30, on: (f) => { f.stack = true; } },
+  mourn: { name: '弔いの紋章', icon: 'moon#c08aff', when: '仲間が倒れた時', d: '攻撃と速さ +25%', at: 35, on: (f) => { f.mourn = 0.25; } },
+  phoenix: { name: '不死の紋章', icon: 'sun#ffb040', when: '倒れそうな時', d: '1 回だけ HP 1 で耐える', at: 40, on: (f) => { f.endure = true; f.regen = (f.regen || 0) + 0.01; } },
+  banner: { name: '軍旗の紋章', icon: 'megaphone#ffcf5a', when: '戦いの始め', d: '仲間みんなの攻撃 +8%', at: 50, team: true, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.08; } },
+  star: { name: '星詠みの紋章', icon: 'star#ffd84a', when: 'いつも', d: '会心率 +15%・会心 +20%', at: 75, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.15; f.critMul = (f.critMul || 1) * 1.2; } },
 };
-export const EMB_SMALL = {
-  pow: { name: '力の紋章', icon: 'sword#ff8a73', d: '攻撃 +6%', at: 0, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.06; } },
-  spd: { name: '速さの紋章', icon: 'wind#8be08f', d: '速さ +6%', at: 0, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.06; } },
-  def: { name: '堅さの紋章', icon: 'shield#7cb8ff', d: '受けるダメージ -6%', at: 0, on: (f) => { f.defMul = (f.defMul || 1) * 0.94; } },
-  heal: { name: '癒しの紋章', icon: 'heart#7be08a', d: '回復 +12%', at: 5, on: (f) => { f.healMul = (f.healMul || 1) * 1.12; } },
-  crit: { name: '鋭さの紋章', icon: 'crosshair#ffd84a', d: '会心率 +5%', at: 5, on: (f) => { f.critAdd = (f.critAdd || 0) + 0.05; } },
-  venom: { name: '毒の紋章', icon: 'droplet#86e85a', d: '毒のダメージ +25%', at: 15, on: (f) => { f.poisonMul = (f.poisonMul || 1) * 1.25; } },
-  first: { name: '先手の紋章', icon: 'chevrons-right#8fd8ff', d: 'はじめのゲージ +30', at: 15, on: (f) => { f.g0 = Math.min(90, (f.g0 || 0) + 30); } },
-  ward: { name: '盾の紋章', icon: 'shield-plus#b49cff', d: 'はじめに HP 8% のシールド', at: 30, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.08); } },
-  stack: { name: '積み上げの紋章', icon: 'arrow-big-up#ffb040', d: '番ごとに攻撃・防御 +1%', at: 35, on: (f) => { f.stack = true; } },
-  life: { name: '命の紋章', icon: 'sparkles#7be08a', d: '番ごとに HP 1% 回復', at: 60, on: (f) => { f.regen = (f.regen || 0) + 0.01; } },
-};
-export const SETS = 3; // 紋章のセットの数（1〜3 を切りかえる）
 export const embOpen = (E, top) => (top || 0) >= E.at;
-// おすすめ（役わりごと）：手に入れた中から上の物を入れる
-const REC_EMB = {
-  dps: { b: ['star', 'slayer', 'blaze', 'vamp', 'gale'], s: ['crit', 'pow', 'stack', 'first', 'spd'] },
-  tank: { b: ['phoenix', 'aegis', 'banner', 'vamp'], s: ['def', 'ward', 'life', 'pow'] },
-  heal: { b: ['banner', 'gale', 'aegis', 'phoenix'], s: ['heal', 'spd', 'first', 'def'] },
-  debuff: { b: ['gale', 'banner', 'blaze', 'slayer'], s: ['venom', 'spd', 'first', 'crit'] },
-};
-export function recEmb(role, top) {
-  const R = REC_EMB[role] || REC_EMB.dps;
-  const b = R.b.find((k) => embOpen(EMB_BIG[k], top)) || 'blaze';
-  const s = R.s.filter((k) => embOpen(EMB_SMALL[k], top)).slice(0, 2);
-  for (const k of Object.keys(EMB_SMALL)) if (s.length < 2 && !s.includes(k) && embOpen(EMB_SMALL[k], top)) s.push(k);
-  return { b, s };
-}
-// 1 つのセット（{ b, s:[2] }）を、手に入れていない物を外した形にする
-export function cleanSet(set, top) {
-  const b = set && EMB_BIG[set.b] && embOpen(EMB_BIG[set.b], top) ? set.b : null;
-  const s = ((set && set.s) || []).filter((k, i, a) => EMB_SMALL[k] && embOpen(EMB_SMALL[k], top) && a.indexOf(k) === i).slice(0, 2);
-  return { b, s };
-}
+// おすすめ（役わりごと）：手に入れた中から上の物
+const REC_EMB = { dps: ['star', 'slayer', 'backwater', 'blaze'], tank: ['phoenix', 'bulwark', 'aegis'], heal: ['banner', 'mender'], debuff: ['venom', 'gale', 'first'] };
+export function recEmb(role, top) { return (REC_EMB[role] || REC_EMB.dps).find((k) => embOpen(EMB[k], top)) || 'blaze'; }
+// 前の形（{ b, s }・セット）からも 1 つを取り出す
+export const embKey = (e) => (typeof e === 'string' ? e : e && e.b) || null;
 
 // ---------- レイドの装備（job_test.html の 魔眼セット・天翼の聖装 をそのまま。持ち物は同じ localStorage） ----------
 //   town.jt.eye：{ keys, m: { shard, tear, core }, arm: [部位] }・town.jt.angel：{ keys, m: { feather, ring, core }, arm }・town.jt.wear：着ているセット
@@ -68,14 +49,12 @@ export const RAIDSET = {
 };
 export const KEYP = 0.1; // 大ボスの宝箱から鍵が出る割合（job_test.html と同じ）
 
-// 戦いの前に付ける：me（自分の形）・allies（仲間の形ぜんぶ）・kit（{ emb: { b, s }, wear, arm }）
+// 戦いの前に付ける：me（自分の形）・allies（仲間の形ぜんぶ）・kit（{ emb: 紋章の名前, wear, arm }）
 export function applyKit(me, allies, kit) {
   if (!me || !kit) return;
-  const e = kit.emb || {};
-  const B = EMB_BIG[e.b];
+  const B = EMB[embKey(kit.emb)];
   if (B) { if (B.team) for (const f of allies) B.on(f); else B.on(me); }
-  for (const k of e.s || []) if (EMB_SMALL[k]) EMB_SMALL[k].on(me);
-  const R = RAIDSET[kit.wear]; if (R) R.on(me, (kit.arm || []).length);
+  const R = RAIDSET[kit.wear]; if (R && (kit.arm || []).length) R.on(me, kit.arm.length); // 持っていない装備は効かない
 }
 
 // ---------- 役職 Lv（ダンジョンで上がる。town.jobtest の JL と同じ所） ----------

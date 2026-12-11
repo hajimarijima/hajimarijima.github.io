@@ -13,6 +13,7 @@ export const TEAM_MAX = 4;   // 仲間の枠
 export const FIELD_MAX = 4;  // 1 回の戦闘に出る数（4 対 4）
 export const SLOTS = 2;      // 技の枠（通常攻撃のほかに戦闘で使う技）
 export const FLOORS = 9;     // ボスの前のマスの数
+export const DOJO_ACTS = 24; // 修行（道場）：仲間が合わせてこの回数動いたら稽古おわり
 export const MAX_ROUNDS = 40; // 1 人あたり動ける回数の上限（ゲージ式なので、みんなの数 × これで打ち切る）
 export const GAUGE = 100; // ゲージのいっぱい
 // 一本道のマス（0〜8）とボス（9）。5 戦目のあとに休憩、8 マス目は強敵、ボスの前に宝箱
@@ -48,6 +49,7 @@ export const STATUS = {
   defdown: { name: '防御ダウン', icon: 'lc:shield-off', desc: '受けるダメージが 1.35 倍', good: false },
   slow: { name: '鈍足', icon: 'lc:snail', desc: '速さが 0.6 倍', good: false },
   stun: { name: '気絶', icon: 'lc:star', desc: '次の番は動けない', good: false },
+  pet: { name: '呼び出し', icon: 'lc:sparkles', desc: '自分の番に、呼んだ仲間も攻撃する', good: true },
 };
 
 // ---------- 技 ----------
@@ -159,6 +161,7 @@ export const ENEMIES = {
   eyelet: { name: '目玉の分身', hp: 50, atk: 11, spd: 85, skills: ['ey_glare'], look: { kind: 'boss3', boss: 'eyelet' } }, // 魔眼が呼ぶ手下
   r_angel: { name: '天翼の守護者', hp: 360, atk: 62, spd: 85, skills: ['an_lance', 'an_wind', 'an_judge', 'an_shield'], look: { kind: 'boss3', boss: 'angel', big: true }, boss: true, raid: true },
   lightling: { name: '光の使い', hp: 60, atk: 10, spd: 70, skills: ['an_lance'], look: { kind: 'boss3', boss: 'angelet' } }, // 天使が呼ぶ手下
+  kakashi: { name: '稽古のかかし', hp: 2400, atk: 8, spd: 40, skills: ['kk_hit'], look: { kind: 'boss3', boss: 'kakashi' }, dojo: true }, // 修行（道場）の的。倒しきれない固さで、少しだけはね返す
 };
 
 // ---------- マスの種類 ----------
@@ -248,6 +251,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const effAtk = (f, S) => {
     let a = S.k === '魔' ? f.matk : f.patk;
     a *= (f.st.power ? 1.3 : 1) * (f.st.atkdown ? 0.7 : 1) * (f.atkMul || 1) * (1 + 0.01 * (f.stk || 0));
+    if (f.lowAtk && f.hp < f.maxHp * 0.5) a *= 1 + f.lowAtk; // 背水の紋章：HP が半分より下
     if (f.side === 'a' && f.key === 'sword') a *= 1 + 0.5 * (1 - f.hp / f.maxHp);
     if (f.side === 'a' && f.key === 'mage' && S.k === '魔') a *= 1 + 0.06 * f.mana;
     return a;
@@ -265,20 +269,24 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
   const hurt = (v, dmg) => {
     if (v.endure && dmg >= v.hp && v.hp > 1) { v.endure = false; dmg = v.hp - 1; ev.push({ t: 'endure', v: v.id }); } // 不屈の心：1 回だけ HP 1 で耐える
     v.hp -= dmg;
-    if (v.hp <= 0) { v.hp = 0; v.st = {}; ev.push({ t: 'down', v: v.id }); }
+    if (v.hp <= 0) {
+      v.hp = 0; v.st = {}; ev.push({ t: 'down', v: v.id });
+      for (const m of F) if (m.side === v.side && m.hp > 0 && m.mourn && !m.mourned) { m.mourned = true; m.atkMul = (m.atkMul || 1) * (1 + m.mourn); m.spdMul = (m.spdMul || 1) * (1 + m.mourn); } // 弔いの紋章：仲間が倒れたら 1 回だけ
+    }
   };
   const healTo = (f, v, h) => { h = Math.min(v.maxHp - v.hp, h); if (h <= 0) return; v.hp += h; f.stats.healed += h; ev.push({ t: 'heal', u: f.id, v: v.id, amt: h, hp: v.hp }); };
   // ゲージ（ATB）：みんなのゲージが 0 から GAUGE へ、スピードに比例してたまる。いっぱいになった人から動く（動いたら 0 へ）
   //   同時なら、ゲージの多い順・スピードの速い順・仲間が先・id の順。'turn' には、その時のみんなのゲージ（g）をのせる（画面のバー用）
   for (const f of F) f.gauge = Math.max(0, Math.min(GAUGE - 1, f.g0 || 0)); // 先手の紋章：はじめのゲージ
-  let acts = 0;
+  let acts = 0, allyActs = 0;
   const ACT_MAX = MAX_ROUNDS * F.length;
-  while (alive('a').length && alive('e').length && acts < ACT_MAX) {
+  const dojoLim = enemies.some((e) => ENEMIES[e.key] && ENEMIES[e.key].dojo) ? DOJO_ACTS : 0; // 道場のかかしは倒しきれない。決まった回数で稽古おわり
+  while (alive('a').length && alive('e').length && acts < ACT_MAX && !(dojoLim && allyActs >= dojoLim)) {
     const live = F.filter((x) => x.hp > 0 && !x.off);
     const dt = Math.min(...live.map((x) => (GAUGE - x.gauge) / effSpd(x)));
     for (const x of live) x.gauge = Math.min(GAUGE, x.gauge + effSpd(x) * dt);
     const f = live.filter((x) => x.gauge >= GAUGE - 1e-6).sort((x, y) => effSpd(y) - effSpd(x) || (x.side === y.side ? 0 : x.side === 'a' ? -1 : 1) || x.id.localeCompare(y.id))[0];
-    f.gauge = GAUGE; acts++;
+    f.gauge = GAUGE; acts++; if (f.side === 'a') allyActs++;
     {
       const g = {}; for (const x of live) g[x.id] = Math.round(x.gauge);
       f.gauge = 0;
@@ -289,6 +297,10 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       if (f.hp <= 0) continue;
       if (f.regen && f.hp < f.maxHp) healTo(f, f, Math.max(1, Math.round(f.maxHp * f.regen))); // 紋章・装備：番ごとに少し回復
       if (f.stack) f.stk = Math.min(30, (f.stk || 0) + 1); // 積み上げ：自分の番ごとに攻撃・防御 +1%（その戦いだけ）
+      if (f.st.pet && f.petPow) { // 呼び出し：呼んだ仲間（使い魔）が先に 1 回攻撃
+        const ts = foes(f); if (ts.length) { const v = ts[Math.floor(R() * ts.length)], d = Math.max(1, Math.round(f.atk * f.petPow * PACE.v * (0.9 + R() * 0.2) * (v.st.defdown ? 1.35 : 1))), hd = Math.min(v.hp, d); f.stats.dealt += hd; v.stats.taken = (v.stats.taken || 0) + hd; ev.push({ t: 'hit', u: f.id, v: v.id, dmg: d, k: '物', crit: false, blocked: 0, hp: Math.max(0, v.hp - d), n: 0, pet: true }); hurt(v, d); }
+        if (!alive('e').length || !alive('a').length) break;
+      }
       for (const s of f.skills) if (s.left > 0) s.left--;
       if (f.st.stun) { delete f.st.stun; ev.push({ t: 'stunned', u: f.id }); tickSt(f); continue; }
       // ぬしの手下よび：最初の番に 1 体、HP が 70%・40% を切った時に 1 体ずつ（あいている所に）。同時に 2 体まで（倒された所にまた呼ぶ）
@@ -366,6 +378,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
             v.stats.taken = (v.stats.taken || 0) + Math.max(0, real - abs); if (cov) v.stats.blocked += Math.max(0, real - abs); // 受けたダメージ・かばった分は守りにも
             ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - hd), n: h, ...(abs || v.sh ? { sh: Math.round(v.sh || 0), abs } : {}) });
             hurt(v, hd);
+            if (v.hitStack && v.hp > 0 && (v.hs = (v.hs || 0) + 1) >= 3) { v.hs = 0; v.sh = Math.min(v.maxHp, (v.sh || 0) + Math.round(v.maxHp * v.hitStack)); ev.push({ t: 'shield', u: v.id, v: v.id, sh: v.sh }); } // 不動の紋章：3 回受けるとシールド
           }
         }
         if (S.shield && v.hp > 0) { v.sh = Math.min(v.maxHp, (v.sh || 0) + Math.round(v.maxHp * S.shield * (1 + 0.15 * (use.lv - 1)))); ev.push({ t: 'shield', u: f.id, v: v.id, sh: v.sh }); }
@@ -375,6 +388,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
       }
       const suck = (S.drain || 0) + (S.pow ? f.drainAll || 0 : 0); // 吸血：与えたダメージの割合だけ回復
       if (suck && dealt > 0 && f.hp > 0) healTo(f, f, Math.max(1, Math.round(dealt * suck)));
+      if (S.pet) f.petPow = S.pet * skillMul(use.lv); // 呼び出し：強さは技の★で上がる
       for (const [key, turns] of S.selfst || []) give(f, f, key, turns, f);
       if (S.gaugeAll) for (const m of alive(f.side)) if (m !== f) m.gauge = Math.min(GAUGE - 1, m.gauge + GAUGE * S.gaugeAll);
       if (f.side === 'a' && f.key === 'mage' && S.k === '魔' && use.cd > 0) f.mana = Math.min(5, f.mana + 1);

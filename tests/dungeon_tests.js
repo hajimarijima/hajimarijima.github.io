@@ -328,20 +328,21 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.strictEqual(F.newClimb('t3', me, mates).floor, 1, '次は 1 階から');
     const app = rd('js/dungeon/app.js'), cl = rd('js/dungeon/climb.js');
     assert.ok(app.includes('CL.viewModes()') && app.includes('FL.fighters(run)') && app.includes('CL.after(res)'), '入口はモードえらび・戦いは app.js の battle() を使い回す');
-    assert.ok(cl.includes("m: 'climb'") && cl.includes("m: 'boss'") && cl.includes("m: 'strong'") && cl.includes("name: '修行'") && !cl.includes("'強化'"), 'モードは 通常・ボス・修行 の 3 つ（「強化」の名前はやめた）');
-    assert.ok(app.includes('CL.atHome()') && cl.includes('つづきから') && cl.includes('やめて'), '続きがあっても はじめの画面から（つづきから／やめて別のモード）');
+    assert.ok(["m: 'climb'", "m: 'boss'", "m: 'raid'", "m: 'dojo'", "name: '修行'", "name: 'レイド'"].every((x) => cl.includes(x)) && !cl.includes("'強化'") && !cl.includes('レイドと戦う'), 'モードは 通常・ボス・レイド・修行 の 4 つ（「強化」「レイドと戦う」はやめた）');
+    assert.ok(cl.includes('.dgc-home .dgc-modes{flex:1 1 auto;min-height:0;overflow:auto;grid-template-columns:1fr 1fr'), 'モードは 2 行 × 2 列');
+    assert.ok(app.includes('CL.atHome()') && cl.includes('つづきから') && cl.includes("SLOTS = 'town.dg.slots'") && !cl.includes('をやめて、'), 'モードは別々に進む（途中は端末に置く・やめるか聞かない）');
   });
 
-  at('ダンジョン：技は役職ごとに 20（特殊な力つき・Lv で覚える・おすすめ 1 押し）', async () => {
+  at('ダンジョン：技は役職ごとに 24（特殊な力つき・Lv で覚える・おすすめ 1 押し）', async () => {
     const G = await imp('js/dungeon/rules.js'), T = await imp('js/dungeon/skills20.js'), F = await imp('js/dungeon/floors.js');
     for (const k of G.STARTERS) {
       const tr = T.TREE[k];
-      assert.strictEqual(tr.length, 20, k + ' は 20');
+      assert.strictEqual(tr.length, 24, k + ' は 24');
       assert.deepStrictEqual(tr.slice(0, 4), G.ALLIES[k].skills, 'はじめの 4 つは今までの技');
-      assert.strictEqual(new Set(tr).size, 20, '同じ技はない');
+      assert.strictEqual(new Set(tr).size, 24, '同じ技はない');
       for (const s of tr) { const S = G.SKILLS[s]; assert.ok(S, s); assert.ok(S.d && S.d.length <= 12, s + ' の説明は 1 行（12 字まで）'); assert.ok(/^lc:[a-z-]+#[0-9a-f]{6}$/.test(S.icon), s + ' の絵'); }
       assert.deepStrictEqual(T.learned(k, 1), tr.slice(0, 4), 'Lv1 は 4 つ');
-      assert.strictEqual(T.learned(k, 50).length, 20, 'Lv50 で全部');
+      assert.strictEqual(T.learned(k, 50).length, 24, 'Lv50 で全部');
       const r = T.recSkills(k, 1); assert.strictEqual(r.length, 2); assert.ok(r.every((s) => T.learned(k, 1).includes(s)), 'おすすめは覚えた物から');
       assert.ok(T.recSkills(k, 50).every((s) => !G.ALLIES[k].skills.includes(s)) || k === 'knight', 'Lv が高いと新しい技がおすすめ');
     }
@@ -360,17 +361,17 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.deepStrictEqual(run.team[1].eq, T.recSkills('bow', 50));
   });
 
-  at('ダンジョン：紋章（大 1＋小 2・セット 3・たどり着いた階で手に入る・おすすめ）とレイドの装備', async () => {
+  at('ダンジョン：紋章（1 人 1 つ・いつ／効果・たどり着いた階で手に入る・おすすめ）とレイドの装備', async () => {
     const G = await imp('js/dungeon/rules.js'), K = await imp('js/dungeon/kit.js'), F = await imp('js/dungeon/floors.js');
-    assert.strictEqual(K.SETS, 3);
-    for (const M of [...Object.values(K.EMB_BIG), ...Object.values(K.EMB_SMALL)]) assert.ok(M.d.length <= 16 && /^[a-z-]+#[0-9a-f]{6}$/.test(M.icon), M.name);
-    assert.ok(Object.values(K.EMB_BIG).some((M) => M.at > 0) && Object.values(K.EMB_BIG).some((M) => M.at === 0), '最初から使える物と、上の階で出る物');
-    const r0 = K.recEmb('tank', 0); assert.ok(r0.b && K.EMB_BIG[r0.b].at === 0 && r0.s.length === 2, 'おすすめは手に入れた物から');
-    assert.deepStrictEqual(K.cleanSet({ b: 'star', s: ['pow', 'life', 'pow'] }, 0), { b: null, s: ['pow'] }, 'まだの物・重なりは外す');
+    for (const M of Object.values(K.EMB)) assert.ok(M.d.length <= 16 && M.when && M.when.length <= 10 && /^[a-z-]+#[0-9a-f]{6}$/.test(M.icon), M.name + '（いつ・効果は 1 行）');
+    assert.ok(Object.values(K.EMB).some((M) => M.at > 0) && Object.values(K.EMB).some((M) => M.at === 0), '最初から使える物と、上の階で出る物');
+    const r0 = K.recEmb('tank', 0); assert.ok(typeof r0 === 'string' && K.EMB[r0].at === 0, 'おすすめは 1 つ・手に入れた物から');
+    assert.strictEqual(K.embKey({ b: 'star', s: ['pow'] }), 'star', '前の形からも 1 つ');
     // 紋章と装備が戦いの形に付く
-    const run = F.newClimb('k1', { key: 'sword', lv: 30, who: '自分' }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 30 }], { kit: { emb: { b: 'blaze', s: ['pow', 'def'] }, wear: 'angel', arm: ['head', 'chest', 'legs', 'feet'] } });
+    const run = F.newClimb('k1', { key: 'sword', lv: 30, who: '自分' }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 30 }], { kit: { emb: 'blaze', wear: 'angel', arm: ['head', 'chest', 'legs', 'feet'] } });
     const { a } = F.fighters(run); const me = a[0];
-    assert.ok(Math.abs(me.atkMul - 1.2 * 1.06) < 1e-9 && me.defMul === 0.94 && me.regen === 0.03 && me.bossDef === 0.9, '紋章と天翼の 4 部位');
+    assert.ok(Math.abs(me.atkMul - 1.2) < 1e-9 && me.regen === 0.03 && me.bossDef === 0.9, '紋章 1 つと天翼の 4 部位');
+    { const r2 = F.newClimb('k2', { key: 'sword', lv: 30, who: '自分' }, [], { kit: { emb: 'blaze', wear: 'angel', arm: [] } }); const m2 = F.fighters(r2).a[0]; assert.ok(!m2.bossDef && !m2.regen, '持っていない装備は効かない'); }
     assert.ok(!a[1].atkMul || a[1].atkMul === 1, '仲間には付かない（軍旗だけ仲間にも）');
     // 役職 Lv
     assert.deepStrictEqual(K.addXp(1, 0, 3), { lv: 2, xp: 1 }); assert.strictEqual(K.addXp(50, 0, 99).lv, 50);
@@ -436,5 +437,28 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(S.every((s) => ['d', 'b', 'h', 't'].every((k) => Number.isFinite(s[k]))), '4 つの数');
     assert.ok(S.some((s) => s.t > 0) && S.some((s) => s.d > 0), '受けた・攻撃');
     const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes('dg-tbl dgc-tbl') && cl.includes('<small>受けた</small>') && cl.includes('dgc-mvp') && !cl.includes('dgc-stabs'), '前の戦いの表と同じ形（1 行に 4 つ・タブなし）と MVP');
+  });
+  at('ダンジョン：修行は道場（かかしに技を当てて★を上げる）・呼び出しの技・紋章の条件・技の数字のグリッド・装備はダンジョンの中で開く', async () => {
+    const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js'), K = await imp('js/dungeon/kit.js'), T = await imp('js/dungeon/skills20.js');
+    // 道場：かかし 3 体・決まった回数で終わり・倒しきれない
+    const run = F.newClimb('dj', { key: 'mage', lv: 50, who: '自分', eq: ['mg_fam', 'mg_nova'], up: { mg_nova: 2 } }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'sword', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }], { mode: 'dojo' });
+    assert.strictEqual(run.mode, 'dojo'); assert.deepStrictEqual(F.foesOf(run).map((x) => x.key), ['kakashi', 'kakashi', 'kakashi']);
+    assert.strictEqual(run.team[0].up.mg_nova, 2, '技の★を持ちこむ');
+    const { a, e } = F.fighters(run); const r = G.simulate(a, e, { seed: 5 });
+    assert.strictEqual(r.events.filter((x) => x.t === 'turn' && x.u.startsWith('a')).length, G.DOJO_ACTS, '仲間が 24 回動いたら終わり');
+    assert.ok(r.fighters.filter((f) => f.side === 'e').some((f) => f.hp > 0), 'かかしは倒しきれない');
+    assert.ok(r.events.some((x) => x.t === 'hit' && x.pet), '呼び出した仲間も攻撃する');
+    // 各役職に 呼び出し・回復・弱体 がそろう
+    for (const k of G.STARTERS) { const S = T.TREE[k].map((s) => G.SKILLS[s]); assert.ok(S.some((x) => x.pet), k + ' 呼び出し'); assert.ok(S.some((x) => x.heal || x.drain), k + ' 回復'); assert.ok(S.some((x) => (x.st || []).some(([s]) => ['atkdown', 'defdown', 'slow', 'stun', 'poison'].includes(s))), k + ' 弱体'); }
+    // 紋章の条件（背水・不動・弔い）
+    const kn = G.makeFighter({ key: 'knight', lv: 30, eq: ['taunt'], up: {}, hp: null }, 'a', 0); K.EMB.bulwark.on(kn);
+    const r2 = G.simulate([kn], [G.makeFighter({ key: 'boss', lv: 25 }, 'e', 0)], { seed: 2 }); assert.ok(r2.events.some((x) => x.t === 'shield' && x.u === 'a0' && x.v === 'a0'), '3 回受けるとシールド');
+    // 画面：技は 3 列のグリッドに数字・紋章はいつ／効果・持っていない装備は着られない・装備は play の部品をこの中で開く
+    const cl = rd('js/dungeon/climb.js');
+    assert.ok(cl.includes('grid-template-columns:repeat(3,minmax(0,1fr))') && cl.includes("'威力' + n") && cl.includes("'回復' + n") && cl.includes("'待ち' + S.cd"), '技はグリッド・数字つき');
+    assert.ok(cl.includes('<i>いつ</i>') && cl.includes('<i>効果</i>'), '紋章のカード');
+    assert.ok(cl.includes("'持っていません'") && cl.includes('owned(w) ? w : null'), '持っていない装備');
+    assert.ok(cl.includes("import('../play/bag.js')") && cl.includes("['stone', 'ストーン']") && cl.includes("[['wear', '着る'], ['make', '作る'], ['trade', '交換'], ['skill', '熟練度']]") && !cl.includes('href="play.html?tab='), 'じゅんび＝役職／技／紋章／装備（着る・作る・交換・熟練度）／ストーン。ダンジョンの中で開く');
+    assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['key', '鍵'], ['gift', 'ごほうび']]"), 'レイドのモード＝ボスをえらぶ／鍵／ごほうび');
   });
 };

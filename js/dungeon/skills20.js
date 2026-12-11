@@ -110,19 +110,45 @@ export const NEW_SKILLS = {
   hx_curse: S({ name: '大呪', icon: 'lc:skull#c08aff', d: '攻撃と防御↓', k: '魔', target: 'strong', pow: 0.5, cd: 5, st: [['atkdown', 3], ['defdown', 3]], like: 'cbreak' }),
   hx_reap: S({ name: '死神の鎌', icon: 'lc:moon#c08aff', d: '全体から吸う', k: '魔', target: 'all', pow: 1.0, cd: 6, drain: 0.2, like: 'bind' }),
   hx_end: S({ name: '終焉', icon: 'lc:eye#c08aff', d: '闇がすべてを包む', k: '魔', target: 'all', pow: 1.5, cd: 7, like: 'bind' }),
+  // ---------- 足した技（12/12：呼び出し・回復・弱体・守り・修行の型が足りない役職へ。各役職 24 種に） ----------
+  //   pet：呼び出し（自分の番のはじめに、呼んだ仲間も攻撃。pet は攻撃の何倍か。selfst の pet の番数だけ）
+  sw_spirit: S({ name: '剣霊よび', icon: 'lc:sparkles#ff8a73', d: '剣の霊が一緒に斬る', target: 'self', cd: 5, pet: 0.5, selfst: [['pet', 4]], like: 'guard' }),
+  sw_mend: S({ name: '気合いの手当', icon: 'lc:heart#7be08a', d: '自分を回復する', k: '物', target: 'self', heal: 1.4, cd: 4, like: 'guard' }),
+  sw_kata: S({ name: '型稽古', icon: 'lc:hammer#ff8a73', d: '守って攻撃↑', target: 'self', cd: 4, selfst: [['power', 2], ['guard', 2]], like: 'guard' }),
+  sw_taunt: S({ name: '挑発の構え', icon: 'lc:megaphone#ff8a73', d: '引きつけて守る', target: 'self', cd: 4, selfst: [['taunt', 2], ['guard', 2]], like: 'guard' }),
+  kn_steed: S({ name: '聖獣よび', icon: 'lc:sparkles#ffcf5a', d: '聖獣が一緒に戦う', target: 'self', cd: 5, pet: 0.5, selfst: [['pet', 4]], like: 'taunt' }),
+  kn_awe: S({ name: '威圧', icon: 'lc:trending-down#7cb8ff', d: '全体の攻撃↓', k: '物', target: 'all', pow: 0.3, cd: 4, st: [['atkdown', 2]], like: 'taunt' }),
+  kn_mend: S({ name: '応急手当', icon: 'lc:heart#7be08a', d: 'みんなを少し回復', k: '魔', target: 'allies', heal: 0.5, cd: 4, like: 'heal' }),
+  kn_kata: S({ name: '型稽古', icon: 'lc:hammer#7cb8ff', d: '守って攻撃↑', target: 'self', cd: 4, selfst: [['power', 2], ['guard', 2]], like: 'guard' }),
+  mg_fam: S({ name: '使い魔よび', icon: 'lc:sparkles#b49cff', d: '使い魔が魔弾を撃つ', target: 'self', cd: 5, pet: 0.55, selfst: [['pet', 4]], like: 'bless' }),
+  mg_aqua: S({ name: '癒しの水', icon: 'lc:droplet#7be08a', d: '弱った仲間を回復', k: '魔', target: 'ally', heal: 1.6, cd: 3, like: 'heal' }),
+  mg_weak: S({ name: '虚弱の呪文', icon: 'lc:trending-down#b49cff', d: '全体の攻撃↓', k: '魔', target: 'all', pow: 0.3, cd: 4, st: [['atkdown', 2]], like: 'bless' }),
+  mg_armor: S({ name: '魔法の鎧', icon: 'lc:shield#b49cff', d: 'みんなの守り↑', target: 'allies', cd: 5, st: [['guard', 2]], like: 'bless' }),
+  bw_falcon: S({ name: '鷹よび', icon: 'lc:sparkles#8be08f', d: '鷹が一緒に攻める', target: 'self', cd: 5, pet: 0.5, selfst: [['pet', 4]], like: 'leap' }),
+  bw_herb: S({ name: '薬草', icon: 'lc:heart#7be08a', d: '弱った仲間を回復', k: '物', target: 'ally', heal: 1.4, cd: 3, like: 'heal' }),
+  bw_trap: S({ name: 'わな', icon: 'lc:lock#8be08f', d: '足止めして止める', k: '物', target: 'strong', pow: 0.5, cd: 4, st: [['slow', 2], ['stun', 1, 0.4]], like: 'pierce' }),
+  bw_cheer: S({ name: '援護射撃', icon: 'lc:megaphone#8be08f', d: 'みんなの攻撃↑', target: 'allies', cd: 5, st: [['power', 2]], like: 'leap' }),
+  cl_angel: S({ name: '守護天使よび', icon: 'lc:sparkles#ffcf5a', d: '天使が光で攻める', target: 'self', cd: 5, pet: 0.5, selfst: [['pet', 4]], like: 'bless' }),
+  cl_weak: S({ name: '戒めの光', icon: 'lc:trending-down#ffcf5a', d: '全体の攻撃↓', k: '魔', target: 'all', pow: 0.3, cd: 4, st: [['atkdown', 2]], like: 'holy' }),
+  cl_bell: S({ name: '祝福の鐘', icon: 'lc:sun#ffcf5a', d: 'みんなの攻撃↑', target: 'allies', cd: 5, st: [['power', 2]], like: 'bless' }),
+  cl_armor: S({ name: '光の鎧', icon: 'lc:shield#ffcf5a', d: '自分に厚い盾', target: 'self', cd: 4, shield: 0.35, like: 'bless' }),
+  hx_imp: S({ name: '小鬼よび', icon: 'lc:sparkles#c08aff', d: '小鬼が一緒に攻める', target: 'self', cd: 5, pet: 0.5, selfst: [['pet', 4]], like: 'cweak' }),
+  hx_mend: S({ name: '闇の癒し', icon: 'lc:heart#c08aff', d: 'みんなを少し回復', k: '魔', target: 'allies', heal: 0.5, cd: 4, like: 'cweak' }),
+  hx_mirror: S({ name: '呪い返し', icon: 'lc:shield#c08aff', d: '守ってシールド', target: 'self', cd: 4, shield: 0.25, selfst: [['guard', 2]], like: 'cweak' }),
+  hx_silence: S({ name: '沈黙', icon: 'lc:lock#c08aff', d: '敵全体の強化を消す', k: '魔', target: 'all', pow: 0.3, cd: 4, dispel: true, like: 'cbreak' }),
 };
 
-// 役職ごとの 20 の技（はじめの 4 つは今までの技）。この順に覚える
+// 役職ごとの 24 の技（はじめの 4 つは今までの技）。この順に覚える
 export const TREE = {
-  sword: ['dash', 'spin', 'guard', 'quake', 'sw_cross', 'sw_rend', 'sw_war', 'sw_drain', 'sw_break', 'sw_whirl', 'sw_exec', 'sw_parry', 'sw_charge', 'sw_quake2', 'sw_slayer', 'sw_flash', 'sw_storm', 'sw_last', 'sw_pierce', 'sw_god'],
-  knight: ['bash', 'taunt', 'cover', 'holyblade', 'kn_wall', 'kn_holy', 'kn_slam', 'kn_rally', 'kn_judge', 'kn_vow', 'kn_cleanse', 'kn_counter', 'kn_lance', 'kn_fort', 'kn_heal', 'kn_break', 'kn_aegis', 'kn_smite', 'kn_revive', 'kn_dawn'],
-  mage: ['fire', 'ice', 'thunder', 'meteor', 'mg_flare', 'mg_blizz', 'mg_chain', 'mg_focus', 'mg_drain', 'mg_barrier', 'mg_inferno', 'mg_frost', 'mg_spark', 'mg_haste', 'mg_arcane', 'mg_quake', 'mg_dispel', 'mg_nova', 'mg_time', 'mg_ult'],
-  bow: ['triple', 'pierce', 'rain', 'leap', 'bw_poison', 'bw_snare', 'bw_quick', 'bw_eagle', 'bw_volley', 'bw_mark', 'bw_heart', 'bw_wind', 'bw_burst', 'bw_stun', 'bw_storm', 'bw_pierce2', 'bw_drain', 'bw_hunt', 'bw_hide', 'bw_star'],
-  cleric: ['heal', 'holy', 'bless', 'allheal', 'cl_cure', 'cl_shield', 'cl_regen', 'cl_smite', 'cl_haste', 'cl_revive', 'cl_barrier', 'cl_purify', 'cl_bigheal', 'cl_judge', 'cl_guard', 'cl_drain', 'cl_stun', 'cl_sanct', 'cl_time', 'cl_god'],
-  hex: ['cweak', 'cbreak', 'cslow', 'bind', 'hx_poison', 'hx_drain', 'hx_mass', 'hx_rot', 'hx_doom', 'hx_dispel', 'hx_fear', 'hx_pact', 'hx_plague', 'hx_hex', 'hx_soul', 'hx_ward', 'hx_shadow', 'hx_curse', 'hx_reap', 'hx_end'],
+  sword: ['dash', 'spin', 'guard', 'quake', 'sw_kata', 'sw_cross', 'sw_rend', 'sw_mend', 'sw_war', 'sw_drain', 'sw_break', 'sw_taunt', 'sw_whirl', 'sw_exec', 'sw_parry', 'sw_charge', 'sw_spirit', 'sw_quake2', 'sw_slayer', 'sw_flash', 'sw_storm', 'sw_last', 'sw_pierce', 'sw_god'],
+  knight: ['bash', 'taunt', 'cover', 'holyblade', 'kn_kata', 'kn_wall', 'kn_holy', 'kn_mend', 'kn_slam', 'kn_rally', 'kn_judge', 'kn_awe', 'kn_vow', 'kn_cleanse', 'kn_counter', 'kn_lance', 'kn_steed', 'kn_fort', 'kn_heal', 'kn_break', 'kn_aegis', 'kn_smite', 'kn_revive', 'kn_dawn'],
+  mage: ['fire', 'ice', 'thunder', 'meteor', 'mg_flare', 'mg_aqua', 'mg_blizz', 'mg_chain', 'mg_weak', 'mg_focus', 'mg_drain', 'mg_barrier', 'mg_armor', 'mg_inferno', 'mg_frost', 'mg_spark', 'mg_fam', 'mg_haste', 'mg_arcane', 'mg_quake', 'mg_dispel', 'mg_nova', 'mg_time', 'mg_ult'],
+  bow: ['triple', 'pierce', 'rain', 'leap', 'bw_poison', 'bw_herb', 'bw_snare', 'bw_quick', 'bw_trap', 'bw_eagle', 'bw_volley', 'bw_mark', 'bw_cheer', 'bw_heart', 'bw_wind', 'bw_burst', 'bw_falcon', 'bw_stun', 'bw_storm', 'bw_pierce2', 'bw_drain', 'bw_hunt', 'bw_hide', 'bw_star'],
+  cleric: ['heal', 'holy', 'bless', 'allheal', 'cl_cure', 'cl_armor', 'cl_shield', 'cl_regen', 'cl_weak', 'cl_smite', 'cl_haste', 'cl_revive', 'cl_bell', 'cl_barrier', 'cl_purify', 'cl_bigheal', 'cl_angel', 'cl_judge', 'cl_guard', 'cl_drain', 'cl_stun', 'cl_sanct', 'cl_time', 'cl_god'],
+  hex: ['cweak', 'cbreak', 'cslow', 'bind', 'hx_poison', 'hx_mend', 'hx_drain', 'hx_mass', 'hx_mirror', 'hx_rot', 'hx_doom', 'hx_dispel', 'hx_silence', 'hx_fear', 'hx_pact', 'hx_plague', 'hx_imp', 'hx_hex', 'hx_soul', 'hx_ward', 'hx_shadow', 'hx_curse', 'hx_reap', 'hx_end'],
 };
 // 覚える Lv（TREE の順。役職 Lv の上限は 50）
-export const LV_REQ = [1, 1, 1, 1, 3, 5, 7, 9, 12, 14, 16, 18, 21, 24, 27, 30, 34, 38, 44, 50];
+export const LV_REQ = [1, 1, 1, 1, 2, 3, 5, 6, 7, 9, 11, 12, 14, 16, 18, 20, 22, 24, 27, 30, 34, 38, 44, 50]; // 24 種（12/12 に 4 つ足した）
 export const lvReq = (job, sk) => { const i = (TREE[job] || []).indexOf(sk); return i < 0 ? 99 : LV_REQ[i]; };
 export const learned = (job, lv) => (TREE[job] || []).filter((s, i) => LV_REQ[i] <= lv);
 // おすすめ（強い順）：覚えている中から上の 2 つを入れる
@@ -151,6 +177,7 @@ export const FOE_SKILLS = {
   noroi_o: { name: '王の呪い', icon: 'lc:skull#e0c060', d: '全体の攻撃↓', target: 'all', pow: 0.6, cd: 3, st: [['atkdown', 2]] },
   sunaarashi: { name: '砂嵐', icon: 'lc:wind#e0c060', d: '全体に砂嵐', target: 'all', pow: 0.9, cd: 3 },
   // 業火の巨人・氷獄の雪鬼
+  kk_hit: { name: 'わらの反撃', icon: 'lc:hammer#c8a058', d: 'かかしがはね返す', target: 'one', pow: 0.6, cd: 0 },
   kobushi: { name: 'こぶし', icon: 'lc:hammer#d4d8e4', d: '力いっぱいなぐる', target: 'one', pow: 1.0, cd: 0 },
   kaen: { name: '火炎', icon: 'lc:flame#ff6a1a', d: '全体を焼く', target: 'all', pow: 1.0, cd: 3, st: [['poison', 2]] },
   ot_roar: { name: 'おたけび', icon: 'lc:megaphone#ff6a1a', d: '仲間の攻撃↑', target: 'allies', cd: 4, st: [['power', 2]] },

@@ -50,7 +50,7 @@ const ANIM = {
   // 大ボス・レイドのボス（js/dungeon/skills20.js の FOE_SKILLS。見た目に合う物だけ）
   kyuuketsu: 'melee', chouonpa: 'sonic', sl_spit: 'throw', noshikakari: 'melee', nenneki: 'mist', tsue: 'melee', ph_ray: 'glare', noroi_o: 'curse', sunaarashi: 'sand',
   kobushi: 'melee', kaen: 'flame', ot_roar: 'roar', hyouga: 'frost', dokuga2: 'melee', dokumist: 'mist', shime: 'melee',
-  ey_glare: 'glare', ey_blink: 'blinkcurse', ey_stop: 'stopgaze', ey_prism: 'prism', an_lance: 'lightlance', an_wind: 'wingwind', an_judge: 'judgement', an_shield: 'holyshield',
+  kk_hit: 'melee', ey_glare: 'glare', ey_blink: 'blinkcurse', ey_stop: 'stopgaze', ey_prism: 'prism', an_lance: 'lightlance', an_wind: 'wingwind', an_judge: 'judgement', an_shield: 'holyshield',
 };
 // 振り方：strike（片手で振り下ろす）・chop（おのの大振り）・dig（つるはし・くわを地面へ）。H＝当たる所（0..1）
 // 立った時の背の高さ（村人は 2）。島の模型は敵が大きめなので、ここで村人と並ぶ大きさにそろえる

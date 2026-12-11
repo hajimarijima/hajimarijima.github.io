@@ -151,6 +151,31 @@ function makeEye() {
 }
 
 // 正面を +z にそろえて包む（battle_mobs と天使は -x が正面）
+// 修行のかかし：木の柱と横木・麻袋の頭（ぬい目の顔）・わら・胸の的
+function makeKakashi() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const wood = lam(0x8a5a32), wood2 = lam(0x6e4626), sack = lam(0xcaa874), sack2 = lam(0xb08e5c), straw = lam(0xe8c860), straw2 = lam(0xd0a840), ink = lam(0x3a2a1a), red = lam(0xd84a3a), white = lam(0xf4ecd8);
+  body.add(box(0.16, 1.9, 0.16, wood, 0, 0.95, 0)); // 柱
+  body.add(box(0.3, 0.08, 0.3, wood2, 0, 0.04, 0)); // 根元
+  body.add(box(1.5, 0.13, 0.13, wood, 0, 1.38, 0)); // 横木（腕）
+  for (const s of [-1, 1]) { // 腕の先のわら
+    for (let i = 0; i < 4; i++) body.add(box(0.06, 0.26, 0.06, i % 2 ? straw : straw2, s * (0.76 + (i % 2) * 0.03), 1.24 - (i >> 1) * 0.04, -0.05 + i * 0.035));
+  }
+  const torso = new THREE.Group(); torso.position.y = 1.08; body.add(torso);
+  torso.add(box(0.62, 0.72, 0.34, sack2, 0, 0, 0)); // 胴の麻袋
+  torso.add(box(0.66, 0.08, 0.38, wood2, 0, -0.2, 0)); // 帯の縄
+  // 胸の的（赤白の輪。少し前へ出して立体に）
+  torso.add(box(0.42, 0.42, 0.04, white, 0, 0.08, 0.19)); torso.add(box(0.3, 0.3, 0.05, red, 0, 0.08, 0.2)); torso.add(box(0.18, 0.18, 0.06, white, 0, 0.08, 0.21)); torso.add(box(0.08, 0.08, 0.07, red, 0, 0.08, 0.22));
+  for (let i = 0; i < 5; i++) torso.add(box(0.07, 0.24, 0.07, i % 2 ? straw : straw2, -0.24 + i * 0.12, -0.46, 0.02)); // すそのわら
+  const head = new THREE.Group(); head.position.y = 1.72; body.add(head);
+  head.add(box(0.46, 0.44, 0.42, sack, 0, 0, 0));
+  head.add(box(0.5, 0.06, 0.46, sack2, 0, -0.2, 0)); // しばった口
+  head.add(box(0.08, 0.08, 0.02, ink, -0.1, 0.06, 0.22)); head.add(box(0.08, 0.08, 0.02, ink, 0.1, 0.06, 0.22)); // 目（ぬい目）
+  for (let i = 0; i < 4; i++) head.add(box(0.05, 0.03, 0.02, ink, -0.09 + i * 0.06, -0.08, 0.22)); // 口のぬい目
+  for (let i = 0; i < 6; i++) head.add(box(0.06, 0.2, 0.06, i % 2 ? straw : straw2, -0.18 + i * 0.07, 0.3, -0.04 + (i % 3) * 0.05)); // 頭のわら
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return { g, body, head };
+}
 export function makeBoss(kind) {
   const outer = new THREE.Group(), inner = new THREE.Group(); outer.add(inner);
   let anim;
@@ -162,6 +187,12 @@ export function makeBoss(kind) {
       (m.wingsA || []).forEach((w) => { w.wf.rotation.x = w.s * (Math.sin(t * 2 + w.k) * 0.12); });
       (m.hems || []).forEach((h, i) => { h.rotation.z = Math.sin(t * 2.4 + i) * 0.08; });
       inner.position.x = 0; inner.position.z = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI) * 0.5;
+    };
+  } else if (kind === 'kakashi') {
+    const K = makeKakashi(); inner.add(K.g);
+    anim = (t, atk) => { // 風で少しゆれる。はね返す時は前へしなる
+      const a = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI);
+      K.body.rotation.z = Math.sin(t * 1.7) * 0.04; K.body.rotation.x = a * 0.35; K.head.rotation.z = Math.sin(t * 2.3 + 1) * 0.06;
     };
   } else if (kind === 'eye' || kind === 'eyelet') {
     const E = makeEye(); inner.add(E.g);
@@ -180,4 +211,4 @@ export function makeBoss(kind) {
   return outer;
 }
 // 戦いの画面での背の高さ（ほかの敵とならぶ大きさ。ボスはこの 2 倍で出る）
-export const BOSS_H = { eyelet: 1.1, angelet: 1.5, bigbat: 1.7, kingslime: 1.9, pharaoh: 2.2, fiend: 2.4, yeti: 2.3, snake: 1.6, eye: 2.4, angel: 2.5 };
+export const BOSS_H = { kakashi: 1.9, eyelet: 1.1, angelet: 1.5, bigbat: 1.7, kingslime: 1.9, pharaoh: 2.2, fiend: 2.4, yeti: 2.3, snake: 1.6, eye: 2.4, angel: 2.5 };

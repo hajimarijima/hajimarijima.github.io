@@ -86,7 +86,7 @@ export function encounter(fl, seed, raid) {
 export function member(src, uid) {
   const lv = Math.max(1, Math.min(LV_MAX, src.lv | 0 || 1)), sk = learned(src.key, lv);
   const eq = (src.eq || []).filter((k) => sk.includes(k)).slice(0, G.SLOTS);
-  const m = { uid, key: src.key, lv, up: {}, known: sk.slice(), eq: eq.length ? eq : recSkills(src.key, lv), hp: null, who: src.who || G.ALLIES[src.key].name, vid: src.id || null, me: !!src.me };
+  const m = { uid, key: src.key, lv, up: { ...(src.up || {}) }, known: sk.slice(), eq: eq.length ? eq : recSkills(src.key, lv), hp: null, who: src.who || G.ALLIES[src.key].name, vid: src.id || null, me: !!src.me };
   m.hp = G.maxHpOf(m);
   return m;
 }
@@ -102,16 +102,19 @@ export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = nu
   return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, raid: mode === 'boss' && RAIDS[raid] ? raid : null, kit: kit || null, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
 }
 // rules.js の形（app.js の戦いの画面がそのまま使える）：今の階を { row, type }
-export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : floorType(run.floor) });
+export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : run.mode === 'dojo' ? 'battle' : floorType(run.floor) });
+// 修行（道場）の的：かかし 3 体（倒しきれない。決まった回数動いたら稽古おわり。rules.js の DOJO_ACTS）
+export const DOJO = [{ key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }];
+export const foesOf = (run) => (run.mode === 'dojo' ? DOJO.map((x) => ({ ...x })) : encounter(run.floor, run.seed, run.raid));
 // 戦いに出る形。Lv は挑戦の中の伸びを足し、名前はプレイヤーの名前にする
 export function fighters(run) {
   let me = null;
   const a = run.team.filter((m) => m.hp > 0).map((m, i) => {
-    const lv = run.mode === 'boss' ? m.lv : runLv(m, run.floor);
+    const lv = run.mode === 'boss' || run.mode === 'dojo' ? m.lv : runLv(m, run.floor);
     const f = G.makeFighter({ ...m, lv, hp: m.hp == null ? null : Math.round(m.hp * G.maxHpOf({ ...m, lv }) / G.maxHpOf(m)) }, 'a', i);
     f.name = m.who; if (m.me) me = f; return f;
   });
-  const e = encounter(run.floor, run.seed, run.raid).map((x, i) => G.makeFighter(x, 'e', i));
+  const e = foesOf(run).map((x, i) => G.makeFighter(x, 'e', i));
   applyBless(run, a, e);
   applyKit(me, a, run.kit); // 自分の紋章と装備
   return { a, e };
