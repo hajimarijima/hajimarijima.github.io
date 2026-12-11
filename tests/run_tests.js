@@ -5340,7 +5340,8 @@ t('集会所：11/30 の投票の A（舞台＋東屋）が、町割りの集会
 });
 require('./cave_tests.js')({ t, at, ROOT, TOWN_DIR }); // 洞窟と探索（3 つ目の島・200 人で開く・自動の採掘・遊ぶの探索・受け口・鉱石の出方）
 require('./workshop_tests.js')({ t, at, ROOT, TOWN_DIR }); // 工房（チェストへ送る・作る・交換所・宝箱・熟練度・激レア・1 枠の上限）
-require('./market_tests.js')({ t, at, ROOT, TOWN_DIR }); // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
+require('./market_tests.js')({ t, at, ROOT, TOWN_DIR });
+require('./care_tests.js')({ t, at, ROOT, TOWN_DIR }); // 村人のお世話（ようす・スーパー・温泉・寝かせる・風邪・お世話のミッション） // トレード（掲示板・島があずかる・指名・早い者勝ち・期限・coin）
 require('./cardinfo_tests.js')({ t, at, ROOT, TOWN_DIR }); // 村人カードのプロフィール（性別・ひとこと・仲のよい人・好きな色…）
 require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村人の暮らし）と、あそぶ画面の回数
 require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）

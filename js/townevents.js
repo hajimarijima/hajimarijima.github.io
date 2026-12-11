@@ -291,7 +291,7 @@ export async function startTownEvents({ VT, world, villagers }) {
 
   // ---------- 押すとカード ----------
   T.facilities = T.facilities || [];
-  for (const P of out) { const box = new THREE.Box3().setFromObject(P.g); T.facilities.push({ kind: 'ev_' + P.id, box, model: P.g, pick: P.g, open: () => openEvCard(P.id) }); }
+  for (const P of out) { const box = new THREE.Box3().setFromObject(P.g); T.facilities.push({ kind: 'ev_' + P.id, box, model: P.g, pick: P.g, open: () => (P.id === 'super' && T.care && T.care.openShop ? T.care.openShop() : openEvCard(P.id)) }); } // スーパー：お世話（js/care.js）が動いていれば食べ物の店
 
   // ---------- 出来事（12/12 本人「〇〇が建った・誰々が〇〇を建てたいと言っていた、はいらない」：ひとりでには見せない。確かめ用の T.events.play(i) だけ） ----------
   const evs = eventsOn(today, villagers);
@@ -356,7 +356,8 @@ export async function startTownEvents({ VT, world, villagers }) {
   };
   requestAnimationFrame(tick);
   // 確かめ用
-  T.events = { street: { x: +A.x.toFixed(1), z: +A.z.toFixed(1), ry: A.ry, forest: A.fo }, placed: out.map((p) => ({ id: p.id, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ry: p.ry, w: +(p.body.x1 - p.body.x0).toFixed(1), d: +(p.body.z1 - p.body.z0).toFixed(1) })), riders: riders.length, today: evs, status: ST, open: (id) => openEvCard(id), play: (i) => { const e = evs[i], P = e && out.find((p) => p.id === e.bid); if (P && !busy.has(P.id)) play(e, P); }, actors, group: out, toWorld: (lx, lz) => CW(A, lx, lz) };
+  T.events = { street: { x: +A.x.toFixed(1), z: +A.z.toFixed(1), ry: A.ry, forest: A.fo }, placed: out.map((p) => ({ id: p.id, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ry: p.ry, w: +(p.body.x1 - p.body.x0).toFixed(1), d: +(p.body.z1 - p.body.z0).toFixed(1) })), riders: riders.length, today: evs, status: ST, open: (id) => openEvCard(id), play: (i) => { const e = evs[i], P = e && out.find((p) => p.id === e.bid); if (P && !busy.has(P.id)) play(e, P); }, actors, group: out, toWorld: (lx, lz) => CW(A, lx, lz),
+    free: (x, z) => okPt(x, z, false) && !inCl(x, z, 1.5) }; // free：ほかの物（建物・木・道・動物・この通り）にかからない所か（温泉を置く所をさがす。js/care.js）
   return T.events;
 
   // ---------- カード ----------

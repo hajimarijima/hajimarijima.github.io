@@ -341,6 +341,36 @@ const ICONS = {
     line(g, 8, 5.5, 9, 2, 1.2, 's'); ellipse(g, 11.5, 3.2, 2.2, 1.2, 'l');
     puffy(px, g, { r: { c: hex('#d2343a'), shine: 0.6 }, s: { c: hex('#6b4a2b'), flat: true }, l: { c: hex('#5aa03c') } }, 'apple');
   },
+  // 村人のお世話（スーパーで買う物）。ふくらみと光で立体に
+  care_onigiri(px) { // 三角のおにぎり：白いごはん（つぶの点）に、下に黒いのり
+    const g = shapeGrid();
+    poly(g, [[8, 1.5], [14.8, 13.2], [1.2, 13.2]], 'r');
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (g[y * S + x] && y >= 9 && x >= 5 && x <= 10) g[y * S + x] = 'n';
+    puffy(px, g, { r: { c: hex('#f4f1e8'), shine: 0.5, grain: 0.1 }, n: { c: hex('#26332c'), flat: true } }, 'onigiri');
+    for (const [x, y] of [[7, 5], [9, 7], [6, 8], [11, 10], [4, 11]]) put(px, x, y, hex('#d8d2c2'));
+  },
+  care_bread(px) { // 山型の食パン：焼き色の皮と、切り口の白
+    const g = shapeGrid();
+    disc(g, 5.2, 6, 3.6, 'k'); disc(g, 10.8, 6, 3.6, 'k'); poly(g, [[1.6, 6], [14.4, 6], [14, 14.6], [2, 14.6]], 'k');
+    disc(g, 5.4, 6.6, 2.5, 'w'); disc(g, 10.6, 6.6, 2.5, 'w'); poly(g, [[3, 6.6], [13, 6.6], [12.6, 13.2], [3.4, 13.2]], 'w');
+    puffy(px, g, { k: { c: hex('#b86f2c'), shine: 0.2 }, w: { c: hex('#f3dfb0'), shine: 0.25, grain: 0.08 } }, 'bread');
+  },
+  care_bento(px) { // お弁当：赤い箱（立体）の上に、ごはん・梅・おかず
+    isoBox(px, { a: 7, b: 7, c: 3, cx: 8, cy: 10, seed: 'bento', tex: (f, u, v) => {
+      if (f !== 'top') return f === 'left' ? hex('#b02a2a') : hex('#8c1f22');
+      if (u < 0.12 || v < 0.12 || u > 0.88 || v > 0.88) return hex('#c63a32');
+      if (u < 0.5) return Math.hypot(u - 0.3, v - 0.5) < 0.1 ? hex('#d23a4a') : hex('#f6f2e6');
+      return v < 0.5 ? hex('#f2c240') : hex('#5aa03c');
+    } });
+  },
+  care_medicine(px) { // かぜ薬のびん：茶色のガラスに白いふたとラベル
+    const g = shapeGrid();
+    poly(g, [[3.5, 5.5], [12.5, 5.5], [12.5, 15], [3.5, 15]], 'b'); disc(g, 8, 5.6, 4.5, 'b');
+    poly(g, [[5.5, 0.8], [10.5, 0.8], [10.5, 3.6], [5.5, 3.6]], 'c');
+    poly(g, [[4.2, 8.4], [11.8, 8.4], [11.8, 12.6], [4.2, 12.6]], 'l');
+    puffy(px, g, { b: { c: hex('#9a5a26'), shine: 0.7 }, c: { c: hex('#f2f2f2'), shine: 0.3 }, l: { c: hex('#f6efe0'), flat: true } }, 'medicine');
+    for (const [x, y] of [[7, 10], [8, 10], [8, 9], [8, 11], [9, 10]]) put(px, x, y, hex('#d8343a')); // ラベルの赤い十字
+  },
   flower_r(px) { flower(px, hex('#d83a4a'), 'fr'); },
   flower_y(px) { flower(px, hex('#f0c832'), 'fy'); },
   sapling(px) {

@@ -1,4 +1,5 @@
 {
+  "care": { "on": false, "note": "村人のお世話（たまごっちのように：おなか・すいみん・せいけつ・たいちょう・風邪。スーパーで島コインで食べ物を買う・温泉・寝かせる・お世話のミッション）。on が false の間は管理者（staff）と手元（localhost）だけ。決まりと数は js/workshop.js の CARE_DEF（ここに書けば上書き）。受け口は /play/care" },
   "market": { "on": false, "note": "トレード（掲示板・指名）。まだテスト中なので on は false（遊ぶのタブ・受け口の /play/trade・毎日の更新の入れかえを止める。見本では見られる）。始める時に true" },
   "arcade": { "on": true, "note": "遊ぶのゲーセンタブ（js/play/arcade.js）とトップの島のゲームセンターの入口。on が true の時だけタブが出る。コインは島コインができるまで端末のテストのコイン" },
   "coin": {"on":true,"note":"島コイン。数えるのは受け口の /play/coin だけ（tools/webhook/worker.mjs の coinApi・決まりは js/workshop.js の「島コイン」）。on が false の間は受け口も閉じる。dayMax（1 日にもらえる上限）・missions・jobs（hour＝時給・sale＝1 つ売れた分・sales＝1 時間に売れる数の幅）・price・roulette・gacha.rate は書かなければ js/workshop.js の COIN_DEF（数はみんな仮）。inviteOnly は招待の称号でもらえる、ガチャに出ない着せ替え・インテリア","inviteOnly":{"ref_scarf":{"name":"招待のマフラー","kind":"look"},"ref_lamp":{"name":"招待のランプ","kind":"room"},"ref_cape":{"name":"招待のマント","kind":"look"},"ref_fountain":{"name":"招待の噴水","kind":"room"}}},
@@ -816,6 +817,10 @@
         "food": 0.6
       }
     },
+    "care_onigiri": { "stack": 16, "name": "おにぎり", "note": "スーパーで島コインで買う（村人のお世話・config.care）" },
+    "care_bread": { "stack": 16, "name": "パン", "note": "スーパーで島コインで買う（村人のお世話）" },
+    "care_bento": { "stack": 8, "name": "お弁当", "note": "スーパーで島コインで買う（村人のお世話）。おなかがたくさんふくれて、たいちょうも少し戻る" },
+    "care_medicine": { "stack": 8, "name": "かぜ薬", "note": "スーパーで島コインで買う（村人のお世話）。風邪が治る" },
     "meat": {
       "stack": 16,
       "name": "生肉",

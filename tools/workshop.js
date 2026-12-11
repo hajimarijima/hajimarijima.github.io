@@ -58,6 +58,7 @@ function stepWorkshop(S, { day, date, play = null, hist = () => {}, now = Date.n
     else if (op.t === 'armor') diary(k, `${r.text}を作った（穴 ${op.holes} 個）。`); // 防具とストーン（競争にしないので年表には出さない）
     else if (op.t === 'crush') diary(k, `ストーンを砕いて${r.text}にした。`);
     else if (op.t === 'reroll') diary(k, 'かけらでストーンを磨き直した。');
+    else if (op.t === 'eat') diary(k, `${r.text}。`); // 村人のお世話（受け口の /play/care）
     else if (op.t === 'open') {
       diary(k, `宝箱を開けたら${r.text.replace('・ストーン', '')}が出てきた。${op.stone ? 'ストーンも入っていた。' : ''}`);
       if (WS.isLegend(config, op.got[0])) { stats.legend++; hist('find', `${who}さんが宝箱から激レアの${nm(op.got[0])}を見つけた！`, { who: [k], item: op.got[0], rarity: 'legend' }); }

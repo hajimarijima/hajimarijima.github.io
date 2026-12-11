@@ -307,7 +307,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', park: '遊園地' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -385,6 +385,11 @@ export function applyOp(config, L, op, store = null) {
       if (left) toStore[it] = (toStore[it] || 0) + left;
     }
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).concat((op.stones || []).map(() => 'ストーン')).join('・');
+  } else if (op.t === 'eat') { // 村人のお世話（受け口の /play/care だけが積む）：持ち物の食べ物・お薬を 1 つ使う
+    const it = op.item, K = careCfg(config);
+    if (!(careFood(config, it) || it === K.medicine.item) || !wsItem(config, it)) return fail('形がちがう');
+    if (!takeFrom(inv, it, 1)) return fail(`${nm(it)}がない`);
+    text = it === K.medicine.item ? `${nm(it)}を飲んだ` : `${nm(it)}を食べた`;
   } else if (op.t === 'open') {
     if (!boxOk(config, op.got)) return fail('中身がちがう');
     if (op.stone != null && !addStones([op.stone])) return fail('中身がちがう');
@@ -891,6 +896,137 @@ export function coinRunnerCheck(config, run) {
   return { ok: true, want: Math.min(c, R.perRun) };
 }
 export const coinRunnerRoom = (config, day) => Math.max(0, coinCfg(config).runner.perDay - (Number(day && day.runCoin) || 0));
+
+// ---------- 村人のお世話（ためし・管理者だけ。画面 js/care.js・受け口の /play/care） ----------
+// ようす：h おなか・r すいみん・c せいけつ・hp たいちょう（0〜100。どれも多いほど良い）・cold 風邪（0/1）・sl 寝かせた時刻・sw 起きる時刻。
+// 時間で変わる分は読む時に計算する（careNow）。書くのは世話をした時だけ：その日の記録（pd）の care に、その時の値と時刻（at）を 1 回で書く。
+// 食べ物・お薬は持ち物の物（スーパーで島コインで買う＝gain、食べる＝ op eat で 1 つ減る）。トレードにも出せる
+export const CARE_DEF = {
+  on: false, // 皆に出す時に true（それまでは管理者だけ）
+  start: { h: 80, r: 80, c: 80, hp: 90 },
+  hungry: 5, hungrySleep: 2,          // おなか：1 時間に減る（起きている・寝ている）
+  tired: 4, tiredNight: 9, rest: 14,  // すいみん：昼に起きている・夜に寝かせていない時に減る／寝ている間に戻る
+  dirty: 3,                            // せいけつ：1 時間に減る
+  low: 25, hurt: 4, heal: 1.5,         // たいちょう：low より下のようす 1 つにつき hurt 減る。みんな low 以上なら heal 戻る
+  coldAt: 30, coldHurt: 2, coldSleep: 6, // 風邪：たいちょうが coldAt より下でひく。風邪の間は coldHurt 減る。coldSleep 時間以上寝ると治る
+  wakeHour: 7, nap: 2, nightFrom: 21, nightTo: 6, earlyBy: 23, // 夜に寝かせると朝 wakeHour 時まで。昼寝は nap 時間。earlyBy 時までに寝かせたら早寝
+  foods: {
+    care_onigiri: { price: 15, full: 35 }, care_bread: { price: 12, full: 28 }, care_bento: { price: 40, full: 75, hp: 5 },
+    apple: { price: 8, full: 14 }, tomato: { price: 8, full: 14 }, carrot: { price: 6, full: 12 }, egg: { price: 6, full: 12 }, milk: { price: 10, full: 16, hp: 2 },
+  },
+  medicine: { item: 'care_medicine', price: 30, hp: 20 },
+  onsen: { price: 20, hp: 15, rest: 10 },
+  buyMax: 5,
+  // ミッション（お世話の分。数は受け口がその日・その週の記録（pd）から数える。受け取る時だけ書く）
+  daily: [
+    { id: 'd_eat2', name: 'ご飯を 2 回あげる', stat: 'cE', n: 2, coin: 15 },
+    { id: 'd_bath', name: '温泉に入れる', stat: 'cB', n: 1, coin: 10 },
+    { id: 'd_early', name: '23 時までに寝かせる', stat: 'cS', n: 1, coin: 10 },
+    { id: 'd_buy', name: 'スーパーで買い物', stat: 'cBuy', n: 1, coin: 10 },
+    { id: 'd_chore3', name: 'お手伝いを 3 回', stat: 'chores', n: 3, coin: 15 },
+    { id: 'd_treasure', name: '宝探しで掘る', stat: 'treasure', n: 1, coin: 10 },
+  ],
+  weekly: [
+    { id: 'w_eat', name: 'ご飯を 12 回あげる', stat: 'cE', n: 12, coin: 60 },
+    { id: 'w_bath', name: '温泉に 4 回入れる', stat: 'cB', n: 4, coin: 40 },
+    { id: 'w_early', name: '早寝を 5 日', stat: 'cS', n: 5, coin: 50 },
+    { id: 'w_chore', name: 'お手伝いを 15 回', stat: 'chores', n: 15, coin: 50 },
+    { id: 'w_fish', name: '釣りを 15 回', stat: 'fish', n: 15, coin: 40 },
+  ],
+};
+export function careCfg(config) {
+  const c = (config && config.care) || {};
+  return { ...CARE_DEF, ...c, start: { ...CARE_DEF.start, ...(c.start || {}) }, foods: c.foods || CARE_DEF.foods, medicine: { ...CARE_DEF.medicine, ...(c.medicine || {}) }, onsen: { ...CARE_DEF.onsen, ...(c.onsen || {}) }, daily: c.daily || CARE_DEF.daily, weekly: c.weekly || CARE_DEF.weekly };
+}
+const cl100 = (x) => Math.max(0, Math.min(100, x));
+const jstH = (ms) => ((ms / 3600e3 + 9) % 24 + 24) % 24; // 日本時間の時（小数）
+export const careNight = (config, ms) => { const K = careCfg(config), h = jstH(ms); return h >= K.nightFrom || h < K.nightTo; };
+// 寝かせた時刻から、起きる時刻（夜は次の朝 wakeHour 時・昼は nap 時間あと）
+export function careWakeAt(config, ms) {
+  const K = careCfg(config), h = jstH(ms);
+  if (!careNight(config, ms) && h >= K.wakeHour) return ms + K.nap * 3600e3;
+  const add = (K.wakeHour - h + 24) % 24 || 24;
+  return ms + add * 3600e3;
+}
+// 前の値（S）から nowMs の値を計算する（書かない）。S が無い時は start の値
+export function careNow(config, S, nowMs) {
+  const K = careCfg(config);
+  const s = S && Number.isFinite(S.at) ? { h: +S.h || 0, r: +S.r || 0, c: +S.c || 0, hp: +S.hp || 0, cold: S.cold ? 1 : 0, sl: +S.sl || 0, sw: +S.sw || 0, at: S.at } : { ...K.start, cold: 0, sl: 0, sw: 0, at: nowMs };
+  let t = Math.max(s.at, nowMs - 8 * 86400e3);
+  const STEP = 10 * 60e3;
+  while (t < nowMs) {
+    const t1 = Math.min(nowMs, t + STEP), dt = (t1 - t) / 3600e3, mid = (t + t1) / 2;
+    const asleep = s.sl && mid < s.sw;
+    if (asleep) { s.h -= K.hungrySleep * dt; s.r += K.rest * dt; }
+    else { s.h -= K.hungry * dt; s.r -= (careNight(config, mid) ? K.tiredNight : K.tired) * dt; }
+    s.c -= K.dirty * dt;
+    s.h = cl100(s.h); s.r = cl100(s.r); s.c = cl100(s.c);
+    const lows = (s.h < K.low) + (s.r < K.low) + (s.c < K.low);
+    s.hp += (lows ? -lows * K.hurt - (s.cold ? K.coldHurt : 0) : asleep ? K.heal * 2 : s.cold ? -K.coldHurt : K.heal) * dt; // ぐっすり寝ている間は風邪でも戻る
+    s.hp = cl100(s.hp);
+    if (!s.cold && s.hp < K.coldAt) s.cold = 1;
+    if (s.sl && t1 >= s.sw) { if ((s.sw - s.sl) / 3600e3 >= K.coldSleep) careCure(K, s); s.sl = 0; s.sw = 0; } // 起きる時刻になった
+    t = t1;
+  }
+  s.at = nowMs;
+  return s;
+}
+// 風邪が治る（すぐまたひかないよう、たいちょうは coldAt＋15 まで戻す）
+function careCure(K, s) { if (s.cold) { s.cold = 0; s.hp = Math.max(s.hp, K.coldAt + 15); } }
+// 書く形（小数 1 けた）
+export const careOut = (s) => ({ at: s.at, h: Math.round(s.h * 10) / 10, r: Math.round(s.r * 10) / 10, c: Math.round(s.c * 10) / 10, hp: Math.round(s.hp * 10) / 10, cold: s.cold ? 1 : 0, ...(s.sl ? { sl: s.sl, sw: s.sw } : {}) });
+// 村人が言いたいこと（急ぐ順）。[{ k, text }]
+export function careWants(config, s, nowMs) {
+  const K = careCfg(config), out = [];
+  if (s.sl) return [{ k: 'zzz', text: 'すやすや…' }];
+  if (s.cold) out.push({ k: 'cold', text: '風邪ひいたかも…' });
+  if (s.h < 35) out.push({ k: 'eat', text: s.h < K.low ? 'お腹ぺこぺこ…' : 'お腹すいた' });
+  if (s.r < 30 || (careNight(config, nowMs) && s.r < 70)) out.push({ k: 'sleep', text: '眠い…' });
+  if (s.c < 35) out.push({ k: 'bath', text: s.c < K.low ? 'お風呂入りたい！' : 'お風呂入りたい' });
+  if (!out.length && s.hp < 60) out.push({ k: 'rest', text: 'ちょっとだるい' });
+  return out;
+}
+export const careFood = (config, item) => careCfg(config).foods[item] || null;
+// 世話を 1 つ（s は careNow の後の値）。{ ok, why?, s }。持ち物・島コインの確かめは受け口
+export function careDo(config, s0, act, nowMs) {
+  const K = careCfg(config), s = { ...s0 }, fail = (why) => ({ ok: false, why });
+  const t = act && act.t;
+  if (s.sl && t !== 'wake') return fail('寝ています');
+  if (t === 'eat') {
+    const f = careFood(config, act.item);
+    if (!f) return fail('食べられない物');
+    if (s.h >= 95) return fail('お腹いっぱい');
+    s.h = cl100(s.h + f.full); s.hp = cl100(s.hp + (f.hp || 0));
+  } else if (t === 'medicine') {
+    if (!s.cold && s.hp >= 80) return fail('元気なので いらない');
+    s.hp = cl100(s.hp + K.medicine.hp); careCure(K, s);
+  } else if (t === 'onsen') {
+    s.c = 100; s.hp = cl100(s.hp + K.onsen.hp); s.r = cl100(s.r + K.onsen.rest); careCure(K, s);
+  } else if (t === 'sleep') {
+    if (!careNight(config, nowMs) && s.r >= 50) return fail('まだ眠くない');
+    s.sl = nowMs; s.sw = careWakeAt(config, nowMs);
+  } else if (t === 'wake') {
+    if (!s.sl) return fail('起きています');
+    if ((nowMs - s.sl) / 3600e3 >= K.coldSleep) careCure(K, s);
+    s.sl = 0; s.sw = 0;
+  } else return fail('形がちがう');
+  s.at = nowMs;
+  return { ok: true, s };
+}
+// 早寝か（その日の earlyBy 時まで・夕方 18 時から）
+export const careEarly = (config, ms) => { const h = jstH(ms); return h >= 18 && h < careCfg(config).earlyBy; };
+// ミッションの進み：days は [その日の記録（pd）]（daily は今日だけ・weekly はその週の月曜から今日まで）
+const cmVal = (day, st) => (day && day[st] === true ? 1 : Number(day && day[st]) || 0);
+export function careMissions(config, today, week) {
+  const K = careCfg(config), got = new Set();
+  for (const d of week) for (const id of (d && Array.isArray(d.cmc) ? d.cmc : [])) got.add(id);
+  const todayGot = new Set(today && Array.isArray(today.cmc) ? today.cmc : []);
+  const row = (m, have, done) => ({ id: m.id, name: m.name, n: m.n, coin: m.coin, have: Math.min(m.n, have), done });
+  return {
+    daily: K.daily.map((m) => row(m, cmVal(today, m.stat), todayGot.has(m.id))),
+    weekly: K.weekly.map((m) => row(m, week.reduce((a, d) => a + cmVal(d, m.stat), 0), got.has(m.id))),
+  };
+}
 // ==== 工房の決まり：ここまで ====
 
 // 画面の言葉

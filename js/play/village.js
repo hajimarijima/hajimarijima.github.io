@@ -1739,11 +1739,11 @@ const PATH_H = { door: 0.07, lane: 0.085, dirt: 0.10, stone: 0.16, asphalt: 0.08
 export const HUT_LOOK = { kind: 'house', w: 6.6, d: 5.6, h: 4.8, wall: '#9b6b3d', roof: '#5e4026', roofType: 'gable', log: true, style: 'cabin' };
 export const HUT_ROOM = { w: 7.6, d: 6.4 };
 // apt：マンションの部屋の時の棟の種類（'A' もりのハイツ・'C' そらのテラス）。部屋の広さは家と同じで、中はマンションの部屋（js/decor3d.js の aptRoom）
-export async function openVillageHouse(v, config, apt = null) {
+export async function openVillageHouse(v, config, apt = null, opt = {}) { // opt.sleep：夜に家の中で寝ている（ベッドで布団をかけて Zzz）
   const { openHomeInside } = await import('../homeinside.js');
   const B = (config && config.buildings) || {};
   const look = apt ? { kind: 'house', w: HUT_LOOK.w, d: HUT_LOOK.d, h: HUT_LOOK.h, apt, ...HUT_ROOM } : { ...((B.hut && B.hut.look) || HUT_LOOK), ...HUT_ROOM };
-  return openHomeInside({ v, look });
+  return openHomeInside({ v, look, sleep: !!(opt && opt.sleep) });
 }
 
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）

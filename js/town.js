@@ -2847,7 +2847,7 @@ async function main() {
         if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || facD(fh) < vh0.d) { closeCard(); closeChestPop(); if (fh.f.open) fh.f.open(); else openFacility(fh.f.kind, { config, model: fh.f.model }); return; } } // open：新しい建物（ためし・管理者だけ。js/townevents.js）は自分のカード
         if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
-      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => (vh.apt ? m.openVillageApt(vh.apt, config) : m.openVillageHouse(vh.v, config))); return; } } // マンション（テスト）は住む人の一覧
+      { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); const sl = !vh.apt && window.TOWN.care && window.TOWN.care.sleepingIn ? window.TOWN.care.sleepingIn(vh.v) : false; import('./play/village.js').then((m) => (vh.apt ? m.openVillageApt(vh.apt, config) : m.openVillageHouse(vh.v, config, null, { sleep: sl }))); return; } } // マンション（テスト）は住む人の一覧。sl：夜に家の中で寝ている（お世話・管理者だけ。js/care.js）
       const ph = ray.intersectObjects(projPicks, true)[0];
       let o = ph && ph.object; while (o && !o.userData.project) o = o.parent;
       if (o) openProject(o.userData.project); else { closeCard(); closeChestPop(); }
@@ -3271,7 +3271,9 @@ async function main() {
   }).catch(() => {});
   // 新しい建物と村人の出来事（ためし。js/townevents.js）：遊ぶの「役職」「レイド」と同じく、管理者（W.me.staff）か手元（localhost。?events=0 で消す）だけ。ほかの人には何も変わらない
   { const evLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('events') !== '0';
-    const evGo = () => import('./townevents.js').then((m) => m.startTownEvents({ VT, world, villagers: D.villagers })).catch((e) => console.warn('新しい建物', e));
+    const evGo = () => import('./townevents.js').then((m) => m.startTownEvents({ VT, world, villagers: D.villagers }))
+      .then((ev) => ev && import('./care.js').then((c) => c.startCare({ config, VT }))) // 村人のお世話（ためし・同じく管理者か手元だけ。スーパー・温泉・自分の村人のようす）
+      .catch((e) => console.warn('新しい建物', e));
     if (evLocal) evGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) evGo(); }).catch(() => {}); }
   // 競技場の試合（ためし。js/stadiumtop.js）：決まった時間に村人が試合をする。上と同じく管理者か手元（?stadium=0 で消す）だけ
   if (VT && VT.games) { const stLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('stadium') !== '0';

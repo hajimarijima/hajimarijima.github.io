@@ -22,7 +22,40 @@ export function roomListOf(v, look, decorAll, extra = null) {
   return extra && extra.length ? cleanLayout('in', [...base, ...extra], look) : base;
 }
 
-export async function openHomeInside({ v, look, extra = null }) {
+// 寝ている時（sleep）：ベッド（飾りの bed：長さは z、まくらは -z）に、あお向けで布団をかけて寝る。頭はまくらの上、体は布団の中（はみ出さない大きさ SLEEP_S）。
+//   部屋は夜の明かり（暗め・机のランプの色）にして、頭の上に Z が 3 つ、ゆっくり上って消える
+const SLEEP_S = 0.76; // 背 2 → 1.52（ベッドのまくらの板の内側から足の板の内側まで 1.6 に入る）
+function laySleeper(room, ch) {
+  let bed = null; room.traverse((o) => { if (!bed && o.userData && o.userData.decor === 'bed') bed = o; });
+  if (!bed) return null;
+  const g = new THREE.Group(); g.position.copy(bed.position); g.rotation.y = bed.rotation.y; room.add(g);
+  // 体：足（もとの原点）を +z、頭を -z に。あお向け（顔は上）。頭のうしろがまくら（上の面 0.54）にのる
+  ch.scale.setScalar(SLEEP_S); ch.rotation.set(-Math.PI / 2, 0, 0);
+  const headBack = 4 * SLEEP_S / 16; // 頭の半分の厚み（8px の半分）
+  const axisY = 0.545 + headBack;
+  ch.position.set(0, axisY, 0.78); g.add(ch);
+  const P = ch.userData.parts; P.rarm.rotation.set(0, 0, 0); P.larm.rotation.set(0, 0, 0); P.rleg.rotation.set(0, 0, 0); P.lleg.rotation.set(0, 0, 0); P.head.rotation.set(0, 0, 0);
+  // 掛け布団：肩から足の板まで、体をすっぽりおおう（体の前の面より上・敷き布団の上の面から）。ふくらんだ形に見えるよう上の角を丸い棒で
+  const top = axisY + 2.6 * SLEEP_S / 16 + 0.05, z0 = -0.36, z1 = 0.8, wid = 0.8;
+  const quilt = new THREE.MeshLambertMaterial({ color: 0x3f78b8 }), edge = new THREE.MeshLambertMaterial({ color: 0x2d5a92 }), sheet = new THREE.MeshLambertMaterial({ color: 0xf2efe6 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(wid, top - 0.43, z1 - z0), quilt); body.position.set(0, (top + 0.43) / 2, (z0 + z1) / 2); g.add(body);
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, z1 - z0, 10), quilt); r.rotation.x = Math.PI / 2; r.position.set(s * (wid / 2 - 0.02), top - 0.02, (z0 + z1) / 2); g.add(r); }
+  const fold = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.06, 0.06, 0.14), sheet); fold.position.set(0, top + 0.01, z0 + 0.06); g.add(fold); // 胸の所の白い折り返し
+  for (const z of [0.12, 0.46]) { const st = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.02, 0.02, 0.06), edge); st.position.set(0, top + 0.005, z); g.add(st); }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // Zzz：頭の上（まくらの上）に
+  const zs = [];
+  for (let i = 0; i < 3; i++) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.font = '900 52px "BIZ UDPGothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#24315a'; x.strokeText('Z', 32, 34); x.fillStyle = '#f4f7ff'; x.fillText('Z', 32, 34);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    g.add(sp); zs.push(sp);
+  }
+  const tick = (t) => { zs.forEach((sp, i) => { const k = ((t * 0.45 + i / 3) % 1); sp.position.set(0.15 + k * 0.35, top + 0.35 + k * 1.1, -0.62 - k * 0.1); sp.scale.setScalar(0.22 + k * 0.22); sp.material.opacity = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85; }); P.torso.scale.y = 1; ch.position.y = axisY + Math.sin(t * 1.6) * 0.006; }; // 寝息で少し上下
+  return { tick, group: g };
+}
+
+export async function openHomeInside({ v, look, extra = null, sleep = false }) {
   const name = v ? `${v.display || v.name || '村人'}の${look.apt ? '部屋' : '家'}` : (look.apt ? '空き部屋' : '空き家'); // マンションは「〇〇の部屋」
   const decorAll = await loadDecor().catch(() => ({}));
   const list = roomListOf(v, look, decorAll, extra);
@@ -55,6 +88,14 @@ export async function openHomeInside({ v, look, extra = null }) {
     ch.position.set(0, 0, g.z0 + (g.rows - 1) * g.cell); ch.rotation.y = 0.35;
     scene.add(ch);
   }
+  // 夜に寝ている：ベッドで寝る・部屋は夜の明かり
+  const zz = sleep && ch ? laySleeper(room, ch) : null;
+  if (zz) {
+    scene.children.forEach((o) => { if (o.isHemisphereLight) { o.intensity = 0.5; o.color.setHex(0x9aa8d8); } });
+    sun.intensity = 0.35; sun.color.setHex(0x8fa0e0);
+    const lamp = new THREE.PointLight(0xffc27a, 6, 7, 1.6); lamp.position.set(zz.group.position.x + 1.1, 1.6, zz.group.position.z - 0.4); scene.add(lamp);
+    box.querySelector('.vr-top span').textContent = 'すやすや寝ています';
+  }
   const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   const orbit = new OrbitControls(cam, renderer.domElement);
   orbit.enablePan = false; orbit.enableDamping = true; orbit.minPolarAngle = 0.45; orbit.maxPolarAngle = 1.2; orbit.minAzimuthAngle = -0.15; orbit.maxAzimuthAngle = 1.25;
@@ -77,7 +118,7 @@ export async function openHomeInside({ v, look, extra = null }) {
   };
   const ro = new ResizeObserver(size); ro.observe(view); size();
   let open = true; const t0 = performance.now();
-  renderer.setAnimationLoop(() => { if (!open) return; if (ch) animate(ch, 'idle', (performance.now() - t0) / 1000); orbit.update(); renderer.render(scene, cam); });
+  renderer.setAnimationLoop(() => { if (!open) return; const t = (performance.now() - t0) / 1000; if (zz) zz.tick(t); else if (ch) animate(ch, 'idle', t); orbit.update(); renderer.render(scene, cam); });
   return new Promise((resolve) => {
     const close = () => {
       open = false; renderer.setAnimationLoop(null); ro.disconnect(); orbit.dispose(); renderer.dispose();
