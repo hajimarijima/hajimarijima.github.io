@@ -6,7 +6,9 @@
 export const COURT = { halfL: 10, halfW: 4, svc: 5.4, netH: 0.9, postH: 1.06, postX: 4.9, ballR: 0.11 };
 export const PHYS = { g: 9.8, drag: 0.014, magnus: 0.05, rest: 0.68, fric: 0.7, kick: 1.3, spinDecay: 0.12 };
 export const GAMES_TO_WIN = 3;
-export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ
+export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ（コンピューター）
+// 人が打つ時はゆるく：当たる間を広く・届く遠さを長く・ずれの割りを大きく（ジャストの幅が広い）。コンピューターの強さは変えない
+export const EASY = { win0: 0.06, win1: 0.96, reach: 2.05, reachHigh: 3.35, div: 0.48, just: 0.45 }; // 振る時間・当たる間・届く遠さ・体の太さ
 export const SKILL_CHARGE = 7; // スキルがたまる秒
 export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
 
@@ -131,22 +133,24 @@ export function solveShot(from, target, T, spin = { top: 0, side: 0 }, clear = 0
 
 // 打つ時の合い方：振り始めてから当たるまでの進み（0..1）。まん中（0.5）がちょうど。
 //   早く振った（当たる時に振り終わりに近い）＝ early、遅れた（振り始めてすぐ当たる）＝ late
-export function timingOf(phase) {
-  const off = Math.max(-1, Math.min(1, (phase - 0.5) / 0.4));
-  return { off, word: off > 0.38 ? 'early' : off < -0.38 ? 'late' : 'just' };
+export function timingOf(phase, easy = false) {
+  const div = easy ? EASY.div : 0.4, j = easy ? EASY.just : 0.38;
+  const off = Math.max(-1, Math.min(1, (phase - 0.5) / div));
+  return { off, word: off > j ? 'early' : off < -j ? 'late' : 'just' };
 }
 export const TIMING_WORD = { early: 'はやい', just: 'ジャスト！', late: 'おそい' };
 // 当たりの良さ（打った後に球の近くへ出す文字）。良いほど速い球になる
 export const GRADE = { perfect: 'PERFECT', good: 'GOOD', ok: 'OK', miss: 'MISS' };
-export function gradeOf(off) { const a = Math.abs(off); return a <= 0.15 ? 'perfect' : a <= 0.38 ? 'good' : a <= 0.7 ? 'ok' : 'miss'; }
+export function gradeOf(off) { const a = Math.abs(off); return a <= 0.22 ? 'perfect' : a <= 0.48 ? 'good' : a <= 0.78 ? 'ok' : 'miss'; }
 export function serveGrade(q) { return q > 0.88 ? 'perfect' : q > 0.65 ? 'good' : q > 0.35 ? 'ok' : 'miss'; }
 // 打ち方（「打つ」ボタンのスワイプ）：タップ＝ふつう、上＝ロブ、下＝スライス、左右＝その向きへトップスピン
 export const SHOTS = { normal: 'ふつう', lob: 'ロブ', slice: 'スライス', top: 'トップスピン' };
 
 // 打つ球を決める。side：打つ人、from：当たった所、off：合い方（-1..1）、aim：左右のねらい（-1..1、なければおまかせ）、kind：普通 or スキル名、opp：相手の位置
-export function planHit({ side, from, off = 0, aim = null, kind = 'normal', skill = true, opp = null, power: pw = 1, rand = Math.random }) {
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export function planHit({ side, from, off = 0, justW = 0.38, aim = null, depth = null, kind = 'normal', skill = true, opp = null, power: pw = 1, rand = Math.random }) {
   const s = sideSign(side), toward = -s; // 相手の陣地は z の符号が -s
-  const just = Math.abs(off) <= 0.38, grade = gradeOf(off);
+  const just = Math.abs(off) <= justW, grade = gradeOf(off);
   let power = (grade === 'perfect' ? 1.16 : just ? 1.06 : 1 - 0.42 * Math.abs(off)) * pw;
   // 左右：ねらい（スティック）があればそれ、なければ相手のいない方へ。早いと打つ人の左、遅いと右へずれる（打つ人から見て）。
   //   打つ人の左は、手前の人（-z を向く）なら -x、奥の人（+z を向く）なら +x
@@ -168,6 +172,14 @@ export function planHit({ side, from, off = 0, aim = null, kind = 'normal', skil
   else T = dist() / (11 + 7 * Math.min(1.1, power));
   // 遅れ・早すぎで高く浮く／ネットに近くなる
   if (kind === 'normal' && !just && Math.abs(off) > 0.75) clear = 0.02 + rand() * 0.3;
+  // ② 前後のねらい（スティックを前＝深く、後ろ＝浅く）。速さは変えない（時間を道のりに合わせる）
+  if (depth != null && kind !== 'drop') {
+    const d0 = dist(), az = Math.abs(tz);
+    const dk = kind === 'slice' || kind === 'lob' ? 0.5 : 1; // スライス・ロブは少しだけ
+    const nz = depth > 0 ? az + depth * dk * (COURT.halfL - 0.7 - az) : az + depth * dk * (az - 3.2);
+    tz = toward * clamp(nz, 3.0, COURT.halfL - 0.7);
+    if (kind !== 'lob') T *= dist() / Math.max(0.1, d0);
+  }
   tx = Math.max(-COURT.halfW - 1.4, Math.min(COURT.halfW + 1.4, tx));
   const v = solveShot(from, { x: tx, z: tz }, T, spin, clear);
   return { v, spin, target: { x: tx, z: tz }, power, just, grade };

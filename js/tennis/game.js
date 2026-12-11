@@ -500,7 +500,8 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     let mx = 0, mz = 0;
     if (input.stick) { mx = input.stick.x; mz = input.stick.y; }
     else { if (input.keys.has('l')) mx -= 1; if (input.keys.has('r')) mx += 1; if (input.keys.has('u')) mz -= 1; if (input.keys.has('d')) mz += 1; const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } }
-    const aim = Math.abs(mx) > 0.3 ? clamp(mx, -1, 1) : null;
+    // 打つ向き：打つ瞬間に倒している向き（左右＝左・右へ、前＝深く、後ろ＝浅く）。倒していなければおまかせ
+    const aim = Math.abs(mx) > 0.3 ? clamp(mx, -1, 1) : null, depth = Math.abs(mz) > 0.3 ? clamp(-mz, -1, 1) : null;
     // おまかせ移動：スティックをさわっていない時、来る球の所へ走る（打つのは自分）
     const p = M.players[0];
     if (G.assist && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
@@ -512,7 +513,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     // B（スピン）は走っている向き、なければ相手のいない方へ
     let shot = input.shot;
     if (shot === 'top') shot = mx < -0.3 ? 'topL' : mx > 0.3 ? 'topR' : (M.players[1].x > 0 ? 'topL' : 'topR');
-    const out = { mx, mz, swing: input.swing, skill: input.skill, aim, shot };
+    const out = { mx, mz, swing: input.swing, skill: input.skill, aim, depth, shot };
     input.swing = false; input.skill = false;
     return out;
   }
@@ -525,7 +526,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
     lsSet('tennis.pref', { level: G.level, skill: G.skill, assist: G.assist });
     const seed = (Date.now() & 0xffff) + 1;
     const npcSkill = SKILL_KEYS[(seed >> 3) % SKILL_KEYS.length];
-    G.M = makeMatch({ seed, firstServer: 0, skills: [G.skill, npcSkill], speedMul: [1, LEVELS[G.level].speed] });
+    G.M = makeMatch({ seed, firstServer: 0, skills: [G.skill, npcSkill], speedMul: [1, LEVELS[G.level].speed], easy: [true, false] }); // 人だけゆるく
     G.npc = makeNpc(G.level, seed * 7 + 3); // ← オンラインの時はここをネットの相手に差しかえる
     sbNm[1].textContent = `コーチ（${LEVELS[G.level].name}）`;
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
