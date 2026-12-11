@@ -7,7 +7,7 @@ import { skinSrc, skinSlim, skinUrl } from '../common.js';
 import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
-import { makeLink, localPost, normCode, okCode, CODE_LEN, hostSync, guestSync, makeVis, connectRtc, lagParam, PEER_LOST_MS } from './net.js';
+import { makeLink, localPost, normCode, okCode, CODE_LEN, peerSync, makeVis, connectRtc, lagParam, PEER_LOST_MS } from './net.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
 const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
@@ -31,6 +31,7 @@ const CSS = `
 .tn-sb .sv.on{visibility:visible}
 .tn-sb .row2{border-top:1px solid rgba(255,255,255,.15)}
 .tn-top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.tn-dbg{position:absolute;right:8px;top:var(--dbgTop,52px);font-size:11px;line-height:14px;padding:1px 6px;border-radius:6px;background:rgba(18,28,48,.6);color:#fff;white-space:nowrap;pointer-events:none;font-weight:700}
 .tn-ic svg{width:20px;height:20px}
 .tn.tn-max{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:9999;border-radius:0!important}
 .tn:fullscreen{width:100vw!important;height:100vh!important;border-radius:0!important}
@@ -452,6 +453,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   // ---------- 画面の部品 ----------
   root.insertAdjacentHTML('beforeend', `
     <div class="tn-sb" aria-live="polite"><span class="r1"><i class="sv"></i><b class="nm"></b></span><span class="g r1"></span><span class="p r1"></span><span class="row2"><i class="sv"></i><b class="nm"></b></span><span class="g row2"></span><span class="p row2"></span></div>
+    <div class="tn-dbg" hidden></div>
     <div class="tn-top"><button type="button" class="tn-ic tn-quit" hidden>抜ける</button><button type="button" class="tn-ic tn-snd"></button><button type="button" class="tn-ic tn-big" aria-label="画面いっぱい"></button></div>
     <div class="tn-hint" hidden></div>
     <div class="tn-call"><b></b><small></small></div>
@@ -472,7 +474,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   stickEl.hidden = !touch; pad.hidden = !touch; rpad.hidden = !touch; keysEl.hidden = touch;
   if (touch) { hitBtn.style.pointerEvents = 'none'; btnsEl.classList.add('idle'); } // タッチ：右半分のどこを押しても、指の所に「打つ」が出る（右下のボタンは薄い目印）
   if (NO_SKILL) skillBtn.hidden = true;
-  const quitBtn = $('.tn-quit');
+  const quitBtn = $('.tn-quit'), dbgEl = $('.tn-dbg');
   let swipedN = +(lsGet('tennis.swiped') || 0); swHint.hidden = !touch || swipedN >= 3; // 初めての人向け（3 回スワイプで打ったら消す）
   function sndUi() { sndBtn.textContent = soundOn() ? '音 ON' : '音 OFF'; sndBtn.setAttribute('aria-pressed', soundOn() ? 'true' : 'false'); }
   sndBtn.addEventListener('click', () => { setSound(!soundOn()); sndUi(); });
@@ -573,7 +575,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (G.assist && !G.online && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
       if (M.lastHitter === 1) {
         if (!G.plan || M.t - G.planAt > 0.25) { G.plan = interceptFor(M, 0); G.planAt = M.t; }
-        if (G.plan) { // アウトかどうかは、はねるまで分からない（先に止まって、ばらさない） const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
+        if (G.plan) { const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } } // アウトかどうかは、はねるまで分からない（先に止まって、ばらさない）
       } else { G.plan = null; const dx = 0 - p.x * 0.6 - p.x * 0.4, dz = COURT.halfL - 0.2 - p.z; const d = Math.hypot(dx, dz); if (d > 0.5 && M.t - M.lastHitT > 0.35) { const k = Math.min(0.8, d / 1.5); mx = dx / d * k; mz = dz / d * k; } }
     }
     // B（スピン）は走っている向き、なければ相手のいない方へ
@@ -824,9 +826,10 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     oppName = 'あいて'; sbNm[1].textContent = oppName;
     const host = L.side === 0;
     G.online = T; G.isHost = host; G.inbox = [];
-    G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], view: !host }); // 部屋を作った人からサーブ
-    G.sync = host ? hostSync(G.M, T.send) : guestSync(G.M, T.send);
-    G.npc = host ? { read: () => G.sync.input() } : { read: () => ({}) };
+    G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], online: true }); // 部屋を作った人からサーブ
+    G.sync = peerSync(G.M, T.send); // 打つ側が決める（自分の操作は自分の画面ですぐ）
+    G.npc = { read: () => ({}) };
+    dbgEl.hidden = false; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
     T.onMsg = (m) => G.inbox.push(m);
     T.onClose = (why) => { if (G.online === T) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
@@ -839,7 +842,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   addEventListener('pagehide', () => { if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); });
   function netEnd(text) {
     const T = G.online; if (!T) return;
-    G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true;
+    G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; resize();
     ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
     ov.querySelector('.tn-go').addEventListener('click', () => startScreen());
@@ -856,6 +859,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (G.online !== T) return;
     }
     S.tick(dt);
+    G.dbgT = (G.dbgT || 0) + dt;
+    if (G.dbgT > 0.5) { G.dbgT = 0; dbgEl.textContent = `往復 ${Math.round(S.rtt * 1000)}ms・${T.kind || '?'}・届く ${Math.round(S.gap() * 1000)}ms`; } // 管理者だけ（対戦は管理者だけ）
     if (Date.now() - T.heard > PEER_LOST_MS) netEnd('あいての通信がとぎれました');
   }
 
@@ -864,7 +869,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   function resize() {
     if (!standalone && !isBig()) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
     W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
-    { const rr = root.getBoundingClientRect(); let b = 0; for (const el of [sb, root.querySelector('.tn-top')]) if (el) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
+    { const rr = root.getBoundingClientRect(); let b = 0; const tq = root.querySelector('.tn-top').getBoundingClientRect(); root.style.setProperty('--dbgTop', Math.round(tq.bottom - rr.top + 4) + 'px'); for (const el of [sb, root.querySelector('.tn-top'), root.querySelector('.tn-dbg')]) if (el && !el.hidden) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
     root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);
     // ボタンの大きさ（たて・よこ・PC）
@@ -903,12 +908,11 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const M = G.M;
     if (M && running) {
       const S = G.online ? G.sync : null;
-      G.acc += dt * (S && !G.isHost ? S.speed() : 1); // ゲストはホストより片道ぶん先の時刻に合わせる
+      G.acc += dt;
       while (G.acc >= STEP) {
         G.acc -= STEP;
         const inMe = readMe(M), inNpc = G.npc.read(M, 1);
         if (NO_SKILL) inNpc.skill = false;
-        if (S && !G.isHost) S.before(inMe);
         M.step(STEP, [inMe, inNpc]);
         if (S) S.after(M.events);
         for (const e of M.events) handle(e);
@@ -941,7 +945,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ball.visible = showBall; shadow.visible = showBall;
     if (M && M.held) { // 手に持っている時は、左手の先に
       const sv = VS[M.score.server], lh = sv.ch.userData.parts.larm; sv.ch.updateMatrixWorld(true); _a.set(0, -0.72, 0.06); lh.localToWorld(_a); ball.position.copy(_a);
-    } else { const vp = vis(M, bp, t, !!(G.online && !G.isHost)); ball.position.set(vp.x, vp.y, vp.z); }
+    } else { const vp = vis(M, bp, t, !!G.online); ball.position.set(vp.x, vp.y, vp.z); }
     if (M) { const v = M.ball.v, sp = Math.hypot(v.x, v.z); ball.rotation.x -= (v.z / COURT.ballR) * dt * 0.25; ball.rotation.z += (v.x / COURT.ballR) * dt * 0.25; void sp; }
     shadow.position.set(ball.position.x, 0.016, ball.position.z);
     { const h = Math.max(0, ball.position.y - COURT.ballR); shadow.material.opacity = clamp(0.45 - h * 0.08, 0.12, 0.45); shadow.scale.setScalar(1 + h * 0.18); }

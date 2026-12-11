@@ -1,16 +1,14 @@
 // テニスの対戦（ためし・管理者だけ）：フレンドコード・ランダムで相手と WebRTC（端末どうしを直接）でつなぐ。
 //   合図（offer・answer。ICE の候補は SDP にまとめて入れる＝trickle しない）だけ受け口（tools/webhook/worker.mjs の /tennis/）を通す。
 //   つなぐ間だけ、受け口に「届くまで待つ」POST（long-poll）をする。つないだら受け口は使わない（試合中の呼び出しは 0）。
-//   試合：部屋を作った人（ホスト）が match.js の step を回して球・点を決める。相手（ゲスト）は入力を送り、ホストは snapshot（1 秒 30 回）と出来事を返す。
-//     データチャネルは 2 本：f＝速い道（順番なし・送り直しなし。snapshot・入力・ping）、r＝確かな道（順番どおり。出来事・振った）。
-//   ゲストの画面は、ホストの時計より「片道ぶん」先の時刻で動かす（自分の振りがホストに着いた時、画面と同じ所に球がある）。自分の動き・トス・打球は先に見せ、届いた物でなめらかに直す。
+//   試合：打つ側が決める（peerSync）。データチャネルは 2 本：f＝速い道（順番なし・送り直しなし。立ち位置・ping）、r＝確かな道（順番どおり。出来事）。
 //   手元の確かめ（localhost の ?net=local）：受け口の代わりに localStorage。?lag=50-200 でデータチャネルにわざと遅れを入れる。
 import { stepBall, cloneBall } from './rules.js';
 
 export const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 0・O・1・I は使わない
 export const CODE_LEN = 5;
 export const WAIT_MS = 25000; // 受け口で待つ長さ（1 回の POST）
-export const SNAP_HZ = 30; // ホスト → ゲストの snapshot・ゲスト → ホストの入力（1 秒の回数）
+export const SNAP_HZ = 30; // 立ち位置を送る回数（1 秒）
 export const PEER_LOST_MS = 4000; // データチャネルで便りがこれより長く無いと「とぎれた」
 export const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }]; // 受け口から ICE が来ない時
 
@@ -28,130 +26,75 @@ export const packBall = (b) => ({ p: { x: r3(b.p.x), y: r3(b.p.y), z: r3(b.p.z) 
 const packScore = (M) => ({ g: [...M.score.games], p: [...M.score.pts], sv: M.score.server, tr: M.serveTry, d: M.score.done ? 1 : 0, w: M.score.winner });
 const SHOTS = ['normal', 'lob', 'slice', 'topL', 'topR'];
 
-// ---------- ホスト：試合を回す ----------
-// send(m, sure)：sure は確かな道（r）、そうでなければ速い道（f）
-export function hostSync(M, send) {
-  const H = { nh: 0, gIn: { mx: 0, mz: 0 }, swq: [], acc: 0, late: 0, heard: 0 };
-  H.recv = (m) => {
-    if (!m || typeof m !== 'object') return;
-    H.heard = M.t;
-    if (m.k === 'i') H.gIn = { mx: -num(m.mx, 1), mz: -num(m.mz, 1) }; // ゲストの向き → ホストの向き
-    else if (m.k === 'sw') {
-      const tv = typeof m.tv === 'number' && Number.isFinite(m.tv) ? m.tv : M.t;
-      H.swq.push({ tv, at: M.t, shot: SHOTS.includes(m.shot) ? m.shot : null, aim: typeof m.aim === 'number' ? -num(m.aim, 1.35) : null, depth: typeof m.depth === 'number' ? num(m.depth, 1) : null });
-      if (H.swq.length > 4) H.swq.splice(0, H.swq.length - 4);
-    } else if (m.k === 'pi') send({ k: 'po', c: m.c }, false);
-  };
-  // この 1 コマのゲストの入力。振りは、ゲストが振った時刻（tv）になってから（遅れて着いた時は、着いてすぐ。遅れた分は振りの始まりを前にずらす）
-  H.input = () => {
-    const inp = { mx: H.gIn.mx, mz: H.gIn.mz }; H.late = 0;
-    const s = H.swq[0];
-    if (s && M.t >= Math.min(s.tv, s.at + 0.3) - 1e-6) { H.swq.shift(); Object.assign(inp, { swing: true, shot: s.shot, aim: s.aim, depth: s.depth }); H.late = clamp(M.t - s.tv, 0, 0.25); }
-    return inp;
-  };
-  H.after = (events) => {
-    for (const e of events) {
-      if (e.type === 'swing' && e.side === 1 && H.late > 0 && M.players[1].swing) M.players[1].swing.t0 -= H.late;
-      if (e.type === 'toss' && e.side === 1 && H.late > 0) { for (let left = H.late; left > 1e-4;) { const h = Math.min(1 / 60, left); left -= h; stepBall(M.ball, h, false); } }
-      if (e.type === 'hit' && e.ball) { H.nh++; send({ k: 'h', n: H.nh, t: r3(M.t), sd: e.side, b: packBall(e.ball), kind: e.kind, tm: e.timing, g: e.grade, pw: r2(e.power || 1), sv: e.serve ? 1 : 0 }, true); }
-      else if (e.type === 'swing' && e.side === 0) send({ k: 'sw', h: e.hand, ty: M.players[0].swing ? M.players[0].swing.type : 'rally' }, true);
-      else if ((e.type === 'toss' || e.type === 'retoss') && e.side === 0) send({ k: e.type }, true);
-      else if (e.type === 'point') send({ k: 'pt', w: e.winner, r: e.reason, sc: packScore(M) }, true);
-      else if (e.type === 'fault') send({ k: 'flt', r: e.reason, sc: packScore(M) }, true);
-      else if (e.type === 'serveReady') send({ k: 'sr', sc: packScore(M) }, true);
-      else if (e.type === 'over') send({ k: 'ov', w: e.winner, sc: packScore(M) }, true);
-    }
-    H.late = 0;
-  };
-  H.snap = () => ({ k: 's', t: r3(M.t), n: H.nh, ph: M.phase, lv: M.live ? 1 : 0, hd: M.held ? 1 : 0, to: M.toss ? 1 : 0, lh: M.lastHitter, bo: M.bounces, b: packBall(M.ball), p: M.players.map((p) => [r2(p.x), r2(p.z), r2(wrapA(p.yaw)), r2(p.run)]), sc: packScore(M) });
-  H.tick = (dt) => { H.acc += dt; if (H.acc >= 1 / SNAP_HZ) { H.acc = Math.min(H.acc - 1 / SNAP_HZ, 1 / SNAP_HZ); send(H.snap(), false); } };
-  return H;
+// ---------- 試合のやりとり：打つ側が決める（どちらの端末も同じ） ----------
+//   どちらも自分が手前（side 0）の試合を回す。自分の打球・トス・振りは、自分の画面ですぐ決めて送る（自分の操作は遅れ 0）。
+//   球はどちらの画面でも、最後の「打った」（打点・速さ・回転）から同じ rules.js の物理で動く。
+//   自分のコートに来た球（相手が打った球）の当たり・イン／アウト・点は、受ける側の端末が決めて送る（match.js の mine）。
+//   点は番号（n）つきで送り、受けた側は番号の順に入れて、点数表を送った側（決めた側）に合わせる。
+export function outMsg(e, M) {
+  if (!e || e.remote) return null;
+  if (e.type === 'hit' && e.side === 0 && e.ball) return { k: 'hit', b: packBall(e.ball), kind: e.kind, tm: e.timing, g: e.grade, pw: r2(e.power || 1), sv: e.serve ? 1 : 0 };
+  if (e.type === 'swing' && e.side === 0) return { k: 'sw', h: e.hand, ty: M.players[0].swing ? M.players[0].swing.type : 'rally' };
+  if ((e.type === 'toss' || e.type === 'retoss') && e.side === 0) return { k: e.type };
+  if (e.type === 'point') return { k: 'pt', n: M.stats.points[0] + M.stats.points[1], w: e.winner, r: e.reason, sc: { g: [...M.score.games], p: [...M.score.pts], sv: M.score.server } };
+  if (e.type === 'fault') return { k: 'flt', r: e.reason };
+  return null;
 }
-
-// ---------- ゲスト：ホストより片道ぶん先の時刻で見せる ----------
-// now()：壁の時計（秒）。ping の往復を測る
-export function guestSync(M, send, now = () => performance.now() / 1000) {
-  const S = { rtt: 0.15, rttN: 0, pings: [], offs: [], err: 0, known: 0, peer: null, hist: [], acc: 0, pingAcc: 0.4, lastSnap: -1, inp: { mx: 0, mz: 0 }, fixes: 0, maxFix: 0, heard: now() };
-  const rttMin = () => (S.pings.length ? Math.min(...S.pings.map((q) => q.v)) : S.rtt);
-  S.speed = () => 1 + clamp(S.err * 0.8, -0.12, 0.12); // 時計を少し速く・遅くして、目当ての時刻に合わせる
-  S.before = (inp) => { S.inp = inp; return inp; };
-  // 1 コマ進めたあと：自分が振った・トスした時だけホストへ（手元で振れなかった押しは送らない）
-  S.after = (events) => {
-    for (const e of events) if (e.side === 0 && !e.remote && (e.type === 'swing' || e.type === 'toss')) send({ k: 'sw', tv: r3(M.t), shot: S.inp.shot || null, aim: S.inp.aim == null ? null : r2(S.inp.aim), depth: S.inp.depth == null ? null : r2(S.inp.depth) }, true);
-    const p = M.players[0]; S.hist.push({ t: M.t, x: p.x, z: p.z });
-    while (S.hist.length && S.hist[0].t < M.t - 2) S.hist.shift();
-  };
-  const syncScore = (sc) => {
-    if (!sc || !Array.isArray(sc.g) || !Array.isArray(sc.p)) return;
-    const s = M.score; s.games = [sc.g[1] | 0, sc.g[0] | 0]; s.pts = [sc.p[1] | 0, sc.p[0] | 0]; s.server = sc.sv === 0 ? 1 : 0; s.done = !!sc.d; s.winner = sc.w == null ? null : 1 - sc.w;
-    if (sc.tr === 1 || sc.tr === 2) M.serveTry = sc.tr;
-  };
-  S.recv = (m) => {
-    if (!m || typeof m !== 'object') return null;
-    const w = now(); S.heard = w;
-    if (m.k === 'po') { const v = w - m.c; if (v >= 0 && v < 5) { S.rtt = S.rttN++ ? S.rtt * 0.8 + v * 0.2 : v; S.pings.push({ w, v }); while (S.pings.length && S.pings[0].w < w - 10) S.pings.shift(); } return null; }
-    if (m.k === 's') { snapIn(m, w); return null; }
-    if (m.k === 'h' && m.b && m.b.p && m.b.v) {
-      S.known = m.n | 0;
-      const ball = flipBall(m.b), age = clamp(M.t - m.t, 0, 0.6), o = { kind: m.kind, timing: m.tm, grade: m.g, power: m.pw, serve: !!m.sv };
-      if (m.sd === 1) M.confirmHit(ball, o, age); else M.remoteHit(ball, o, age);
-      return 'hit';
-    }
-    if (m.k === 'sw') M.remoteSwing(m.h, m.ty);
-    else if (m.k === 'toss') M.remoteToss();
-    else if (m.k === 'retoss') M.remoteRetoss();
-    else if (m.k === 'pt') { if (M.phase === 'point') M.setupServe(); M.point(m.w === 0 ? 1 : 0, String(m.r || ''), true); syncScore(m.sc); return 'score'; }
-    else if (m.k === 'flt') { if (M.phase === 'point') M.setupServe(); M.fault(String(m.r || 'フォルト'), true); syncScore(m.sc); return 'score'; }
-    else if (m.k === 'sr') { syncScore(m.sc); M.remoteServeReady(); return 'score'; }
-    else if (m.k === 'ov') { syncScore(m.sc); M.remoteOver(m.w === 0 ? 1 : 0); return 'score'; }
-    return null;
-  };
-  function snapIn(m, w) {
-    if (!(m.t > S.lastSnap) || !Array.isArray(m.p) || m.p.length !== 2) return; // 順番が入れかわった古い物は使わない
-    S.lastSnap = m.t;
-    // 時計：いちばん早く着いた snapshot（2 秒の間）から、ホストの今を見積もる
-    S.offs.push({ w, o: m.t - M.t }); while (S.offs.length && S.offs[0].w < w - 2) S.offs.shift();
-    const oMax = Math.max(...S.offs.map((q) => q.o));
-    S.err = oMax + rttMin() / 2 + S.rtt / 2 + 0.02;
-    if (Math.abs(S.err) > 0.35 && M.held && M.phase !== 'rally' && !M.players[0].swing) { // 始め・サーブ待ちの間だけ、時計を一度に合わせる
-      M.t += S.err; for (const q of S.hist) q.t += S.err; for (const q of S.offs) q.o -= S.err; S.err = 0;
-    }
-    // 相手（ホスト）の立ち位置：受け取った所と速さ（このあと tick で寄せる）
-    const hp = m.p[0], pv = S.peer;
-    const np = { t: m.t, x: -num(hp[0], 40), z: -num(hp[1], 40), yaw: num(hp[2], 4) + Math.PI, run: num(hp[3], 3), vx: 0, vz: 0 };
-    if (pv && m.t - pv.t > 1e-3 && m.t - pv.t < 0.5) { np.vx = (np.x - pv.x) / (m.t - pv.t); np.vz = (np.z - pv.z) / (m.t - pv.t); }
-    S.peer = np;
-    // 自分の立ち位置：ホストの所と、その時刻に自分の画面でいた所の差を、少しずつ直す
-    const gx = -num(m.p[1][0], 40), gz = -num(m.p[1][1], 40), H = S.hist;
-    let h = null;
-    for (let i = H.length - 1; i > 0; i--) if (H[i - 1].t <= m.t && H[i].t >= m.t) { const k = (m.t - H[i - 1].t) / Math.max(1e-6, H[i].t - H[i - 1].t); h = { x: H[i - 1].x + (H[i].x - H[i - 1].x) * k, z: H[i - 1].z + (H[i].z - H[i - 1].z) * k, i }; break; }
-    const me = M.players[0];
-    if (h) {
-      const dx = gx - h.x, dz = gz - h.z, d = Math.hypot(dx, dz);
-      if (d > 1.5) { me.x += dx; me.z += dz; for (let i = h.i; i < H.length; i++) { H[i].x += dx; H[i].z += dz; } }
-      else if (d > 0.01) { const k = 0.25; me.x += dx * k; me.z += dz * k; for (let i = h.i; i < H.length; i++) { H[i].x += dx * k; H[i].z += dz * k; } }
-    }
-    if (M.phase === 'serve' && M.held && m.sc) syncScore(m.sc);
-    // 球：同じ打球の間で、ずれていたら直す（先に見せた自分の打球の答えを待つ間は直さない）
-    const lh = m.lh == null ? null : 1 - m.lh;
-    if ((m.n | 0) === S.known && M.pendHit == null && m.lv && m.ph === 'rally' && M.live && M.phase === 'rally' && !M.toss && lh === M.lastHitter && m.b && m.b.p && m.b.v) {
-      const b = flipBall(m.b); let bo = m.bo | 0;
-      for (let left = clamp(M.t - m.t, 0, 0.5); left > 1e-4;) { const hh = Math.min(1 / 60, left); left -= hh; for (const e of stepBall(b, hh, true)) if (e.type === 'bounce') bo++; }
-      const d = Math.hypot(b.p.x - M.ball.p.x, b.p.y - M.ball.p.y, b.p.z - M.ball.p.z);
-      if (d > 0.03) { M.ball = b; M.bounces = bo; M.fixN++; S.fixes++; S.maxFix = Math.max(S.maxFix, d); }
+// 届いた物を試合に入れる（座標は相手の向き → 180 度まわす）。点数が決めた側とずれていたら合わせて true
+export function applyMsg(M, m, age = 0) {
+  if (!m || typeof m !== 'object') return false;
+  if (m.k === 'hit' && m.b && m.b.p && m.b.v) M.remoteHit(flipBall(m.b), { kind: m.kind, timing: m.tm, grade: m.g, power: m.pw, serve: !!m.sv }, age);
+  else if (m.k === 'sw') M.remoteSwing(m.h, m.ty);
+  else if (m.k === 'toss') M.remoteToss();
+  else if (m.k === 'retoss') M.remoteRetoss();
+  else if (m.k === 'flt') M.fault(String(m.r || 'フォルト'), true);
+  else if (m.k === 'pt') {
+    const n = M.stats.points[0] + M.stats.points[1];
+    if (Number.isInteger(m.n) && m.n <= n) return false; // もう入れた点（同じ番号は 2 回入れない）
+    if (M.phase === 'point' && M.pointWinner == null) M.setupServe(); // フォルトのあとの間：こちらがまだ次のサーブ前でも入れる
+    M.point(m.w === 0 ? 1 : 0, String(m.r || ''), true);
+    const sc = m.sc, S = M.score;
+    if (sc && Array.isArray(sc.g) && Array.isArray(sc.p) && (S.games[0] !== sc.g[1] || S.games[1] !== sc.g[0] || S.pts[0] !== sc.p[1] || S.pts[1] !== sc.p[0] || S.server !== (sc.sv === 0 ? 1 : 0))) {
+      S.games = [sc.g[1] | 0, sc.g[0] | 0]; S.pts = [sc.p[1] | 0, sc.p[0] | 0]; S.server = sc.sv === 0 ? 1 : 0; return true;
     }
   }
-  // 毎フレーム（コマを進めたあと）：入力・ping を送る、相手の立ち位置を寄せる
+  return false;
+}
+// send(m, sure)：sure は確かな道（r）、そうでなければ速い道（f）。now()：壁の時計（秒）
+export function peerSync(M, send, now = () => performance.now() / 1000) {
+  const S = { rtt: 0.06, rttN: 0, buf: [], acc: 0, pingAcc: 0.4, gaps: [], lastSt: 0, fixes: 0, delay: 0.05 };
+  S.after = (events) => { for (const e of events) { const m = outMsg(e, M); if (m) send(m, true); } };
+  S.recv = (m) => {
+    if (!m || typeof m !== 'object') return null;
+    const w = now();
+    if (m.k === 'pi') { send({ k: 'po', c: m.c }, false); return null; }
+    if (m.k === 'po') { const v = w - m.c; if (v >= 0 && v < 5) S.rtt = S.rttN++ ? S.rtt * 0.8 + v * 0.2 : v; return null; }
+    if (m.k === 'st') {
+      if (S.lastSt) { S.gaps.push(w - S.lastSt); if (S.gaps.length > 60) S.gaps.shift(); }
+      S.lastSt = w;
+      S.buf.push({ w, x: -num(m.x, 40), z: -num(m.z, 40), yaw: num(m.y, 4) + Math.PI, run: num(m.r, 3) });
+      while (S.buf.length > 2 && S.buf[1].w < w - 1) S.buf.shift();
+      return null;
+    }
+    if (applyMsg(M, m, clamp(S.rtt / 2, 0, 0.3))) S.fixes++; // 届くまでの片道ぶん、球を先へ進める
+    return m.k === 'pt' || m.k === 'flt' ? 'score' : m.k === 'hit' ? 'hit' : null;
+  };
+  S.gap = () => (S.gaps.length ? S.gaps.reduce((a, b) => a + b, 0) / S.gaps.length : 0);
+  // 毎フレーム：自分の立ち位置（1 秒 30 回）と ping を送る。相手は 50ms 前の所を、届いた 2 つの間でなめらかに
   S.tick = (dt) => {
     S.acc += dt; S.pingAcc += dt;
-    if (S.acc >= 1 / SNAP_HZ) { S.acc = Math.min(S.acc - 1 / SNAP_HZ, 1 / SNAP_HZ); send({ k: 'i', mx: r2(S.inp.mx || 0), mz: r2(S.inp.mz || 0) }, false); }
+    const me = M.players[0];
+    if (S.acc >= 1 / SNAP_HZ) { S.acc = Math.min(S.acc - 1 / SNAP_HZ, 1 / SNAP_HZ); send({ k: 'st', x: r2(me.x), z: r2(me.z), y: r2(wrapA(me.yaw)), r: r2(me.run) }, false); }
     if (S.pingAcc >= 0.5) { S.pingAcc = 0; send({ k: 'pi', c: now() }, false); }
-    if (M.pendHit != null && M.t - M.pendHit > S.rtt * 1.5 + 0.35) M.pendHit = null; // 答えが来ない（ホストでは空ぶり）→ snapshot で直す
-    const P = S.peer, p = M.players[1];
-    if (P) {
-      const ahead = clamp(M.t - P.t, 0, 0.25), tx = P.x + P.vx * ahead, tz = P.z + P.vz * ahead, k = Math.min(1, dt * 12);
-      p.x += (tx - p.x) * k; p.z += (tz - p.z) * k; p.yaw += wrapA(P.yaw - p.yaw) * Math.min(1, dt * 14); p.run = P.run; p.auto = null;
-    }
+    const B = S.buf, p = M.players[1]; if (!B.length) return;
+    const t = now() - S.delay;
+    let q;
+    if (t <= B[0].w) q = B[0];
+    else if (t >= B[B.length - 1].w) { // まだ来ていない：最後の 2 つの速さで少しだけ先へ（0.1 秒まで）
+      const a = B[B.length - 2], b = B[B.length - 1], k = a && b.w - a.w > 1e-3 ? Math.min(t - b.w, 0.1) / (b.w - a.w) : 0;
+      q = a ? { x: b.x + (b.x - a.x) * k, z: b.z + (b.z - a.z) * k, yaw: b.yaw, run: b.run } : b;
+    } else { let i = B.length - 1; while (i > 0 && B[i - 1].w > t) i--; const a = B[i - 1], b = B[i], k = (t - a.w) / Math.max(1e-6, b.w - a.w); q = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + wrapA(b.yaw - a.yaw) * k, run: b.run }; }
+    p.x = q.x; p.z = q.z; p.yaw = q.yaw; p.run = q.run; p.auto = null;
   };
   return S;
 }
@@ -257,7 +200,7 @@ const gather = (pc, ms = 4000) => new Promise((res) => {
 });
 export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
   const pc = new RTCPeerConnection({ iceServers: L.ice });
-  const T = { pc, f: null, r: null, onMsg: null, onClose: null, closed: false, heard: Date.now(), sent: 0, recvN: 0, relay: false };
+  const T = { pc, f: null, r: null, onMsg: null, onClose: null, closed: false, heard: Date.now(), sent: 0, recvN: 0, relay: false, kind: '?' };
   const fail = (code) => Object.assign(new Error(code), { code });
   let lastR = 0;
   const delay = (sure, fn) => { // 確かめ用の遅れ：速い道は 1 通ずつばらばら、確かな道は順番を保つ
@@ -310,7 +253,7 @@ export async function connectRtc(L, { lag = null, timeoutMs = 15000 } = {}) {
   } catch (e) { try { pc.close(); } catch (er) { /* もう閉じた */ } throw e; }
   L.stop();
   T.heard = Date.now(); // つながった時から数える（ホストが相手を長く待っていても、始めてすぐ「とぎれた」にしない）
-  try { const st = await pc.getStats(); st.forEach((s) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') { const lc = st.get(s.localCandidateId), rc = st.get(s.remoteCandidateId); if ((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay')) T.relay = true; } }); } catch (e) { /* 分からなくてもよい */ }
+  try { const st = await pc.getStats(); st.forEach((s) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') { const lc = st.get(s.localCandidateId), rc = st.get(s.remoteCandidateId); const ty = [lc && lc.candidateType, rc && rc.candidateType]; if (ty.includes('relay')) T.relay = true; T.kind = ty.includes('relay') ? '中継' : ty[0] === 'host' && ty[1] === 'host' ? 'ローカル' : '直接'; } }); } catch (e) { /* 分からなくてもよい */ }
   return T;
 }
 // 確かめ用：?lag=50-200 → [50, 200]（localhost だけ）
