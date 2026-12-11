@@ -61,11 +61,13 @@ const CSS = `
 .tn .tn-note-big{all:unset;cursor:pointer;color:#2f6fb3;text-decoration:underline}
 .tn-ic{height:36px;min-width:36px;padding:0 10px;border:0;border-radius:10px;background:rgba(18,28,48,.72);color:#fff;font:800 13px ${FONT};white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
 .tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:84px;max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
-.tn-call{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;opacity:0}
+.tn-call{position:absolute;left:8px;right:8px;top:36%;text-align:center;pointer-events:none;opacity:0}
 .tn-call b{display:inline-block;font-size:clamp(30px,8vmin,56px);font-weight:900;color:#fff;-webkit-text-stroke:2px #1d2433;paint-order:stroke fill;text-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap;letter-spacing:.04em}
 .tn-call small{display:block;margin-top:2px;font-size:clamp(16px,4.4vmin,24px);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #1d2433;paint-order:stroke fill;white-space:nowrap}
 .tn-call.show{animation:tnCall 1.5s ease-out forwards}
-@keyframes tnCall{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes tnCall{0%{opacity:0}12%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.tn-call.show b,.tn-call.show small{animation:tnCallPop .33s ease-out} /* 大きくなるのは文字だけ（箱は画面の内に収める） */
+@keyframes tnCallPop{0%{transform:scale(.6)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
 .tn-pop{position:absolute;left:0;top:0;font-weight:900;font-size:18px;white-space:nowrap;pointer-events:none;color:#fff;-webkit-text-stroke:4px #141a28;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.45);opacity:0}
 .tn-pop.just{color:#ffd23f;font-size:21px}
 .tn-pop.perfect{color:#ffd23f;font-size:24px;letter-spacing:.04em}
@@ -688,8 +690,10 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     // ボタンの上の札（約 38px）からさらに 24px 以上上へ。画面の端からはみ出さない
     const rr = root.getBoundingClientRect(), hb = hitBtn.getBoundingClientRect();
     if (hb.height) y = Math.min(y, hb.top - rr.top - 10 - 38 - 24);
-    x = clamp(x, 90, r.clientWidth - 90); y = Math.max(y, 120);
-    const [t1, t2] = String(text).split('|'); popEl.textContent = t1; if (t2) { const s = document.createElement('small'); s.textContent = t2; popEl.appendChild(s); } popEl.className = 'tn-pop ' + cls; popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    y = Math.max(y, 120);
+    const [t1, t2] = String(text).split('|'); popEl.textContent = t1; if (t2) { const s = document.createElement('small'); s.textContent = t2; popEl.appendChild(s); } popEl.className = 'tn-pop ' + cls;
+    const hw = Math.min(r.clientWidth / 2 - 6, popEl.offsetWidth / 2 + 8); x = clamp(x, hw, r.clientWidth - hw); // 文字の幅に合わせて画面の内へ
+    popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     void popEl.offsetWidth; popEl.classList.add('show');
   }
 

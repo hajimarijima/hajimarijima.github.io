@@ -5756,13 +5756,18 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       assert.ok(ss.z < sp2.z - 0.25 && sp2.z < 2.6 && sp2.z < sg.z - 2, 'PERFECT のスライスはネットすれすれ・真ん中はさらに手前：' + [ss.z, sp2.z, sg.z].map((x) => x.toFixed(2)));
       assert.ok(fall('normal', 0, fr).v > fall('normal', 0.12, fr).v + 0.4, '真ん中は少し速い');
     }
-    // ひっさつスマッシュ：打ち返すたびにたまる（時間ではたまらない）→ 満タンの知らせ → 押すと次の 1 球が速く奥の隅へ（入る）
-    { const S = TM.makeMatch({ seed: 4 }), p0 = S.players[0]; for (let i = 0; i < 600; i++) S.step(1 / 60, [{}, {}]); assert.strictEqual(p0.charge, 0, '時間ではたまらない');
-      let full = 0; const A = TM.makeNpc('hard', 2), B = TM.makeNpc('easy', 9);
-      for (let i = 0; i < 60 * 120 && !full; i++) { const a = A.read(S, 0); a.skill = false; S.step(1 / 60, [a, B.read(S, 1)]); if (S.events.some((e) => e.type === 'full' && e.side === 0)) full = S.stats.points[0] + S.stats.points[1] + 1; }
-      assert.ok(full && p0.charge === 1, '6 回打ち返すと満タン（知らせが出る）');
-      let sk = null; for (let i = 0; i < 60 * 60 && !sk; i++) { const a = A.read(S, 0); a.skill = true; S.step(1 / 60, [a, B.read(S, 1)]); sk = S.events.find((e) => e.type === 'hit' && e.side === 0 && e.skill) || null; }
+    // ひっさつスマッシュ：ラリー中の時間でたまる（15 秒で満タン・サーブ前の待ちではたまらない・点が入ったら 0 から）→ 満タンの知らせ → 押すと次の 1 球が速く奥の隅へ（入る）
+    { const S = TM.makeMatch({ seed: 4 }), p0 = S.players[0], p1 = S.players[1]; for (let i = 0; i < 600; i++) S.step(1 / 60, [{}, {}]); assert.strictEqual(p0.charge, 0, 'サーブ前の待ちではたまらない');
+      assert.strictEqual(TR.SMASH.secs, 15);
+      let full = 0, rt = 0, reset = 0; const A = TM.makeNpc('hard', 2), B = TM.makeNpc('hard', 9);
+      for (let i = 0; i < 60 * 600 && !full; i++) { const a = A.read(S, 0), b = B.read(S, 1); a.skill = false; b.skill = false; const inR = S.phase === 'rally' && S.live; S.step(1 / 60, [a, b]); if (inR) rt += 1 / 60;
+        if (S.events.some((e) => e.type === 'point')) { if (p0.charge === 0 && p1.charge === 0) reset++; else reset = -1e9; rt = 0; }
+        if (S.events.some((e) => e.type === 'full' && e.side === 0)) full = rt; }
+      assert.ok(full > 14.9 && full < 15.1 && p0.charge === 1 && p1.charge === 1 && reset >= 0, `ラリーが 15 秒続くと満タン（${full.toFixed(2)} 秒・両方とも）`);
+      let sk = null; for (let i = 0; i < 60 * 60 && !sk; i++) { const a = A.read(S, 0), b = B.read(S, 1); a.skill = true; b.skill = false; S.step(1 / 60, [a, b]); sk = S.events.find((e) => e.type === 'hit' && e.side === 0 && e.skill) || null; }
       assert.ok(sk && sk.kind === 'smash' && p0.charge === 0 && !p0.armed && Math.hypot(sk.ball.v.x, sk.ball.v.y, sk.ball.v.z) > 22, '押すと次の 1 球がひっさつスマッシュ（速い）・たまりは 0 に');
+      let pt = false; for (let i = 0; i < 60 * 60 && !pt; i++) { const a = A.read(S, 0), b = B.read(S, 1); a.skill = false; b.skill = false; S.step(1 / 60, [a, b]); pt = S.events.some((e) => e.type === 'point'); }
+      assert.ok(pt && p0.charge === 0 && p1.charge === 0 && !p1.armed, '点が入ると、両方とも 0 から（満タンだった相手も）');
       for (const from of [{ x: 1, y: 0.9, z: 9 }, { x: -2, y: 1.4, z: 11 }, { x: 0, y: 2.6, z: 5 }, { x: 3, y: 0.7, z: 10.5 }]) { const p = TR.planHit({ side: 0, from, off: 0.5, kind: 'smash', skill: true, opp: { x: 1, z: -9 }, rand: () => 0.5 }), tr = TR.trajectory(TR.newBall(from, p.v, p.spin), 5, 1 / 120, true), b = tr.pts.find((q) => q.bounces === 1); assert.ok(b && !tr.net && b.z < -7.5 && b.x < -2.5 && Math.abs(b.x) < TR.COURT.halfW, 'ひっさつスマッシュは相手のいない奥の隅に入る（合い方でずれない）'); } }
     // コンピューター同士：スマッシュは決まりやすいが、返される時もある（ラリーが長引きすぎない）
     { let sm = 0, won = 0, ret = 0, pts = 0; for (let seed = 1; seed <= 2; seed++) { const S = TM.makeMatch({ seed: seed * 7 }), A = TM.makeNpc('hard', seed), B = TM.makeNpc('hard', seed + 50); let pend = null, smr = null;
@@ -5956,6 +5961,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
   // 特技はひっさつスマッシュだけ（ボタンは満タンで光る・打つ時は魔法陣）。対戦は管理者（staff）だけにつなぐ
   const gsrc = fs.readFileSync(path.join(ROOT, 'js', 'tennis', 'game.js'), 'utf8');
   assert.ok(/const NO_SKILL = false;/.test(gsrc) && /const npcSkill = 'smash';/.test(gsrc) && /\.tn-skill\.full\{animation:tnFull/.test(gsrc) && /e\.type === 'full'/.test(gsrc) && /magicCircle\(new THREE\.Vector3\(hp\.x, 0, hp\.z\)/.test(gsrc), 'ひっさつスマッシュ：満タンで光る・知らせる・魔法陣');
+  assert.ok(/\.tn-call\{position:absolute;left:8px;right:8px;/.test(gsrc) && /@keyframes tnCall\{0%\{opacity:0\}/.test(gsrc) && /\.tn-call\.show b,\.tn-call\.show small\{animation:tnCallPop/.test(gsrc), '点の時の大きな文字：箱は画面の内（大きくなるのは文字だけ）');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
   assert.ok(/const tnNet = \(\) => \(W\.mode === 'live' && W\.me && W\.me\.staff \?/.test(m), '対戦は管理者だけ');
 });

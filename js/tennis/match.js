@@ -51,6 +51,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sm
     if (M.phase === 'point' || M.phase === 'over') return;
     M.judging = false; M.phase = 'point'; M.phaseT = 0; M.pointWinner = winner; M.pointReason = reason; M.pred = null;
     M.stats.points[winner]++; M.stats.rallyMax = Math.max(M.stats.rallyMax, M.rally);
+    for (const p of M.players) { p.charge = 0; p.armed = false; } // 点が入ったらスマッシュは 0 から
     if (reason === 'エース') M.stats.aces[winner]++;
     const res = addPoint(M.score, winner);
     M.serveTry = 1;
@@ -94,7 +95,6 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sm
     b.v = pl.v; b.spin = { ...pl.spin }; b.rolling = false;
     M.lastHitter = p.side; M.lastHitT = M.t; M.bounces = 0; M.netTouched = false; M.serving = false; M.rally++;
     if (skill) { p.armed = false; p.charge = 0; M.stats.skills[p.side]++; }
-    else if (!dive) gain(p); // 打ち返すたびにスマッシュがたまる
     if (tm.word === 'just') M.stats.just[p.side]++;
     if (kind === 'smash') M.stats.smash[p.side]++;
     sw.hit = true; sw.contact = phase;
@@ -104,7 +104,8 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sm
     predict();
   }
   // スマッシュのたまり：1 打ち返しで 1/SMASH.hits。満タンになった時に知らせる（ボタンが光る）
-  function gain(p) { if (p.armed || p.charge >= 1) return; p.charge = Math.min(1, p.charge + 1 / SMASH.hits + 1e-9); if (p.charge >= 1) emit({ type: 'full', side: p.side }); }
+  // スマッシュのたまり：ラリーが続いている間の時間で（SMASH.secs 秒で満タン）。点が入ったら 0 から。満タンになった時に知らせる（ボタンが光る）
+  function gain(p, dt) { if (p.armed || p.charge >= 1) return; p.charge = Math.min(1, p.charge + dt / SMASH.secs); if (p.charge >= 1) emit({ type: 'full', side: p.side }); }
   function doServe(p, inp) {
     const b = M.ball, sc = M.score, y = b.p.y;
     // 上がっている途中で当てた（トスの直後の早押し・連打）＝はやい。いちばん良いのは、落ちてきた球が打ち頃（2.55）を通る瞬間だけ
@@ -163,6 +164,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sm
   function step(dt, inputs) {
     M.t += dt; M.phaseT += dt; M.events = [];
     const P = M.players;
+    if (M.phase === 'rally' && M.live) for (const p of P) gain(p, dt); // ラリー中の時間でスマッシュがたまる（両方の画面で同じ時計）
     // 入力：走る・振る・スキル
     P.forEach((p, i) => {
       const inp = inputs[i] || {};
@@ -285,7 +287,7 @@ export function makeMatch({ seed = 1, firstServer = 0, gamesToWin, skills = ['sm
     if (o.timing === 'just') M.stats.just[1]++;
     if (o.kind === 'smash') M.stats.smash[1]++;
     const sk = !!o.skill && o.kind === 'smash'; // 相手のひっさつスマッシュ（球は届いた形のまま。演出だけ両方の画面で同じに）
-    if (sk) { p.armed = false; p.charge = 0; M.stats.skills[1]++; } else if (!o.serve && o.kind !== 'dive') gain(p);
+    if (sk) { p.armed = false; p.charge = 0; M.stats.skills[1]++; }
     M.lastShot = { side: 1, kind: o.kind || 'normal', skill: sk, t: M.t, power: o.power || 1, timing: o.timing || 'ok', grade: o.grade };
     emit({ type: 'hit', side: 1, kind: o.kind || 'normal', skill: sk, serve: !!o.serve, timing: o.timing || 'ok', grade: o.grade, power: o.power || 1, x: ball.p.x, y: ball.p.y, z: ball.p.z, remote: true });
     let left = clamp(age, 0, 0.6);

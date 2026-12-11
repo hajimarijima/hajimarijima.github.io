@@ -10,9 +10,9 @@ export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh:
 // 人が打つ時はゆるく：当たる間を広く・届く遠さを長く・ずれの割りを大きく（ジャストの幅が広い）。コンピューターの強さは変えない
 export const EASY = { win0: 0.08, win1: 0.94, reach: 1.95, reachHigh: 3.25, div: 0.44, just: 0.42 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
 export const SKILL_CHARGE = 7; // （前の版：時間でたまる秒。今は使わない）
-// ひっさつスマッシュ：自分が打ち返すたびに 1/hits たまる（サーブ・とびつきは数えない）。満タンでボタンが光り、押すと次の 1 球がスマッシュ
+// ひっさつスマッシュ：ラリーが続いている間の時間でたまる（secs 秒で満タン・点が入ったら 0 から）。満タンでボタンが光り、押すと次の 1 球がスマッシュ
 //   速く、相手のいない奥の隅へ。決まりやすいが、相手の近くに来れば返せる（コンピューターも少しは返す）
-export const SMASH = { hits: 6, speed: 29, tough: 0.32, npcMiss: { easy: 0.85, normal: 0.7, hard: 0.55 } }; // npcMiss：コンピューターが返しそこねる割合
+export const SMASH = { secs: 15, speed: 29, tough: 0.32, npcMiss: { easy: 0.85, normal: 0.7, hard: 0.55 } }; // npcMiss：コンピューターが返しそこねる割合
 // PERFECT のさらに真ん中（表示は同じ PERFECT）：ロブはさらに奥・スライスはさらに手前・速さも少し上がる
 export const SWEET = 0.07;
 export const MOVE = { speed: 5.6, turn: 18 }; // 走る速さ・向きを変える速さ（ラジアン／秒）
