@@ -31,11 +31,42 @@ export function startStadiumTop({ VT, people }) {
 
   // 札（競技場の屋根の上に 1 行）
   const box = GC.box, mid = box.getCenter(new THREE.Vector3());
-  const el = document.createElement('div'); el.className = 'stad-top'; el.style.visibility = 'hidden';
-  const lab = new CSS2DObject(el); lab.position.set(mid.x, box.max.y + 2.2, mid.z); scene.add(lab);
-  let text = '', near = true;
+  // 札は包み（CSS2D が位置を決める）の中。ほかの札と重なる時は、中の札を上へずらす（ずらしきれない時は隠す。競技場の札がいちばん後回し）
+  const wrap = document.createElement('div'); wrap.style.pointerEvents = 'none';
+  const el = document.createElement('div'); el.className = 'stad-top'; el.style.visibility = 'hidden'; el.style.position = 'relative'; wrap.append(el);
+  const lab = new CSS2DObject(wrap); lab.position.set(mid.x, box.max.y + 2.2, mid.z); scene.add(lab);
+  let text = '', near = true, lift = 0, clash = false;
   const fit = () => { el.style.fontSize = ''; let fs = parseFloat(getComputedStyle(el).fontSize) || 14; while (el.scrollWidth > el.clientWidth + 0.5 && fs > 10) { fs -= 0.5; el.style.fontSize = fs + 'px'; } };
-  const showBar = () => { const on = !!text && near; el.style.visibility = on ? 'visible' : 'hidden'; lab.visible = on; };
+  const showBar = () => { const on = !!text && near; el.style.visibility = on && !clash ? 'visible' : 'hidden'; lab.visible = on; };
+  // 重なりを見る相手：画面の札（CSS2D）のうち、見えている物すべて（出来事の看板・吹き出し・建物の名札・村人の名札）
+  const nameTags = new Set();
+  const hit = (a, b, m = 3) => a.left < b.right + m && a.right > b.left - m && a.top < b.bottom + m && a.bottom > b.top - m;
+  const labelRects = () => {
+    const root = T.labels && T.labels.domElement; if (!root) return [];
+    const out = [];
+    for (const n of root.children) {
+      if (n === wrap || n.style.display === 'none' || nameTags.has(n)) continue;
+      for (const e of n.classList.length ? [n] : n.children) { // 包みの中の札も
+        if (nameTags.has(e) || e.style.visibility === 'hidden' || e.hidden) continue; // getComputedStyle は重いので、札に書いた隠し方だけを見る
+        const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(r);
+      }
+    }
+    return out;
+  };
+  const unclash = () => {
+    if (!text || !near || !lab.visible) return;
+    const area = (T.labels && T.labels.domElement.getBoundingClientRect()) || { top: 0 };
+    const rs = labelRects();
+    el.style.top = '0px'; let r = el.getBoundingClientRect(), up = 0;
+    for (let k = 0; k < 12; k++) { // 重なる札の上へ、順に持ち上げる
+      const o = rs.find((q) => hit({ left: r.left, right: r.right, top: r.top - up, bottom: r.bottom - up }, q)); if (!o) break;
+      up = r.bottom - o.top + 4;
+    }
+    const top = r.top - up, still = rs.some((q) => hit({ left: r.left, right: r.right, top, bottom: r.bottom - up }, q));
+    clash = still || top < area.top + 44; // 地図の上のはし（日数などの札）にかかる時も隠す
+    lift = clash ? 0 : up; el.style.top = -lift + 'px';
+    showBar();
+  };
   const bar = { el, host() {}, tick() {}, set(t) { if (t === text) return; text = t; el.textContent = t; showBar(); if (t) fit(); }, get text() { return text; } };
 
   // トップで歩いている村人（本人）
@@ -71,16 +102,18 @@ export function startStadiumTop({ VT, people }) {
     onResult: (r) => saveStadiumResult(r),
   });
   // 毎コマ：カメラが遠い時は描かない（動きだけ）
-  let last = 0;
+  let last = 0, frame = 0;
   const loop = (now) => {
     requestAnimationFrame(loop);
     if (now - last < 15) return; last = now; // 画面の更新より速くは回さない
     const cp = T.camera.position, d = Math.hypot(cp.x - mid.x, cp.z - mid.z);
     const n = d <= NEAR; if (n !== near) { near = n; showBar(); }
     group.visible = near;
-    try { updateOthers(now); api.tick(!near); } catch (e) { console.warn('stadium top', e); }
+    // 札の重なりは 0.2 秒ごとに見る
+    try { updateOthers(now); api.tick(!near); if (now - frame > 200) { frame = now; unclash(); } } catch (e) { console.warn('stadium top', e); }
   };
   requestAnimationFrame(loop);
-  T.stadiumGames = { api, group, bar, toTop, toPlay, get text() { return text; } }; // 確かめ用
+  // 確かめ用：overlaps() は競技場の札とほかの札の重なりの数（見えている時だけ）
+  T.stadiumGames = { api, group, bar, toTop, toPlay, get text() { return text; }, get lift() { return lift; }, get hidden() { return clash; }, overlaps: () => (el.style.visibility === 'visible' ? labelRects().filter((q) => hit(el.getBoundingClientRect(), q, 0)).length : 0) };
   return T.stadiumGames;
 }
