@@ -5604,6 +5604,33 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 
+at('新しい建物と村人の出来事（ためし）：管理者か手元だけ・日付と村人で決まる（同じ日は同じ）・admin を出さない・警察署は 1_t324 さんが署長→次の日に警察庁・サーバーに書かない', async () => {
+  const R = await import(require('url').pathToFileURL(path.join(ROOT, 'js', 'townevents_rules.js')).href);
+  const vs = [{ key: 'a1', name: '1_t324', display: '1_t324' }, { key: 'a2', name: 'kuu40932', display: 'kuu40932' }, { key: 'a3', name: '____ayu.s2zt', display: '____ayu.s2zt' }, { key: 'w', name: '_winter0203', display: '_winter0203' }, { key: 'h', name: 'hidden_one', display: 'hidden_one', hidden: true }];
+  for (let k = 4; k < 30; k++) vs.push({ key: 'v' + k, name: 'mura' + k, display: 'mura' + k });
+  const d0 = R.EV_START, d1 = '2026-12-12';
+  assert.deepStrictEqual(R.eventsOn(d0, vs), R.eventsOn(d0, vs), '同じ日は同じ');
+  assert.notDeepStrictEqual(R.eventsOn(d0, vs).map((e) => e.text), R.eventsOn(d1, vs).map((e) => e.text), '日がちがえばちがう');
+  for (const d of [d0, d1, '2026-12-20']) for (const e of R.eventsOn(d, vs)) {
+    assert.ok(!e.who.includes('w') && !e.who.includes('h') && !/winter0203|admin/.test(e.text), 'admin・かくれた人は出ない');
+    assert.ok(e.text && !/[{}]/.test(e.text) && !/\n/.test(e.text) && e.bubble.length <= 14, '1 行・吹き出しは短く');
+    assert.ok(R.EV_BLDGS.some((b) => b.id === e.bid) && e.hour >= 8 && e.hour <= 20);
+  }
+  const e0 = R.eventsOn(d0, vs), e1 = R.eventsOn(d1, vs);
+  assert.ok(e0.some((e) => e.bid === 'police' && e.kind === 'head' && e.text === '1_t324さんが警察署の署長になりました'), '最初は 1_t324 さんが署長');
+  assert.ok(e1.some((e) => e.bid === 'police' && e.kind === 'up' && /警察署が警察庁になりました（1_t324さんが長官に）/.test(e.text)), '次の日に警察庁');
+  assert.ok(e0.some((e) => e.bid === 'park') && e0.some((e) => e.bid === 'paddy'), 'ゆうえんち・田んぼの出来事もある');
+  const S = R.bldgStatus('2026-12-14', vs);
+  assert.strictEqual(S.police.name, '警察庁'); assert.strictEqual(S.police.head, '1_t324'); assert.strictEqual(S.park.head, 'kuu40932'); assert.strictEqual(S.dentist.head, '____ayu.s2zt');
+  assert.ok(S.police.log.length > 3 && S.police.log[0].md === '12/14' && S.police.log[S.police.log.length - 1].md === '12/11', '記録は新しい順');
+  // 出し分け：トップの島（js/town.js）は管理者（W.me.staff）か localhost の時だけ読み込む。受け口・data/ には書かない
+  const tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
+  assert.ok(/const evLocal = \/\^\(localhost\|127\\\.0\\\.0\\\.1\|\\\[::1\\\]\)\$\/\.test\(location\.hostname\)/.test(tw) && /if \(W && W\.me && W\.me\.staff\) evGo\(\)/.test(tw), '管理者か手元だけ');
+  const src = ['townevents.js', 'townevents_rules.js'].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+  assert.ok(!/fetch\(|localStorage\.setItem|apiUrl|workers\.dev/.test(src), 'サーバーに書かない');
+  assert.ok(/ch\.rotation\.y = Math\.atan2\(end\.x - st\.x, end\.z - st\.z\)/.test(src) && /face\(ch, Math\.atan2\(dx, dz\), dt\)\) \{ const st/.test(src), '進む向きを向いてから歩く');
+});
+
 (async () => {
   for (const [name, fn] of asyncTests) { await fn(); ok++; console.log('OK  ' + name); }
   console.log(`\nぜんぶ通りました（${ok} 件）`);

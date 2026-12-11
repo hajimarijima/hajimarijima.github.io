@@ -340,7 +340,7 @@ async function main() {
   terrain.update(controls.target);
   for (let i = 0; i < (LITE ? 10 : 40) && terrain.pending; i++) terrain.update(controls.target); // 近くは開いた時に作っておく（スマホは少しだけ。残りは動き出してから少しずつ）
   const VIEW_UNITS = VIEW_R * 16 * BLOCK;
-  window.TOWN.terrain = terrain;
+  window.TOWN.terrain = terrain; window.TOWN.terrainGen = terrainGen; // terrainGen：見た目だけの森の木・岩（新しい建物（ためし。js/townevents.js）が重ならない所をさがす）
   let caveSync = null;
   // 大きな島の洞窟の入口（js/terrain_gen.js の mainLandFeatures）：石の岩場（高さ 5 ブロック）に開いた口の天井（3〜5 ブロック）と、奥の暗がり。
   //   天井の上の面・前の面は岩場と同じ高さ・同じ面にそろえる（すき間も段もない）。横は口の壁にぴったり
@@ -2859,7 +2859,7 @@ async function main() {
         if (ad != null && (!fh || ad < fh.d) && (!o || ad < h.distance)) { closeCard(); closeChestPop(); goArcade(townSay); return; }
         // 家並みの家の箱に当たっていれば、施設の形（pick）が家より手前に本当にある時だけ施設（施設の大きな箱が家にかぶっても、家を押せば家の中）
         const facD = (f) => { if (!f.f.pick) return f.d; const x = ray.intersectObject(f.f.pick, true).find((q) => { for (let a = q.object; a; a = a.parent) if (!a.visible) return false; return !q.object.isSprite && !q.object.isPoints; }); return x ? x.distance : Infinity; };
-        if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || facD(fh) < vh0.d) { closeCard(); closeChestPop(); openFacility(fh.f.kind, { config, model: fh.f.model }); return; } }
+        if (fh && (!o || fh.d < h.distance)) { const vh0 = VT && VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || facD(fh) < vh0.d) { closeCard(); closeChestPop(); if (fh.f.open) fh.f.open(); else openFacility(fh.f.kind, { config, model: fh.f.model }); return; } } // open：新しい建物（ためし・管理者だけ。js/townevents.js）は自分のカード
         if (o) { openBuilding(o.userData.hutB); return; } }
       // 家並み（js/village_top.js）の家：押すと家の中（js/hutrooms.js）
       { const vh = VT && VT.houseAt && VT.houseAt(ray.ray); if (vh) { closeCard(); import('./play/village.js').then((m) => (vh.apt ? m.openVillageApt(vh.apt, config) : m.openVillageHouse(vh.v, config))); return; } } // マンション（テスト）は住む人の一覧
@@ -3278,6 +3278,10 @@ async function main() {
     if (p) { p.ch.position.set(d.x, 0, d.z); p.ch.rotation.y = VT.arcade.face; if (p.pos) { p.pos.x = d.x; p.pos.z = d.z; } flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 13); }
     else flyTo(() => ({ x: d.x, z: d.z }), 26);
   }).catch(() => {});
+  // 新しい建物と村人の出来事（ためし。js/townevents.js）：遊ぶの「役職」「レイド」と同じく、管理者（W.me.staff）か手元（localhost。?events=0 で消す）だけ。ほかの人には何も変わらない
+  { const evLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('events') !== '0';
+    const evGo = () => import('./townevents.js').then((m) => m.startTownEvents({ VT, world, villagers: D.villagers })).catch((e) => console.warn('新しい建物', e));
+    if (evLocal) evGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) evGo(); }).catch(() => {}); }
 }
 
 // 拠点の場所の投票中の帯（地図の上）。票はコメントを数えた数（15 分ごとの受付で数え直す）

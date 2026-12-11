@@ -132,7 +132,8 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
   const objMeshes = new Map(); // チャンク → 木と岩をまとめた 1 つのメッシュ（近い・遠いで形がちがう）
   const keyOf = (ci, cj) => ci + ',' + cj;
   const stepFor = (d) => (d <= lod[0] ? 1 : d <= lod[1] ? 2 : 4);
-  const objectsOf = (ci, cj) => { const k = keyOf(ci, cj); let o = objCache.get(k); if (!o) { o = gen.chunkObjects(ci, cj); objCache.set(k, o); if (objCache.size > 2000) objCache.delete(objCache.keys().next().value); } return o; };
+  let objDrop = null; // 見た目だけの木・岩のうち描かない物（api.dropObjects。新しい建物（ためし・管理者だけ。js/townevents.js）の敷地）
+  const objectsOf = (ci, cj) => { const k = keyOf(ci, cj); let o = objCache.get(k); if (!o) { o = gen.chunkObjects(ci, cj); if (objDrop) o = { trees: o.trees.filter((t) => !objDrop(t.x, t.z)), rocks: o.rocks.filter((r) => !objDrop(r.x, r.z)) }; objCache.set(k, o); if (objCache.size > 2000) objCache.delete(objCache.keys().next().value); } return o; };
   // 木と岩：チャンクごとに 1 つのメッシュ（その中の箱を全部まとめた形）。近いチャンクは細かい木と岩、遠いチャンクは簡単な木だけ。
   // カメラが動いたら、変わったチャンクだけ作り直す（1 フレームに perFrame 個まで）
   function updateObjects() {
@@ -153,6 +154,8 @@ export function makeTerrainView(scene, gen, { radius = 8, lod = [2, 5], perFrame
   }
   const api = {
     gen, counts: {},
+    // fn(x, z) が true の木・岩を描かない（作ってあるチャンクも作り直す）
+    dropObjects(fn) { objDrop = fn; objCache.clear(); for (const c of objMeshes.values()) { group.remove(c.g); c.g.userData.dispose(); } objMeshes.clear(); },
     // 毎フレーム呼ぶ。p はカメラの見ている所（controls.target）
     update(p) {
       const ci = Math.floor(p.x / (CHUNK * BLOCK)), cj = Math.floor(p.z / (CHUNK * BLOCK));
