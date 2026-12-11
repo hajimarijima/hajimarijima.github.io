@@ -413,23 +413,34 @@ async function battle() {
   const setSt = (f) => { UU(f.id).forEach((u) => { const box = u.querySelector('.dg-st'); if (box) box.innerHTML = Object.entries(f.st).map(([k, v]) => `<span class="dg-sti ${G.STATUS[k].good ? 'good' : 'bad'}" data-k="${k}">${ic(G.STATUS[k].icon, 14)}${k === 'stun' ? '' : `<b>${v.t}</b>`}</span>`).join(''); }); };
   // 数字：種類で色と出方を変える（物理＝白、魔法＝紫、会心＝金で大きく「会心！」、回復＝緑、毒＝黄緑、守りで減った＝水色に盾）。
   //   同じ人に続けて出る数字は、空いている段に下へずらして重ならない（会心は 2 段ぶん）。はねて上へふわっと消える
-  const lanes = {};
+  //   出す所は、札の下のまん中から順に（左右・もう 1 段下・札の上）さがして、ほかの人の札・出ている数字・舞台の外にかからない所
+  const nums = new Set(); // 出ている数字の場所（画面の座標）
   const float = (id, html, cls) => {
     const u = U(id); if (!u) return;
-    // スマホの縦画面（縦の列）は、下にすぐ手前の人の札があるので、段は下へ積まずに左右 2 つ（会心は 2 つぶん・まん中）
-    const VERT = matchMedia('(max-width: 699px) and (orientation: portrait)').matches && !U(id).classList.contains('boss');
-    const L = lanes[id] || (lanes[id] = VERT ? [0, 0] : [0, 0, 0, 0, 0]), need = cls.includes('crit') ? 2 : 1;
-    let at = L.findIndex((x, i) => i + need <= L.length && L.slice(i, i + need).every((y) => !y));
-    if (at < 0) at = L.indexOf(Math.min(...L)) % (L.length - need + 1);
-    const mine = ++float.n; for (let i = 0; i < need; i++) L[at + i] = mine;
     const s = document.createElement('span'); s.className = 'dg-num ' + cls;
-    if (VERT) { s.style.setProperty('--dy', '0px'); s.style.setProperty('--dx', (need === 2 ? 0 : at ? 24 : -24) + 'px'); }
-    else { s.style.setProperty('--dy', at * 34 + 'px'); s.style.setProperty('--dx', (at % 2 ? 20 : -14) + 'px'); } // 段は 34px（はねて 1.25 倍になっても下の段と重ならない）
+    s.style.visibility = 'hidden'; s.innerHTML = html; u.append(s);
+    const ur = u.getBoundingClientRect(), sr = $('.dg-stage').getBoundingClientRect(), w = s.offsetWidth, h = s.offsetHeight;
+    const big = cls.includes('crit') ? 0.4 : 0.25; // はねて大きくなる分
+    const box = (dx, dy) => { const x0 = ur.left + s.offsetLeft - w / 2 + dx, y0 = ur.top + s.offsetTop + dy; return { l: x0 - w * big / 2, r: x0 + w * (1 + big / 2), t: y0 - 36, b: y0 + h * (1 + big) }; };
+    const cross = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    const others = [...root.querySelectorAll('.dg-u:not(.down)')].filter((x) => x !== u).map((x) => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+    const above = -(s.offsetTop + h * (1 + big) + 6);
+    const cand = [];
+    for (const dy of [0, 30, above, 60, above - 34]) for (const dx of [0, -28, 28, -56, 56, -84, 84]) cand.push([dx, dy]);
+    let pick = null;
+    for (const [dx, dy] of cand) {
+      const b = box(dx, dy);
+      if (b.l < sr.left + 2 || b.r > sr.right - 2 || b.t < sr.top || b.b > sr.bottom - 2) continue;
+      if (others.some((o) => cross(b, o)) || [...nums].some((n) => cross(b, n))) continue;
+      pick = [dx, dy, b]; break;
+    }
+    if (!pick) pick = [0, 0, box(0, 0)];
+    s.style.setProperty('--dx', pick[0] + 'px'); s.style.setProperty('--dy', pick[1] + 'px'); s.style.visibility = '';
+    nums.add(pick[2]);
     const life = (cls.includes('crit') ? 1.35 : cls.includes('st') ? 1.1 : 1.0) / speed;
-    s.style.animationDuration = life + 's'; s.innerHTML = html; u.append(s);
-    setTimeout(() => { s.remove(); for (let i = 0; i < L.length; i++) if (L[i] === mine) L[i] = 0; }, life * 1000 + 30);
+    s.style.animationDuration = life + 's';
+    setTimeout(() => { s.remove(); nums.delete(pick[2]); }, life * 1000 + 30);
   };
-  float.n = 0;
   // 技の結果（当たり・回復・状態・倒れる）をまとめて出す。当たった瞬間に stage3d から呼ばれる
   // 効果音：技ごとの音（魔法・矢・回復・守り・呪い）は最初に当たった時に 1 回。当たりの音は会心だと重く、ボスは「ずしん」
   //   放つ音（弓の弦・火の玉・雷・メテオの落ちる音・魔法陣）は stage3d が動きに合わせて鳴らす

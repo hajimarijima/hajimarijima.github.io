@@ -87,10 +87,13 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
 
   // ---------- 仲間・敵を作る ----------
   const byside = { a: fighters.filter((f) => f.side === 'a'), e: fighters.filter((f) => f.side === 'e') };
-  // 並び：縦の列。仲間は左、敵は右に、手前から奥へ 1 体ずつ（行 0 がいちばん手前）。奥の行ほど少し外へずらして奥行きを見せる
-  //   1 行おきに外へずらす（ジグザグ）ので、手前の人の頭の上の札が、すぐうしろの人の体にかからない。まん中は、歩いて行き来できるすき間を空ける
+  // 並び：縦の列。仲間は左、敵は右に、手前から奥へ 1 体ずつ（行 0 がいちばん手前）。まん中は、歩いて行き来できるすき間を空ける
   //   ボスは大きいので、奥の 2 行の所（手前の手下をかくさない）。並び順は毎回同じ
-  const GAP0 = 1.5, ROW = 4.0, DX = 0.2, ZX = 1.4, CAM_EL = 0.95; // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン）
+  // カメラは横から少し上（見下ろし 17 度ほど）：顔と体の横が見える。縦長（スマホ）と横長（タブレット・PC）で並びの間と画角を変える
+  //   横から見るので奥の人は手前の人のうしろに重なりやすい：1 行おきに外へ大きくずらし（ジグザグ）、行の間を広くとる
+  const narrow = host.clientWidth < 700 || host.clientWidth / Math.max(1, host.clientHeight) < 1;
+  if (!narrow) cam.fov = 16; // 横長：遠くから細い画角で（手前の人だけ大きくなりすぎない）
+  const GAP0 = narrow ? 1.1 : 1.5, ROW = narrow ? 5.6 : 6, DX = narrow ? 0 : 1.0, ZX = narrow ? 3.2 : 2.4, CAM_EL = 0.3; // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン） // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン）
   const colX = (i) => GAP0 + hwS + DX * i + (i % 2 ? ZX : 0); // 行 i の立ち位置（まん中からの横の距離）
   const rowZ = (i) => (1.5 - i) * ROW; // 行 0 が手前（カメラ側）
   const built = {}; for (const f of fighters) built[f.id] = build(f);
@@ -991,8 +994,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       target.y += off * worldH / 2 / Math.cos(EL);
       if (pass === 2) place(hi);
     }
-    // 札の幅：同じ行の仲間と敵の間まで（スマホは 84px まで。行の間は ROW で、札がうしろの人の体にかからない高さを空けてある）
-    S.hudW = Math.max(36, Math.min(maxW, w < 700 ? 84 : maxW, Math.floor(slotPx() - 4)));
+    // 札の幅：同じ行の仲間と敵の間まで（縦長は 60px まで：ジグザグのとなりの行の体にかからない幅）
+    S.hudW = Math.max(36, Math.min(maxW, narrow ? 60 : maxW, Math.floor(slotPx() - 4)));
     }
     applyHudW();
     S.camBase = cam.position.clone();
