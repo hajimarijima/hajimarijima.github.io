@@ -36,18 +36,18 @@ const CSS = `
 .tn-call small{display:block;margin-top:2px;font-size:clamp(16px,4.4vmin,24px);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #1d2433;paint-order:stroke fill;white-space:nowrap}
 .tn-call.show{animation:tnCall 1.5s ease-out forwards}
 @keyframes tnCall{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
-.tn-pop{position:absolute;left:0;top:0;font-weight:900;font-size:18px;white-space:nowrap;pointer-events:none;color:#fff;-webkit-text-stroke:1.2px #1d2433;paint-order:stroke fill;opacity:0}
+.tn-pop{position:absolute;left:0;top:0;font-weight:900;font-size:18px;white-space:nowrap;pointer-events:none;color:#fff;-webkit-text-stroke:4px #141a28;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.45);opacity:0}
 .tn-pop.just{color:#ffd23f;font-size:21px}
 .tn-pop.perfect{color:#ffd23f;font-size:24px;letter-spacing:.04em}
 .tn-pop.good{color:#8ff07a;font-size:21px}
 .tn-pop.ok{color:#fff;font-size:18px}
 .tn-pop.miss{color:#b9c6dc;font-size:17px}
 .tn-pop.show{animation:tnPop .6s ease-out forwards}
-.tn-pop small{margin-left:6px;font-size:.72em;color:#fff}
-.tn-swipe,.tn-swhint{position:absolute;right:0;bottom:calc(var(--bh,150px) + 8px);white-space:nowrap;pointer-events:none;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px}
+.tn-pop small{margin-left:6px;font-size:.72em;color:#fff;-webkit-text-stroke:3px #141a28}
+.tn-swipe,.tn-swhint{position:absolute;right:calc(var(--hb,92px) / 2);transform:translateX(50%);bottom:calc(var(--hb,92px) + 10px);white-space:nowrap;pointer-events:none;font-weight:900;color:#fff;background:rgba(18,28,48,.82);border-radius:999px}
 .tn-swipe{padding:6px 14px 6px 10px;font-size:17px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
 .tn-swipe i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#3fae55;font-size:19px}
-.tn-swhint{padding:4px 10px;font-size:11px;opacity:.9}
+.tn-swhint{padding:4px 10px;font-size:11px;opacity:.9;right:2px;transform:none;bottom:calc(var(--bh,150px) + 8px)}
 @keyframes tnPop{0%{opacity:0;margin-top:6px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-18px}}
 .tn-ctl{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
 .tn-stick{position:absolute;left:14px;bottom:14px;width:var(--sk,132px);height:var(--sk,132px);border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);pointer-events:none}
@@ -540,7 +540,11 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
   const _pv = new THREE.Vector3();
   function pop(text, cls, worldPos) {
     _pv.copy(worldPos).project(camera);
-    const r = renderer.domElement, x = (_pv.x * 0.5 + 0.5) * r.clientWidth, y = (-_pv.y * 0.5 + 0.5) * r.clientHeight;
+    const r = renderer.domElement; let x = (_pv.x * 0.5 + 0.5) * r.clientWidth, y = (-_pv.y * 0.5 + 0.5) * r.clientHeight;
+    // ボタンの上の札（約 38px）からさらに 24px 以上上へ。画面の端からはみ出さない
+    const rr = root.getBoundingClientRect(), hb = hitBtn.getBoundingClientRect();
+    if (hb.height) y = Math.min(y, hb.top - rr.top - 10 - 38 - 24);
+    x = clamp(x, 90, r.clientWidth - 90); y = Math.max(y, 120);
     const [t1, t2] = String(text).split('|'); popEl.textContent = t1; if (t2) { const s = document.createElement('small'); s.textContent = t2; popEl.appendChild(s); } popEl.className = 'tn-pop ' + cls; popEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     void popEl.offsetWidth; popEl.classList.add('show');
   }
@@ -569,7 +573,7 @@ export function openTennis({ host, me = null, standalone = false } = {}) {
       }
       if (e.side === 0) {
         const gr = e.grade || (e.timing === 'just' ? 'good' : 'ok'), sn = SHOTS[e.kind] && e.kind !== 'normal' && !e.skill ? ' ' + SHOTS[e.kind] : '';
-        pop(e.skill ? SKILLS[e.kind].name + '！' : (GRADE[gr] || TIMING_WORD[e.timing]) + (sn ? '|' + sn.trim() : ''), e.skill ? 'perfect' : gr, new THREE.Vector3(e.x, e.y + 0.55, e.z));
+        pop(e.skill ? SKILLS[e.kind].name + '！' : (GRADE[gr] || TIMING_WORD[e.timing]) + (sn ? '|' + sn.trim() : ''), e.skill ? 'perfect' : gr, new THREE.Vector3(M.players[0].x, Math.max(e.y + 0.6, 3.0), M.players[0].z)); // 選手の頭より上
         if (e.timing === 'just') sfx('tn-just', { vol: 0.35 });
         G.hits++;
       }
