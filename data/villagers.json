@@ -1974,5 +1974,26 @@
   "hidden": false,
   "display": "j.torauni",
   "joinedAt": "18:15"
+ },
+ {
+  "key": "18d1daf217",
+  "igId": "c707a59111410b5c",
+  "name": "itski334",
+  "userHash": "ee1cd36cd3200010",
+  "skin": 171,
+  "joined": "2026-12-11",
+  "joinedDay": 5,
+  "source": "comment",
+  "birthday": "09-18",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "itski334",
+  "via": "dm",
+  "joinedAt": "21:43",
+  "titles": [
+   "villager_100"
+  ]
  }
 ]
