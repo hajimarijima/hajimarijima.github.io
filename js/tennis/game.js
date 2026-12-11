@@ -713,7 +713,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
   }
-  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  const NET_ERR = { nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2>友だちと対戦</h2><p class="sub">フレンドコードで 2 人をつなぐ</p>
@@ -723,10 +723,21 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       <p class="tn-err">${esc(err)}</p>
       <button type="button" class="tn-go sub tn-back">もどる</button></div>`;
     const inp = ov.querySelector('.tn-code-in'), jn = ov.querySelector('.tn-jn');
-    const fix = () => { const c = normCode(inp.value); if (inp.value !== c) inp.value = c; jn.disabled = !okCode(c); jn.style.opacity = jn.disabled ? '.5' : '1'; };
-    inp.addEventListener('input', fix); fix();
-    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && okCode(inp.value)) { unlock(); netGo('join', inp.value); } });
-    jn.addEventListener('click', () => { if (okCode(inp.value)) { unlock(); netGo('join', inp.value); } });
+    // 大文字にする・使えない字を落とす。日本語キーボードの変換中（composition）に value を書きかえると、iPhone/iPad で字が 2 回入るので、変換が終わってから直す。カーソルの位置は保つ
+    let composing = false;
+    const fix = () => {
+      if (!composing) {
+        const v = inp.value, c = normCode(v);
+        if (v !== c) { const pos = normCode(v.slice(0, inp.selectionStart == null ? v.length : inp.selectionStart)).length; inp.value = c; try { inp.setSelectionRange(pos, pos); } catch (e) { /* 取れなくてもよい */ } }
+      }
+      const c = normCode(inp.value); jn.disabled = !okCode(c); jn.style.opacity = jn.disabled ? '.5' : '1';
+    };
+    inp.addEventListener('compositionstart', () => { composing = true; });
+    inp.addEventListener('compositionend', () => { composing = false; fix(); });
+    inp.addEventListener('input', (e) => { if (e.isComposing) composing = true; fix(); }); fix();
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && okCode(inp.value)) { unlock(); netGo('join', normCode(inp.value)); } });
+    inp.addEventListener('keyup', (e) => e.stopPropagation()); inp.addEventListener('keypress', (e) => e.stopPropagation());
+    jn.addEventListener('click', () => { const c = normCode(inp.value); if (okCode(c)) { unlock(); netGo('join', c); } });
     ov.querySelector('.tn-mk').addEventListener('click', () => { unlock(); netGo('make'); });
     ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
   }

@@ -54,9 +54,11 @@ export function makeLink(post) {
   const now = () => Date.now();
   async function call(path, body) { const t0 = now(); const j = await post(path, body); L.rtt = L.rtt * 0.7 + (now() - t0) * 0.3; return j; }
   // 受け口が古い（テニスの口がまだ無い）と、コードの無い返事や 404 になる → 'old' にして画面に理由を出す
+  // 席 ID：タブごと（sessionStorage）。管理者が同じアカウントの 2 タブ・2 台で対戦できるように受け口へ送る
+  const seat = (() => { try { let s = sessionStorage.getItem('tn.seat'); if (!s) { s = Array.from({ length: 12 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join(''); sessionStorage.setItem('tn.seat', s); } return s; } catch (e) { return ''; } })();
   const need = (j) => { if (!j || j.error || !j.code || !j.tok) throw Object.assign(new Error('old'), { code: (j && j.error) || 'old' }); return j; };
-  async function make(mode, look) { const j = need(await call('/tennis/make', { mode, look })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null }); start(); return j; }
-  async function join(code, look) { const j = need(await call('/tennis/join', { code, look })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode: 'friend', peerLook: j.peerLook || null }); start(); return j; }
+  async function make(mode, look) { const j = need(await call('/tennis/make', { mode, look, seat })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode, peerLook: j.peerLook || null }); start(); return j; }
+  async function join(code, look) { const j = need(await call('/tennis/join', { code, look, seat })); Object.assign(L, { code: j.code, side: j.side, tok: j.tok, mode: 'friend', peerLook: j.peerLook || null }); start(); return j; }
   function start() { L.alive = true; L.lastOk = now(); tick(); }
   async function tick() {
     clearTimeout(L.timer); L.timer = 0;

@@ -5670,6 +5670,11 @@ at('テニスの対戦（ためし）：2 台の試合が出来事のやりと�
     // ランダム：待っている部屋に入る
     const r1 = await call('/tennis/make', tA, { mode: 'random' }), r2 = await call('/tennis/make', tB, { mode: 'random' });
     assert.ok(r1.j.side === 0 && r2.j.side === 1 && r1.j.code === r2.j.code, 'ランダムでつながる');
+    // 管理者は同じアカウントでも、席（タブ・端末）がちがえば入れる。同じ席からは入れない
+    const s1 = await call('/tennis/make', tA, { mode: 'friend', seat: 'aaa111' });
+    assert.strictEqual((await call('/tennis/join', tA, { code: s1.j.code, seat: 'aaa111' })).s, 409, '同じ席からは入れない');
+    const s2 = await call('/tennis/join', tA, { code: s1.j.code, seat: 'bbb222' });
+    assert.ok(s2.s === 200 && s2.j.side === 1, '同じアカウントでも別の席なら入れる');
     assert.ok([...rows.keys()].every((k) => /^(tn|tnq|tnday:|me:|mev:|staff:|wc:)/.test(k)), '点数・記録は書かない');
   } finally { globalThis.fetch = realFetch; }
   // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ

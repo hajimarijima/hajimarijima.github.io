@@ -2962,7 +2962,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
     const st = tnSt(body.st);
     if (st && JSON.stringify(st) !== JSON.stringify(me.st || null)) { me.st = st; changed = true; }
     if (ack !== (me.ack || 0)) { me.ack = ack; changed = true; }
-    if (changed || nowMs - (me.at || 0) > 20e3) {
+    if (changed || nowMs - (me.at || 0) > 5e3) { // 動かない時も 5 秒ごとに書く（相手は 12 秒とぎれると切れたとみなす）
       me.n = (me.n || 0) + 1;
       if (me.n > TENNIS.maxWrites) return res({ error: 'long' }, 429); // 1 部屋の書き込みの上限（長すぎる試合・止め忘れ）
       me.q = q; me.at = nowMs;
@@ -2975,6 +2975,8 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
   if (!v) return res({ error: 'unknown link' }, 401);
   if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403); // 今は管理者だけ
   const look = tnLook(body.look);
+  const seat = typeof body.seat === 'string' ? body.seat.replace(/[^0-9a-z]/gi, '').slice(0, 24) : ''; // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
+  const selfRoom = (hv, hs) => hv === v && (!seat || !hs || hs === seat);
   const enter = async (code, side) => { const tok = tnTok(); await kv.put(sk(code, side), JSON.stringify({ tok, at: nowMs, seq: 0, ack: 0, q: [], n: 0, look }), ttl); return tok; };
   const join = async (code, room) => {
     room.guest = v; room.joined = nowMs; await kv.put('tn:' + code, JSON.stringify(room), ttl);
@@ -2987,12 +2989,13 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
     const room = await readJ(kv, 'tn:' + code, null);
     if (!room || room.kind !== 'friend') return res({ error: 'nocode' }, 404);
     if (room.guest) return res({ error: 'full' }, 409);
+    if (selfRoom(room.host, room.hostSeat)) return res({ error: 'self' }, 409); // 同じ席（同じタブ）からは入れない
     return join(code, room);
   }
   const mode = body.mode === 'random' ? 'random' : 'friend';
   if (mode === 'random') { // 待っている部屋（相手がまだ見ている）があれば入る
     const w = await readJ(kv, 'tnq', null);
-    if (w && tnOkCode(w.code) && w.v !== v) {
+    if (w && tnOkCode(w.code) && !selfRoom(w.v, w.seat)) {
       const room = await readJ(kv, 'tn:' + w.code, null), host = await readJ(kv, sk(w.code, 0), null);
       if (room && !room.guest && host && !host.bye && nowMs - (host.at || 0) < TENNIS.alive) { await kv.delete('tnq'); return join(w.code, room); }
     }
@@ -3002,10 +3005,10 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
   let code = '';
   for (let i = 0; i < 6 && !code; i++) { const c = tnCode(); if (!(await readJ(kv, 'tn:' + c, null))) code = c; }
   if (!code) return res({ error: 'busy' }, 503);
-  await kv.put('tn:' + code, JSON.stringify({ kind: mode, host: v, at: nowMs }), ttl);
+  await kv.put('tn:' + code, JSON.stringify({ kind: mode, host: v, hostSeat: seat, at: nowMs }), ttl);
   const tok = await enter(code, 0);
   await kv.put(dk, String(made + 1), { expirationTtl: 2 * 86400 });
-  if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, at: nowMs }), { expirationTtl: 120 });
+  if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: 120 });
   return res({ code, side: 0, tok });
 }
 
