@@ -131,7 +131,12 @@ export const seedOf = (run) => run.seed + ':fl' + run.floor + ':' + run.wins;
 // ---------- ドロップ（いまは端末の中だけ。数字は受け口に移す時もこの表） ----------
 export const DROP = {
   // icon：js/dungeon/lic.js の名前＋色
-  stone: { name: 'ストーン', icon: 'gem#5ab0ff' },
+  stone: { name: 'ストーンのかけら', icon: 'gem#5ab0ff' }, // 遊ぶの「かけら」（ストーンを砕くと出る・振り直しに使う）と同じ物にする予定。いまは端末の中だけ
+  // 大ボスの素材（その大ボスの宝箱からだけ）
+  b_fang: { name: 'ぬしの牙', icon: 'claw#c87a3a' },
+  b_wing: { name: '闇の羽', icon: 'feather#6a4ab0' },
+  b_slime: { name: 'ねばり玉', icon: 'droplet#4cb85c' },
+  b_sand: { name: '金の砂', icon: 'sparkles#e0a020' },
   shard: { name: '紋章のかけら', icon: 'sparkles#9a4ee0' },
   hiden: { name: '秘伝のかけら', icon: 'star#e0a020' },
   ekey: { name: '魔眼の鍵', icon: 'key#d8a000', set: 'eye', keyOf: true },
@@ -143,13 +148,19 @@ export const DROP = {
   a_ring: { name: '光輪のかけら', icon: 'sun#e0a020', set: 'angel', mat: 'ring' },
   a_core: { name: '天の心核', icon: 'heart#3aa0e0', set: 'angel', mat: 'core' },
 };
+export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材
 export function rollDrop(run) {
   const R = G.makeRng('drop:' + run.seed + ':' + run.floor + ':' + run.wins), t = floorType(run.floor), out = {};
   const add = (k, n) => { if (n > 0) out[k] = (out[k] || 0) + n; };
   if (run.raid === 'r_eye') { add('e_shard', 4 + R.int(3)); if (R() < 0.6) add('e_tear', 1); if (R() < 0.15) add('e_core', 1); add('stone', 3); } // 魔眼の素材（job_test.html と同じ割合）
   else if (run.raid === 'r_angel') { add('a_feather', 4 + R.int(3)); if (R() < 0.6) add('a_ring', 1); if (R() < 0.15) add('a_core', 1); add('stone', 3); }
   else if (run.raid) { add('stone', 5); add('shard', 8); add('hiden', 1); }
-  else if (t === 'boss') { add('stone', 3); add('shard', 5); add('hiden', 1); if (R() < KEYP) add('ekey', 1); if (R() < KEYP) add('akey', 1); } // 大ボスの宝箱から、まれに鍵
+  else if (t === 'boss') { // 大ボスの宝箱：深い階ほど多い（25 階＝1 … 100 階＝4）。その大ボスの素材・かけら・まれに鍵（レイドの素材は入れない）
+    const d = Math.max(1, Math.round(run.floor / 25));
+    add(BOSS_MAT[bossOf(run.floor)] || 'b_fang', 1 + d + R.int(2)); add('stone', 2 + 2 * d); add('shard', 3 + 2 * d);
+    if (d >= 2 || R() < 0.5) add('hiden', d >= 4 ? 2 : 1);
+    const kp = KEYP * (1 + 0.5 * (d - 1)); if (R() < kp) add('ekey', 1); if (R() < kp) add('akey', 1);
+  }
   else if (t === 'elite') { add('stone', 1); add('shard', 2); }
   else { if (R() < 0.35) add('stone', 1); if (R() < 0.5) add('shard', 1); }
   return out;

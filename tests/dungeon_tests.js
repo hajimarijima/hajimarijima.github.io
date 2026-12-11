@@ -389,6 +389,11 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const run = F.newClimb('rd', { key: 'knight', lv: 50, who: '自分' }, [], { mode: 'boss', floor: 25, raid: 'r_eye' });
     assert.strictEqual(F.fighters(run).e[0].key, 'r_eye');
     run.phase = 'prebattle'; const d = F.rollDrop(run); assert.ok(d.e_shard >= 4, '魔眼の素材が出る');
+    { const mk = (fl) => { const r = F.newClimb('bc' + fl, { key: 'sword', lv: 30, who: 'a' }, [], { mode: 'boss', floor: fl }); r.wins = 1; return F.rollDrop(r); };
+      const d25 = mk(25), d100 = mk(100);
+      assert.ok(d25.b_fang >= 2 && d100.b_sand >= 5 && !d25.b_sand, '大ボスの宝箱にはその大ボスの素材');
+      assert.ok(Object.keys({ ...d25, ...d100 }).every((k) => !F.DROP[k].set || F.DROP[k].keyOf), 'レイドの素材は大ボスから出ない');
+      assert.ok(d100.stone > d25.stone && d100.shard > d25.shard, '深い階ほど多い'); assert.strictEqual(F.DROP.stone.name, 'ストーンのかけら'); }
     const bm = rd('js/dungeon/bossmodels.js'), st = rd('js/dungeon/stage3d.js'), sp = rd('js/dungeon/sprites.js');
     assert.ok(bm.includes('function angelBoss()') && bm.includes('function makeEye()') && bm.includes('makeMob(THREE, kind)'), '天使・魔眼・battle_mobs の模型');
     assert.ok(st.includes("kind === 'boss3'") && sp.includes("look.kind === 'boss3'"), '戦いとカードの絵で出る');
@@ -458,7 +463,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(cl.includes('grid-template-columns:repeat(3,minmax(0,1fr))') && cl.includes("'威力' + n") && cl.includes("'回復' + n") && cl.includes("'待ち' + S.cd"), '技はグリッド・数字つき');
     assert.ok(cl.includes('<i>いつ</i>') && cl.includes('<i>効果</i>'), '紋章のカード');
     assert.ok(cl.includes("'持っていません'") && cl.includes('owned(w) ? w : null'), '持っていない装備');
-    assert.ok(cl.includes("import('../play/bag.js')") && cl.includes("['gear', '装備'], ['tool', '道具'], ['stone', 'ストーン'], ['mat', '素材']]") && cl.includes("[['wear', '着ている'], ['make', '作る'], ['trade', '交換']]") && cl.includes('.dgc-bag .bg-slots{display:none}') && !cl.includes('href="play.html?tab='), 'じゅんび＝役職／技／紋章／装備（着ている・作る・交換）／道具／ストーン／素材。ダンジョンの中で開く・持ち物を並べる枠は出さない');
+    assert.ok(cl.includes("import('../play/bag.js')") && cl.includes("[['gear', '装備'], ['sk', '技'], ['emb', '紋章'], ['stone', 'ストーン'], ['tool', '道具'], ['mat', '素材']]") && !cl.includes("['job', '役職']") && cl.includes('はめるのは「装備」の防具の穴から') && cl.includes("bag.act('socket'") && cl.includes("[['wear', '着ている'], ['make', '作る'], ['trade', '交換']]") && cl.includes('.dgc-bag .bg-slots{display:none}') && !cl.includes('href="play.html?tab='), 'じゅんび＝装備／技／紋章／ストーン／道具／素材（役職タブなし・ストーンは装備の防具の穴からはめる）。ダンジョンの中で開く・持ち物を並べる枠は出さない');
     assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['key', '鍵'], ['gift', 'ごほうび・セット']]") && cl.includes('このボスのセット'), 'レイドのモード＝ボスをえらぶ／鍵／ごほうび・セット（セットの部位と効果はここ）');
     assert.ok(cl.includes('BOSS_PER_DAY = 2') && cl.includes('Date.now() + 9 * 3600e3') && cl.includes("import('../play/chestfx.js')"), '大ボスは 1 日 2 体まで（日本時間）・倒すと 3D の宝箱');
     { const r1 = F.newClimb('bl', { key: 'sword', lv: 10, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 10 }], { mode: 'boss', floor: 25 }), r5 = F.newClimb('bl', { key: 'sword', lv: 50, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 50 }], { mode: 'boss', floor: 25 });

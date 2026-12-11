@@ -6,7 +6,7 @@
 //   残す所：役職＝town.myjob・役職 Lv＝town.jobtest の JL（経験は town.dg.xp）・技の枠＝town.dg.eq・紋章＝town.dg.emb1（役職ごとに 1 つ）
 //          技の★（修行の稽古）＝town.dg.mast・道場の記録＝town.dg.dojo
 //          レイドの装備と鍵＝town.jt.eye・town.jt.angel・town.jt.wear（job_test.html と同じ）
-//   じゅんび＝役職／技／紋章／装備（着ている・作る・交換）／道具（道具と熟練度）／ストーン／素材（持っている数の一覧。持ち物を並べる画面は作らない）。島の物は遊ぶ（play.html）と同じ部品（js/play/bag.js）をここで開く
+//   じゅんび＝装備（着ている・作る・交換。防具の穴を押してストーンをはめる）／技／紋章／ストーン（持っている石・効果・振り直し）／道具（道具と熟練度）／素材。役職は最初に選んだら変えない（上の自分のカードに出すだけ）（持っている数の一覧。持ち物を並べる画面は作らない）。島の物は遊ぶ（play.html）と同じ部品（js/play/bag.js）をここで開く
 //   レイドのモード＝ボスをえらぶ／鍵／ごほうび
 //   受け口（POST /play/dungeon）へは 10 階ごとと終わった時だけ送る（管理者だけ。tools/webhook/worker.mjs の dungeonRec）
 import * as G from './rules.js';
@@ -113,7 +113,7 @@ function startMode(m) {
 let prepOnce = !!qs.get('prep'); // ?prep=job：はじめに じゅんび（役職えらびの知らせから）
 export function viewModes() {
   home = true;
-  if (prepOnce) { prepOnce = false; return viewPrep(['job', 'sk', 'emb', 'gear', 'tool', 'stone', 'mat'].includes(qs.get('prep')) ? qs.get('prep') : 'job'); }
+  if (prepOnce) { prepOnce = false; return viewPrep(['sk', 'emb', 'gear', 'tool', 'stone', 'mat'].includes(qs.get('prep')) ? qs.get('prep') : 'gear'); }
   const k = myJob(), J = JOB[k], b = best(), lv = myLv(k), B = K.EMB[myEmb(k)];
   const xp = myXp(k), need = K.needXp(lv);
   const cur = ok(C.getRun()) ? C.getRun() : null, last = cur || MODES.map((M) => progressOf(M.m)).find(Boolean) || null;
@@ -144,19 +144,19 @@ function quitRun() {
 }
 
 // ---------- じゅんび（役職・技・紋章・装備） ----------
-let tab = 'job';
+let tab = 'gear';
 export function viewPrep(t) {
   if (t) tab = t;
   const k = myJob();
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>じゅんび・${JOB[k].name} Lv${myLv(k)}</small></div>
-    <div class="dgc-tabs dgc-tabs7" role="tablist">${[['job', '役職'], ['sk', '技'], ['emb', '紋章'], ['gear', '装備'], ['tool', '道具'], ['stone', 'ストーン'], ['mat', '素材']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="dgc-tabs dgc-tabs7" role="tablist">${[['gear', '装備'], ['sk', '技'], ['emb', '紋章'], ['stone', 'ストーン'], ['tool', '道具'], ['mat', '素材']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="dgc-body" id="dgcbody"></div>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
   C.root.querySelectorAll('.dgc-tabs button').forEach((b) => b.addEventListener('click', () => viewPrep(b.dataset.t)));
   { const on = C.root.querySelector('.dgc-tabs7 .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } // 選んだタブが見えるように
-  ({ job: tabJob, sk: tabSkill, emb: tabEmb, gear: tabGear, tool: tabTool, stone: tabStone, mat: tabMat })[tab]($('#dgcbody'), k);
+  ({ sk: tabSkill, emb: tabEmb, gear: tabGear, tool: tabTool, stone: tabStone, mat: tabMat })[tab]($('#dgcbody'), k);
   done();
 }
 function tabJob(body, k) {
@@ -256,6 +256,8 @@ function tabMat(body) {
   const mats = (k, o) => Object.entries(K.RAIDSET[k].mats).map(([m, M]) => line(lic(M.ic, M.c.slice(1), 18), M.n, o.m[m] || 0, 'セット')).join('');
   body.innerHTML = `<h3 class="dgc-h">${lic('gem', '5ab0ff', 16)}<span>ダンジョンの素材</span></h3>
     <ul class="dgc-mat">${['stone', 'shard', 'hiden'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '作る')).join('')}</ul>
+    <h3 class="dgc-h">${lic('skull', 'e05a48', 16)}<span>大ボスの素材</span></h3>
+    <ul class="dgc-mat">${['b_fang', 'b_wing', 'b_slime', 'b_sand'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, 'これから')).join('')}</ul>
     <h3 class="dgc-h">${lic('key', 'd8a000', 16)}<span>鍵・宝箱</span></h3>
     <ul class="dgc-mat">${line(lic('key', 'd8a000', 18), '魔眼の鍵', eye.keys, 'レイド')}${line(lic('key', '4aa0e0', 18), '天翼の鍵', ang.keys, 'レイド')}${line(lic('gem', 'e0a020', 18), '大ボスの宝箱', chests, '開ける')}</ul>
     <h3 class="dgc-h">${lic('sparkles', '9a4ee0', 16)}<span>レイドの素材</span></h3>
@@ -267,7 +269,23 @@ function tabTool(body) {
   const bs = body.querySelectorAll('.dgc-bag'); mountBag(bs[0], 'gear'); mountBag(bs[1], 'skill');
 }
 // ストーン：防具の穴にはめる・振り直す・砕く（穴を見せるので防具の絵もここに出す）
-function tabStone(body) { body.innerHTML = bagBox('stone'); mountBag(body.firstChild, 'gear'); }
+function tabStone(body) {
+  const n = (ls().get(BAG, {}) || {}).stone || 0;
+  body.innerHTML = `<p class="dgc-guide">${lic('shield', '3a7ad8', 16)}<span>はめるのは「装備」の防具の穴から</span></p><p class="dgc-guide">${dIc('stone', 16)}<span>ダンジョンのストーンのかけら <b>${n}</b></span></p>${bagBox('stone')}`;
+  mountBag(body.querySelector('.dgc-bag'), 'gear');
+}
+// 防具の空いた穴を押した時：持っているストーンから 1 つ選んではめる（bag.act の socket。受け口で確かめるのは遊ぶと同じ）
+function pickStone(bag, armor, hole) {
+  const ws = BAGUI.ws, S = bag.state, G = S ? ws.gearOf(S) : { stones: [] };
+  const look = (s) => (s.u ? { name: 'ユニーク', color: '#ff7a3d' } : ws.TIER_LOOK[s.c] || ws.TIER_LOOK.common);
+  const back = document.createElement('div'); back.className = 'dgc-pickb';
+  back.innerHTML = `<div class="dgc-pick" role="dialog" aria-label="ストーンをはめる"><p class="dgc-pickh"><b>ストーンをはめる</b><button type="button" data-x>とじる</button></p>
+    ${G.stones.length ? `<ul>${G.stones.map((s) => `<li><button type="button" data-st="${C.esc(s.id)}" style="--sc:${look(s).color}"><img class="pixel" src="icons/${C.esc(ws.stoneIcon(s))}.png" alt="" width="28" height="28"><b>${C.esc(ws.GEAR_FAM[s.f])}の石</b><small>${C.esc(look(s).name)}・${s.m.length} こ</small></button></li>`).join('')}</ul>` : '<p class="dgc-hint">はめられるストーンがありません</p>'}</div>`;
+  document.body.appendChild(back);
+  const close = () => back.remove();
+  back.addEventListener('click', (ev) => { if (ev.target === back || ev.target.closest('[data-x]')) close(); });
+  back.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { close(); bag.act('socket', { armor, hole, stone: b.dataset.st }); }));
+}
 // bag の「装備」画面の中を 着る（道具・しまってある防具）と ストーン（石・セット・振り直し）に分ける印
 function tagBag(el) {
   const b = el.querySelector('.bg-body'); if (!b) return;
@@ -279,7 +297,8 @@ function tagBag(el) {
     if (t.includes('しまってある')) sec = 'wear';
     else if (t.includes('道具') || c.dataset.tool) { sec = 'tool'; c.dataset.tool = '1'; } // 名前を「武器」「道具」に変えた後も同じ所
     else if (t.includes('ストーン')) sec = 'stone';
-    else if (t === '防具' || c.classList.contains('gr-top') || c.classList.contains('gr-parts')) { c.dataset.sec = 'both'; sec = 'wear'; continue; }
+    else if (t === '防具' || c.classList.contains('gr-parts')) { c.dataset.sec = 'wear'; sec = 'wear'; continue; }
+    else if (c.classList.contains('gr-top') || c.classList.contains('gr-sd')) { c.dataset.sec = 'both'; continue; } // 守り・かけらの数／選んだ石の中身（外す・振り直す）
     if (c.classList.contains('gr-sets') || c.classList.contains('gr-fx') || c.classList.contains('bg-odds')) { c.dataset.sec = 'stone'; continue; }
     c.dataset.sec = sec;
     if (c.dataset.tool) { const s = c.querySelector('span'); if (s) s.textContent = wear ? '武器' : '道具'; }
@@ -293,11 +312,12 @@ async function mountBag(el, sub) {
       const [{ whoami }, { load }, { makeStore }, { makeBag }] = await Promise.all([import('../mine.js'), import('../common.js'), import('../play/store.js'), import('../play/bag.js')]);
       const W = await whoami(), config = W.config || (await load('config')), life = await load('life').catch(() => ({}));
       const v = W.villager || { key: 'sample' }, L = (life && life[v.key]) || {};
-      BAGUI = { store: makeStore(W, L), config, L, guest: !W.villager, mode: W.mode, makeBag };
+      BAGUI = { store: makeStore(W, L), config, L, guest: !W.villager, mode: W.mode, makeBag, ws: await import('../workshop.js') };
     }
     if (!el.isConnected) return;
     new MutationObserver(() => { tagBag(el); fitNames(); }).observe(el, { childList: true }); // bag は押すたびに描き直す
     const B = BAGUI, bag = B.makeBag({ root: el, store: B.store, config: B.config, L: B.L, guest: B.guest, mode: B.mode, onChange: () => {} });
+    if (el.classList.contains('wear')) el.addEventListener('click', (ev) => { const h = ev.target.closest('.gr-hole:not(.full)'); if (!h) return; ev.stopPropagation(); ev.preventDefault(); pickStone(bag, h.dataset.armor, Number(h.dataset.hole)); }, true);
     bag.setSub(sub); await bag.refresh(); tagBag(el); fitNames();
   } catch (e) { if (el.isConnected) el.innerHTML = `<p class="muted">読みこめませんでした（${C.esc((e && e.message) || '')}）</p>`; }
 }
@@ -337,7 +357,7 @@ function viewBossPick(kind) {
   const rows = F.bossFloors().map((fl) => { const key = F.bossOf(fl), ok2 = (all || top >= fl) && left > 0; return { key, fl, ok: ok2, sub: !(all || top >= fl) ? `${fl}階まで行くと出る` : left > 0 ? `${fl}階・強さはみんなの Lv に合わせる` : 'きょうはおしまい' }; });
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>ボス：大ボスをえらぶ</small></div>
-    <p class="dgc-left${left ? '' : ' none'}">${lic('crown', 'e0a020', 16)}<span>きょう倒せる大ボス あと <b>${left}</b> 体（0:00 で戻る）</span></p>
+    <p class="dgc-left${left ? '' : ' none'}">${lic('skull', 'e05a48', 16)}<span>きょう倒せる大ボス あと <b>${left}</b> 体（0:00 で戻る）</span></p>
     <ul class="dgc-list dgc-body">${rows.map((r) => row(`data-k="${r.key}"${r.ok ? '' : ' disabled'}`, `<span class="dgc-art">${C.spr('e', r.key, 'dgc-spr')}</span>`, G.ENEMIES[r.key].name, r.sub, r.ok ? C.icon('chevron-right', { size: 18 }) : lic('lock', '888', 16), r.ok ? '' : 'lock')).join('')}</ul>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
@@ -578,10 +598,21 @@ function viewEnd(run) {
 // 手に入れた物がどこに入ったか（1 行）：素材＝装備の「作る」・鍵＝レイドの「鍵」・レイドの素材＝レイドの「ごほうび・セット」
 function whereTo(drops) {
   const k = drops.map(([x]) => x), D = (x) => F.DROP[x] || {}, out = [];
-  if (k.some((x) => !D(x).set)) out.push('素材は「作る」');
+  if (k.some((x) => !D(x).set)) out.push('素材は「素材」');
   if (k.some((x) => D(x).keyOf)) out.push('鍵はレイドの「鍵」');
   if (k.some((x) => D(x).set && !D(x).keyOf)) out.push('レイドの素材は「セット」');
   return out.join('・') + 'に入った';
+}
+// 宝箱が開いたあと、出た物を 1 つずつ並べる（ポン・ポン・ポン。1 行に 1 つ・名前と数）。宝箱の中から浮かぶ絵は出さない（BLANK）
+const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+function popItems(drops, sfx) {
+  const panel = [...document.querySelectorAll('.cfx-panel')].pop(); if (!panel) return;
+  const box = document.createElement('ul'); box.className = 'dgc-pop';
+  box.innerHTML = drops.map(([k, n]) => `<li>${dIc(k, 26)}<b>${F.DROP[k].name}</b><em>×${n}</em></li>`).join('');
+  panel.appendChild(box); C.hydrate && C.hydrate();
+  const li = [...box.children], t0 = 3900; // 光がはじけたあと（chestfx の TB＝2.75 秒 ＋ 名前が出るまで）
+  setTimeout(() => box.classList.add('on'), t0 - 200);
+  li.forEach((x, i) => setTimeout(() => { x.classList.add('on'); try { sfx('chest-sparkle', { vol: 0.7, rate: 1 + i * 0.08 }); } catch (e) { /* 音なし */ } }, t0 + i * 380));
 }
 // 大ボスの宝箱：3D の宝箱が開く演出（js/play/chestfx.js）。中身は倒した時にもう決まっていて、記録（record）でそれぞれの場所に入っている
 function viewChest(run) {
@@ -594,9 +625,9 @@ function viewChest(run) {
   const open = () => { run.chest = 2; C.save(); viewEnd(run); };
   $('#dgcopen').addEventListener('click', async () => {
     try {
-      const { chestReveal } = await import('../play/chestfx.js');
-      const top = drops.slice().sort((a, b) => (F.DROP[b[0]].keyOf ? 9 : 0) - (F.DROP[a[0]].keyOf ? 9 : 0))[0];
-      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf) || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: top && F.DROP[top[0]].keyOf ? 'crown' : 'gem', name: top ? F.DROP[top[0]].name + '×' + top[1] + (drops.length > 1 ? ` ほか ${drops.length - 1} つ` : '') : 'からっぽ', again: false, takeLabel: '受け取る', onClose: open });
+      const [{ chestReveal }, { sfx }] = await Promise.all([import('../play/chestfx.js'), import('../play/arcsfx.js')]);
+      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf) || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: BLANK, name: '大ボスの宝箱', again: false, takeLabel: '受け取る', onClose: open });
+      popItems(drops, sfx);
     } catch (e) { open(); }
   });
   done();
@@ -703,12 +734,20 @@ function addStyle() {
 .dgc-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}.dgc-sub button{font:inherit;font-size:13px;font-weight:700;padding:6px 0;border-radius:9px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}.dgc-sub button.on{background:#e0a020;color:#fff;border-color:#e0a020}
 .dgc-list.dgc-body{align-content:start;grid-auto-rows:max-content}
 .dgc-bag{margin:0!important;padding:8px!important;box-shadow:none!important}.dgc-bag>h2{justify-content:flex-end;margin:0 0 4px;font-size:13px}.dgc-bag>h2>:not(.bg-left){display:none}
+.dgc-bag.stone .gr-hint{display:none}.dgc-bag.wear .gr-hole:not(.full){outline:2px dashed #3a7ad8;outline-offset:1px}
+.dgc-guide{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;white-space:nowrap}.dgc-guide b{font-size:15px}
+.dgc-pickb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}.dgc-pick{width:min(480px,100%);max-height:70vh;overflow:auto;background:#fffaf0;border-radius:18px 18px 0 0;padding:12px}
+.dgc-pickh{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;white-space:nowrap}.dgc-pickh b{font-size:17px}.dgc-pickh button{font:inherit;padding:4px 12px;border-radius:10px;border:2px solid rgba(0,0,0,.15);background:#fff}
+.dgc-pick ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dgc-pick li button{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:2px solid var(--sc);background:#fff;font:inherit;white-space:nowrap}.dgc-pick li small{margin-left:auto;opacity:.7}
 .dgc-bag.wear [data-sec=stone],.dgc-bag.wear [data-sec=tool].dgc-nw,.dgc-bag.wear [data-sec=tool] li:not([data-w]),.dgc-bag.tool [data-w],.dgc-bag.stone [data-sec=wear],.dgc-bag.stone [data-sec=tool],.dgc-bag.tool [data-sec]:not([data-sec=tool]){display:none}
 .dgc-worn{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}.dgc-worn li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden}.dgc-worn i{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.08)}.dgc-worn small{margin-left:auto;opacity:.7}
 .dgc-mat{list-style:none;margin:0;padding:0;display:grid;gap:4px}.dgc-mat li{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;font-size:14px}.dgc-mat b{margin-left:auto;font-size:16px}.dgc-mat small{font-size:11px;opacity:.65;min-width:4.6em;text-align:right}.dgc-mat li.zero{opacity:.5}.dgc-bag .bg-slots{display:none}.dgc-bag .bg-body>h3{display:flex;width:100%} /* 持ち物を並べる枠はダンジョンでは出さない */
 .dgc-own{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 6px}.dgc-own span{display:flex;align-items:center;gap:3px;font-size:12px;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden}.dgc-own b{margin-left:auto}
 .dgc-bset{margin-top:6px;padding-top:6px;border-top:2px dashed color-mix(in srgb,var(--sc) 40%,transparent)}.dgc-sth{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.dgc-sth span{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--sc);color:#fff}.dgc-sth small{margin-left:auto;opacity:.7}
 .dgc-left{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;white-space:nowrap}.dgc-left b{color:#e0a020;font-size:17px}.dgc-left.none b{color:#999}
+.dgc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);z-index:3;list-style:none;margin:0;padding:10px 14px;display:grid;gap:6px;min-width:min(260px,72vw);max-width:86%;border-radius:18px;background:rgba(18,28,58,.72);opacity:0;transition:opacity .25s}.dgc-pop.on{opacity:1}
+.dgc-pop li{display:flex;align-items:center;gap:8px;color:#fff;white-space:nowrap;font-size:17px;transform:scale(0);opacity:0}.dgc-pop li.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards}.dgc-pop b{flex:1;overflow:hidden}.dgc-pop em{font-style:normal;font-weight:900;color:#ffd34a}
+@keyframes dgcpop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
 .dgc-chest{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}.dgc-chest b{font-size:20px}.dgc-chest small{opacity:.7}
 .dgc-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}.dgc-seg button{font:inherit;font-size:13px;font-weight:700;padding:5px 0;border-radius:20px;border:2px solid rgba(0,0,0,.15);background:#fff;white-space:nowrap}.dgc-seg button.on{background:#2b2238;color:#fff;border-color:#2b2238}
 .dgc-tabs3{grid-template-columns:repeat(3,1fr)!important}
