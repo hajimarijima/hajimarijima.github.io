@@ -697,6 +697,13 @@ async function main() {
   // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）
   const gacEl = document.createElement('section'); gacEl.className = 'card pgacha'; gacEl.id = 'gacha'; gacEl.hidden = true; misEl.after(gacEl);
   const coinCl = () => (window.PLAY.coin ? Promise.resolve(window.PLAY.coin) : import('./coinpanel.js').then((m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)))); // ミッション・ガチャで同じ数を使う
+  // 12/11 本人「遊ぶのレイアウトをきれいに」：上の名前の行に、コイン（絵＋数）を 1 つだけ出して上に固定する（ゲーセン・ミッション・道具で同じ数）
+  if (coinOn) {
+    const pw = who.querySelector('.pwho'), chip = document.createElement('span'); chip.className = 'pw-coin'; chip.title = 'コイン';
+    chip.innerHTML = '<img src="icons/coin.svg" alt="コイン" width="22" height="22"><b>…</b>';
+    if (pw) { pw.querySelector('.pw-me').before(chip); who.classList.add('pwho-stick'); document.documentElement.classList.add('has-pcoin'); }
+    coinCl().then((cl) => { const show = () => { if (cl.S) chip.querySelector('b').textContent = cl.S.coin; }; cl.subs.push(show); if (cl.S) show(); else cl.call(undefined).catch(() => {}); });
+  }
   // 道具（テスト。見本か島コインのテストの時だけ）：持ち物とは別の欄。レベル上げに島コインと素材（js/play/tools.js）
   const toolEl = document.createElement('section'); toolEl.className = 'card ptools'; toolEl.id = 'tools'; toolEl.hidden = true; gacEl.after(toolEl);
   const toolsOn = !guest && (coinOn || W.mode === 'demo');

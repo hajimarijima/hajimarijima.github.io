@@ -1529,6 +1529,7 @@ const CSS = `
 .arc-view.g-crane .arc-ctl .pad[data-d="0,1"]{left:64px;bottom:12px}
 .arc-view.g-crane .arc-ctl .big{position:absolute;right:12px;bottom:40px;height:58px;margin:0;padding:0 20px}
 .arc-in .arc-view.g-crane .arc-cam{top:8px;bottom:auto}
+} /* 12/11 ここで閉じる（閉じ忘れで、下の .arc-sub・.arc-pop が横向きの時しか効いていなかった） */
 .arc-sub{display:flex;gap:6px;padding:0 10px 10px}
 .arc-sub button{flex:1;min-width:0;padding:9px 2px;background:#fff;font-size:13px;font-weight:700;box-shadow:0 3px 0 #e2c49a;white-space:nowrap}.arc-sub:has(> :nth-child(4)) button{font-size:12px;padding:9px 1px}
 .arc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,420px);max-height:86%;overflow:auto;background:#fffaf0;color:#5a3a1a;border:2px solid #ff5fb4;border-radius:14px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -1541,6 +1542,28 @@ const CSS = `
 .arc-pop .cell img{width:56px;height:56px}
 .arc-pop .muted{color:#9a7a5a;white-space:nowrap}
 .arc-pop .close{display:block;margin:10px auto 0;padding:8px 26px;background:#ffd84a;box-shadow:0 3px 0 #c99a1a}
+/* 12/11 本人「遊ぶのレイアウトをきれいに・レスポンシブに」：遊ぶ欄の中（.arc-in）は 見出し → 台の切りかえ → 台 → 下のボタン の順。
+   縦スマホ＝切りかえは横スクロールの 1 行・下のボタンは同じ幅の 2 列／タブレット・PC＝切りかえ 1 行に全部・下のボタン 1 行／
+   横向きスマホ（高さが低い）＝台を左に大きく、切りかえと下のボタンを右に縦に並べる。押す所は 44px 以上・字は 1 行 */
+.arc-in{--ar:var(--pl-r,16px);--ash:var(--pl-sh,0 2px 10px rgba(80,60,30,.12));gap:10px}
+.arc-in .arc-top{order:1;margin:0;min-height:52px;padding:6px 8px 6px 14px;border-radius:var(--ar);box-shadow:var(--ash)}
+.arc-in .arc-snd{margin-right:0;height:40px}
+.arc-in .arc-tabs{order:2;display:flex!important;gap:8px;padding:2px 0 4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.arc-in .arc-tabs::-webkit-scrollbar{display:none}
+.arc-in .arc-tabs button{flex:1 0 auto;min-width:88px;height:44px;padding:0 14px;font-size:14px;border-radius:999px;scroll-snap-align:start;box-shadow:0 2px 0 #e2c49a}
+.arc-in .arc-tabs button.on{box-shadow:0 2px 0 #a0206a}
+.arc-in .arc-view{order:3;border-radius:var(--ar);box-shadow:var(--ash)}
+.arc-in .arc-sub{order:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0}
+.arc-in .arc-sub button,.arc-in .arc-sub:has(> :nth-child(4)) button{min-height:44px;padding:0 6px;font-size:14px;border-radius:var(--pl-r-s,12px);box-shadow:0 2px 0 #e2c49a;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){.arc-in .arc-tabs button{flex:0 0 auto}.arc-in .arc-sub{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (orientation:landscape) and (max-height:500px){
+.arc.arc-in{display:grid;grid-template-columns:minmax(0,1fr) 228px;grid-template-rows:auto auto 1fr;grid-template-areas:"view top" "view tabs" "view sub";align-items:start}
+.arc-in .arc-view{grid-area:view;height:calc(100svh - 72px)}
+.arc-in .arc-top{grid-area:top;padding:6px 8px}.arc-in .arc-ttl{display:none}
+.arc-in .arc-tabs{grid-area:tabs;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding:0}
+.arc-in .arc-tabs button{min-width:0;width:100%;padding:0 4px;font-size:13px}
+.arc-in .arc-sub{grid-area:sub;grid-template-columns:repeat(2,minmax(0,1fr))}
+.arc-in .arc-sub button{font-size:12px;padding:0 4px}}
 `;
 let cssOn = false;
 const addCss = () => { if (cssOn) return; cssOn = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); };
