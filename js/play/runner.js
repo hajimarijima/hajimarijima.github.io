@@ -1,6 +1,8 @@
 // 島ダッシュ（ゲーセン・テスト。12/11 本人）：3 本の道を、自分の村人（自分のスキンの 3D。js/character.js）が奥へ走る。
 //   左右のスワイプ・ボタン・矢印キーで道を移り、岩・丸太・柵をよけて島コインを取る。ぶつかると速さが落ちる（止まらない。すぐもどる）。
-//   終わりはなく「おわる」まで走る。距離はランキング（この端末）、取ったコインは島コインに（1 回・1 日の上限は js/workshop.js の coin.runner と dayMax）。
+//   30 秒の時間制（12/11 本人）。時計を取ると +2 秒。スコア＝走った m ＋ コイン × 10。終わったら結果とベスト（この端末）を出す。
+//   距離はランキング（この端末）、取ったコインは島コインに（1 回・1 日の上限は js/workshop.js の coin.runner と dayMax。受け口へは終わりに 1 回だけ）。
+//   酔わないように：道の点線はなし・床の模様はゆっくり流す（速さの感じは横の木・柵で出す）。画面はゆらさない。
 //   村人はいつも進む向きを向く（奥へ走る時は背中がこちら。道を移る時は移る方へ少しだけ向く。横向き・後ろ向きでは走らない）。
 //   世界の方が手前へ流れ、村人は z=0 にいる。物は地面に置く（すき間なし）。ぶつかった物は横へはじけて消える（村人にめり込まない）。
 import * as THREE from 'three';
@@ -35,8 +37,7 @@ export function runnerGame(A) {
   const pathTex = canvasTex(256, 128, (g, w, h) => {
     const ux = (x) => (0.5 + x / W3) * w;
     g.fillStyle = '#dcbc82'; g.fillRect(0, 0, w, h); g.fillStyle = '#ecd29e'; g.fillRect(ux(-LANE / 2), 0, ux(LANE / 2) - ux(-LANE / 2), h);
-    speck(g, w, h, 900, ['#cdab70', '#efd8a8', '#c39f62', '#f4e0b6']);
-    for (const x of [ux(-LANE / 2), ux(LANE / 2)]) for (let y = 2; y < h; y += 16) { g.fillStyle = '#9a7c4c'; g.fillRect(x - 6, y + 2, 12, 10); g.fillStyle = '#fffaf0'; g.fillRect(x - 6, y, 12, 9); }
+    speck(g, w, h, 500, ['#d6b67c', '#e6cd9c', '#d0ad72', '#ead4a8']); // 12/11 本人「床と点線が流れて酔う」：点線はやめ、粒も目立たない色に
   }, 1, 40 / 4);
   const path = new THREE.Mesh(new THREE.PlaneGeometry(W3, 80), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 }));
   path.rotation.x = -Math.PI / 2; path.position.set(0, 0.002, -30); path.receiveShadow = true; scene.add(path);
@@ -61,6 +62,13 @@ export function runnerGame(A) {
       for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), LEAF[0]); const x = (k - 2) * 0.22, z = (k % 2) * 0.2; st.position.set(x, 0.15, z); g.add(st); const f = shd(new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), mat([0xff6f9a, 0xffd23a, 0xffffff][k % 3], { f: 1 }))); f.position.set(x, 0.33, z); g.add(f); }
     }
     g.position.set(s * (W3 / 2 + 1.6 + Math.random() * 6), 0, -i * (SIDE_SPAN / 26) + 6); g.rotation.y = Math.random() * 6.28; scene.add(g); side.push(g);
+  }
+  // 道の両わきの柵の杭（等間隔で流れて、速さの感じを出す。床の模様はゆっくり）
+  const POST = mat(0xa86e38, { r: 0.8 }), postG = new THREE.BoxGeometry(0.14, 0.7, 0.14), capG = new THREE.ConeGeometry(0.1, 0.12, 4);
+  for (let i = 0; i < 22; i++) for (const s of [-1, 1]) {
+    const g = new THREE.Group(), p = shd(new THREE.Mesh(postG, POST)); p.position.y = 0.35; g.add(p);
+    const c = shd(new THREE.Mesh(capG, POST)); c.position.y = 0.76; c.rotation.y = Math.PI / 4; g.add(c);
+    g.position.set(s * (W3 / 2 + 0.55), 0, -i * (SIDE_SPAN / 22) + 6); scene.add(g); side.push(g);
   }
 
   // ---------- 自分の村人 ----------
@@ -97,6 +105,21 @@ export function runnerGame(A) {
     const k = big ? 1.45 : 1; g.scale.setScalar(k); g.position.y = 0.72 * k + 0.05;
     return { g, inner, kind: 'coin', n: big ? 5 : 1, big };
   }
+  // 時計（取ると +2 秒）：赤いふち・白い文字盤・針。コインと同じ高さで回る
+  const CLK_RIM = mat(0xe8423a, { r: 0.5 }), CLK_FACE = mat(0xfffaf0, { r: 0.6 }), CLK_HAND = mat(0x333333, { r: 0.6 });
+  const clkG = { rim: new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24), face: new THREE.CircleGeometry(0.28, 24), hand: new THREE.BoxGeometry(0.04, 0.2, 0.02), bell: new THREE.SphereGeometry(0.1, 12, 8) };
+  function makeClock() {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const rim = shd(new THREE.Mesh(clkG.rim, CLK_RIM)); rim.rotation.x = Math.PI / 2; inner.add(rim);
+    for (const s of [1, -1]) {
+      const f = new THREE.Mesh(clkG.face, CLK_FACE); f.position.z = s * 0.061; if (s < 0) f.rotation.y = Math.PI; inner.add(f);
+      const h1 = new THREE.Mesh(clkG.hand, CLK_HAND); h1.position.set(0, 0.09, s * 0.072); inner.add(h1);
+      const h2 = new THREE.Mesh(clkG.hand, CLK_HAND); h2.scale.y = 0.7; h2.rotation.z = -Math.PI / 2; h2.position.set(0.06, 0, s * 0.072); inner.add(h2);
+    }
+    for (const s of [-1, 1]) { const b = shd(new THREE.Mesh(clkG.bell, CLK_RIM)); b.position.set(s * 0.2, 0.3, 0); inner.add(b); }
+    g.position.y = 0.82;
+    return { g, inner, kind: 'clock', n: 2 };
+  }
   const objs = [];
   const add = (o, lane, z) => { o.lane = lane; o.x = lane * LANE; o.z = z; o.g.position.x = o.x; o.g.position.z = z; scene.add(o.g); objs.push(o); return o; };
   const clearObjs = () => { for (const o of objs) scene.remove(o.g); objs.length = 0; };
@@ -104,28 +127,46 @@ export function runnerGame(A) {
   function spawnRow(z) {
     const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), nObs = S.dist > 150 && Math.random() < 0.45 ? 2 : 1;
     for (let i = 0; i < nObs; i++) add(makeObs(['rock', 'log', 'fence'][Math.floor(Math.random() * 3)]), lanes[i], z);
-    if (Math.random() < 0.85) { const cl = lanes[nObs + Math.floor(Math.random() * (3 - nObs))]; const n = 4 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) add(makeCoin(k === n - 1 && Math.random() < 0.15), cl, z + 1.6 + k * 2.2); }
+    const free = lanes.slice(nObs), ci = Math.floor(Math.random() * free.length), cl = free[ci];
+    if (Math.random() < 0.85) { const n = 4 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) add(makeCoin(k === n - 1 && Math.random() < 0.15), cl, z + 1.6 + k * 2.2); }
+    if (free.length > 1 && Math.random() < 0.3) add(makeClock(), free[(ci + 1) % free.length], z + 3); // 時計はコインのない あいた道に
   }
 
   // ---------- 状態 ----------
-  const S = { st: 'idle', dist: 0, sec: 0, coins: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, best: 0 };
+  const TIME = 30, CLOCK_ADD = 2, COIN_PT = 10, BEST_KEY = 'arcade.runner.best';
+  const S = { st: 'idle', dist: 0, sec: 0, left: TIME, coins: 0, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, nextRow: 0, hitT: -9, t: 0, res: null };
+  const score = () => Math.floor(S.dist) + S.coins * COIN_PT;
+  const bestGet = () => { try { const n = Number(localStorage.getItem(BEST_KEY)); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; } catch (e) { return 0; } };
   const target = () => Math.min(15, 8 + S.dist / 160);
-  function reset() { clearObjs(); Object.assign(S, { dist: 0, sec: 0, coins: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9 }); ch.position.x = 0; for (let z = -26; z > SPAWN_Z; z -= 17) spawnRow(z); S.nextRow = 17; }
+  function reset() { clearObjs(); Object.assign(S, { dist: 0, sec: 0, left: TIME, coins: 0, clocks: 0, speed: 0, lane: 0, x: 0, vx: 0, yaw: Math.PI, hitT: -9 }); ch.position.x = 0; for (let z = -26; z > SPAWN_Z; z -= 17) spawnRow(z); S.nextRow = 17; }
   reset();
+  // 結果の札（走り終わり）：上の札のすぐ下に出す（横向きでも画面に入る高さ）。次に遊ぶ・ほかへ移ると消える
+  let resEl = null;
+  const resHide = () => { if (resEl) { resEl.remove(); resEl = null; } };
+  function resShow() {
+    resHide(); const R = S.res, host = document.querySelector('#arcade .arc-view') || document.querySelector('.arc-view'); if (!R || !host) return;
+    resEl = document.createElement('div'); resEl.className = 'rn-res';
+    resEl.innerHTML = `<b class="t">けっか</b><b class="s">${R.score} 点</b><span>${R.dist} m・コイン ${R.coins} 枚・時計 ${R.clocks}</span>` +
+      `<span class="b">${R.newBest ? 'ベスト更新！' : 'ベスト'} ${R.best} 点</span><span class="c">${R.got == null ? '島コイン…' : `島コイン +${R.got}`}</span>`;
+    host.appendChild(resEl);
+  }
+  if (!document.getElementById('rn-css')) { const st = document.createElement('style'); st.id = 'rn-css'; st.textContent = '.rn-res{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:220px;max-width:calc(100% - 24px);padding:10px 18px;border-radius:16px;background:rgba(255,255,255,.94);box-shadow:0 6px 18px rgba(80,60,30,.25);color:#4a3520;white-space:nowrap;pointer-events:none}.rn-res .t{font-size:14px;color:#c0186a}.rn-res .s{font-size:28px;line-height:1.1}.rn-res span{font-size:14px}.rn-res .b{font-weight:700;color:#b06a00}.rn-res .c{font-weight:700}'; document.head.appendChild(st); }
   function insert() {
     if (S.st !== 'idle') return;
     if (!A.spend()) { A.say('コインが足りません'); return; }
-    reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
-    A.say('やめる時は ほかのタブへ'); setTimeout(() => { if (S.st === 'run' && A.msgHas('ほかのタブ')) A.say(''); }, 2200); A.ctlUi();
+    resHide(); S.res = null; reset(); S.st = 'run'; S.speed = 6; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.7 });
+    A.say('時計で +2 秒'); setTimeout(() => { if (S.st === 'run' && A.msgHas('時計で')) A.say(''); }, 2200); A.ctlUi();
   }
-  async function end() {
+  async function end(show = true) {
     if (S.st !== 'run') return;
     S.st = 'idle'; S.speed = 0; A.ctlUi(); sfx('arc-stop', { vol: 0.8 });
     const run = { dist: Math.floor(S.dist), sec: Math.max(0.1, Math.round(S.sec * 10) / 10), coins: S.coins };
-    const r = A.rank('runner', run.dist);
-    A.say(`${run.dist} m・コイン ${run.coins} 枚`);
-    try { const got = await A.payRun(run); A.say(`${r === 1 ? '1 位！' : ''}${run.dist} m・島コイン +${got}`); if (got > 0) sfx('arc-small', { vol: 0.6 }); }
-    catch (e) { A.say(e.message || '島コインをもらえませんでした'); }
+    A.rank('runner', run.dist);
+    const sc = score(), best0 = bestGet(), newBest = sc > best0; if (newBest) try { localStorage.setItem(BEST_KEY, String(sc)); } catch (e) { /* 入らなくても遊べる */ }
+    S.res = { score: sc, dist: run.dist, coins: run.coins, clocks: S.clocks, best: Math.max(sc, best0), newBest, got: null };
+    A.say(''); if (show) resShow();
+    try { const got = await A.payRun(run); if (S.res) { S.res.got = got; if (show && resEl) resShow(); } if (got > 0) sfx('arc-small', { vol: 0.6 }); }
+    catch (e) { if (S.res) { S.res.got = 0; if (show && resEl) resShow(); } A.say(e.message || '島コインをもらえませんでした'); }
   }
   function move(d) {
     if (S.st !== 'run') return;
@@ -136,10 +177,11 @@ export function runnerGame(A) {
     S.t += dt;
     const run = S.st === 'run';
     if (run) {
-      S.sec += dt;
+      S.sec += dt; S.left -= dt;
+      if (S.left <= 0) { S.left = 0; end(); return; } // 30 秒（時計の分を足して）でおしまい
       S.speed += (target() - S.speed) * Math.min(1, dt * (S.t - S.hitT < 0.25 ? 0 : 1.3)); // ぶつかった直後は落ちたまま、すぐ元の速さへもどる
       const go = S.speed * dt; S.dist += go;
-      pathTex.offset.y += go / 4; grassTex.offset.y += (go / 80) * 26;
+      pathTex.offset.y += (go / 4) * 0.3; grassTex.offset.y += (go / 80) * 26 * 0.3; // 床の模様はゆっくり（酔わないように。速さは横の木・柵で出す）
       for (const g of side) { g.position.z += go; if (g.position.z > KILL_Z) g.position.z -= SIDE_SPAN; }
       S.nextRow -= go; if (S.nextRow <= 0) { spawnRow(SPAWN_Z); S.nextRow = Math.max(12, 19 - S.speed * 0.35) + Math.random() * 4; }
       // 道を移る：横へ寄せる速さはなめらかに。向きは進む向き（前へ S.speed・横へ vx）
@@ -164,10 +206,16 @@ export function runnerGame(A) {
       }
       if (run) { o.z += S.speed * dt; o.g.position.z = o.z; }
       if (o.kind === 'coin') { o.inner.rotation.y = S.t * 3 + o.z * 0.3; o.g.position.y = (0.72 + Math.sin(S.t * 4 + o.z) * 0.06) * (o.big ? 1.45 : 1) + 0.05; }
+      if (o.kind === 'clock') { o.inner.rotation.y = Math.sin(S.t * 2 + o.z) * 0.6; o.g.position.y = 0.82 + Math.sin(S.t * 4 + o.z) * 0.06; }
       if (o.z > PASS_Z) { scene.remove(o.g); objs.splice(i, 1); continue; }
-      if (!run || Math.abs(o.x - S.x) > (o.kind === 'coin' ? (o.big ? 1.3 : 1.05) : o.w)) continue; // コインは道を移る途中でも、体にかかる所なら取る（体を突きぬけない）
-      if (o.kind === 'coin') {
-        if (Math.abs(o.z) < 0.6) { S.coins += o.n; sfx('arc-tick', { vol: 0.5, rate: o.big ? 0.9 : 1.15 + Math.random() * 0.1 }); A.pop(`+${o.n}`, p.set(o.x, 1.9, 0), '#ffd23a'); scene.remove(o.g); objs.splice(i, 1); }
+      const item = o.kind === 'coin' || o.kind === 'clock';
+      if (!run || Math.abs(o.x - S.x) > (o.kind === 'coin' ? (o.big ? 1.3 : 1.05) : o.kind === 'clock' ? 1.1 : o.w)) continue; // コイン・時計は道を移る途中でも、体にかかる所なら取る（体を突きぬけない）
+      if (item) {
+        if (Math.abs(o.z) < 0.6) {
+          if (o.kind === 'clock') { S.left += CLOCK_ADD; S.clocks++; sfx('arc-small', { vol: 0.5, rate: 1.2 }); A.pop(`+${CLOCK_ADD} 秒`, p.set(o.x, 1.9, 0), '#4ab0ff'); }
+          else { S.coins += o.n; sfx('arc-tick', { vol: 0.5, rate: o.big ? 0.9 : 1.15 + Math.random() * 0.1 }); A.pop(`+${o.n}`, p.set(o.x, 1.9, 0), '#ffd23a'); }
+          scene.remove(o.g); objs.splice(i, 1);
+        }
       } else if (o.z + o.d / 2 > -0.28 && o.z - o.d / 2 < 0.28) { // 体の前の面にふれた所で当たり（中へは入れない。続けて当たった時は速さは落とさず、はじくだけ）
         if (S.t - S.hitT > 0.6) { S.hitT = S.t; S.speed = Math.max(3, S.speed * 0.4); sfx('arc-miss', { vol: 0.55 }); A.pop('ドン！', p.set(S.x, 2.3, 0), '#ff6a4a'); }
         o.flyT = 0; o.vx = (o.x === S.x ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(o.x - S.x)) * 1.2; o.vy = 3.4; // 道の上で前へはねて小さくなる（道の外へ飛ばさない） o.spin = (Math.random() - 0.5) * 8;
@@ -183,7 +231,7 @@ export function runnerGame(A) {
   return {
     scene, S, objs, ch, insert, end, move,
     view, update, tap: () => {}, busy: () => false, // 12/11 本人「おわるボタンはなくす」：走っている途中でもほかの遊び・タブへ移れる。移った時（leave・pauseEnd）にそこまでを記録する
-    leave: () => { end(); }, pauseEnd: () => { end(); },
+    leave: () => { end(false); resHide(); }, pauseEnd: () => { end(false); resHide(); },
     swipe(dx, dy) { if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) move(dx > 0 ? 1 : -1); },
     ctl(el) {
       if (S.st === 'run') {
@@ -198,7 +246,7 @@ export function runnerGame(A) {
       if ((e.key === ' ' || e.key === 'Enter') && S.st === 'idle') { insert(); return true; }
       return false;
     },
-    hud: () => (S.st === 'run' || S.dist > 0 ? `<span>${Math.floor(S.dist)} m</span><span>コイン ${S.coins}</span>` : ''),
-    start: () => A.say('よけて走る・コインを取る'),
+    hud: () => (S.st === 'run' ? `<span>のこり ${Math.ceil(S.left)} 秒</span><span>${score()} 点</span>` : bestGet() ? `<span>ベスト ${bestGet()} 点</span>` : ''),
+    start: () => A.say('30 秒 よけて走る・コインを取る'),
   };
 }

@@ -1464,7 +1464,7 @@ function medalGame(A) {
     S.cool = Math.max(0, S.cool - dt);
     // 出たメダルの「+N」はまとめて出す（文字が重ならないように）
     S.popT -= dt; if (S.popN && S.popT <= 0) { A.pop(`+${S.popN}`, new THREE.Vector3(0, 0.66, 0.8), '#ffe45a'); S.popN = 0; S.popT = 0.6; }
-    S.slotX = THREE.MathUtils.clamp(S.slotX + S.input * 0.9 * dt, -(W - 0.12), W - 0.12); slot.position.x = S.slotX;
+    S.slotT = (S.slotT || 0) + dt; S.slotX = (W - 0.12) * Math.sin(S.slotT * 1.9); slot.position.x = S.slotX; // 12/11 本人：発射口はいつも左右に動く（端でゆっくり・1 往復 約 3.3 秒）。押した時の位置で落ちる
     lotUpdate(dt); if (S.fever > 0) S.fever -= dt;
     towerStep(dt);
     // 塔が立ってから崩れて散るまで、カメラを塔に寄せる（塔が画面の高さの半分くらい）。抽選の間は画面と入賞口に寄せる。終わったら戻す
@@ -1486,24 +1486,16 @@ function medalGame(A) {
     view: (cam, aspect) => { camR = cam; camA = aspect; camSet(); },
     update, insert, tap() {}, busy: () => false,
     ctl(el) {
-      const arr = (deg) => `<svg viewBox="0 0 20 20" width="20" height="20" style="transform:rotate(${deg}deg)"><path d="M6 3 L16 10 L6 17 Z" fill="#e0287f"/></svg>`;
-      el.innerHTML = `<button type="button" class="pad" data-d="-1" aria-label="左">${arr(180)}</button><button type="button" class="pad" data-d="1" aria-label="右">${arr(0)}</button>` +
-        '<button type="button" class="big" data-a="in">入れる</button>' +
+      el.innerHTML = '<button type="button" class="big" data-a="in">入れる</button>' +
         `<button type="button" class="big sub" data-a="ex"><img src="${COIN_URL}" alt="">${EXCHANGE.coins} で ${EXCHANGE.medals} 回</button>`;
-      el.querySelectorAll('.pad').forEach((b) => {
-        const d = +b.dataset.d;
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); S.input = d; b.classList.add('on'); });
-        for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (S.input === d) S.input = 0; b.classList.remove('on'); });
-      });
       el.querySelector('[data-a="in"]').onclick = insert; el.querySelector('[data-a="ex"]').onclick = exchange;
     },
     key(e, down) {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const d = e.key === 'ArrowLeft' ? -1 : 1; if (down) S.input = d; else if (S.input === d) S.input = 0; return true; }
       if (down && (e.key === ' ' || e.key === 'Enter')) { insert(); return true; }
       return false;
     },
     hud: () => (CK2 === 2 ? '' : `<span>のこり ${A.medals()} 回</span>`), // 抽選で寄っている間は札を出さない（大きくなった看板に重なる）
-    start: () => A.say(A.medals() ? '動かして「入れる」' : `コイン ${EXCHANGE.coins} 枚で ${EXCHANGE.medals} 回あそべる`),
+    start: () => A.say(A.medals() ? 'ねらった所で「入れる」' : `コイン ${EXCHANGE.coins} 枚で ${EXCHANGE.medals} 回あそべる`),
   };
 }
 
@@ -1658,7 +1650,7 @@ function thumb(P) {
 }
 
 const GAMES = [['crane', 'クレーン', craneGame], ['mole', 'もぐらたたき', moleGame], ['medal', 'メダルゲーム', medalGame], ['roulette', 'ルーレット', rouletteGame], ['runner', '島ダッシュ', runnerGame]];
-const GICON = { crane: icon('hand-grab', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: icon('coins', { size: 30 }), roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
+const GICON = { crane: icon('claw-machine', { size: 30 }), mole: icon('hammer', { size: 30 }), medal: icon('coins', { size: 30 }), roulette: icon('dices', { size: 30 }), runner: icon('footprints', { size: 30 }) }; // ゲーセン一覧のタイルの絵
 const RANK_NAME = { mole: 'もぐらたたき', runner: '島ダッシュ' }, RANK_UNIT = { mole: '点', runner: 'm' };
 
 // 「テスト +100 枚」（だれでもコインを増やせるので本番では出さない）：ローカル（localhost・127.0.0.1・file:）か ?test=1 の時だけ

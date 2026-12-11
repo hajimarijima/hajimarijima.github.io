@@ -5,6 +5,7 @@
 export const ICONS = {
   armchair: '<path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4"/><path d="M7 13h10"/><path d="M5 12a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-2-2Z"/><path d="M5 19v2m14-2v2"/>',
   shirt: '<path d="M8 4 3 7l-1 4 4 2 1-2v9h10v-9l1 2 4-2-1-4-5-3a4 4 0 0 1-8 0Z"/>',
+  'claw-machine': '<path d="M3 3h18"/><path d="M12 3v5"/><rect x="9" y="8" width="6" height="3" rx="1"/><path d="M10 11l-3 4 2 4"/><path d="M14 11l3 4-2 4"/><circle cx="12" cy="18" r="1.6"/>', // クレーン（自作。lucide と同じ決まり）
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>', // メダルゲーム
   'hand-grab': '<path d="M18 11.5V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1.4"/><path d="M14 10V8a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 9.9V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v5"/><path d="M6 14a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8 2 2 0 1 1 4 0"/>', // クレーン（つかむ）
   capsule: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M3.5 14.8h17"/><path d="M8.2 7.2a5.5 5.5 0 0 1 3.3-1.7"/>', // ガチャのカプセル（Lucide に無いので 24px・線 2・丸い端で同じ作り）
