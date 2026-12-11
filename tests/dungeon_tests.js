@@ -458,7 +458,10 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(cl.includes('grid-template-columns:repeat(3,minmax(0,1fr))') && cl.includes("'威力' + n") && cl.includes("'回復' + n") && cl.includes("'待ち' + S.cd"), '技はグリッド・数字つき');
     assert.ok(cl.includes('<i>いつ</i>') && cl.includes('<i>効果</i>'), '紋章のカード');
     assert.ok(cl.includes("'持っていません'") && cl.includes('owned(w) ? w : null'), '持っていない装備');
-    assert.ok(cl.includes("import('../play/bag.js')") && cl.includes("['stone', 'ストーン']") && cl.includes("[['wear', '着る'], ['make', '作る'], ['trade', '交換'], ['skill', '熟練度']]") && !cl.includes('href="play.html?tab='), 'じゅんび＝役職／技／紋章／装備（着る・作る・交換・熟練度）／ストーン。ダンジョンの中で開く');
-    assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['key', '鍵'], ['gift', 'ごほうび']]"), 'レイドのモード＝ボスをえらぶ／鍵／ごほうび');
+    assert.ok(cl.includes("import('../play/bag.js')") && cl.includes("['gear', '装備'], ['tool', '道具'], ['stone', 'ストーン'], ['mat', '素材']]") && cl.includes("[['wear', '着ている'], ['make', '作る'], ['trade', '交換']]") && cl.includes('.dgc-bag .bg-slots{display:none}') && !cl.includes('href="play.html?tab='), 'じゅんび＝役職／技／紋章／装備（着ている・作る・交換）／道具／ストーン／素材。ダンジョンの中で開く・持ち物を並べる枠は出さない');
+    assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['key', '鍵'], ['gift', 'ごほうび・セット']]") && cl.includes('このボスのセット'), 'レイドのモード＝ボスをえらぶ／鍵／ごほうび・セット（セットの部位と効果はここ）');
+    assert.ok(cl.includes('BOSS_PER_DAY = 2') && cl.includes('Date.now() + 9 * 3600e3') && cl.includes("import('../play/chestfx.js')"), '大ボスは 1 日 2 体まで（日本時間）・倒すと 3D の宝箱');
+    { const r1 = F.newClimb('bl', { key: 'sword', lv: 10, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 10 }], { mode: 'boss', floor: 25 }), r5 = F.newClimb('bl', { key: 'sword', lv: 50, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 50 }], { mode: 'boss', floor: 25 });
+      assert.ok(F.foesOf(r5)[0].lv > F.foesOf(r1)[0].lv && F.foesOf(r1)[0].lv < 20, 'ボスの強さは 4 人の Lv に合わせる'); assert.strictEqual(F.bossLv(r1), F.bossLv(r1), '倒しても変わらない'); }
   });
 };

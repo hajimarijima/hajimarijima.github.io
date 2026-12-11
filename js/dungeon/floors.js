@@ -23,13 +23,19 @@ export const bossFloors = () => Array.from({ length: FLOOR_MAX / BOSS_EVERY }, (
 export const BOSS_AT = { 25: 'boss', 50: 'b50', 75: 'b75', 100: 'b100' };
 export const bossOf = (fl) => BOSS_AT[fl] || 'boss';
 // レイドのボス（ボスのモードで戦える）。key：入る時に鍵を 1 つ使う（job_test.html と同じ 魔眼の鍵・天翼の鍵）。top：その階の大ボスをたおすと出る
+//   lv：前の決まった Lv（使わない時の予備）。k：自分たち 4 人の Lv から敵の Lv を出す [かける数, 足す数]（ボスのモードの強さは bossLv）
+//   k は Lv10・30・50 のためしで、レイドは勝ちが半分くらい・大ボスは 4 回に 3 回くらいになるように合わせた（数字はボスごとの強さのちがいを打ち消す）
 export const RAIDS = {
-  r_fiend: { lv: 32, top: 25 },
-  r_yeti: { lv: 42, top: 50 },
-  r_snake: { lv: 50, top: 75 },
-  r_eye: { lv: 52, key: 'eye' },
-  r_angel: { lv: 48, key: 'angel' },
+  r_fiend: { lv: 32, top: 25, k: [1.03, -5] },
+  r_yeti: { lv: 42, top: 50, k: [1.15, -5] },
+  r_snake: { lv: 50, top: 75, k: [1.22, -5] },
+  r_eye: { lv: 52, key: 'eye', k: [1.17, -4] },
+  r_angel: { lv: 48, key: 'angel', k: [1.15, -6.5] },
 };
+// ボスのモードの強さ：自分たち 4 人の Lv（平均。いちばん高い人から 5 より下にはしない）から決める。倒すたびに強くはならない
+export const BOSS_K = { 25: [1.4, -4.2], 50: [1.03, -5], 75: [1.28, -4], 100: [1.13, -4] };
+export const teamLv = (run) => { const L = run.team.map((m) => m.lv), avg = L.reduce((a, b) => a + b, 0) / L.length; return Math.round(Math.max(avg, Math.max(...L) - 5)); };
+export const bossLv = (run) => { const [k, b] = (run.raid ? (RAIDS[run.raid] || {}).k : BOSS_K[run.floor]) || [1, 0]; return Math.max(1, Math.round(teamLv(run) * k + b)); };
 
 // ---------- 階の恵み（10 階ごとに 3 つから 1 つ） ----------
 //   max：同じ物を何回まで重ねられるか。on(f, n)：戦いの前に、仲間 f に n 回分を付ける（rules.js の fight() が読む欄）
@@ -66,9 +72,9 @@ export function applyBless(run, a, e) {
 
 // ---------- 敵 ----------
 // fl：階（1〜100）。敵の Lv＝階。ふつうの階は 2〜4 体、5 の倍数は強い敵、25 の倍数は大ボス 1 体だけ（手下は戦いの中でボスが呼ぶ）
-export function encounter(fl, seed, raid) {
+export function encounter(fl, seed, raid, lvSet) {
   const R = G.makeRng('fl:' + seed + ':' + fl);
-  const lv = raid && RAIDS[raid] ? RAIDS[raid].lv : foeLv(fl);
+  const lv = lvSet || (raid && RAIDS[raid] ? RAIDS[raid].lv : foeLv(fl)); // lvSet：ボスのモード（4 人の Lv に合わせる）
   const weak = fl < 4 ? ['zombie', 'skeleton', 'spider'] : ['zombie', 'skeleton', 'spider', 'shroom'];
   const t = floorType(fl);
   const mk = raid === 'r_eye' ? 'eyelet' : raid === 'r_angel' ? 'lightling' : null; // 魔眼は目玉の分身・天使は光の使いを呼ぶ
@@ -105,7 +111,7 @@ export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = nu
 export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : run.mode === 'dojo' ? 'battle' : floorType(run.floor) });
 // 修行（道場）の的：かかし 3 体（倒しきれない。決まった回数動いたら稽古おわり。rules.js の DOJO_ACTS）
 export const DOJO = [{ key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }, { key: 'kakashi', lv: 1 }];
-export const foesOf = (run) => (run.mode === 'dojo' ? DOJO.map((x) => ({ ...x })) : encounter(run.floor, run.seed, run.raid));
+export const foesOf = (run) => (run.mode === 'dojo' ? DOJO.map((x) => ({ ...x })) : encounter(run.floor, run.seed, run.raid, run.mode === 'boss' ? bossLv(run) : 0));
 // 戦いに出る形。Lv は挑戦の中の伸びを足し、名前はプレイヤーの名前にする
 export function fighters(run) {
   let me = null;
