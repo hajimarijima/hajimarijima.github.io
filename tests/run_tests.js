@@ -5706,7 +5706,8 @@ at('新しい建物と村人の出来事（ためし）：管理者か手元だ�
   assert.ok(/ch\.rotation\.y = Math\.atan2\(wp\[1\]\.x - wp\[0\]\.x, wp\[1\]\.z - wp\[0\]\.z\)/.test(src) && /face\(ch, Math\.atan2\(dx, dz\), dt\)\) \{ const st/.test(src), '進む向きを向いてから歩く');
   // 並びは動画 minade5（video/p21/cap.cjs の PLAN）と同じ。遊園地の入園は 50 島コイン（受け口に払う口がないので準備中の表示だけ）
   assert.ok(/\{ id: 'police', row: 'n', x: 71\.5 \}/.test(src) && /\{ id: 'park', big: true, cx: 88\.0, front: -11\.2, rot: 0 \}/.test(src) && /const VS = 1\.9/.test(src), '動画の並び');
-  assert.ok(src.includes("addRow('入園', '50 島コイン（準備中）', 'coin')"), '入園 50 島コイン');
+  assert.ok(/const PARK_PRICE = 50;/.test(src) && src.includes("api(PARK.W.config, '/play/coin', { t: 'park' })") && src.includes('if (b.dataset.r && !PARK.paid) return;'), '入園 50 島コイン：受け口で払うまで乗り物は鍵');
+  assert.ok(/export const PARK_PRICE = 50;/.test(fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8')), '受け口と同じ値段');
 });
 
 (async () => {

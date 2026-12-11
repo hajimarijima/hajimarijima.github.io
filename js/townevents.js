@@ -2,7 +2,7 @@
 //   1. 建物：動画 minade5 の並び（video/p21/cap.cjs の PLAN と placed.json）をそのまま島の単位（1.9 倍）にして、1 つの通りごと空き地に置く。
 //      板の通りの北に 警察署・歯医者さん・スーパー・映画館、そのうしろに広い遊園地（門から通りへ土の小道）。南に 犬猫カフェ・八百屋・はにわの銅像と田んぼ。
 //      家・道・家並み・木・岩・池・水・動物に重ならない所をさがし、ほかの物は動かさない。当たりは window.TOWN.addSolid の円で。
-//   2. 押すとカード：名前（格）・誰の案か・いいね数・今の長・出来事の記録・中のようす。遊園地は「入園 50 島コイン（準備中）」と、観覧車などに乗った景色。
+//   2. 押すとカード：名前（格）・誰の案か・いいね数・今の長・出来事の記録・中のようす。遊園地は「入園 50 島コイン」（受け口の /play/coin に { t: 'park' }。その日 1 回）を払うと、観覧車などに乗った景色が見られる。
 //   3. 出来事（js/townevents_rules.js：日付と村人から決まる。サーバーに書かない）：通りを歩いて来て（進む向きを向いて）建物の前で、建物に合った動き
 //      （警察署で敬礼と手をふる・田んぼで稲刈り・スーパーと八百屋はかごを持つ ほか）。頭の上に吹き出し・前の看板に 1 行。
 //   4. 遊園地ではいつも村人が遊ぶ：メリーゴーランドの馬にまたがって回る・コーヒーカップに座って回る・観覧車のゴンドラに座る（めり込まない大きさ・姿勢）。
@@ -12,6 +12,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { makeCharacter, animate, chibiOf, setTool } from './character.js';
 import { skinSrc, skinSlim } from './common.js';
 import { icon } from './icons.js';
+import { whoami, api } from './mine.js';
 import { hideDecoInVillage } from './village_top.js';
 import { BLOCK, CHUNK } from './terrain_gen.js';
 import { EV_BLDGS, eventsOn, bldgStatus, jstDate, evPeople, seeded } from './townevents_rules.js';
@@ -28,6 +29,19 @@ const STREET = { x0: 69.5 * VS - MIDX, x1: 114.5 * VS - MIDX, hw: 0.95 * VS }; /
 const LANE = 0.95; // 通りの上の歩く筋（北の建物へ行く人は -、南へは +。向かいの人とぶつからない）
 const SPOT = 1.3;  // 建物の正面から人が立つ所まで（看板は 0.6）
 const ACT = { police: 'salute', dentist: 'nod', super: 'basket', yaoya: 'basket', paddy: 'gather', park: 'wave', theater: 'talk', petcafe: 'wave', haniwa: 'bow' }; // 出来事の時の動き
+// 遊園地の入園（受け口 tools/webhook/worker.mjs の PARK_PRICE と同じ数）。PARK：きょう払ったか・のこりの枚数（カードを開くたびに受け口へ 1 回聞く）
+const PARK_PRICE = 50;
+const PARK = { paid: false, coin: null, mode: '', err: '', W: null };
+const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+async function parkLoad() {
+  try {
+    const W = PARK.W = await whoami();
+    if (W && W.mode === 'live') { const j = await api(W.config, '/play/coin'); PARK.mode = 'live'; PARK.paid = !!(j.day && j.day.park); PARK.coin = j.coin; PARK.err = ''; }
+    else if (isLocal()) PARK.mode = 'local'; // 手元の見本：払うと、その画面の中だけ入園（どこにも送らない）
+    else PARK.mode = 'none';
+  } catch (e) { PARK.mode = 'live'; PARK.err = (e.body && e.body.error) || e.message || '入園券を確かめられませんでした'; }
+}
+const LOCK_SVG = '<svg class="tev-lock" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const FACE_IN = new Set(['paddy', 'haniwa']); // 田んぼ（稲を刈る）・銅像（おじぎ）は建物の方を向く
 const INSIDE = {
   police: '受付と相談の窓口・2 階に通信室',
@@ -52,7 +66,7 @@ const CSS = `.tev-bub{font:800 13px/1.4"BIZ UDPGothic","Yu Gothic",sans-serif;co
 .tev-view{position:relative;flex:none;height:min(260px,32dvh);background:#a9d8f2;touch-action:none;cursor:grab}
 .tev-rides{display:flex;gap:6px;padding:8px 10px 0}
 .tev-rides button{flex:1 1 0;min-width:0;height:36px;border:0;border-radius:10px;background:#efe4d0;color:#6a5236;font:800 13px/1 "BIZ UDPGothic","Yu Gothic",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12);overflow:hidden}
-.tev-rides button[aria-pressed="true"]{background:#d84a3a;color:#fff}
+.tev-rides button[aria-pressed="true"]{background:#d84a3a;color:#fff}.tev-rides button.locked{background:#e4ddd0;color:#9a8a76;cursor:not-allowed}.tev-lock{vertical-align:-2px;margin-right:3px}.tev-pay{flex:none;height:30px;padding:0 12px;border:0;border-radius:9px;font:800 13px/1 "BIZ UDPGothic","Yu Gothic",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.14)}.tev-pay.yes{background:#f2a226;color:#fff}.tev-pay.no{background:#efe4d0;color:#6a5236}.tev-payrow{min-height:32px}
 .tev-rows{padding:8px 12px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0}
 .tev-row{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
 .tev-row i{flex:none;font-style:normal;font-size:12px;padding:1px 8px;border-radius:9px;background:#efe4d0;color:#6a5236}
@@ -362,8 +376,9 @@ export async function startTownEvents({ VT, world, villagers }) {
     const rows = box.querySelector('.tev-rows');
     const addRow = (tag, text, cls = '') => { const r = document.createElement('div'); r.className = 'tev-row'; const i = document.createElement('i'); i.className = cls; i.textContent = tag; const s = document.createElement('span'); s.textContent = text; r.append(i, s); rows.append(r); return s; };
     const lines = [];
-    // 遊園地の入園：島コインを 50 枚。受け口（/play/coin）には入園で払う口がまだないので、準備中と出すだけ（受け口は変えない）
-    if (id === 'park') lines.push(addRow('入園', '50 島コイン（準備中）', 'coin'));
+    // 遊園地の入園：島コインを 50 枚（受け口の /play/coin に { t: 'park' }。その日 1 回）。払うまで乗り物の景色は鍵
+    let payRow = null;
+    if (id === 'park') { payRow = addRow('入園', `${PARK_PRICE} 島コイン`, 'coin'); lines.push(payRow); payRow.parentNode.classList.add('tev-payrow'); }
     lines.push(addRow('案', S.by ? `${S.by} さん（いいね ${S.likes}）` : B.wish));
     lines.push(addRow(S.headTitle, S.head ? `${S.head} さん` : '募集中'));
     lines.push(addRow('中のようす', INSIDE[id] || '', 'in'));
@@ -397,7 +412,31 @@ export async function startTownEvents({ VT, world, villagers }) {
     };
     const ro = new ResizeObserver(fitCam); ro.observe(view); fitCam();
     const tb = box.querySelector('.tev-rides');
-    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; cam.near = ride ? 0.05 : 0.1; cam.updateProjectionMatrix(); if (!ride) fitCam(); }; });
+    // 入園：払っていなければ乗り物のボタンは鍵。「入園する」→ 確認 1 行（払う・やめる）→ 払うと開く
+    const lockRides = () => { if (!tb) return; for (const b of tb.querySelectorAll('button[data-r]:not([data-r=""])')) { const lk = !PARK.paid; b.disabled = lk; b.classList.toggle('locked', lk); const nm = b.dataset.nm || (b.dataset.nm = b.textContent); b.innerHTML = (lk ? LOCK_SVG : '') + nm; } };
+    const showPay = (mode) => {
+      if (!payRow) return;
+      const row = payRow.parentNode; row.querySelectorAll('button').forEach((x) => x.remove()); payRow.style.fontSize = ''; payRow.style.overflow = '';
+      const btn = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tev-pay ' + cls; b.textContent = txt; b.onclick = fn; row.append(b); return b; };
+      const left = PARK.coin == null ? '' : `（のこり ${PARK.coin} 枚）`;
+      if (PARK.paid) payRow.textContent = 'きょうの入園券あり・乗り物に乗れます';
+      else if (mode === 'ask') { payRow.textContent = `${PARK_PRICE} 枚払って入園しますか`; btn('やめる', 'no', () => showPay()); btn('払う', 'yes', payPark); }
+      else if (mode === 'busy') payRow.textContent = '払っています…';
+      else if (PARK.mode === 'none') payRow.textContent = `${PARK_PRICE} 島コイン・ログインすると入れます`;
+      else { payRow.textContent = PARK.err || `${PARK_PRICE} 島コイン${left}`; btn('入園する', 'yes', () => showPay('ask')); }
+      fitLine(payRow); lockRides();
+    };
+    async function payPark() {
+      showPay('busy');
+      try {
+        if (PARK.mode === 'live') { const j = await api(PARK.W.config, '/play/coin', { t: 'park' }); PARK.paid = !!j.park; PARK.coin = j.coin; }
+        else PARK.paid = true; // 手元（localhost）の見本：どこにも送らない
+        PARK.err = '';
+      } catch (e) { PARK.err = (e.body && e.body.error) || e.message || '払えませんでした'; }
+      if (open) showPay();
+    }
+    if (payRow) { showPay('busy'); payRow.textContent = '入園券を確かめています…'; parkLoad().then(() => { if (open) showPay(); }); }
+    if (tb) tb.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (b.dataset.r && !PARK.paid) return; ride = b.dataset.r; tb.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); orbit.enabled = !ride; cam.near = ride ? 0.05 : 0.1; cam.updateProjectionMatrix(); if (!ride) fitCam(); }; });
     const RD = g.userData.rides, wp = new THREE.Vector3(), wc = new THREE.Vector3();
     let open = true, t0 = performance.now();
     renderer.setAnimationLoop(() => {
@@ -422,7 +461,7 @@ export async function startTownEvents({ VT, world, villagers }) {
     document.addEventListener('keydown', onKey);
     box.querySelector('.tev-close').onclick = close;
     box.addEventListener('pointerdown', (e) => { if (e.target === box) close(); });
-    window.__evcard = { box, close, cam, setRide: (r) => { const b = tb && tb.querySelector(`[data-r="${r}"]`); if (b) b.onclick(); } };
+    window.__evcard = { box, close, cam, ask: () => showPay('ask'), pay: () => payPark(), setRide: (r) => { const b = tb && tb.querySelector(`[data-r="${r}"]`); if (b) b.onclick(); } };
     return window.__evcard;
   }
 }

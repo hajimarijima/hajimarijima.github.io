@@ -463,6 +463,14 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       assert.deepStrictEqual([WS.rlWins({ type: 'num', n: 0, amt: 2 }, 0), WS.rlWins({ type: 'red', amt: 2 }, 0), WS.rlWins({ type: 'high', amt: 3 }, 19), WS.rlWins({ type: 'even', amt: 3 }, 7)], [72, 0, 6, 0], '台と同じ払い戻し');
       // お薬・ガチャ（段は受け口が引く）・メダル
       r = await call('/play/coin', tk, { t: 'medicine' }); assert.strictEqual(r.j.coin, 80);
+      // 遊園地の入園（管理者だけ）：50 枚でその日の入園券。同じ日は 2 回払わない（書かない）
+      assert.strictEqual(W.PARK_PRICE, 50); assert.strictEqual(r.j.day.park, 0);
+      r = await call('/play/coin', tk, { t: 'park' }); assert.strictEqual(r.status, 200, JSON.stringify(r.j)); assert.deepStrictEqual([r.j.park, r.j.paid, r.j.coin, r.j.day.park], [1, 50, 30, 1]);
+      { const n0 = store.get(dk); r = await call('/play/coin', tk, { t: 'park' }); assert.deepStrictEqual([r.j.park, r.j.paid, r.j.coin], [1, undefined, 30], '2 回目は払わない'); assert.strictEqual(store.get(dk), n0, '2 回目は書かない'); }
+      { const d1 = JSON.parse(store.get(dk)); d1.park = 0; store.set(dk, JSON.stringify(d1)); } // 入園券を消して、足りない時
+      r = await call('/play/coin', tk, { t: 'park' }); assert.strictEqual(r.status, 400, '30 枚では入れない'); assert.match(r.j.error, /足りない/);
+      { const d2 = JSON.parse(store.get(dk)); d2.gains = d2.gains.filter((g) => g.src !== 'park'); store.set(dk, JSON.stringify(d2)); } // 下のガチャ・毎日の更新の数は入園の前（80 枚）にもどす
+      store.delete('staff:bob'); assert.strictEqual((await call('/play/coin', tk, { t: 'park' })).status, 403, '入園はまだ管理者だけ'); store.set('staff:bob', '{}');
       assert.strictEqual((await call('/play/coin', tk, { t: 'gacha', kind: 'look' })).status, 400, '300 枚ないとガチャは引けない（1 回 300）');
       // 毎日の更新：pd の gains の coin を L.coin に当てる（simulate と同じ答え）
       const P = JSON.parse(store.get(dk)).gains;
