@@ -10,7 +10,7 @@ const VOL = {
   heal: 0.36, bless: 0.32, guard: 0.46, debuff: 0.3, poison: 0.26, death: 0.34, win: 0.4, clear: 0.44, boss_in: 0.5, boss_hit: 0.48,
 };
 // 曲（ループ）。len は 1 周の秒数（mp3 は前後に無音が入るので、ここでループの所を決める）
-const BGM = { title: { len: 22.8571, v: 0.2 }, battle: { len: 34.2857, v: 0.17 }, boss: { len: 32, v: 0.19 }, win: { len: 19.2, v: 0.2 } };
+const BGM = { title: { len: 29.0909, v: 0.2 }, battle: { len: 41.7391, v: 0.17 }, boss: { len: 30.4762, v: 0.19 }, win: { len: 19.2, v: 0.2 } };
 const MASTER = 0.55;
 const KEY = 'dg_mute';
 let ctx = null, out = null, music = null, muted = false;

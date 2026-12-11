@@ -12,7 +12,7 @@ import { pix } from './pix.js';
 import { lic } from './lic.js';
 import { sfx, bgm, unlockSfx, sfxMuted, setSfxMuted } from './sfx.js';
 
-const KEY = 'town.dungeon.run', BEST = 'town.dungeon.best', SPD = 'town.dungeon.spd';
+const KEY = 'town.dungeon.run', BEST = 'town.dungeon.best', SPD = 'town.dungeon.spd', MAN = 'town.dungeon.manual';
 const root = document.getElementById('dg');
 // 管理者（staff）でログインしている時と、手元の確かめ（localhost）の時だけ遊べる。ほかの人には「準備中」の 1 行と「遊ぶへ」だけ（job_test.html と同じ判定）
 const OK = await (async () => {
@@ -142,6 +142,35 @@ function viewStart() {
   hydrate();
 }
 
+// ---------- 技の能力のカード（i ボタンをタッチ：威力・属性・対象・効果・待ち を 1 行ずつ） ----------
+const ELEM = { fire: '火', meteor: '火', ice: '氷', thunder: '雷', holyblade: '光', holy: '光', atk_cleric: '光', bless: '光', heal: '回復', allheal: '回復', atk_hex: '呪い', cslow: '呪い', cweak: '呪い', cbreak: '呪い', bind: '呪い', dokuga: '毒', hoshi: '毒' };
+const TGT = { one: '敵 1 体（手動はえらべる）', weak: 'いちばん弱った敵 1 体', strong: 'HP のいちばん多い敵 1 体', all: '敵ぜんぶ', self: '自分', ally: '弱った仲間 1 体', other: '自分の外の仲間 1 体', allies: '仲間ぜんぶ' };
+const infoBtn = (k, lv, f) => { const n = f ? G.skillNum(k, lv, f) : 0; return `<button type="button" class="dg-sinfo" data-ik="${k}" data-ilv="${lv}" data-inum="${n || ''}" aria-label="技の能力">${icon('info', { size: 16 })}</button>`; };
+function skillCard(k, lv, num) {
+  const S = G.SKILLS[k], L = (a, b) => `<p><i>${a}</i>${b}</p>`;
+  const pow = S.heal ? `回復 ${num || '-'}` : S.pow ? `${S.k === '魔' ? '魔法' : '物理'} ${num || '-'}${S.hits ? ' ×' + S.hits + ' 回' : ''}` : 'なし';
+  let h = `<p class="dg-skn">${ic(S.icon, 16)}<b>${S.name}</b>${lv > 1 ? `<small>★${lv}</small>` : ''}</p>` + L('威力', pow) + L('属性', ELEM[k] || (S.k === '魔' ? '魔法' : S.pow ? '物理' : 'なし')) + L('対象', TGT[S.target] || '-');
+  for (const [sk, t, p] of S.st || []) { const T = G.STATUS[sk]; h += L('効果', `${T.name} ${sk === 'stun' ? '次の番' : G.stTurns(t, lv) + ' ターン'}${p ? `（${Math.round(p * 100)}%）` : ''}`); }
+  if (S.crit) h += L('効果', `会心 +${Math.round(S.crit * 100)}%`);
+  h += L('消費', 'なし（MP は使わない）') + L('待ち', S.cd ? `${S.cd + 1} 番に 1 回（使うと ${S.cd} 番休む）` : 'いつでも使える');
+  return h;
+}
+const skpop = document.createElement('div'); skpop.className = 'dg-skpop'; skpop.hidden = true; document.body.append(skpop);
+const closeSk = () => { skpop.hidden = true; skpop._b = null; };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.dg-sinfo');
+  if (!b) { if (!skpop.hidden && !e.target.closest('.dg-skpop')) closeSk(); return; }
+  e.stopPropagation(); e.preventDefault();
+  if (skpop._b === b) { closeSk(); return; }
+  skpop.innerHTML = skillCard(b.dataset.ik, +b.dataset.ilv || 1, b.dataset.inum); hydrate(skpop);
+  skpop.hidden = false; skpop._b = b;
+  const r = b.getBoundingClientRect(), w = skpop.offsetWidth, h = skpop.offsetHeight, vw = innerWidth, vh = innerHeight;
+  const x = Math.max(6, Math.min(vw - w - 6, r.left + r.width / 2 - w / 2));
+  let y = r.bottom + 6; if (y + h > vh - 6) y = r.top - h - 6;
+  skpop.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(6, y))}px)`;
+}, true);
+addEventListener('scroll', closeSk, true);
+
 // 仲間・敵の中身（能力・特性・技）。edit：技の枠を入れかえられる形（チームの仲間の札から開いた時）
 function unitHtml(m, side, live = null, edit = null) {
   const D = side === 'a' ? G.ALLIES[m.key] : G.ENEMIES[m.key];
@@ -154,7 +183,7 @@ function unitHtml(m, side, live = null, edit = null) {
     const S = G.SKILLS[k], lv = side === 'a' && m.up ? G.skillLv(m, k) : 1, num = G.skillNum(k, lv, f);
     const ls_ = live && live.skills.find((x) => x.k === k), left = ls_ ? ls_.left : null;
     const cd = cls.includes('lock') ? '報酬で覚える' : S.cd ? (left ? `あと ${left}` : `${S.cd + 1} 番に 1 回`) : 'いつでも';
-    return `<li class="${cls}"${data}><span class="dg-sic">${ic(S.icon, 22)}</span><div><p>${tag}<b>${S.name}</b>${side === 'a' && !cls.includes('lock') && S.cd ? stars(lv) : ''}<span class="dg-cd">${cd}</span></p><small>${S.d}${num ? (S.heal ? `（回復 ${num}）` : `（${S.k === '魔' ? '魔法' : '物理'} ${num}${S.hits ? '×' + S.hits : ''}）`) : ''}</small></div></li>`;
+    return `<li class="${cls}"${data}><span class="dg-sic">${ic(S.icon, 22)}</span><div><p>${tag}<b>${S.name}</b>${side === 'a' && !cls.includes('lock') && S.cd ? stars(lv) : ''}<span class="dg-cd">${cd}</span></p><small>${S.d}${num ? (S.heal ? `（回復 ${num}）` : `（${S.k === '魔' ? '魔法' : '物理'} ${num}${S.hits ? '×' + S.hits : ''}）`) : ''}</small></div>${infoBtn(k, lv, f)}</li>`;
   };
   let list;
   if (side === 'a') {
@@ -205,8 +234,9 @@ function openSlotChoice(opt, done) {
   const m = memberOf(opt.uid), S = G.SKILLS[opt.sk], eq = G.eqOf(m);
   const el = sheet(`<div class="dg-shead"><span class="dg-bigic">${ic(S.icon, 40)}</span><div><h2>${S.name}</h2><p>${G.ALLIES[m.key].name}が覚える</p></div></div>
     <p class="dg-desc">${S.d}</p>
+    <div class="dg-skcard">${skillCard(opt.sk, G.skillLv(m, opt.sk), G.skillNum(opt.sk, G.skillLv(m, opt.sk), G.makeFighter({ ...m, hp: null }, 'a', 1)))}</div>
     <h3 class="dg-h3">入れる枠をえらぶ<small>外した技は控えに残る</small></h3>
-    <div class="dg-slotpick">${eq.map((k, i) => `<button type="button" class="dg-slotb" data-slot="${i}"><i class="dg-slotn">枠${i + 1}</i><span class="dg-sic">${ic(G.SKILLS[k].icon, 22)}</span><b>${G.SKILLS[k].name}</b><span class="dg-swap">${icon('rotate-cw', { size: 14 })}入れかえ</span></button>`).join('')}</div>
+    <div class="dg-slotpick">${eq.map((k, i) => `<div class="dg-pkw"><button type="button" class="dg-slotb" data-slot="${i}"><i class="dg-slotn">枠${i + 1}</i><span class="dg-sic">${ic(G.SKILLS[k].icon, 22)}</span><b>${G.SKILLS[k].name}</b><span class="dg-swap">${icon('rotate-cw', { size: 14 })}入れかえ</span></button>${infoBtn(k, G.skillLv(m, k), G.makeFighter({ ...m, hp: null }, 'a', 1))}</div>`).join('')}</div>
     <button type="button" class="dg-btn sub" data-slot="-1">枠に入れず、控えに置く</button>`);
   el.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { el.remove(); done(+b.dataset.slot); }));
 }
@@ -256,7 +286,11 @@ async function battle() {
   const team = G.fieldTeam(run);
   const mk = () => ({ a: team.map((m, i) => G.makeFighter(m, 'a', i)), e: G.encounter(n.row, n.type, run.seed).map((e, i) => G.makeFighter(e, 'e', i)) });
   const show = mk(), sim = mk();
-  const res = G.simulate(sim.a, sim.e, { seed: run.seed + ':' + run.step + ':' + run.wins });
+  // 1 番ずつ進める（G.fight）。オートの時は毎回 null を渡す＝G.simulate と同じ結果。手動の時は仲間の番に技と相手を選ぶ
+  const gen = G.fight(sim.a, sim.e, { seed: run.seed + ':' + run.step + ':' + run.wins });
+  let step = gen.next(), res = step.done ? step.value : null;
+  const ev = step.value.events;
+  let manual = ls.get(MAN, false) === true;
   const live = {}; for (const f of [...show.a, ...show.e]) live[f.id] = f;
   document.body.classList.add('dg-inbattle');
   bgm(n.type === 'boss' ? 'boss' : 'battle');
@@ -269,11 +303,21 @@ async function battle() {
       <div class="dg-st"></div>
       <span class="dg-hit"></span>
     </div>`;
+  // スマホの縦画面：舞台の下に、仲間（左）と敵（右）の一覧（名前・Lv・HP・状態）。高さいっぱいを使い、頭の上の小さな札を補う
+  const rrow = (f, i) => `<div class="dg-r ${f.side}" data-id="${f.id}" style="grid-column:${f.side === 'a' ? 1 : 2};grid-row:${i + 1}">
+      <p class="dg-rn">${f.side === 'a' ? roleBadge(f.key, 14) : heart('dg-rheart')}<b>${f.name}</b><span class="dg-rlv">Lv${f.lv}</span></p>
+      <p class="dg-rh">${hpBar(f.hp, f.maxHp)}<b class="dg-hpt">${Math.ceil(f.hp)}</b></p>
+      <div class="dg-st"></div>
+    </div>`;
   root.innerHTML = `<section class="dg-battle">
     <div class="dg-stage">${[...show.a, ...show.e].map(unit).join('')}</div>
-    <div class="dg-bbar"><button type="button" class="dg-bb quit" id="dgstop">${icon('x', { size: 18 })}<span>中止</span></button><button type="button" class="dg-bb spd${speed === 2 ? ' on' : ''}" id="dgspd" aria-pressed="${speed === 2}">${icon('clock', { size: 18 })}<span>2倍速</span></button></div>
+    <div class="dg-roster">${show.a.map(rrow).join('')}${show.e.map(rrow).join('')}</div>
+    <div class="dg-pickbar" hidden></div>
+    <div class="dg-bbar"><button type="button" class="dg-bb quit" id="dgstop">${icon('x', { size: 18 })}<span>中止</span></button><button type="button" class="dg-bb man${manual ? ' on' : ''}" id="dgman" aria-pressed="${manual}">${icon('pointer', { size: 18 })}<span>${manual ? '手動' : 'オート'}</span></button><button type="button" class="dg-bb spd${speed === 2 ? ' on' : ''}" id="dgspd" aria-pressed="${speed === 2}">${icon('clock', { size: 18 })}<span>2倍速</span></button></div>
   </section>`;
   scrollTo(0, 0);
+  const fitH = () => { const b = $('.dg-battle'); if (b) b.style.setProperty('--dg-top', Math.round(b.getBoundingClientRect().top + scrollY) + 'px'); };
+  fitH(); addEventListener('resize', fitH);
   const lookOf = (f) => (f.side === 'a' ? G.ALLIES[f.key] : G.ENEMIES[f.key]).look;
   stage = createStage($('.dg-stage'), [...show.a, ...show.e].map((f) => ({ id: f.id, side: f.side, look: lookOf(f) })), { speed });
   const st3 = stage;
@@ -281,11 +325,61 @@ async function battle() {
   let stop = false;
   $('#dgspd').addEventListener('click', (e) => { speed = speed === 2 ? 1 : 2; ls.set(SPD, speed); st3.speed = speed; e.currentTarget.classList.toggle('on', speed === 2); e.currentTarget.setAttribute('aria-pressed', speed === 2); });
   $('#dgstop').addEventListener('click', () => { if (confirm('戦闘を中止すると、この挑戦は終わります。やめますか？')) { stop = true; run.phase = 'over'; endRun(); save(); render(); } });
-  root.querySelectorAll('.dg-u').forEach((u) => u.addEventListener('click', () => { const f = live[u.dataset.id]; sheet(`<div class="dg-shead">${spr(f.side, f.key, 'dg-sspr')}<div><h2>${f.name}</h2><p>Lv${f.lv}</p></div></div>${unitHtml(f.side === 'a' ? memberOf(f.uid) : { key: f.key, lv: f.lv }, f.side, f)}`); }));
-  const U = (id) => root.querySelector(`.dg-u[data-id="${id}"]`);
-  const setHp = (f) => { const u = U(f.id); if (!u) return; const b = u.querySelector('.dg-hpb'), p = hpPct(f.hp, f.maxHp) + '%'; b.className = 'dg-hpb ' + hpCls(hpPct(f.hp, f.maxHp)); b.querySelector('.fill').style.width = p; b.querySelector('.lag').style.width = p; u.querySelector('.dg-hpt').textContent = Math.ceil(f.hp); }; // 白い所は CSS でおくれて縮む
+  // 手動：仲間の番に、下の列で技を選ぶ → 相手を選ぶ技なら、光っている相手（頭の上の札か体）をタッチ
+  const pbar = $('.dg-pickbar');
+  let picking = null; // { done, k, tg:Set } 選んでいる間だけ
+  const endPick = (ch) => { if (!picking) return; const p = picking; picking = null; pbar.hidden = true; pbar.innerHTML = ''; root.querySelectorAll('.tgt').forEach((x) => x.classList.remove('tgt')); p.done(ch); };
+  const askPick = (q) => new Promise((done) => {
+    const f = live[q.u];
+    picking = { done, k: null, tg: null };
+    const drawSkills = () => {
+      root.querySelectorAll('.tgt').forEach((x) => x.classList.remove('tgt'));
+      picking.k = null; picking.tg = null;
+      pbar.innerHTML = `<p class="dg-pickq">${roleBadge(f.key, 14)}<b>${f.name}</b>の番：技をえらぶ</p><div class="dg-pickrow">${q.skills.map((s) => { const S = G.SKILLS[s.k], m = f.uid && memberOf(f.uid); return `<div class="dg-pkw"><button type="button" class="dg-pk" data-k="${s.k}"${s.ready ? '' : ' disabled'}>${ic(S.icon, 18)}<span>${S.name}</span>${s.ready ? '' : `<i>${s.left}</i>`}</button>${infoBtn(s.k, m ? G.skillLv(m, s.k) : 1, f)}</div>`; }).join('')}</div>`;
+      pbar.querySelectorAll('.dg-pk').forEach((b) => b.addEventListener('click', () => {
+        const S = G.SKILLS[b.dataset.k], tt = G.pickTargets(S);
+        if (!tt) { endPick({ k: b.dataset.k }); return; }
+        const tn = Object.values(live).filter((x) => x.side !== f.side && x.hp > 0 && x.st.taunt);
+        const tg = Object.values(live).filter((x) => x.hp > 0 && (tt === 'foe' ? x.side !== f.side && (!tn.length || tn.includes(x)) : x.side === f.side && (S.target !== 'other' || x !== f)));
+        picking.k = b.dataset.k; picking.tg = new Set(tg.map((x) => x.id));
+        tg.forEach((x) => UU(x.id).forEach((el) => el.classList.add('tgt')));
+        pbar.innerHTML = `<p class="dg-pickq">${ic(S.icon, 16)}<b>${S.name}</b>：${tt === 'foe' ? '狙う敵' : '仲間'}をタッチ</p><div class="dg-pickrow one"><button type="button" class="dg-pk back">${icon('arrow-left', { size: 18 })}<span>技にもどる</span></button></div>`;
+        pbar.querySelector('.back').addEventListener('click', drawSkills);
+      }));
+    };
+    drawSkills();
+    pbar.hidden = false;
+  });
+  $('#dgman').addEventListener('click', (e) => {
+    manual = !manual; ls.set(MAN, manual);
+    const b = e.currentTarget; b.classList.toggle('on', manual); b.setAttribute('aria-pressed', manual); b.querySelector('span').textContent = manual ? '手動' : 'オート';
+    if (!manual) endPick(null); // 選んでいる途中でオートにしたら、その番からオート
+  });
+  root.querySelectorAll('.dg-u, .dg-r').forEach((u) => u.addEventListener('click', () => {
+    if (picking) { if (picking.tg && picking.tg.has(u.dataset.id)) endPick({ k: picking.k, v: u.dataset.id }); return; } // 手動で相手を選んでいる間
+    const f = live[u.dataset.id]; sheet(`<div class="dg-shead">${spr(f.side, f.key, 'dg-sspr')}<div><h2>${f.name}</h2><p>Lv${f.lv}</p></div></div>${unitHtml(f.side === 'a' ? memberOf(f.uid) : { key: f.key, lv: f.lv }, f.side, f)}`);
+  }));
+  // 状態のバッジをタッチ：小さなカードに名前・効果・残りのターンを 1 行ずつ（もう一度タッチか、ほかの所で閉じる）
+  const stpop = document.createElement('div'); stpop.className = 'dg-stpop'; stpop.hidden = true; $('.dg-battle').append(stpop);
+  const closePop = () => { stpop.hidden = true; stpop.dataset.at = ''; };
+  root.querySelectorAll('.dg-st').forEach((box) => box.addEventListener('click', (e) => {
+    const b = e.target.closest('.dg-sti'); if (!b) return;
+    e.stopPropagation();
+    const id = box.closest('.dg-u, .dg-r').dataset.id, k = b.dataset.k, at = id + ':' + k;
+    if (stpop.dataset.at === at) { closePop(); return; }
+    const S = G.STATUS[k], v = live[id].st[k]; if (!S) return;
+    stpop.innerHTML = `<p class="dg-stn ${S.good ? 'good' : 'bad'}">${ic(S.icon, 16)}<b>${S.name}</b></p><p>${S.desc}</p><p>${k === 'stun' ? '次の番だけ' : `残り ${v ? v.t : 0} ターン`}</p>`;
+    stpop.hidden = false; stpop.dataset.at = at;
+    const sr = $('.dg-battle').getBoundingClientRect(), r = b.getBoundingClientRect(), w = stpop.offsetWidth, h = stpop.offsetHeight;
+    const x = Math.max(6, Math.min(sr.width - w - 6, r.left - sr.left + r.width / 2 - w / 2));
+    let y = r.bottom - sr.top + 6; if (y + h > sr.height - 6) y = r.top - sr.top - h - 6;
+    stpop.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(6, y))}px)`;
+  }));
+  $('.dg-battle').addEventListener('click', (e) => { if (!stpop.hidden && !e.target.closest('.dg-sti, .dg-stpop')) closePop(); }, true);
+  const U = (id) => root.querySelector(`.dg-u[data-id="${id}"]`), UU = (id) => root.querySelectorAll(`[data-id="${id}"]`);
+  const setHp = (f) => { const u = U(f.id); if (!u) return; const b = u.querySelector('.dg-hpb'), p = hpPct(f.hp, f.maxHp) + '%'; b.className = 'dg-hpb ' + hpCls(hpPct(f.hp, f.maxHp)); b.querySelector('.fill').style.width = p; b.querySelector('.lag').style.width = p; u.querySelector('.dg-hpt').textContent = Math.ceil(f.hp); const r = root.querySelector(`.dg-r[data-id="${f.id}"]`); if (r) { const rb = r.querySelector('.dg-hpb'); rb.className = b.className; rb.querySelector('.fill').style.width = p; rb.querySelector('.lag').style.width = p; r.querySelector('.dg-hpt').textContent = Math.ceil(f.hp); } }; // 白い所は CSS でおくれて縮む
   // 状態のバッジ：アイコンと残りのターン（気絶は次の番だけなので数字なし）
-  const setSt = (f) => { const u = U(f.id); if (u) u.querySelector('.dg-st').innerHTML = Object.entries(f.st).map(([k, v]) => `<span class="dg-sti ${G.STATUS[k].good ? 'good' : 'bad'}" title="${G.STATUS[k].name}">${ic(G.STATUS[k].icon, 14)}${k === 'stun' ? '' : `<b>${v.t}</b>`}</span>`).join(''); };
+  const setSt = (f) => { UU(f.id).forEach((u) => { const box = u.querySelector('.dg-st'); if (box) box.innerHTML = Object.entries(f.st).map(([k, v]) => `<span class="dg-sti ${G.STATUS[k].good ? 'good' : 'bad'}" data-k="${k}">${ic(G.STATUS[k].icon, 14)}${k === 'stun' ? '' : `<b>${v.t}</b>`}</span>`).join(''); }); };
   // 数字：種類で色と出方を変える（物理＝白、魔法＝紫、会心＝金で大きく「会心！」、回復＝緑、毒＝黄緑、守りで減った＝水色に盾）。
   //   同じ人に続けて出る数字は、空いている段に下へずらして重ならない（会心は 2 段ぶん）。はねて上へふわっと消える
   const lanes = {};
@@ -325,18 +419,24 @@ async function battle() {
       else if (e.t === 'status') { const v = live[e.v]; v.st[e.k] = { t: e.turns }; setSt(v); if (!G.STATUS[e.k].good) sfx('debuff', 0.8); float(e.v, `${ic(G.STATUS[e.k].icon, 14)}${G.STATUS[e.k].name}`, 'st ' + (G.STATUS[e.k].good ? 'good' : 'bad')); }
       else if (e.t === 'st') { const f = live[e.u]; if (f.hp > 0) { f.st = e.st; setSt(f); } }
       else if (e.t === 'cover') float(e.u, 'かばう', 'st good');
-      else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); U(e.v)?.classList.add('down'); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
+      else if (e.t === 'down') { const v = live[e.v]; v.hp = 0; v.st = {}; setHp(v); setSt(v); UU(e.v).forEach((x) => x.classList.add('down')); st3.die(e.v); sfx('death', live[e.v].side === 'e' ? 1 : 0.7); }
     }
   };
-  const ev = res.events;
   const boss = show.e.find((f) => G.ENEMIES[f.key] && G.ENEMIES[f.key].boss);
   if (boss) { sfx('boss_in'); await st3.intro(boss.id, boss.name); } // ボスの入場：天井から落ちてきて、画面がゆれて、名前の札
-  for (let i = 0; i < ev.length; i++) {
+  for (let i = 0; ; i++) {
+    // 見せる所が追いついたら、次の番まで進める（手動の時は仲間の番で技と相手を選ぶ）
+    while (i >= ev.length && !res) {
+      const ch = manual ? await askPick(step.value) : null;
+      if (stop || st3.S.dead) return;
+      step = gen.next(ch); if (step.done) res = step.value;
+    }
+    if (i >= ev.length) break;
     const e = ev[i];
     if (stop || st3.S.dead) return;
     if (e.t === 'turn') {
       const f = live[e.u]; for (const s of f.skills) if (s.left > 0) s.left--;
-      root.querySelectorAll('.dg-u.act').forEach((x) => x.classList.remove('act')); U(e.u)?.classList.add('act');
+      root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); UU(e.u).forEach((x) => x.classList.add('act'));
       st3.setActive(e.u);
       await st3.wait(0.12);
     } else if (e.t === 'skill') {
@@ -357,7 +457,7 @@ async function battle() {
     } else if (e.t === 'tick') { const v = live[e.v]; v.hp = e.hp; setHp(v); float(e.v, `${ic('px:poison', 14)}<b>${e.dmg}</b>`, 'poison'); st3.hurt(e.v, false, true); sfx('poison'); await st3.wait(0.35); }
     else if (e.t === 'stunned') { const f = live[e.u]; delete f.st.stun; setSt(f); float(e.u, '気絶', 'st bad'); await st3.wait(0.45); }
     else if (['heal', 'st', 'down', 'status', 'hit', 'cover'].includes(e.t)) { apply([e]); await st3.wait(e.t === 'heal' ? 0.3 : 0.05); }
-    else if (e.t === 'end') { root.querySelectorAll('.dg-u.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
+    else if (e.t === 'end') { root.querySelectorAll('.act').forEach((x) => x.classList.remove('act')); st3.setActive(null); await st3.settle(); }
   }
   if (stop || st3.S.dead) return;
   if (boss && res.win) { sfx('clear'); await st3.banner('踏破！'); } else if (res.win) sfx('win');

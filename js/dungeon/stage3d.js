@@ -71,8 +71,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
 
   // ひと続きの床（石だたみ）と、うしろの壁（洞窟の絵＋まわりは石の壁のタイル）
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshLambertMaterial({ map: pixTex(floorTile(), 20, 13.3), color: 0xc8c0e0 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.z = 6; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshLambertMaterial({ map: pixTex(floorTile(), 30, 30), color: 0xc8c0e0 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.z = 36; scene.add(floor);
   const WZ = -9, WH = 14, WW = WH * 200 / 180;
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: pixTex(caveScene(200, 180, 'cave-wide')) }));
   wall.position.set(0, WH * 0.88 - WH / 2, WZ); scene.add(wall);
@@ -82,33 +82,30 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 40), boxMat(0xffd27a, { opacity: 0.9, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.visible = false; scene.add(ring);
 
-  const S = { time: 0, speed, freeze: 0, shake: 0, paused: false, units: {}, tw: [], fx: [], pending: [], dead: false, onFrame: null };
+  const huds = {}; // 頭の上の札（app.js の .dg-u）
+  const S = { hudW: 104, time: 0, speed, freeze: 0, shake: 0, paused: false, units: {}, tw: [], fx: [], pending: [], dead: false, onFrame: null };
 
   // ---------- 仲間・敵を作る ----------
   const byside = { a: fighters.filter((f) => f.side === 'a'), e: fighters.filter((f) => f.side === 'e') };
-  // 並び：マス目に固定。仲間は左の列、敵は右の列。行は奥（0）〜手前（3）の 4 行（4 対 4）で、並び順は毎回同じ
-  //   1 体＝まん中、2 体・3 体＝奥から手前へ等しく、4 体＝4 行。ボスは敵の列のうしろ（2 列目）のまん中に立ち、手下は前の列の奥と手前
-  //   3 体以上は 1 つおきに外の列へずらして（ジグザグ）、頭の上の札が前後の体や札に重ならないように。仲間の列と敵の列のあいだ（画面のまん中）は、はっきりすき間を空ける
-  const narrow = host.clientWidth / Math.max(1, host.clientHeight) < 0.8;
-  const bossFight = fighters.some((f) => f.look.big), ROWZ = (narrow ? 5.2 : 4.2) * (bossFight ? 1.05 : 1), COLX = narrow ? 1.9 : 3.3, COL2 = narrow ? 1.7 : 2.8, ZIG = narrow ? 1.1 : 2.2;
-  const rowsOf = (n) => (n === 1 ? [1.5] : n === 2 ? [0.5, 2.5] : n === 3 ? [0, 1.5, 3] : [0, 1, 2, 3]);
+  // 並び：横 1 列。仲間は左、敵は右に、まん中から外へ順に（奥行きはみな同じ z=0）。並び順は毎回同じ
+  //   となりとの間は、体の幅＋すき間（ボスは大きいので広く）。ボスは手下のうしろ（外側）。まん中は、はっきりすき間を空ける
+  const narrow = host.clientWidth < 560 || host.clientWidth / Math.max(1, host.clientHeight) < 0.8; // スマホの縦長：横に 8 体並ぶので、間を詰めて体を大きく見せる
+  const GAP0 = narrow ? 1.0 : 1.5, SLOT = narrow ? 1.3 : 1.9, PAD = narrow ? 0.1 : 0.25, CAM_EL = 0.36; // まん中のすき間の半分・ふつうの 1 体分の幅・体のまわりのすき間・見下ろす角度（ラジアン：横から少し上）
+  const halfW = (u) => Math.max(SLOT / 2, (Math.max(u.half, u.front, u.back) + PAD) * u.sc);
+  const built = {}; for (const f of fighters) built[f.id] = build(f);
+  const hwS = Math.max(SLOT / 2, ...Object.values(built).filter((u) => !u.look.big).map(halfW)); // ふつうの体は、仲間も敵も同じ間隔で（いちばん幅のある体に合わせる）
   for (const side of ['a', 'e']) {
-    const list = byside[side], hasBig = list.some((f) => f.look.big);
-    const small = list.filter((f) => !f.look.big), rows = hasBig ? (small.length === 1 ? [0] : [0, 3]) : rowsOf(list.length);
-    list.forEach((f) => {
-      const u = build(f);
-      const row = f.look.big ? 1.5 : rows[small.indexOf(f)], x = COLX + (f.look.big ? (small.length ? COL2 : COL2 * 0.35) : 0) + (!f.look.big && !hasBig && small.length >= 3 && small.indexOf(f) % 2 === 0 ? ZIG : 0); // ボスだけの時は前へ出す（カメラが寄れる）。3 体以上は 1 つおきに外の列へ（ジグザグ）
-      u.row = row;
-      const zb = !f.look.big && row === 0 && small.length >= 3 ? ROWZ * 0.4 : 0; // 3 体以上の時、いちばん奥の行はもう少し奥へ（遠いほど画面で詰まって見えるので）
-      u.home = new V3(side === 'a' ? -x : x, 0, (row - 1.5) * ROWZ - zb); u.pos = u.home.clone();
-      u.baseYaw = side === 'a' ? Math.PI / 2 - 0.6 : -Math.PI / 2 + 0.6; u.yaw = u.yawTo = u.baseYaw; // 真横より 35 度ほど手前（カメラ）へ向けて、顔と体の前を見せる
+    const list = byside[side].slice().sort((p, q) => (p.look.big ? 1 : 0) - (q.look.big ? 1 : 0));
+    const us = list.map((f) => built[f.id]);
+    let cur = GAP0;
+    list.forEach((f, i) => {
+      const u = us[i], hw = u.look.big ? halfW(u) : hwS, x = cur + hw; cur = x + hw;
+      u.home = new V3(side === 'a' ? -x : x, 0, 0); u.pos = u.home.clone();
+      u.baseYaw = side === 'a' ? Math.PI / 2 - 0.5 : -Math.PI / 2 + 0.5; u.yaw = u.yawTo = u.baseYaw; // 真横より 30 度ほど手前（カメラ）へ向けて、顔と体の前を見せる
       if (f.look.big) u.hopY = 16; // ボスは入場（intro）で天井から落ちてくる
       S.units[f.id] = u;
     });
   }
-  // うしろの壁：いちばん奥の行より十分うしろへ（4 行の時に奥の行が壁にめりこまないように）
-  const zMin = Math.min(...Object.values(S.units).map((u) => u.home.z));
-  if (zMin - 3.6 < WZ) { wall.position.z = zMin - 3.6; wall2.position.z = zMin - 3.65; }
   function build(f) {
     const look = f.look; let obj, kind = look.kind, fwdX = false;
     if (kind === 'villager') {
@@ -244,28 +241,35 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     return out.set(u.pos.x + Math.sin(u.yaw) * u.front * u.sc, u.h * 0.6 * u.sc, u.pos.z + Math.cos(u.yaw) * u.front * u.sc);
   }
   const chest = (u) => new V3(u.pos.x, (u.bodyH || u.h) * u.sc * 0.55, u.pos.z);
-  // 自分の行（横の線）の上で、どこまで進めるか。相手が同じ行なら相手の前（体の前の端どうし＋すき間）、
-  // ちがう行（v なしも）なら、まん中のすき間の手前。途中に人がいれば、その手前で止まる（通り抜けない）
+  // 横 1 列の上で、どこまで進めるか。相手の前（体の前の端どうし＋すき間）まで。v なしなら、まん中のすき間の手前
+  //   途中に人（味方の前の人・相手の前の手下）がいれば、その手前で止まり（通り抜けない）、斬撃を飛ばして届かせる（same=false）
   function laneStop(u, v, gap = 0.8) {
     const dir = u.side === 'a' ? 1 : -1, z = u.home.z;
-    const same = !!v && Math.abs(v.home.z - z) < 0.5;
-    let x = same ? v.pos.x - dir * (u.front * u.sc + Math.max(v.front, v.half) * v.sc + gap) : -dir * 0.6; // 相手は少しななめを向くので、体の幅も見る
+    let same = !!v;
+    let x = v ? v.pos.x - dir * (u.front * u.sc + Math.max(v.front, v.half) * v.sc + gap) : -dir * 0.6; // 相手は少しななめを向くので、体の幅も見る
     for (const w of Object.values(S.units)) {
-      if (w === u || (same && w === v) || (w.die && w.fade < 0.3)) continue;
-      if (Math.abs(w.pos.z - z) > Math.max(w.half, w.front) * w.sc + Math.max(u.half, u.front) * u.sc + 0.1) continue; // 別の行の人
+      if (w === u || w === v || (w.die && w.fade < 0.3)) continue;
       if ((w.pos.x - u.pos.x) * dir <= 0) continue; // うしろの人
-      const lim = w.pos.x - dir * (w.front * w.sc + u.front * u.sc + 0.6);
-      if ((lim - x) * dir < 0) x = lim;
+      const lim = w.pos.x - dir * (Math.max(w.half, w.front) * w.sc + u.front * u.sc + 0.4);
+      if ((lim - x) * dir < 0) { x = lim; same = false; }
     }
     if ((x - u.home.x) * dir < 0) x = u.home.x; // 下がらない
     return { to: new V3(x, 0, z), same };
   }
-  // 斬撃：武器を振った所から、三日月の光が相手の胸へ飛ぶ（ちがう行の相手に届かせる）
+  // 矢：まっすぐ相手へ。途中に人がいる時だけ手前へふくらませる
+  const arrowFly = (from, to) => { const bz = bowZ(from, to); return (m, k) => { arrowAt(m, from, to, k, 0); m.position.z += Math.sin(k * Math.PI) * bz; }; };
+  // 横 1 列なので、飛ぶ物の通り道に人がいる時は、手前（カメラ側）へふくらませて通す（体を突き抜けない）
+  function bowZ(from, to) {
+    const lo = Math.min(from.x, to.x) + 0.3, hi = Math.max(from.x, to.x) - 0.3;
+    for (const w of Object.values(S.units)) { if (w.die && w.fade < 0.3) continue; if (w.pos.x > lo && w.pos.x < hi && Math.abs(w.pos.x - from.x) > 0.4 && Math.abs(w.pos.x - to.x) > 0.4) return 1.3 + Math.max(w.front, w.half) * w.sc * 0.5; }
+    return 0;
+  }
+  // 斬撃：武器を振った所から、三日月の光が相手の胸へ飛ぶ（途中に人がいて歩いて届かない相手に）
   function slashTo(u, v, color) {
-    const from = handPos(u), to = chest(v);
+    const from = handPos(u), to = chest(v), bz = bowZ(from, to);
     const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 4, 18, Math.PI * 0.9), boxMat(color, { opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
     const yaw = Math.atan2(to.x - from.x, to.z - from.z);
-    return fx(0.26, () => m, (o, k) => { o.position.lerpVectors(from, to, k); o.rotation.set(0, yaw + Math.PI / 2, Math.PI * 0.55); o.scale.setScalar(0.7 + k * 0.6); o.material.opacity = 0.95 * (k < 0.85 ? 1 : (1 - k) / 0.15); })
+    return fx(0.26, () => m, (o, k) => { o.position.lerpVectors(from, to, k); o.position.z += Math.sin(k * Math.PI) * bz; o.rotation.set(0, yaw + Math.PI / 2, Math.PI * 0.55); o.scale.setScalar(0.7 + k * 0.6); o.material.opacity = 0.95 * (k < 0.85 ? 1 : (1 - k) / 0.15); })
       .then(() => { burst(to, [color, 0xffffff], 8, 0.5, 0.35); });
   }
   // ぬしの地ならし：その場で高く跳んで、着地で床ぜんぶに衝撃波
@@ -325,12 +329,14 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   }
   // とび道具：from から to へ放物線（arc）で飛ばす。着いたら消す
   function shot(mesh, from, to, dur, arc = 1, spin = true) {
-    return fx(dur, () => mesh, (m, k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * arc; if (spin) m.rotation.set(k * 9, k * 7, 0); });
+    const bz = bowZ(from, to);
+    return fx(dur, () => mesh, (m, k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(k * Math.PI) * arc; m.position.z += Math.sin(k * Math.PI) * bz; if (spin) m.rotation.set(k * 9, k * 7, 0); });
   }
   function line(from, toFn, dur, color = 0xf2efe6) {
     const geo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new V3()));
     const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
-    return fx(dur, () => ln, (l, k) => { const a = from(), b = toFn(k), p = l.geometry.attributes.position; for (let i = 0; i < 16; i++) { const s = i / 15; p.setXYZ(i, a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - Math.sin(s * Math.PI) * 0.25, a.z + (b.z - a.z) * s); } p.needsUpdate = true; });
+    const bz = bowZ(from(), toFn(1));
+    return fx(dur, () => ln, (l, k) => { const a = from(), b = toFn(k), p = l.geometry.attributes.position; for (let i = 0; i < 16; i++) { const s = i / 15; p.setXYZ(i, a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s - Math.sin(s * Math.PI) * 0.25, a.z + (b.z - a.z) * s + Math.sin(s * Math.PI) * bz); } p.needsUpdate = true; });
   }
 
   // ---------- 魔法の飾り（魔法陣・火の玉・火柱・雷・呪い・結界・音符） ----------
@@ -370,7 +376,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   function fireball(from, to, dur = 0.38) {
     const g = new THREE.Group();
     g.add(cube(0.2, glow(0xfff0a0))); const sh = cube(0.34, glow(0xff7a2a, 0.75)); g.add(sh);
-    const p = fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * 0.4; sh.rotation.set(k * 9, k * 7, 0); });
+    const bz = bowZ(from, to);
+    const p = fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * 0.4; o.position.z += Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 9, k * 7, 0); });
     for (let i = 0; i < 5; i++) wait(dur * i / 5).then(() => burst(g.position.clone(), [0xff9a3a, 0xffd27a, 0xe8303a], 3, 0.15, 0.3, 0.2));
     return p.then(() => { burst(to, [0xff9a3a, 0xffd27a, 0xe8303a, 0xffffff], 14, 0.9, 0.45, 0.9); shock(new V3(to.x, 0, to.z), 1.4, 0xff9a3a, 0.35); });
   }
@@ -398,7 +405,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   }
   function orb(from, to, cols, dur = 0.42, curve = 0.6) {
     const g = new THREE.Group(); g.add(cube(0.17, glow(cols[0]))); const sh = cube(0.3, glow(cols[1], 0.6)); g.add(sh);
-    return fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * curve; o.position.z += Math.sin(k * Math.PI * 2) * 0.2; sh.rotation.set(k * 8, k * 6, 0); })
+    const bz = bowZ(from, to);
+    return fx(dur, () => g, (o, k) => { o.position.lerpVectors(from, to, k); o.position.y += Math.sin(k * Math.PI) * curve; o.position.z += Math.sin(k * Math.PI * 2) * 0.2 + Math.sin(k * Math.PI) * bz; sh.rotation.set(k * 8, k * 6, 0); })
       .then(() => burst(to, cols.concat([0xffffff]), 10, 0.6, 0.4, 0.7));
   }
   // 結界：光の半球が仲間を包む
@@ -456,7 +464,8 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color, transparent: true, depthWrite: false })); s.scale.setScalar(0.42); return s;
   }
   function noteTo(from, to, color, dur = 0.5) {
-    return fx(dur, () => noteSprite(color), (s, k) => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * 0.5 + Math.sin(k * Math.PI * 4) * 0.08; s.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; });
+    const bz = bowZ(from, to);
+    return fx(dur, () => noteSprite(color), (s, k) => { s.position.lerpVectors(from, to, k); s.position.z += Math.sin(k * Math.PI) * bz; s.position.y += Math.sin(k * Math.PI) * 0.5 + Math.sin(k * Math.PI * 4) * 0.08; s.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; });
   }
   function notesUp(t, color) {
     return Promise.all([0, 1, 2, 3].map((i) => wait(i * 0.08).then(() => fx(0.7, () => noteSprite(color), (s, k) => { const a = i * 1.6 + k * 3; s.position.set(t.pos.x + Math.cos(a) * 0.5 * t.sc, 0.4 + k * 1.9 * t.sc, t.pos.z + Math.sin(a) * 0.4); s.material.opacity = 1 - k * k; }))));
@@ -621,7 +630,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       await tween(0.2, (k) => { u.aim = 1 - ease(k); }); u.aim = 0; u.mode = 'idle';
       await Promise.all(foesT.map((t) => Promise.all([0, 1, 2, 3].map((j) => wait(j * 0.07 + Math.random() * 0.03).then(() => {
         const to = new V3(t.pos.x + (j - 1.5) * 0.35, 0.05 + (j % 2) * 0.8 * t.sc, t.pos.z + ((j * 3) % 4 - 1.5) * 0.2), from = to.clone().add(new V3(-1.2, 7, 0.4)), a = makeArrow();
-        return fx(0.28, () => a, (m, k) => arrowAt(m, from, to, k, 0));
+        return fx(0.28, () => a, arrowFly(from, to));
       })))));
       fire();
       for (const t of foesT) burst(chest(t), [0xffffff, 0xffe08a], 8, 0.5, 0.35);
@@ -636,7 +645,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       let shotP = null;
       await tween(0.6, (k) => {
         u.hopY = Math.sin(k * Math.PI) * 1.4; u.pos.x = x0 + back * Math.sin(k * Math.PI) * 0.5; u.leanX = -0.45 * bell(k); u.aim = 0.4 + 0.6 * Math.min(1, k * 2);
-        if (k >= 0.5 && !shotP) { const from = handPos(u), to = chest(v), a = makeArrow(); sfx('bow'); shotP = fx(0.18, () => a, (m, q) => arrowAt(m, from, to, q, 0)); }
+        if (k >= 0.5 && !shotP) { const from = handPos(u), to = chest(v), a = makeArrow(); sfx('bow'); shotP = fx(0.18, () => a, arrowFly(from, to)); }
       });
       u.hopY = 0; u.leanX = 0; u.pos.x = x0;
       await shotP; fire(); burst(chest(v), [0xffffff, 0xfff0a0, 0x9fe8a0], 10, 0.6, 0.35);
@@ -679,7 +688,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
         const from = handPos(u), to = v ? chest(v).add(new V3(0, (i - 1) * 0.12 * (n > 1 ? 1 : 0), 0)) : handPos(u), ar = makeArrow();
         sfx(kind === 'snipe' ? 'bow_big' : 'bow');
         if (kind === 'snipe') { ar.scale.setScalar(1.4); fx(0.2, () => new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 1), glow(0xfff0a0)), (m, k) => { m.position.copy(from).lerp(to, k * 0.9); m.lookAt(to); m.scale.z = from.distanceTo(to) * k; m.material.opacity = 1 - k; }); }
-        const f = fx(kind === 'snipe' ? 0.2 : n > 1 ? 0.16 : 0.24, () => ar, (m, k) => arrowAt(m, from, to, k, 0));
+        const f = fx(kind === 'snipe' ? 0.2 : n > 1 ? 0.16 : 0.24, () => ar, arrowFly(from, to));
         flights.push(n > 1 ? f.then(() => { part(i); if (v) burst(chest(v), [0xffffff, 0xffe08a], 5, 0.4, 0.3); }) : f);
       }
       await Promise.all(flights); S.rapid = false;
@@ -765,7 +774,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       const from = handPos(u), targets = kind === 'spores' ? ts.filter((x) => x.side !== u.side) : v ? [v] : [];
       const flights = targets.map((t, i) => {
         const to = chest(t);
-        if (kind === 'shoot') { const ar = makeArrow(); sfx('bow'); return fx(0.26, () => ar, (m, k) => arrowAt(m, from, to, k, 0)); }
+        if (kind === 'shoot') { const ar = makeArrow(); sfx('bow'); return fx(0.26, () => ar, arrowFly(from, to)); }
         if (kind === 'web') return Promise.all([line(() => from, (k) => from.clone().lerp(to, Math.min(1, k * 1.6)), 0.5, 0xffffff), wait(0.3)]);
         if (kind === 'sparks') return Promise.all([0, 1, 2, 3, 4].map((j) => wait(j * 0.04).then(() => shot(cube(0.12, boxMat(j % 2 ? 0xffb03a : 0xfff1a0)), from, to.clone().add(new V3(0, (j - 2) * 0.08, 0)), 0.32, 0.5 + j * 0.1))));
         if (kind === 'spores') return wait(i * 0.05).then(() => shot(cube(0.24, boxMat(0xb27ad8, { opacity: 0.85 })), from.clone().add(new V3(0, 0.6, 0)), to, 0.5, 1.4));
@@ -920,25 +929,46 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   function setActive(id) { if (id) mark('turn'); const u = id && S.units[id]; ring.visible = !!u && !u.die; ring.userData.u = u; }
 
   // ---------- カメラ：全員（頭の上の札の分も）が入る近さを探す ----------
-  const EL = Object.values(S.units).filter((u) => u.side === 'a').length >= 3 || Object.values(S.units).filter((u) => u.side === 'e').length >= 3 ? 0.85 : 0.62, target = new V3(0, 0.9, 0.2); // 3 体以上の列は少し上から見下ろして、前後の体と札が重ならないように
+  //   近さは体の数で変えない：いつも 4 対 4 の並び（見えない立ち位置）も入れて決める。1 体の時も 4 体の時と同じ引いた距離
+  const EL = CAM_EL, target = new V3(0, 0.9, 0.2);
   function fit() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     R.setSize(w, h, false); cam.aspect = w / h;
-    const hudX = 1 - ((w < 700 ? 104 : 128) / 2 + 8) / (w / 2), top = 1 - (64 + (Object.values(S.units).some((u) => u.look.big) ? 64 : 0)) / (h / 2), bot = -1 + 84 / (h / 2); // 札の半分の幅・上の札の高さ（ボスの大きなバーの分も）・下のボタンの分
+    const maxW = w < 700 ? 104 : 128;
+    const top = 1 - (64 + (Object.values(S.units).some((u) => u.look.big) ? 64 : 0)) / (h / 2), bot = -1 + 24 / (h / 2); // 上の札の高さ（ボスの大きなバーの分も）・下の少しのすき間（ボタンは舞台の外）
     const pts = [];
+    const H = Math.max(1.8, ...Object.values(S.units).filter((u) => !u.look.big).map((u) => u.h * u.sc));
+    // 見えない 4 対 4 の立ち位置（ふつうの幅で 4 つずつ）：1 体の時も同じ引いた距離にする
+    const slotX = (i) => GAP0 + SLOT * (i + 0.5);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * slotX(i); pts.push([new V3(x, H + 0.15, 0), 'head'], [new V3(x + SLOT / 2, 0, 0.4), 'foot'], [new V3(x - SLOT / 2, 0, 0.4), 'foot']); }
     for (const u of Object.values(S.units)) { pts.push([new V3(u.home.x, u.h * u.sc + 0.15, u.home.z), 'head']); const hw = (Math.max(u.half, u.front) + 0.2) * u.sc; pts.push([new V3(u.home.x + hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x - hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x + hw, u.h * u.sc, u.home.z), 'foot'], [new V3(u.home.x - hw, u.h * u.sc, u.home.z), 'foot']); } // 倒れる時は奥か手前へ倒れるので、横のはみ出しは体の幅だけ
     const range = () => { let y0 = 9, y1 = -9, xo = 0; for (const [p, k] of pts) { const q = p.clone().project(cam); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); xo = Math.max(xo, Math.abs(q.x) / (k === 'head' ? hudX : 0.96)); } return { y0, y1, xo }; };
     const place = (d) => { cam.position.set(target.x, target.y + Math.sin(EL) * d, target.z + Math.cos(EL) * d); cam.lookAt(target); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); };
+    // 頭の上の札の幅：となりの立ち位置との間（画面の点）から決める。狭い画面では札を細く
+    const px = (x) => new V3(x, H, 0).project(cam).x * w / 2;
+    const slotPx = () => { // となりの立ち位置との間（見えない 4 対 4 と、いまいる体のうち近い方）
+      let m = Math.abs(px(slotX(0)) - px(slotX(1)));
+      for (const s of ['a', 'e']) { const xs = Object.values(S.units).filter((u) => u.side === s && !u.look.big).map((u) => u.home.x).sort((p, q) => p - q); for (let i = 1; i < xs.length; i++) m = Math.min(m, Math.abs(px(xs[i]) - px(xs[i - 1]))); }
+      return m;
+    };
+    let hudX = 1;
+    target.set(0, 0.9, 0.2);
+    for (let it = 0; it < 2; it++) {
+    hudX = 1 - (S.hudW / 2 + 6) / (w / 2);
     target.set(0, 0.9, 0.2);
     for (let pass = 0; pass < 3; pass++) {
       const ok = (d) => { place(d); const r = range(); return r.xo <= 1 && r.y1 - r.y0 <= top - bot; };
       let lo = 3, hi = 200; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; }
       place(hi); const r = range();
-      // 上下のまん中へ：ずれた分だけ見る点を上下に動かす
-      const off = ((r.y1 + r.y0) - (top + bot)) / 2, worldH = 2 * Math.tan((cam.fov * Math.PI) / 360) * hi;
+      // 上下：縦に余る時は列を下の方へ寄せ、上は洞窟の壁と門を見せる（床だけの広い余白を作らない）
+      const slack = (top - bot) - (r.y1 - r.y0), low = bot + Math.min(slack, Math.max(0, slack) * 0.18);
+      const off = r.y0 - low, worldH = 2 * Math.tan((cam.fov * Math.PI) / 360) * hi;
       target.y += off * worldH / 2 / Math.cos(EL);
       if (pass === 2) place(hi);
     }
+    S.hudW = Math.max(36, Math.min(maxW, Math.floor(slotPx() - 4)));
+    }
+    applyHudW();
     S.camBase = cam.position.clone();
     const dist = cam.position.distanceTo(target); scene.fog.near = dist + 12; scene.fog.far = dist + 45; // 遠い時も暗くしすぎない
     hudAnchors();
@@ -946,8 +976,15 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   const ro = new ResizeObserver(fit); ro.observe(host); fit();
 
   // 頭の上の札（app.js の .dg-u）の位置
-  const huds = {};
-  function bindHud(id, el) { huds[id] = el; }
+
+  function bindHud(id, el) { huds[id] = el; applyHudW(); }
+  // 札の幅をそろえる（狭い時は .tight で字を小さく。Lv と HP は 1 行のまま）
+  function applyHudW() {
+    for (const [id, el] of Object.entries(huds)) {
+      const u = S.units[id]; if (!u || u.look.big) continue;
+      el.style.width = S.hudW + 'px'; el.classList.toggle('tight', S.hudW < 66);
+    }
+  }
   // 札は立ち位置（マス）ごとに決まった所に固定：立つ位置の真上、その人の背の高さの上。攻撃で動いても札は動かない
   //   バーの下の端をそこにそろえる（状態の札が下にふえても、バーは上下しない）。ボスは画面の上に大きく固定
   function hudAnchors() {
@@ -957,6 +994,10 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
       const [x, y0] = P(u.home.x, u.h * u.sc + 0.12, u.home.z), [, yb] = P(u.home.x, u.h * u.sc + 0.12, u.home.z - u.back * u.sc), y = Math.min(y0, yb), [, fy] = P(u.home.x, 0, u.home.z), [cx, cy] = P(u.home.x, u.h * u.sc * 0.55, u.home.z);
       u.hud = { x, y, fy, cx, cy };
     }
+    // 横 1 列なので、札の高さはそろえる（いちばん背の高い人の上）。となりの札と上下にずれて重ならないように
+    const small = Object.values(S.units).filter((u) => !u.look.big && u.hud);
+    const top = Math.min(...small.map((u) => u.hud.y));
+    for (const u of small) u.hud.y = top;
   }
   function placeHuds() {
     const w = host.clientWidth;
@@ -971,6 +1012,9 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
         x = u.hud.x - bw / 2; y = u.hud.y - (bar.offsetTop + bar.offsetHeight);
         el.style.setProperty('--body', Math.max(20, u.hud.fy - u.hud.y) + 'px');
       }
+      // 技の名前の札は、舞台の左右からはみ出さないように横へずらす
+      const tag = el.querySelector('.dg-tag');
+      if (tag && !tag.hidden && !u.look.big) { const tw = tag.offsetWidth, cx = x + bw / 2, sh = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, cx)) - cx; if (el._tx !== sh) { el.style.setProperty('--tx', Math.round(sh) + 'px'); el._tx = sh; } }
       const tf = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (el._tf !== tf) { el.style.transform = tf; el._tf = tf; }
     }

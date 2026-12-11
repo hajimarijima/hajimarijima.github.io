@@ -202,6 +202,16 @@ export function makeFighter(src, side, i) {
 // allies・enemies：makeFighter の形。返す：{ win, events, fighters }。events は画面で順に見せる
 //   hit：{ u, v, dmg, k（'物'・'魔'）, crit, blocked, hp, n }。会心は CRIT_MUL 倍
 export function simulate(allies, enemies, { seed = 1 } = {}) {
+  const g = fight(allies, enemies, { seed });
+  let r = g.next();
+  while (!r.done) r = g.next(null); // オート：どの番も自分で選ばない
+  return r.value;
+}
+// 1 番ずつ進む戦闘（手動の時に使う）。仲間の番の前に { need: 'pick', u, skills, events } を返して止まる。
+//   next(null) ならオートと同じ選び方（乱数の使い方も同じなので、オートの記録は simulate と同じ）。
+//   next({ k, v }) なら技 k を使う（v は狙う相手の id。選べない技・相手の時はオートの選び方にもどす）
+export const pickTargets = (S) => (S.target === 'ally' || S.target === 'other' ? 'mate' : S.target === 'self' || S.target === 'allies' || S.target === 'all' ? null : 'foe');
+export function* fight(allies, enemies, { seed = 1 } = {}) {
   const R = makeRng('battle:' + seed);
   const F = [...allies, ...enemies];
   const ev = [];
@@ -248,14 +258,25 @@ export function simulate(allies, enemies, { seed = 1 } = {}) {
       const mates = alive(f.side), others = mates.filter((m) => m !== f);
       const hurtMate = mates.some((m) => m.hp < m.maxHp * 0.7);
       const can = (s) => { const S = SKILLS[s.k]; return (!S.heal || hurtMate) && (S.target !== 'other' || others.length > 0); };
+      const ready = (s) => (s.cd === 0 || s.left === 0) && can(s);
+      let pick = null;
+      if (f.side === 'a') pick = yield { need: 'pick', u: f.id, skills: f.skills.map((s) => ({ k: s.k, ready: ready(s), left: s.left })), events: ev };
+      const chosen = pick && f.skills.find((s) => s.k === pick.k && ready(s));
       const sp = f.skills.filter((s) => s.cd > 0 && s.left === 0 && can(s))[0];
-      const use = sp || f.skills.find((s) => s.cd === 0) || f.skills[0];
+      const use = chosen || sp || f.skills.find((s) => s.cd === 0) || f.skills[0];
       const S = SKILLS[use.k];
       if (use.cd > 0) use.left = use.cd + 1;
       ev.push({ t: 'skill', u: f.id, k: use.k });
       const opp = foes(f);
+      // 手動で狙った相手（挑発している敵がいる時は、その敵だけ選べる）
+      const tn0 = opp.filter((o) => o.st.taunt);
+      const want = chosen && pick.v != null ? F.find((x) => x.id === pick.v && x.hp > 0) : null;
+      const okFoe = want && want.side !== f.side && (!tn0.length || tn0.includes(want));
+      const okMate = want && want.side === f.side && (S.target === 'ally' || (S.target === 'other' && want !== f));
       let targets = [];
-      if (S.target === 'self') targets = [f];
+      if (okFoe && pickTargets(S) === 'foe') targets = [want];
+      else if (okMate && pickTargets(S) === 'mate') targets = [want];
+      else if (S.target === 'self') targets = [f];
       else if (S.target === 'allies') targets = mates;
       else if (S.target === 'ally') targets = [mates.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0]];
       else if (S.target === 'other') targets = others.length ? [others.slice().sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0]] : [];

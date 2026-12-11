@@ -217,4 +217,29 @@ module.exports = function dungeonTests({ at, ROOT }) {
     }
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'dungeon'))) assert.ok(!/fullscreen/i.test(f), 'ファイル名に fullscreen を入れない');
   });
+
+  at('ダンジョン：手動（G.fight）はオートと同じ結果・選んだ技と相手を使う・技の能力のカード・横 1 列', async () => {
+    const G = await imp('js/dungeon/rules.js');
+    const mk = () => [[G.makeFighter({ key: 'sword', lv: 3, up: {}, eq: ['dash', 'spin'] }, 'a', 0), G.makeFighter({ key: 'mage', lv: 3, up: {}, eq: ['fire', 'ice'] }, 'a', 1)],
+      [G.makeFighter({ key: 'zombie', lv: 3 }, 'e', 0), G.makeFighter({ key: 'skeleton', lv: 3 }, 'e', 1)]];
+    const auto = G.simulate(...mk(), { seed: 11 });
+    const g = G.fight(...mk(), { seed: 11 }); let r = g.next(); while (!r.done) r = g.next(null);
+    assert.deepStrictEqual(JSON.stringify(r.value), JSON.stringify(auto), '毎回 null ならオートと同じ');
+    // 仲間の番に、通常攻撃で 2 体目（e1）をねらう
+    const g2 = G.fight(...mk(), { seed: 11 }); let q = g2.next(), used = null;
+    while (!q.done) {
+      if (q.value.need === 'pick' && !used) { assert.ok(q.value.skills.length >= 1 && q.value.skills.every((s) => 'ready' in s)); used = q.value.u; const atk = q.value.skills[0].k; q = g2.next({ k: atk, v: 'e1' }); const hit = q.value.events ? q.value.events.find((e) => e.t === 'hit' && e.u === used) : null; if (hit) assert.strictEqual(hit.v, 'e1', 'えらんだ相手に当たる'); continue; }
+      q = g2.next(null);
+    }
+    assert.ok(used, '仲間の番で止まる');
+    assert.strictEqual(G.pickTargets(G.SKILLS.spin), null, '全体技は相手をえらばない');
+    assert.strictEqual(G.pickTargets(G.SKILLS.fire), 'foe');
+    assert.strictEqual(G.pickTargets(G.SKILLS.heal), 'mate');
+    const app = rd('js/dungeon/app.js'), css = rd('css/dungeon.css'), st = rd('js/dungeon/stage3d.js');
+    assert.ok(app.includes('dg-sinfo') && /function skillCard/.test(app) && /'威力'/.test(app) && /'対象'/.test(app) && /'待ち'/.test(app), '技の能力のカード');
+    assert.ok(/\.dg-stpop, \.dg-skpop \{[^}]*white-space: nowrap[^}]*user-select: none[^}]*touch-callout: none/.test(css), 'カードは 1 行ずつ・文字を選べない');
+    assert.ok(/id="dgman"/.test(app) && app.includes("'手動' : 'オート'"), 'オート／手動の切りかえ');
+    assert.ok(/u\.home = new V3\(side === 'a' \? -x : x, 0, 0\)/.test(st) && !/ZIG|ROWZ|u\.inner/.test(st), '横 1 列（ジグザグ・行なし）');
+    assert.ok(/body\.dgpage \{[^}]*background: var\(--bg\)/.test(css) && /\.dg-panel \{[^}]*var\(--card\)/.test(css), '白い地');
+  });
 };
