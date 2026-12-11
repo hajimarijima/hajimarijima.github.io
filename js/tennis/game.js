@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { makeCharacter, animate, setAccent, chibiOf } from '../character.js';
 import { skinSrc, skinSlim, skinUrl } from '../common.js';
-import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt, cloneBall, stepBall } from './rules.js';
+import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
-import { makeLink, localPost, normCode, okCode, outMsg, applyMsg, RATE, CODE_LEN } from './net.js';
+import { makeLink, localPost, normCode, okCode, CODE_LEN, hostSync, guestSync, makeVis, connectRtc, lagParam, PEER_LOST_MS } from './net.js';
 
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", system-ui, sans-serif';
 const lsGet = (k, d) => { try { const s = localStorage.getItem(k); return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
@@ -640,7 +640,6 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
 
   function handle(e) {
     const M = G.M;
-    if (G.online && !e.remote) netOut(e);
     if (e.type === 'hit') {
       if (hintEl.textContent.includes('トス')) { clearTimeout(hintTimer); hintEl.hidden = true; }
       const sk = e.skill ? SKILLS[e.kind] : null;
@@ -731,7 +730,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const M = G.M, win = winner === 0;
     const L = G.online;
     if (!L) { const r = rec(); const lv = r[G.level] || { w: 0, l: 0 }; if (win) lv.w++; else lv.l++; r[G.level] = lv; r.rally = Math.max(r.rally || 0, M.stats.rallyMax); lsSet('tennis.rec', r); } // 友だちとの対戦は記録しない
-    else setTimeout(() => { if (G.online === L) { G.online = null; L.leave(); } }, 3000); // 終わったら少しして抜ける（最後の点を相手に届けてから）
+    else setTimeout(() => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } }, 3000); // 終わったら少しして切る（最後の点を相手に届けてから）
     if (win) setTimeout(() => clap(0.9), 100);
     running = false;
     setTimeout(() => {
@@ -739,7 +738,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       ov.innerHTML = `<div class="tn-card"><p class="tn-res ${win ? 'win' : 'lose'}">${win ? 'かち！' : 'まけ…'}</p><p class="tn-games">${M.score.games[0]} - ${M.score.games[1]}</p>
         <div class="tn-stats"><div><b>${M.stats.rallyMax}</b><small>最長ラリー</small></div><div><b>${M.stats.just[0]}</b><small>ジャスト</small></div><div><b>${M.stats.smash[0]}</b><small>スマッシュ</small></div></div>
         ${L ? '<button type="button" class="tn-go">メニューへ</button>' : `<button type="button" class="tn-go">もう一度</button><button type="button" class="tn-go sub">強さを変える</button><p class="tn-rec">${esc(recLine())}</p>`}</div>`;
-      if (L) { quitBtn.hidden = true; ov.querySelector('.tn-go').addEventListener('click', () => { if (G.online === L) { G.online = null; L.leave(); } startScreen(); }); return; }
+      if (L) { quitBtn.hidden = true; ov.querySelector('.tn-go').addEventListener('click', () => { if (G.online === L) { G.online = null; G.sync = null; L.close(); } startScreen(); }); return; }
       ov.querySelector('.tn-go').addEventListener('click', () => startMatch());
       ov.querySelector('.tn-go.sub').addEventListener('click', () => cpuScreen());
     }, 900);
@@ -796,69 +795,68 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       : `<div class="tn-card"><h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p><button type="button" class="tn-go sub tn-cancel">やめる</button></div>`;
     ov.querySelector('.tn-cancel').addEventListener('click', () => { G.lobby = null; L.leave(); kind === 'random' ? startScreen() : friendScreen(); });
   }
+  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', bye: 'あいてが抜けました', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;
     const L = makeLink(post); G.lobby = L;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">つないでいます…</h2></div>`;
     try { if (kind === 'join') await L.join(code, myLook); else await L.make(kind === 'random' ? 'random' : 'friend', myLook); } catch (e) {
-      G.lobby = null; const msg = NET_ERR[e && e.code] || ('つながりませんでした' + (e && e.code ? `（${String(e.code).slice(0, 12)}）` : ''));
-      return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : '');
+      G.lobby = null; return lobbyErr(kind, code, NET_ERR[e && e.code] || ('つながりませんでした' + (e && e.code ? `（${String(e.code).slice(0, 12)}）` : '')));
     }
     if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
-    if (L.side === 1) { G.lobby = null; startOnline(L); return; }
-    waitScreen(L, kind);
-    L.onError = () => { if (G.lobby === L) { G.lobby = null; friendScreen('部屋が消えました（10 分）'); } };
-    L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { G.lobby = null; startOnline(L); } };
+    if (L.side === 0) waitScreen(L, kind); else ov.innerHTML = `<div class="tn-card"><h2 class="sm">相手とつないでいます…</h2></div>`;
+    L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { const w = ov.querySelector('.tn-wait'); if (w && !w.dataset.in) { w.dataset.in = '1'; w.innerHTML = '<i></i>相手が来ました。つないでいます…'; } } };
+    let T;
+    try { T = await connectRtc(L, { lag: lagParam() }); } catch (e) {
+      if (G.lobby !== L) return;
+      G.lobby = null; L.leave();
+      const c = e && e.code, msg = c === 'ice' && !L.turn ? '相手とつながりません（ネットの種類。中継なし）' : RTC_ERR[c] || NET_ERR[c] || ('つながりませんでした' + (c ? `（${String(c).slice(0, 12)}）` : ''));
+      return lobbyErr(kind === 'join' ? 'join' : kind, code, msg);
+    }
+    if (G.lobby !== L) { T.close(); return; }
+    G.lobby = null; startOnline(L, T);
   }
-  function startOnline(L) {
+  // 部屋を作った人（ホスト）が試合を回す。入った人（ゲスト）は入力を送り、ホストの snapshot・出来事で見せる（net.js）
+  function startOnline(L, T) {
     const pl = L.peerLook || {};
     setOpp({ display: 'あいて', skin: Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl.look, skinBody: pl.skinBody, body: pl.body, profile: pl.color ? { color: pl.color } : undefined }, 0x2a62d8); G.oppOnline = true;
     oppName = 'あいて'; sbNm[1].textContent = oppName;
-    G.online = L; G.inbox = []; G.netAt = 0;
-    G.M = makeMatch({ seed: 1, firstServer: L.side === 0 ? 0 : 1, skills: ['smash', 'smash'], easy: [true, false], online: true }); // 部屋を作った人からサーブ
-    G.npc = { read: () => ({}) };
-    L.rate = RATE.play;
-    L.onMsg = (m, age) => G.inbox.push([m, age]);
-    L.onError = (e) => netEnd(e && e.code === 'long' ? '長すぎたので終わりました' : 'つながりがとぎれました');
-    L.onPeer = (p) => { if (p && p.bye && G.online === L && G.M && G.M.phase !== 'over') netEnd('あいてが抜けました'); };
+    const host = L.side === 0;
+    G.online = T; G.isHost = host; G.inbox = [];
+    G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], view: !host }); // 部屋を作った人からサーブ
+    G.sync = host ? hostSync(G.M, T.send) : guestSync(G.M, T.send);
+    G.npc = host ? { read: () => G.sync.input() } : { read: () => ({}) };
+    T.onMsg = (m) => G.inbox.push(m);
+    T.onClose = (why) => { if (G.online === T) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; quitBtn.hidden = false;
-    showHint(L.side === 0 ? (touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。右半分で打つ', 4);
+    showHint(host ? (touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。右半分で打つ', 4);
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     setSkillUi(); scoreUi();
   }
   quitBtn.addEventListener('click', () => { if (G.online) netEnd('対戦を抜けました'); });
-  addEventListener('pagehide', () => { if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); });
+  addEventListener('pagehide', () => { if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); });
   function netEnd(text) {
-    const L = G.online; if (!L) return;
-    G.online = null; L.leave(); running = false; quitBtn.hidden = true;
+    const T = G.online; if (!T) return;
+    G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true;
     ov.hidden = false;
     ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
     ov.querySelector('.tn-go').addEventListener('click', () => startScreen());
   }
-  // 自分の出来事を送る・届いた出来事を入れる（中身は net.js の outMsg・applyMsg）
-  function netOut(e) { const m = outMsg(e, G.M); if (m) G.online.send(m); }
-  function netIn(m, age) {
-    const M = G.M; if (!M) return;
-    M.events = [];
-    if (applyMsg(M, m, age)) scoreUi();
-    for (const e of M.events) handle(e); // 相手の分は remote つき（送り返さない）。遅れを進める間にこちらで決めた点は送る
-    M.events = [];
-  }
-  const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // 届いた物を入れる（ゲストは届いた出来事で音・点数を出す）・入力と snapshot を送る
   function netStep(dt) {
-    const L = G.online, M = G.M; if (!L || !M) return;
-    for (const [m, age] of G.inbox.splice(0)) { netIn(m, age); if (G.online !== L) return; }
-    // 相手の立ち位置：受け取った所へなめらかに寄せる（向きは相手が進む向き＝送られた向き）
-    const st = L.peer && L.peer.st, p = M.players[1];
-    if (st) {
-      const k = Math.min(1, dt * 10);
-      p.x += (-st.x - p.x) * k; p.z += (-st.z - p.z) * k; p.yaw += wrapA(st.y + Math.PI - p.yaw) * Math.min(1, dt * 14); p.run = st.r; p.auto = null;
+    const T = G.online, M = G.M, S = G.sync; if (!T || !M || !S) return;
+    for (const m of G.inbox.splice(0)) {
+      M.events = [];
+      const r = S.recv(m);
+      for (const e of M.events) handle(e);
+      M.events = [];
+      if (r === 'score') scoreUi();
+      if (G.online !== T) return;
     }
-    const me = M.players[0], r2 = (x) => Math.round(x * 100) / 100;
-    L.st = { x: r2(me.x), z: r2(me.z), y: r2(wrapA(me.yaw)), r: r2(me.run) };
-    L.rate = M.phase === 'serve' || M.phase === 'rally' ? RATE.play : RATE.pause;
-    if (L.peerLost()) netEnd('あいての通信がとぎれました');
+    S.tick(dt);
+    if (Date.now() - T.heard > PEER_LOST_MS) netEnd('あいての通信がとぎれました');
   }
 
   // ---------- 大きさ・カメラ ----------
@@ -890,51 +888,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     camera.lookAt(camTgt);
   }
 
-  // ---------- オンラインの球の見え方 ----------
-  // 球の物理は毎コマ自分の画面で進める（送るのは「打った」出来事だけ：打点・速さ・回転）。届くのが遅れると、
-  //   ・自分が打った球が相手の所まで行っても、相手の「打った」がまだ来ない → 相手のラケットの前で球をほぼ止めて待つ（最大 1.5 秒）
-  //   ・相手の「打った」が来た → 物理は遅れた分だけ先へ進めるが、見た目は打点から 1.6 倍の速さで同じ道すじを再生して追いつく（瞬間移動しない）
-  const VIS = { lh: -1, n: 0, rb: null, lag: 0, off: null, t0: 0, hold: null, holdT: 0, used: false, shown: null, last: 0 };
-  function visBall(M, bp, t) {
-    const dt = Math.min(0.05, Math.max(0, t - VIS.last)); VIS.last = t;
-    if (!(G.online && M)) { VIS.rb = null; VIS.off = null; VIS.hold = null; VIS.shown = null; VIS.lh = M ? M.lastHitter : -1; VIS.n = M && M.remoteVis ? M.remoteVis.n : 0; return bp; }
-    const from = (q) => { if (VIS.shown) { VIS.off = { x: VIS.shown.x - q.x, y: VIS.shown.y - q.y, z: VIS.shown.z - q.z }; VIS.t0 = t; } };
-    if (M.remoteVis && M.remoteVis.n !== VIS.n) { // 相手の打球が届いた
-      VIS.n = M.remoteVis.n; VIS.hold = null; VIS.off = null;
-      if (M.remoteVis.age > 0.02) { VIS.rb = cloneBall(M.remoteVis.ball); VIS.lag = M.remoteVis.age; } else VIS.rb = null;
-      from(VIS.rb ? VIS.rb.p : bp); // 待っていた所から打点へも、ひと続きに寄せる
-    }
-    if (M.lastHitter !== VIS.lh || M.held) {
-      if (M.lastHitter === 0 && M.lastHitter !== VIS.lh && !M.held) from(bp); // 自分が打った：再生の途中でも、見えている所からつなぐ
-      VIS.used = false; VIS.lh = M.lastHitter; VIS.hold = null; if (M.lastHitter !== 1 || M.held) VIS.rb = null;
-    }
-    let p = bp;
-    if (VIS.rb) {
-      if (!M.live || M.phase !== 'rally') VIS.rb = null;
-      else {
-        const rate = 1.6, step = dt * rate; VIS.lag -= dt * (rate - 1);
-        for (let left = step; left > 1e-4;) { const h = Math.min(1 / 60, left); left -= h; stepBall(VIS.rb, h, true); }
-        if (VIS.lag <= 0) { VIS.rb = null; } else p = VIS.rb.p;
-        if (!VIS.rb && VIS.shown) from(bp); // 追いついた：ほぼ同じ所なので、小さな差だけ寄せる
-      }
-    }
-    const o = M.players[1];
-    const near = Math.hypot(bp.x - o.x, bp.z - o.z) < 3.2;
-    const wait = M.lastHitter === 0 && M.live && M.phase === 'rally' && !M.held && M.ball.v.z < 0 && bp.z < o.z + 0.7 && near;
-    if (wait && !VIS.hold && !VIS.used) { VIS.hold = { x: bp.x, y: Math.max(0.3, bp.y), z: bp.z }; VIS.holdT = t; VIS.used = true; }
-    if (VIS.hold) {
-      if (wait && t - VIS.holdT < 1.5) { const k = Math.min(1, (t - VIS.holdT) / 1.5) * 0.08; p = { x: VIS.hold.x + (bp.x - VIS.hold.x) * k, y: VIS.hold.y + (bp.y - VIS.hold.y) * k, z: VIS.hold.z + (bp.z - VIS.hold.z) * k }; }
-      else if (M.lastHitter === 0) { VIS.hold = null; from(bp); } // 待ちきれない・点が決まった：見えている所から本当の所へ寄せる
-      else VIS.hold = null;
-    }
-    if (VIS.off) {
-      const k = (t - VIS.t0) / 0.35;
-      if (k >= 1 || k < 0) VIS.off = null;
-      else { const e = 1 - k * k * (3 - 2 * k); p = { x: p.x + VIS.off.x * e, y: p.y + VIS.off.y * e, z: p.z + VIS.off.z * e }; }
-    }
-    VIS.shown = { x: p.x, y: p.y, z: p.z };
-    return p;
-  }
+  // ---------- オンラインの球の見え方（ゲストの画面だけ。net.js の makeVis） ----------
+  const vis = makeVis();
 
   // ---------- 毎コマ ----------
   const STEP = 1 / 60, _cam = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3(), _hw = new THREE.Vector3();
@@ -947,12 +902,15 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     curT = t;
     const M = G.M;
     if (M && running) {
-      G.acc += dt;
+      const S = G.online ? G.sync : null;
+      G.acc += dt * (S && !G.isHost ? S.speed() : 1); // ゲストはホストより片道ぶん先の時刻に合わせる
       while (G.acc >= STEP) {
         G.acc -= STEP;
         const inMe = readMe(M), inNpc = G.npc.read(M, 1);
         if (NO_SKILL) inNpc.skill = false;
+        if (S && !G.isHost) S.before(inMe);
         M.step(STEP, [inMe, inNpc]);
+        if (S) S.after(M.events);
         for (const e of M.events) handle(e);
       }
       if (G.online) netStep(dt);
@@ -983,7 +941,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     ball.visible = showBall; shadow.visible = showBall;
     if (M && M.held) { // 手に持っている時は、左手の先に
       const sv = VS[M.score.server], lh = sv.ch.userData.parts.larm; sv.ch.updateMatrixWorld(true); _a.set(0, -0.72, 0.06); lh.localToWorld(_a); ball.position.copy(_a);
-    } else { const vp = visBall(M, bp, t); ball.position.set(vp.x, vp.y, vp.z); }
+    } else { const vp = vis(M, bp, t, !!(G.online && !G.isHost)); ball.position.set(vp.x, vp.y, vp.z); }
     if (M) { const v = M.ball.v, sp = Math.hypot(v.x, v.z); ball.rotation.x -= (v.z / COURT.ballR) * dt * 0.25; ball.rotation.z += (v.x / COURT.ballR) * dt * 0.25; void sp; }
     shadow.position.set(ball.position.x, 0.016, ball.position.z);
     { const h = Math.max(0, ball.position.y - COURT.ballR); shadow.material.opacity = clamp(0.45 - h * 0.08, 0.12, 0.45); shadow.scale.setScalar(1 + h * 0.18); }
@@ -1024,7 +982,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   const api = {
     get M() { return G.M; }, G, get VS() { return VS; }, ball, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
-    destroy() { unZoomLock(); if (G.online) G.online.leave(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
+    destroy() { unZoomLock(); if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
   };
   window.TENNIS = api; // 確かめ用
   return api;

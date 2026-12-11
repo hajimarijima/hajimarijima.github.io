@@ -5604,34 +5604,38 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 
-at('テニスの対戦（ためし）：2 台の試合が出来事のやりとりだけで同じ点数で終わる・コード 5 字・受け口は管理者だけ・点数は記録しない・スキルなし', async () => {
+at('テニスの対戦（ためし）：ホストが試合を回し、ゲストは入力と先読みで同じ点数・球がワープしない・コード 5 字・受け口は合図だけ（待つ POST・TURN の鍵は secret）・管理者だけ・スキルなし', async () => {
   const href = (p) => require('url').pathToFileURL(path.join(ROOT, p)).href;
   const TM = await import(href('js/tennis/match.js'));
   const N = await import(href('js/tennis/net.js'));
   assert.ok(N.CODE_LEN === 5 && !/[0O1I]/.test(N.CODE_CHARS), 'コードは 5 字・まぎらわしい字なし');
   assert.strictEqual(N.normCode('ab-c2d9z'), 'ABC2D'); assert.ok(N.okCode('ABC2D') && !N.okCode('ABC0D') && !N.okCode('ABC2'));
-  // 2 台：どちらも自分が手前（side 0）。0.2 秒遅れて出来事と立ち位置が届く。どちらもコンピューターが打つ
-  const lag = 12, A = TM.makeMatch({ seed: 3, firstServer: 0, easy: [true, false], online: true }), B = TM.makeMatch({ seed: 4, firstServer: 1, easy: [true, false], online: true });
-  const np = [TM.makeNpc('hard', 5), TM.makeNpc('hard', 9)], pipe = [[], []], hist = [[], []], Ms = [A, B];
-  let f = 0, hits = 0, fixes = 0, msgs = 0;
-  while (!(A.phase === 'over' && B.phase === 'over') && f++ < 60 * 60 * 30) {
-    for (let i = 0; i < 2; i++) {
-      const M = Ms[i], out = pipe[i], inp = np[i].read(M, 0);
-      M.step(1 / 60, [inp, {}]);
-      const send = () => { for (const e of M.events) { const m = N.outMsg(e, M); if (m) { out.push({ at: f + lag, m }); msgs++; } if (e.type === 'hit' && e.side === 0) hits++; } };
-      send();
-      const inc = pipe[1 - i];
-      while (inc.length && inc[0].at <= f) { M.events = []; if (N.applyMsg(M, inc.shift().m, lag / 60)) fixes++; send(); }
-      const me = M.players[0]; hist[i][f] = { x: me.x, z: me.z, yaw: me.yaw, run: me.run };
-      const q = hist[1 - i][f - lag], p = M.players[1];
-      if (q) { p.x = -q.x; p.z = -q.z; p.yaw = q.yaw + Math.PI; p.run = q.run; p.auto = null; }
-    }
+  // ホスト（ふつうの試合）とゲスト（view）を、50〜200ms の遅れ（速い道は 2% 落ちる）でつなぐ。どちらもコンピューターが打つ
+  let rs = 7; const rnd = () => { rs = (rs * 9301 + 49297) % 233280; return rs / 233280; };
+  let wall = 0; const STEP = 1 / 60;
+  const H = TM.makeMatch({ seed: 3, firstServer: 0, easy: [true, true] }), G = TM.makeMatch({ seed: 4, firstServer: 1, easy: [true, true], view: true });
+  const toG = [], toH = [], lastR = [0, 0]; let bytes = 0;
+  const pipe = (q, i) => (m, sure) => { const s = JSON.stringify(m); bytes += s.length; let at = wall + (50 + rnd() * 150) / 1000; if (sure) { at = Math.max(at, lastR[i]); lastR[i] = at; } else if (rnd() < 0.02) return; q.push({ at, m: JSON.parse(s) }); };
+  const hs = N.hostSync(H, pipe(toG, 0)), gs = N.guestSync(G, pipe(toH, 1), () => wall);
+  const nH = TM.makeNpc('hard', 5), nG = TM.makeNpc('hard', 9), vis = N.makeVis();
+  let acc = 0, f = 0, maxStep = 0, prev = null, hitsG = 0;
+  while (!(H.phase === 'over' && G.phase === 'over') && f++ < 60 * 60 * 25) {
+    wall += STEP;
+    for (const [q, fn] of [[toG, gs.recv], [toH, hs.recv]]) { q.sort((a, b) => a.at - b.at); while (q.length && q[0].at <= wall) fn(q.shift().m); }
+    H.step(STEP, [nH.read(H, 0), hs.input()]); hs.after(H.events); hs.tick(STEP);
+    acc += STEP * gs.speed();
+    while (acc >= STEP) { acc -= STEP; G.step(STEP, [gs.before(nG.read(G, 0)), {}]); for (const e of G.events) if (e.type === 'hit' && e.side === 0) hitsG++; gs.after(G.events); }
+    gs.tick(STEP);
+    const p = vis(G, G.ball.p, wall, true), on = G.live && !G.held && G.phase === 'rally';
+    if (on && prev) maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z));
+    prev = on ? { ...p } : null;
   }
-  assert.ok(A.phase === 'over' && B.phase === 'over', '2 台とも試合が終わる');
-  assert.deepStrictEqual(A.score.games, [B.score.games[1], B.score.games[0]], '点数が同じ（向きは逆）');
-  assert.strictEqual(fixes, 0, '点数の合わせ直しはいらない');
-  assert.ok(hits > 20 && Math.max(A.stats.rallyMax, B.stats.rallyMax) >= 3, '打ち合いになる');
-  assert.ok(msgs / (f / 60) < 6, '出来事は 1 秒に数回まで');
+  assert.ok(H.phase === 'over' && G.phase === 'over', '2 台とも試合が終わる');
+  assert.deepStrictEqual(H.score.games, [G.score.games[1], G.score.games[0]], '点数が同じ（向きは逆）');
+  assert.ok(hitsG > 20 && H.stats.rallyMax >= 3, 'ゲストも打ち返して打ち合いになる');
+  assert.ok(maxStep < 1.5, 'ゲストの画面の球は 1 コマで大きく飛ばない（ワープしない）：' + maxStep.toFixed(2));
+  assert.ok(Math.abs(G.t - H.t) < 0.4, 'ゲストの時計はホストより少し先（片道ぶん）');
+  assert.ok(bytes / (f / 60) < 12000, '1 秒に送る量は少ない（両方で 12KB まで）：' + Math.round(bytes / (f / 60)));
   // 受け口：管理者だけ・コード・ランダム・取りこぼさない・ちがう印は通さない・点数は書かない
   const W = await import(href('tools/webhook/worker.mjs'));
   W._resetSiteConfig(); W._resetWriteCount(); W._resetPlayTable();
@@ -5667,6 +5671,19 @@ at('テニスの対戦（ためし）：2 台の試合が出来事のやりと�
     assert.strictEqual(JSON.parse(rows.get(`tn:${c}:0`).v).q.length, 0, '受け取った分は消える');
     assert.strictEqual((await call('/tennis/sync', null, { code: c, side: 0, tok: 'x'.repeat(32), msgs: [], ack: 0 })).s, 410, 'ちがう印');
     assert.ok(rows.get(`tn:${c}:0`).exp - (now + 500) <= 600e3, '10 分で消える');
+    // 合図（SDP）は大きくても通る・待つ POST は届いていればすぐ返る・ICE は STUN（鍵が無い時）
+    assert.ok(Array.isArray(mk.j.ice) && mk.j.ice.length && mk.j.turn === false && JSON.stringify(mk.j.ice).includes('stun:'), '鍵が無ければ STUN だけ');
+    await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [{ s: 1, k: 'sig', t: 'o', sdp: 'v=0' + 'x'.repeat(3000) }], ack: 1 }, now + 600);
+    const t1 = Date.now(); g = await call('/tennis/sync', null, { code: c, side: 0, tok: mk.j.tok, msgs: [], ack: 0, wait: 25000 }, now + 700);
+    assert.ok(g.j.msgs.some((m) => m.k === 'sig' && m.sdp.length > 3000) && Date.now() - t1 < 900, '届いている合図はすぐ受け取れる');
+    const t2 = Date.now(); g = await call('/tennis/sync', null, { code: c, side: 1, tok: jn.j.tok, msgs: [], ack: 1, wait: 1200 }, now + 800);
+    assert.ok(!g.j.msgs.length && Date.now() - t2 >= 900, '無ければ少し待ってから返る');
+    assert.ok(/waitMax: 25e3/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '待つのは 25 秒まで');
+    // TURN の鍵（secret）があれば、Cloudflare の TURN の資格を返す（53 番は外す）。鍵は返事に出さない
+    globalThis.fetch = async (u, o) => (String(u).includes('/turn/keys/KID/credentials/generate-ice-servers') && o.headers.Authorization === 'Bearer SECRET' ? new Response(JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }), { status: 201 }) : new Response('{}', { status: 404 }));
+    const ti = await W.tennisApi(new Request('https://w.example/tennis/make', { method: 'POST', headers: { Authorization: 'Bearer ' + tA, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'friend' }) }), { ...env, TURN_KEY_ID: 'KID', TURN_KEY_API_TOKEN: 'SECRET' }, now + 900).then((r) => r.json());
+    assert.ok(ti.turn === true && !JSON.stringify(ti).includes(':53') && !JSON.stringify(ti).includes('SECRET') && JSON.stringify(ti).includes('turns:'), 'TURN の資格（53 番なし・鍵は出さない）');
+    globalThis.fetch = async () => new Response('{}', { status: 404 });
     // ランダム：待っている部屋に入る
     const r1 = await call('/tennis/make', tA, { mode: 'random' }), r2 = await call('/tennis/make', tB, { mode: 'random' });
     assert.ok(r1.j.side === 0 && r2.j.side === 1 && r1.j.code === r2.j.code, 'ランダムでつながる');

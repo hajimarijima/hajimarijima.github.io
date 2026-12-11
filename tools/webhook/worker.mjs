@@ -2916,14 +2916,28 @@ async function pullShop(kv, dates, out, each) {
 }
 
 // ---------- テニスの対戦（ためし・管理者だけ。js/tennis/net.js） ----------
-// フレンドコード（5 字。0・O・1・I は使わない）か、ランダムで 2 人をつなぐ。WebSocket・Durable Objects は使わず、短い間隔の POST と D1（表 play）だけ。
-//   POST /tennis/make  { mode: 'friend' | 'random', look } … 管理者（staff）だけ。部屋を作る（random は待っている部屋があれば入る）→ { code, side, tok }
-//   POST /tennis/join  { code, look }                    … 管理者（staff）だけ。コードの部屋に入る → { code, side: 1, tok, peerLook }
-//   POST /tennis/sync  { code, side, tok, st, msgs, ack }  … 自分の立ち位置（st）と出来事（msgs）を置き、相手の分を受け取る。印（tok）で確かめる（村人の印は読まない）
+// フレンドコード（5 字。0・O・1・I は使わない）か、ランダムで 2 人をつなぐ。試合は WebRTC（端末どうしを直接）で、受け口は「つなぐまでの合図」だけ。
+//   WebSocket・Durable Objects は使わず、POST と D1（表 play）だけ。1 試合の呼び出しは数回（試合中は 0）
+//   POST /tennis/make  { mode: 'friend' | 'random', look } … 管理者（staff）だけ。部屋を作る（random は待っている部屋があれば入る）→ { code, side, tok, ice, turn }
+//   POST /tennis/join  { code, look }                    … 管理者（staff）だけ。コードの部屋に入る → { code, side: 1, tok, peerLook, ice, turn }
+//   POST /tennis/sync  { code, side, tok, st, msgs, ack, wait }  … 合図（msgs。k: 'sig' に SDP）を置き、相手の分を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の分が来るまで待つ（1 秒ごとに見る）
+//   ice：STUN と、TURN の鍵（Worker の secret：TURN_KEY_ID・TURN_KEY_API_TOKEN）があれば Cloudflare の TURN の短い期限（1 時間）の資格。鍵の値は返事・ログに出さない
 //   POST /tennis/leave { code, side, tok }                … 抜ける（相手に伝わる）
 // キー：tn:<code>（部屋。作ってから 10 分だれも入らなければ消える）・tn:<code>:<0|1>（それぞれの側。10 分動きがなければ消える）・tnq（ランダムで待っている部屋）・tnday:<日付>（きょう作った部屋の数）
 // 点数は受け口に記録しない（両方の報告が合うかを見る仕組みを作るまで、記録はしない）。書くのは変わった時と 20 秒に 1 回だけ
-export const TENNIS = { ttl: 600, alive: 25e3, perDay: 20, maxWrites: 3000, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5 };
+export const TENNIS = { ttl: 600, alive: 40e3, perDay: 20, maxWrites: 3000, chars: '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', len: 5, waitMax: 25e3, waitStep: 1000, sigMax: 8000, turnTtl: 3600 };
+const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+// TURN の資格（Cloudflare Realtime TURN）。鍵が無い・失敗した時は STUN だけ（同じネットでなければ、つながらない人が出る）
+async function tnIce(env) {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { ice: TN_STUN, turn: false };
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: TENNIS.turnTtl }) });
+    if (!r.ok) return { ice: TN_STUN, turn: false };
+    const j = await r.json();
+    const ice = (Array.isArray(j && j.iceServers) ? j.iceServers : [j && j.iceServers]).filter((x) => x && x.urls).map((x) => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => typeof u === 'string' && !/:53(\?|$)/.test(u)) })).filter((x) => x.urls.length); // 53 番は止められやすく、つなぐのが遅くなるので使わない
+    return ice.length ? { ice, turn: ice.some((x) => x.urls.some((u) => /^turns?:/.test(u))) } : { ice: TN_STUN, turn: false };
+  } catch (e) { return { ice: TN_STUN, turn: false }; }
+}
 const tnOkCode = (c) => typeof c === 'string' && c.length === TENNIS.len && [...c].every((ch) => TENNIS.chars.includes(ch));
 const tnRand = (n) => { const r = new Uint8Array(n); crypto.getRandomValues(r); return r; };
 const tnCode = () => [...tnRand(TENNIS.len)].map((x) => TENNIS.chars[x % TENNIS.chars.length]).join(''); // 256 は 32 で割り切れるので片寄らない
@@ -2955,7 +2969,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
     const q0 = Array.isArray(me.q) ? me.q : [];
     let q = q0.filter((m) => m && m.s > ((peer && peer.ack) || 0)), changed = q.length !== q0.length;
     for (const m of (Array.isArray(body.msgs) ? body.msgs : []).slice(0, 20)) {
-      if (!m || typeof m !== 'object' || !Number.isInteger(m.s) || m.s <= (me.seq || 0) || JSON.stringify(m).length > 700) continue;
+      if (!m || typeof m !== 'object' || !Number.isInteger(m.s) || m.s <= (me.seq || 0) || JSON.stringify(m).length > (m.k === 'sig' ? TENNIS.sigMax : 700)) continue;
       q.push({ ...m, at: nowMs - Math.max(0, Math.min(2000, Number(m.d) || 0)) }); me.seq = m.s; changed = true;
     }
     if (q.length > 40) q = q.slice(-40);
@@ -2968,7 +2982,16 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
       me.q = q; me.at = nowMs;
       await kv.put(sk(code, side), JSON.stringify(me), ttl);
     }
-    return res({ now: nowMs, peer: peer ? { st: peer.st || null, at: peer.at || 0, look: peer.look || null, bye: !!peer.bye } : null, msgs: peer && Array.isArray(peer.q) ? peer.q.filter((m) => m && m.s > ack) : [] });
+    const out = (pr) => res({ now: nowMs, peer: pr ? { st: pr.st || null, at: pr.at || 0, look: pr.look || null, bye: !!pr.bye } : null, msgs: pr && Array.isArray(pr.q) ? pr.q.filter((m) => m && m.s > ack) : [] });
+    // 待つ（つなぐ間だけ）：相手の分が無ければ、来るか相手が抜けるまで 1 秒ごとに見る（呼び出しの回数を減らす。待つ間は CPU を使わない）
+    const wait = Math.min(TENNIS.waitMax, Math.max(0, Number(body.wait) || 0));
+    let pr = peer;
+    const has = (x) => x && (x.bye || (Array.isArray(x.q) && x.q.some((m) => m && m.s > ack)));
+    for (let waited = 0; wait > 0 && !has(pr) && waited + TENNIS.waitStep <= wait; waited += TENNIS.waitStep) {
+      await new Promise((r) => setTimeout(r, TENNIS.waitStep));
+      pr = await readJ(kv, sk(code, 1 - side), null);
+    }
+    return out(pr);
   }
   if (path !== '/tennis/make' && path !== '/tennis/join') return res({ error: 'not found' }, 404);
   const v = await whoIs(request, env);
@@ -2981,7 +3004,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
   const join = async (code, room) => {
     room.guest = v; room.joined = nowMs; await kv.put('tn:' + code, JSON.stringify(room), ttl);
     const tok = await enter(code, 1), host = await readJ(kv, sk(code, 0), null);
-    return res({ code, side: 1, tok, peerLook: (host && host.look) || null });
+    return res({ code, side: 1, tok, peerLook: (host && host.look) || null, ...(await tnIce(env)) });
   };
   if (path === '/tennis/join') {
     const code = String(body.code || '');
@@ -3009,7 +3032,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res) {
   const tok = await enter(code, 0);
   await kv.put(dk, String(made + 1), { expirationTtl: 2 * 86400 });
   if (mode === 'random') await kv.put('tnq', JSON.stringify({ code, v, seat, at: nowMs }), { expirationTtl: 120 });
-  return res({ code, side: 0, tok });
+  return res({ code, side: 0, tok, ...(await tnIce(env)) });
 }
 
 export { poll, stats, handleDm, dmQueue, dmDone }; // sweepDm・sweepPick は上で export
