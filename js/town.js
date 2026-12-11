@@ -13,6 +13,7 @@ const setTool = (ch, k) => { if (ch.userData.parts) setTool0(ch, k); };
 const setCarry = (ch, k) => { if (ch.userData.parts) setCarry0(ch, k); };
 const setShield = (ch, on) => { if (ch.userData.parts) setShield0(ch, on); };
 import { mat, box, hash, rnd, makeTree, makeRock, makeBush, makeBuilding, makeHouse, obstaclesFor, routeAround as routeAround0, declutter, makeRoads, islandRoads, setTownCenter, footprint } from './world3d.js';
+import { mergeStatic } from './merge3d.js'; // 動かない箱をまとめて描く（軽くする）
 import { makeField, makePond, animatePond, makeBobber, makeAnimal, animateAnimal, animalPos, makeShark, animateShark } from './farm3d.js';
 import { bodyQuad, bodyOf, insidePen, clearOfPen, penSlot, outsidePen, penFencePoints, fleeHeading, fwd, faceOf, angDiff, toLocal, toWorld, quadsOverlap, quadDepth, sharkPos } from './animalmove.js'; // 動物が逃げる・柵の中・海のサメ
 import { chestOn, chestText } from './chestshow.js';
@@ -385,7 +386,7 @@ async function main() {
   window.TOWN.decoInst = decoInst; // 野菜畑（js/garden_town.js）が柵の中の草花を隠す
   if (VT) { // 家並み：建物・道・広場の上の草花は隠す（道を突きぬけない）
     scene.add(VT.root); hideDecoInVillage(decoInst, VT);
-    if (FS) { scene.add(FS.group); hideDecoInVillage(decoInst, FS); const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = '釣り場'; const tg = new CSS2DObject(el); tg.position.set(FS.at.x, 3.0, FS.at.z); scene.add(tg); window.TOWN.fishSpot = FS; }
+    if (FS) { mergeStatic(FS.group); scene.add(FS.group); /* 桟橋の板はまとめて描く（動かない） */ hideDecoInVillage(decoInst, FS); const el = document.createElement('div'); el.className = 'btag gardentag'; el.textContent = '釣り場'; const tg = new CSS2DObject(el); tg.position.set(FS.at.x, 3.0, FS.at.z); scene.add(tg); window.TOWN.fishSpot = FS; }
     window.TOWN.village = VT;
   }
   // 道（広場があれば石畳、なければ土）
@@ -461,11 +462,11 @@ async function main() {
   }
   scene.add(makeChunkObjects(loneTrees.concat(loneRocks), { shadow: !LITE }));
   for (const b of world.bushes) { const o = makeBush(b); scene.add(o); objById[b.id] = { ...b, obj: o }; }
-  for (const f of world.fields) { const o = makeField(f); scene.add(o); objById[f.id] = { ...f, obj: o }; }
+  for (const f of world.fields) { const o = makeField(f); mergeStatic(o); scene.add(o); objById[f.id] = { ...f, obj: o }; } // 畑の作物の小さな箱はまとめて描く（1 枚 55 回 → 1〜2 回。js/merge3d.js）
   // 池と、森や野原を歩く動物（柵に入った動物は柵の中を歩く）
   let pondObj = null;
-  if (world.pond) { pondObj = makePond(world.pond); scene.add(pondObj); }
-  const animals = (world.animals || []).filter((a) => (ISLANDS ? !!islandAt(world, a.x, a.z) : Math.hypot(a.x, a.z) < 70)).map((a) => { const o = makeAnimal(a.kind); scene.add(o); return { a, o }; });
+  if (world.pond) { pondObj = makePond(world.pond); mergeStatic(pondObj, { owners: pondObj.userData.glints }); scene.add(pondObj); } // 池のふちの石・葦はまとめる（光る筋は動くのでそのまま）
+  const animals = (world.animals || []).filter((a) => (ISLANDS ? !!islandAt(world, a.x, a.z) : Math.hypot(a.x, a.z) < 70)).map((a) => { const o = makeAnimal(a.kind), A = o.userData.animal; mergeStatic(o, { owners: [A.body, A.head, ...A.legs] }); scene.add(o); return { a, o }; }); // 動物は胴・頭・脚ごとにまとめる（1 頭 20〜29 回 → 6〜7 回）
   // 家並みの家・道にいる野の動物は、近くの空いた草地から歩き始める（見るだけ。data は変えない）
   if (VT) for (const A of animals) {
     if (A.a.pen || !VT.covered(A.a.x, A.a.z, 2.5)) continue;
@@ -2911,7 +2912,11 @@ async function main() {
   let moveRange = getMoveRange(), moveR = Infinity;
   setupMoveSettings((id) => { moveRange = id; });
   window.TOWN.moveState = () => ({ range: moveRange, radius: moveR, moving: people.filter((p) => !p.still).length, still: people.filter((p) => p.still).length });
+  // 島の画面が見えない時（下のパネルを読んでいて、画面の外へ出た時）は描かない（タブが裏の時は、ブラウザが止める）
+  let stageOn = true;
+  if (window.IntersectionObserver) new IntersectionObserver((es) => { stageOn = es[es.length - 1].isIntersecting; }).observe(stage);
   renderer.setAnimationLoop(() => {
+    if (!stageOn && !window.TOWN.beforeRender) { clock.getDelta(); return; }
     const dt = Math.min(0.05, clock.getDelta());
     const time = clock.elapsedTime;
     if ((frame & 3) === 0) { // 空と光の色は 4 コマごと（少しずつ変わるので、つぎ目が見えない）

@@ -4,7 +4,7 @@
 //   村のまわりの飾りの木と岩（village.js が島の草地に置く物）は出さない。まわりはトップの木と岩（world.json）のまま。
 // 町の日数とは別：家並みは「村の形」として 0 日目から出す（config.village.top が false の時は出さない。?village=0 / 1 で切りかえて確かめられる）。
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeStatic as mergeStatic0 } from './merge3d.js';
 import { buildVillage, VS } from './play/village.js';
 import { villageFacilities } from './facilitycard.js';
 import { arcadeSpot, tennisSpot } from './arcadedoor.js';
@@ -26,37 +26,12 @@ export function villageCenter(world) {
   return { x: sq.x, z: sq.z + 6 };
 }
 
-// 動かない箱などを、材質ごとに 1 つの形にまとめる（家 20 軒は小さな箱が数千あり、そのままだとスマホで重い）。
+// 動かない箱などを 1 つの形にまとめる（家 20 軒は小さな箱が数千あり、そのままだとスマホで重い）。js/merge3d.js：
+//   色だけの材質は色を頂点に写して、色ちがいもまとめる（前は材質ごとで、色の数だけ描画が分かれていた）。
 //   見えていない物・材質が面ごとにちがう物（札の字の面）・InstancedMesh はそのまま
 //   userData.mergeOwn の組（競技場の床の組：サッカー・ラグビーの線、トラック、野球場）は、その組の中だけでまとめる（あとで組ごとに出し入れできる）
-function mergeStatic(root) {
-  const M = new THREE.Matrix4(), invOf = new Map();
-  const groups = new Map(), done = [];
-  const shown = (o) => { for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false; return true; };
-  const ownerOf = (o) => { for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.mergeOwn) return p; return root; };
-  root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !shown(o)) return;
-    const m = o.material, need = ['position', 'normal'].concat(m.map ? ['uv'] : [], m.vertexColors ? ['color'] : []);
-    let g = o.geometry; if (!need.every((k) => g.attributes[k])) return;
-    const own = ownerOf(o);
-    if (!invOf.has(own)) invOf.set(own, new THREE.Matrix4().copy(own.matrixWorld).invert());
-    g = g.index ? g.toNonIndexed() : g.clone();
-    for (const k of Object.keys(g.attributes)) if (!need.includes(k)) g.deleteAttribute(k);
-    for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k];
-    g.clearGroups();
-    g.applyMatrix4(M.multiplyMatrices(invOf.get(own), o.matrixWorld));
-    const key = own.uuid + '|' + m.uuid;
-    let G = groups.get(key); if (!G) groups.set(key, (G = { m, own, list: [], cast: false }));
-    G.list.push(g); G.cast = G.cast || o.castShadow; done.push(o);
-  });
-  for (const o of done) o.parent.remove(o);
-  for (const { m, own, list, cast } of groups.values()) {
-    const g = mergeGeometries(list, false);
-    for (const x of list) x.dispose();
-    if (!g) continue;
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; own.add(mesh);
-  }
-}
+//   影：前と同じく、まとめた中のどれかが影を落とせば落とす・受けるのは全部
+const mergeStatic = (root) => mergeStatic0(root, { castAny: true, transparent: true, receive: true });
 
 // 長方形（真上から見た四角）を、すき間なくおおう円に分ける（トップの当たりは円）
 function rectCircles(s, out, extra) {

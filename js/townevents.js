@@ -14,6 +14,7 @@ import { skinSrc, skinSlim } from './common.js';
 import { icon } from './icons.js';
 import { whoami, api } from './mine.js';
 import { hideDecoInVillage } from './village_top.js';
+import { mergeStatic, movingParts } from './merge3d.js';
 import { BLOCK, CHUNK } from './terrain_gen.js';
 import { EV_BLDGS, eventsOn, bldgStatus, jstDate, evPeople, seeded } from './townevents_rules.js';
 
@@ -232,6 +233,8 @@ export async function startTownEvents({ VT, world, villagers }) {
     const w = CW(A, B.lx, B.lz), ry = A.ry + B.rot;
     B.g.position.set(w.x, 0, w.z); B.g.rotation.y = ry; scene.add(B.g); B.g.updateMatrixWorld(true);
     B.g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // 動かない部品をまとめて描く（建物 9 つで 4000 回ほど描いていた）。動く乗り物（update で動く物）は、その中だけでまとめる（js/merge3d.js）
+    mergeStatic(B.g, { owners: B.g.userData.update ? movingParts(B.g, B.g.userData.update) : null });
     const P = { ...B, x: w.x, z: w.z, ry };
     out.push(P);
     // 当たり：建物の四角を円でおおう（人が通りぬけない）
