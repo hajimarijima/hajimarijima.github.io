@@ -3100,5 +3100,366 @@
   "who": [
    "74d601294b"
   ]
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "fish",
+  "text": "1_t324が 34cm のホシアカリを釣った！ 島の新記録",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "item": "fish_hoshi",
+  "cm": 34
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "find",
+  "text": "katuokatu1344が鉄鉱石を見つけた。",
+  "who": [
+   "3547f7f39a"
+  ],
+  "item": "iron",
+  "rock": "r-57_-5"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "find",
+  "text": "s.h1026hhが金鉱石を見つけた。",
+  "who": [
+   "38a638b993"
+  ],
+  "item": "gold",
+  "rock": "r-40_-26"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "fish",
+  "text": "saki97021が 82cm のナマズを釣った！ 島の新記録",
+  "who": [
+   "7ade409b10"
+  ],
+  "item": "fish_namazu",
+  "cm": 82
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "fish",
+  "text": "aisu_suiが 30cm のウグイを釣った！ 島の新記録",
+  "who": [
+   "6dfaa037be"
+  ],
+  "item": "fish_ugui",
+  "cm": 30
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "fish",
+  "text": "jakogofanが 17cm のドジョウを釣った！ 島の新記録",
+  "who": [
+   "b4081949a1"
+  ],
+  "item": "fish_dojou",
+  "cm": 17
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "birthday",
+  "text": "yuuna.121227さんの誕生日パーティ。夕方、広場にケーキと飾りを出して、103人でお祝いした。",
+  "who": [
+   "dfd342457e"
+  ],
+  "event": "birthday",
+  "title": "yuuna.121227さんの誕生日パーティ"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "social",
+  "text": "syuu0_628・q00fnw・ranran_12_02・zukkini46は同じ家で暮らす家族になった。",
+  "who": [
+   "633726f856",
+   "34f67c108f",
+   "cdb613e405",
+   "2843a0d0a9"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "social",
+  "text": "kyouryu_gaogao0・runmin0407・akarui0916・mofujam1120は同じ家で暮らす家族になった。",
+  "who": [
+   "5c9f978c6b",
+   "2509e73e56",
+   "c7a34776d8",
+   "6bfef1cc42"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "social",
+  "text": "____ayu.s2zt・kikikinoko1231・banamaru1102・kuma_1525は同じ家で暮らす家族になった。",
+  "who": [
+   "094298950e",
+   "8bc1e5dc96",
+   "37a4bb4787",
+   "c7f835466f"
+  ],
+  "kind": "family"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "visit",
+  "text": "boku_hiiroがsyuu0_628の家へ、oskmiyaがrunmin0407の家へ遊びに行った。",
+  "who": [
+   "0c1cf490e3",
+   "633726f856",
+   "a4b9014917",
+   "2509e73e56"
+  ],
+  "small": true
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "find",
+  "text": "vuevuereさんが激レアのいにしえの羅針盤を見つけた！",
+  "who": [
+   "dd16776782"
+  ],
+  "item": "ancient_compass",
+  "rarity": "legend"
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "syuu0_628が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "633726f856"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "____ayu.s2ztが「フナ釣り」の銅バッジをもらった（釣ったフナの数 12 匹）。",
+  "who": [
+   "094298950e"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "vuevuereが「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "dd16776782"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "vuevuereが「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 10 匹）。",
+  "who": [
+   "dd16776782"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "yuna_badoが「アジ釣り」の銅バッジをもらった（釣ったアジの数 12 匹）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "jakogofanが「フナ釣り」の銅バッジをもらった（釣ったフナの数 11 匹）。",
+  "who": [
+   "b4081949a1"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "ginji10631が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "b8c3598092"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "1_t324が「アジ釣り」の銅バッジをもらった（釣ったアジの数 11 匹）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "1_t324が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "haniwatapoが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "e877f564a3"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "matutake142が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "s.h1026hhが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "38a638b993"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "j.torauniが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "608203b456"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "itski334が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "18d1daf217"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "re._.ita20が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "c6b6cbe8a5"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "kome.1235が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "2adcc1f692"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "sasurai_2525が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "505dd95114"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "sanasanajcが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "74d601294b"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "badge",
+  "text": "sanasanajcが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 10 匹）。",
+  "who": [
+   "74d601294b"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 6,
+  "date": "2026-12-12",
+  "type": "title",
+  "text": "kuu40932、saki97021、1_t324 に称号『大物ハンター』がおくられた。",
+  "who": [
+   "5a50d3e66d",
+   "7ade409b10",
+   "e8ce9558b3"
+  ],
+  "title": "big_catch"
  }
 ]

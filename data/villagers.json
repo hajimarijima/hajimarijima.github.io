@@ -135,8 +135,7 @@
   "profileAt": "2026-12-06T10:14:51.857Z",
   "mbti": "INFJ",
   "titles": [
-   "homeowner",
-   "big_catch"
+   "homeowner"
   ]
  },
  {
@@ -209,7 +208,22 @@
   ],
   "mbti": "INFJ",
   "gender": "f",
-  "skinBody": "female"
+  "skinBody": "female",
+  "look": {
+   "body": "female",
+   "seed": 153,
+   "opt": {
+    "sk": 2,
+    "hs": "braidf",
+    "hc": 4,
+    "es": "tall",
+    "ec": 1,
+    "br": "thick",
+    "mo": "smile",
+    "ch": "pink"
+   }
+  },
+  "lookAt": "2026-12-11T07:00:25.496Z"
  },
  {
   "key": "8bc1e5dc96",
@@ -576,9 +590,7 @@
   "display": "wata1119ame",
   "via": "dm",
   "joinedAt": "16:07",
-  "titles": [
-   "big_catch"
-  ],
+  "titles": [],
   "oreAt": "2026-12-07T11:05:51.617Z",
   "oreMode": "keep",
   "profileAt": "2026-12-07T11:05:51.617Z"
@@ -684,7 +696,27 @@
   "joinedAt": "17:46",
   "oreAt": "2026-12-09T07:07:55.439Z",
   "oreMode": "chest",
-  "mbti": "INFP"
+  "mbti": "INFP",
+  "look": {
+   "body": "female",
+   "seed": 169,
+   "opt": {
+    "sk": 0,
+    "hs": "hime",
+    "hc": 5,
+    "es": "white",
+    "ec": 2,
+    "br": "light",
+    "la": 1,
+    "mo": "smile",
+    "ch": "pink",
+    "ht": "keep"
+   }
+  },
+  "lookAt": "2026-12-11T11:00:44.116Z",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "1276986abb",
@@ -811,9 +843,7 @@
   "display": "soutaro5087",
   "via": "dm",
   "joinedAt": "17:54",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "10dae0830d",
@@ -1555,7 +1585,10 @@
   "oreAt": "2026-12-09T12:18:12.794Z",
   "oreMode": "keep",
   "profileAt": "2026-12-09T12:18:12.794Z",
-  "mbti": "ISFP"
+  "mbti": "ISFP",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "2e3eadc2f2",
@@ -1695,7 +1728,10 @@
   "hidden": false,
   "display": "1_t324",
   "via": "dm",
-  "joinedAt": "01:38"
+  "joinedAt": "01:38",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "b1b11d77cb",
@@ -1873,14 +1909,30 @@
   "joined": "2026-12-10",
   "joinedDay": 4,
   "source": "comment",
-  "birthday": "08-26",
+  "birthday": "04-29",
   "profile": {
-   "food": "きのこ"
+   "food": "おにぎり"
   },
   "hidden": false,
   "display": "7alv._.04",
   "via": "dm",
-  "joinedAt": "22:17"
+  "joinedAt": "22:17",
+  "profileAt": "2026-12-11T12:33:49.758Z",
+  "mbti": "ENFP",
+  "look": {
+   "body": "none",
+   "seed": 88,
+   "opt": {
+    "sk": 3,
+    "hs": "braidf",
+    "hc": 1,
+    "es": "white",
+    "ec": 2,
+    "ch": "pink",
+    "ht": "keep"
+   }
+  },
+  "lookAt": "2026-12-11T12:32:40.309Z"
  },
  {
   "key": "1499b8ccc0",
@@ -1951,12 +2003,29 @@
   "source": "comment",
   "birthday": "10-26",
   "profile": {
-   "food": "にんじん"
+   "food": "おすし"
   },
   "hidden": false,
   "display": "s.h1026hh",
   "via": "dm",
-  "joinedAt": "16:40"
+  "joinedAt": "16:40",
+  "profileAt": "2026-12-11T08:41:22.512Z",
+  "look": {
+   "body": "none",
+   "seed": 108,
+   "opt": {
+    "sk": 2,
+    "hs": "short",
+    "hc": 1,
+    "es": "white",
+    "ec": 7,
+    "la": 1,
+    "mo": "open",
+    "ch": "pink",
+    "fa": "mustache"
+   }
+  },
+  "lookAt": "2026-12-11T08:40:22.575Z"
  },
  {
   "key": "608203b456",
@@ -2005,14 +2074,29 @@
   "joined": "2026-12-11",
   "joinedDay": 5,
   "source": "comment",
-  "birthday": "03-19",
+  "birthday": "11-04",
   "profile": {
-   "food": "ミルク"
+   "food": "オムライス"
   },
   "hidden": false,
   "display": "re._.ita20",
   "via": "dm",
-  "joinedAt": "22:08"
+  "joinedAt": "22:08",
+  "profileAt": "2026-12-11T13:19:34.489Z",
+  "mbti": "ISFP",
+  "look": {
+   "body": "none",
+   "seed": 197,
+   "opt": {
+    "sk": 0,
+    "hs": "longbangs",
+    "hc": 10,
+    "ec": 7,
+    "la": 1,
+    "ht": "none"
+   }
+  },
+  "lookAt": "2026-12-11T13:12:01.874Z"
  },
  {
   "key": "2adcc1f692",
@@ -2058,13 +2142,33 @@
   "joined": "2026-12-11",
   "joinedDay": 5,
   "source": "comment",
-  "birthday": "05-05",
+  "birthday": "10-31",
   "profile": {
-   "food": "りんご"
+   "food": "もも"
   },
   "hidden": false,
   "display": "sanasanajc",
   "via": "dm",
-  "joinedAt": "00:33"
+  "joinedAt": "00:33",
+  "profileAt": "2026-12-11T15:47:27.482Z",
+  "mbti": "ESTP",
+  "look": {
+   "body": "none",
+   "seed": 135,
+   "opt": {
+    "sk": 1,
+    "hs": "longbangs",
+    "hc": 1,
+    "es": "tall",
+    "ec": 0,
+    "br": "short",
+    "la": 0,
+    "mo": "smile",
+    "ch": "pink",
+    "fa": "none",
+    "ht": "none"
+   }
+  },
+  "lookAt": "2026-12-11T15:47:25.508Z"
  }
 ]
