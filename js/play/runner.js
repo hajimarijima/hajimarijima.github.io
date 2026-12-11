@@ -143,8 +143,8 @@ export function runnerGame(A) {
     const safe = S.pend.safe, extra = Math.random() < Math.max(0.15, 0.55 - S.sec / 50) ? clampL(safe + (Math.random() < 0.5 ? -2 : 2)) : null; // ときどき もう 1 本あける（はじめは多め）
     for (let l = -LANES; l <= LANES; l++) if (l !== safe && l !== extra) { const r = Math.random(); add(take(r < 0.6 ? 'rock' : r < 0.8 ? 'log' : 'fence'), l, z); }
     const r2 = Math.random();
-    if (r2 < 0.28) add(take('clock'), safe, z); // 時計はあいた道に（うまくよけるともらえる）
-    else if (r2 < 0.68) add(take('star'), extra != null && Math.random() < 0.6 ? extra : safe, z); // 星は、もう 1 本あいた道（遠回り）に置くことが多い
+    if (r2 < 0.1) add(take('clock'), safe, z); // 12/11 本人「時計多すぎ」→ 0.28 から 0.1 へ // 時計はあいた道に（うまくよけるともらえる）
+    else if (r2 < 0.5) add(take('star'), extra != null && Math.random() < 0.6 ? extra : safe, z); // 星は、もう 1 本あいた道（遠回り）に置くことが多い
     S.safe = safe; const n = nextSafe(); S.pend = { safe: n, k: Math.abs(n - safe) }; S.nextRow = gapFor(S.pend.k);
   }
 
