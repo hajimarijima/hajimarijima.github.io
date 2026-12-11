@@ -5677,6 +5677,7 @@ at('テニスの対戦（ためし）：2 台の試合が出来事のやりと�
     assert.ok(s2.s === 200 && s2.j.side === 1, '同じアカウントでも別の席なら入れる');
     assert.ok([...rows.keys()].every((k) => /^(tn|tnq|tnday:|me:|mev:|staff:|wc:)/.test(k)), '点数・記録は書かない');
   } finally { globalThis.fetch = realFetch; }
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');
   // スキルのボタンは出さない（打つ・スマッシュ・スワイプだけ）。対戦は管理者（staff）だけにつなぐ
   const gsrc = fs.readFileSync(path.join(ROOT, 'js', 'tennis', 'game.js'), 'utf8');
   assert.ok(/const NO_SKILL = true;/.test(gsrc) && /if \(NO_SKILL\) skillBtn\.hidden = true;/.test(gsrc));

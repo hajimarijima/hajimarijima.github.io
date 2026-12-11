@@ -522,7 +522,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     const aim = Math.abs(mx) > 0.3 ? clamp(mx, -1, 1) : null, depth = Math.abs(mz) > 0.3 ? clamp(-mz, -1, 1) : null;
     // おまかせ移動：スティックをさわっていない時、来る球の所へ走る（打つのは自分）
     const p = M.players[0];
-    if (G.assist && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
+    // オンライン対戦では自動で走らない（本人の操作だけで動く）。コンピューター戦だけ「球の所へ自動で走る」が効く
+    if (G.assist && !G.online && Math.hypot(mx, mz) < 0.1 && M.phase === 'rally' && M.live && M.judging) {
       if (M.lastHitter === 1) {
         if (!G.plan || M.t - G.planAt > 0.25) { G.plan = interceptFor(M, 0); G.planAt = M.t; }
         if (G.plan && !(G.plan.out && G.plan.land && Math.abs(G.plan.land.z) > COURT.halfL + 1.5)) { const dx = G.plan.stand.x - p.x, dz = G.plan.stand.z - p.z, d = Math.hypot(dx, dz); if (d > 0.15) { const k = Math.min(1, d / 0.7); mx = dx / d * k; mz = dz / d * k; } }
