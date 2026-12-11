@@ -1670,7 +1670,7 @@ function layoutA(HUT_FP, BAK_FP, LSH_FP, want = 20, keep = [], APT = null) { // 
   const rectLocal = (x, z, rot, a) => { const fx = Math.sin(rot), fz = Math.cos(rot), rx = Math.cos(rot), rz = -Math.sin(rot); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const lz of [a.z0, a.z1]) for (const lx of [a.x0, a.x1]) { const wx = x + fx * lz + rx * lx, wz = z + fz * lz + rz * lx; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); } return { x0, x1, z0, z1 }; };
   if (APT) {
-    let left = Math.max(0, want - huts.length - extraHuts.length);
+    let left = Math.max(0, want - huts.length - extraHuts.length) + (APT.pinned || 0); // pinned：部屋を決めた人（config.village.aptRooms）の分も
     const aptAt = (ai, side, k, fp) => { const [ax, az, start] = ARMS[ai], px = -az, pz = ax, d = start + (k + 0.5) * PITCH, t = HS + fp.zf; return { x: CX + ax * d + px * side * t, z: CZ + az * d + pz * side * t, rot: rotOf(-px * side, -pz * side), d }; };
     while (left > 0 || apts.length < (APT.min || 0)) { // min：人が少なくても A を何棟か建てておく（空き部屋は空室のまま）
       const type = apts.length < 2 ? 'A' : 'C', fp = APT[type], cap = type === 'A' ? 12 : 24;
@@ -1746,6 +1746,20 @@ export async function openVillageHouse(v, config, apt = null, opt = {}) { // opt
   return openHomeInside({ v, look, sleep: !!(opt && opt.sleep) });
 }
 
+// 部屋を決めた人（config.village.aptRooms：{ 村人の key: 'C1-704' }）→ Map(key → { type, no, floor, room })。
+//   A は 1〜3 階・C は 2〜7 階、どちらも 1 階に 4 部屋。いない人・ない部屋・同じ部屋の 2 人目は入れない（先に書いた方）
+export function aptPins(cfg, villagers) {
+  const out = new Map(), used = new Set(), have = new Set((villagers || []).map((v) => v && v.key));
+  for (const [key, s] of Object.entries((cfg && cfg.village && cfg.village.aptRooms) || {})) {
+    const m = /^([AC])(\d+)-(\d)0(\d)$/.exec(String(s || '').trim()); if (!m || !have.has(key)) continue;
+    const type = m[1], no = +m[2], floor = +m[3], room = +m[4];
+    if (no < 1 || (type === 'A' && no > 2) || room < 1 || room > 4 || floor < (type === 'A' ? 1 : 2) || floor > (type === 'A' ? 3 : 7)) continue;
+    const id = `${type}${no}-${floor}0${room}`; if (used.has(id)) continue;
+    used.add(id); out.set(key, { type, no, floor, room });
+  }
+  return out;
+}
+
 // マンションを押した時（テスト）：住んでいる人の一覧（〇階 〇号室）。名前を押すとその人の部屋（家の中と同じ。1 人 1 部屋）
 export function openVillageApt(apt, config) {
   const old = document.getElementById('aptcard'); if (old) old.remove();
@@ -1805,7 +1819,11 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   // マンション（テスト）：config.village.apts か ?apts=1 の時だけ。家が置けなくなった分の人が住む
   const APTS = !!(cfg.village && cfg.village.apts) || (typeof location !== 'undefined' && /[?&]apts=1\b/.test(location.search || ''));
   const aptFp = (g) => { const b = new THREE.Box3().setFromObject(g); return { x0: b.min.x, x1: b.max.x, zb: -b.min.z, zf: b.max.z }; };
-  const APT_FP = APTS ? { A: aptFp(makeAptA()), C: aptFp(makeAptC()), min: Math.max(0, +((cfg.village && cfg.village.aptsMin) ?? 1)) } : null; // aptsMin：人が少なくても建てておく棟数（はじめは A）
+  // 部屋を決めた人（コメントで「〇〇号室に住みたい」。config.village.aptRooms）：家には入れず、その部屋に住む。PIN は key → { type, no, floor, room }
+  const PIN = APTS ? aptPins(cfg, VILL) : new Map();
+  const FREE = PIN.size ? VILL.filter((v) => !PIN.has(v.key)) : VILL; // 家とあいている部屋に順に入る人
+  const pinMin = Math.max(0, ...[...PIN.values()].map((p) => (p.type === 'A' ? p.no : 2 + p.no))); // その部屋の棟まで建てる（はじめの 2 棟が A、その先が C）
+  const APT_FP = APTS ? { A: aptFp(makeAptA()), C: aptFp(makeAptC()), min: Math.max(pinMin, +((cfg.village && cfg.village.aptsMin) ?? 1)), pinned: PIN.size } : null; // aptsMin：人が少なくても建てておく棟数（はじめは A）
   // 競技場（南東：南の通りの東の家と、東の通りの南の家の外側）と病院（南西：南の通りの西の家のうしろ・正面は南）。動画の単位
   //   競技場は 12/7 に東へ 6 ずらした（65 → 71。南の通りの東の 3 軒目の家の裏が、競技場の外の床にかかっていた）
   //   野球のために大きくした分は東と南へ（北と西の外壁の位置は前のまま。前は中心 71, 60）
@@ -1823,7 +1841,7 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
   KEEP.push(...keep); // トップの島：町の予定地（教会のシルエット・集会所からの小道。js/village_top.js）にも家・道を置かない
-  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, VILL.length, KEEP, APT_FP);
+  const L = layoutA(HUT_FP, BAK_FP, LSH_FP, FREE.length, KEEP, APT_FP);
   if (EXTRAS) {
     L.paths.push({ x0: HOS.x - 26, x1: HOS.x + 14, z0: HOS.z + 6, z1: HOS.z + 24, kind: 'asphalt' }); // 病院の前の車寄せ・救急入口の前（車はまだ島に無いので駐車場は作らない）
     L.paths.push({ x0: HOS.x + 14, x1: -L.RW, z0: 40, z1: 42.5, kind: 'asphalt' });                  // 南の通りから車寄せへ（家と家のすき間）
@@ -1857,7 +1875,7 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     const g = makeBuilding({ id: 'vhut' + i, type: 'hut', x: h.x, z: h.z, rot: h.rot, progress: 1, done: true }, hutCfg);
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     root.add(g); solidOf(g, 'hut');
-    const v = VILL[i];
+    const v = FREE[i];
     let sign = null;
     if (v) {
       const name = tagName(v, { cfg }) || v.display || '';
@@ -1876,8 +1894,14 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
       const g = a.type === 'A' ? makeAptA() : makeAptC();
       g.position.set(a.x, 0, a.z); g.rotation.y = a.rot; root.add(g); solidOf(g, 'apt');
       const name = a.type === 'A' ? `もりのハイツ ${++nA}号棟` : `そらのテラス ${++nC}号棟`;
-      const res = [];
-      for (let r = 0; r < a.cap && vi < VILL.length; r++, vi++) res.push({ v: VILL[vi], floor: (a.type === 'A' ? 1 : 2) + Math.floor(r / 4), room: (r % 4) + 1 });
+      const res = [], no = a.type === 'A' ? nA : nC, low = a.type === 'A' ? 1 : 2;
+      for (const [key, p] of PIN) if (p.type === a.type && p.no === no) res.push({ v: VILL.find((x) => x.key === key), floor: p.floor, room: p.room });
+      for (let r = 0; r < a.cap && vi < FREE.length; r++) {
+        const floor = low + Math.floor(r / 4), room = (r % 4) + 1;
+        if (res.some((q) => q.floor === floor && q.room === room)) continue; // 決まった人の部屋はとばす
+        res.push({ v: FREE[vi++], floor, room });
+      }
+      res.sort((p, q) => p.floor - q.floor || p.room - q.room);
       const fp = APT_FP[a.type], fx = Math.sin(a.rot), fz = Math.cos(a.rot), rx = Math.cos(a.rot), rz = -Math.sin(a.rot), lat = -4.6; // 入口の小道（はば 6）の左
       const sign = makeSign(name, { w: 5.2, h: 0.95, postH: 1.15, bg: '#fff8e6' });
       sign.position.set(a.x + fx * (fp.zf + 1.2) + rx * lat, 0, a.z + fz * (fp.zf + 1.2) + rz * lat); sign.rotation.y = a.rot;
