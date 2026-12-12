@@ -708,7 +708,7 @@ function goFight() {
 }
 function jobCard() {
   dayCheck(); if (S.left <= 0 || S.down || B2) return;
-  showCard(`<h3>職業をえらぶ</h3><div class="jobs">${JOBS.map((j) => `<button class="job" data-k="${j.key}" style="--c:${j.col}"><span class="ji">${ci(JOBIC[j.key] || 'user', j.col)}</span><b>${j.name}</b><span class="js">${eqOf(j).map((s) => ci(SKIC[s.id] || 'sparkles', j.col)).join('')}</span></button>`).join('')}</div><p class="jn2">スキルは 付けている 4 つで戦う</p><button id="cb" class="subb">やめる</button>`, hideCard);
+  showCard(`<h3>クラスをえらぶ</h3><div class="jobs">${JOBS.map((j) => `<button class="job" data-k="${j.key}" style="--c:${j.col}"><span class="ji">${ci(JOBIC[j.key] || 'user', j.col)}</span><b>${j.name}</b><span class="js">${eqOf(j).map((s) => ci(SKIC[s.id] || 'sparkles', j.col)).join('')}</span></button>`).join('')}</div><p class="jn2">スキルは 付けている 4 つで戦う</p><button id="cb" class="subb">やめる</button>`, hideCard);
   document.querySelectorAll('.job').forEach((b) => (b.onclick = () => jobConfirm(b.dataset.k)));
 }
 function jobConfirm(k) {

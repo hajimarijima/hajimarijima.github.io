@@ -120,7 +120,7 @@ export function viewModes() {
   const cur = ok(C.getRun()) ? C.getRun() : null, last = cur || MODES.map((M) => progressOf(M.m)).find(Boolean) || null;
   C.root.innerHTML = `<section class="dg-panel dgc dgc-home">
     <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>最高 ${b.top || 0}階・踏破 ${b.clears || 0}回</small></div>
-    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>役職は冒険にまとまりました</span></p>` : ''}
+    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは冒険にまとまりました</span></p>` : ''}
     <button type="button" class="dgc-me" id="dgcme">
       <span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span>
       <span class="dgc-mid"><span class="dgc-l1">${C.roleBadge(k, 14)}<b>${J.name}</b><em>Lv${lv}</em><span class="dgc-xp"><i style="width:${lv >= K.LV_MAX ? 100 : Math.round((xp / need) * 100)}%"></i></span></span>

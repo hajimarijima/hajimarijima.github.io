@@ -8,7 +8,7 @@
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }</style><!-- 読みなおしの時、下の外部の script を待つ間も白くならないよう、いちばん先に地の色だけ決める -->
-<title>役職（ためし）</title>
+<title>クラス（ためし）</title>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 <script type="importmap">
 { "imports": {
@@ -678,7 +678,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   setTimeout(window.stUncover, 15000); // 何かで止まっても、ずっと幕のままにしない
 })();</script>
 <div class="wrap">
-  <div class="top"><h1>役職（ためし）</h1><p>5 つの役職。スキルは 12 個から 4 つ選べます（役職Lv・秘伝書で覚える）</p><span class="sp"></span><button id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button><button id="snd">🔊 音あり</button></div>
+  <div class="top"><h1>クラス（ためし）</h1><p>5 つのクラス。スキルは 12 個から 4 つ選べます（クラスLv・秘伝書で覚える）</p><span class="sp"></span><button id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button><button id="snd">🔊 音あり</button></div>
   <div class="main">
     <div class="stage" id="stage">
       <div class="ov" id="ov"><div class="boss"><div class="nm">岩のゴーレム（ボス）　物理に強い・魔法に弱い</div><div class="g"><i id="bossHp"></i></div><span class="bf" id="bossDb"></span></div><div class="gim" id="gim" hidden><small>目と同じ色</small></div></div>
@@ -701,7 +701,7 @@ import { addAngelFx } from './js/angel_fx.js';
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   let ok = local;
   if (!ok) { try { const { whoami } = await import('./js/mine.js'); const W = await whoami(); ok = !!(W && W.me && W.me.staff); } catch (e) { ok = false; } }
-  if (!ok) { document.body.innerHTML = '<p style="font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap;color:#3a2e22">役職は準備中です <a href="play.html" style="color:#c0662a">遊ぶへ</a></p>'; await new Promise(() => {}); } // ここで止める（下は動かさない）
+  if (!ok) { document.body.innerHTML = '<p style="font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap;color:#3a2e22">クラスは準備中です <a href="play.html" style="color:#c0662a">遊ぶへ</a></p>'; await new Promise(() => {}); } // ここで止める（下は動かさない）
   document.getElementById('gate').remove();
 }
 
@@ -839,7 +839,7 @@ const icon = (name) => `<span class="ic"><i data-lucide="${name}"></i></span>`;
 const lucideFix = () => { lucide.createIcons(); const bad = document.querySelectorAll('i[data-lucide]'); if (bad.length) { bad.forEach((i) => i.setAttribute('data-lucide', 'sparkles')); lucide.createIcons(); } };
 // スキルの札（準備の 3/3・スキルの設定・右のカードで同じ形）。覚えていないスキルは鍵の札で「Lv○で覚える」
 const skGrid = (j, eq, ok) => `<div class="pick">${j.sk.map((s) => { const o = ok(s), n = eq.indexOf(s.id); return `<button class="pc${n >= 0 ? ' on' : ''}${o ? '' : ' lock'}" data-p="${s.id}" title="${s.t}：${s.d}"><span class="iw">${icon(SKIC[s.id] || 'sparkles')}${n >= 0 ? `<i class="no">${n + 1}</i>` : ''}${o ? '' : '<u class="lkb"><i data-lucide="lock"></i></u>'}</span><span class="tx"><b>${s.name}</b><span>${o ? `待ち${cdOf(s)}秒` : s.lv === '秘' ? '秘伝書で覚える' : 'Lv' + s.lv + 'で覚える'}</span></span></button>`; }).join('')}</div>`;
-const skNext = (j, lv) => { const s = j.sk.find((x) => typeof x.lv === 'number' && x.lv > lv); return s ? `次は 役職Lv${s.lv} で「${s.name}」を覚える` : '役職Lv で覚えるスキルは全部覚えた'; };
+const skNext = (j, lv) => { const s = j.sk.find((x) => typeof x.lv === 'number' && x.lv > lv); return s ? `次は クラスLv${s.lv} で「${s.name}」を覚える` : 'クラスLv で覚えるスキルは全部覚えた'; };
 // スキルの設定（戦いに持っていく 4 つ）。T：{ JL, EQ, HIDEN, save }（準備の画面と戦いの画面で、同じ town.jobtest の中身を渡す）
 function openSkills(j, T, emb = false) { // emb：自分の村人（me.html）の装備に埋めこむ時（決めるボタンなし・押すたびに残す）
   return new Promise((done) => {
@@ -848,7 +848,7 @@ function openSkills(j, T, emb = false) { // emb：自分の村人（me.html）�
     const box = document.createElement('div'); box.className = emb ? 'prep skv' : 'prep'; stage.appendChild(box);
     const draw = () => { const eq = eqOf(), got = j.sk.filter(ok).length;
       box.innerHTML = `<div class="pc0 psk skset" style="--c:${j.col}"><h3>スキルの設定 <small>戦いに持っていく 4 つ</small></h3>
-        <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv()}</span></b><small>覚えた ${got}/12・Lv が上がると増える</small></div></div>
+        <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>クラスLv ${lv()}</span></b><small>覚えた ${got}/12・Lv が上がると増える</small></div></div>
         <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4</small></b><span class="pnx">${skNext(j, lv())}</span>
         ${skGrid(j, eq, ok)}
         <b class="pkh">持っていく技の力</b><ul class="skd">${eq.map((id, i) => { const s = j.sk.find((x) => x.id === id); return `<li><i>${i + 1}</i>${icon(SKIC[s.id] || 'sparkles')}<b>${s.name}</b><small>待ち${cdOf(s)}秒</small><em class="skx">${s.d}</em></li>`; }).join('')}</ul>
@@ -1654,7 +1654,7 @@ function openCodex(first = false) {
       const grid = [1, 0.66, 0.33].map((s) => `<polygon class="gr" points="${rpt(Array(NA).fill(s))}"/>`).join('') + ks.map((k, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / NA; return `<line class="ax" x1="${RC[0]}" y1="${RC[1]}" x2="${RC[0] + Math.cos(a) * RR}" y2="${RC[1] + Math.sin(a) * RR}"/>`; }).join('');
       const lab = ks.map((k, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / NA; return `<text x="${(RC[0] + Math.cos(a) * 60).toFixed(1)}" y="${(RC[1] + Math.sin(a) * 58 + 4).toFixed(1)}">${k}</text>`; }).join('');
       const skc = (s, extra) => `<div class="cs"><span class="iw">${icon(SKIC[s.id] || (s === j.atk ? (j.key === 'bow' ? 'arrow-up-right' : s.k === '魔' ? 'sparkle' : 'sword') : 'sparkles'))}</span><div class="tx"><b>${s.name}<em>${s.t}</em>${s.k ? `<i class="kd ${s.k === '魔' ? 'kM' : 'kP'}">${s.k}</i>` : ''}</b><span>${s.d}</span><small>待ち${cdOf(s)}秒・${extra}</small></div></div>`;
-      box.innerHTML = `<div class="pc0 cdx" style="--c:${j.col}"><h3>役職図鑑 <small>役職の特徴と、覚えるスキル</small></h3>
+      box.innerHTML = `<div class="pc0 cdx" style="--c:${j.col}"><h3>クラス図鑑 <small>クラスの特徴と、覚えるスキル</small></h3>
         <div class="tabs">${JOBS.map((x) => `<button data-c="${x.key}" class="${x.key === cur ? 'on' : ''}" style="--c:${x.col}" title="${x.name}" aria-label="${x.name}">${icon(JOBIC[x.key])}</button>`).join('')}</div>
         <div class="card cdc"><div class="hd">${icon(JOBIC[j.key])}<div><h2>${j.name}</h2><p>${j.role}</p></div></div>
           <div class="sts"><svg viewBox="-14 -4 160 136">${grid}<polygon class="rd" points="${rpt(vals)}"/>${lab}</svg>
@@ -1662,7 +1662,7 @@ function openCodex(first = false) {
           <div class="pas"><em>とくい</em>${j.pas[0]}<span>${j.pas[1]}</span></div>
           <div class="setc">おすすめ<b>${j.set[0]}</b><span>${j.set[1]}</span></div>
           <h4>通常攻撃</h4><div class="csl">${skc(j.atk, 'いつでも使える')}</div>
-          <h4>スキル 12 個 <small>役職Lv で覚える。最後の 2 つは秘伝書。戦いには 4 つ持っていける</small></h4>
+          <h4>スキル 12 個 <small>クラスLv で覚える。最後の 2 つは秘伝書。戦いには 4 つ持っていける</small></h4>
           <div class="csl">${j.sk.map((s) => skc(s, s.lv === '秘' ? '秘伝書で覚える' : s.lv === 1 ? 'はじめから' : 'Lv' + s.lv + 'で覚える')).join('')}</div>
         </div>
         <div class="pb"><button data-close="1">${first ? 'わかった！準備へすすむ' : '閉じる'}</button></div></div>`;
@@ -1687,7 +1687,7 @@ async function pickParty() {
   const me = (W && W.villager) || { key: 'sample', display: '見本の村人', skin: 7 };
   if (QS.get('view') === 'skills') { // 自分の村人（me.html）の装備の「スキル」：town.myjob の役職の 4 つを入れかえる（記録は town.jobtest。戦いの準備と同じ所）
     let k = null; try { k = localStorage.getItem('town.myjob'); } catch (e) {} const myJ = JOBS.find((x) => x.key === k);
-    if (!myJ) { const d = document.createElement('div'); d.className = 'prep skv'; d.innerHTML = `<div class="pc0 psk skset skno"><b>まだ役職がありません</b><small>役職をえらぶと、ここで技を入れかえられます</small><a class="skgo" href="job_test.html?island=1" target="_top">役職をえらぶ</a></div>`; stage.appendChild(d); await new Promise(() => {}); }
+    if (!myJ) { const d = document.createElement('div'); d.className = 'prep skv'; d.innerHTML = `<div class="pc0 psk skset skno"><b>まだクラスがありません</b><small>クラスをえらぶと、ここで技を入れかえられます</small><a class="skgo" href="job_test.html?island=1" target="_top">クラスをえらぶ</a></div>`; stage.appendChild(d); await new Promise(() => {}); }
     const T = (() => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); return { JL: o.JL || {}, EQ: o.EQ || {}, HIDEN: !!o.HIDEN, o }; } catch (e) { return { JL: {}, EQ: {}, HIDEN: false, o: {} }; } })();
     T.save = () => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); o.EQ = { ...(o.EQ || {}), [myJ.key]: T.EQ[myJ.key] }; localStorage.setItem('town.jobtest', JSON.stringify(o)); } catch (e) {} }; // 4 つだけ書く（ほかの記録は読み直した物をそのまま）
     await openSkills(myJ, T, true); await new Promise(() => {}); }
@@ -1777,10 +1777,10 @@ async function pickParty() {
     const drawIn = () => {
       if (step === 0) { // 0. 役職をえらぶ（はじめの 1 回だけ）
         const j0 = JOBS.find((x) => x.key === myJob), sm = innerWidth <= 600, lk = me._lv < JOB_LV; // 村人の Lv が 5 になるまでは鍵つき
-        box.innerHTML = `<div class="pc0 pjob${lk ? ' jlk' : ''}" style="--c:${pickOn ? j0.col : '#e05a48'}"><h3>役職をえらぶ <small>${lk ? `Lv${JOB_LV} で役職がえらべます` : sm ? 'はじめに 1 つ' : 'はじめに 1 つ・あとで変えるには転職の書'}</small></h3>
+        box.innerHTML = `<div class="pc0 pjob${lk ? ' jlk' : ''}" style="--c:${pickOn ? j0.col : '#e05a48'}"><h3>クラスをえらぶ <small>${lk ? `Lv${JOB_LV} でクラスがえらべます` : sm ? 'はじめに 1 つ' : 'はじめに 1 つ・あとで変えるには転職の書'}</small></h3>
           <div class="jcs">${JOBS.map((j) => { const s0 = j.sk.filter((s) => s.lv === 1); return `<button class="jc${pickOn && j.key === myJob ? ' on' : ''}" data-pj="${j.key}" style="--c:${j.col}"${lk ? ' disabled' : ''}>${lk ? '<u class="jlkb"><i data-lucide="lock"></i></u>' : ''}<span class="jh">${icon(JOBIC[j.key])}<b>${j.name}</b></span><span class="jr">${j.role}</span><span class="jp"><em>とくい</em>${j.pas[0]}</span><span class="jk">${s0.map((s) => icon(SKIC[s.id] || 'sparkles')).join('')}はじめ<span class="lg">のスキル</span></span></button>`; }).join('')}</div>
-          <p class="jnote">${lk ? `<b class="jlkn">${icon('lock')}いま Lv${me._lv}。島で遊んで Lv${JOB_LV} にすると役職がえらべます</b>` : sm ? 'はじめのスキルは 3 つ。役職Lv で増える（12 個）' : 'はじめはスキル 3 つ。役職Lv が上がるたびに増える（ぜんぶで 12 個）'}</p>
-          <div class="pb"><button data-codex="1">役職図鑑</button>${lk ? '<button data-home="1" class="jhome">遊ぶへもどる</button>' : `<button data-pjok="1"${pickOn ? '' : ' disabled'}>${pickOn ? j0.name + 'にする' : '役職をタッチ'}</button>`}</div></div>`;
+          <p class="jnote">${lk ? `<b class="jlkn">${icon('lock')}いま Lv${me._lv}。島で遊んで Lv${JOB_LV} にするとクラスがえらべます</b>` : sm ? 'はじめのスキルは 3 つ。クラスLv で増える（12 個）' : 'はじめはスキル 3 つ。クラスLv が上がるたびに増える（ぜんぶで 12 個）'}</p>
+          <div class="pb"><button data-codex="1">クラス図鑑</button>${lk ? '<button data-home="1" class="jhome">遊ぶへもどる</button>' : `<button data-pjok="1"${pickOn ? '' : ' disabled'}>${pickOn ? j0.name + 'にする' : 'クラスをタッチ'}</button>`}</div></div>`;
         lucideFix(); return;
       }
       if (step === 1) { // 1. 場面をえらぶ（帯を縦に並べる）
@@ -1793,7 +1793,7 @@ async function pickParty() {
         const j = JOBS.find((x) => x.key === myJob), lv = JT.JL[myJob] || 10, eq = eqOf(j);
         const got = j.sk.filter((s) => okSk(j, s)).length, F = stFoe(FOES[BK] || FOES.grass);
         box.innerHTML = `<div class="pc0 psk" style="--c:${j.col}"><h3><button class="pback" data-back="2">${icon('arrow-left')}もどる</button>たたかいの準備 <small>3 / 3　スキル</small></h3>
-          <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>役職Lv ${lv}</span></b><small>${j.pas[0]}：${j.pas[1]}</small></div><button class="pgear" data-gear="1"><i data-lucide="shirt"></i>防具</button></div>
+          <div class="pjh">${icon(JOBIC[j.key])}<div><b>${j.name}<span>クラスLv ${lv}</span></b><small>${j.pas[0]}：${j.pas[1]}</small></div><button class="pgear" data-gear="1"><i data-lucide="shirt"></i>防具</button></div>
           <div class="pst">${Object.keys(j.st).map((k) => { const r = j.st[k] / MAXS[k], R = rank(r); return `<div><span>${k}</span><i style="--w:${Math.round(r * 100)}%"></i><b>${j.st[k]}</b><em class="rk r${R}">${R}</em></div>`; }).join('')}</div>
           <p class="pfoe">${F.mobKind ? '敵' : 'ボス'}：${F.boss}${'★'.repeat(F.pw.star)}${F.pw.lv ? ` 推奨Lv${F.pw.lv}` : ''}<span>${F.weak}</span></p>
           <b class="pkh">スキルを 4 つえらぶ <small>${eq.length}/4・覚えた ${got}/12</small></b><span class="pnx">${skNext(j, lv)}</span>
@@ -1804,8 +1804,8 @@ async function pickParty() {
       }
       const used = new Set([myJob, ...mates.map((v) => jobOf(v).key)]);
       box.innerHTML = `<div class="pc0"><h3><button class="pback" data-back="1">${icon('arrow-left')}もどる</button>たたかいの準備 <small>2 / 3　仲間・${BOARDS[BK].name}${STG ? ' ' + STG.n : ''}</small></h3>
-        <div class="pr"><b class="jrow">自分（${escH(nm(me))}<span class="lv">Lv${me._lv}</span>）の役職${!saved ? '<small>はじめに 1 つえらぶ（あとで変えるには転職の書）</small>' : `<span class="book">${icon('scroll-text')}転職の書 ×${books}</span>${changing ? '<button class="bk" data-bk="0">やめる</button>' : me._lv < JOB_LV ? `<small class="bklk">Lv${JOB_LV} で転職</small>` : books > 0 ? '<button class="bk" data-bk="1">使って変える</button>' : ''}`}</b><div class="pj">${JOBS.map((j) => { const lock = saved && !changing && j.key !== myJob; return `<button data-j="${j.key}" class="${j.key === myJob ? 'on' : ''}" style="--c:${j.col}"${lock || mates.some((v) => jobOf(v).key === j.key) ? ' disabled' : ''} title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</button>`; }).join('')}</div>${changing ? `<p class="bnote">新しい役職をえらんで戦うと、転職の書を 1 冊使います（いまの役職：${JOBS.find((x) => x.key === saved).name}）</p>` : ''}</div>
-        <div class="pr"><b>おすすめの仲間から 3 人 <small>${mates.length}/3・同じ役職は 1 人まで</small></b><div class="pv">${vs.map((v, i) => { const j = jobOf(v), on = mates.includes(v), no = !on && (used.has(j.key) || mates.length >= 3); return `<button data-v="${i}" class="${on ? 'on' : ''}" style="--c:${j.col}"${no ? ' disabled' : ''}><i class="no">${i + 1}</i><span>${escH(nm(v))}<small>Lv${v._lv}</small></span><u>${j.role}</u><em title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</em></button>`; }).join('') || '<p>住人がいません</p>'}</div></div>
+        <div class="pr"><b class="jrow">自分（${escH(nm(me))}<span class="lv">Lv${me._lv}</span>）のクラス${!saved ? '<small>はじめに 1 つえらぶ（あとで変えるには転職の書）</small>' : `<span class="book">${icon('scroll-text')}転職の書 ×${books}</span>${changing ? '<button class="bk" data-bk="0">やめる</button>' : me._lv < JOB_LV ? `<small class="bklk">Lv${JOB_LV} で転職</small>` : books > 0 ? '<button class="bk" data-bk="1">使って変える</button>' : ''}`}</b><div class="pj">${JOBS.map((j) => { const lock = saved && !changing && j.key !== myJob; return `<button data-j="${j.key}" class="${j.key === myJob ? 'on' : ''}" style="--c:${j.col}"${lock || mates.some((v) => jobOf(v).key === j.key) ? ' disabled' : ''} title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</button>`; }).join('')}</div>${changing ? `<p class="bnote">新しいクラスをえらんで戦うと、転職の書を 1 冊使います（いまのクラス：${JOBS.find((x) => x.key === saved).name}）</p>` : ''}</div>
+        <div class="pr"><b>おすすめの仲間から 3 人 <small>${mates.length}/3・同じクラスは 1 人まで</small></b><div class="pv">${vs.map((v, i) => { const j = jobOf(v), on = mates.includes(v), no = !on && (used.has(j.key) || mates.length >= 3); return `<button data-v="${i}" class="${on ? 'on' : ''}" style="--c:${j.col}"${no ? ' disabled' : ''}><i class="no">${i + 1}</i><span>${escH(nm(v))}<small>Lv${v._lv}</small></span><u>${j.role}</u><em title="${j.name}" aria-label="${j.name}">${icon(JOBIC[j.key])}</em></button>`; }).join('') || '<p>住人がいません</p>'}</div></div>
         <div class="pb"><small class="pleft">${leftTxt()}</small><button data-auto="1">おまかせ編成</button><button data-go="1"${mates.length && playsLeft() > 0 ? '' : ' disabled'}>${playsLeft() > 0 ? `この ${mates.length + 1} 人で次へ` : 'きょうはもう戦えません'}</button></div></div>`;
       lucide.createIcons();
     };
@@ -3057,7 +3057,7 @@ function showJob(key) {
       <div class="rows">${ks.map((k) => { const r = j.st[k] / MAXS[k], R = rank(r); return `<span>${k}</span><div class="g"><i style="--w:${r * 100}%"></i></div><b>${j.st[k]}</b><em class="rk r${R}">${R}</em>`; }).join('')}</div></div>
       <div class="pas"><em>とくい</em>${j.pas[0]}<span>${j.pas[1]}</span></div>`
     : skGrid(j, eq, (s) => unlocked(j, s));
-  card.innerHTML = `<div class="hd">${icon(JOBIC[j.key])}<div><h2>${j.name}${heroes[key] && heroes[key].who ? `<small class="who">${escH(heroes[key].who)}</small>` : ''}</h2><p>${j.role}${ISL ? `・経験値 ${XP[key] || 0}/${need(JL[key])}` : ''}</p></div><div class="lvc"><span>役職Lv</span><button data-lv="-1">−</button><b>${JL[key]}</b><button data-lv="1">＋</button></div></div>
+  card.innerHTML = `<div class="hd">${icon(JOBIC[j.key])}<div><h2>${j.name}${heroes[key] && heroes[key].who ? `<small class="who">${escH(heroes[key].who)}</small>` : ''}</h2><p>${j.role}${ISL ? `・経験値 ${XP[key] || 0}/${need(JL[key])}` : ''}</p></div><div class="lvc"><span>クラスLv</span><button data-lv="-1">−</button><b>${JL[key]}</b><button data-lv="1">＋</button></div></div>
     <div class="vt"><button data-v="st" class="${VIEW === 'st' ? 'on' : ''}">ステータス</button><button data-v="pick" class="${VIEW === 'pick' ? 'on' : ''}">スキル <small>覚えた ${got}/12</small></button><label><input type="checkbox" id="hiden"${HIDEN ? ' checked' : ''}>秘伝書</label></div>
     ${view}
     <div class="sk sk1"><button data-k="${j.key}" data-s="${j.atk.id}"><span class="iw">${icon(j.key === 'bow' ? 'arrow-up-right' : j.atk.k === '魔' ? 'sparkle' : 'sword')}<i class="cdv"></i></span><span class="tx"><b>通常攻撃　${j.atk.name}<small>MP0</small></b><span>スキルを待つ間に。${j.atk.cd}秒ごとに撃てる</span></span></button></div>
@@ -3266,10 +3266,10 @@ function finish(win) {
     d.innerHTML = `<div class="pc0 res"><h3>${win ? '勝った！' : '全滅…'}</h3>
       <p>${BAT.me.j.name}の経験値 ＋${xp}${win ? '' : '（全滅したので半分）'}</p>
       <div class="xpw">${xpHtml(xpNow(0))}</div>
-      <p>${up ? `役職Lv ${lv0} → ${JL[k]}　レベルアップ！` : `役職Lv ${JL[k]}`}　次まで ${need(JL[k]) - XP[k]}</p>
+      <p>${up ? `クラスLv ${lv0} → ${JL[k]}　レベルアップ！` : `クラスLv ${JL[k]}`}　次まで ${need(JL[k]) - XP[k]}</p>
       ${win ? '' : '<p>持ち物は減りません</p>'}
       ${nwHtml}${stHtml}${bagHtml}${ed}${drop ? drop.html : ''}
-      ${book ? `<p class="drop">${icon('scroll-text')}転職の書を手に入れた・役職を 1 回変えられる</p>` : ''}
+      ${book ? `<p class="drop">${icon('scroll-text')}転職の書を手に入れた・クラスを 1 回変えられる</p>` : ''}
       <div class="pb"><small class="pleft">${leftTxt()}</small>${stNext ? `<button data-next="1" class="nxt">次のステージへ（${BOARDS[stNext.k].name} ${stNext.n}）</button>` : ''}<button data-again="1"${left > 0 && !noKey ? '' : ' disabled'}>${noKey ? '鍵がないので入れない' : left > 0 ? (BK === 'eye' || BK === 'angel' ? '鍵を使ってもう一度' : '同じ仲間でもう一度') : 'きょうはもう戦えません'}</button><button data-redo="1">仲間・場面をえらびなおす</button></div></div>`;
     d.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.again) { d.remove(); startBattle(); } else if (b.dataset.next) { try { localStorage.setItem('town.jt.stnext', JSON.stringify({ ...stNext, t: Date.now(), mates: PARTY.slice(1).map((p) => p.v && (p.v.display || p.v.name || p.v.key)) })); } catch (e) {} reloadCovered(`${BOARDS[stNext.k].name} ステージ ${stNext.n}`); } else if (b.dataset.redo) reloadCovered(''); };
     stage.appendChild(d); lucide.createIcons();
@@ -3285,7 +3285,7 @@ if (ISL) {
   const spd = document.createElement('button'); spd.textContent = '2倍速';
   spd.onclick = () => { BAT.speed = BAT.speed === 1 ? 2 : 1; spd.classList.toggle('on', BAT.speed === 2); };
   const lft = document.createElement('span'); lft.className = 'lft';
-  const cdb = document.createElement('button'); cdb.className = 'cdxb'; cdb.innerHTML = '<i data-lucide="book-open"></i>図鑑'; cdb.title = '役職図鑑';
+  const cdb = document.createElement('button'); cdb.className = 'cdxb'; cdb.innerHTML = '<i data-lucide="book-open"></i>図鑑'; cdb.title = 'クラス図鑑';
   cdb.onclick = async () => { const sp = BAT.speed; BAT.speed = 0.0001; await openCodex(false); BAT.speed = sp; }; // 図鑑を見ている間は戦いを止める
   mode.style.setProperty('--bc', '#2f9a5a'); spd.style.setProperty('--bc', '#e0761c'); cdb.style.setProperty('--bc', '#7a4ae8'); $('snd').style.setProperty('--bc', '#2f7ad8');
   const gb = document.createElement('button'); gb.className = 'cdxb'; gb.innerHTML = '<i data-lucide="shirt"></i>防具'; gb.title = '自分と仲間の防具'; gb.style.setProperty('--bc', '#b0702a');
@@ -3339,7 +3339,7 @@ if (REEL) (async () => {
   const lay = document.createElement('div'); lay.className = 'rl'; stage.appendChild(lay);
   const show = (h) => { lay.innerHTML = h; lucide.createIcons(); };
   const RKC = { S: '#e8a020', A: '#e0604a', B: '#3a8ad8', C: '#4aa860', D: '#9a9a9a' };
-  const card = (j, i, sks) => `<div class="rc" style="--c:${j.col}"><div class="rh">${icon(JOBIC[j.key])}<div><small>役職 ${i + 1} / 5・ステータスは Lv50（最大）のとき</small><h2>${j.name}</h2><p>${j.role}</p></div></div>
+  const card = (j, i, sks) => `<div class="rc" style="--c:${j.col}"><div class="rh">${icon(JOBIC[j.key])}<div><small>クラス ${i + 1} / 5・ステータスは Lv50（最大）のとき</small><h2>${j.name}</h2><p>${j.role}</p></div></div>
     <div class="rs">${Object.keys(j.st).map((k) => { const r = j.st[k] / MAXS[k], R = rank(r); return `<div><span>${k}</span><i style="--w:${Math.round(r * 100)}%"></i><em style="background:${RKC[R] || '#888'}">${R}</em></div>`; }).join('')}</div>
     <div class="rp"><em>とくい</em>${j.pas[0]}<span>${j.pas[1]}</span></div></div>
     <div class="rb" style="--c:${j.col}">${sks.map((id) => { const s = j.sk.find((x) => x.id === id); return `<div>${icon(SKIC[id] || 'sparkles')}<span><b>${s.name}<em>${s.t}</em></b><small>${s.d}</small></span></div>`; }).join('')}</div>`;
@@ -3371,7 +3371,7 @@ if (REEL) (async () => {
   await sleep(0.6);
   window.REELGO = true; const S0 = performance.now(); const at = () => +((performance.now() - S0) / 1000).toFixed(3);
   ev.push({ t: at(), type: 'chime' });
-  show(`<div class="rt"><small>はじまり島に</small><h1>たたかい 登場！</h1><p>5つの役職で ボスにいどもう</p></div>`);
+  show(`<div class="rt"><small>はじまり島に</small><h1>たたかい 登場！</h1><p>5つのクラスで ボスにいどもう</p></div>`);
   await sleep(2.6);
   // 5 つの役職：1 人ずつ。相手は草原のボス 1 体
   const ORDER = [['sword', 'cross', 'dragon'], ['knight', 'rush', 'lance'], ['mage', 'thunder', 'meteor'], ['bow', 'rain', 'meteorarrow'], ['cleric', 'holy', 'angelsong']];
@@ -3437,7 +3437,7 @@ if (REEL) (async () => {
   // 最後は 5 人そろって
   hemi.color.setHex(hc); reFoes('grass'); boss.g.scale.setScalar(1); fresh(); solo(null); updateBars();
   ev.push({ t: at(), type: 'chime' });
-  show(`<div class="rt"><small>島のみんなと 4 人で</small><h1>ボスにいどもう</h1><p>使ってみたい役職は？</p><span class="cm">ほしいスキル・戦いたいボスは コメントにぜひ！</span></div>`);
+  show(`<div class="rt"><small>島のみんなと 4 人で</small><h1>ボスにいどもう</h1><p>使ってみたいクラスは？</p><span class="cm">ほしいスキル・戦いたいボスは コメントにぜひ！</span></div>`);
   await sleep(3.6);
   window.REELEV = ev; window.REELDONE = at();
 })();

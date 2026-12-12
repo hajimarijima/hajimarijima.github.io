@@ -133,10 +133,10 @@ function viewStart() {
     <h1 class="dg-title">${ic('cx:lantern', 28)}<span>冒険</span></h1>
     <p class="dg-lead"><span class="nw">一本道を 9 マス進んで、</span><span class="nw">洞窟のぬしをたおそう。</span></p>
     <p class="dg-best">最高 ${best.row ? best.row + ' マス目' : 'まだなし'}・踏破 ${best.clears} 回</p>
-    <h2 class="dg-h">最初の役職をえらぶ</h2>
+    <h2 class="dg-h">最初のクラスをえらぶ</h2>
     <div class="dg-cards6">${G.STARTERS.map((k) => `<button type="button" class="dg-card" data-k="${k}" style="--jc:${G.ALLIES[k].col}">${roleTag(k)}<span class="dg-art">${spr('a', k)}</span><b>${G.ALLIES[k].name}</b></button>`).join('')}</div>
     <div class="dg-info" id="dginfo"></div>
-    <button type="button" class="dg-btn" id="dggo">この役職で始める</button>
+    <button type="button" class="dg-btn" id="dggo">このクラスで始める</button>
     <p class="dg-quit"><button type="button" class="dg-link" id="dgback">入口へもどる</button></p>
   </section>`;
   $('#dgback').addEventListener('click', render);
