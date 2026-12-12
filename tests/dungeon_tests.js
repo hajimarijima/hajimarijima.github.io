@@ -10,6 +10,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
 
   at('ダンジョン：一本道は 9 マス＋ボス・休憩と強敵と宝箱は決まった番・進むと今のマスが 1 つ進む', async () => {
     const G = await imp('js/dungeon/rules.js');
+    assert.ok(G.elemMul('fire', 'wind') === 1.3 && G.elemMul('wind', 'water') === 1.3 && G.elemMul('water', 'fire') === 1.3 && G.elemMul('wind', 'fire') === 0.8 && G.elemMul('light', 'dark') === 1.3 && G.elemMul('dark', 'light') === 1.3 && G.elemMul('fire', 'light') === 1 && G.elemMul(null, 'fire') === 1, '属性の相性（火→風→水→火・光⇄闇・無属性は ×1）');
     assert.strictEqual(G.STEPS.length, G.FLOORS + 1, '9 マス＋ボス');
     assert.strictEqual(G.STEPS[G.FLOORS], 'boss');
     assert.strictEqual(G.STEPS[0], 'battle', '1 マス目は戦闘');

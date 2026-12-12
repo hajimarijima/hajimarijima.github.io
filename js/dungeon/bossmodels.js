@@ -151,6 +151,82 @@ function makeEye() {
   return E;
 }
 
+// 深淵のファラオ（100 階の大ボス・いちばん強い）：黄金の仮面と大きな頭巾（ネメス）・高い冠と太陽の輪・背中に浮かぶ金の輪と翼の飾り・光る目・
+//   手に杖（先に呪いの玉）・もう片手に呪いの光・まわりを回る砂と呪いの粒。正面は +z。箱を重ねて段と縁で立体に（めり込まないよう前後をずらす）
+function makePharaoh() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const gd = lam(0xe8b830), gd2 = lam(0xb07e18), gd3 = lam(0xffd860), nv = lam(0x1c2a5a), nv2 = lam(0x2a3c78), bl = lam(0x2a6ad8), rd = lam(0xb02a2a), dk = lam(0x1a1208), sk = lam(0x6a4a2a), wrap = lam(0xd8ccae), wrap2 = lam(0xbcae8c);
+  const curse = 0xc04aff, eyeM = basic(0xff3a6a), cM = basic(curse);
+  const nc = (m) => { m.castShadow = false; return m; };
+  // すそ：3 段に広がる濃い衣（金の縁）。前に金と青のすじの前垂れ（段ごとに前へ出す）
+  for (const [y, h, w, d, m] of [[0.28, 0.56, 1.5, 1.14, nv], [0.82, 0.52, 1.3, 1.0, nv2], [1.3, 0.46, 1.12, 0.86, nv]]) {
+    body.add(box(w, h, d, m, 0, y, 0)); body.add(box(w + 0.04, 0.07, d + 0.04, gd, 0, y - h / 2 + 0.04, 0));
+    for (let i = -1; i <= 1; i++) body.add(box(0.12, h - 0.1, 0.03, i ? bl : gd, i * 0.13, y, d / 2 + 0.015));
+  }
+  body.add(box(1.16, 0.16, 0.9, gd, 0, 1.56, 0)); body.add(nc(box(0.16, 0.12, 0.04, rd, 0, 1.56, 0.46))); // 帯と赤い宝石
+  // 胴：包帯の体（横の段）と、胸の大きな首飾り（金・青・赤の段が外へ広がる）
+  body.add(box(0.86, 0.72, 0.58, wrap, 0, 1.98, 0)); for (const y of [1.76, 1.92, 2.08]) body.add(box(0.88, 0.04, 0.6, wrap2, 0, y, 0));
+  for (const [y, w, d, m] of [[2.36, 1.24, 0.82, gd], [2.27, 1.16, 0.78, bl], [2.18, 1.06, 0.74, gd], [2.1, 0.96, 0.7, rd], [2.03, 0.88, 0.66, gd2]]) body.add(box(w, 0.08, d, m, 0, y, 0));
+  body.add(nc(box(0.18, 0.18, 0.05, basic(0x4ad8ff), 0, 2.16, 0.36))); // 首飾りのまん中の宝石
+  // 肩：金の大きな肩当て（2 段）
+  for (const s of [-1, 1]) { body.add(box(0.46, 0.22, 0.62, gd, s * 0.66, 2.36, 0)); body.add(box(0.36, 0.1, 0.5, gd2, s * 0.68, 2.5, 0)); }
+  // 頭：黄金の仮面（眉・鼻・光る目・黒い縁取り・あごの長いひげ）。頭巾は金と青のすじ、肩の前に垂れる。額にコブラ
+  const head = new THREE.Group(); head.position.set(0, 2.84, 0.02); body.add(head);
+  head.add(box(0.5, 0.56, 0.46, gd)); head.add(box(0.46, 0.06, 0.05, gd2, 0, 0.13, 0.24)); head.add(box(0.07, 0.15, 0.07, gd3, 0, -0.02, 0.255));
+  head.add(box(0.15, 0.03, 0.03, dk, 0, -0.15, 0.24)); head.add(box(0.22, 0.05, 0.04, gd2, 0, -0.22, 0.235));
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    head.add(box(0.17, 0.07, 0.02, dk, s * 0.11, 0.045, 0.235)); head.add(box(0.06, 0.025, 0.02, dk, s * 0.2, 0.02, 0.235)); // 黒い縁取り（外へのびる）
+    const e = nc(box(0.1, 0.04, 0.02, eyeM, s * 0.11, 0.045, 0.247)); head.add(e); eyes.push(e);
+    head.add(nc(glowSprite(0xff3a6a, 0.32))); head.children[head.children.length - 1].position.set(s * 0.11, 0.045, 0.3);
+  }
+  const beard = new THREE.Group(); beard.position.set(0, -0.28, 0.3); beard.rotation.x = -0.45; head.add(beard); // あごから前へ少し出す（首飾りに入らない）
+  for (let i = 0; i < 5; i++) beard.add(box(0.1 - i * 0.006, 0.07, 0.1, i % 2 ? bl : gd, 0, -0.04 - i * 0.07, 0));
+  const stripe = (w, h, d, x, y, z, n, vert) => { for (let i = 0; i < n; i++) { const k = (i + 0.5) / n - 0.5; head.add(vert ? box(w / n, h, d, i % 2 ? bl : gd, x + k * w, y, z) : box(w, h / n, d, i % 2 ? bl : gd, x, y + k * h, z)); } };
+  stripe(0.62, 0.22, 0.56, 0, 0.36, -0.02, 6, true); // 頭巾の上
+  for (const s of [-1, 1]) { stripe(0.12, 0.62, 0.44, s * 0.33, -0.08, -0.04, 7, false); stripe(0.14, 0.6, 0.08, s * 0.36, -0.45, 0.44, 6, false); } // 横と、肩の前に垂れる所（首飾りより前・顔の外）
+  head.add(box(0.56, 0.5, 0.22, gd2, 0, -0.18, -0.32)); // うしろの垂れ
+  head.add(box(0.06, 0.16, 0.06, gd, 0, 0.42, 0.3)); head.add(box(0.12, 0.07, 0.08, gd, 0, 0.52, 0.31)); head.add(nc(box(0.03, 0.02, 0.02, basic(0xff3a3a), 0, 0.53, 0.355))); // コブラ
+  // 高い冠（上ほど細い）と両わきの羽根、てっぺんの宝玉
+  const crown = new THREE.Group(); crown.position.set(0, 0.48, -0.06); head.add(crown);
+  for (const [y, w, m] of [[0.08, 0.38, gd], [0.28, 0.32, wrap], [0.46, 0.26, gd], [0.62, 0.2, wrap], [0.76, 0.14, gd]]) crown.add(box(w, 0.2, w, m, 0, y, 0));
+  crown.add(nc(box(0.12, 0.12, 0.12, cM, 0, 0.92, 0))); crown.add(nc(glowSprite(curse, 0.7))); crown.children[crown.children.length - 1].position.set(0, 0.92, 0);
+  for (const s of [-1, 1]) { const f = box(0.08, 0.8, 0.2, gd3, s * 0.27, 0.42, 0); f.rotation.z = -s * 0.12; crown.add(f); const f2 = box(0.085, 0.7, 0.06, bl, s * 0.27, 0.4, 0); f2.rotation.z = -s * 0.12; crown.add(f2); }
+  // 腕：金の腕輪。右手（見て左）に長い杖、左手に呪いの光
+  const arms = []; let orbHand = null, staffOrb = null;
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(s * 0.68, 2.28, 0); body.add(a);
+    a.add(box(0.24, 0.5, 0.24, wrap, 0, -0.27, 0)); a.add(box(0.29, 0.3, 0.29, gd, 0, -0.62, 0)); a.add(box(0.3, 0.05, 0.3, bl, 0, -0.62, 0)); a.add(box(0.2, 0.18, 0.2, sk, 0, -0.86, 0));
+    if (s < 0) { // 杖：長い柄（金と青の帯）・曲がった頭・呪いの玉
+      const st = new THREE.Group(); st.position.set(-0.14, -0.86, 0.16); a.add(st); // 衣のすそより外
+      st.add(box(0.08, 3.1, 0.08, gd, 0, 0.35, 0)); for (const y of [-0.9, -0.3, 0.9, 1.5]) st.add(box(0.11, 0.06, 0.11, bl, 0, y, 0));
+      const hd = box(0.1, 0.1, 0.36, gd, 0, 1.92, 0.1); hd.rotation.x = -0.5; st.add(hd); st.add(box(0.14, 0.14, 0.14, gd2, 0, 1.86, 0));
+      staffOrb = new THREE.Group(); staffOrb.position.set(0, 2.2, 0.06); st.add(staffOrb); staffOrb.add(nc(box(0.16, 0.16, 0.16, cM))); staffOrb.add(nc(glowSprite(curse, 0.9)));
+      st.add(box(0.14, 0.1, 0.14, gd2, 0, -1.2, 0));
+    } else { a.rotation.x = -0.55; orbHand = new THREE.Group(); orbHand.position.set(0, -1.02, 0.08); a.add(orbHand); orbHand.add(nc(box(0.12, 0.12, 0.12, basic(0xffffff)))); orbHand.add(nc(glowSprite(curse, 0.8))); }
+    arms.push(a);
+  }
+  // 背中：浮かぶ金の輪（外は金の粒、内は呪いの色）と、翼の形の飾り（金・青・赤の羽根が段に）
+  const ring = new THREE.Group(); ring.position.set(0, 2.6, -0.78); body.add(ring);
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, m = box(0.28, 0.1, 0.08, i % 2 ? gd : gd3, Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0); m.rotation.z = a + Math.PI / 2; ring.add(nc(m)); }
+  const ring2 = new THREE.Group(); ring.add(ring2);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, m = box(0.12, 0.12, 0.05, cM, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.02); m.rotation.z = a; ring2.add(nc(m)); }
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(s * 0.42, 2.34, -0.5); w.rotation.z = s * 0.28; body.add(w); wings.push(w);
+    w.add(box(1.5, 0.14, 0.08, gd, s * 0.8, 0, 0));
+    for (const [row, m, L0] of [[0, bl, 0.5], [1, rd, 0.38], [2, gd, 0.28]]) for (let i = 0; i < 7; i++) {
+      const L = L0 + i * 0.09 + (2 - row) * 0.05; w.add(box(0.2, L, 0.05, i % 2 && row === 2 ? gd3 : m, s * (0.2 + i * 0.21), -0.07 - L / 2 - row * 0.02, -0.03 - row * 0.03));
+    }
+  }
+  // まわり：砂の粒と呪いの光
+  const sand = [], curses = [];
+  for (let i = 0; i < 18; i++) { const m = box(0.07, 0.07, 0.07, i % 3 ? lam(0xe0c080) : lam(0xc8a060)); m.castShadow = false; body.add(m); sand.push({ m, r: 1.2 + (i % 4) * 0.22, y: 0.3 + (i % 6) * 0.35, sp: 0.6 + (i % 5) * 0.12, a0: i * 1.7 }); }
+  for (let i = 0; i < 6; i++) { const s = glowSprite(curse, 0.45); body.add(s); curses.push({ m: s, a0: i / 6 * Math.PI * 2 }); }
+  const pl = new THREE.PointLight(curse, 2.4, 7); pl.position.set(0, 2.8, 1.4); body.add(pl);
+  return { g, body, head, arms, eyes, ring, ring2, wings, sand, curses, staffOrb, orbHand, crown, h: 4 };
+}
+
 // 正面を +z にそろえて包む（battle_mobs と天使は -x が正面）
 // 修行のかかし：木の柱と横木・麻袋の頭（ぬい目の顔）・わら・胸の的
 function makeKakashi() {
@@ -195,6 +271,20 @@ export function makeBoss(kind) {
       const a = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI);
       K.body.rotation.z = Math.sin(t * 1.7) * 0.04; K.body.rotation.x = a * 0.35; K.head.rotation.z = Math.sin(t * 2.3 + 1) * 0.06;
     };
+  } else if (kind === 'pharaoh') {
+    const P = makePharaoh(); inner.add(P.g);
+    anim = (t, atk) => {
+      const a = atk == null ? 0 : Math.sin(Math.min(1, atk) * Math.PI);
+      P.body.position.y = 0.06 + Math.sin(t * 1.3) * 0.05; P.body.rotation.x = a * 0.12;
+      P.ring.rotation.z = t * 0.35; P.ring2.rotation.z = -t * 0.9;
+      P.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (0.28 + Math.sin(t * 1.6) * 0.05); });
+      P.arms[0].rotation.x = -a * 0.9; P.arms[1].rotation.x = -0.55 - Math.sin(t * 2) * 0.05;
+      const pu = 1 + Math.sin(t * 3) * 0.12; P.staffOrb.scale.setScalar(pu); P.orbHand.scale.setScalar(pu + a * 0.4);
+      P.sand.forEach((s) => { const q = s.a0 + t * s.sp; s.m.position.set(Math.cos(q) * s.r, s.y + Math.sin(t * 1.5 + s.a0) * 0.12, Math.sin(q) * s.r); s.m.rotation.set(q, q * 1.3, 0); });
+      P.curses.forEach((c, i) => { const q = c.a0 - t * 0.5; c.m.position.set(Math.cos(q) * 1.7, 1.2 + Math.sin(t * 1.1 + i) * 0.6, Math.sin(q) * 1.7); c.m.material.opacity = 0.55 + Math.sin(t * 2.5 + i) * 0.35; });
+      P.eyes.forEach((e) => e.material.color.setHex(Math.sin(t * 4) > 0.6 ? 0xff7a9a : 0xff3a6a));
+      inner.position.z = a * 0.45;
+    };
   } else if (kind === 'eye' || kind === 'eyelet') {
     const E = makeEye(); inner.add(E.g);
     anim = (t, atk) => {
@@ -213,4 +303,4 @@ export function makeBoss(kind) {
   return outer;
 }
 // 戦いの画面での背の高さ（ほかの敵とならぶ大きさ。ボスはこの 2 倍で出る）
-export const BOSS_H = { kakashi: 1.9, eyelet: 1.1, angelet: 1.5, bigbat: 1.7, kingslime: 1.9, pharaoh: 2.2, fiend: 2.4, yeti: 2.3, snake: 1.6, eye: 2.4, angel: 2.5 };
+export const BOSS_H = { kakashi: 1.9, eyelet: 1.1, angelet: 1.5, bigbat: 1.7, kingslime: 1.9, pharaoh: 3.0, fiend: 2.4, yeti: 2.3, snake: 1.6, eye: 2.4, angel: 2.5 };

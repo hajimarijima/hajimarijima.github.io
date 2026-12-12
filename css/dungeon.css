@@ -198,6 +198,10 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 .dg-num.mag { color: #d6b8ff; --ol: #2a0f48; }
 .dg-num.crit { top: calc(100% - 4px); color: #ffd23b; font-size: 40px; --ol: #6a1a00; animation-name: dg-crit; }
 .dg-num.crit .lbl { margin-bottom: 1px; padding: 1px 8px 2px; border: 2px solid #1a1020; border-radius: 8px; background: linear-gradient(#ff5a3a, #c81e28); color: #fff; font-size: 13px; font-style: normal; font-weight: 900; text-shadow: none; box-shadow: 0 2px 0 #1a1020; transform: rotate(-6deg); }
+.dg-num .lbl.eu, .dg-num .lbl.ed { margin-bottom: 1px; padding: 1px 7px 2px; border: 2px solid #1a1020; border-radius: 8px; color: #fff; font-size: 12px; font-style: normal; font-weight: 900; white-space: nowrap; text-shadow: none; box-shadow: 0 2px 0 #1a1020; }
+.dg-num .lbl.eu { background: linear-gradient(#ffb03a, #e0601a); transform: rotate(-4deg); }
+.dg-num .lbl.ed { background: linear-gradient(#8a98b0, #56627a); font-size: 11px; }
+.dg-num.el:not(.crit) { flex-direction: column; }
 .dg-num.blocked { color: #bfe4ff; font-size: 22px; --ol: #0f2a48; }
 .dg-num.heal { color: #8affa8; --ol: #0f3a1e; animation-name: dg-heal; }
 .dg-num.poison { color: #c8f06a; font-size: 20px; --ol: #2a3a0a; }
@@ -357,6 +361,8 @@ body.dg-inbattle .dg-wrap { padding-bottom: 0; }
 .dg-rn b { font-size: 13px; overflow: hidden; }
 .dg-rlv { margin-left: auto; color: var(--sub); font-size: 11px; font-weight: 700; }
 .dg-rheart { flex: none; width: 15px; height: 14px; }
+.dg-rn .dg-el { margin: 0 !important; } /* 属性の印（敵はハートの所）：ハートと同じくらいの幅に */
+@media (max-width: 370px) { .dg-rn b { letter-spacing: -.04em; } }
 .dg-rn .dg-rb { width: 16px; height: 16px; }
 .dg-rh .dg-hpb { height: 9px; border-width: 1.5px; box-shadow: none; }
 .dg-rh .dg-hpt { flex: none; min-width: 2.2em; text-align: right; color: var(--ink); font-size: 12px; text-shadow: none; }

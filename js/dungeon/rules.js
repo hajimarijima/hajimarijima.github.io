@@ -228,6 +228,18 @@ export function makeFighter(src, side, i) {
 // ---------- オートバトル ----------
 // allies・enemies：makeFighter の形。返す：{ win, events, fighters }。events は画面で順に見せる
 //   hit：{ u, v, dmg, k（'物'・'魔'）, crit, blocked, hp, n }。会心は CRIT_MUL 倍
+// 属性（5 つ）：火→風→水→火 の順に強い・光と闇はおたがいに強い。有利 ×1.3・不利 ×0.8。
+//   プレイヤーは着ている武器で決まる（kit.js FBOSS の el）・敵は戦いごとにランダム（floors.js fighters）。無い時は ×1
+export const ELEM = { fire: { n: '火', c: '#f0602a' }, water: { n: '水', c: '#2f86e8' }, wind: { n: '風', c: '#2fb86a' }, light: { n: '光', c: '#e8b820' }, dark: { n: '闇', c: '#8a4ae0' } };
+export const ELEM_KEYS = Object.keys(ELEM);
+const ELEM_BEAT = { fire: 'wind', wind: 'water', water: 'fire', light: 'dark', dark: 'light' };
+export const ELEM_UP = 1.3, ELEM_DN = 0.8;
+export function elemMul(a, d) { if (!a || !d || !ELEM[a] || !ELEM[d]) return 1; if (ELEM_BEAT[a] === d) return ELEM_UP; if (ELEM_BEAT[d] === a) return ELEM_DN; return 1; }
+// 属性の小さな印（字 1 つ・上が明るく下が暗い立体の角丸）。名前の横・装備の画面で使う
+export function elemIcon(k, s = 14) {
+  const E = ELEM[k]; if (!E) return '';
+  return `<i class="dg-el" title="${E.n}" style="display:inline-grid;place-items:center;flex:none;width:${s}px;height:${s}px;margin:0 2px;border-radius:4px;border:1px solid #1a1020;background:linear-gradient(160deg,#fff8 0,${E.c} 45%,${E.c} 70%,#0006 140%);box-shadow:inset 1px 1px 0 #fff8,0 1px 0 #1a1020;color:#fff;font:900 ${Math.max(8, s - 4)}px/1 sans-serif;font-style:normal;text-shadow:0 1px 0 #0009;vertical-align:-2px">${E.n}</i>`;
+}
 export function simulate(allies, enemies, { seed = 1 } = {}) {
   const g = fight(allies, enemies, { seed });
   let r = g.next();
@@ -364,7 +376,8 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
             const hexed = f.side === 'a' && f.key === 'hex' && bad(v) ? 1.2 : 1; // 呪術師の特性（呪いの心得）
             const isBoss = v.side === 'e' && ENEMIES[v.key] && ENEMIES[v.key].boss, fromBoss = f.side === 'e' && ENEMIES[f.key] && ENEMIES[f.key].boss;
             const extra = (S.exec && v.hp < v.maxHp * 0.35 ? 1 + S.exec : 1) * (isBoss ? 1 + (S.bossx || 0) + (f.bossx || 0) : 1); // とどめ・大ボスへ
-            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL * (f.critMul || 1) : 1) * (v.st.defdown ? 1.35 : 1) * hexed * extra));
+            const em = elemMul(f.el, v.el); // 属性の相性
+            const raw = Math.max(1, Math.round(atk * S.pow * mul * PACE.v * (0.9 + R() * 0.2) * (c ? CRIT_MUL * (f.critMul || 1) : 1) * (v.st.defdown ? 1.35 : 1) * hexed * extra * em));
             const def = S.pierce ? 0 : (k === '魔' ? v.mdef : v.pdef) / 400; // 鎧通し：防御を無視
             const dmg = Math.max(1, Math.round(raw * (1 - def) * (v.st.guard && !S.pierce ? 0.6 : 1) * (1 - 0.01 * (v.stk || 0)) * (v.defMul || 1) * (fromBoss ? v.bossDef || 1 : 1)));
             // シールド：HP の前に減る（減った分は数字に出す。HP は残りだけ減る）
@@ -376,7 +389,7 @@ export function* fight(allies, enemies, { seed = 1 } = {}) {
             if (dmg < raw) v.stats.blocked += raw - dmg;
             v.stats.blocked += abs;
             v.stats.taken = (v.stats.taken || 0) + Math.max(0, real - abs); if (cov) v.stats.blocked += Math.max(0, real - abs); // 受けたダメージ・かばった分は守りにも
-            ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - hd), n: h, ...(abs || v.sh ? { sh: Math.round(v.sh || 0), abs } : {}) });
+            ev.push({ t: 'hit', u: f.id, v: v.id, dmg, k, crit: c, blocked: raw - dmg, hp: Math.max(0, v.hp - hd), n: h, ...(abs || v.sh ? { sh: Math.round(v.sh || 0), abs } : {}), ...(em !== 1 ? { el: em > 1 ? 1 : -1 } : {}) });
             hurt(v, hd);
             if (v.hitStack && v.hp > 0 && (v.hs = (v.hs || 0) + 1) >= 3) { v.hs = 0; v.sh = Math.min(v.maxHp, (v.sh || 0) + Math.round(v.maxHp * v.hitStack)); ev.push({ t: 'shield', u: v.id, v: v.id, sh: v.sh }); } // 不動の紋章：3 回受けるとシールド
           }

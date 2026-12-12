@@ -5,6 +5,7 @@
 //   ストーンのかけら：冒険で出たかけら（端末の town.dg.bag の stone）は受け口の /shop/dgshard で持ち物のかけらへ入れてから消す（flushDgShards）
 import * as K from '../dungeon/kit.js';
 import { DROP } from '../dungeon/floors.js';
+import { elemIcon } from '../dungeon/rules.js';
 import { lic as licRaw } from '../dungeon/lic.js';
 import { icon } from '../icons.js';
 import { esc } from '../common.js';
@@ -79,7 +80,7 @@ export function forgeSection(el, store) {
       const F0 = K.FORGE[fk], l = fg[fk] | 0, on = worn[fk] > 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n), sl = Math.max(1, l); // 今の段（持っていない物は ★1 の見本）
       const pt = pity[fk + ':' + l] | 0, rt = l && c ? `<small class="dgc-rt">成功${Math.round(K.forgeRate(l, pt) * 100)}%${pt ? `<em>+${pt * 5}%</em>` : ''}</small>` : '';
       const act = l && !on ? `<button type="button" class="dg-btn sub" data-fw="${fk}">着る</button>` : c ? `<span class="dgc-fgb2">${rt}<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強くする' : '作る'}</button></span>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`;
-      return `<li class="${l ? 'have' : ''}${on ? ' on' : ''}${sl >= 3 ? ' l3' : ''}"><span class="dgc-fgi f${sl}">${fgIcon(fk, sl)}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, sl))}</b><i class="dgc-st s${sl}">${'★'.repeat(sl)}</i><i class="dgc-pt">${FG_PART[F0.p]}</i><small>${esc(F0.d[sl - 1])}</small></span>
+      return `<li class="${l ? 'have' : ''}${on ? ' on' : ''}${sl >= 3 ? ' l3' : ''}"><span class="dgc-fgi f${sl}">${fgIcon(fk, sl)}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, sl))}</b>${elemIcon(F0.el, 14)}<i class="dgc-st s${sl}">${'★'.repeat(sl)}</i><i class="dgc-pt">${FG_PART[F0.p]}</i><small>${esc(F0.d[sl - 1])}</small></span>
         <span class="dgc-fg2">${l && !on ? `<small class="dgc-fgc"><span>${l} 段目まで作った</span></small>` : c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}${act}</span></span></li>`;
     };
     el.innerHTML = `<h2>${icon('hammer', { size: 20 })}<span>冒険の素材で作る装備</span></h2><p class="dgc-fgk"><span class="t1">ノーマル</span><span class="t2">レア</span><span class="t3">激レア</span></p>` + Object.entries(K.FBOSS).map(([bk, B]) => `<h3 class="dgc-fgb">${dIc(B.mats[0], 18)}<span>${BOSS_NAME[bk]}</span></h3><ul class="dgc-fg">${Object.keys(K.FPART).map((pk) => row(bk + '_' + pk)).join('')}</ul>`).join('');
@@ -162,7 +163,7 @@ export function makeGearHub({ root, makeBag, ws, store, config, L, guest, mode, 
   function drawX() {
     if (tab === 'wear') {
       const fg = forgeGet(), wf = wornGet(), worn = Object.keys(wf), w = wearGet();
-      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on f' + wf[k] : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
+      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on f' + wf[k] : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${wf[k] ? elemIcon(K.FORGE[k].el, 12) : ''}${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
       fillFgIcons(x);
       x.querySelectorAll('[data-fwp]').forEach((b) => b.addEventListener('click', () => { // 押すと その部位で持っている物を順に着かえる
         const pk = b.dataset.fwp, have = Object.keys(K.FORGE).filter((k) => K.FORGE[k].p === pk && (fg[k] | 0) > 0); if (have.length < 2) return;

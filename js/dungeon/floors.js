@@ -121,6 +121,7 @@ export function fighters(run) {
     f.name = m.who; if (m.me) me = f; return f;
   });
   const e = foesOf(run).map((x, i) => G.makeFighter(x, 'e', i));
+  { const r = G.makeRng('el:' + run.seed + ':' + run.floor + ':' + (run.wins | 0)); for (const f of e) f.el = G.ELEM_KEYS[Math.floor(r() * G.ELEM_KEYS.length)]; } // 敵の属性：戦いごとにランダム（ボスも）
   applyBless(run, a, e);
   if (run.mode === 'tower') applyPassives(run, a); // 百階の塔：その回だけのパッシブ
   else applyKit(me, a, run.kit); // 自分の紋章と装備

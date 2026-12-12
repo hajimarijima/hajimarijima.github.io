@@ -166,7 +166,7 @@ function cardHtml(f) {
   const crit = Math.round((G.CRIT0 + (al && f.key === 'bow' ? G.CRIT_HAWK : 0)) * 100);
   const sp = Math.round(f.spd * (f.st.haste ? 1.4 : 1) * (f.st.slow ? 0.6 : 1));
   const st = Object.keys(f.st).filter((k) => G.STATUS[k]);
-  return `<p class="dg-skn">${al ? roleBadge(f.key, 16) : heart()}<b>${f.name}</b><small>Lv${f.lv}</small></p>`
+  return `<p class="dg-skn">${al ? roleBadge(f.key, 16) : heart()}<b>${f.name}</b>${G.elemIcon(f.el, 14)}<small>Lv${f.lv}</small></p>`
     + L('HP', `${Math.ceil(f.hp)} / ${f.maxHp}`)
     + L('攻撃', al ? `物理 ${Math.round(f.patk)}・魔法 ${Math.round(f.matk)}` : `${Math.round(f.atk)}`)
     + L('防御', al ? `物理 ${f.pdef}・魔法 ${f.mdef}` : 'なし')
@@ -318,16 +318,16 @@ async function battle() {
   // 頭の上の札：Lv・HP の数字（バーの上）・役職のアイコン（仲間）かハート（敵）つきの HP バー・状態。下の .dg-hit は体の所（押すと詳しく）
   const unit = (f) => `<div class="dg-u ${f.side}${G.ENEMIES[f.key] && G.ENEMIES[f.key].boss ? ' boss' : ''}${f.off ? ' off' : ''}" data-id="${f.id}">
       <span class="dg-tag" hidden></span>
-      <b class="dg-bname">${f.name}</b>
+      <b class="dg-bname">${G.elemIcon(f.el, 14)}${f.name}</b>
       <div class="dg-uline"><span class="dg-lv">Lv${f.lv}</span><b class="dg-hpt">${Math.ceil(f.hp)}</b></div>
-      <div class="dg-ubar">${f.side === 'a' ? roleBadge(f.key, 14) : heart()}${hpBar(f.hp, f.maxHp)}</div>
+      <div class="dg-ubar">${f.side === 'a' ? roleBadge(f.key, 14) : f.el ? G.elemIcon(f.el, 14) : heart()}${hpBar(f.hp, f.maxHp)}</div>
       <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
       <span class="dg-hit"></span>
     </div>`;
   // スマホの縦画面：舞台の下に、仲間（左）と敵（右）の一覧（名前・Lv・HP・状態）。高さいっぱいを使い、頭の上の小さな札を補う
   const rrow = (f, i) => `<div class="dg-r ${f.side}${f.off ? ' off' : ''}" data-id="${f.id}" style="grid-column:${f.side === 'a' ? 1 : 2};grid-row:${i + 1}">
-      <p class="dg-rn">${f.side === 'a' ? roleBadge(f.key, 14) : heart('dg-rheart')}<b>${f.name}</b><span class="dg-rlv">Lv${f.lv}</span></p>
+      <p class="dg-rn">${f.side === 'a' ? roleBadge(f.key, 14) : (f.el ? G.elemIcon(f.el, 16) : heart('dg-rheart'))}<b>${f.name}</b>${f.side === 'a' ? G.elemIcon(f.el, 14) : ''}<span class="dg-rlv">Lv${f.lv}</span></p>
       <p class="dg-rh">${hpBar(f.hp, f.maxHp)}<b class="dg-hpt">${Math.ceil(f.hp)}</b></p>
       <div class="dg-gb"><i></i></div>
       <div class="dg-st"></div>
@@ -494,7 +494,8 @@ async function battle() {
         const hs = hitSnd();
         if (e.crit) sfx('crit'); else if (guarded) sfx('guard', 0.8); else if (hs) sfx(hs);
         const cls = e.crit ? 'crit' : guarded ? 'blocked' : e.k === '魔' ? 'mag' : 'phys';
-        float(e.v, e.crit ? `<i class="lbl">会心！</i><b>${e.dmg}</b>` : guarded ? `${ic('px:shield', 16)}<b>${e.dmg}</b>` : `<b>${e.dmg}</b>`, cls);
+        const elb = e.el > 0 ? '<i class="lbl eu">ばつぐん！</i>' : e.el < 0 ? '<i class="lbl ed">いまひとつ</i>' : ''; // 属性の相性（1 行）
+        float(e.v, e.crit ? `<i class="lbl">会心！</i>${elb}<b>${e.dmg}</b>` : guarded ? `${elb}${ic('px:shield', 16)}<b>${e.dmg}</b>` : `${elb}<b>${e.dmg}</b>`, cls + (elb ? ' el' : ''));
       } else if (e.t === 'heal') { const v = live[e.v]; v.hp = e.hp; setHp(v); if (e.amt) { float(e.v, `<b>+${e.amt}</b>`, 'heal'); sfx('heal', 0.7); } }
       else if (e.t === 'status') { const v = live[e.v]; v.st[e.k] = { t: e.turns }; setSt(v); if (!G.STATUS[e.k].good) sfx('debuff', 0.8); float(e.v, `${ic(G.STATUS[e.k].icon, 14)}${G.STATUS[e.k].name}`, 'st ' + (G.STATUS[e.k].good ? 'good' : 'bad')); }
       else if (e.t === 'st') { const f = live[e.u]; if (f.hp > 0) { f.st = e.st; setSt(f); } }
