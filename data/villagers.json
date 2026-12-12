@@ -2935,5 +2935,23 @@
   "display": "s.kii_011326",
   "via": "dm",
   "joinedAt": "08:11"
+ },
+ {
+  "key": "c73fa0dbe3",
+  "igId": "bd17118ef809ce99",
+  "name": "saya.64_s2",
+  "userHash": "f9cbe92c7111b1c3",
+  "skin": 46,
+  "joined": "2026-12-13",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "02-12",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "saya.64_s2",
+  "via": "dm",
+  "joinedAt": "08:44"
  }
 ]
