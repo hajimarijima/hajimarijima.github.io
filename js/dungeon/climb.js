@@ -19,7 +19,7 @@ import { fillPix } from './pixic.js';
 
 const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots';
 let C = null; // app.js からの部品 { root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, ls, getRun, setRun, save, render, battle, esc }
-export function init(ctx) { C = ctx; addStyle(); { const b = C.ls.get(BAG, {}) || {}; if (F.moveOldShard(b)) C.ls.set(BAG, b); } } // 前の 紋章のかけら は ストーンのかけら へ
+export function init(ctx) { C = ctx; addStyle(); { const b = C.ls.get(BAG, {}) || {}; if (F.moveOldShard(b)) C.ls.set(BAG, b); const fg = C.ls.get('town.dg.forge', {}) || {}; if (K.migrateForge(fg)) C.ls.set('town.dg.forge', fg); } } // 前の 紋章のかけら は ストーンのかけら へ
 const $ = (s) => C.root.querySelector(s);
 const ls = () => C.ls;
 // 画面の高さいっぱい：見出しの帯の下から画面の下まで。中の一覧だけが動く（下に余白を作らない）
@@ -65,7 +65,7 @@ const rsSet = (k, o) => { try { localStorage.setItem(K.RAIDSET[k].key, JSON.stri
 const owned = (k) => !!K.RAIDSET[k] && rsGet(k).arm.length > 0; // 1 部位でも作っていれば「持っている」
 const wearGet = () => { let w = null; try { w = localStorage.getItem('town.jt.wear'); } catch (e) { /* なし */ } return owned(w) ? w : null; }; // 持っていない装備は着られない
 const wearSet = (k) => { try { if (k) localStorage.setItem('town.jt.wear', k); else localStorage.removeItem('town.jt.wear'); } catch (e) { /* なし */ } };
-const myKit = () => { const w = wearGet(), e = myEmb(); return { emb: e, embStar: embStar(e), forge: { ...(ls().get('town.dg.forge', {}) || {}) }, wear: w, arm: w ? rsGet(w).arm.slice() : [], play: ls().get('town.dg.playgear', null) }; }; // play：ホームの防具にはめたストーン（戦いのモッド）
+const myKit = () => { const w = wearGet(), e = myEmb(); return { emb: e, embStar: embStar(e), forge: K.wornForge(forgeGet(), ls().get('town.dg.forgewear', {}) || {}), wear: w, arm: w ? rsGet(w).arm.slice() : [], play: ls().get('town.dg.playgear', null) }; }; // play：ホームの防具にはめたストーン（戦いのモッド）
 
 // 大ボスは 1 日 2 体まで（日本時間 0:00 で戻る）。倒した時に数える（端末の中。本番は受け口でも数える）
 const BOSSDAY = 'town.dg.bossday', BOSS_PER_DAY = 2;
@@ -181,7 +181,7 @@ const wNoun = (k) => (['mage', 'hex', 'cleric'].includes(k) ? '杖' : k === 'bow
 const forgeName = (fk, l, k) => K.FORGE[fk].name(wNoun(k))[Math.max(0, l - 1)];
 let mySkin = null, playLook = {};
 function heroHtml(k) {
-  const fg = forgeGet(), worn = Object.keys(K.FORGE).filter((x) => fg[x] > 0), e = myEmb(), s = embStar(e);
+  const worn = Object.keys(K.wornForge(forgeGet(), ls().get('town.dg.forgewear', {}) || {})), e = myEmb(), s = embStar(e);
   return `<div class="dgc-hero"><span class="dgc-h3d"><img id="dgch3d" alt=""></span><div class="dgc-hx"><b>${JOB[k].name} Lv${myLv(k)}</b>
     <small>${lic(K.EMB[e].icon.split('#')[0], K.EMB[e].icon.split('#')[1], 14)}${K.EMB[e].name}<span class="dgc-star">${'★'.repeat(s)}</span></small>
     <small class="dgc-hfg">${worn.length ? worn.map((x) => lic(K.FORGE[x].icon[0], K.FORGE[x].icon[1], 14)).join('') + `<span>冒険の装備 ${worn.length}/4</span>` : '<span>冒険の装備はホームのクラフトで</span>'}</small></div></div>`;
@@ -190,7 +190,7 @@ async function heroDraw(k) {
   const img = $('#dgch3d'); if (!img) return;
   try {
     if (mySkin == null) { mySkin = G.ALLIES[k] ? G.ALLIES[k].look.skin : 12; try { const W = await (await import('../mine.js')).whoami(); const v = W && W.villager; if (v && Number.isFinite(+v.skin)) mySkin = +v.skin; } catch (e) { /* 見本 */ } }
-    const fg = forgeGet(), w = fg.fang > 0 ? K.FORGE.fang.tint[fg.fang - 1] : null;
+    const fg = K.wornForge(forgeGet(), ls().get('town.dg.forgewear', {}) || {}), wk = Object.keys(fg).find((x) => K.FORGE[x].p === 'w'), w = wk ? K.FORGE[wk].col(fg[wk]) : null;
     const look = { kind: 'villager', skin: mySkin, gear: k, armor: { ...playLook, ...K.forgeLook(fg) }, ...(w ? { tint: w } : {}) };
     const u = await (await import('./sprites.js')).spriteOf(look, 'right'); const i2 = $('#dgch3d'); if (i2) i2.src = u;
   } catch (e) { console.warn('模型', e); }
@@ -312,7 +312,7 @@ function tabMat(body) {
   body.innerHTML = `<h3 class="dgc-h">${lic('gem', '5ab0ff', 16)}<span>冒険の素材</span></h3>
     <ul class="dgc-mat">${['stone', 'hiden'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '作る')).join('')}</ul>
     <h3 class="dgc-h">${lic('skull', 'e05a48', 16)}<span>大ボスの素材</span></h3>
-    <ul class="dgc-mat">${['b_fang', 'b_wing', 'b_slime', 'b_sand'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '★・装備')).join('')}</ul>
+    <ul class="dgc-mat">${['b_fang', 'b_wing', 'b_slime', 'b_sand'].flatMap((k) => [k, k + '_r', k + '_s']).map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, ['ノーマル', 'レア', '激レア'][F.DROP[k].tier - 1])).join('')}</ul>
     <h3 class="dgc-h">${lic('key', 'd8a000', 16)}<span>鍵・宝箱</span></h3>
     <ul class="dgc-mat">${line(lic('key', 'd8a000', 18), '魔眼の鍵', eye.keys, 'ボス')}${line(lic('key', '4aa0e0', 18), '天翼の鍵', ang.keys, 'ボス')}${line(lic('gem', 'e0a020', 18), '大ボスの宝箱', chests, '開ける')}</ul>
     <h3 class="dgc-h">${lic('sparkles', '9a4ee0', 16)}<span>レイドの素材</span></h3>
@@ -632,8 +632,8 @@ function whereTo(drops) {
   return out.join('・') + 'に入った';
 }
 // 出た物のタイル：大きめのドット絵（pixic.js）＋名前 1 行＋右上に数の札。紋章はふちが光る
-const dTile = (k, n) => { const D = F.DROP[k], rare = !!(D.emb || D.keyOf); return `<li class="dgt${rare ? ' rare' : ''}"><img class="dgt-i" data-pix="${D.icon}" alt="" width="44" height="44"><b>${D.name}</b><em>${D.emb ? '紋章' : D.keyOf ? '鍵' : '×' + n}</em></li>`; };
-const dSort = (a, b) => (F.DROP[a[0]].emb || F.DROP[a[0]].keyOf ? 1 : 0) - (F.DROP[b[0]].emb || F.DROP[b[0]].keyOf ? 1 : 0); // 珍しい物はいちばん最後
+const dTile = (k, n) => { const D = F.DROP[k], rare = !!(D.emb || D.keyOf || D.tier === 3); return `<li class="dgt${rare ? ' rare' : D.tier === 2 ? ' t2' : ''}"><img class="dgt-i" data-pix="${D.icon}" alt="" width="44" height="44"><b>${D.name}</b><em>${D.emb ? '紋章' : D.keyOf ? '鍵' : '×' + n}</em></li>`; };
+const dRank = (k) => { const D = F.DROP[k]; return D.emb || D.keyOf ? 4 : D.tier || 0; }, dSort = (a, b) => dRank(a[0]) - dRank(b[0]); // 珍しい物ほど後に出る
 // 宝箱が開いたあと、出た物を 1 枚ずつタイルで出す（ポン・ポン・ポン。2〜3 列の格子）。宝箱の中から浮かぶ絵は出さない（BLANK）
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 function popItems(drops, sfx) {
@@ -657,7 +657,7 @@ function viewChest(run) {
   $('#dgcopen').addEventListener('click', async () => {
     try {
       const [{ chestReveal }, { sfx }] = await Promise.all([import('../play/chestfx.js'), import('../play/arcsfx.js')]);
-      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf || F.DROP[k].emb) || run.raid || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: BLANK, name: '大ボスの宝箱', again: false, takeLabel: '受け取る', onClose: open });
+      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf || F.DROP[k].emb || F.DROP[k].tier === 3) || run.raid || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: BLANK, name: '大ボスの宝箱', again: false, takeLabel: '受け取る', onClose: open });
       popItems(drops, sfx);
     } catch (e) { open(); }
   });
@@ -786,6 +786,7 @@ function addStyle() {
 .dgt{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 7px;border-radius:12px;background:linear-gradient(#fffdf6,#efe6d2);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 2px 0 rgba(0,0,0,.25);min-width:0}
 .dgt-i{width:44px;height:44px;image-rendering:pixelated}.dgt b{display:block;max-width:100%;font-size:12px;line-height:16px;color:#3a2a14;white-space:nowrap;letter-spacing:-.02em}
 .dgt em{position:absolute;top:-6px;right:-4px;font-style:normal;font-weight:900;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px;background:#e8a020;color:#fff;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.dgt.t2{background:linear-gradient(#f4f9ff,#d8e8ff);box-shadow:0 0 0 2px #4a8ae8,inset 0 -3px 0 rgba(0,0,0,.12),0 2px 0 rgba(0,0,0,.25)}.dgt.t2 em{background:#3a7ad8}
 .dgt.rare{background:radial-gradient(circle at 50% 35%,#fff8d8,#ffe7a0 70%,#f3c860);box-shadow:0 0 0 2px #f0c050,0 0 16px 3px rgba(255,214,90,.85)}.dgt.rare em{background:#b04a0a}
 .dgc-pop .dgt{transform:scale(0);opacity:0}.dgc-pop .dgt.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards}.dgc-pop .dgt.rare.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards,dgcEmbGlow 1.4s ease-in-out .42s infinite}
 .dgt-res{margin:0;padding:6px 4px 2px}.dgc-pop.c3 .dgt b,.dgt-res.c3 .dgt b{font-size:11px;letter-spacing:-.05em}

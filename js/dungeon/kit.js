@@ -69,16 +69,48 @@ export const BOSS_EMB_P = 0.12;
 
 export const embOpen = (E, top) => (top || 0) >= E.at;
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
-export const FORGE = {
-  fang: { part: '武器', mat: 'b_fang', icon: ['claw', 'c87a3a'], name: (w) => ['ぬしの牙' + w, 'ぬしの大牙' + w], d: ['攻撃 +8%', '攻撃 +16%'], cost: [{ b_fang: 3 }, { b_fang: 6, hiden: 1 }],
-    on: (f, l) => { f.atkMul = (f.atkMul || 1) * (1 + 0.08 * l); }, look: () => ({}), tint: ['#efe2c4', '#f6d88a'] },
-  wing: { part: 'よろい', mat: 'b_wing', icon: ['feather', '6a4ab0'], name: () => ['闇羽のよろい', '夜王のよろい'], d: ['速さ +6%', '速さ +12%'], cost: [{ b_wing: 3 }, { b_wing: 6, hiden: 1 }],
-    on: (f, l) => { f.spdMul = (f.spdMul || 1) * (1 + 0.06 * l); }, look: (l) => ({ body: l > 1 ? 'chain#3a2a68' : 'chain#5a4a90' }) },
-  slime: { part: 'すねあて', mat: 'b_slime', icon: ['droplet', '4cb85c'], name: () => ['ねばりのすねあて', '大王のすねあて'], d: ['HP 8% のシールド', 'HP 16% のシールド'], cost: [{ b_slime: 3 }, { b_slime: 6, hiden: 1 }],
-    on: (f, l) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * 0.08 * l); }, look: (l) => ({ legs: l > 1 ? 'leather#2f9a48' : 'leather#4cb85c', feet: l > 1 ? 'leather#247a38' : 'leather#3a9a4a' }) },
-  sand: { part: 'かんむり', mat: 'b_sand', icon: ['sparkles', 'e0a020'], name: () => ['金砂のかんむり', '黄金のかんむり'], d: ['会心率 +5%', '会心率 +10%'], cost: [{ b_sand: 3 }, { b_sand: 6, hiden: 2 }],
-    on: (f, l) => { f.critAdd = (f.critAdd || 0) + 0.05 * l; }, look: () => ({ head: 'gold#f2c230', crown: 1 }) },
+// 冒険の装備：大ボスごとに 全部位（武器・頭・胸・足）。素材は大ボスごとに ノーマル・レア・激レア の 3 種類
+//   1 段＝ノーマル 3 / 2 段（強）＝ノーマル 6・レア 2・秘伝 1 / 3 段（極）＝ノーマル 4・レア 3・激レア 1（1 段上の強さ・光るふち）
+//   深い大ボスほど強い（sc）。同じ部位は 1 つだけ着る（town.dg.forgewear）
+export const FBOSS = {
+  boss: { pre: 'ぬしの', wpre: 'ぬしの牙', col: ['#c87a3a', '#a85a22', '#ffb050'], mats: ['b_fang', 'b_fang_r', 'b_fang_s'], sc: 1 },
+  b50: { pre: '闇羽の', wpre: '闇羽の', col: ['#6a58b0', '#4a3890', '#b890ff'], mats: ['b_wing', 'b_wing_r', 'b_wing_s'], sc: 1.25 },
+  b75: { pre: 'ねばりの', wpre: 'ねばりの', col: ['#4cb85c', '#2f9a48', '#7af0a0'], mats: ['b_slime', 'b_slime_r', 'b_slime_s'], sc: 1.5 },
+  b100: { pre: '金砂の', wpre: '金砂の', col: ['#e0a020', '#c88a10', '#ffe060'], mats: ['b_sand', 'b_sand_r', 'b_sand_s'], sc: 1.75 },
 };
+export const FPART = { // 部位：名前・印・効く物（1 段の強さ。深さ sc と段 1〜3 をかける）
+  w: { part: '武器', noun: '', ic: 'sword', v: 6, d: (x) => `攻撃 +${x}%`, on: (f, x) => { f.atkMul = (f.atkMul || 1) * (1 + x / 100); } },
+  h: { part: '頭', noun: 'かんむり', ic: 'sun', v: 4, d: (x) => `会心率 +${x}%`, on: (f, x) => { f.critAdd = (f.critAdd || 0) + x / 100; } },
+  c: { part: '胸', noun: 'よろい', ic: 'shield', v: 6, d: (x) => `シールド ${x}%`, on: (f, x) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * x / 100); } },
+  l: { part: '足', noun: 'すねあて', ic: 'chevrons-right', v: 5, d: (x) => `速さ +${x}%`, on: (f, x) => { f.spdMul = (f.spdMul || 1) * (1 + x / 100); } },
+};
+const LV = ['', '・強', '・極'];
+const pv = (P, B, l) => Math.round(P.v * B.sc * l * 10) / 10;
+export const FORGE = {};
+for (const [bk, B] of Object.entries(FBOSS)) for (const [pk, P] of Object.entries(FPART)) {
+  const [n, r, s] = B.mats;
+  FORGE[bk + '_' + pk] = {
+    boss: bk, p: pk, part: P.part, mat: n, icon: [P.ic, B.col[0].slice(1)],
+    name: (w) => LV.map((x) => (pk === 'w' ? B.wpre + w : B.pre + P.noun) + x),
+    d: [1, 2, 3].map((l) => P.d(pv(P, B, l))),
+    cost: [{ [n]: 3 }, { [n]: 6, [r]: 2, hiden: 1 }, { [n]: 4, [r]: 3, [s]: 1 }],
+    col: (l) => B.col[l >= 3 ? 2 : l >= 2 ? 1 : 0],
+    on: (f, l) => P.on(f, pv(P, B, l)),
+    look: (l) => { const k = B.col[l >= 3 ? 2 : l >= 2 ? 1 : 0]; return pk === 'h' ? { head: 'gold' + k, crown: 1 } : pk === 'c' ? { body: 'chain' + k } : pk === 'l' ? { legs: 'leather' + k, feet: 'leather' + k } : {}; },
+  };
+}
+// 前の形（fang・wing・slime・sand＝1 部位ずつ）から今の形へ
+const OLDF = { fang: 'boss_w', wing: 'b50_c', slime: 'b75_l', sand: 'b100_h' };
+export function migrateForge(fg) { let ch = false; for (const [o, n] of Object.entries(OLDF)) if (fg && fg[o] != null) { if ((fg[o] | 0) > (fg[n] | 0)) fg[n] = fg[o] | 0; delete fg[o]; ch = true; } return ch; }
+// 着ている分だけ { id: 段 }。部位の指定がない時はその部位でいちばん強い物
+export function wornForge(fg, fw) {
+  const out = {};
+  for (const pk of Object.keys(FPART)) {
+    let id = fw && fw[pk]; if (!(id && FORGE[id] && (fg[id] | 0) > 0)) id = Object.keys(FORGE).filter((k) => FORGE[k].p === pk && (fg[k] | 0) > 0).sort((a, b) => FBOSS[FORGE[b].boss].sc * fg[b] - FBOSS[FORGE[a].boss].sc * fg[a])[0];
+    if (id) out[id] = Math.min(3, fg[id] | 0);
+  }
+  return out;
+}
 export const forgeLook = (fg) => Object.entries(fg || {}).reduce((o, [k, l]) => (FORGE[k] && l > 0 ? Object.assign(o, FORGE[k].look(l)) : o), {});
 // おすすめ（役わりごと）：手に入れた中から上の物
 const REC_EMB = { dps: ['star', 'slayer', 'backwater', 'blaze'], tank: ['phoenix', 'bulwark', 'aegis'], heal: ['banner', 'mender'], debuff: ['venom', 'gale', 'first'] };
@@ -113,7 +145,7 @@ export function applyKit(me, allies, kit) {
   if (B) { if (B.team) for (const f of allies) B.on(f); else B.on(me); }
   const st = Math.max(1, Math.min(3, (kit.embStar | 0) || 1)); // 紋章の★（大ボスの素材で上げる）：★ごとに 攻撃・回復 +5%
   if (B && st > 1) for (const f of B.team ? allies : [me]) { f.atkMul = (f.atkMul || 1) * (1 + 0.05 * (st - 1)); f.healMul = (f.healMul || 1) * (1 + 0.05 * (st - 1)); }
-  for (const [fk, l] of Object.entries(kit.forge || {})) if (FORGE[fk] && l > 0) FORGE[fk].on(me, Math.min(2, l | 0)); // 冒険の装備
+  for (const [fk, l] of Object.entries(kit.forge || {})) if (FORGE[fk] && l > 0) FORGE[fk].on(me, Math.min(3, l | 0)); // 冒険の装備（着ている分だけ。myKit で wornForge）
   const R = RAIDSET[kit.wear]; if (R && (kit.arm || []).length) R.on(me, kit.arm.length); // 持っていない装備は効かない
   applyPlayGear(me, kit.play);
 }

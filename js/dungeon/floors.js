@@ -133,11 +133,19 @@ export const seedOf = (run) => run.seed + ':fl' + run.floor + ':' + run.wins;
 export const DROP = {
   // icon：js/dungeon/lic.js の名前＋色
   stone: { name: 'ストーンのかけら', icon: 'gem#5ab0ff' }, // 遊ぶの「かけら」（ストーンを砕くと出る・振り直しに使う）と同じ物にする予定。いまは端末の中だけ
-  // 大ボスの素材（その大ボスの宝箱からだけ）
-  b_fang: { name: 'ぬしの牙', icon: 'claw#c87a3a' },
-  b_wing: { name: '闇の羽', icon: 'feather#6a4ab0' },
-  b_slime: { name: 'ねばり玉', icon: 'droplet#4cb85c' },
-  b_sand: { name: '金の砂', icon: 'sparkles#e0a020' },
+  // 大ボスの素材（その大ボスの宝箱からだけ）。tier：1＝ノーマル 2＝レア 3＝激レア（なかなか出ない）
+  b_fang: { name: 'ぬしの牙', icon: 'claw#c87a3a', tier: 1 },
+  b_fang_r: { name: 'ぬしの骨', icon: 'skull#e8dcc0', tier: 2 },
+  b_fang_s: { name: 'ぬしの心臓', icon: 'heart#ff5a48', tier: 3 },
+  b_wing: { name: '闇の羽', icon: 'feather#6a4ab0', tier: 1 },
+  b_wing_r: { name: 'コウモリの牙', icon: 'claw#b0a0e0', tier: 2 },
+  b_wing_s: { name: '闇夜の月', icon: 'moon#c08aff', tier: 3 },
+  b_slime: { name: 'ねばり玉', icon: 'droplet#4cb85c', tier: 1 },
+  b_slime_r: { name: 'スライムの核', icon: 'heart#3ad070', tier: 2 },
+  b_slime_s: { name: '大王の宝玉', icon: 'gem#2fe0a0', tier: 3 },
+  b_sand: { name: '金の砂', icon: 'sparkles#e0a020', tier: 1 },
+  b_sand_r: { name: 'ファラオの包帯', icon: 'web#e8dcc0', tier: 2 },
+  b_sand_s: { name: 'ファラオの黄金の目', icon: 'eye#ffcf3a', tier: 3 },
   shard: { name: 'ストーンのかけら', icon: 'gem#5ab0ff', old: 'stone' }, // 前の「紋章のかけら」。もう出ない。持っていた分は ストーンのかけら へ（moveOldShard）
   hiden: { name: '秘伝のかけら', icon: 'star#e0a020' },
   ekey: { name: '魔眼の鍵', icon: 'key#d8a000', set: 'eye', keyOf: true },
@@ -152,7 +160,8 @@ export const DROP = {
 for (const [k, E] of Object.entries(EMB)) if (E.boss) DROP['emb_' + k] = { name: E.name, icon: E.icon, emb: k }; // 宝箱から出る紋章
 // 前の 紋章のかけら（shard）を ストーンのかけら（stone）へ置きかえる（端末の town.dg.bag）
 export function moveOldShard(bag) { if (bag && bag.shard > 0) { bag.stone = (bag.stone || 0) + bag.shard; delete bag.shard; return true; } return false; }
-export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材
+export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材（ノーマル。レアは _r・激レアは _s）
+export const RARE_P = [0.18, 0.025]; // 大ボスの宝箱で レア・激レア が出る割合（深い階ほど少し上がる）
 export function rollDrop(run) {
   const R = G.makeRng('drop:' + run.seed + ':' + run.floor + ':' + run.wins), t = floorType(run.floor), out = {};
   const add = (k, n) => { if (n > 0) out[k] = (out[k] || 0) + n; };
@@ -162,7 +171,10 @@ export function rollDrop(run) {
   else if (run.raid) { add('stone', 8); add('hiden', 1); }
   else if (t === 'boss') { // 大ボスの宝箱：深い階ほど多い（25 階＝1 … 100 階＝4）。その大ボスの素材・かけら・まれに鍵（レイドの素材は入れない）
     const d = Math.max(1, Math.round(run.floor / 25));
-    add(BOSS_MAT[bossOf(run.floor)] || 'b_fang', 1 + d + R.int(2)); add('stone', 2 + 2 * d);
+    const bm = BOSS_MAT[bossOf(run.floor)] || 'b_fang';
+    add(bm, 1 + d + R.int(2)); add('stone', 2 + 2 * d);
+    if (R() < RARE_P[0] * (1 + 0.1 * (d - 1))) add(bm + '_r', 1); // レア
+    if (R() < RARE_P[1] * (1 + 0.1 * (d - 1))) add(bm + '_s', 1); // 激レア（なかなか出ない）
     if (d >= 2 || R() < 0.5) add('hiden', d >= 4 ? 2 : 1);
     const kp = KEYP * (1 + 0.5 * (d - 1)); if (R() < kp) add('ekey', 1); if (R() < kp) add('akey', 1);
   }
