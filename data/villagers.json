@@ -2472,5 +2472,23 @@
   "hidden": false,
   "display": "o___x.08",
   "joinedAt": "18:45"
+ },
+ {
+  "key": "3c374374a3",
+  "igId": "6cd4bdaaaab99912",
+  "name": "_hi.n0k",
+  "userHash": "a96855d2782f1a43",
+  "skin": 108,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "08-08",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "_hi.n0k",
+  "via": "dm",
+  "joinedAt": "19:41"
  }
 ]
