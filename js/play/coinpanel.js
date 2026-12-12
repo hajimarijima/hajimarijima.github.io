@@ -27,6 +27,7 @@ function demoBackend(config) {
       return view({ runner: { got, room: coinRunnerRoom(config, day) }, ...(mg.length ? { missionsGot: mg } : {}) });
     }
     if (body.t === 'medal') { pay(C.price.medal[0]); return view({ medals: C.price.medal[1] }); }
+    if (body.t === 'forge') { pay(C.price.forge[body.lv]); return view({ forged: `${body.k}:${body.lv}` }); }
     if (body.t === 'medicine') { pay(C.price.medicine); return view({ medicine: 1 }); }
     if (body.t === 'gacha') { // 受け口と同じ：段 → その段の中から 1 つ。持っている物なら dupBack 枚もどす
       const kind = body.kind === 'room' ? 'room' : 'look';

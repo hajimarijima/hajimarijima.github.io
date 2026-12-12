@@ -819,7 +819,7 @@ async function main() {
     }
     setTab(k);
     if (advOn && !gearNew && k === 'gear') { advWearEl.hidden = false; import('./gearhub.js').then(async (m) => { advWearUi = advWearUi || m.wearSection(advWearEl); advWearUi.refresh(); if (!guest && (await m.flushDgShards(store))) bag.refresh(); }); }
-    if ((gearNew || advOn) && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl, store); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
+    if ((gearNew || advOn) && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl, store, coinOn ? coinCl() : null); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
     renderer.setAnimationLoop(stage.hidden ? null : frame);
     if (!stage.hidden) resize();
   }

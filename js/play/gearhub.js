@@ -39,7 +39,7 @@ export async function flushDgShards(store) {
 }
 
 // 材料：アイコン 持っている/いる。足りない物は赤
-const matNeed = (c, bag) => `<span class="dgc-need">${Object.entries(c).map(([m, n]) => `<span class="dgc-nd t${DROP[m].tier || 1}${(bag[m] || 0) >= n ? '' : ' no'}" title="${esc(DROP[m].name)}"><i>${dIc(m, 16)}</i><b>${bag[m] || 0}/${n}</b></span>`).join('')}</span>`;
+const matNeed = (c, bag, first = '') => `<span class="dgc-need${first && Object.keys(c).length > 2 ? ' c2' : ''}">${first}${Object.entries(c).map(([m, n]) => `<span class="dgc-nd t${DROP[m].tier || 1}${(bag[m] || 0) >= n ? '' : ' no'}" title="${esc(DROP[m].name)}"><i>${dIc(m, 16)}</i><b>${bag[m] || 0}/${n}</b></span>`).join('')}</span>`;
 // 冒険の装備のアイコン：島の防具・武器と同じドット絵（icons/）を素材の色に塗り直す（明るい所・暗い所はそのまま＝立体感を残す）。杖は同じ描き方でここで描く
 const FG_PART = { w: '武器', h: '頭', c: '胸', l: '足' };
 const STAFF = [ // 16×16 の杖（左上から光：明るい縁と暗い縁）。o=縁 w=白 h=明るい m=中 d=暗い b=木の明るい c=木 e=木の暗い
@@ -71,25 +71,33 @@ export function fillFgIcons(root) { root.querySelectorAll('img[data-fgi]').forEa
 //   ボタンは 1 つ：持っていない→作る／持っているが着ていない→着る／着ている→強化する（3 段目は激レアを使う。材料がそろえば必ずできる）
 //   段の見せ方：アイコンの枠 ★1 銅・★2 銀・★3 金（光る）と、名前の横の小さな ★
 const BOSS_NAME = { boss: '洞窟のぬし', b50: '闇の大コウモリ', b75: '大王スライム', b100: '深淵のファラオ' };
-export function forgeSection(el, store) {
+export function forgeSection(el, store, coinP) { // coinP：島コインの受け口（coinpanel.js の coinClient。Promise）。無い時は素材だけ
   addCss();
-  let busy = false;
+  let busy = false, cl = null, err = '';
+  const price = (l) => (cl && cl.S && cl.S.price && Array.isArray(cl.S.price.forge) ? cl.S.price.forge[l] || 0 : 0);
+  const coinNeed = (l) => { const p = price(l); return p ? `<span class="dgc-nd${cl.S.coin >= p ? '' : ' no'}" title="島コイン"><i><img class="pixel" src="icons/coin.svg" alt="島コイン" width="16" height="16"></i><b>${p}</b></span>` : ''; };
   const draw = () => {
     const fg = forgeGet(), bag = lsGet(BAG, {}) || {}, worn = wornGet();
     const row = (fk) => {
-      const F0 = K.FORGE[fk], l = fg[fk] | 0, on = worn[fk] > 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n), sl = Math.max(1, l); // 今の段（持っていない物は ★1 の見本）
+      const F0 = K.FORGE[fk], l = fg[fk] | 0, on = worn[fk] > 0, c = F0.cost[l], ok = c && (!coinP || (cl && cl.S && cl.S.coin >= price(l))) && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n), sl = Math.max(1, l); // 今の段（持っていない物は ★1 の見本）
       const act = l && !on ? `<button type="button" class="dg-btn sub" data-fw="${fk}">着る</button>` : c ? `<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強化する' : '作る'}</button>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`;
       return `<li class="${l ? 'have' : ''}${on ? ' on' : ''}${sl >= 3 ? ' l3' : ''}"><span class="dgc-fgi f${sl}">${fgIcon(fk, sl)}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, sl))}</b>${elemIcon(F0.el, 14)}<i class="dgc-st s${sl}">${K.forgeRank(sl)}</i><i class="dgc-pt">${FG_PART[F0.p]}</i><small>${esc(F0.d[sl - 1])}</small></span>
-        <span class="dgc-fg2">${l && !on ? `<small class="dgc-fgc"><span>${K.forgeRank(l)} まで作った</span></small>` : c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}${act}</span></span></li>`;
+        <span class="dgc-fg2">${l && !on ? `<small class="dgc-fgc"><span>${K.forgeRank(l)} まで作った</span></small>` : c ? matNeed(c, bag, coinNeed(l)) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}${act}</span></span></li>`;
     };
-    el.innerHTML = `<h2>${icon('hammer', { size: 20 })}<span>冒険の素材で作る装備</span></h2><p class="dgc-fgk"><span class="t1">ノーマル</span><span class="t2">レア</span><span class="t3">激レア</span></p>` + Object.entries(K.FBOSS).map(([bk, B]) => `<h3 class="dgc-fgb">${dIc(B.mats[0], 18)}<span>${BOSS_NAME[bk]}</span></h3><ul class="dgc-fg">${Object.keys(K.FPART).map((pk) => row(bk + '_' + pk)).join('')}</ul>`).join('');
+    el.innerHTML = `<h2>${icon('hammer', { size: 20 })}<span>冒険の素材で作る装備</span></h2>${err ? `<p role="status" style="color:#c0392b;font-weight:800;font-size:14px;white-space:nowrap;margin:0 0 6px">${err}</p>` : ''}<p class="dgc-fgk"><span class="t1">ノーマル</span><span class="t2">レア</span><span class="t3">激レア</span></p>` + Object.entries(K.FBOSS).map(([bk, B]) => `<h3 class="dgc-fgb">${dIc(B.mats[0], 18)}<span>${BOSS_NAME[bk]}</span></h3><ul class="dgc-fg">${Object.keys(K.FPART).map((pk) => row(bk + '_' + pk)).join('')}</ul>`).join('');
     fillFgIcons(el);
     el.querySelectorAll('[data-fg]').forEach((b) => b.addEventListener('click', async () => {
       const fk = b.dataset.fg, F0 = K.FORGE[fk], fg2 = forgeGet(), l = fg2[fk] | 0, c = F0.cost[l]; if (!c || busy) return;
       const bg = lsGet(BAG, {}) || {}; if (!Object.entries(c).every(([m, n]) => (bg[m] || 0) >= n)) return;
       const take = (cc) => { const b2 = lsGet(BAG, {}) || {}; for (const [m, n] of Object.entries(cc)) b2[m] = Math.max(0, (b2[m] || 0) - n); lsSet(BAG, b2); };
       const up = () => { const f3 = forgeGet(); f3[fk] = l + 1; lsSet(FORGE_K, f3); const fw = fwGet(); fw[F0.p] = fk; lsSet(FW_K, fw); };
-      take(c); up(); // 作る・強化する、どちらも材料がそろえば必ずできる（受け口には聞かない）
+      err = '';
+      if (coinP) { // 先に島コインを払う（受け口）。払えた時だけ素材を使って作る
+        busy = true; b.disabled = true;
+        try { await cl.call({ t: 'forge', k: fk, lv: l }); } catch (e) { busy = false; err = 'うまく作れませんでした。もう一度押してね'; draw(); return; }
+        busy = false;
+      }
+      take(c); up(); // 作る・強化する、どちらも材料と島コインがそろえば必ずできる
       if (!l) { draw(); return; }
       busy = true; b.disabled = true;
       try {
@@ -100,6 +108,7 @@ export function forgeSection(el, store) {
     }));
     el.querySelectorAll('[data-fw]').forEach((b) => b.addEventListener('click', () => { const fk = b.dataset.fw, fw = fwGet(); fw[K.FORGE[fk].p] = fk; lsSet(FW_K, fw); draw(); }));
   };
+  if (coinP) Promise.resolve(coinP).then(async (c) => { cl = c; c.subs.push(() => { if (!busy) draw(); }); if (!c.S) await c.call(undefined); else draw(); }).catch(() => {});
   draw();
   return { refresh: draw };
 }
@@ -241,7 +250,7 @@ function addCss() {
 .dgc-st{flex:none;font-style:normal;font-size:10px;letter-spacing:-1px;line-height:1}.dgc-st.s1{color:#b8733a}.dgc-st.s2{color:#8a98ac}.dgc-st.s3{color:#e0a020;text-shadow:0 0 3px rgba(255,210,80,.9)}
 .gh-fgw>span>span.f1 .dgc-fgim{box-shadow:0 0 0 2px #b8733a;border-radius:4px}.gh-fgw>span>span.f2 .dgc-fgim{box-shadow:0 0 0 2px #a8b4c4;border-radius:4px}.gh-fgw>span>span.f3 .dgc-fgim{box-shadow:0 0 0 2px #e0a820,0 0 8px rgba(255,210,80,.9);border-radius:4px}
 .dgc-fgim.l3{filter:drop-shadow(0 0 3px rgba(255,220,90,1)) drop-shadow(0 2px 0 rgba(0,0,0,.18))}
-.dgc-fg2 .dgc-need{min-width:0}@media (max-width:380px){.dgc-fg2 .dgc-need{column-gap:3px}.dgc-fg2 .dgc-nd{padding:1px 3px;gap:2px}.dgc-fg2 .dgc-nd i{width:20px;height:20px}.dgc-fg2 .dgc-nd b{font-size:12px}.dgc-fg2 .dg-btn{padding-left:9px;padding-right:9px;font-size:13px}} /* 360 でも材料 3 つが切れない */
+.dgc-fg2 .dgc-need{min-width:0}.dgc-fg2 .dgc-need.c2{grid-template-columns:repeat(2,max-content)}@media (max-width:380px){.dgc-fg2 .dgc-need{column-gap:3px}.dgc-fg2 .dgc-nd{padding:1px 3px;gap:2px}.dgc-fg2 .dgc-nd i{width:20px;height:20px}.dgc-fg2 .dgc-nd b{font-size:12px}.dgc-fg2 .dg-btn{padding-left:9px;padding-right:9px;font-size:13px}} /* 360 でも材料 3 つが切れない */
 .dgc-pt{flex:none;font-style:normal;font-size:11px;font-weight:800;padding:0 6px;border-radius:6px;background:#3a7ad8;color:#fff;line-height:17px}
 .gh-fgw>span{display:flex;gap:6px;min-width:0}.gh-fgw>span>span{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:800}.gh-fgw>span>span.off{opacity:.3;filter:grayscale(1)}.gh-fgw em{font-style:normal;display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin-left:2px;line-height:1.1}.gh-fgw em .dg-el{padding:0!important;margin:0!important;min-width:0}.gh-fgw .dgc-fgim{width:26px;height:26px;image-rendering:pixelated}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}

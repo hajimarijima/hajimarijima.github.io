@@ -511,6 +511,15 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       const fid = r.j.gacha.id; rv = [0.999, 0, 0]; r = await call('/play/coin', tk, { t: 'gacha', kind: 'room' }); assert.deepStrictEqual([r.j.gacha.id, r.j.gacha.dup, r.j.gacha.back], [fid, false, 0], '同じ家具でももどさず、そのまま渡す');
       const sim2 = WS.simulate(C, life.bob, [], JSON.parse(store.get(dk)).gains);
       assert.ok(sim2.results.every((x) => x.ok)); assert.deepStrictEqual([sim2.L.looks, sim2.L.furn, sim2.L.coin], [[firstN[0]], { [fid]: 2 }, 30]);
+      { // 冒険の装備を作る・強化する：島コインを払う（素材は端末の中）。同じ日に同じ段は 2 回引かない・足りない時と変な形ははねる
+        const keep = store.get(dk); assert.deepStrictEqual(WS.COIN_DEF.price.forge, [100, 200, 400]);
+        C.coin.price = { forge: [10, 20, 40] }; W._resetSiteConfig();
+        r = await call('/play/coin', tk, { t: 'forge', k: 'b50_w', lv: 0 }); assert.deepStrictEqual([r.status, r.j.paid, r.j.coin], [200, 10, 20], JSON.stringify(r.j));
+        r = await call('/play/coin', tk, { t: 'forge', k: 'b50_w', lv: 0 }); assert.deepStrictEqual([r.j.paid, r.j.coin], [undefined, 20]);
+        assert.match((await call('/play/coin', tk, { t: 'forge', k: 'b50_w', lv: 2 })).j.error, /足りない/);
+        for (const bad of [{ k: '../x', lv: 0 }, { k: 'b50_w', lv: 3 }, { k: 'b50_w', lv: '0' }]) assert.strictEqual((await call('/play/coin', tk, { t: 'forge', ...bad })).status, 400);
+        store.set(dk, keep);
+      }
       assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'room', item: 'L001' }).ok, false, 'インテリアは家具だけ');
       assert.strictEqual(WS.applyOp(C, { inv: [] }, { t: 'own', kind: 'look', item: '../x' }).ok, false, '知らない形は通さない');
       assert.ok(GC.look.length > 100 && GC.room.length > 50 && GC.look.every((x) => /^(L\d{3}|S\d{1,3})$/.test(x[0])) && GC.room.every((x) => /^F:[a-z0-9_]{1,40}$/.test(x[0])), '一覧の id');

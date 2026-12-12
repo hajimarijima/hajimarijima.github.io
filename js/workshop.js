@@ -260,7 +260,7 @@ export const COIN_DEF = {
     library: { name: '図書館', hour: 15, sale: 0, sales: [0, 0] },
     school: { name: '学校', hour: 15, sale: 0, sales: [0, 0] },
   },
-  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300 },
+  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300, forge: [100, 200, 400] }, // forge：冒険の装備を 作る・★2 へ強化・★3 へ強化（12/12 本人「装備を作る・強化する時もコインがいる」）
   roulette: { min: 1, max: 100, perDay: 50 }, // 1 回に賭ける合計の枚数の幅・1 日に回せる数
   runner: { perRun: 30, perDay: 100, maxSpeed: 16, perM: 0.25 }, // 島ダッシュ：1 回・1 日にもらえる島コイン、1 秒に走れる m・1 m あたりのコインの数の上限（ありえない記録をはねる）
   gacha: { rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, roomRate: { N: 66, R: 28, SR: 5, SSR: 1 }, skinRate: 0.18, dupBack: 20 }, // 段の確率は gacha_test.html と同じ（着せ替え・インテリア）。持っている物が出たら dupBack 枚もどす
@@ -343,7 +343,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）

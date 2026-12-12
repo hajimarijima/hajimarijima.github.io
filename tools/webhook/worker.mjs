@@ -2237,7 +2237,7 @@ export const COIN_DEF = {
     library: { name: '図書館', hour: 15, sale: 0, sales: [0, 0] },
     school: { name: '学校', hour: 15, sale: 0, sales: [0, 0] },
   },
-  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300 },
+  price: { medal: [100, 10], medicine: 10, gachaLook: 300, gachaRoom: 300, forge: [100, 200, 400] }, // forge：冒険の装備を 作る・★2 へ強化・★3 へ強化（12/12 本人「装備を作る・強化する時もコインがいる」）
   roulette: { min: 1, max: 100, perDay: 50 }, // 1 回に賭ける合計の枚数の幅・1 日に回せる数
   runner: { perRun: 30, perDay: 100, maxSpeed: 16, perM: 0.25 }, // 島ダッシュ：1 回・1 日にもらえる島コイン、1 秒に走れる m・1 m あたりのコインの数の上限（ありえない記録をはねる）
   gacha: { rate: { N: 70, R: 25, SR: 4.2, SSR: 0.8 }, roomRate: { N: 66, R: 28, SR: 5, SSR: 1 }, skinRate: 0.18, dupBack: 20 }, // 段の確率は gacha_test.html と同じ（着せ替え・インテリア）。持っている物が出たら dupBack 枚もどす
@@ -2320,7 +2320,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -3211,6 +3211,13 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (dup) dayCoin(day, C.gacha.dupBack, 'gacha', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 持っている物：島コインを少しもどす（1 日の上限に数えない）
     else (day.gains = day.gains || []).push({ id: rid(), t: 'own', kind, item: it.id, name: it.name, at: new Date(nowMs).toISOString() }); // 持ち物に入れるのは毎日の更新（その日の記録といっしょに書くので書き込みは増えない）
     await save(); return view({ gacha: { kind, ...it, dup, back: dup ? C.gacha.dupBack : 0 } });
+  }
+  if (t === 'forge') { // 冒険の装備を作る・強化する（js/play/gearhub.js）：{ k: 装備の名前, lv: 今の段 0〜2 }。素材と段は端末の中なので、ここでは島コインだけ引く。同じ日に同じ段は 2 回引かない（返事が届かず、もう一度押した時）
+    const lv = body.lv, k = String(body.k || ''), key = `${k}:${lv}`;
+    if (!/^[a-z0-9]{1,12}_[whcl]$/.test(k) || !Number.isInteger(lv) || !Array.isArray(C.price.forge) || !(C.price.forge[lv] > 0)) return res({ error: 'bad op' }, 400);
+    if ((day.forged || []).includes(key)) return view({ forged: key });
+    if (!(await pay(C.price.forge[lv], 'forge'))) return res({ error: '島コインが足りない' }, 400);
+    (day.forged = day.forged || []).push(key); await save(); return view({ forged: key, paid: C.price.forge[lv] });
   }
   if (t === 'park') { // 遊園地の入園（ためし・管理者だけ）：その日（JST。day は pd:日付:人）の入園券。島コイン PARK_PRICE 枚。同じ日に 2 回は払わない（書かずにそのまま返す）
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
