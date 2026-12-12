@@ -2419,5 +2419,23 @@
   "display": "shoma.kato05",
   "via": "dm",
   "joinedAt": "17:56"
+ },
+ {
+  "key": "f3bbccfa15",
+  "igId": "43f19d439148858d",
+  "name": "y_2ulyx",
+  "userHash": "a21ed8712748b82e",
+  "skin": 32,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "12-09",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "y_2ulyx",
+  "via": "dm",
+  "joinedAt": "18:19"
  }
 ]
