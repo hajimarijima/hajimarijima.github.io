@@ -117,11 +117,11 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     const store = new Map();
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const life = { bob: { level: 1, badges: {}, slots: 9, inv: [{ item: 'log', n: 2 }, { item: 'fish_aji', n: 6 }, { item: 'treasure_box', n: 1 }, null, null, null, null, null, null] } };
-    let wsJson = { applied: {}, seen: [] }, advOnT = false;
+    let wsJson = { applied: {}, seen: [] }, advOnT = false, lkPost = 'ABCde1';
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url) => {
       const u = String(url);
-      if (u.endsWith('/data/config.json')) { const C = cfg(); C.adventure = { ...C.adventure, on: advOnT }; return new Response(JSON.stringify(C), { status: 200 }); }
+      if (u.endsWith('/data/config.json')) { const C = cfg(); C.adventure = { ...C.adventure, on: advOnT, like: { src: 'post', post: lkPost } }; return new Response(JSON.stringify(C), { status: 200 }); }
       if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 });
       if (u.endsWith('/data/workshop.json')) return new Response(JSON.stringify(wsJson), { status: 200 });
       return new Response('{}', { status: 404 });
@@ -186,10 +186,10 @@ module.exports = function workshopTests({ at, t, ROOT }) {
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 5 })).status, 403, '冒険のかけらは管理者だけ'); assert.strictEqual((await call('/shop/dgshard', tk, { do: 'forge', id: 'boss_w', lv: 1 })).status, 403, '強くするのも管理者だけ');
         assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'bow' })).status, 403, '冒険を出す前は記録も管理者だけ');
         // 冒険をみんなに出した時（config.adventure.on）：かけらを入れる・クラス・記録だけ開く。1 日 60 個まで。ストーン作りと強化は管理者だけのまま
-        const LK = (h) => JSON.stringify({ followers: 1, at: 'x', likes: { latest: 730, sum10: 2100, at: new Date(Date.now() - h * 3600e3).toISOString() } });
+        const LK = (h) => JSON.stringify({ followers: 1, at: 'x', likes: { latest: 730, sum10: 2100, at: new Date(Date.now() - h * 3600e3).toISOString(), code: 'ABCde1', postId: '5', post: 410, postAt: new Date(Date.now() - h * 3600e3).toISOString() } });
         store.set('stats', LK(1)); assert.ok(!('likes' in (await call('/me', tk)).j), '冒険を出す前は、いいねの数を返さない');
         advOnT = true; W._resetSiteConfig();
-        assert.deepStrictEqual((await call('/me', tk)).j.likes, { latest: 730, sum10: 2100 }); store.set('stats', LK(30)); assert.ok(!('likes' in (await call('/me', tk)).j), '1 日より古い数は使わない');
+        assert.deepStrictEqual((await call('/me', tk)).j.likes, { latest: 730, sum10: 2100, post: 410 }); lkPost = ''; W._resetSiteConfig(); assert.ok(!('post' in (await call('/me', tk)).j.likes), '投稿を決めていない間は返さない'); lkPost = 'ABCde1'; W._resetSiteConfig(); store.set('stats', LK(30)); assert.ok(!('likes' in (await call('/me', tk)).j), '1 日より古い数は使わない');
         store.delete('stats'); r = await call('/me', tk); assert.strictEqual(r.status, 200, '数がなくても /me は動く'); assert.ok(!('likes' in r.j));
         r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200, r.j && r.j.why); assert.strictEqual(r.j.op.shards, 50);
         r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.op.shards, 10, '1 日 60 個まで');

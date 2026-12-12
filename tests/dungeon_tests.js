@@ -506,8 +506,9 @@ module.exports = function dungeonTests({ at, ROOT }) {
     run0.floor = 25; const f0 = F.fighters(run0); assert.strictEqual(JSON.stringify(G.simulate(f0.a, f0.e, { seed: 5 }).events), JSON.stringify(r.events), '★の分は入れない');
     assert.ok(r.events.some((x) => x.t === 'hit' && x.pet), '呼び出した仲間も攻撃する');
     // いいね応援：100 いいねごとに +5%・最大 +50%。数え方は設定 1 つ。読めない時は 0 で前と同じ戦い
-    { const P = F.likePct, n = (x) => ({ latest: x, sum10: x * 3 });
-      assert.deepStrictEqual([0, 99, 100, 730, 1000, 99999].map((x) => P(n(x))), [0, 0, 5, 35, 50, 50]); assert.strictEqual(P(n(200), { src: 'sum10' }), 30); assert.strictEqual(P(n(200), { src: 'latest' }), 10);
+    { const P = F.likePct, n = (x) => ({ post: x, latest: x * 2, sum10: x * 3 });
+      assert.deepStrictEqual([0, 99, 100, 730, 1000, 99999].map((x) => P(n(x))), [0, 0, 5, 35, 50, 50]); assert.strictEqual(P(n(200), { src: 'sum10' }), 30); assert.strictEqual(P(n(200), { src: 'latest' }), 20); assert.strictEqual(P({ latest: 900, sum10: 900 }, { src: 'post', post: '' }), 0, '投稿を決めていない間は +0%');
+      { const A = JSON.parse(rd('data/config.json')).adventure; assert.ok(A.like.src === 'post' && typeof A.like.post === 'string' && A.like.per === 100 && A.like.add === 5 && A.like.max === 50 && A.classLv === 5); }
       for (const x of [null, undefined, {}, { latest: null }, { latest: 'x' }, n(-5)]) assert.strictEqual(P(x, null), 0);
       const mk = (like, o = {}) => { const r3 = F.newClimb('lk', { key: 'sword', lv: 10, who: 'a' }, [{ id: 'b', key: 'mage', lv: 10 }], o); r3.like = like; return F.fighters(r3); }, M = (f) => f.atkMul || 1;
       const z = mk(undefined), f35 = mk(35); assert.deepStrictEqual(mk(0), z, '0% は前と同じ'); f35.a.forEach((f, i) => assert.ok(Math.abs(M(f) / M(z.a[i]) - 1.35) < 1e-9, '味方みんな')); f35.e.forEach((f, i) => assert.strictEqual(M(f), M(z.e[i]), '敵には付かない'));

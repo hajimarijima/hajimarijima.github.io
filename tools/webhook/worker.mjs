@@ -125,16 +125,21 @@ export function likeNums(list) {
   const a = (list || []).slice(0, 10).map((m) => (Number.isInteger(m && m.like_count) && m.like_count >= 0 ? m.like_count : null)), ok = a.filter((x) => x != null);
   return ok.length ? { latest: a[0] || 0, sum10: ok.reduce((x, y) => x + y, 0) } : null;
 }
+// 決めた投稿（config.adventure.like.post）の短い番号：番号だけでも、投稿の URL（/p/〇〇/・/reel/〇〇/）でもよい。空・変な値は ''
+export function likeCode(s) {
+  const t = String(s || '').trim(), m = /\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,40})/.exec(t);
+  return m ? m[1] : /^[A-Za-z0-9_-]{5,40}$/.test(t) ? t : '';
+}
 const LIKE_OLD = 24 * 3600e3; // これより古い数は使わない（+0%）
 // インスタを読む：フォロワー数と（要る時）最近の投稿のコメントの数。できれば 1 回で（だめなら分けて読む）
-async function readInsta(env, withMedia) {
+async function readInsta(env, withMedia, code = '') {
   const api = /^IG/.test(env.IG_TOKEN) ? 'https://graph.instagram.com/v21.0' : 'https://graph.facebook.com/v21.0';
   const id = encodeURIComponent(env.IG_USER_ID), tok = encodeURIComponent(env.IG_TOKEN);
   const n = Math.min(50, Math.max(1, Number(env.POLL_POSTS || 10)));
   const toMap = (list) => { const o = {}; for (const m of list || []) o[String(m.id)] = Number(m.comments_count) || 0; return o; };
-  if (withMedia) { // いいねの数（like_count）も同じ 1 回で読む（呼び出しは増えない）。読めない時は分けて読む方へ（いいねはなし＝冒険の応援は前の数のまま・古くなれば +0%）
-    const r = await fetch(`${api}/${id}?fields=followers_count,media.limit(${n}){id,comments_count,like_count}&access_token=${tok}`);
-    if (r.ok) { const j = await r.json(), list = j.media && j.media.data; return { followers: j.followers_count, media: toMap(list), likes: likeNums(list) }; }
+  if (withMedia || code) { // いいねの数（like_count）も同じ 1 回で読む（呼び出しは増えない）。読めない時は分けて読む方へ（いいねはなし＝冒険の応援は前の数のまま・古くなれば +0%）
+    const r = await fetch(`${api}/${id}?fields=followers_count,media.limit(${n}){id,comments_count,like_count${code ? ',shortcode' : ''}}&access_token=${tok}`);
+    if (r.ok) { const j = await r.json(), list = j.media && j.media.data; return { followers: j.followers_count, media: toMap(list), likes: likeNums(list), list: list || [] }; }
   }
   const r = await fetch(`${api}/${id}?fields=followers_count&access_token=${tok}`);
   if (!r.ok) { console.log('インスタを読めませんでした', r.status); return null; }
@@ -146,21 +151,38 @@ async function readInsta(env, withMedia) {
   return out;
 }
 
+// 決めた投稿 1 件のいいね：いつもの 10 件に入っていればその数（呼び出しは増えない）。外れた時だけ 1 回多く読む（1 時間に 1 回まで）。投稿の id は前に見つけた物を使い、まだ知らない時は最近の 50 件から探す
+async function readPostLikes(env, got, code, id0, nowMs) {
+  const pick = (m) => (m && Number.isInteger(m.like_count) && m.like_count >= 0 ? { code, postId: String(m.id), post: m.like_count, postAt: new Date(nowMs).toISOString() } : null);
+  const hit = (got.list || []).find((m) => m && m.shortcode === code); if (hit) return pick(hit);
+  if (!got.list || new Date(nowMs).getUTCMinutes() >= 30) return null;
+  const api = /^IG/.test(env.IG_TOKEN) ? 'https://graph.instagram.com/v21.0' : 'https://graph.facebook.com/v21.0', tok = encodeURIComponent(env.IG_TOKEN);
+  try {
+    const r = await fetch(id0 ? `${api}/${encodeURIComponent(id0)}?fields=id,like_count&access_token=${tok}` : `${api}/${encodeURIComponent(env.IG_USER_ID)}/media?fields=id,shortcode,like_count&limit=50&access_token=${tok}`);
+    if (!r.ok) return null; const j = await r.json();
+    return pick(id0 ? { ...j, id: id0 } : (j.data || []).find((m) => m && m.shortcode === code));
+  } catch (e) { return null; }
+}
+
 // 2) の間隔（分）。cron の時刻（分）がこれで割り切れる時だけ読む
 export const pollEveryMin = (env) => Math.min(1440, Math.max(30, Math.floor(Number(env && env.POLL_EVERY_MIN) || 60)));
 async function poll(env, nowMs = Date.now()) {
   if (!env.IG_TOKEN || !env.IG_USER_ID || !(env.TOWN_KV || env.PLAY_DB)) return;
   const kv = await kvOf(env, nowMs);
   const withMedia = !!env.GH_DISPATCH_TOKEN && env.POLL_COMMENTS !== 'off';
-  const got = await readInsta(env, withMedia);
+  const LC = ((await siteConfig(env, nowMs).catch(() => ({}))).adventure || {}).like || {}, code = likeCode(LC.post);
+  const got = await readInsta(env, withMedia, code);
   if (!got) return;
   // フォロワー数（変わって 10 分以上たった時か、6 時間たった時だけ KV に書く）
   if (typeof got.followers === 'number') {
     let st = null;
     try { st = JSON.parse((await kv.get('stats')) || 'null'); } catch (e) { st = null; }
     const age = st ? nowMs - Date.parse(st.at || 0) : Infinity;
-    // いいね（likes）は、フォロワー数を書く時にいっしょに入れる。いいねだけで書くのは 100 の位が変わった時だけ（書く回数を増やさない。D1 の時は KV は 0 回）
-    const L0 = (st && st.likes) || null, L1 = got.likes ? { ...got.likes, at: new Date(nowMs).toISOString() } : L0, h = (x) => (x ? Math.min(10, Math.floor(x.latest / 100)) + ':' + Math.min(10, Math.floor(x.sum10 / 100)) : '');
+    // いいね（likes）は、フォロワー数を書く時にいっしょに入れる。いいねだけで書くのは、今の数え方（config.adventure.like.src）の 100 の位が変わった時だけ（書く回数を増やさない）
+    const L0 = (st && st.likes) || null, P0 = code && L0 && L0.code === code ? { code, postId: L0.postId, post: L0.post, postAt: L0.postAt } : null;
+    const P = code ? (await readPostLikes(env, got, code, P0 && P0.postId, nowMs)) || P0 : null; // 読めない時は前の数（24 時間で使わなくなる）
+    const B = got.likes ? { ...got.likes, at: new Date(nowMs).toISOString() } : L0 && L0.at ? { latest: L0.latest, sum10: L0.sum10, at: L0.at } : null, L1 = B || P ? { ...B, ...P } : null;
+    const src = ['latest', 'sum10'].includes(LC.src) ? LC.src : 'post', h = (x) => (x && x[src] != null ? (src === 'post' ? x.code : '') + ':' + Math.min(10, Math.floor(x[src] / 100)) : '');
     if (!st || !(age < STATS_REWRITE) || ((st.followers !== got.followers || h(L0) !== h(L1)) && !(age < STATS_MIN_GAP))) {
       await kv.put('stats', JSON.stringify({ followers: got.followers, at: new Date(nowMs).toISOString(), ...(L1 ? { likes: L1 } : {}) }));
     }
@@ -185,7 +207,8 @@ async function stats(env) {
   let st = null;
   try { const kv = await kvOf(env); st = kv ? JSON.parse((await kv.get('stats')) || 'null') : null; } catch (e) { st = null; }
   if (!st || typeof st.followers !== 'number') return new Response('{}', { status: 404, headers });
-  return new Response(JSON.stringify({ followers: st.followers, at: st.at }), { status: 200, headers });
+  const like = st.likes && Number.isInteger(st.likes.post) ? st.likes.post : null; // 冒険の「いいね応援」に数える投稿のいいね（まだなら null）
+  return new Response(JSON.stringify({ followers: st.followers, at: st.at, like }), { status: 200, headers });
 }
 
 // ---------- 4) DM で入居 ----------
@@ -1179,8 +1202,9 @@ async function playCore(request, env, nowMs = Date.now()) {
     const ls = Number(await readJ(kv, 'ls:' + v, 0)) || 0;
     if (nowMs - ls > 30 * 60e3) await kv.put('ls:' + v, String(nowMs));
     const staff = await readJ(kv, 'staff:' + v, null); // 管理者用の村人だけ：自分の村人の行・暮らし（公開のファイルにはいない）
-    const lk = staff || advOpen(cfg) ? ((await readJ(kv, 'stats', null)) || {}).likes : null, likes = lk && nowMs - Date.parse(lk.at) < LIKE_OLD ? { latest: lk.latest, sum10: lk.sum10 } : null; // 冒険の「いいね応援」（読むのは 1 回だけ増える。冒険を出していない間は読まない）
-    return res({ ...(staff ? { staff } : {}), ...(likes ? { likes } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [], ...(day.explore ? { explore: day.explore } : {}) }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
+    const lk = staff || advOpen(cfg) ? ((await readJ(kv, 'stats', null)) || {}).likes : null, fresh = (t) => nowMs - Date.parse(t) < LIKE_OLD, lc = likeCode(((cfg.adventure || {}).like || {}).post);
+    const likes = lk ? { ...(fresh(lk.at) ? { latest: lk.latest, sum10: lk.sum10 } : {}), ...(lc && lk.code === lc && fresh(lk.postAt) ? { post: lk.post } : {}) } : null; // 冒険の「いいね応援」（読むのは 1 回だけ増える。冒険を出していない間は読まない）
+    return res({ ...(staff ? { staff } : {}), ...(likes && Object.keys(likes).length ? { likes } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [], ...(day.explore ? { explore: day.explore } : {}) }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }
   // プレイ時間（覚醒など、のちの役職で使う）。ランキングは出さない
   //   POST /play/ping  … { min: 1〜30 }。サイトを開いて画面が表に出ていた分を、画面が 15〜30 分ためてから送る。前の ping からの時間より多くは数えない

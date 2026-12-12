@@ -109,9 +109,9 @@ export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = nu
   const team = [member({ ...me, me: true }, 'u1'), ...mates.slice(0, PARTY - 1).map((v, i) => member(v, 'u' + (i + 2)))];
   return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, raid: mode === 'boss' && RAIDS[raid] ? raid : null, kit: kit || null, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
 }
-// いいね応援：インスタのいいね per ごとに、味方みんなの攻撃 +add%（max まで）。likes＝受け口の /me の { latest, sum10 }（読めない時は無い → 0）・C＝config.adventure.like
+// いいね応援：インスタのいいね per ごとに、味方みんなの攻撃 +add%（max まで）。likes＝受け口の /me の { post, latest, sum10 }（C.src で 1 つ選ぶ。post＝決めた投稿 1 件。読めない時は無い → 0）・C＝config.adventure.like
 export function likePct(likes, C) {
-  const c = { src: 'latest', per: 100, add: 5, max: 50, ...(C || {}) }, n = Number(likes && likes[c.src === 'sum10' ? 'sum10' : 'latest']);
+  const c = { src: 'post', per: 100, add: 5, max: 50, ...(C || {}) }, n = Number(likes && likes[['latest', 'sum10'].includes(c.src) ? c.src : 'post']);
   return Number.isFinite(n) && n > 0 && c.per > 0 ? Math.max(0, Math.min(c.max, Math.floor(n / c.per) * c.add)) : 0;
 }
 // rules.js の形（app.js の戦いの画面がそのまま使える）：今の階を { row, type }

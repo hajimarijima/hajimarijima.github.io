@@ -3322,7 +3322,8 @@ at('Webhook の受け口（tools/webhook/worker.mjs）：署名を確かめる�
   const kv = { get: async (k) => (kvStore.has(k) ? kvStore.get(k) : null), put: async (k, v) => { puts++; kvStore.set(k, v); } };
   const realFetch = globalThis.fetch, igUrls = [];
   let fol = 120;
-  globalThis.fetch = async (url) => { igUrls.push(String(url)); return new Response(JSON.stringify({ followers_count: fol }), { status: 200 }); };
+  let LK = { src: 'latest' }; const site = (u) => (/\/data\/config\.json/.test(String(u)) ? new Response(JSON.stringify({ adventure: { on: true, like: LK } }), { status: 200 }) : null); W._resetSiteConfig(); // 設定は site の分（インスタの呼び出しには数えない）
+  globalThis.fetch = async (url) => { const s0 = site(url); if (s0) return s0; igUrls.push(String(url)); return new Response(JSON.stringify({ followers_count: fol }), { status: 200 }); };
   try {
     const penv = { IG_TOKEN: 'IGtok', IG_USER_ID: '77', TOWN_KV: kv };
     let res0 = await W.default.fetch(new Request('https://w.example/stats'), penv, { waitUntil() {} });
@@ -3344,24 +3345,38 @@ at('Webhook の受け口（tools/webhook/worker.mjs）：署名を確かめる�
     assert.ok(/max-age=60/.test(res.headers.get('Cache-Control')));
     const js = await res.json();
     assert.strictEqual(js.followers, 125); assert.strictEqual(js.at, new Date(t0 + 10 * 60e3).toISOString());
-    assert.deepStrictEqual(Object.keys(js).sort(), ['at', 'followers'], 'フォロワー数と時刻だけ');
+    assert.deepStrictEqual(Object.keys(js).sort(), ['at', 'followers', 'like'], 'フォロワー数と時刻と、応援のいいねの数だけ'); assert.strictEqual(js.like, null);
     // コメントの数も見る時は 1 回で両方読む
     igUrls.length = 0;
     await W.poll({ ...penv, GH_DISPATCH_TOKEN: 'x' }, t0 + 6 * 60e3);
     assert.strictEqual(igUrls.length, 1); assert.ok(/fields=followers_count,media\.limit\(10\)/.test(igUrls[0]));
     // 冒険の「いいね応援」：同じ 1 回でいいねの数も読む・書くのは 100 の位が変わった時だけ（フォロワー数と同じ所）・読めない時も止まらない
     let likes = [730, 40]; const base = globalThis.fetch, lenv = { ...penv, GH_DISPATCH_TOKEN: 'x' }, st = () => JSON.parse(kvStore.get('stats'));
-    globalThis.fetch = async (url) => { igUrls.push(String(url)); if (likes === 'ng') return /like_count/.test(String(url)) ? new Response('{}', { status: 400 }) : new Response(JSON.stringify({ followers_count: fol, data: [] }), { status: 200 }); return new Response(JSON.stringify({ followers_count: fol, media: { data: likes.map((n, i) => ({ id: 'm' + i, comments_count: 0, ...(n == null ? {} : { like_count: n }) })) } }), { status: 200 }); };
+    globalThis.fetch = async (url) => { const s0 = site(url); if (s0) return s0; igUrls.push(String(url)); if (likes === 'ng') return /like_count/.test(String(url)) ? new Response('{}', { status: 400 }) : new Response(JSON.stringify({ followers_count: fol, data: [] }), { status: 200 }); return new Response(JSON.stringify({ followers_count: fol, media: { data: likes.map((n, i) => ({ id: 'm' + i, comments_count: 0, ...(n == null ? {} : { like_count: n }) })) } }), { status: 200 }); };
     const T = (h) => t0 + h * 3600e3; igUrls.length = 0;
     await W.poll(lenv, T(1)); assert.strictEqual(igUrls.length, 1, '呼び出しは 1 回のまま'); assert.ok(/comments_count,like_count\}/.test(igUrls[0]));
     assert.deepStrictEqual({ ...st().likes, at: 0 }, { latest: 730, sum10: 770, at: 0 });
     const p0 = puts; likes = [760, 30]; await W.poll(lenv, T(2)); assert.strictEqual(puts, p0, '100 の位が同じなら書かない');
     likes = [801, 30]; await W.poll(lenv, T(3)); assert.strictEqual(puts, p0 + 1); assert.strictEqual(st().likes.latest, 801);
     likes = 'ng'; await W.poll(lenv, T(10)); assert.strictEqual(st().likes.latest, 801, '読めない時は前の数'); assert.strictEqual(st().likes.at, new Date(T(3)).toISOString(), '古い数だと分かるように時刻はそのまま');
-    assert.deepStrictEqual(Object.keys(await (await W.default.fetch(new Request('https://w.example/stats'), penv, { waitUntil() {} })).json()).sort(), ['at', 'followers'], '/stats の形は前のまま');
+    assert.deepStrictEqual(Object.keys(await (await W.default.fetch(new Request('https://w.example/stats'), penv, { waitUntil() {} })).json()).sort(), ['at', 'followers', 'like']);
     assert.strictEqual(W.likeNums([{ id: 1 }]), null); assert.strictEqual(W.likeNums(null), null); assert.deepStrictEqual(W.likeNums([{ id: 1 }, { like_count: 120 }]), { latest: 0, sum10: 120 });
-    globalThis.fetch = base;
-  } finally { globalThis.fetch = realFetch; }
+    // 決めた投稿 1 件（src: post）：10 件の中なら呼び出し 1 回・外れたら 1 回だけ多く（前に覚えた id で読む）・知らない時は 50 件から探す・空なら何もしない
+    assert.deepStrictEqual(['', null, 'a b', 'ABCde_1-x', 'https://www.instagram.com/reel/ABCde_1-x/?igsh=q', 'https://instagram.com/p/ABCde_1-x'].map(W.likeCode), ['', '', '', 'ABCde_1-x', 'ABCde_1-x', 'ABCde_1-x']);
+    { let inTop = true, n = 260, ng = false; const at = (h2) => T(100 + h2), like = async () => (await (await W.default.fetch(new Request('https://w.example/stats'), penv, { waitUntil() {} })).json()).like;
+      globalThis.fetch = async (url) => { const s0 = site(url); if (s0) return s0; const u = String(url); igUrls.push(u); if (ng) return new Response('{}', { status: 400 }); const me = { id: '555', shortcode: 'ABCde_1-x', like_count: n, comments_count: 0 }, other = { id: '9', shortcode: 'ZZZZZ', like_count: 5000, comments_count: 0 };
+        if (/\/555\?/.test(u)) return new Response(JSON.stringify({ id: '555', like_count: n }), { status: 200 }); if (/\/media\?fields=id,shortcode/.test(u)) return new Response(JSON.stringify({ data: [other, me] }), { status: 200 });
+        return new Response(JSON.stringify({ followers_count: fol, media: { data: inTop ? [other, me] : [other] } }), { status: 200 }); };
+      const run = async (h2) => { igUrls.length = 0; W._resetSiteConfig(); await W.poll(lenv, at(h2)); return igUrls.length; };
+      LK = { src: 'post', post: '' }; assert.strictEqual(await run(0), 1); assert.ok(!/shortcode/.test(igUrls[0])); assert.strictEqual(await like(), null, '空の間は数えない');
+      LK = { src: 'post', post: 'ABCde_1-x' }; assert.strictEqual(await run(1), 1, '10 件の中なら増えない'); assert.strictEqual(await like(), 260); assert.strictEqual(st().likes.postId, '555');
+      const p1 = puts; n = 290; await run(2); assert.strictEqual(puts, p1, '100 の位が同じなら書かない');
+      inTop = false; n = 340; assert.strictEqual(await run(3), 2, '外れたら 1 回だけ多く'); assert.ok(/\/555\?fields=id,like_count/.test(igUrls[1])); assert.strictEqual(await like(), 340, '外れても数え続ける');
+      assert.strictEqual(await run(3.5), 1, '30 分の時は多く読まない（1 時間に 1 回まで）'); ng = true; await run(4); assert.strictEqual(await like(), 340, '読めない時は前の数'); ng = false;
+      kvStore.delete('stats'); assert.strictEqual(await run(5), 2); assert.ok(/limit=50/.test(igUrls[1])); assert.strictEqual(await like(), 340, 'はじめから 10 件の外でも見つける');
+      LK = { src: 'post', post: 'NOTFOUND1' }; await run(6); assert.strictEqual(await like(), null, '別の投稿に変えたら前の数は使わない'); }
+    W._resetSiteConfig(); globalThis.fetch = base;
+  } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); }
   const vh = fs.readFileSync(path.join(ROOT, 'vote.html'), 'utf8');
   assert.ok(/config\.liveStatsUrl/.test(vh) && /state\.followers\.toLocaleString/.test(vh), '投票のページ：liveStatsUrl があれば読む・なければ state.followers');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')).liveStatsUrl.replace(/^https:\/\/[^/]+\.workers\.dev\/stats$/, ''), '', 'liveStatsUrl は空か、Worker の /stats');

@@ -64,7 +64,7 @@ export async function boot() {
     const life = W.villager ? await load('life').catch(() => ({})) : {}; A0.lv = (W.villager && (life[W.villager.key] || {}).level) || 1;
     if (LOCAL && /^\d+$/.test(qs.get('lv') || '')) A0.lv = +qs.get('lv');
     const tl = LOCAL && /^\d+$/.test(qs.get('like') || '') ? +qs.get('like') : null; // ?like=730（手元だけ）でためせる
-    A0.like = F.likePct(tl != null ? { latest: tl, sum10: tl } : W.me && W.me.likes, cf.like);
+    A0.like = F.likePct(tl != null ? { post: tl, latest: tl, sum10: tl } : W.me && W.me.likes, cf.like);
     const empty = [BEST, BAG, 'town.dg.forge'].every((k) => ls().get(k, null) == null);
     if (!hasJob() || empty) { const A = await recApi(); if (A) { const j = await A.api(A.config, '/play/dungeon', { do: 'get' }); if (empty && j.save) loadSave(j.save); if (JOB_KEYS.includes(j.job) && !hasJob()) setMyJob(j.job); } }
   } catch (e) { console.warn('冒険の控え', e && (e.code || e.message)); }
