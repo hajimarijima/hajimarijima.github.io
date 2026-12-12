@@ -2401,5 +2401,23 @@
   "display": "yuki_na930",
   "via": "dm",
   "joinedAt": "17:32"
+ },
+ {
+  "key": "db9e46c305",
+  "igId": "aab72fb194498a43",
+  "name": "shoma.kato05",
+  "userHash": "22a576f06f094084",
+  "skin": 21,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "07-25",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "shoma.kato05",
+  "via": "dm",
+  "joinedAt": "17:56"
  }
 ]
