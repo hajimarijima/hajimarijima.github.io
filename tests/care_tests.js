@@ -50,7 +50,7 @@ module.exports = function careTests({ at, ROOT }) {
 
   at('お世話の受け口（/play/care）：管理者だけ・ログインが要る・スーパーは受け口で残高を見てから引く・世話 1 回で書くのは 1 回・ミッションは受け取る時だけ', async () => {
     const W = await imp('tools/webhook/worker.mjs');
-    W._resetSiteConfig(); W._resetSiteFiles();
+    W._resetSiteConfig(); W._resetSiteFiles(); W._resetWriteCount(); // 書いた回数の数え（wc:）は前のテストの分がたまると、ここで書き出してしまう
     const store = new Map(); let puts = 0, putKeys = [];
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts++; putKeys.push(k.split(':')[0]); store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const C = { ...cfg(), coin: { on: true, dayMax: 300 } };

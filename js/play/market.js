@@ -22,7 +22,7 @@ const CSS = `
 .mx-rn{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .mx-rn b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mx-rn small{font-size:11.5px;color:#8a7a66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx-rp{flex:none;width:92px;display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.mx-rp{flex:none;width:82px;display:flex;flex-direction:column;gap:3px;align-items:stretch}
 .mx-p{display:flex;align-items:center;gap:3px;height:22px;padding:0 7px 0 5px;border-radius:8px;font-size:13px;font-weight:900;white-space:nowrap}
 .mx-p i{font-style:normal;font-size:10.5px;font-weight:800;margin-right:auto;padding-right:4px}
 .mx-p.sell{background:#eef6e6;color:#3f6a2a}.mx-p.buy{background:#fff1e2;color:#b5591a}.mx-p.none{color:#b0a490}
@@ -159,7 +159,7 @@ export function makeMarket({ config, market, villagers, me, day, guest, mode, ca
     h += `<label class="tx-q" style="margin:0 0 8px">${icon('search', { size: 16 })}<input type="search" class="mx-q" placeholder="品物の名前でさがす" value="${esc(S.q)}" aria-label="品物をさがす"></label>`;
     h += `<div class="tx-cats" style="padding:0 0 10px">${CATS.map(([k, t]) => `<button type="button" class="tx-cat${S.cat === k ? ' on' : ''}" data-mx-cat="${k}">${t}</button>`).join('')}</div>`;
     h += list.length ? list.map((x) => `<button type="button" class="mx-row" data-mx-it="${esc(x.it)}"><span class="tx-ic">${img(x.it)}${x.mine ? `<b>×${x.mine}</b>` : ''}</span>` +
-      `<span class="mx-rn"><b>${esc(mkName(config, x.it))}</b><small>${x.vol ? `取引 ${x.vol} 個・平均 ${fmt1(x.avg)}` : 'まだ取引なし'}</small></span>` +
+      `<span class="mx-rn"><b>${esc(mkName(config, x.it))}</b><small>${x.vol ? `平均 ${fmt1(x.avg)}・${x.vol} 個` : 'まだ取引なし'}</small></span>` +
       `<span class="mx-rp">${priceChip('sell', x.low)}${priceChip('buy', x.high)}</span>${icon('chevron-right', { size: 18 })}</button>`).join('')
       : `<div class="tx-empty"><span class="big">${icon('search', { size: 30 })}</span><b>見つかりません</b><p>ほかの名前でさがしてみよう</p></div>`;
     return h;
