@@ -26,6 +26,7 @@ const wearSet = (k) => { try { if (k) localStorage.setItem(WEAR_K, k); else loca
 
 // 冒険で出たかけらを ストーンのかけら（持ち物の L.kit.shards）へ入れる。入れた分だけ端末から消す（1 日 200 個まで。残りは次の日）
 export async function flushDgShards(store) {
+  const b0 = lsGet(BAG, {}) || {}; if (b0.shard > 0) { b0.stone = (b0.stone | 0) + b0.shard; delete b0.shard; lsSet(BAG, b0); } // 前の 紋章のかけら も ストーンのかけら へ
   const bag = lsGet(BAG, {}) || {}, n = Math.min(bag.stone | 0, 200);
   if (n < 1 || !store || !store.dgShard) return 0;
   try { await store.dgShard({ do: 'give', n }); } catch (e) { return 0; }
@@ -35,6 +36,34 @@ export async function flushDgShards(store) {
 
 // 材料：アイコン 持っている/いる。足りない物は赤
 const matNeed = (c, bag) => `<span class="dgc-need">${Object.entries(c).map(([m, n]) => `<span class="dgc-nd${(bag[m] || 0) >= n ? '' : ' no'}" title="${esc(DROP[m].name)}"><i>${dIc(m, 16)}</i><b>${bag[m] || 0}/${n}</b></span>`).join('')}</span>`;
+// 冒険の装備のアイコン：島の防具・武器と同じドット絵（icons/）を素材の色に塗り直す（明るい所・暗い所はそのまま＝立体感を残す）。杖は同じ描き方でここで描く
+const FG_PART = { fang: '武器', wing: '胸', slime: '足', sand: '頭' };
+const FG_COL = { fang: ['#efe2c4', '#f6d88a'], wing: ['#6a58b0', '#3a2a68'], slime: ['#4cb85c', '#2f9a48'], sand: ['#f2c230', '#ffd84a'] };
+const STAFF = [ // 16×16 の杖（左上から光：明るい縁と暗い縁）。o=縁 w=白 h=明るい m=中 d=暗い b=木の明るい c=木 e=木の暗い
+  '..........oooo..', '.........ohwmmo.', '........ohwmmmdo', '........owmmmddo', '........ommmddo.', '.......obodddo..', '......obceoo....', '.....obceo......',
+  '....obceo.......', '...obceo........', '..obceo.........', '.obceo..........', '.oceo...........', '.oeo............', '..o.............', '................'];
+const fgSrc = (fk) => { const j = myJob(); return fk === 'fang' ? (j === 'bow' ? 'bow' : ['mage', 'hex', 'cleric'].includes(j) ? '@staff' : 'iron_sword') : { wing: 'armor_chain_chest', slime: 'armor_leather_legs', sand: 'armor_gold_head' }[fk]; };
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const ICACHE = {};
+function staffCanvas(col) {
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), [r, gg, b] = hexRgb(col);
+  const P = { o: [40, 26, 10], w: [255, 255, 255], h: [Math.min(255, r + 50), Math.min(255, gg + 50), Math.min(255, b + 50)], m: [r, gg, b], d: [r * 0.62, gg * 0.62, b * 0.62], b: [176, 122, 64], c: [138, 90, 42], e: [90, 58, 24] };
+  STAFF.forEach((row, y) => [...row].forEach((ch, x) => { const q = P[ch]; if (!q) return; g.fillStyle = `rgb(${q.map(Math.round).join(',')})`; g.fillRect(x, y, 1, 1); }));
+  return c;
+}
+async function fgIconUrl(fk, l) {
+  const src = fgSrc(fk), col = FG_COL[fk][Math.max(0, Math.min(1, (l | 0) - 1))], key = src + col;
+  if (ICACHE[key]) return ICACHE[key];
+  if (src === '@staff') return (ICACHE[key] = staffCanvas(col).toDataURL());
+  const im = new Image(); im.src = `icons/${src}.png`; await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data, [r, gg, b] = hexRgb(col);
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const L = (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]) / 255, k = L < 0.18 ? 0.28 : 0.35 + 0.95 * L; a[i] = Math.min(255, r * k); a[i + 1] = Math.min(255, gg * k); a[i + 2] = Math.min(255, b * k); }
+  g.putImageData(d, 0, 0); return (ICACHE[key] = c.toDataURL());
+}
+export const fgIcon = (fk, l, s = 32) => `<img class="pixel dgc-fgim" data-fgi="${fk}" data-l="${l | 0}" alt="" width="${s}" height="${s}">`;
+export function fillFgIcons(root) { root.querySelectorAll('img[data-fgi]').forEach((im) => { fgIconUrl(im.dataset.fgi, +im.dataset.l || 1).then((u) => { im.src = u; }).catch(() => {}); }); }
+
 // クラフトの中の「冒険の素材で作る装備」：作ると自動で身につく（冒険の模型にも出る）。2 段目は同じ所を強くする
 export function forgeSection(el) {
   addCss();
@@ -42,10 +71,11 @@ export function forgeSection(el) {
     const fg = forgeGet(), bag = lsGet(BAG, {}) || {};
     el.innerHTML = `<h2>${icon('hammer', { size: 20 })}<span>冒険の素材で作る装備</span></h2><ul class="dgc-fg">${Object.entries(K.FORGE).map(([fk, F0]) => {
       const l = fg[fk] | 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n);
-      return `<li class="${l ? 'have' : ''}"><span class="dgc-fgi">${lic(F0.icon[0], F0.icon[1], 22)}</span><span class="dgc-fgt"><b>${esc(forgeName(fk, Math.max(1, c ? l + 1 : l)))}</b><small>${esc(F0.part)}・${esc(F0.d[Math.min(1, c ? l : l - 1)])}</small>
-        ${c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}</span>
-        ${c ? `<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強くする' : '作る'}</button>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`}</li>`;
+      return `<li class="${l ? 'have' : ''}"><span class="dgc-fgi">${fgIcon(fk, Math.max(1, c ? l + 1 : l))}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, Math.max(1, c ? l + 1 : l)))}</b><i class="dgc-pt">${FG_PART[fk]}</i><small>${esc(F0.d[Math.min(1, c ? l : l - 1)])}</small></span>
+        <span class="dgc-fg2">${c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}
+        ${c ? `<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強くする' : '作る'}</button>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`}</span></span></li>`;
     }).join('')}</ul>`;
+    fillFgIcons(el);
     el.querySelectorAll('[data-fg]').forEach((b) => b.addEventListener('click', () => {
       const fk = b.dataset.fg, F0 = K.FORGE[fk], fg2 = forgeGet(), l = fg2[fk] | 0, c = F0.cost[l]; if (!c) return;
       const bg = lsGet(BAG, {}) || {}; if (!Object.entries(c).every(([m, n]) => (bg[m] || 0) >= n)) return;
@@ -109,7 +139,8 @@ export function makeGearHub({ root, makeBag, ws, store, config, L, guest, mode, 
   function drawX() {
     if (tab === 'wear') {
       const fg = forgeGet(), worn = Object.keys(K.FORGE).filter((k) => fg[k] > 0), w = wearGet();
-      x.innerHTML = `<ul class="dgc-worn"><li><i>冒険</i><b>${worn.length ? worn.map((k) => esc(forgeName(k, fg[k]))).join('・') : 'なし（クラフトで作る）'}</b><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
+      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FORGE).map((k) => `<span class="${fg[k] > 0 ? 'on' : 'off'}" title="${esc(forgeName(k, Math.max(1, fg[k] | 0)))}">${fgIcon(k, Math.max(1, fg[k] | 0), 26)}<em>${FG_PART[k]}</em></span>`).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
+      fillFgIcons(x);
       x.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.wear; if (!owned(k)) return; wearSet(wearGet() === k ? null : k); drawX(); }));
     } else if (tab === 'stone') {
       const n = shards();
@@ -168,7 +199,10 @@ function addCss() {
 .dgc-wear{font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;border:2px solid var(--sc);background:#fff;white-space:nowrap}.dgc-wear.on{background:var(--sc);color:#fff}.dgc-wear:disabled{opacity:.7;border-color:rgba(0,0,0,.2)}
 .dgc-fg{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}.dgc-fg li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#fff;border:2px solid #ecdcc0}.dgc-fg li.have{border-color:#e0b860;background:#fffaf0}
 .dgc-fgi{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f6efe2}.dgc-fgt{display:grid;gap:1px;min-width:0;flex:1 1 auto}.dgc-fgt b{font-size:14px;white-space:nowrap}.dgc-fgt small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dgc-fgc{display:flex;gap:6px}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
+.dgc-fgc{display:flex;gap:6px}.dgc-fgi .dgc-fgim{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 rgba(0,0,0,.18))}
+.dgc-fg2{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.dgc-fg1{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}.dgc-fg1 b{flex:none}.dgc-fg1 small{flex:none;font-size:11px;opacity:.8}
+.dgc-pt{flex:none;font-style:normal;font-size:11px;font-weight:800;padding:0 6px;border-radius:6px;background:#3a7ad8;color:#fff;line-height:17px}
+.gh-fgw>span{display:flex;gap:6px;min-width:0}.gh-fgw>span>span{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:800}.gh-fgw>span>span.off{opacity:.3;filter:grayscale(1)}.gh-fgw em{font-style:normal}.gh-fgw .dgc-fgim{width:26px;height:26px;image-rendering:pixelated}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
 .dgc-shd{position:relative;overflow:hidden;isolation:isolate;display:grid;gap:8px;margin:0 0 8px;padding:12px;border-radius:16px;color:#fff;background:radial-gradient(80% 120% at 90% 30%,rgba(140,200,255,.55),transparent 60%),linear-gradient(135deg,#1d3a78,#3a7ad8);box-shadow:0 4px 0 #17306a,inset 0 0 0 2px rgba(255,255,255,.2)}

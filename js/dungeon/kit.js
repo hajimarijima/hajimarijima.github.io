@@ -70,13 +70,13 @@ export const BOSS_EMB_P = 0.12;
 export const embOpen = (E, top) => (top || 0) >= E.at;
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
 export const FORGE = {
-  fang: { part: '武器', mat: 'b_fang', icon: ['claw', 'c87a3a'], name: (w) => ['ぬしの牙' + w, 'ぬしの大牙' + w], d: ['攻撃 +8%', '攻撃 +16%'], cost: [{ b_fang: 2, shard: 10 }, { b_fang: 6, hiden: 1 }],
+  fang: { part: '武器', mat: 'b_fang', icon: ['claw', 'c87a3a'], name: (w) => ['ぬしの牙' + w, 'ぬしの大牙' + w], d: ['攻撃 +8%', '攻撃 +16%'], cost: [{ b_fang: 3 }, { b_fang: 6, hiden: 1 }],
     on: (f, l) => { f.atkMul = (f.atkMul || 1) * (1 + 0.08 * l); }, look: () => ({}), tint: ['#efe2c4', '#f6d88a'] },
-  wing: { part: 'よろい', mat: 'b_wing', icon: ['feather', '6a4ab0'], name: () => ['闇羽のよろい', '夜王のよろい'], d: ['速さ +6%', '速さ +12%'], cost: [{ b_wing: 2, shard: 10 }, { b_wing: 6, hiden: 1 }],
+  wing: { part: 'よろい', mat: 'b_wing', icon: ['feather', '6a4ab0'], name: () => ['闇羽のよろい', '夜王のよろい'], d: ['速さ +6%', '速さ +12%'], cost: [{ b_wing: 3 }, { b_wing: 6, hiden: 1 }],
     on: (f, l) => { f.spdMul = (f.spdMul || 1) * (1 + 0.06 * l); }, look: (l) => ({ body: l > 1 ? 'chain#3a2a68' : 'chain#5a4a90' }) },
-  slime: { part: 'すねあて', mat: 'b_slime', icon: ['droplet', '4cb85c'], name: () => ['ねばりのすねあて', '大王のすねあて'], d: ['HP 8% のシールド', 'HP 16% のシールド'], cost: [{ b_slime: 2, shard: 10 }, { b_slime: 6, hiden: 1 }],
+  slime: { part: 'すねあて', mat: 'b_slime', icon: ['droplet', '4cb85c'], name: () => ['ねばりのすねあて', '大王のすねあて'], d: ['HP 8% のシールド', 'HP 16% のシールド'], cost: [{ b_slime: 3 }, { b_slime: 6, hiden: 1 }],
     on: (f, l) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * 0.08 * l); }, look: (l) => ({ legs: l > 1 ? 'leather#2f9a48' : 'leather#4cb85c', feet: l > 1 ? 'leather#247a38' : 'leather#3a9a4a' }) },
-  sand: { part: 'かんむり', mat: 'b_sand', icon: ['sparkles', 'e0a020'], name: () => ['金砂のかんむり', '黄金のかんむり'], d: ['会心率 +5%', '会心率 +10%'], cost: [{ b_sand: 2, shard: 10 }, { b_sand: 6, hiden: 2 }],
+  sand: { part: 'かんむり', mat: 'b_sand', icon: ['sparkles', 'e0a020'], name: () => ['金砂のかんむり', '黄金のかんむり'], d: ['会心率 +5%', '会心率 +10%'], cost: [{ b_sand: 3 }, { b_sand: 6, hiden: 2 }],
     on: (f, l) => { f.critAdd = (f.critAdd || 0) + 0.05 * l; }, look: () => ({ head: 'gold#f2c230', crown: 1 }) },
 };
 export const forgeLook = (fg) => Object.entries(fg || {}).reduce((o, [k, l]) => (FORGE[k] && l > 0 ? Object.assign(o, FORGE[k].look(l)) : o), {});

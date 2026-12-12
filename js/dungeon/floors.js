@@ -138,7 +138,7 @@ export const DROP = {
   b_wing: { name: '闇の羽', icon: 'feather#6a4ab0' },
   b_slime: { name: 'ねばり玉', icon: 'droplet#4cb85c' },
   b_sand: { name: '金の砂', icon: 'sparkles#e0a020' },
-  shard: { name: '紋章のかけら', icon: 'sparkles#9a4ee0' },
+  shard: { name: 'ストーンのかけら', icon: 'gem#5ab0ff', old: 'stone' }, // 前の「紋章のかけら」。もう出ない。持っていた分は ストーンのかけら へ（moveOldShard）
   hiden: { name: '秘伝のかけら', icon: 'star#e0a020' },
   ekey: { name: '魔眼の鍵', icon: 'key#d8a000', set: 'eye', keyOf: true },
   akey: { name: '天翼の鍵', icon: 'key#4aa0e0', set: 'angel', keyOf: true },
@@ -150,6 +150,8 @@ export const DROP = {
   a_core: { name: '天の心核', icon: 'heart#3aa0e0', set: 'angel', mat: 'core' },
 };
 for (const [k, E] of Object.entries(EMB)) if (E.boss) DROP['emb_' + k] = { name: E.name, icon: E.icon, emb: k }; // 宝箱から出る紋章
+// 前の 紋章のかけら（shard）を ストーンのかけら（stone）へ置きかえる（端末の town.dg.bag）
+export function moveOldShard(bag) { if (bag && bag.shard > 0) { bag.stone = (bag.stone || 0) + bag.shard; delete bag.shard; return true; } return false; }
 export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材
 export function rollDrop(run) {
   const R = G.makeRng('drop:' + run.seed + ':' + run.floor + ':' + run.wins), t = floorType(run.floor), out = {};
@@ -157,15 +159,15 @@ export function rollDrop(run) {
   { const bk = run.raid || (t === 'boss' ? bossOf(run.floor) : null), ek = bk && BOSS_EMB[bk]; if (ek && R() < BOSS_EMB_P) add('emb_' + ek, 1); } // そのボスの紋章（まれに・宝箱で光る）
   if (run.raid === 'r_eye') { add('e_shard', 4 + R.int(3)); if (R() < 0.6) add('e_tear', 1); if (R() < 0.15) add('e_core', 1); add('stone', 3); } // 魔眼の素材（job_test.html と同じ割合）
   else if (run.raid === 'r_angel') { add('a_feather', 4 + R.int(3)); if (R() < 0.6) add('a_ring', 1); if (R() < 0.15) add('a_core', 1); add('stone', 3); }
-  else if (run.raid) { add('stone', 5); add('shard', 8); add('hiden', 1); }
+  else if (run.raid) { add('stone', 8); add('hiden', 1); }
   else if (t === 'boss') { // 大ボスの宝箱：深い階ほど多い（25 階＝1 … 100 階＝4）。その大ボスの素材・かけら・まれに鍵（レイドの素材は入れない）
     const d = Math.max(1, Math.round(run.floor / 25));
-    add(BOSS_MAT[bossOf(run.floor)] || 'b_fang', 1 + d + R.int(2)); add('stone', 2 + 2 * d); add('shard', 3 + 2 * d);
+    add(BOSS_MAT[bossOf(run.floor)] || 'b_fang', 1 + d + R.int(2)); add('stone', 2 + 2 * d);
     if (d >= 2 || R() < 0.5) add('hiden', d >= 4 ? 2 : 1);
     const kp = KEYP * (1 + 0.5 * (d - 1)); if (R() < kp) add('ekey', 1); if (R() < kp) add('akey', 1);
   }
-  else if (t === 'elite') { add('stone', 1); add('shard', 2); }
-  else { if (R() < 0.35) add('stone', 1); if (R() < 0.5) add('shard', 1); }
+  else if (t === 'elite') { add('stone', 2); }
+  else { if (R() < 0.5) add('stone', 1); } // 紋章のかけらはなくした（新しい素材を足さない。12/12）
   return out;
 }
 

@@ -139,7 +139,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
     const showSlots = sub === 'inv' || sub === 'craft' || (sub === 'trade' && !EXNEW); // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
     root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : S.left <= 0 ? 'きょうはここまで（0:00 で戻ります）' : S.left <= 5 ? `きょう あと ${S.left} 回 変えられます` : ''}</small></h2>` +
       (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
-      ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。</span></p>` : '') +
+      ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>${gearNew ? 'まだ届いていない分も入っています' : 'まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。'}</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
       (sub === 'inv' ? (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') : `<div class="bg-body">${body()}</div>`);
     wire();
@@ -196,7 +196,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   // 材料 1 つ：前の形は「名前 いる数（持っている数）」。gearNew は「アイコン 持っている/いる」（足りない時は赤）
   const matHtml = (k, n, c) => (gearNew ? `<span class="bg-mat bg-gn${(c[k] || 0) >= n ? ' ok' : ' no'}" title="${esc(nm(k))}">${img(k, 20)}<b>${c[k] || 0}/${n}</b></span>` : `<span class="bg-mat${(c[k] || 0) >= n ? ' ok' : ''}">${img(k, 20)}${esc(nm(k))} ${n}<small>（${c[k] || 0}）</small></span>`);
   function armorOf(k) { const m = /^armor:(head|chest|legs|feet):(\w+)$/.exec(k || ''); return m && GC.mats[m[2]] ? { part: m[1], mat: m[2] } : null; }
-  const craftHead = () => '<p class="muted">持ち物の材料で道具や防具を作ります。板・棒が足りない時は原木から作ります（原木 1 → 板 4・板 2 → 棒 4）。良い道具は、熟練度（バッジ）が上がると作れるようになります。防具は材料があればいつでも作れます。</p>';
+  const craftHead = () => (gearNew ? '<p class="muted bg-one">材料で道具と防具を作ります</p>' : '<p class="muted">持ち物の材料で道具や防具を作ります。板・棒が足りない時は原木から作ります（原木 1 → 板 4・板 2 → 棒 4）。良い道具は、熟練度（バッジ）が上がると作れるようになります。防具は材料があればいつでも作れます。</p>');
   const holeDots = (n) => `<i class="gr-hd">${Array.from({ length: 3 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</i>`;
   // ---------- 防具とストーン ----------
   const stLook = (s) => (s.u ? { name: 'ユニーク', color: '#ff7a3d' } : TIER_LOOK[s.c] || TIER_LOOK.common);

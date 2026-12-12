@@ -18,7 +18,7 @@ import { JOB, JOB_KEYS } from '../jobs/data.js';
 
 const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots';
 let C = null; // app.js からの部品 { root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, ls, getRun, setRun, save, render, battle, esc }
-export function init(ctx) { C = ctx; addStyle(); }
+export function init(ctx) { C = ctx; addStyle(); { const b = C.ls.get(BAG, {}) || {}; if (F.moveOldShard(b)) C.ls.set(BAG, b); } } // 前の 紋章のかけら は ストーンのかけら へ
 const $ = (s) => C.root.querySelector(s);
 const ls = () => C.ls;
 // 画面の高さいっぱい：見出しの帯の下から画面の下まで。中の一覧だけが動く（下に余白を作らない）
@@ -309,7 +309,7 @@ function tabMat(body) {
   const line = (ic, name, n, where) => `<li class="${n ? '' : 'zero'}">${ic}<span>${name}</span><b>${n}</b><small>${where}</small></li>`;
   const mats = (k, o) => Object.entries(K.RAIDSET[k].mats).map(([m, M]) => line(lic(M.ic, M.c.slice(1), 18), M.n, o.m[m] || 0, 'セット')).join('');
   body.innerHTML = `<h3 class="dgc-h">${lic('gem', '5ab0ff', 16)}<span>冒険の素材</span></h3>
-    <ul class="dgc-mat">${['stone', 'shard', 'hiden'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '作る')).join('')}</ul>
+    <ul class="dgc-mat">${['stone', 'hiden'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '作る')).join('')}</ul>
     <h3 class="dgc-h">${lic('skull', 'e05a48', 16)}<span>大ボスの素材</span></h3>
     <ul class="dgc-mat">${['b_fang', 'b_wing', 'b_slime', 'b_sand'].map((k) => line(dIc(k, 18), F.DROP[k].name, bag[k] || 0, '★・装備')).join('')}</ul>
     <h3 class="dgc-h">${lic('key', 'd8a000', 16)}<span>鍵・宝箱</span></h3>
@@ -644,7 +644,7 @@ function popItems(drops, sfx) {
 function viewChest(run) {
   const drops = Object.entries(run.drops || {}), fl = run.floor;
   C.root.innerHTML = `<section class="dg-panel dgc dgc-res win">
-    <div class="dgc-top"><b>${C.icon('crown', { size: 18 })}<span>大ボスをたおした</span></b><small>${G.ENEMIES[F.bossOf(fl)].name}</small></div>
+    <div class="dgc-top"><b>${C.icon('crown', { size: 18 })}<span>大ボスをたおした</span></b><small>${G.ENEMIES[run.raid || F.bossOf(fl)].name}</small></div>
     <div class="dgc-chest"><span>${lic('gem', 'e0a020', 40)}</span><b>大ボスの宝箱</b><small>きょう あと ${bossLeft()} 体</small></div>
     <button type="button" class="dg-btn" id="dgcopen">${lic('sparkles', 'ffffff', 18)}<span>宝箱を開ける</span></button>
   </section>`;
@@ -652,7 +652,7 @@ function viewChest(run) {
   $('#dgcopen').addEventListener('click', async () => {
     try {
       const [{ chestReveal }, { sfx }] = await Promise.all([import('../play/chestfx.js'), import('../play/arcsfx.js')]);
-      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf) || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: BLANK, name: '大ボスの宝箱', again: false, takeLabel: '受け取る', onClose: open });
+      chestReveal({ rarity: drops.some(([k]) => F.DROP[k].keyOf || F.DROP[k].emb) || run.raid || fl >= 100 ? 'legend' : fl >= 50 ? 'rare' : 'common', icon: BLANK, name: '大ボスの宝箱', again: false, takeLabel: '受け取る', onClose: open });
       popItems(drops, sfx);
     } catch (e) { open(); }
   });
@@ -795,7 +795,7 @@ function addStyle() {
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
 .dgc-embuph{margin-top:12px!important}
-.dgc-pop li.emb{background:radial-gradient(circle,#fff6c8 0,#ffe08a 60%,#f0c050 100%)!important;box-shadow:0 0 0 2px #f0c050,0 0 18px 4px rgba(255,214,90,.85)!important;animation:dgcEmbGlow 1.4s ease-in-out infinite}.dgc-pop li.emb b{font-size:17px}
+.dgc-pop li.emb{background:radial-gradient(circle,#fff6c8 0,#ffe08a 60%,#f0c050 100%)!important;box-shadow:0 0 0 2px #f0c050,0 0 18px 4px rgba(255,214,90,.85)!important;animation:dgcEmbGlow 1.4s ease-in-out infinite}.dgc-pop li.emb b{font-size:17px;color:#4a2a00}.dgc-pop li.emb em{color:#b0400a} /* 黄色の上でも読める字の色 */.dgc-pop li.emb.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards,dgcEmbGlow 1.4s ease-in-out .42s infinite} /* 出てくる動きと光る動きを両方（光るだけだと 0 の大きさのまま見えなかった） */
 @keyframes dgcEmbGlow{50%{box-shadow:0 0 0 2px #f0c050,0 0 28px 8px rgba(255,214,90,1)}}
 .dgc-lockl{opacity:.92}.dgc-lk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#f6f2ea;border:2px dashed #d8ccb4}
 .dgc-lki{width:32px;height:32px;flex:none;display:grid;place-items:center;filter:grayscale(.6);opacity:.8}.dgc-lkt{display:grid;gap:1px;min-width:0}.dgc-lkt b{font-size:14px;white-space:nowrap}

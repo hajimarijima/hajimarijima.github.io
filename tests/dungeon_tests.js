@@ -393,7 +393,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
       const d25 = mk(25), d100 = mk(100);
       assert.ok(d25.b_fang >= 2 && d100.b_sand >= 5 && !d25.b_sand, '大ボスの宝箱にはその大ボスの素材');
       assert.ok(Object.keys({ ...d25, ...d100 }).every((k) => !F.DROP[k].set || F.DROP[k].keyOf), 'レイドの素材は大ボスから出ない');
-      assert.ok(d100.stone > d25.stone && d100.shard > d25.shard, '深い階ほど多い'); assert.strictEqual(F.DROP.stone.name, 'ストーンのかけら'); }
+      assert.ok(d100.stone > d25.stone && !d100.shard && !d25.shard, '深い階ほど多い・紋章のかけらは出ない'); assert.strictEqual(F.DROP.stone.name, 'ストーンのかけら'); }
     { const K2 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href); const a = { atkMul: 1 }, b = { atkMul: 1 }; K2.applyKit(a, [a], { emb: 'aegis' }); K2.applyKit(b, [b], { emb: 'aegis', embStar: 3 }); assert.ok(Math.abs(b.atkMul - 1.1) < 1e-9 && a.atkMul === 1, '紋章の★3 は 攻撃 +10%'); }
     { const K3 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href); const a = { atkMul: 1, maxHp: 100 }; K3.applyKit(a, [a], { emb: 'aegis', forge: { fang: 2, slime: 1 } }); assert.ok(Math.abs(a.atkMul - 1.16) < 1e-9 && a.sh === 25 + 8, '冒険の装備は戦いで効く'); assert.ok(Object.values(K3.FORGE).every((f) => Object.keys(f.cost[0]).every((m) => F.DROP[m])), '冒険の装備は今ある素材で作る'); assert.ok(!fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8').includes("['tennis', 'raid', 'dungeon']"), 'レイドは冒険から（遊ぶの別入口なし）'); }
     { const bg = fs.readFileSync(path.join(ROOT, 'js/play/bag.js'), 'utf8'), mn = fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8'); assert.ok(bg.includes('INV_MAX = 999') && bg.includes('if (staff && sub === \'inv\')') && bg.includes('これまでの記録') && mn.includes('staff: bagStaff'), '持ち物の一覧と記録は管理者だけ'); }
