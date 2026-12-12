@@ -213,7 +213,7 @@ body.dgpage { min-height: 100vh; background: var(--bg); color: var(--ink); }
 @keyframes dg-heal { 0% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(var(--dy) + 14px)) scale(.8); } 20% { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(var(--dy) - 4px)) scale(1.1); } 32% { transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(var(--dy) - 34px)) scale(1); } }
 /* 会心の白い光（舞台ぜんぶに一瞬） */
 .dg-critflash { position: absolute; inset: 0; z-index: 3; background: radial-gradient(circle, rgba(255, 255, 240, .9), rgba(255, 220, 140, .5)); opacity: 0; pointer-events: none; mix-blend-mode: screen; }
-.dg-bbar { position: relative; z-index: 2; display: flex; justify-content: center; gap: 8px; padding: 10px 6px 12px; background: var(--card); border-top: 1px solid var(--line); }
+.dg-bbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 6px 12px; background: var(--card); border-top: 1px solid var(--line); }
 .dg-bb { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; color: #fff; cursor: pointer; }
 .dg-bb.quit { background: #c8433d; }
 .dg-bb.spd { background: #3e5bd6; }
@@ -392,6 +392,8 @@ body.dg-inbattle .dg-wrap { padding-bottom: 0; }
 body:has(.dg-start) .dg-wrap { padding-bottom: 12px; }
 
 /* 広い画面の手動：技の列は下のボタンの行の左（ボタンは右へ寄せる）。問いの 1 行は出さない（技の上の名前の札で分かる） */
+.dg-bbar .dgc-like { flex: 1 0 100%; margin: -5px 0 -3px; }
+.dg-battle.picking-wide .dgc-like { display: none; } /* 技をえらぶ列が下のボタンの横に入る時は出さない */
 .dg-battle.picking-wide .dg-bbar { justify-content: flex-end; padding-right: 10px; }
 .dg-battle.picking-wide .dg-pickbar { display: flex; align-items: center; padding: 0 0 0 10px; background: none; border: 0; box-shadow: none; z-index: 3; }
 .dg-battle.picking-wide .dg-pickbar[hidden] { display: none; }

@@ -186,7 +186,11 @@ module.exports = function workshopTests({ at, t, ROOT }) {
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 5 })).status, 403, '冒険のかけらは管理者だけ'); assert.strictEqual((await call('/shop/dgshard', tk, { do: 'forge', id: 'boss_w', lv: 1 })).status, 403, '強くするのも管理者だけ');
         assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'bow' })).status, 403, '冒険を出す前は記録も管理者だけ');
         // 冒険をみんなに出した時（config.adventure.on）：かけらを入れる・クラス・記録だけ開く。1 日 60 個まで。ストーン作りと強化は管理者だけのまま
+        const LK = (h) => JSON.stringify({ followers: 1, at: 'x', likes: { latest: 730, sum10: 2100, at: new Date(Date.now() - h * 3600e3).toISOString() } });
+        store.set('stats', LK(1)); assert.ok(!('likes' in (await call('/me', tk)).j), '冒険を出す前は、いいねの数を返さない');
         advOnT = true; W._resetSiteConfig();
+        assert.deepStrictEqual((await call('/me', tk)).j.likes, { latest: 730, sum10: 2100 }); store.set('stats', LK(30)); assert.ok(!('likes' in (await call('/me', tk)).j), '1 日より古い数は使わない');
+        store.delete('stats'); r = await call('/me', tk); assert.strictEqual(r.status, 200, '数がなくても /me は動く'); assert.ok(!('likes' in r.j));
         r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200, r.j && r.j.why); assert.strictEqual(r.j.op.shards, 50);
         r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.op.shards, 10, '1 日 60 個まで');
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 1 })).status, 429);

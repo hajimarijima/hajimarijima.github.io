@@ -304,6 +304,7 @@ function viewPre() {
 // ---------- オートバトル ----------
 async function battle() {
   const n = nodeOf();
+  if (run.mode) run.like = CL.likeNow(); // いいね応援（今の %）
   const team = G.fieldTeam(run);
   const mk = () => (run.mode ? FL.fighters(run) : { a: team.map((m, i) => G.makeFighter(m, 'a', i)), e: G.encounter(n.row, n.type, run.seed).map((e, i) => G.makeFighter(e, 'e', i)) });
   const show = mk(), sim = mk();
@@ -336,7 +337,7 @@ async function battle() {
     <div class="dg-stage">${[...show.a, ...show.e].map(unit).join('')}</div>
     <div class="dg-roster">${show.a.map(rrow).join('')}${show.e.map(rrow).join('')}</div>
     <div class="dg-pickbar" hidden></div>
-    <div class="dg-bbar"><button type="button" class="dg-bb quit" id="dgstop">${icon('x', { size: 18 })}<span>中止</span></button><button type="button" class="dg-bb man${manual ? ' on' : ''}" id="dgman" aria-pressed="${manual}">${icon('pointer', { size: 18 })}<span>${manual ? '手動' : 'オート'}</span></button><button type="button" class="dg-bb spd${speed === 2 ? ' on' : ''}" id="dgspd" aria-pressed="${speed === 2}">${icon('clock', { size: 18 })}<span>2倍速</span></button></div>
+    <div class="dg-bbar">${run.mode ? CL.likeLine() : ''}<button type="button" class="dg-bb quit" id="dgstop">${icon('x', { size: 18 })}<span>中止</span></button><button type="button" class="dg-bb man${manual ? ' on' : ''}" id="dgman" aria-pressed="${manual}">${icon('pointer', { size: 18 })}<span>${manual ? '手動' : 'オート'}</span></button><button type="button" class="dg-bb spd${speed === 2 ? ' on' : ''}" id="dgspd" aria-pressed="${speed === 2}">${icon('clock', { size: 18 })}<span>2倍速</span></button></div>
   </section>`;
   scrollTo(0, 0);
   const fitH = () => { const b = $('.dg-battle'); if (b) b.style.setProperty('--dg-top', Math.round(b.getBoundingClientRect().top + scrollY) + 'px'); };

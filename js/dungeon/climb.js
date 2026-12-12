@@ -51,7 +51,10 @@ const myEq = (k) => { const o = ls().get(EQK, {}) || {}, sk = learned(k, myLv(k)
 const setEq = (k, eq) => { const o = ls().get(EQK, {}) || {}; o[k] = eq; ls().set(EQK, o); };
 const best = () => ls().get(BEST, { top: 0, clears: 0 });
 // 読みこみの時に 1 回：村人の Lv（config.adventure.classLv からクラスをえらべる。?lv=5 でためせる）・レイドを出すか・受け口の控え（この端末が空の時だけ読む）
-const A0 = { lv: 1, need: 5, raid: true };
+const A0 = { lv: 1, need: 5, raid: true, like: 0 };
+// いいね応援（インスタのいいねで、味方みんなの攻撃が上がる。js/dungeon/floors.js の likePct）：じゅんびと戦いに 1 行で出す
+export const likeNow = () => A0.like;
+export const likeLine = () => `<p class="dgc-like">${lic('heart', 'e0506a', 15)}<span>いいね応援</span><b>+${A0.like}%</b></p>`;
 const hasJob = () => { try { return JOB_KEYS.includes(localStorage.getItem('town.myjob')); } catch (e) { return true; } };
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 export async function boot() {
@@ -60,6 +63,8 @@ export async function boot() {
     A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid;
     const life = W.villager ? await load('life').catch(() => ({})) : {}; A0.lv = (W.villager && (life[W.villager.key] || {}).level) || 1;
     if (LOCAL && /^\d+$/.test(qs.get('lv') || '')) A0.lv = +qs.get('lv');
+    const tl = LOCAL && /^\d+$/.test(qs.get('like') || '') ? +qs.get('like') : null; // ?like=730（手元だけ）でためせる
+    A0.like = F.likePct(tl != null ? { latest: tl, sum10: tl } : W.me && W.me.likes, cf.like);
     const empty = [BEST, BAG, 'town.dg.forge'].every((k) => ls().get(k, null) == null);
     if (!hasJob() || empty) { const A = await recApi(); if (A) { const j = await A.api(A.config, '/play/dungeon', { do: 'get' }); if (empty && j.save) loadSave(j.save); if (JOB_KEYS.includes(j.job) && !hasJob()) setMyJob(j.job); } }
   } catch (e) { console.warn('冒険の控え', e && (e.code || e.message)); }
@@ -189,6 +194,7 @@ export function viewPrep(t) {
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>じゅんび・${JOB[k].name} Lv${myLv(k)}</small></div>
     ${heroHtml(k)}
+    ${likeLine()}
     <p class="dgc-gohome"><small>ホームで</small><a href="play.html?tab=gear">${lic('shield', 'c8a040', 16)}<span>装備・ストーン</span></a><a href="play.html?tab=craft">${lic('hammer', 'c87a3a', 16)}<span>クラフト</span></a></p>
     <div class="dgc-tabs dgc-tabs2e" role="tablist">${[['sk', '技'], ['emb', '紋章']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="dgc-body" id="dgcbody"></div>
@@ -771,6 +777,7 @@ function addStyle() {
 .dgc-top small{font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .dgc-back{display:flex;align-items:center;gap:4px;background:none;border:0;font:inherit;font-weight:700;color:inherit;padding:6px 0;white-space:nowrap}
 .dgc-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.dgc-tabs.dgc-tabs2e{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dgc-like{display:flex;align-items:center;justify-content:center;gap:5px;margin:0 0 6px;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap}.dgc-like b{color:#d8483a;font-size:15px}
 .dgc-gohome{display:flex;align-items:center;gap:6px;margin:0 0 6px;white-space:nowrap}.dgc-gohome small{flex:none;font-size:12px;font-weight:700;opacity:.7}.dgc-gohome a{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;border-radius:10px;border:2px solid #ecd29a;background:#fffaf0;color:inherit;text-decoration:none;font-weight:800;font-size:13px}
 .dgc-tabs.dgc-tabs7{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;font-size:14px}.dgc-tabs7::-webkit-scrollbar{display:none}.dgc-tabs7 button{flex:1 0 auto;padding-left:11px!important;padding-right:11px!important}
 .dgc-tabs button{font:inherit;font-weight:700;padding:9px 0;border-radius:10px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}

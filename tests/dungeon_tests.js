@@ -505,6 +505,14 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const run0 = F.newClimb('dj', { key: 'mage', lv: 50, who: '自分', eq: ['mg_fam', 'mg_nova'] }, [{ id: 'a', who: 'あ', key: 'cleric', lv: 50 }, { id: 'b', who: 'い', key: 'sword', lv: 50 }, { id: 'c', who: 'う', key: 'bow', lv: 50 }], {});
     run0.floor = 25; const f0 = F.fighters(run0); assert.strictEqual(JSON.stringify(G.simulate(f0.a, f0.e, { seed: 5 }).events), JSON.stringify(r.events), '★の分は入れない');
     assert.ok(r.events.some((x) => x.t === 'hit' && x.pet), '呼び出した仲間も攻撃する');
+    // いいね応援：100 いいねごとに +5%・最大 +50%。数え方は設定 1 つ。読めない時は 0 で前と同じ戦い
+    { const P = F.likePct, n = (x) => ({ latest: x, sum10: x * 3 });
+      assert.deepStrictEqual([0, 99, 100, 730, 1000, 99999].map((x) => P(n(x))), [0, 0, 5, 35, 50, 50]); assert.strictEqual(P(n(200), { src: 'sum10' }), 30); assert.strictEqual(P(n(200), { src: 'latest' }), 10);
+      for (const x of [null, undefined, {}, { latest: null }, { latest: 'x' }, n(-5)]) assert.strictEqual(P(x, null), 0);
+      const mk = (like, o = {}) => { const r3 = F.newClimb('lk', { key: 'sword', lv: 10, who: 'a' }, [{ id: 'b', key: 'mage', lv: 10 }], o); r3.like = like; return F.fighters(r3); }, M = (f) => f.atkMul || 1;
+      const z = mk(undefined), f35 = mk(35); assert.deepStrictEqual(mk(0), z, '0% は前と同じ'); f35.a.forEach((f, i) => assert.ok(Math.abs(M(f) / M(z.a[i]) - 1.35) < 1e-9, '味方みんな')); f35.e.forEach((f, i) => assert.strictEqual(M(f), M(z.e[i]), '敵には付かない'));
+      for (const o of [{ mode: 'tower' }, { mode: 'boss', floor: 25 }]) assert.ok(M(mk(50, o).a[0]) > M(mk(0, o).a[0]) * 1.49);
+      const c = rd('js/dungeon/climb.js'), ap = rd('js/dungeon/app.js'); assert.ok(c.includes('いいね応援') && c.includes('${likeLine()}') && ap.includes('run.like = CL.likeNow()') && ap.includes('CL.likeLine()'), 'じゅんびと戦いに 1 行'); assert.ok(/A0\.need = cf\.classLv/.test(c) && c.includes('クラスは Lv${A0.need} でえらべる'), 'クラスの Lv は設定の字'); }
     // 各役職に 呼び出し・回復・弱体 がそろう
     for (const k of G.STARTERS) { const S = T.TREE[k].map((s) => G.SKILLS[s]); assert.ok(S.some((x) => x.pet), k + ' 呼び出し'); assert.ok(S.some((x) => x.heal || x.drain), k + ' 回復'); assert.ok(S.some((x) => (x.st || []).some(([s]) => ['atkdown', 'defdown', 'slow', 'stun', 'poison'].includes(s))), k + ' 弱体'); }
     // 紋章の条件（背水・不動・弔い）

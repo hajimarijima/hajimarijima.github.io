@@ -109,6 +109,11 @@ export function newClimb(seed, me, mates, { mode = 'climb', floor = 1, raid = nu
   const team = [member({ ...me, me: true }, 'u1'), ...mates.slice(0, PARTY - 1).map((v, i) => member(v, 'u' + (i + 2)))];
   return { v: 1, mode, seed: String(seed), floor: mode === 'boss' ? floor : 1, raid: mode === 'boss' && RAIDS[raid] ? raid : null, kit: kit || null, phase: 'prebattle', team, pick: team.map((m) => m.uid), bless: [], offer: null, wins: 0, dmg: {}, drops: {}, last: null };
 }
+// いいね応援：インスタのいいね per ごとに、味方みんなの攻撃 +add%（max まで）。likes＝受け口の /me の { latest, sum10 }（読めない時は無い → 0）・C＝config.adventure.like
+export function likePct(likes, C) {
+  const c = { src: 'latest', per: 100, add: 5, max: 50, ...(C || {}) }, n = Number(likes && likes[c.src === 'sum10' ? 'sum10' : 'latest']);
+  return Number.isFinite(n) && n > 0 && c.per > 0 ? Math.max(0, Math.min(c.max, Math.floor(n / c.per) * c.add)) : 0;
+}
 // rules.js の形（app.js の戦いの画面がそのまま使える）：今の階を { row, type }
 export const nodeOf = (run) => ({ row: run.floor - 1, type: run.raid ? 'boss' : floorType(run.floor) });
 export const foesOf = (run) => { const e = encounter(run.floor, run.seed, run.raid, run.mode === 'boss' ? bossLv(run) : 0); if (run.mode !== 'tower') return e; let n = 0; return e.filter((x) => x.reserve || n++ < Math.max(1, run.team.length)); }; // 塔：敵の数は仲間の数まで
@@ -125,6 +130,7 @@ export function fighters(run) {
   applyBless(run, a, e);
   if (run.mode === 'tower') applyPassives(run, a); // 百階の塔：その回だけのパッシブ
   else applyKit(me, a, run.kit); // 自分の紋章と装備
+  if (run.like > 0) for (const f of a) f.atkMul = (f.atkMul || 1) * (1 + Math.min(50, run.like) / 100); // いいね応援（どのモードも・味方みんな）
   return { a, e };
 }
 // 戦いの種（同じ挑戦・同じ階なら同じ戦い）

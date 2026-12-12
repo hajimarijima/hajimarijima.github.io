@@ -3349,6 +3349,18 @@ at('Webhook の受け口（tools/webhook/worker.mjs）：署名を確かめる�
     igUrls.length = 0;
     await W.poll({ ...penv, GH_DISPATCH_TOKEN: 'x' }, t0 + 6 * 60e3);
     assert.strictEqual(igUrls.length, 1); assert.ok(/fields=followers_count,media\.limit\(10\)/.test(igUrls[0]));
+    // 冒険の「いいね応援」：同じ 1 回でいいねの数も読む・書くのは 100 の位が変わった時だけ（フォロワー数と同じ所）・読めない時も止まらない
+    let likes = [730, 40]; const base = globalThis.fetch, lenv = { ...penv, GH_DISPATCH_TOKEN: 'x' }, st = () => JSON.parse(kvStore.get('stats'));
+    globalThis.fetch = async (url) => { igUrls.push(String(url)); if (likes === 'ng') return /like_count/.test(String(url)) ? new Response('{}', { status: 400 }) : new Response(JSON.stringify({ followers_count: fol, data: [] }), { status: 200 }); return new Response(JSON.stringify({ followers_count: fol, media: { data: likes.map((n, i) => ({ id: 'm' + i, comments_count: 0, ...(n == null ? {} : { like_count: n }) })) } }), { status: 200 }); };
+    const T = (h) => t0 + h * 3600e3; igUrls.length = 0;
+    await W.poll(lenv, T(1)); assert.strictEqual(igUrls.length, 1, '呼び出しは 1 回のまま'); assert.ok(/comments_count,like_count\}/.test(igUrls[0]));
+    assert.deepStrictEqual({ ...st().likes, at: 0 }, { latest: 730, sum10: 770, at: 0 });
+    const p0 = puts; likes = [760, 30]; await W.poll(lenv, T(2)); assert.strictEqual(puts, p0, '100 の位が同じなら書かない');
+    likes = [801, 30]; await W.poll(lenv, T(3)); assert.strictEqual(puts, p0 + 1); assert.strictEqual(st().likes.latest, 801);
+    likes = 'ng'; await W.poll(lenv, T(10)); assert.strictEqual(st().likes.latest, 801, '読めない時は前の数'); assert.strictEqual(st().likes.at, new Date(T(3)).toISOString(), '古い数だと分かるように時刻はそのまま');
+    assert.deepStrictEqual(Object.keys(await (await W.default.fetch(new Request('https://w.example/stats'), penv, { waitUntil() {} })).json()).sort(), ['at', 'followers'], '/stats の形は前のまま');
+    assert.strictEqual(W.likeNums([{ id: 1 }]), null); assert.strictEqual(W.likeNums(null), null); assert.deepStrictEqual(W.likeNums([{ id: 1 }, { like_count: 120 }]), { latest: 0, sum10: 120 });
+    globalThis.fetch = base;
   } finally { globalThis.fetch = realFetch; }
   const vh = fs.readFileSync(path.join(ROOT, 'vote.html'), 'utf8');
   assert.ok(/config\.liveStatsUrl/.test(vh) && /state\.followers\.toLocaleString/.test(vh), '投票のページ：liveStatsUrl があれば読む・なければ state.followers');
