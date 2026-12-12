@@ -736,6 +736,8 @@ async function main() {
       hub.prepend(jb);
     }
   } catch (e) { /* 知らせは出なくてもよい */ }
+  // レイドの 1 行（管理者と、config.adventure.raid が on の時）：開いている間は「敵が攻めてきた！」、閉じている間は次の時間。押すとレイドへ
+  if ((W.me && W.me.staff) || (advCfg.raid && !guest)) import('../raidwin.js').then((m) => hub.prepend(m.raidNote(advCfg))).catch(() => {});
   // ミッション（テストだけ：島コインが on か ?coin=1）：前のデイリーミッションの見た目のまま、島コインの枚数を足す（js/play/coinpanel.js の renderMissions）
   const misEl = document.createElement('section'); misEl.className = 'card pmission'; misEl.id = 'mission'; misEl.hidden = true; (arcEl || info).after(misEl);
   // ガチャ（テストだけ）：前に作ったガチャの画面（gacha_coin.html＝gacha_test.html の写し）を枠で出し、払うのは島コイン（受け口の /play/coin）

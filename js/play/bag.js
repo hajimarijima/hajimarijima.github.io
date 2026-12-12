@@ -48,9 +48,9 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   // 記録：今ある数（村人の暮らし L と、この端末の冒険・レイド）。書き込みは増やさない
   function recordsHtml() {
     const n = (st) => badgeNext(config, L).length >= 0 ? (function () { let v = L || {}; for (const p of st.split('.')) v = v == null ? undefined : v[p]; if (Array.isArray(v)) return v.length; if (v && typeof v === 'object') v = v.total; return Math.floor(Number(v) || 0); })() : 0;
-    const best = lsJ('town.dg.best', {}) || {}, raid = lsJ('town.raidTest', {}) || {};
+    const best = lsJ('town.dg.best', {}) || {}, raid = lsJ('town.raid', {}) || {};
     const R = [['fish', '釣った魚', n('fished'), '匹'], ['trees', '集めた木', n('gathered.wood'), '個'], ['pickaxe', '掘った石', n('gathered.stone'), '個'], ['sprout', '集めた食べもの', n('gathered.food'), '個'], ['hammer', '建てた建物', n('built'), '軒'], ['landmark', '博物館に寄贈', n('donated'), '点'], ['shield', '見張りで倒した', n('kills.total'), '体'],
-      ['door-open', '冒険の最高の階', best.top | 0, '階'], ['crown', '冒険で 100 階まで', best.clears | 0, '回'], ['swords', 'レイドで倒したボス', Math.max(0, (raid.lvl | 0) - 1), '体']];
+      ['door-open', '冒険の最高の階', best.top | 0, '階'], ['crown', '冒険で 100 階まで', best.clears | 0, '回'], ['swords', 'レイドで倒したボス', raid.kills | 0, '体']];
     return `<h3 class="gr-h iv-h">${icon('award', { size: 16 })}<span>これまでの記録</span></h3><ul class="bg-list iv-list">${R.map(([ic, name, v, u]) => `<li class="bg-row iv-row"><span class="bg-ic">${icon(ic, { size: 20 })}</span><span class="bg-nm">${name}</span><b class="iv-n">${v} ${u}</b></li>`).join('')}</ul><h3 class="gr-h iv-h">${icon('award', { size: 16 })}<span>熟練度（バッジ）</span></h3>`;
   }
   let S = null, sub = 'inv', pick = {}, sel = null, busy = false, msg = '';

@@ -16,6 +16,7 @@ import { TREE, lvReq, learned, recSkills } from './skills20.js';
 import * as T from './tower.js';
 import { JOB, JOB_KEYS } from '../jobs/data.js';
 import { fillPix } from './pixic.js';
+import { raidWin, raidTime } from '../raidwin.js';
 
 const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots';
 let C = null; // app.js からの部品 { root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, ls, getRun, setRun, save, render, battle, esc }
@@ -60,7 +61,7 @@ const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 export async function boot() {
   try {
     const [{ whoami }, { load }] = await Promise.all([import('../mine.js'), import('../common.js')]), W = await whoami(), cf = (W.config || (await load('config'))).adventure || {};
-    A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid;
+    A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid; A0.raidCfg = cf.raidCfg;
     const life = W.villager ? await load('life').catch(() => ({})) : {}; A0.lv = (W.villager && (life[W.villager.key] || {}).level) || 1;
     if (LOCAL && /^\d+$/.test(qs.get('lv') || '')) A0.lv = +qs.get('lv');
     const tl = LOCAL && /^\d+$/.test(qs.get('like') || '') ? +qs.get('like') : null; // ?like=730（手元だけ）でためせる
@@ -82,7 +83,7 @@ const ROLE = { sword: 'dps', knight: 'tank', mage: 'dps', bow: 'dps', cleric: 'h
 // 紋章：役職ごとに 1 つ（手に入れていない物は おすすめ にもどす）
 const EMBGOT = 'town.dg.embgot', BKILLS = 'town.dg.bkills';
 let islandRec = null; // 島の記録（魚の数など）。持ち物の画面を開いた時か、紋章のタブで 1 度だけ読む
-const embCtx = (k = myJob()) => { const b = best(); let rl = 0; try { rl = Math.max(0, ((JSON.parse(localStorage.getItem('town.raidTest')) || {}).lvl | 0) - 1); } catch (e) { rl = 0; } return { top: b.top || 0, job: k, lv: myLv(k), got: ls().get(EMBGOT, []) || [], rec: { clears: b.clears || 0, bkills: ls().get(BKILLS, 0) | 0, raid: rl, ...(islandRec || {}) } }; };
+const embCtx = (k = myJob()) => { const b = best(); let rl = 0; try { rl = Math.max(0, (JSON.parse(localStorage.getItem('town.raid')) || {}).kills | 0); } catch (e) { rl = 0; } return { top: b.top || 0, job: k, lv: myLv(k), got: ls().get(EMBGOT, []) || [], rec: { clears: b.clears || 0, bkills: ls().get(BKILLS, 0) | 0, raid: rl, ...(islandRec || {}) } }; };
 const embOwn = (x, k = myJob()) => K.embHave(x, embCtx(k));
 const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && (!K.EMB[x].job || K.EMB[x].job === k) && embOwn(x, k) ? x : K.recEmb(ROLE[k], top); };
 const setEmb = (k, x) => { const o = ls().get(EMB, {}) || {}; o[k] = x; ls().set(EMB, o); };
@@ -173,11 +174,11 @@ function modeCard(M, b) {
   const p = progressOf(M.m), R = M.m === 'raid' ? raidState() : null;
   const art = C.spr(M.m === 'tower' && !p ? 'a' : 'e', M.m === 'raid' ? R.key : M.m === 'tower' && !p ? myJob() : M.art, 'dgc-mspr');
   const off = M.m === 'raid' && !A0.raid;
-  const prog = off ? '準備中' : M.m === 'raid' ? (R.down ? '討伐ずみ' : R.left > 0 ? `<i class="dgc-live"></i>開催中・あと ${R.left} 回` : 'きょうはおしまい')
+  const prog = off ? '準備中' : M.m === 'raid' ? (!R.open ? R.when : R.left > 0 ? `<i class="dgc-live"></i>開催中・あと ${R.left} 回` : 'きょうはおしまい')
     : M.m === 'climb' ? (p ? `つづき・${p.floor}階` : `最高 ${b.top || 0}階`)
     : M.m === 'tower' ? (p ? `つづき・${p.floor}階・${p.team.length}人` : `最高 ${b.ttop || 0}階・踏破 ${b.clears || 0}回`)
     : p ? 'つづき・' + (p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : `きょう あと ${bossLeft()} 体`;
-  return `<li><button type="button" class="dgc-mode m-${M.m}"${off ? ' disabled' : ''} data-m="${M.m}" style="--mc:#${M.ic[1]}">${CIRCLE}<span class="dgc-mi">${art}</span><span class="dgc-mt"><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p || (R && !off && !R.down && R.left > 0) ? ' on' : ''}">${prog}</em></span></button></li>`;
+  return `<li><button type="button" class="dgc-mode m-${M.m}"${off ? ' disabled' : ''} data-m="${M.m}" style="--mc:#${M.ic[1]}">${CIRCLE}<span class="dgc-mi">${art}</span><span class="dgc-mt"><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p || (R && !off && R.open && R.left > 0) ? ' on' : ''}">${prog}</em></span></button></li>`;
 }
 function quitRun() {
   const run = C.getRun();
@@ -434,27 +435,29 @@ const RAID_GIFT = {
 const dIc = (k, s = 14) => { const [n, c] = F.DROP[k].icon.split('#'); return lic(n, c, s); };
 // ---------- レイド：時間制（遊ぶの「レイド」＝raid_test.html をそのまま使う）。みんなで 1 体の大きなボスをけずる ----------
 //   1 回 30 秒・1 日 3 回（日本時間 0:00 で戻る）・1 週間（月曜 0:00 まで）。倒すと次のボス（業火 → 魔眼 → 雪鬼 → 大蛇 → …）
-//   記録は raid_test.html と同じ localStorage 'town.raidTest' を読むだけ（決まりはあちらが正。ここでは書かない）
-const RT = { KEY: 'town.raidTest', TRIES: 3, BOSS: [['r_fiend', '業火の巨人'], ['r_eye', '七色の魔眼'], ['r_yeti', '氷獄の雪鬼'], ['r_snake', '毒沼の大蛇']] };
+//   ボスの体力・回数は受け口の /play/raid（D1）。ここは読むだけ：レイドの画面を開いた時に 1 回。カードは前に見た様子（town.raid）と時計だけで出す
+const RT = { KEY: 'town.raid', TRIES: 3, BOSS: [['r_fiend', '業火の巨人'], ['r_eye', '七色の魔眼'], ['r_yeti', '氷獄の雪鬼'], ['r_snake', '毒沼の大蛇']] };
+let raidSV = null; // さいごに受け口から届いた様子
 function raidState() {
-  let S = null; try { S = JSON.parse(localStorage.getItem(RT.KEY)); } catch (e) { S = null; }
-  const lvl = Math.max(1, (S && S.lvl) | 0), [key, name] = RT.BOSS[(lvl - 1) % RT.BOSS.length];
-  const max = S && S.max > 0 ? S.max : 1, hp = S && S.max > 0 ? Math.max(0, Math.min(max, +S.hp || 0)) : max;
-  const left = !S || S.day !== jstDay() ? RT.TRIES : Math.max(0, Math.min(RT.TRIES, S.left | 0));
-  return { key, name: lvl <= RT.BOSS.length ? name : `${name} Lv.${lvl}`, p: hp / max, left, down: hp <= 0 };
+  const S = ls().get(RT.KEY, null), lvl = Math.max(1, (S && S.lvl) | 0), [key, name] = RT.BOSS[(lvl - 1) % RT.BOSS.length], T = raidTime(A0), w = raidWin(T);
+  const left = raidSV ? raidSV.me.left : S && S.day === jstDay() ? Math.max(0, S.left | 0) : RT.TRIES;
+  return { key, name: lvl <= RT.BOSS.length ? name : `${name} Lv.${lvl}`, p: S && S.max > 0 ? Math.max(0, Math.min(1, S.hp / S.max)) : 1, left, open: raidSV ? raidSV.open : w.open, T, when: w.open ? `${T.to} まで` : `つぎは ${T.from} から` };
 }
-function raidRest() { const now = Date.now(), j = new Date(now + 9 * 3600e3), add = ((8 - j.getUTCDay()) % 7) || 7, d = Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate() + add) - 9 * 3600e3 - now; return `のこり ${Math.floor(d / 864e5)} 日 ${Math.floor((d % 864e5) / 36e5)} 時間`; }
-const raidTag = () => { const R = raidState(); return R.down ? '討伐ずみ' : `きょう あと ${R.left} 回`; };
-function viewRaid() {
+async function raidLoad() {
+  const A = await recApi(); if (!A) return;
+  try { const j = await A.api(A.config, '/play/raid'); raidSV = j; ls().set(RT.KEY, { lvl: j.boss.lvl, max: j.boss.max, hp: j.boss.hp, left: j.me.left, day: jstDay(), kills: j.kills || 0 }); if (document.getElementById('dgcraid')) viewRaid(true); } catch (e) { console.warn('レイド', e && (e.code || e.message)); }
+}
+function viewRaid(seen) {
+  if (seen !== true) raidLoad();
   const R = raidState(), pct = R.p <= 0 ? '0' : R.p >= 0.01 ? (R.p * 100).toFixed(1) : '0.01未満';
   C.root.innerHTML = `<section class="dg-panel dgc">
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>レイド</small></div>
     <div class="dgc-body">
       <div class="dgc-raid">
-        <p class="dgc-rk">${lic('swords', '9a4ee0', 16)}<span>今週のボス</span><small>${raidRest()}</small></p>
+        <p class="dgc-rk">${lic('swords', '9a4ee0', 16)}<span>いまのボス</span><small>${R.when}</small></p>
         <p class="dgc-rb"><span class="dgc-art">${C.spr('e', R.key, 'dgc-spr')}</span><b>${R.name}</b></p>
         <p class="dgc-rhp"><i style="width:${(R.p * 100).toFixed(2)}%"></i><b>のこり ${pct}%</b></p>
-        <button type="button" class="dg-btn dgc-play" id="dgcraid"${R.down || !R.left ? ' disabled' : ''}>${C.icon('swords', { size: 22 })}<span><b>${R.down ? '討伐ずみ' : R.left ? '戦いに行く' : 'また あした'}</b><small>きょう あと ${R.left} 回（0:00 で戻る）</small></span></button>
+        <button type="button" class="dg-btn dgc-play" id="dgcraid"${!R.open || !R.left ? ' disabled' : ''}>${C.icon('swords', { size: 22 })}<span><b>${!R.open ? `${R.T.from} から` : R.left ? '戦いに行く' : 'また あした'}</b><small>きょう あと ${R.left} 回（0:00 で戻る）</small></span></button>
       </div>
       <ul class="dgc-rules">
         <li>${lic('heart', 'e05a48', 16)}<span>島のみんなで 1 体の大きなボスをけずる</span></li>
@@ -823,6 +826,7 @@ function addStyle() {
 .dgc-embt{display:flex;flex-direction:column;min-width:0}.dgc-embt b{font-size:15px;white-space:nowrap}.dgc-embt span{font-size:13px;white-space:nowrap;overflow:hidden}.dgc-embt i,.dgc-when{font-style:normal;font-size:11px;font-weight:700;margin-right:5px;padding:0 5px;border-radius:6px;background:rgba(0,0,0,.08)}
 .dgc-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}.dgc-sub button{font:inherit;font-size:13px;font-weight:700;padding:6px 0;border-radius:9px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}.dgc-sub button.on{background:#e0a020;color:#fff;border-color:#e0a020}
 .dgc-list.dgc-body{align-content:start;grid-auto-rows:max-content}
+.dgc-raid .dgc-play span{gap:5px}.dgc-raid .dgc-play span b{line-height:1.4}.dgc-raid .dgc-play span small{line-height:1.4}.dgc-raid .dgc-play:disabled{opacity:1;background:#5d566e;box-shadow:0 4px 0 #3b3549;color:#fff}.dgc-raid .dgc-play:disabled *{color:#fff;opacity:1}
 .dgc-bag{margin:0!important;padding:8px!important;box-shadow:none!important}.dgc-bag>h2{justify-content:flex-end;margin:0 0 4px;font-size:13px}.dgc-bag>h2>:not(.bg-left){display:none}
 .dgc-bag.wear .gr-hole:not(.full){outline:2px dashed #3a7ad8;outline-offset:1px}
 .dgc-guide{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;white-space:nowrap}.dgc-guide b{font-size:15px}

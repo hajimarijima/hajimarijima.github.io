@@ -5,7 +5,7 @@ import { api } from './mine.js';
 
 const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + '分' : ''}` : `${m}分`);
 // 受け口が残す頼みのまちがい（worker.mjs の SUS_ERRORS）→ 短い名前
-export const SUS_LABEL = { 'bad catch': '魚・大きさ', 'bad kind': 'おてつだい', 'bad op': '頼みの形', 'bad layout': '飾りの形', 'bad floor': '洞窟の階', 'bad path': '洞窟の道', 'bad item': '寄贈の物', 'bad score': 'ゲーセンの記録' };
+export const SUS_LABEL = { 'bad catch': '魚・大きさ', 'bad kind': 'おてつだい', 'bad op': '頼みの形', 'bad layout': '飾りの形', 'bad floor': '洞窟の階', 'bad path': '洞窟の道', 'bad item': '寄贈の物', 'bad score': 'ゲーセンの記録', 'bad damage': 'レイドのダメージ', 'bad time': 'レイドの時間' };
 const md = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }) : '—'; };
 export async function renderPlaytime(main, W) {
   const vsP = loadAllVillagers().catch(() => load('villagers').catch(() => []));

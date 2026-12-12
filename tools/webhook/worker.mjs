@@ -1058,6 +1058,7 @@ export async function playCleanup(env, nowMs = Date.now()) {
   if (!env.PLAY_DB) return 0;
   await env.PLAY_DB.prepare(PLAY_TABLE).run();
   const r = await env.PLAY_DB.prepare('DELETE FROM play WHERE v IS NOT NULL AND exp IS NOT NULL AND exp < ?1').bind(nowMs).run();
+  try { await env.PLAY_DB.prepare('DELETE FROM raid_run WHERE at < ?1').bind(nowMs - 30 * 86400e3).run(); } catch (e) { /* レイドの表がまだない */ }
   return (r && r.meta && r.meta.changes) || 0;
 }
 let wc = { date: '', base: 0, local: 0, readAt: 0 };
@@ -1105,7 +1106,7 @@ export async function playApi(request, env, nowMs = Date.now()) {
 // 画面が古いだけでも起きるので数えない。書き込みを使いすぎないよう、1 人 1 日 SUS_PER_DAY 回まで（それより多い分は数えない）
 //   GET /play/suspects … 管理者用の村人（staff）だけ。[{ v, n, days: { 日付: 回数 }, last: [{ at, path, error }] }]（新しい順）
 export const SUS_PER_DAY = 5;
-export const SUS_ERRORS = ['bad catch', 'bad kind', 'bad op', 'bad layout', 'bad floor', 'bad path', 'bad item', 'bad score'];
+export const SUS_ERRORS = ['bad catch', 'bad kind', 'bad op', 'bad layout', 'bad floor', 'bad path', 'bad item', 'bad score', 'bad damage', 'bad time'];
 async function noteSuspect(kv, request, env, path, r, nowMs) {
   try {
     const j = await r.clone().json().catch(() => ({}));
@@ -1202,8 +1203,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     const ls = Number(await readJ(kv, 'ls:' + v, 0)) || 0;
     if (nowMs - ls > 30 * 60e3) await kv.put('ls:' + v, String(nowMs));
     const staff = await readJ(kv, 'staff:' + v, null); // 管理者用の村人だけ：自分の村人の行・暮らし（公開のファイルにはいない）
-    const lk = staff || advOpen(cfg) ? ((await readJ(kv, 'stats', null)) || {}).likes : null, fresh = (t) => nowMs - Date.parse(t) < LIKE_OLD, lc = likeCode(((cfg.adventure || {}).like || {}).post);
-    const likes = lk ? { ...(fresh(lk.at) ? { latest: lk.latest, sum10: lk.sum10 } : {}), ...(lc && lk.code === lc && fresh(lk.postAt) ? { post: lk.post } : {}) } : null; // 冒険の「いいね応援」（読むのは 1 回だけ増える。冒険を出していない間は読まない）
+    const likes = staff || advOpen(cfg) ? await likesNow(kv, cfg, nowMs) : null; // 冒険の「いいね応援」（読むのは 1 回だけ増える。冒険を出していない間は読まない）
     return res({ ...(staff ? { staff } : {}), ...(likes && Object.keys(likes).length ? { likes } : {}), villager: v, date, day: { fish: day.fish, chores: day.chores, treasure: !!day.treasure, box: day.box || 0, legend: day.legend || [], ...(day.explore ? { explore: day.explore } : {}) }, catches: day.catches || [], settings: await readJ(kv, 'set:' + v, {}), choreTotal: (await readJ(kv, 'chore:' + date, {})).total || 0, treasure: await readJ(kv, 'trs:' + date, null), limits: L });
   }
   // プレイ時間（覚醒など、のちの役職で使う）。ランキングは出さない
@@ -1225,6 +1225,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   }
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
   if (path === '/play/farm' && request.method === 'GET') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
+  if (path === '/play/raid') return raidApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // レイド（みんなで 1 体のボス。D1 だけ。みんなには config.adventure.raid）
   if (path === '/play/coin') return coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 島コイン（config.coin）
   if (path === '/play/care') return careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 村人のお世話（ためし・管理者だけ。config.care）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
@@ -1724,6 +1725,142 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
   }
   const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
   return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
+}
+// ---------- レイド（raid_test.html。決まった時間に、みんなで 1 体のボスの体力をけずる） ----------
+//   記録は D1 の raid_boss・raid_run・raid_hit だけ（KV は使わない。D1 が無い時は 503）。体力はサーバーの 1 つの数で、引くのは 1 文の UPDATE（同時に送っても消えない）
+//   GET  /play/raid … 今のボス・体力・順位（本当に戦った人だけ）・自分の残り回数・開いている時間。書かない
+//   POST /play/raid { do: 'start', job } … 1 回だけ使える印（run）を出す。1 日 tries 回は印の数で数える（日本時間の 0 時で戻る）
+//                   { do: 'end', run, dmg } … 戦いの終わりに 1 回だけ。クラス・Lv・装備・いいね・かかった時間から出せる上限をこえたら 400（bad damage）、早すぎたら 400（bad time）＝チート疑いに残る。印は使い切り
+//                     同じ印をもう 1 回送っても足さない（前の結果を返す。電波が切れた時の送り直し用）
+//                   { do: 'claim' } … 倒したボスの宝箱。1 体につき 1 人 1 回だけ
+//   config.adventure.raid が false の間は管理者（staff）だけ。記録は別（s = 'test'）なので、みんなに出した時に混ざらない
+export const RAID_DEF = { from: '20:00', to: '22:00', tries: 3, hp: 10000000, hpUp: 1.1, test: { always: true, tries: 20, hp: 600000 } };
+// クラスごとの [攻撃の待ち秒, [[技の待ち秒, 1 回のダメージ, 使える Lv]…], 強化の技があるか（Lv）, 弱体の技があるか（Lv）]。raid_jobs.js から出した数（tests/raid_tests.js で同じか確かめる）
+export const RAID_JOB = {
+  sword: [2, [[6, 8100, 1], [5, 6600, 1], [8, 11100, 1], [5, 16800, 3], [6, 9000, 5], [8, 14400, 16], [7, 21600, 20]], 8, 99],
+  knight: [2.5, [[5, 6600, 1], [8, 11100, 1], [6, 14400, 5], [8, 9600, 16]], 3, 99],
+  mage: [2.5, [[5, 6600, 1], [8, 11100, 1], [6, 8100, 1], [25, 32400, 1], [5, 7200, 3], [6, 15600, 5], [6, 2400, 12], [10, 28800, 16], [11, 14400, 20]], 8, 12],
+  bow: [1.5, [[3, 5100, 1], [7, 9600, 1], [6, 8100, 1], [5, 6600, 1], [5, 4800, 3], [5, 14400, 5], [7, 10800, 8], [5, 3600, 12], [8, 13200, 20]], 16, 12],
+  cleric: [3, [[8, 11100, 1], [5, 13200, 8], [10, 33600, 20]], 1, 99],
+  hex: [2.5, [[8, 3000, 1], [8, 3000, 1], [9, 4800, 1], [14, 2400, 1], [3, 6600, 3], [8, 4800, 12], [18, 21600, 20]], 5, 1],
+};
+const raidCfg = (cfg) => { const a = (cfg && cfg.adventure) || {}, c = a.raidCfg || {}; return { ...RAID_DEF, ...c, test: { ...RAID_DEF.test, ...(c.test || {}) } }; };
+const hm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s)); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+// 開いている時間（日本時間）。js/raidwin.js と同じ計算
+export function raidWin(C, nowMs) {
+  const j = nowMs + 9 * 3600e3, day0 = Math.floor(j / 86400e3) * 86400e3, m = (j - day0) / 60e3, f = hm(C.from), t = hm(C.to);
+  const open = f < t ? m >= f && m < t : m >= f || m < t;
+  const at = day0 + f * 60e3 - 9 * 3600e3;
+  return { open, next: open ? null : at > nowMs ? at : at + 86400e3 };
+}
+const lvlUp = (lvl) => 1 + 0.25 * (lvl - 1); // ボスの Lv ごとの、与えるダメージの伸び（raid_test.html の lvlMul と同じ）
+export const raidHp = (hp, up, lvl) => Math.round((hp * lvlUp(lvl) * Math.pow(up, lvl - 1)) / 1000) * 1000;
+// 強さ：クラスの Lv 1 つで +1%・着ている冒険の装備（武器 6・頭 4・足 5 % × 深さ × 段）・いいね応援。控え（save）は端末が書いた物なので、Lv は 50 まで、装備はその大ボスの階まで行った人の分だけ数える
+const RG_PART = { w: 6, h: 4, l: 5 }, RG_BOSS = { boss: [1, 25], b50: [1.25, 50], b75: [1.5, 75], b100: [1.75, 100] };
+export function raidPow(me, job, like = 0) {
+  let o = {}; try { o = JSON.parse((me && me.save) || '{}') || {}; } catch (e) { o = {}; }
+  const P = (k) => { try { const x = JSON.parse(o[k] || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } };
+  const lv = Math.max(1, Math.min(50, Math.floor(Number((o.JL || {})[job])) || 10)), fg = P('town.dg.forge'), fw = P('town.dg.forgewear'), top = (me && me.top) || 0;
+  let gear = 0;
+  for (const p of Object.keys(RG_PART)) {
+    const val = (id) => { const m = /^(boss|b50|b75|b100)_([whl])$/.exec(id || ''); return m && m[2] === p && top >= RG_BOSS[m[1]][1] ? RG_PART[p] * RG_BOSS[m[1]][0] * Math.max(0, Math.min(3, Math.floor(Number(fg[id])) || 0)) : 0; };
+    gear += val(fw[p]) || Math.max(0, ...Object.keys(fg).map(val));
+  }
+  const lk = Math.max(0, Math.min(50, like)), pow = (1 + lv / 100) * (1 + gear / 100) * (1 + lk / 100);
+  return { lv, gear: Math.round(gear * 10) / 10, like: lk, pow: Math.round(pow * 1000) / 1000 };
+}
+// sec 秒の戦いで出せるダメージの上限：つける技 4 つのいちばん多い組・運は全部いい方・強化と弱体はずっと・ガードのたびに次の 1 回が 2 倍
+export function raidCap(job, lv, sec, mul) {
+  const J = RAID_JOB[job] || RAID_JOB.sword, t = Math.max(0, Math.min(32, sec)), n = (cd) => Math.floor(t / cd) + 1;
+  const sk = J[1].filter((x) => x[2] <= Math.max(10, lv)), four = sk.map(([cd, d]) => n(cd) * d * 1.15).sort((a, b) => b - a).slice(0, 4).reduce((a, b) => a + b, 0);
+  const atk = 1600 * J[0] * 2.2, big = Math.max(atk, ...sk.map((x) => x[1] * 1.15));
+  return Math.ceil((four + n(J[0]) * atk + n(5) * big) * (J[2] <= Math.max(10, lv) ? 1.4 : 1) * (J[3] <= Math.max(10, lv) ? 1.25 : 1) * mul);
+}
+// ごほうび（今ある冒険の素材だけ。島コインは入れない）：戦うたびに ストーンのかけら 1〜3／倒した時の宝箱は 1 人 1 回（floors.js の rollDrop のレイドと同じ物）
+export const raidGift = (dmg) => (dmg > 0 ? { stone: dmg >= 200000 ? 3 : dmg >= 80000 ? 2 : 1 } : {});
+export const raidChest = (lvl) => ((lvl - 1) % 4 === 1 ? { e_shard: 4, stone: 3, hiden: 1 } : { stone: 8, hiden: 1 });
+let raidTableOk = false;
+export function _resetRaidTable() { raidTableOk = false; }
+async function raidTables(db) {
+  if (raidTableOk) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS raid_boss (s TEXT, lvl INTEGER, max INTEGER, hp INTEGER, at INTEGER, PRIMARY KEY (s, lvl)) WITHOUT ROWID').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS raid_run (id TEXT PRIMARY KEY, s TEXT, v TEXT, d TEXT, lvl INTEGER, job TEXT, lv INTEGER, pow REAL, at INTEGER, used TEXT, dmg INTEGER) WITHOUT ROWID').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS raid_run_day ON raid_run (s, v, d)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS raid_hit (s TEXT, lvl INTEGER, v TEXT, st INTEGER, dmg INTEGER, n INTEGER, last INTEGER, at INTEGER, got INTEGER, PRIMARY KEY (s, lvl, v)) WITHOUT ROWID').run();
+  raidTableOk = true;
+}
+async function raidApi(request, body, { kv, env, v, date, cfg, nowMs, res }) {
+  const staff = !!(await readJ(kv, 'staff:' + v, null)), pub = !!(cfg.adventure && cfg.adventure.raid);
+  if (!pub && !staff) return res({ error: 'forbidden' }, 403);
+  const db = env.PLAY_DB; if (!db) return res({ error: 'no db' }, 503);
+  await raidTables(db);
+  const C = raidCfg(cfg), s = pub ? 'main' : 'test', tries = pub ? C.tries : C.test.tries, hp0 = pub ? C.hp : C.test.hp, w = raidWin(C, nowMs), open = w.open || (!pub && !!C.test.always);
+  const count = (n) => { if (typeof kv.n === 'number') kv.n += n; }; // 書いた回数（1 日の上限の数え）
+  const boss = async () => {
+    const q = () => db.prepare('SELECT lvl, max, hp FROM raid_boss WHERE s = ?1 ORDER BY lvl DESC LIMIT 1').bind(s).first();
+    let b = await q();
+    if (!b || b.hp <= 0) { const lvl = b ? b.lvl + 1 : 1, max = raidHp(hp0, C.hpUp, lvl); await db.prepare('INSERT OR IGNORE INTO raid_boss (s, lvl, max, hp, at) VALUES (?1, ?2, ?3, ?3, ?4)').bind(s, lvl, max, nowMs).run(); count(1); b = await q(); } // はじめてか、倒したあと：次のボス
+    return b;
+  };
+  const me = await readJ(kv, 'dgr:' + v, {});
+  const state = async () => {
+    const b = await boss();
+    const hits = ((await db.prepare('SELECT v, st, dmg, last, at FROM raid_hit WHERE s = ?1 AND lvl = ?2 AND dmg > 0 ORDER BY dmg DESC, at ASC').bind(s, b.lvl).all()).results) || [];
+    const used = Number((await db.prepare('SELECT COUNT(*) AS n FROM raid_run WHERE s = ?1 AND v = ?2 AND d = ?3').bind(s, v, date).first()).n) || 0;
+    const won = ((await db.prepare('SELECT h.lvl, h.got FROM raid_hit h JOIN raid_boss b ON b.s = h.s AND b.lvl = h.lvl WHERE h.s = ?1 AND h.v = ?2 AND h.dmg > 0 AND b.hp <= 0').bind(s, v).all()).results) || [];
+    const i = hits.findIndex((h) => h.v === v), row = (h) => ({ v: h.v, d: h.dmg, ...(h.st ? { st: 1 } : {}) });
+    return { open, from: C.from, to: C.to, next: open ? null : w.next, test: !pub, boss: { lvl: b.lvl, max: b.max, hp: b.hp }, n: hits.length, rank: hits.slice(0, 5).map(row),
+      feed: hits.slice().sort((x, y) => y.at - x.at).slice(0, 3).map((h) => ({ ...row(h), d: h.last })), me: { v, d: i >= 0 ? hits[i].dmg : 0, rank: i >= 0 ? i + 1 : null, left: Math.max(0, tries - used) }, kills: won.length, chests: won.filter((x) => !x.got).map((x) => x.lvl) };
+  };
+  const power = async (job) => raidPow(me, job, likePctOf(await likesNow(kv, cfg, nowMs), (cfg.adventure || {}).like));
+  const jobNow = DG_JOBS.includes(me.job) ? me.job : DG_JOBS.includes(body && body.job) ? body.job : 'sword';
+  if (request.method === 'GET') return res({ ...(await state()), job: me.job || null, power: await power(jobNow) });
+  const act = body && body.do;
+  if (act === 'start') {
+    if (!open) return res({ error: 'closed', ...(await state()) }, 409);
+    const b = await boss(), p = await power(jobNow), id = rid() + rid();
+    const r = await db.prepare('INSERT INTO raid_run (id, s, v, d, lvl, job, lv, pow, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE (SELECT COUNT(*) FROM raid_run WHERE s = ?2 AND v = ?3 AND d = ?4) < ?10').bind(id, s, v, date, b.lvl, jobNow, p.lv, p.pow, nowMs, tries).run();
+    if (!r.meta.changes) return res({ error: 'limit', ...(await state()) }, 429);
+    count(1);
+    return res({ ...(await state()), run: id, job: jobNow, power: p });
+  }
+  if (act === 'end') {
+    const id = String((body && body.run) || '').slice(0, 60), dmg = body && body.dmg;
+    const R = await db.prepare('SELECT * FROM raid_run WHERE id = ?1 AND v = ?2 AND s = ?3').bind(id, v, s).first();
+    if (!R) return res({ error: 'no run' }, 404);
+    const answer = async (o) => { const x = await db.prepare('SELECT hp FROM raid_boss WHERE s = ?1 AND lvl = ?2').bind(s, R.lvl).first(), h = await db.prepare('SELECT dmg FROM raid_hit WHERE s = ?1 AND lvl = ?2 AND v = ?3').bind(s, R.lvl, v).first(); const k = h && h.dmg > 0 ? await db.prepare('SELECT COUNT(*) AS n, SUM(CASE WHEN dmg > ?3 THEN 1 ELSE 0 END) AS up FROM raid_hit WHERE s = ?1 AND lvl = ?2 AND dmg > 0').bind(s, R.lvl, h.dmg).first() : null; return res({ saved: true, ...o, rk: k ? Number(k.up) + 1 : null, of: k ? k.n : 0, lvl: R.lvl, down: !!x && x.hp <= 0, my: h ? h.dmg : 0, ...(await state()) }); };
+    if (R.used) return R.used === 'bad' ? res({ error: 'used' }, 409) : answer({ again: true, dmg: R.dmg, gift: raidGift(R.dmg) }); // もう送った印：足さずに前の結果だけ
+    const sec = (nowMs - R.at) / 1000, spend = (u, d) => db.prepare('UPDATE raid_run SET used = ?2, dmg = ?3 WHERE id = ?1 AND used IS NULL').bind(id, u, d);
+    const late = sec > 900, bad = !Number.isInteger(dmg) || dmg < 0 || dmg > raidCap(R.job, R.lv, sec, R.pow * lvlUp(R.lvl)) ? 'bad damage' : sec < 2.5 && dmg > 0 && dmg < Number((await db.prepare('SELECT hp FROM raid_boss WHERE s = ?1 AND lvl = ?2').bind(s, R.lvl).first() || {}).hp) ? 'bad time' : null; // 早く終わるのは、のこりの体力をけずりきった時だけ
+    if (late || bad) { await spend('bad', Number.isInteger(dmg) ? dmg : -1).run(); count(1); return late ? res({ error: 'late' }, 409) : res({ error: bad }, 400); } // 外れ値：体力は引かない。送られた数は raid_run に残る
+    const u = rid(); // この送りの印。同時に 2 つ来ても、used を書けた方の 1 回だけ下の 2 文が動く（batch は全部できるか全部やめるか）
+    await db.batch([
+      spend(u, dmg),
+      db.prepare('UPDATE raid_boss SET hp = MAX(0, hp - ?3) WHERE s = ?1 AND lvl = ?2 AND EXISTS (SELECT 1 FROM raid_run WHERE id = ?4 AND used = ?5)').bind(s, R.lvl, dmg, id, u),
+      db.prepare('INSERT INTO raid_hit (s, lvl, v, st, dmg, n, last, at, got) SELECT ?1, ?2, ?3, ?4, ?5, 1, ?5, ?6, 0 WHERE EXISTS (SELECT 1 FROM raid_run WHERE id = ?7 AND used = ?8) ON CONFLICT (s, lvl, v) DO UPDATE SET dmg = dmg + excluded.dmg, n = n + 1, last = excluded.last, at = excluded.at').bind(s, R.lvl, v, staff ? 1 : 0, dmg, nowMs, id, u),
+    ]);
+    count(3);
+    return answer({ dmg, gift: raidGift(dmg) });
+  }
+  if (act === 'claim') {
+    const L = (await state()).chests, got = {}, lv = [];
+    for (const lvl of L.slice(0, 5)) {
+      const r = await db.prepare('UPDATE raid_hit SET got = 1 WHERE s = ?1 AND lvl = ?2 AND v = ?3 AND got = 0').bind(s, lvl, v).run();
+      if (!r.meta.changes) continue; // ほかの画面でもう開けた
+      count(1); lv.push(lvl); for (const [k, n] of Object.entries(raidChest(lvl))) got[k] = (got[k] || 0) + n;
+    }
+    return res({ ...(await state()), opened: lv, gift: got });
+  }
+  return res({ error: 'bad op' }, 400);
+}
+// いいね応援の %（js/dungeon/floors.js の likePct と同じ）と、今つかえるいいねの数（/me・レイド）
+export function likePctOf(likes, L) {
+  const c = { src: 'post', per: 100, add: 5, max: 50, ...(L || {}) }, n = Number(likes && likes[['latest', 'sum10'].includes(c.src) ? c.src : 'post']);
+  return Number.isFinite(n) && n > 0 && c.per > 0 ? Math.max(0, Math.min(c.max, Math.floor(n / c.per) * c.add)) : 0;
+}
+async function likesNow(kv, cfg, nowMs) {
+  const lk = ((await readJ(kv, 'stats', null)) || {}).likes, fresh = (t) => nowMs - Date.parse(t) < LIKE_OLD, lc = likeCode(((cfg.adventure || {}).like || {}).post);
+  return lk ? { ...(fresh(lk.at) ? { latest: lk.latest, sum10: lk.sum10 } : {}), ...(lc && lk.code === lc && fresh(lk.postAt) ? { post: lk.post } : {}) } : null;
 }
 // ---------- ダンジョンの記録（dungeon.html の「通常」「ボス」。決まりは js/dungeon/floors.js） ----------
 //   POST /play/dungeon … { run: 挑戦の名前, mode: 'climb'|'boss', floor: その時の階, end: 終わった, won: 勝って終わった, drops: { 物: 数 } }
