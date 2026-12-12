@@ -15,6 +15,7 @@ import * as K from './kit.js';
 import { TREE, lvReq, learned, recSkills } from './skills20.js';
 import * as T from './tower.js';
 import { JOB, JOB_KEYS } from '../jobs/data.js';
+import { fillPix } from './pixic.js';
 
 const BEST = 'town.dg.best', EQK = 'town.dg.eq', BAG = 'town.dg.bag', MATES = 'town.dg.mates', EMB = 'town.dg.emb1', XP = 'town.dg.xp', SLOTS = 'town.dg.slots';
 let C = null; // app.js からの部品 { root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, ls, getRun, setRun, save, render, battle, esc }
@@ -613,10 +614,11 @@ function viewEnd(run) {
     <div class="dgc-top"><b>${C.icon(clear ? 'crown' : 'flag', { size: 18 })}<span>${clear ? (boss ? (run.raid ? 'レイドに勝った' : '大ボスをたおした') : '百階の塔 踏破！') : boss ? '負けてしまった' : `${run.floor}階で力つきた`}</span></b><small>${boss || clear ? '' : run.mode === 'tower' ? '次は 1 階から' : `最高 ${best().top || 0}階`}</small></div>
     <div class="dgc-statw" id="dgcstat">${statHtml(run, src)}</div>
     <h3 class="dgc-h">手に入れた物</h3>
-    <p class="dgc-drops">${drops.length ? drops.map(([k, n]) => `<span>${dropIc(k)}${F.DROP[k].name} ×${n}</span>`).join('') : `<span class="none">${run.capped ? 'きょうの大ボスの宝箱はおしまい' : 'なし'}</span>`}</p>
+    ${drops.length ? `<ul class="dgt-grid dgt-res${drops.length >= 3 ? ' c3' : ''}">${drops.sort(dSort).map(([k, n]) => dTile(k, n)).join('')}</ul>` : `<p class="dgc-drops"><span class="none">${run.capped ? 'きょうの大ボスの宝箱はおしまい' : 'なし'}</span></p>`}
     ${drops.length ? `<p class="dgc-hint">${whereTo(drops)}</p>` : ''}
     <button type="button" class="dg-btn" id="dgcagain">はじめの画面へ</button>
   </section>`;
+  fillPix(C.root);
   $('#dgcagain').addEventListener('click', () => { C.setRun(null); C.save(); viewModes(); });
   $('#dgcback').addEventListener('click', () => { C.setRun(null); C.save(); viewModes(); });
   done();
@@ -629,13 +631,16 @@ function whereTo(drops) {
   if (k.some((x) => D(x).set && !D(x).keyOf)) out.push('レイドの素材は「セット」');
   return out.join('・') + 'に入った';
 }
-// 宝箱が開いたあと、出た物を 1 つずつ並べる（ポン・ポン・ポン。1 行に 1 つ・名前と数）。宝箱の中から浮かぶ絵は出さない（BLANK）
+// 出た物のタイル：大きめのドット絵（pixic.js）＋名前 1 行＋右上に数の札。紋章はふちが光る
+const dTile = (k, n) => { const D = F.DROP[k], rare = !!(D.emb || D.keyOf); return `<li class="dgt${rare ? ' rare' : ''}"><img class="dgt-i" data-pix="${D.icon}" alt="" width="44" height="44"><b>${D.name}</b><em>${D.emb ? '紋章' : D.keyOf ? '鍵' : '×' + n}</em></li>`; };
+const dSort = (a, b) => (F.DROP[a[0]].emb || F.DROP[a[0]].keyOf ? 1 : 0) - (F.DROP[b[0]].emb || F.DROP[b[0]].keyOf ? 1 : 0); // 珍しい物はいちばん最後
+// 宝箱が開いたあと、出た物を 1 枚ずつタイルで出す（ポン・ポン・ポン。2〜3 列の格子）。宝箱の中から浮かぶ絵は出さない（BLANK）
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 function popItems(drops, sfx) {
   const panel = [...document.querySelectorAll('.cfx-panel')].pop(); if (!panel) return;
-  const box = document.createElement('ul'); box.className = 'dgc-pop';
-  box.innerHTML = drops.sort((a, b) => (a[0].startsWith('emb_') ? 1 : 0) - (b[0].startsWith('emb_') ? 1 : 0)).map(([k, n]) => k.startsWith('emb_') ? `<li class="emb">${dIc(k, 40)}<b>${F.DROP[k].name}</b><em>紋章</em></li>` : `<li>${dIc(k, 26)}<b>${F.DROP[k].name}</b><em>×${n}</em></li>`).join(''); // 紋章はいちばん最後に・光る
-  panel.appendChild(box); C.hydrate && C.hydrate();
+  const box = document.createElement('ul'); box.className = 'dgc-pop dgt-grid' + (drops.length >= 5 || drops.length === 3 ? ' c3' : '');
+  box.innerHTML = drops.sort(dSort).map(([k, n]) => dTile(k, n)).join('');
+  panel.appendChild(box); fillPix(box);
   const li = [...box.children], t0 = 3900; // 光がはじけたあと（chestfx の TB＝2.75 秒 ＋ 名前が出るまで）
   setTimeout(() => box.classList.add('on'), t0 - 200);
   li.forEach((x, i) => setTimeout(() => { x.classList.add('on'); try { sfx('chest-sparkle', { vol: 0.7, rate: 1 + i * 0.08 }); } catch (e) { /* 音なし */ } }, t0 + i * 380));
@@ -776,8 +781,14 @@ function addStyle() {
 .dgc-own{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:4px;margin:0 0 6px}.dgc-own em{font-style:normal;font-weight:800;font-size:12px;white-space:nowrap}.dgc-own span{display:flex;align-items:center;gap:3px;font-size:12px;padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden}.dgc-own b{margin-left:auto}
 .dgc-bset{margin-top:6px;padding-top:6px;border-top:2px dashed color-mix(in srgb,var(--sc) 40%,transparent)}.dgc-sth{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap}.dgc-sth span{font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--sc);color:#fff}.dgc-sth small{margin-left:auto;opacity:.7}
 .dgc-left{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;white-space:nowrap}.dgc-left b{color:#e0a020;font-size:17px}.dgc-left.none b{color:#999}
-.dgc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);z-index:3;list-style:none;margin:0;padding:10px 14px;display:grid;gap:6px;min-width:min(260px,72vw);max-width:86%;border-radius:18px;background:rgba(18,28,58,.72);opacity:0;transition:opacity .25s}.dgc-pop.on{opacity:1}
-.dgc-pop li{display:flex;align-items:center;gap:8px;color:#fff;white-space:nowrap;font-size:17px;transform:scale(0);opacity:0}.dgc-pop li.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards}.dgc-pop b{flex:1;overflow:hidden}.dgc-pop em{font-style:normal;font-weight:900;color:#ffd34a}
+.dgc-pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);z-index:3;list-style:none;margin:0;padding:10px;width:min(320px,92%);box-sizing:border-box;border-radius:18px;background:rgba(18,28,58,.72);opacity:0;transition:opacity .25s}.dgc-pop.on{opacity:1}
+.dgt-grid{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dgt-grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dgt{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 7px;border-radius:12px;background:linear-gradient(#fffdf6,#efe6d2);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 2px 0 rgba(0,0,0,.25);min-width:0}
+.dgt-i{width:44px;height:44px;image-rendering:pixelated}.dgt b{display:block;max-width:100%;font-size:12px;line-height:16px;color:#3a2a14;white-space:nowrap;letter-spacing:-.02em}
+.dgt em{position:absolute;top:-6px;right:-4px;font-style:normal;font-weight:900;font-size:12px;line-height:18px;padding:0 6px;border-radius:9px;background:#e8a020;color:#fff;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.dgt.rare{background:radial-gradient(circle at 50% 35%,#fff8d8,#ffe7a0 70%,#f3c860);box-shadow:0 0 0 2px #f0c050,0 0 16px 3px rgba(255,214,90,.85)}.dgt.rare em{background:#b04a0a}
+.dgc-pop .dgt{transform:scale(0);opacity:0}.dgc-pop .dgt.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards}.dgc-pop .dgt.rare.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards,dgcEmbGlow 1.4s ease-in-out .42s infinite}
+.dgt-res{margin:0;padding:6px 4px 2px}.dgc-pop.c3 .dgt b,.dgt-res.c3 .dgt b{font-size:11px;letter-spacing:-.05em}
 @keyframes dgcpop{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
 .dgc-tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.dgc-keyn{display:inline-flex;align-items:center;gap:2px;font-weight:900;white-space:nowrap}
 .dgc-raid{display:grid;gap:8px;padding:12px;border-radius:16px;background:linear-gradient(#3a2450,#22163a);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
@@ -795,8 +806,7 @@ function addStyle() {
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
 .dgc-embuph{margin-top:12px!important}
-.dgc-pop li.emb{background:radial-gradient(circle,#fff6c8 0,#ffe08a 60%,#f0c050 100%)!important;box-shadow:0 0 0 2px #f0c050,0 0 18px 4px rgba(255,214,90,.85)!important;animation:dgcEmbGlow 1.4s ease-in-out infinite}.dgc-pop li.emb b{font-size:17px;color:#4a2a00}.dgc-pop li.emb em{color:#b0400a} /* 黄色の上でも読める字の色 */.dgc-pop li.emb.on{animation:dgcpop .42s cubic-bezier(.3,1.6,.5,1) forwards,dgcEmbGlow 1.4s ease-in-out .42s infinite} /* 出てくる動きと光る動きを両方（光るだけだと 0 の大きさのまま見えなかった） */
-@keyframes dgcEmbGlow{50%{box-shadow:0 0 0 2px #f0c050,0 0 28px 8px rgba(255,214,90,1)}}
+@keyframes dgcEmbGlow{50%{box-shadow:0 0 0 2px #f0c050,0 0 26px 7px rgba(255,214,90,1)}}
 .dgc-lockl{opacity:.92}.dgc-lk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#f6f2ea;border:2px dashed #d8ccb4}
 .dgc-lki{width:32px;height:32px;flex:none;display:grid;place-items:center;filter:grayscale(.6);opacity:.8}.dgc-lkt{display:grid;gap:1px;min-width:0}.dgc-lkt b{font-size:14px;white-space:nowrap}
 .dgc-lkt small{display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dgc-how{color:#8a6a20}
