@@ -110,7 +110,7 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   const homes = V.houses.map((h, i) => (h.v ? homeOf(houseBoxes[i].box, h.rot, h.v.key) : null)).filter(Boolean);
   for (const a of V.apts || []) { const box = new THREE.Box3().setFromObject(a.g); for (const q of a.res) if (q.v) homes.push(homeOf(box, a.rot, q.v.key, true)); }
   for (const a of V.apts || []) houseBoxes.push({ box: new THREE.Box3().setFromObject(a.g), v: null, apt: { name: a.name, type: a.type, res: a.res } }); // マンション（テスト）：押すと住む人の一覧
-  const tennis = tennisSpot(V); // テニスコート：押すと遊ぶのテニスタブへ（管理者だけ。js/town.js）
+  const tennis = tennisSpot(V); // テニスコート：押すと遊ぶのテニスタブへ（js/town.js）
   const arcade = arcadeSpot(V); // ゲームセンター：押すと遊ぶのゲーセンタブへ（js/arcadedoor.js）
   // 競技場の試合（ためし・管理者だけ。js/stadiumtop.js）に渡す物：村の道さがし・床の高さ・家（遊びの単位。トップ＝ C ＋ 遊びの単位 × VS）
   const games = V.stadium && V.info.layout.stadium ? { stadium: V.stadium, houses: V.houses, findPath: V.findPath, nearestWalkable: V.nearestWalkable, walkable: V.walkable, floorAt: V.floorAt, padAt: V.padAt, K: V.K, STAD: { x: V.info.layout.stadium.x / V.K, z: V.info.layout.stadium.z / V.K }, box: new THREE.Box3().setFromObject(V.stadium.group), flat: FLAT } : null;

@@ -189,7 +189,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
 
   at('ダンジョン：入り口のタイルは管理者だけ（役職の隣）・ページは管理者か手元でないと遊べない・データは端末だけ・アイコンの絵がある', async () => {
     const main = rd('js/play/main.js');
-    assert.ok(/\.\.\.\(tennisOn \? \['tennis', (?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（tennisOn）。役職のタイルはダンジョンにまとめた');
+    assert.ok(/\.\.\.\(staffTry \? \[(?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（staffTry）。役職のタイルはダンジョンにまとめた');
     assert.ok(main.includes("dungeon: ['door-open', '冒険']") && main.includes("if (k === 'dungeon') { location.assign('dungeon.html'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
@@ -507,7 +507,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     { const gh = rd('js/play/gearhub.js'), mn = rd('js/play/main.js'), wk = rd('js/workshop.js'), wo = rd('tools/webhook/worker.mjs');
       assert.ok(cl.includes("[['sk', '技'], ['emb', '紋章']]") && !cl.includes("['gear', '装備']") && !cl.includes("['stone', 'ストーン']") && cl.includes('href="play.html?tab=gear"') && cl.includes('href="play.html?tab=craft"'), '冒険の準備は 技・紋章 だけ。装備・ストーン・クラフトはホームへ案内');
       assert.ok(gh.includes("bag.act('socket'") && gh.includes('dgc-shb') && gh.includes('<b>ストーンのかけら</b>') && gh.includes("[['wear', 'shirt', '着る'], ['stone', 'gem', 'ストーン'], ['tool', 'pickaxe', '道具']]") && gh.includes('repeat(3,minmax(0,1fr))') && gh.includes('export function forgeSection'), 'ホームの装備＝着る・ストーン・道具（等分のタブ）・クラフトに冒険の装備');
-      assert.ok(mn.includes('const gearNew = tennisOn || !!(config.gearhub && config.gearhub.on)') && mn.includes('toolsOn && !gearNew') && mn.includes("'craft', 'gear' /*"), '管理者だけ（config.gearhub.on で皆へ）・道具のタイルは装備の中へ');
+      assert.ok(mn.includes('const gearNew = staffTry || !!(config.gearhub && config.gearhub.on)') && mn.includes('toolsOn && !gearNew') && mn.includes("'craft', 'gear' /*"), '管理者だけ（config.gearhub.on で皆へ）・道具のタイルは装備の中へ');
       assert.ok(wk.includes('if (op.spend != null)') && wo.includes('if (op.spend != null)') && wo.includes('spend: D.cost') && !/stone: 10/.test(rd('js/dungeon/kit.js')), 'ストーンのかけら 10 個でストーン（受け口が引く）・装備作りにはかけらを使わない');
       const K9 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href), f0 = G.makeFighter({ key: 'sword', lv: 10, eq: [], up: {}, hp: null }, 'a', 0), f1 = G.makeFighter({ key: 'sword', lv: 10, eq: [], up: {}, hp: null }, 'a', 0);
       K9.applyKit(f1, [f1], { play: { atk: 10, hp: 20, crit: 5 } });

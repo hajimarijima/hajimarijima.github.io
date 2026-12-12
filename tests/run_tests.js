@@ -5675,10 +5675,14 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/fetch\(\s*[^)]*(apiUrl|api\(|\/play\/|workers\.dev)/.test(src) && !/from '\.\.\/mine\.js'|from '\.\.\/play\/store\.js'/.test(src), '受け口・記録の仕組みを使わない');
   assert.ok(/p\.x \+= Math\.sin\(p\.yaw\) \* sp \* dt; p\.z \+= Math\.cos\(p\.yaw\) \* sp \* dt;/.test(src), '体の向きにだけ進む（横歩き・後ろ歩きしない）');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-  assert.ok(/const tennisOn = !!\(W\.me && W\.me\.staff\) \|\| \(tnLocal && /.test(m), 'テニスは管理者だけ（手元の確かめは localhost だけ）');
+  assert.ok(!/tennisOn/.test(m) && /'exch', 'skill', [^\n]*'tennis', \.\.\.\(staffTry \? \['dungeon'\] : \[\]\)/.test(m), 'テニスはみんなに出す（冒険のタイルは管理者だけのまま）');
+  assert.ok(/const staffTry = !!\(W\.me && W\.me\.staff\) \|\| \(tnLocal && /.test(m) && /const gearNew = staffTry \|\| /.test(m) && /if \(staffTry && !guest && lvT >= 5/.test(m), '冒険・新しい装備・役職の知らせは管理者だけのまま');
+  assert.ok(/if \(on && guest\) \{ tnEl\.innerHTML = [^\n]*ログインすると遊べる/.test(m) && /W\.mode === 'live' && W\.me && !guest \? \(p, b\) => api/.test(m), 'ログインしていない人には案内・ログインした村人は対戦もできる');
+  assert.ok(/who\.style\.position = on \? 'static' : ''/.test(m), 'テニスの間は名前の行を上に固定しない（得点板を隠さない）');
+  { const tj = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8'), ad = fs.readFileSync(path.join(ROOT, 'js', 'arcadedoor.js'), 'utf8'); assert.ok(!/tnOn/.test(tj) && /goTennis\(townSay\)/.test(tj) && /goTennis\(say\) \{[\s\S]{0,120}!W\.villager\) \{ if \(say\) say\('ログインすると遊べる'\)/.test(ad), '町のコートはだれでも押せる（ログインしていない人には一言）'); }
   assert.ok(!/config\.tennis/.test(m), '設定だけでみんなに出さない');
   const th = fs.readFileSync(path.join(ROOT, 'tennis_test.html'), 'utf8');
-  assert.ok(/W\.me && W\.me\.staff/.test(th) && /準備中/.test(th), 'テニス単体ページも管理者と手元だけ');
+  assert.ok(/W\.me && W\.me\.staff/.test(th) && /play\.html\?tab=tennis/.test(th), 'テニス単体ページは管理者と手元だけ（みんなは遊ぶから）');
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 
@@ -5797,7 +5801,15 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     for (const k of ['alice', 'bob']) await kv.put('staff:' + k, JSON.stringify({ villager: { key: k } }));
     const tA = await W.issueMe(env, 'alice', now), tB = await W.issueMe(env, 'bob', now), tC = await W.issueMe(env, 'carol', now);
     const call = async (p, tok, b, t = now) => { const r = await W.tennisApi(new Request('https://w.example' + p, { method: 'POST', headers: { ...(tok ? { Authorization: 'Bearer ' + tok } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), env, t); return { s: r.status, j: await r.json() }; };
-    assert.strictEqual((await call('/tennis/make', tC, { mode: 'friend' })).s, 403, '管理者でない人は作れない');
+    { // 管理者でない村人どうし：作れる・入れる・自分の部屋には別の席でも入れない・同じ人のやめる 2 回目は書かない
+      const tD = await W.issueMe(env, 'dave', now), mC = await call('/tennis/make', tC, { mode: 'friend', seat: 'c1' }), jD = await call('/tennis/join', tD, { code: mC.j.code, seat: 'd1' });
+      assert.ok(mC.s === 200 && jD.s === 200 && jD.j.side === 1, '管理者でない村人も対戦できる');
+      assert.strictEqual((await call('/tennis/join', tC, { code: mC.j.code, seat: 'c2' })).j.error, 'self', '同じ村人どうしは対戦にならない');
+      assert.strictEqual((await call('/tennis/rp', tC, { v: 'alice' })).s, 403, '預けた記録は管理者だけのまま');
+      await call('/tennis/leave', null, { code: mC.j.code, side: 0, tok: mC.j.tok }); const r0 = rows.get('tn:' + mC.j.code).at, e0 = rows.get('tn:' + mC.j.code).v; await call('/tennis/leave', null, { code: mC.j.code, side: 0, tok: mC.j.tok }, now + 5000); assert.ok(rows.get('tn:' + mC.j.code).at === r0 && rows.get('tn:' + mC.j.code).v === e0, 'やめるの 2 回目は書かない');
+      const keep = rows.get('tnrank'); await kv.put('tnrank', JSON.stringify({ u: { _winter0203: [1200, 3, 3], carol: [1010, 1, 1] }, pd: {}, done: [] })); W._resetTennisMem();
+      const rC = (await call('/tennis/rank', tC, {})).j, rA = (await call('/tennis/rank', tA, {})).j; assert.ok(rC.top.length === 1 && rC.me.rk === 1 && !JSON.stringify(rC).includes('admin') && rA.top.length === 2 && rA.top[0].nm === 'admin', '管理者の行は、管理者にだけ見せる');
+      if (keep) rows.set('tnrank', keep); else rows.delete('tnrank'); rows.delete('tn:' + mC.j.code); W._resetTennisMem(); }
     assert.strictEqual((await call('/tennis/make', null, { mode: 'friend' })).s, 401);
     // 1 試合（フレンド）：書き込みは約 4 回・呼び出しは約 5 回。待つ間は書かない
     let ins = 0, calls = 0; { const s0 = rows.set.bind(rows); rows.set = (k, v) => { if (/^tn/.test(k)) ins++; return s0(k, v); }; }
@@ -5936,7 +5948,7 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
     await kv.put('tnst', JSON.stringify({ d: '2026-12-11', n: 0, u: {} }));
     { const T = now + 2100e3; W._resetTennisMem();
       const l1 = (await call('/tennis/lobby', tB, {}, T)).j.waiting; assert.ok(Number.isInteger(l1), 'いま待っている部屋の数');
-      assert.strictEqual((await call('/tennis/lobby', null, {}, T)).s, 401, '待っている部屋の数も管理者だけ');
+      assert.strictEqual((await call('/tennis/lobby', null, {}, T)).s, 401, '待っている部屋の数もログインした人だけ');
       const lr = await call('/tennis/make', tB, { mode: 'friend', seat: 'lb' }, T);
       assert.strictEqual((await call('/tennis/lobby', tB, {}, T + 1000)).j.waiting, l1, '数えるのは 30 秒に 1 回（受け口でまとめて）');
       W._resetTennisMem(); assert.strictEqual((await call('/tennis/lobby', tB, {}, T + 2000)).j.waiting, l1 + 1, '部屋を作ると 1 つ増える');
@@ -5959,12 +5971,12 @@ at('テニスの対戦（ためし）：打つ側が決める（自分の操作�
       assert.ok(/indexedDB/.test(rs) && !/fetch\(|\/tennis\//.test(rs) && /tn-m-rp">リプレイ</.test(gs7) && !/>見返す</.test(gs7) && /tn-m-rk">ランキング</.test(gs7) && /速さ ×/.test(gs7) && /一時停止/.test(gs7) && /saveRec\('/.test(gs7), '見返しは端末だけ（受け口に送らない）・メニューから再生・早送り・一時停止'); }
   } finally { globalThis.fetch = realFetch; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8').includes('G.assist && !G.online'), 'オンライン対戦では自動で走らない');
-  // 特技はひっさつスマッシュだけ（ボタンは満タンで光る・打つ時は魔法陣）。対戦は管理者（staff）だけにつなぐ
+  // 特技はひっさつスマッシュだけ（ボタンは満タンで光る・打つ時は魔法陣）。対戦はログインした村人なら受け口につなぐ
   const gsrc = fs.readFileSync(path.join(ROOT, 'js', 'tennis', 'game.js'), 'utf8');
   assert.ok(/const NO_SKILL = false;/.test(gsrc) && /const npcSkill = 'smash';/.test(gsrc) && /\.tn-skill\.full\{animation:tnFull/.test(gsrc) && /e\.type === 'full'/.test(gsrc) && /magicCircle\(new THREE\.Vector3\(hp\.x, 0, hp\.z\)/.test(gsrc), 'ひっさつスマッシュ：満タンで光る・知らせる・魔法陣');
   assert.ok(/\.tn-call\{position:absolute;left:8px;right:8px;/.test(gsrc) && /@keyframes tnCall\{0%\{opacity:0\}/.test(gsrc) && /\.tn-call\.show b,\.tn-call\.show small\{animation:tnCallPop/.test(gsrc), '点の時の大きな文字：箱は画面の内（大きくなるのは文字だけ）');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-  assert.ok(/const tnNet = \(\) => \(W\.mode === 'live' && W\.me && W\.me\.staff \?/.test(m), '対戦は管理者だけ');
+  assert.ok(/const tnNet = \(\) => \(W\.mode === 'live' && W\.me && !guest \?/.test(m), '対戦はログインした村人みんな');
 });
 
 at('新しい建物と村人の出来事（ためし）：管理者か手元だけ・日付と村人で決まる（同じ日は同じ）・admin を出さない・警察署は 1_t324 さんが署長→次の日に警察庁・サーバーに書かない', async () => {

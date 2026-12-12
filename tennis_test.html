@@ -28,11 +28,11 @@ if (local || (W && W.me && W.me.staff)) {
   const { openTennis } = await import('./js/tennis/game.js');
   const skin = Number.isInteger(+q.get('skin')) && q.get('skin') !== null ? +q.get('skin') : 7;
   const v = W && W.villager;
-  // 友だちとの対戦：管理者は受け口とつなぐ。手元は ?net=local（同じブラウザの 2 つのタブで対戦）
+  // 友だちとの対戦：管理者は受け口とつなぐ（みんなは遊ぶのテニスから）。手元は ?net=local（同じブラウザの 2 つのタブで対戦）
   const net = W && W.me && W.me.staff ? (p, b) => api(W.config, p, b) : local && q.get('net') === 'local' ? 'local' : null;
-  openTennis({ host: document.getElementById('court'), me: v ? { ...v, display: 'admin' } : { display: q.get('name') || 'あなた', skin }, standalone: true, net });
+  openTennis({ host: document.getElementById('court'), me: v ? { ...v, display: 'admin' } : { display: q.get('name') || 'あなた', skin }, standalone: true, net, staff: true });
 } else {
-  document.getElementById('court').innerHTML = '<p style="color:#fff;font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap">テニスは準備中です <a href="play.html" style="color:#ffe14a">遊ぶへ</a></p>';
+  document.getElementById('court').innerHTML = '<p style="color:#fff;font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap">テニスは <a href="play.html?tab=tennis" style="color:#ffe14a">遊ぶ</a> からどうぞ</p>';
 }
 </script>
 </body>

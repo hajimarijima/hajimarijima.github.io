@@ -583,15 +583,17 @@ async function main() {
     if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game'), { host: arcEl, staff: !!(W.me && W.me.staff), coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; } // ?game= が無ければ台の一覧から
     if (arc && arc.pause) arc.pause(!on);
   }
-  // テニス（テスト。js/tennis/game.js）：コンピューターと 1 セット。記録は localStorage だけ（受け口・KV・D1 に書かない・報酬なし）。はじめて開いた時に読みこむ
+  // テニス（12/13 からみんなに公開。js/tennis/game.js）：コンピューターと 1 セットか、オンライン対戦。報酬なし。はじめて開いた時に読みこむ
   const tnEl = $('tennis'); let tn = null;
   // テニスの欄の上を、上の見出し（固定の帯）の下にそろえる（得点板が帯に隠れない）
   const tnTop = () => { const hd = document.querySelector('.site-head'); const hh = hd && getComputedStyle(hd).position.match(/sticky|fixed/) ? hd.getBoundingClientRect().height : 0; scrollTo({ top: Math.max(0, tnEl.getBoundingClientRect().top + scrollY - hh - 6) }); };
-  // 友だちとの対戦（フレンドコード・ランダム）：管理者（staff）でログインしている時だけ受け口とつなぐ。手元の確かめは ?net=local（同じブラウザの 2 つのタブ）
-  const tnNet = () => (W.mode === 'live' && W.me && W.me.staff ? (p, b) => api(config, p, b) : /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('net') === 'local' ? 'local' : null);
+  // 友だちとの対戦（フレンドコード・ランダム）：ログインしている村人なら受け口とつなぐ。手元の確かめは ?net=local（同じブラウザの 2 つのタブ）
+  const tnNet = () => (W.mode === 'live' && W.me && !guest ? (p, b) => api(config, p, b) : /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('net') === 'local' ? 'local' : null);
   function tnShow(on) {
     if (!tnEl) return;
-    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet() }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    who.style.position = on ? 'static' : ''; // テニスの間は、上に固定の名前の行を外す（得点板・抜けるボタンが隠れる）
+    if (on && guest) { tnEl.innerHTML = '<p class="tn-guest" style="margin:0;padding:40px 12px;text-align:center;font-weight:800;font-size:16px;background:#fff;border-radius:14px;white-space:nowrap">ログインすると遊べる</p>'; return; } // ゲーセンと同じ案内
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff) }); window.PLAY.tennis = tn; tnTop(); }); return; }
     if (on && tn && tn.pause) tnTop();
     if (tn && tn.pause) tn.pause(!on);
   }
@@ -685,21 +687,21 @@ async function main() {
   }
   // ゲーセンのタブ（テスト）：見本・?arcade=1・?tab=arcade・config.arcade.on の時だけ
   const qs = new URLSearchParams(location.search), arcadeOn = W.mode === 'demo' || qs.get('arcade') === '1' || qs.get('tab') === 'arcade' || !!(config.arcade && config.arcade.on);
-  // テニス：管理者（staff）でログインしている時だけ。手元の確かめ（localhost）では見本・?tennis=1 でも出す。本番の ?tab=tennis だけでは出ない
+  // ためし（冒険・新しい装備・役職の知らせ）：管理者（staff）でログインしている時だけ。手元の確かめ（localhost）では見本・?tennis=1 でも出す。テニスはみんなに公開したので、この門を使わない
   const tnLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  const tennisOn = !!(W.me && W.me.staff) || (tnLocal && (W.mode === 'demo' || qs.get('tennis') === '1' || qs.get('tab') === 'tennis'));
+  const staffTry = !!(W.me && W.me.staff) || (tnLocal && (W.mode === 'demo' || qs.get('tennis') === '1'));
   // 整理した見た目（12/12 本人。ためし）：管理者（bagStaff）で config.tidy.on の時だけ。タイルを「遊び・島コイン・持ち物」の見出しで分け、ガチャ・着せ替え・インテリアは「おしゃれ」1 つ（中はタブ）。ほかの人は今のまま
   // 装備・クラフトの作り直し（12/12 本人）：管理者だけ。皆に出す時は config.gearhub.on を true にするだけ（js/play/gearhub.js）
-  const gearNew = tennisOn || !!(config.gearhub && config.gearhub.on);
+  const gearNew = staffTry || !!(config.gearhub && config.gearhub.on);
   const tidyOn = bagStaff && !!(config.tidy && config.tidy.on);
   const OSH = [['gacha', 'capsule', 'ガチャ'], ['wear', 'shirt', '着せ替え'], ['room', 'armchair', 'インテリア']];
   let q = new URLSearchParams(location.search).get('tab'), oshSub = 'gacha';
   if (tidyOn && OSH.some(([k]) => k === q)) { oshSub = q; q = 'oshare'; } // 前の ?tab=gacha などは「おしゃれ」のそのタブで開く
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(tennisOn ? ['tennis', 'dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), 'tennis', ...(staffTry ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   // タイルの絵と名前（[アイコン, 名前]）。レイドは冒険のモードから入る
   const TILE = { fish: ['fish', '釣り'], treasure: ['gift', '宝探し'], chore: ['trees', 'おてつだい'], arcade: ['gamepad-2', 'ゲーセン'], tennis: ['trophy', 'テニス'], village: ['house', '村'], farm: ['sprout', '畑'], cave: ['pickaxe', '探索'], bag: ['backpack', '持ち物'], trade: ['rotate-cw', 'トレード'],
     craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'] };
-  // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（tennisOn と同じ）。押すと dungeon.html を開く。記録は localStorage だけ
+  // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（staffTry）。押すと dungeon.html を開く。記録は localStorage だけ
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
   const coinTiles = !!(config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search);
   const coinOn = !guest && coinTiles;
@@ -720,11 +722,11 @@ async function main() {
   } else hub.innerHTML = `<div class="phub" role="list">${shown.map(tileBtn).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   stage.before(hub, back);
-  // 役職がえらべるようになった知らせ（ためし・管理者だけ＝tennisOn）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
+  // 役職がえらべるようになった知らせ（ためし・管理者だけ＝staffTry）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
   //   押すとダンジョンの「じゅんび」の役職（dungeon.html?prep=job）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
   try {
     const lvT = /^\d+$/.test(qs.get('lv') || '') ? +qs.get('lv') : (L.level || 1);
-    if (tennisOn && !guest && lvT >= 5 && !localStorage.getItem('town.myjob')) { // 12/11 本人「× はなくていい。選ぶまで出てくるように」：役職を決めるまで毎回出す（閉じるボタンなし）
+    if (staffTry && !guest && lvT >= 5 && !localStorage.getItem('town.myjob')) { // 12/11 本人「× はなくていい。選ぶまで出てくるように」：役職を決めるまで毎回出す（閉じるボタンなし）
       if (!document.getElementById('pjobinv-css')) { const st = document.createElement('style'); st.id = 'pjobinv-css'; st.textContent = '.pjobinv{display:flex;gap:6px;align-items:stretch;margin:0 0 12px}.pjobinv .pji-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #e8b020;border-radius:14px;background:linear-gradient(150deg,#fff3cc,#fffaf0 65%);font:inherit;color:#3a2e22;text-align:left;cursor:pointer;box-shadow:0 3px 0 #ecd9a6;animation:pjiin .45s ease-out}.pjobinv .pji-go>svg:first-child{flex:none;color:#c8902a}.pjobinv .pji-go>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pjobinv b{font-size:min(15px,3.6vw);white-space:nowrap}.pjobinv small{font-size:min(12px,3vw);font-weight:700;color:#8a7a66;white-space:nowrap}.pjobinv .pji-go>svg:last-child{flex:none;color:#c8902a}.pjobinv .pji-x{flex:none;width:44px;border:2px solid #e6d8c0;border-radius:14px;background:#fffaf0;display:grid;place-items:center;cursor:pointer;color:#8a7a66}@media (max-width:420px){.pjobinv .pji-go>svg:last-child{display:none}.pjobinv .pji-go{gap:8px;padding:9px 10px}}@keyframes pjiin{0%{transform:translateY(-6px);opacity:0}100%{transform:none;opacity:1}}'; document.head.append(st); }
       const jb = document.createElement('div'); jb.className = 'pjobinv'; jb.setAttribute('role', 'status');
       jb.innerHTML = `<button type="button" class="pji-go">${icon('swords', { size: 26 })}<span><b>クラスがえらべるようになりました！</b><small>6 つのクラスから 1 つえらぼう</small></span>${icon('chevron-right', { size: 20 })}</button>`;

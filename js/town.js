@@ -46,7 +46,6 @@ import { makeFoe, animateFoe, makeFoeSmoke, smokeAt, FOE_SCALE } from './nightfo
 import { makeTerrainView } from './terrain.js';
 import { arcadeHit, goArcade, arcadeBack, townSay, goTennis } from './arcadedoor.js'; // ゲームセンターを押すと遊ぶのゲーセンタブへ・もどったら入口の前に
 import { whoami } from './mine.js';
-let tnOn = false; // テニスコートを押すとテニスへ：管理者（W.me.staff）だけ。手元（localhost）は ?tennis=1 でも
 import { openFacility, facilityHit } from './facilitycard.js'; // 施設を押すとカード（病院・薬局・競技場・動物園・野菜畑・直売所・釣り場）
 import { makeFishSpot } from './fishspot.js'; // トップの島の釣り場（見た目だけ）
 import { villageTopOn, makeVillageTop, clearForVillage, hideDecoInVillage } from './village_top.js'; // 遊ぶの「村」と同じ家並み（js/play/village.js の並び A）
@@ -2839,8 +2838,8 @@ async function main() {
       const facs = [...((VT && VT.facilities) || []), ...(window.TOWN.facilities || [])];
       const fh = facs.length ? facilityHit(ray.ray, facs) : null;
       { const h = ray.intersectObjects(hutPicks, true).find((x) => x.object.visible !== false && !x.object.isSprite && !x.object.isPoints); let o = h && h.object; while (o && !o.userData.hutB) o = o.parent;
-        const td = tnOn && VT && VT.tennis ? arcadeHit(ray.ray, VT.tennis) : null; // テニスコート（管理者だけ）：カードを出さずに遊ぶのテニスタブへ。ほかの人は今までどおり（競技場のカード）
-        if (td != null && (!o || td < h.distance)) { const vh0 = VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || td < vh0.d) { closeCard(); closeChestPop(); goTennis(); return; } }
+        const td = VT && VT.tennis ? arcadeHit(ray.ray, VT.tennis) : null; // テニスコート：カードを出さずに遊ぶのテニスタブへ（ログインしていない人には一言）
+        if (td != null && (!o || td < h.distance)) { const vh0 = VT.houseAt && VT.houseAt(ray.ray); if (!vh0 || td < vh0.d) { closeCard(); closeChestPop(); goTennis(townSay); return; } }
         const ad = VT && VT.arcade ? arcadeHit(ray.ray, VT.arcade) : null; // ゲームセンター：カードを出さずに遊ぶのゲーセンタブへ（js/arcadedoor.js）
         if (ad != null && (!fh || ad < fh.d) && (!o || ad < h.distance)) { closeCard(); closeChestPop(); goArcade(townSay); return; }
         // 家並みの家の箱に当たっていれば、施設の形（pick）が家より手前に本当にある時だけ施設（施設の大きな箱が家にかぶっても、家を押せば家の中）
@@ -3292,7 +3291,6 @@ async function main() {
   // ゲーセン（遊ぶのゲーセンタブ）からもどった：自分の村人をゲームセンターの入口の前に出して、カメラを寄せる
   window.TOWN.arcade = VT && VT.arcade; // 確かめ用
   window.TOWN.tennis = VT && VT.tennis;
-  if (VT && VT.tennis) { if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && QS.get('tennis') === '1') tnOn = true; else whoami().then((W) => { tnOn = !!(W && W.me && W.me.staff); }).catch(() => {}); }
   if (VT && VT.arcade && arcadeBack()) whoami().then((W) => {
     const p = W && W.villager && people.find((q) => q.v.key === W.villager.key), d = VT.arcade.door;
     if (p) { p.ch.position.set(d.x, 0, d.z); p.ch.rotation.y = VT.arcade.face; if (p.pos) { p.pos.x = d.x; p.pos.z = d.z; } flyTo(() => ({ x: p.ch.position.x, z: p.ch.position.z }), 13); }

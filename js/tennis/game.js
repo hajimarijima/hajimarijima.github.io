@@ -26,13 +26,14 @@ const CSS = `
 .tn *{box-sizing:border-box}
 .tn-sb{position:absolute;left:8px;top:8px;display:grid;grid-template-columns:auto auto auto;gap:0;background:rgba(18,28,48,.82);color:#fff;border-radius:10px;overflow:hidden;font-weight:800;font-size:14px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
 .tn-sb>span{padding:6px 8px;white-space:nowrap;display:flex;align-items:center;gap:5px}
-.tn-sb .nm{max-width:9.5em;overflow:hidden;text-overflow:ellipsis;display:block;padding-top:7px}
+.tn-sb .nm{max-width:min(9.5em,var(--nmw,9.5em));overflow:hidden;text-overflow:ellipsis;display:block;padding-top:7px}
 .tn-sb .g{background:rgba(255,255,255,.12);min-width:26px;justify-content:center}
 .tn-sb .p{background:#f6c445;color:#1d2433;min-width:34px;justify-content:center}
 .tn-sb .sv{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d7f03a;box-shadow:0 0 0 2px rgba(215,240,58,.3);visibility:hidden;flex:none}
 .tn-sb .sv.on{visibility:visible}
 .tn-sb .row2{border-top:1px solid rgba(255,255,255,.15)}
 .tn-top{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+.tn.narrow .tn-quit{position:absolute;right:0;top:42px}
 .tn-dbg{position:absolute;right:8px;top:var(--dbgTop,52px);font-size:11px;line-height:14px;padding:1px 6px;border-radius:6px;background:rgba(18,28,48,.6);color:#fff;white-space:nowrap;pointer-events:none;font-weight:700}
 .tn-clk{position:absolute;left:8px;top:var(--clkTop,60px);font-size:12px;line-height:16px;padding:1px 7px;border-radius:6px;background:rgba(18,28,48,.72);color:#fff;white-space:nowrap;pointer-events:none;font-weight:800}
 .tn-clk.hot{background:#d8452e;color:#fff}
@@ -60,7 +61,7 @@ const CSS = `
 .tn .tn-note{margin:3px 0 0;font-size:11.5px;line-height:1.4;color:#7a6a55;white-space:nowrap;overflow:hidden}
 .tn .tn-note-big{all:unset;cursor:pointer;color:#2f6fb3;text-decoration:underline}
 .tn-ic{height:36px;min-width:36px;padding:0 10px;border:0;border-radius:10px;background:rgba(18,28,48,.72);color:#fff;font:800 13px ${FONT};white-space:nowrap;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
-.tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:84px;max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
+.tn-hint{position:absolute;left:50%;transform:translateX(-50%);top:max(84px,var(--hintTop,0px));max-width:calc(100% - 16px);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.88);font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .25s}
 .tn-call{position:absolute;left:8px;right:8px;top:36%;text-align:center;pointer-events:none;opacity:0}
 .tn-call b{display:inline-block;font-size:clamp(30px,8vmin,56px);font-weight:900;color:#fff;-webkit-text-stroke:2px #1d2433;paint-order:stroke fill;text-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap;letter-spacing:.04em}
 .tn-call small{display:block;margin-top:2px;font-size:clamp(16px,4.4vmin,24px);font-weight:900;color:#fff;-webkit-text-stroke:1.5px #1d2433;paint-order:stroke fill;white-space:nowrap}
@@ -388,8 +389,8 @@ function legs(P, crouch, spread) {
 }
 
 // ---------- 開く ----------
-// net：友だちとの対戦（ためし・管理者だけ）。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
-export function openTennis({ host, me = null, standalone = false, net = null } = {}) {
+// staff：管理者だけの物（右上のつなぎ方の 1 行）を出すか。net：友だちとの対戦。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
+export function openTennis({ host, me = null, standalone = false, net = null, staff = false } = {}) {
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
@@ -807,14 +808,14 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     }, 900);
   }
 
-  // ---------- 友だちと対戦（ためし・管理者だけ。通信は net.js） ----------
+  // ---------- 友だちと対戦（通信は net.js） ----------
   let oppName = 'コーチ';
   const myLook = { skin: meV.skin, look: meV.look || undefined, skinBody: meV.skinBody || undefined, body: meV.body || undefined, color: (meV.profile && meV.profile.color) || undefined };
   function setOpp(v, color) { scene.remove(VS[1].ch); VS[1] = mkV(v, color); }
-  function startScreen() {
+  function startScreen(err = '') {
     if (!post) return cpuScreen();
     G.online = null; running = false; ov.hidden = false; quitBtn.hidden = true;
-    ov.innerHTML = `<div class="tn-card"><h2>テニス</h2><p class="sub">だれと打ち合う？</p>
+    ov.innerHTML = `<div class="tn-card"><h2>テニス</h2>${err ? `<p class="tn-err" style="margin:0 0 8px">${esc(err)}</p>` : '<p class="sub">だれと打ち合う？</p>'}
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
@@ -923,11 +924,11 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   rpEl.querySelector('.bk').addEventListener('click', () => { const bk = G.replay && G.replay.back; G.replay = null; G.M = null; sbNm[0].textContent = myName; root.classList.remove('tn-replay'); rpEl.hidden = true; trailPts.length = 0; resize(); if (bk === 'rank') rankScreen(); else replayScreen(); });
   rpRange.addEventListener('input', () => { const P = G.replay; if (!P) return; P.drag = true; P.t = (Number(rpRange.value) / 1000) * P.r.dur; trailPts.length = 0; rpUi(); });
   rpRange.addEventListener('change', () => { const P = G.replay; if (P) P.drag = false; });
-  const NET_ERR = { daily: 'スタミナ切れ（6 時間で 1 回復）', many: '部屋を作りすぎました（1 時間あけてね）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '今は管理者だけです', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません（別のタブか端末から）', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
+  const NET_ERR = { daily: 'スタミナ切れ（6 時間で 1 回復）', many: '部屋を作りすぎました（1 時間あけてね）', nocode: 'そのコードの部屋はありません', 'bad code': 'そのコードの部屋はありません', full: 'その部屋はもう 2 人です', limit: 'きょうの部屋はここまでです', forbidden: '受け口の更新まち（少しあとで）', busy: 'こみあっています。少しあとで', expired: 'ログインし直してください', self: '自分の部屋には入れません', old: '受け口の更新まち（少しあとで）', 404: '受け口の更新まち（少しあとで）', 405: '受け口の更新まち（少しあとで）', 503: '受け口の更新まち（少しあとで）', 'not found': '受け口の更新まち（少しあとで）' };
   // 対戦を始める前の 2 行：ほかのタブ・アプリに移ると切れる／全画面がおすすめ（押すと全画面。右上のボタンと同じ）
   function noteHtml() { return '<p class="tn-note">ほかのタブやアプリに移ると通信が切れます</p>' + (isBig() ? '' : '<p class="tn-note"><button type="button" class="tn-note-big">全画面がおすすめです（ここか右上のボタン）</button></p>'); }
   function wireNote() { const b = ov.querySelector('.tn-note-big'); if (b) b.addEventListener('click', () => { bigBtn.click(); b.parentNode.remove(); }); }
-  // いま相手を待っている部屋の数と自分のスタミナ（受け口で数える・計算する。読むだけ。メニューを開いた時と 30 秒ごと。回復までの時計は 1 秒ごとに手元で進める）
+  // いま相手を待っている部屋の数と自分のスタミナ（受け口で数える・計算する。読むだけ。メニューを開いた時と 1 分ごと。回復までの時計は 1 秒ごとに手元で進める）
   let lobbyT = 0, stT = 0;
   const hms = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
   function lobbyCount() {
@@ -943,6 +944,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     };
     const upd = async () => {
       const el = ov.querySelector('.tn-lobby'); if (!el || ov.hidden) { clearInterval(lobbyT); clearInterval(stT); return; }
+      if (paused || document.hidden) return; // 見ていない間は聞かない（受け口の呼び出しは 1 日 10 万回まで）
       try {
         const j = await post('/tennis/lobby', {});
         el.textContent = j && Number.isInteger(j.waiting) ? `いま待っている部屋 ${j.waiting}` : '';
@@ -950,7 +952,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       } catch (e) { el.textContent = ''; st = null; }
       show();
     };
-    upd(); lobbyT = setInterval(upd, 30000); stT = setInterval(show, 1000);
+    upd(); lobbyT = setInterval(upd, 60000); stT = setInterval(show, 1000);
   }
   function friendScreen(err = '', code = '') {
     running = false; ov.hidden = false;
@@ -989,11 +991,11 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   }
   function waitScreen(L, kind) {
     lobbyCard(L, kind, kind === 'random'
-      ? `<h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p>`
+      ? `<h2>だれかと対戦</h2><p class="tn-wait"><i></i>相手をさがしています…</p><p class="tn-rec">3 分まで待ちます。このまま開いておいてね</p>`
       : `<h2 class="sm">フレンドコード</h2><p class="tn-code">${esc(L.code)}</p><p class="sub">相手にこのコードを入れてもらってね</p><p class="tn-wait"><i></i>相手を待っています…</p>`);
   }
-  const RTC_ERR = { ice: '相手とつながりません（ネットの種類）', noanswer: '相手から返事がありません', nobody: 'だれも来ませんでした。もう一度さがしてね', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: '相手がやめました', big: '合図が大きすぎました（ネットの数が多い）', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
-  function lobbyErr(kind, code, msg) { return kind === 'random' ? (startScreen(), showHint(msg, 3)) : friendScreen(msg, kind === 'join' ? code : ''); }
+  const RTC_ERR = { ice: 'つながりません。Wi-Fi か回線をかえてみてね', noanswer: '相手から返事がありません', nobody: '今は相手がいません。コンピューターとどうぞ', reload: '画面が古いので読み込み直してね', old: '画面か受け口が古いので読み込み直してね', bye: '相手がやめました', big: '合図が大きすぎました（ネットの数が多い）', gone: '部屋が消えました（10 分）', long: '部屋が消えました（10 分）' };
+  function lobbyErr(kind, code, msg) { return kind === 'random' ? startScreen(msg) : friendScreen(msg, kind === 'join' ? code : ''); }
   async function netGo(kind, code) {
     if (G.lobby) return;
     const L = makeLink(post); G.lobby = L; L.joinCode = kind === 'join' ? code : '';
@@ -1004,22 +1006,22 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (G.lobby !== L) { L.leave(); return; } // 待つ間に「やめる」
     if (L.side === 0) waitScreen(L, kind); else lobbyCard(L, kind, `<h2 class="sm">相手とつないでいます…</h2>`);
     L.onPeer = (p) => { if (G.lobby === L && p && !p.bye) { const w = ov.querySelector('.tn-wait'); if (w && !w.dataset.in) { w.dataset.in = '1'; w.innerHTML = '<i></i>相手が来ました。つないでいます…'; } } };
-    // 管理者だけ（対戦は管理者だけ）：右上に合図の段階と ICE の状態。つなぐのが 20 秒を超えたら、理由を 1 行で出す
+    // 管理者だけ：右上に合図の段階と ICE の状態。みんな：つなぐのが 20 秒を超えたら、理由を 1 行で出す
     const stT = setInterval(() => {
       if (G.lobby !== L) { clearInterval(stT); if (!G.online) { dbgEl.hidden = true; resize(); } return; }
-      if (dbgEl.hidden) { dbgEl.hidden = false; resize(); }
+      if (staff && dbgEl.hidden) { dbgEl.hidden = false; resize(); }
       dbgEl.textContent = `合図 ${L.stage || '-'}・ICE ${L.pc ? L.pc.iceConnectionState : '-'}`;
       if (L.t1 && Date.now() - L.t1 > 20000) {
         const card = ov.querySelector('.tn-card'); let why = ov.querySelector('.tn-why');
         if (card && !why) { why = document.createElement('p'); why.className = 'sub tn-why'; why.style.cssText = 'white-space:nowrap;font-size:12px'; card.insertBefore(why, card.querySelector('.tn-cancel')); }
-        if (why) why.textContent = L.gotSig ? (L.turn ? '合図は届いたが中継でもつながらない' : L.turnMsg || '合図は届いたが直接つながらない（中継なし）') : '合図が届かない（相手の画面が古い・通信）';
+        if (why) why.textContent = !staff ? 'つながりにくいようです。もう少し待ってね' : L.gotSig ? (L.turn ? '合図は届いたが中継でもつながらない' : L.turnMsg || '合図は届いたが直接つながらない（中継なし）') : '合図が届かない（相手の画面が古い・通信）';
       }
     }, 500);
     let T;
     try { T = await connectRtc(L, { lag: lagParam() }); } catch (e) {
       if (G.lobby !== L) return;
       G.lobby = null; L.leave();
-      const c = e && e.code, msg = c === 'ice' && !L.turn ? (L.turnMsg || '相手とつながりません（ネットの種類。中継なし）') : RTC_ERR[c] || NET_ERR[c] || ('つながりませんでした' + (c ? `（${String(c).slice(0, 12)}）` : ''));
+      const c = e && e.code, msg = c === 'ice' && !L.turn ? (L.turnMsg || RTC_ERR.ice) : RTC_ERR[c] || NET_ERR[c] || ('つながりませんでした' + (c ? `（${String(c).slice(0, 12)}）` : ''));
       return lobbyErr(kind === 'join' ? 'join' : kind, code, msg);
     }
     if (G.lobby !== L) { T.close(); return; }
@@ -1040,12 +1042,12 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
     if (host) T.send({ k: 'clk', l: Math.round(G.tEnd - performance.now()) }, true);
     if (host) L.started().then((j) => { if (j && j.error === 'daily' && G.online === T) netEnd('スタミナが足りません（6 時間で 1 回復）'); }); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
     clearInterval(G.iceT); G.iceT = L.turn && L.refreshMs ? setInterval(() => { if (G.online === T) L.refreshIce(T.pc); }, L.refreshMs) : 0; // 中継の資格（10 分）を 8 分ごとに出し直す
-    dbgEl.hidden = false; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
+    dbgEl.hidden = !staff; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
     G.lastL = L; G.rkWin = null; G.rkPend = null; G.rkText = '';
     T.onMsg = (m) => { if (m && (m.k === 'rc' || m.k === 'rk')) { onRank(L, T, m); return; } G.inbox.push(m); }; // ランキングの印は、試合が終わったあとにも届く
     T.onClose = (why) => { if (G.online === T && !(G.M && G.M.phase === 'over')) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
-    ov.hidden = true; running = true; quitBtn.hidden = false;
+    ov.hidden = true; running = true; quitBtn.hidden = false; resize();
     showHint(host ? (touch ? '右半分を押してトス → もう一度で打つ' : 'Z でトス → もう一度 Z で打つ') : 'あいてのサーブから。右半分で打つ', 4);
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     setSkillUi(); scoreUi();
@@ -1092,8 +1094,8 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
       if (clkEl.textContent !== txt) { clkEl.textContent = txt; clkEl.classList.toggle('hot', G.tSd || s <= 60); }
     }
     G.dbgT = (G.dbgT || 0) + dt;
-    if (G.dbgT > 0.5) { G.dbgT = 0; dbgEl.textContent = `往復 ${Math.round(S.rtt * 1000)}ms・${T.kind || '?'}・届く ${Math.round(S.gap() * 1000)}ms`; } // 管理者だけ（対戦は管理者だけ）
-    if (M.phase !== 'over' && Date.now() - T.heard > PEER_LOST_MS) netEnd(T.recvN ? 'あいての通信がとぎれました' : `つながったが相手から届かない（${T.kind || '?'}）`); // つながった直後から 1 通も来ない時は、そう 1 行で
+    if (G.dbgT > 0.5) { G.dbgT = 0; dbgEl.textContent = `往復 ${Math.round(S.rtt * 1000)}ms・${T.kind || '?'}・届く ${Math.round(S.gap() * 1000)}ms`; } // 出すのは管理者だけ（dbgEl.hidden）
+    if (M.phase !== 'over' && Date.now() - T.heard > PEER_LOST_MS) netEnd(T.recvN || !staff ? 'あいての通信がとぎれました' : `つながったが相手から届かない（${T.kind || '?'}）`); // つながった直後から 1 通も来ない時は、そう 1 行で
   }
 
   // 8 分で時間切れ：ホストが決めた勝ちと点数で、両方同じ結果画面
@@ -1108,7 +1110,7 @@ export function openTennis({ host, me = null, standalone = false, net = null } =
   function resize() {
     if (!standalone && !isBig()) root.style.height = Math.max(360, Math.min(900, innerHeight - 76)) + 'px'; // 遊ぶのページ：画面の高さいっぱい（上の見出しの分だけ引く）
     W = root.clientWidth; H = root.clientHeight; portrait = H > W * 1.05;
-    { const rr = root.getBoundingClientRect(); let b = 0; const tq = root.querySelector('.tn-top').getBoundingClientRect(); root.style.setProperty('--dbgTop', Math.round(tq.bottom - rr.top + 4) + 'px'); root.style.setProperty('--clkTop', Math.round(sb.getBoundingClientRect().bottom - rr.top + 4) + 'px'); for (const el of [sb, root.querySelector('.tn-top'), root.querySelector('.tn-dbg'), clkEl]) if (el && !el.hidden) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
+    { const rr = root.getBoundingClientRect(); let b = 0; root.classList.toggle('narrow', W < 560); /* せまい画面：「抜ける」は 2 段目（得点板の長い名前に重ならない） */ const tt = root.querySelector('.tn-top').getBoundingClientRect(), qq = quitBtn.getBoundingClientRect(), tq = { left: tt.left, bottom: Math.max(tt.bottom, qq.height ? qq.bottom : 0) }; { const nc = sb.firstElementChild.getBoundingClientRect().width, sr = sb.getBoundingClientRect(); if (nc) root.style.setProperty('--nmw', Math.max(48, Math.floor(tq.left - 8 - sr.left - (sr.width - nc) - 28)) + 'px'); } root.style.setProperty('--dbgTop', Math.round(tq.bottom - rr.top + 4) + 'px'); const ct = Math.round(sb.getBoundingClientRect().bottom - rr.top + 4); root.style.setProperty('--clkTop', ct + 'px'); root.style.setProperty('--hintTop', (clkEl.hidden ? 0 : ct + 24) + 'px'); /* 案内は「のこり」の時計の下 */ for (const el of [sb, quitBtn, root.querySelector('.tn-top'), root.querySelector('.tn-dbg'), clkEl]) if (el && !el.hidden) { const q = el.getBoundingClientRect(); if (q.height) b = Math.max(b, q.bottom - rr.top); } root.style.setProperty('--padTop', Math.round(b + 6) + 'px'); } // 左右の押す所は、上の点数・ボタンの下から
     renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = portrait ? 58 : H < 450 ? 40 : 44; camera.updateProjectionMatrix();
     root.classList.toggle('short', H < 470); root.classList.toggle('wide2', W >= 640 && H < 470);
     // ボタンの大きさ（たて・よこ・PC）

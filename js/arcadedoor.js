@@ -22,7 +22,7 @@ export function arcadeSpot(V) {
 const _p = new THREE.Vector3();
 export function arcadeHit(ray, spot) { return spot && ray.intersectBox(spot.box, _p) ? ray.origin.distanceTo(_p) : null; }
 
-// テニスコート（競技場の外・北東の 2 面）：押すと遊ぶのテニスタブへ。テニスは今は管理者だけなので、押せるのも管理者だけ（呼ぶ側で見る）
+// テニスコート（競技場の外・北東の 2 面）：押すと遊ぶのテニスタブへ。ログインしていない人には「ログインすると遊べる」
 //   コートは競技場の模型の中でまとめてあるので、競技場の寸法（dims.TX・TZ。柵は ±17 × ±5・高さ 3）から箱を作る（まとめる前に呼ぶ）
 export function tennisSpot(V) {
   const S = V && V.stadium, d = S && S.dims;
@@ -32,7 +32,9 @@ export function tennisSpot(V) {
   for (const x of [-17, 17]) for (const y of [0, 3]) for (const z of [-5, 5]) box.expandByPoint(v.set(d.TX + x, y, d.TZ + z).applyMatrix4(S.group.matrixWorld));
   return { box };
 }
-export function goTennis() {
+export async function goTennis(say) {
+  const W = await whoami().catch(() => null);
+  if (!W || !W.villager) { if (say) say('ログインすると遊べる'); return; }
   const keep = new URLSearchParams(location.search), q = new URLSearchParams();
   for (const k of ['village', 'extras', 'demo-me', 'demo-k', 'tennis']) if (keep.has(k)) q.set(k, keep.get(k));
   q.set('tab', 'tennis');
