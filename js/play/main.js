@@ -692,16 +692,18 @@ async function main() {
   const staffTry = !!(W.me && W.me.staff) || (tnLocal && (W.mode === 'demo' || qs.get('tennis') === '1'));
   // 整理した見た目（12/12 本人。ためし）：管理者（bagStaff）で config.tidy.on の時だけ。タイルを「遊び・島コイン・持ち物」の見出しで分け、ガチャ・着せ替え・インテリアは「おしゃれ」1 つ（中はタブ）。ほかの人は今のまま
   // 装備・クラフトの作り直し（12/12 本人）：管理者だけ。皆に出す時は config.gearhub.on を true にするだけ（js/play/gearhub.js）
+  // 冒険とクラス：みんなに出すのは config.adventure.on（false の間は staffTry の人だけ）。出る物＝タイル・クラスの知らせ・クラフトの冒険の装備・装備の画面の上の「冒険の装備」。新しい装備（gearNew）・整理・取引所は別
+  const advCfg = config.adventure || {}, advOn = staffTry || !!advCfg.on;
   const gearNew = staffTry || !!(config.gearhub && config.gearhub.on);
   const tidyOn = bagStaff && !!(config.tidy && config.tidy.on);
   const OSH = [['gacha', 'capsule', 'ガチャ'], ['wear', 'shirt', '着せ替え'], ['room', 'armchair', 'インテリア']];
   let q = new URLSearchParams(location.search).get('tab'), oshSub = 'gacha';
   if (tidyOn && OSH.some(([k]) => k === q)) { oshSub = q; q = 'oshare'; } // 前の ?tab=gacha などは「おしゃれ」のそのタブで開く
-  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), 'tennis', ...(staffTry ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = ['fish', 'treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), 'tennis', ...(advOn ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   // タイルの絵と名前（[アイコン, 名前]）。レイドは冒険のモードから入る
   const TILE = { fish: ['fish', '釣り'], treasure: ['gift', '宝探し'], chore: ['trees', 'おてつだい'], arcade: ['gamepad-2', 'ゲーセン'], tennis: ['trophy', 'テニス'], village: ['house', '村'], farm: ['sprout', '畑'], cave: ['pickaxe', '探索'], bag: ['backpack', '持ち物'], trade: ['rotate-cw', 'トレード'],
     craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'] };
-  // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。管理者だけ（staffTry）。押すと dungeon.html を開く。記録は localStorage だけ
+  // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。config.adventure.on でみんなに（advOn）。押すと dungeon.html を開く
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
   const coinTiles = !!(config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search);
   const coinOn = !guest && coinTiles;
@@ -722,11 +724,11 @@ async function main() {
   } else hub.innerHTML = `<div class="phub" role="list">${shown.map(tileBtn).join('')}</div>`;
   const back = document.createElement('button'); back.type = 'button'; back.className = 'pinv-back'; back.innerHTML = `${icon('arrow-left', { size: 18 })}<span>遊ぶにもどる</span>`;
   stage.before(hub, back);
-  // 役職がえらべるようになった知らせ（ためし・管理者だけ＝staffTry）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
+  // 役職がえらべるようになった知らせ（冒険が出ている人だけ＝advOn）：村人の Lv（上の名前の行と同じ L.level）が 5 になり、この端末でまだ役職を決めていない間は毎回（決めたら消える）。
   //   押すとダンジョンの「じゅんび」の役職（dungeon.html?prep=job）へ。?lv=5 で Lv を決めてためせる（その時は何回でも出す）
   try {
     const lvT = /^\d+$/.test(qs.get('lv') || '') ? +qs.get('lv') : (L.level || 1);
-    if (staffTry && !guest && lvT >= 5 && !localStorage.getItem('town.myjob')) { // 12/11 本人「× はなくていい。選ぶまで出てくるように」：役職を決めるまで毎回出す（閉じるボタンなし）
+    if (advOn && !guest && lvT >= (advCfg.classLv || 5) && !localStorage.getItem('town.myjob')) { // 12/11 本人「× はなくていい。選ぶまで出てくるように」：役職を決めるまで毎回出す（閉じるボタンなし）
       if (!document.getElementById('pjobinv-css')) { const st = document.createElement('style'); st.id = 'pjobinv-css'; st.textContent = '.pjobinv{display:flex;gap:6px;align-items:stretch;margin:0 0 12px}.pjobinv .pji-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #e8b020;border-radius:14px;background:linear-gradient(150deg,#fff3cc,#fffaf0 65%);font:inherit;color:#3a2e22;text-align:left;cursor:pointer;box-shadow:0 3px 0 #ecd9a6;animation:pjiin .45s ease-out}.pjobinv .pji-go>svg:first-child{flex:none;color:#c8902a}.pjobinv .pji-go>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pjobinv b{font-size:min(15px,3.6vw);white-space:nowrap}.pjobinv small{font-size:min(12px,3vw);font-weight:700;color:#8a7a66;white-space:nowrap}.pjobinv .pji-go>svg:last-child{flex:none;color:#c8902a}.pjobinv .pji-x{flex:none;width:44px;border:2px solid #e6d8c0;border-radius:14px;background:#fffaf0;display:grid;place-items:center;cursor:pointer;color:#8a7a66}@media (max-width:420px){.pjobinv .pji-go>svg:last-child{display:none}.pjobinv .pji-go{gap:8px;padding:9px 10px}}@keyframes pjiin{0%{transform:translateY(-6px);opacity:0}100%{transform:none;opacity:1}}'; document.head.append(st); }
       const jb = document.createElement('div'); jb.className = 'pjobinv'; jb.setAttribute('role', 'status');
       jb.innerHTML = `<button type="button" class="pji-go">${icon('swords', { size: 26 })}<span><b>クラスがえらべるようになりました！</b><small>6 つのクラスから 1 つえらぼう</small></span>${icon('chevron-right', { size: 20 })}</button>`;
@@ -763,6 +765,7 @@ async function main() {
   // 新しい装備（gearNew）：着る・ストーン・道具 を 1 つに。クラフトの下に 冒険の素材で作る装備
   const gearEl = document.createElement('section'); gearEl.className = 'card pgear'; gearEl.id = 'gear'; gearEl.hidden = true; wearEl.after(gearEl);
   const forgeEl = document.createElement('section'); forgeEl.className = 'card pforge'; forgeEl.hidden = true; bagEl.after(forgeEl);
+  const advWearEl = document.createElement('section'); advWearEl.className = 'card pforge pgear'; advWearEl.hidden = true; bagEl.before(advWearEl); let advWearUi = null; // 冒険の装備を着る（gearNew の人は「装備」の中）
   let gearUi = null, forgeUi = null;
   const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl, room: roomEl, wear: wearEl, ...(gearNew ? { gear: gearEl } : {}) };
   const FRAME = { gacha: 'gacha_coin.html?mode=gacha&coin=1', room: 'interior.html', wear: 'gacha_coin.html?mode=wear' };
@@ -794,7 +797,7 @@ async function main() {
   function showHub() {
     if (C.busy || T.busy || (tab === 'fish' && F.state !== 'ready' && F.state !== 'card')) { say('いまの遊びが終わってから もどってね'); return; } // ゲーセンは止めておくだけなので、遊んでいる途中でももどれる
     hub.hidden = false; back.hidden = true; card.hidden = true;
-    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl]) if (e) e.hidden = true;
+    for (const e of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl, advWearEl]) if (e) e.hidden = true;
     arcShow(false); tnShow(false); renderer.setAnimationLoop(null); // タイルの間は 3D を止める
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tab=[a-z]+&?/, '$1').replace(/[?&]$/, '')); } catch (e) { /* なくてもよい */ }
   }
@@ -804,7 +807,7 @@ async function main() {
     // 役職・レイドの入口は冒険（ダンジョン）へまとめた（12/11）
     if (k === 'dungeon') { location.assign('dungeon.html'); return; } // ダンジョン（ためし）も別のページ
     hub.hidden = true; back.hidden = false;
-    for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl]) if (el) el.hidden = true;
+    for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl, advWearEl]) if (el) el.hidden = true;
     if (PANEL[k]) {
       arcShow(false); tnShow(false); renderer.setAnimationLoop(null);
       PANEL[k].hidden = false; openPanel(k);
@@ -813,7 +816,8 @@ async function main() {
       return;
     }
     setTab(k);
-    if (gearNew && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl, store); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
+    if (advOn && !gearNew && k === 'gear') { advWearEl.hidden = false; import('./gearhub.js').then(async (m) => { advWearUi = advWearUi || m.wearSection(advWearEl); advWearUi.refresh(); if (!guest && (await m.flushDgShards(store))) bag.refresh(); }); }
+    if ((gearNew || advOn) && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl, store); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
     renderer.setAnimationLoop(stage.hidden ? null : frame);
     if (!stage.hidden) resize();
   }

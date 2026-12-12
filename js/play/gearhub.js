@@ -33,9 +33,9 @@ export async function flushDgShards(store) {
   const b0 = lsGet(BAG, {}) || {}; if (b0.shard > 0) { b0.stone = (b0.stone | 0) + b0.shard; delete b0.shard; lsSet(BAG, b0); } // 前の 紋章のかけら も ストーンのかけら へ
   const bag = lsGet(BAG, {}) || {}, n = Math.min(bag.stone | 0, 200);
   if (n < 1 || !store || !store.dgShard) return 0;
-  try { await store.dgShard({ do: 'give', n }); } catch (e) { return 0; }
-  const b2 = lsGet(BAG, {}) || {}; b2.stone = Math.max(0, (b2.stone | 0) - n); lsSet(BAG, b2);
-  return n;
+  let got = n; try { const r = await store.dgShard({ do: 'give', n }); if (r && r.op && Number.isInteger(r.op.shards)) got = r.op.shards; } catch (e) { return 0; } // 1 日の上限をこえた分は受け口が減らして入れる（残りは端末に残して次の日）
+  const b2 = lsGet(BAG, {}) || {}; b2.stone = Math.max(0, (b2.stone | 0) - got); lsSet(BAG, b2);
+  return got;
 }
 
 // 材料：アイコン 持っている/いる。足りない物は赤
@@ -140,6 +140,24 @@ function raidWear() {
   }).join('');
 }
 
+// 着る：冒険で作った装備（4 部位）とレイドの装備。新しい「装備」の画面と、今の装備の画面の上（冒険だけみんなに出している時）の両方で使う
+function drawWear(x) {
+  const fg = forgeGet(), wf = wornGet(), worn = Object.keys(wf), w = wearGet();
+  x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on f' + wf[k] : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${wf[k] ? elemIcon(K.FORGE[k].el, 12) : ''}${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>セット</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
+  fillFgIcons(x);
+  x.querySelectorAll('[data-fwp]').forEach((b) => b.addEventListener('click', () => { // 押すと その部位で持っている物を順に着かえる
+    const pk = b.dataset.fwp, have = Object.keys(K.FORGE).filter((k) => K.FORGE[k].p === pk && (fg[k] | 0) > 0); if (have.length < 2) return;
+    const fw = fwGet(), cur = Object.keys(wf).find((k) => K.FORGE[k].p === pk); fw[pk] = have[(have.indexOf(cur) + 1) % have.length]; lsSet(FW_K, fw); drawWear(x);
+  }));
+  x.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.wear; if (!owned(k)) return; wearSet(wearGet() === k ? null : k); drawWear(x); }));
+}
+// 今の装備の画面の上に足す欄（config.adventure.on で、新しい「装備」はまだの人）
+export function wearSection(el) {
+  addCss(); el.innerHTML = `<h2>${icon('swords', { size: 20 })}<span>冒険の装備</span></h2><div class="gh-x"></div>`;
+  const x = el.querySelector('.gh-x'); drawWear(x);
+  return { refresh: () => drawWear(x) };
+}
+
 const TABS = [['wear', 'shirt', '着る'], ['stone', 'gem', 'ストーン'], ['tool', 'pickaxe', '道具']];
 export function makeGearHub({ root, makeBag, ws, store, config, L, guest, mode, mountTools, onChange }) {
   addCss();
@@ -156,14 +174,7 @@ export function makeGearHub({ root, makeBag, ws, store, config, L, guest, mode, 
   const shards = () => { const S = bag.state; return S ? ws.gearOf(S).shards || 0 : 0; };
   function drawX() {
     if (tab === 'wear') {
-      const fg = forgeGet(), wf = wornGet(), worn = Object.keys(wf), w = wearGet();
-      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on f' + wf[k] : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${wf[k] ? elemIcon(K.FORGE[k].el, 12) : ''}${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
-      fillFgIcons(x);
-      x.querySelectorAll('[data-fwp]').forEach((b) => b.addEventListener('click', () => { // 押すと その部位で持っている物を順に着かえる
-        const pk = b.dataset.fwp, have = Object.keys(K.FORGE).filter((k) => K.FORGE[k].p === pk && (fg[k] | 0) > 0); if (have.length < 2) return;
-        const fw = fwGet(), cur = Object.keys(wf).find((k) => K.FORGE[k].p === pk); fw[pk] = have[(have.indexOf(cur) + 1) % have.length]; lsSet(FW_K, fw); drawX();
-      }));
-      x.querySelectorAll('[data-wear]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.wear; if (!owned(k)) return; wearSet(wearGet() === k ? null : k); drawX(); }));
+      drawWear(x);
     } else if (tab === 'stone') {
       const n = shards();
       x.innerHTML = `<div class="dgc-shd"><svg class="dgc-shmc" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="46" stroke-width="1"/><circle r="40" stroke-width="4" stroke-dasharray="1 2 3 1.5" opacity=".7"/><circle r="24" stroke-width=".8"/></g></svg>
@@ -232,7 +243,7 @@ function addCss() {
 .dgc-fgim.l3{filter:drop-shadow(0 0 3px rgba(255,220,90,1)) drop-shadow(0 2px 0 rgba(0,0,0,.18))}
 .dgc-fg2 .dgc-need{min-width:0}@media (max-width:380px){.dgc-fg2 .dgc-need{column-gap:3px}.dgc-fg2 .dgc-nd{padding:1px 3px;gap:2px}.dgc-fg2 .dgc-nd i{width:20px;height:20px}.dgc-fg2 .dgc-nd b{font-size:12px}.dgc-fg2 .dg-btn{padding-left:9px;padding-right:9px;font-size:13px}} /* 360 でも材料 3 つが切れない */
 .dgc-pt{flex:none;font-style:normal;font-size:11px;font-weight:800;padding:0 6px;border-radius:6px;background:#3a7ad8;color:#fff;line-height:17px}
-.gh-fgw>span{display:flex;gap:6px;min-width:0}.gh-fgw>span>span{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:800}.gh-fgw>span>span.off{opacity:.3;filter:grayscale(1)}.gh-fgw em{font-style:normal}.gh-fgw .dgc-fgim{width:26px;height:26px;image-rendering:pixelated}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
+.gh-fgw>span{display:flex;gap:6px;min-width:0}.gh-fgw>span>span{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:800}.gh-fgw>span>span.off{opacity:.3;filter:grayscale(1)}.gh-fgw em{font-style:normal;display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin-left:2px;line-height:1.1}.gh-fgw em .dg-el{padding:0!important;margin:0!important;min-width:0}.gh-fgw .dgc-fgim{width:26px;height:26px;image-rendering:pixelated}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
 .dgc-need{display:grid;grid-template-columns:repeat(3,max-content);gap:3px 6px;min-width:0}.dgc-nd{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .dgc-nd i{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1px #e6d8bc;font-style:normal}.dgc-nd b{font-size:13px}.dgc-nd.no b{color:#c8402c}
 .dgc-shd{position:relative;overflow:hidden;isolation:isolate;display:grid;gap:8px;margin:0 0 8px;padding:12px;border-radius:16px;color:#fff;background:radial-gradient(80% 120% at 90% 30%,rgba(140,200,255,.55),transparent 60%),linear-gradient(135deg,#1d3a78,#3a7ad8);box-shadow:0 4px 0 #17306a,inset 0 0 0 2px rgba(255,255,255,.2)}

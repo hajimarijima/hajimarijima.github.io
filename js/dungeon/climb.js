@@ -50,6 +50,29 @@ function gainXp(k, n) { // 役職の経験（ダンジョンで上がる。Lv �
 const myEq = (k) => { const o = ls().get(EQK, {}) || {}, sk = learned(k, myLv(k)), eq = (o[k] || []).filter((x) => sk.includes(x)); return eq.length ? eq.slice(0, G.SLOTS) : recSkills(k, myLv(k)); };
 const setEq = (k, eq) => { const o = ls().get(EQK, {}) || {}; o[k] = eq; ls().set(EQK, o); };
 const best = () => ls().get(BEST, { top: 0, clears: 0 });
+// 読みこみの時に 1 回：村人の Lv（config.adventure.classLv からクラスをえらべる。?lv=5 でためせる）・レイドを出すか・受け口の控え（この端末が空の時だけ読む）
+const A0 = { lv: 1, need: 5, raid: true };
+const hasJob = () => { try { return JOB_KEYS.includes(localStorage.getItem('town.myjob')); } catch (e) { return true; } };
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+export async function boot() {
+  try {
+    const [{ whoami }, { load }] = await Promise.all([import('../mine.js'), import('../common.js')]), W = await whoami(), cf = (W.config || (await load('config'))).adventure || {};
+    A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid;
+    const life = W.villager ? await load('life').catch(() => ({})) : {}; A0.lv = (W.villager && (life[W.villager.key] || {}).level) || 1;
+    if (LOCAL && /^\d+$/.test(qs.get('lv') || '')) A0.lv = +qs.get('lv');
+    const empty = [BEST, BAG, 'town.dg.forge'].every((k) => ls().get(k, null) == null);
+    if (!hasJob() || empty) { const A = await recApi(); if (A) { const j = await A.api(A.config, '/play/dungeon', { do: 'get' }); if (empty && j.save) loadSave(j.save); if (JOB_KEYS.includes(j.job) && !hasJob()) setMyJob(j.job); } }
+  } catch (e) { console.warn('冒険の控え', e && (e.code || e.message)); }
+}
+const needClass = () => !hasJob() && A0.lv >= A0.need;
+// 控え：冒険の持ち物・記録（この端末の town.dg.* と鍵のボスのセット・クラスの Lv）。まとめ送りの時にいっしょに預ける（書き込みは増えない）。端末を変えた時・消えた時にここから戻す
+const SAVE_KEYS = () => [BEST, BAG, EQK, EMB, EMBGOT, BKILLS, XP, EMBSTAR, BOSSDAY, FORGE_K, 'town.dg.forgewear', 'town.jt.eye', 'town.jt.angel', 'town.jt.wear'];
+function makeSave() { const o = {}; for (const k of SAVE_KEYS()) { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) { /* なし */ } } o.JL = jt().JL || {}; const s = JSON.stringify(o); return s.length <= 12000 ? s : null; }
+function loadSave(s) {
+  let o = null; try { o = JSON.parse(s); } catch (e) { return; } if (!o || typeof o !== 'object') return;
+  for (const k of SAVE_KEYS()) if (typeof o[k] === 'string') { try { localStorage.setItem(k, o[k]); } catch (e) { return; } }
+  if (o.JL && typeof o.JL === 'object') { const j = jt(); j.JL = { ...o.JL, ...(j.JL || {}) }; try { localStorage.setItem('town.jobtest', JSON.stringify(j)); } catch (e) { /* なし */ } }
+}
 const ROLE = { sword: 'dps', knight: 'tank', mage: 'dps', bow: 'dps', cleric: 'heal', hex: 'debuff' };
 // 紋章：役職ごとに 1 つ（手に入れていない物は おすすめ にもどす）
 const EMBGOT = 'town.dg.embgot', BKILLS = 'town.dg.bkills';
@@ -102,7 +125,7 @@ function stash() {
 // モードをえらぶ：そのモードの途中があれば続きから（ほかのモードの途中は置いたまま）。なければ始める画面
 function startMode(m) {
   const cur = C.getRun();
-  if (m === 'raid') return viewRaid();
+  if (m === 'raid') return A0.raid ? viewRaid() : viewModes();
   if (modeOf(cur) === m && ok(cur)) { leaveHome(); return C.render(); }
   stash();
   const o = slotsGet(), r = o[m];
@@ -114,13 +137,14 @@ function startMode(m) {
 let prepOnce = !!qs.get('prep'); // ?prep=job：はじめに じゅんび（役職えらびの知らせから）
 export function viewModes() {
   home = true;
+  if (needClass()) { prepOnce = false; return viewClass(); } // クラスをまだ決めていない（1 回だけ。決めたら二度と出ない）
   if (prepOnce) { prepOnce = false; return viewPrep(['sk', 'emb', 'gear', 'tool', 'stone', 'mat'].includes(qs.get('prep')) ? qs.get('prep') : 'gear'); }
   const k = myJob(), J = JOB[k], b = best(), lv = myLv(k), B = K.EMB[myEmb(k)];
   const xp = myXp(k), need = K.needXp(lv);
   const cur = ok(C.getRun()) ? C.getRun() : null, last = cur || MODES.map((M) => progressOf(M.m)).find(Boolean) || null;
   C.root.innerHTML = `<section class="dg-panel dgc dgc-home">
     <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>最高 ${b.top || 0}階・踏破 ${b.clears || 0}回</small></div>
-    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは冒険にまとまりました</span></p>` : ''}
+    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは冒険にまとまりました</span></p>` : !hasJob() ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは Lv${A0.need} でえらべる（いまは剣士）</span></p>` : ''}
     <button type="button" class="dgc-me" id="dgcme">
       <span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span>
       <span class="dgc-mid"><span class="dgc-l1">${C.roleBadge(k, 14)}<b>${J.name}</b><em>Lv${lv}</em><span class="dgc-xp"><i style="width:${lv >= K.LV_MAX ? 100 : Math.round((xp / need) * 100)}%"></i></span></span>
@@ -143,11 +167,12 @@ const CIRCLE = '<svg class="dgc-mc" viewBox="-50 -50 100 100" aria-hidden="true"
 function modeCard(M, b) {
   const p = progressOf(M.m), R = M.m === 'raid' ? raidState() : null;
   const art = C.spr(M.m === 'tower' && !p ? 'a' : 'e', M.m === 'raid' ? R.key : M.m === 'tower' && !p ? myJob() : M.art, 'dgc-mspr');
-  const prog = M.m === 'raid' ? (R.down ? '討伐ずみ' : R.left > 0 ? `<i class="dgc-live"></i>開催中・あと ${R.left} 回` : 'きょうはおしまい')
+  const off = M.m === 'raid' && !A0.raid;
+  const prog = off ? '準備中' : M.m === 'raid' ? (R.down ? '討伐ずみ' : R.left > 0 ? `<i class="dgc-live"></i>開催中・あと ${R.left} 回` : 'きょうはおしまい')
     : M.m === 'climb' ? (p ? `つづき・${p.floor}階` : `最高 ${b.top || 0}階`)
     : M.m === 'tower' ? (p ? `つづき・${p.floor}階・${p.team.length}人` : `最高 ${b.ttop || 0}階・踏破 ${b.clears || 0}回`)
     : p ? 'つづき・' + (p.chest === 1 ? '宝箱' : G.ENEMIES[p.raid || F.bossOf(p.floor)].name) : `きょう あと ${bossLeft()} 体`;
-  return `<li><button type="button" class="dgc-mode m-${M.m}" data-m="${M.m}" style="--mc:#${M.ic[1]}">${CIRCLE}<span class="dgc-mi">${art}</span><span class="dgc-mt"><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p || (R && !R.down && R.left > 0) ? ' on' : ''}">${prog}</em></span></button></li>`;
+  return `<li><button type="button" class="dgc-mode m-${M.m}"${off ? ' disabled' : ''} data-m="${M.m}" style="--mc:#${M.ic[1]}">${CIRCLE}<span class="dgc-mi">${art}</span><span class="dgc-mt"><b>${M.name}</b><small>${M.d}</small><em class="dgc-prog${p || (R && !off && !R.down && R.left > 0) ? ' on' : ''}">${prog}</em></span></button></li>`;
 }
 function quitRun() {
   const run = C.getRun();
@@ -206,6 +231,25 @@ async function syncPlayLook(k) {
     const sum = ws.gearStats(config, v.kit || null).sum || {}; if (W.mode === 'live') ls().set('town.dg.playgear', Object.fromEntries(K.PLAY_MODS.filter((x) => sum[x]).map((x) => [x, sum[x]])));
     const nl = ws.kitLook({ kit: v.kit }); if (JSON.stringify(nl) !== JSON.stringify(playLook)) { playLook = nl; heroDraw(k); }
   } catch (e) { /* なし */ }
+}
+// クラスをえらぶ（はじめの 1 回だけ。決めたら変えられない。受け口にも 1 回だけ書く）
+let clsSel = null;
+function viewClass() {
+  const k = clsSel, J = k && JOB[k];
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-cls">
+    <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>クラスをえらぶ</span></b><small>あとから変えられない</small></div>
+    <div class="dgc-body"><div class="dg-cards6 dgc-jobs">${JOB_KEYS.map((x) => `<button type="button" class="dg-card${x === k ? ' on' : ''}" data-k="${x}" style="--jc:${JOB[x].col}"><span class="dg-art">${C.spr('a', x)}</span><b>${JOB[x].name}</b><small>${G.ROLES[G.ALLIES[x].role].name}</small></button>`).join('')}</div>
+    ${J ? `<p class="dgc-pas">${C.ic(G.ALLIES[k].pasIcon, 16)}<b>${J.pas[0]}</b><span>${J.pas[1]}</span></p><ul class="dgc-clsk">${recSkills(k, myLv(k)).map((s) => `<li>${C.ic(G.SKILLS[s].icon, 22)}<b>${G.SKILLS[s].name}</b></li>`).join('')}</ul>` : '<p class="dgc-hint">押すと、とくいな技が見られる</p>'}</div>
+    <button type="button" class="dg-btn" id="dgcgo"${k ? '' : ' disabled'}>${k ? `<span>${J.name}に決める</span>` : '<span>クラスを 1 つえらぼう</span>'}</button>
+  </section>`;
+  C.root.querySelectorAll('.dg-card').forEach((x) => x.addEventListener('click', () => { clsSel = x.dataset.k; sfxSoft(); viewClass(); }));
+  $('#dgcgo').addEventListener('click', async () => {
+    const b = $('#dgcgo'); if (!clsSel || b.disabled) return; b.disabled = true;
+    let k2 = clsSel; const A = await recApi();
+    if (A) { try { const j = await A.api(A.config, '/play/dungeon', { do: 'job', job: k2 }); if (JOB_KEYS.includes(j.job)) k2 = j.job; } catch (e) { b.disabled = false; b.textContent = 'つながらない。もう一度押す'; return; } } // 前に決めた人は、その時のクラス
+    setMyJob(k2); viewModes();
+  });
+  done();
 }
 function tabJob(body, k) {
   const J = JOB[k], lv = myLv(k), need = K.needXp(lv);
@@ -626,10 +670,10 @@ function viewEnd(run) {
 // 手に入れた物がどこに入ったか（1 行）：素材＝装備の「作る」・鍵＝レイドの「鍵」・レイドの素材＝レイドの「ごほうび・セット」
 function whereTo(drops) {
   const k = drops.map(([x]) => x), D = (x) => F.DROP[x] || {}, out = [];
-  if (k.some((x) => !D(x).set)) out.push('素材は「素材」');
-  if (k.some((x) => D(x).keyOf)) out.push('鍵はレイドの「鍵」');
-  if (k.some((x) => D(x).set && !D(x).keyOf)) out.push('レイドの素材は「セット」');
-  return out.join('・') + 'に入った';
+  if (k.some((x) => !D(x).set)) out.push('素材は「クラフト」');
+  if (k.some((x) => D(x).keyOf)) out.push('鍵は「ボス」');
+  if (k.some((x) => D(x).set && !D(x).keyOf)) out.push('セットの素材は「ボス」');
+  return out.join('・') + 'で使う';
 }
 // 出た物のタイル：大きめのドット絵（pixic.js）＋名前 1 行＋右上に数の札。紋章はふちが光る
 const dTile = (k, n) => { const D = F.DROP[k], rare = !!(D.emb || D.keyOf || D.tier === 3); return `<li class="dgt${rare ? ' rare' : D.tier === 2 ? ' t2' : ''}"><img class="dgt-i" data-pix="${D.icon}" alt="" width="44" height="44"><b>${D.name}</b><em>${D.emb ? '紋章' : D.keyOf ? '鍵' : '×' + n}</em></li>`; };
@@ -681,21 +725,22 @@ export function record(run) {
   ls().set(BAG, bag);
   if (!run.capped) report(run, true); // 1 回の挑戦（大ボスは 1 体）で 1 回だけ書く
 }
-// 受け口へ送る（管理者だけ）：10 階ごとと、挑戦が終わった時だけ。送るのは前に送ってから増えたドロップ
+// 受け口へ送る（管理者と、config.adventure.on の時の村人）：10 階ごとと、挑戦が終わった時だけ。送るのは前に送ってから増えたドロップ
 let REC = null;
 async function recApi() {
   if (REC !== null) return REC;
-  try { const { whoami, api } = await import('../mine.js'); const W = await whoami(); REC = W && W.me && W.me.staff && W.mode !== 'demo' ? { api, config: W.config || (await (await import('../common.js')).load('config')) } : false; } catch (e) { REC = false; }
+  try { const { whoami, api } = await import('../mine.js'); const W = await whoami(); REC = W && W.me && W.mode !== 'demo' && (W.me.staff || (W.villager && W.config && W.config.adventure && W.config.adventure.on)) ? { api, config: W.config || (await (await import('../common.js')).load('config')) } : false; } catch (e) { REC = false; }
   return REC;
 }
 async function report(run, end) {
-  if (run.mode === 'tower' || run.floor > F.FLOOR_MAX) return; // 受け口は通常の 100 階まで・ボス（塔はその回だけ）
   const A = await recApi(); if (!A) return;
+  if (run.mode === 'tower' || run.floor > F.FLOOR_MAX) { if (end) { const save = makeSave(); if (save) A.api(A.config, '/play/dungeon', { do: 'save', save }).catch(() => {}); } return; } // 階の記録は通常の 100 階まで・ボスだけ（塔はその回だけ）。控えは終わりに預ける
   const sent = run.sent || {}, drops = {};
   for (const [k, n] of Object.entries(run.drops || {})) { const d = n - (sent[k] || 0); if (d > 0 && !k.startsWith('emb_')) drops[k] = d; }
   run.sent = { ...(run.drops || {}) }; C.save();
-  const body = { run: run.seed.replace(/[^a-z0-9]/g, '').slice(0, 24).padEnd(4, '0'), mode: run.mode === 'boss' ? 'boss' : 'climb', floor: run.floor, end: !!end, won: run.phase === 'clear', drops };
-  try { await A.api(A.config, '/play/dungeon', body); } catch (e) { console.warn('ダンジョンの記録', e && (e.code || e.message)); }
+  const back = () => { run.sent = sent; if (C.getRun() === run) C.save(); }, save = end ? makeSave() : null; // 送れなかった分は次のまとめに入れる
+  const body = { run: run.seed.replace(/[^a-z0-9]/g, '').slice(0, 24).padEnd(4, '0'), mode: run.mode === 'boss' ? 'boss' : 'climb', floor: run.floor, end: !!end, won: run.phase === 'clear', drops, ...(run.raid ? { key: run.raid } : {}), ...(save ? { save } : {}) };
+  try { await A.api(A.config, '/play/dungeon', body); } catch (e) { back(); console.warn('ダンジョンの記録', e && (e.code || e.message)); }
 }
 // 戦いのあと（app.js の battle() から）
 export function after(res) {
@@ -731,6 +776,8 @@ function addStyle() {
 .dgc-tabs button{font:inherit;font-weight:700;padding:9px 0;border-radius:10px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}
 .dgc-tabs button.on{background:#2b2238;color:#fff;border-color:#2b2238}
 .dgc-body{flex:1 1 auto;min-height:0}
+.dgc-mode:disabled{filter:grayscale(.8);opacity:.6}
+.dgc-cls .dgc-body{display:flex;flex-direction:column}.dgc-cls .dg-cards6{flex:1 1 auto;min-height:0;padding:4px;grid-auto-rows:minmax(130px,1fr)}.dgc-cls .dg-art{flex:1 1 0;min-height:0;width:100%;height:auto;aspect-ratio:auto}.dgc-cls .dg-art img{width:100%;height:100%;object-fit:contain}.dgc-me .dgc-l2{flex-wrap:wrap;height:20px;overflow:hidden}.dgc-home .dgc-play small{margin-top:3px}.dgc-clsk{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.dgc-clsk li{display:flex;align-items:center;gap:6px;min-width:0;padding:8px;border-radius:10px;background:rgba(255,255,255,.75);white-space:nowrap}.dgc-clsk b{font-size:13px}
 .dgc-jobs .dg-card small{display:block;font-size:12px;opacity:.7;white-space:nowrap}
 .dgc-pas{display:flex;align-items:center;gap:6px;font-size:13px;margin:8px 0 0;white-space:nowrap;overflow:hidden}
 .dgc-pas span{opacity:.8;overflow:hidden;text-overflow:ellipsis}

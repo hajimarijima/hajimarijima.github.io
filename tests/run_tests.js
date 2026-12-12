@@ -5675,8 +5675,8 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   assert.ok(!/fetch\(\s*[^)]*(apiUrl|api\(|\/play\/|workers\.dev)/.test(src) && !/from '\.\.\/mine\.js'|from '\.\.\/play\/store\.js'/.test(src), '受け口・記録の仕組みを使わない');
   assert.ok(/p\.x \+= Math\.sin\(p\.yaw\) \* sp \* dt; p\.z \+= Math\.cos\(p\.yaw\) \* sp \* dt;/.test(src), '体の向きにだけ進む（横歩き・後ろ歩きしない）');
   const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8');
-  assert.ok(!/tennisOn/.test(m) && /'exch', 'skill', [^\n]*'tennis', \.\.\.\(staffTry \? \['dungeon'\] : \[\]\)/.test(m), 'テニスはみんなに出す（冒険のタイルは管理者だけのまま）');
-  assert.ok(/const staffTry = !!\(W\.me && W\.me\.staff\) \|\| \(tnLocal && /.test(m) && /const gearNew = staffTry \|\| /.test(m) && /if \(staffTry && !guest && lvT >= 5/.test(m), '冒険・新しい装備・役職の知らせは管理者だけのまま');
+  assert.ok(!/tennisOn/.test(m) && /'exch', 'skill', [^\n]*'tennis', \.\.\.\(advOn \? \['dungeon'\] : \[\]\)/.test(m), 'テニスはみんなに出す（冒険のタイルは config.adventure.on の時だけ）');
+  assert.ok(/const staffTry = !!\(W\.me && W\.me\.staff\) \|\| \(tnLocal && /.test(m) && /const gearNew = staffTry \|\| /.test(m) && /if \(advOn && !guest && lvT >= \(advCfg\.classLv \|\| 5\)/.test(m) && /const tidyOn = bagStaff && /.test(m), '新しい装備・整理は管理者だけのまま（クラスの知らせは冒険と同じ旗）');
   assert.ok(/if \(on && guest\) \{ tnEl\.innerHTML = [^\n]*ログインすると遊べる/.test(m) && /W\.mode === 'live' && W\.me && !guest \? \(p, b\) => api/.test(m), 'ログインしていない人には案内・ログインした村人は対戦もできる');
   assert.ok(/who\.style\.position = on \? 'static' : ''/.test(m), 'テニスの間は名前の行を上に固定しない（得点板を隠さない）');
   { const tj = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8'), ad = fs.readFileSync(path.join(ROOT, 'js', 'arcadedoor.js'), 'utf8'); assert.ok(!/tnOn/.test(tj) && /goTennis\(townSay\)/.test(tj) && /goTennis\(say\) \{[\s\S]{0,120}!W\.villager\) \{ if \(say\) say\('ログインすると遊べる'\)/.test(ad), '町のコートはだれでも押せる（ログインしていない人には一言）'); }

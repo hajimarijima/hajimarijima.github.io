@@ -91,7 +91,7 @@ export const FORGE = {};
 for (const [bk, B] of Object.entries(FBOSS)) for (const [pk, P] of Object.entries(FPART)) {
   const [n, r, s] = B.mats;
   FORGE[bk + '_' + pk] = {
-    boss: bk, p: pk, part: P.part, mat: n, el: pk === 'w' ? B.el : null, // 武器だけ属性（着ると攻撃がその属性に） icon: [P.ic, B.col[0].slice(1)],
+    boss: bk, p: pk, part: P.part, mat: n, icon: [P.ic, B.col[0].slice(1)], el: pk === 'w' ? B.el : null, // 武器だけ属性（着ると攻撃がその属性に）
     name: (w) => Array(3).fill(pk === 'w' ? B.wpre + w : B.pre + P.noun), // 名前に段の字は足さない（枠の色 銅・銀・金 と forgeRank で見せる）
     d: [1, 2, 3].map((l) => P.d(pv(P, B, l))),
     cost: [{ [n]: 3 }, { [n]: 6, [r]: 2, hiden: 1 }, { [n]: 4, [r]: 3, [s]: 1 }],

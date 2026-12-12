@@ -189,11 +189,12 @@ module.exports = function dungeonTests({ at, ROOT }) {
 
   at('ダンジョン：入り口のタイルは管理者だけ（役職の隣）・ページは管理者か手元でないと遊べない・データは端末だけ・アイコンの絵がある', async () => {
     const main = rd('js/play/main.js');
-    assert.ok(/\.\.\.\(staffTry \? \[(?:'[a-z]+', )*'dungeon'(?:, '[a-z]+')*\] : \[\]\)/.test(main), 'タイルは管理者だけ（staffTry）。役職のタイルはダンジョンにまとめた');
+    assert.ok(main.includes("...(advOn ? ['dungeon'] : [])") && main.includes('advOn = staffTry || !!advCfg.on;'), 'タイルは config.adventure.on でみんなに。false の間は管理者だけ（staffTry）');
+    { const cf = JSON.parse(rd('data/config.json')).adventure; assert.ok(cf && typeof cf.on === 'boolean' && cf.raid === false && cf.classLv >= 1, '冒険の旗。レイドは別の旗'); }
     assert.ok(main.includes("dungeon: ['door-open', '冒険']") && main.includes("if (k === 'dungeon') { location.assign('dungeon.html'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
-    assert.ok(app.includes('localhost|127\\.0\\.0\\.1') && /W\.me && W\.me\.staff/.test(app) && /if \(!OK\)/.test(app), '管理者か手元でないと準備中');
+    assert.ok(app.includes('localhost|127\\.0\\.0\\.1') && /W\.me\.staff \|\| \(W\.villager && W\.config && W\.config\.adventure && W\.config\.adventure\.on\)/.test(app) && /if \(!OK\)/.test(app), '管理者か手元でないと準備中');
     assert.ok(/<p class="dg-soon1">冒険は準備中です <a href="play\.html">遊ぶへ<\/a><\/p>/.test(app) && /\.dg-soon1 \{[^}]*white-space: nowrap/.test(rd('css/dungeon.css')), '準備中は 1 行と「遊ぶへ」');
     assert.ok(!/get\('test'\)/.test(app), '?test=1 では開かない');
     assert.ok(!/viewMap|dg-map|dg-node/.test(app + rd('css/dungeon.css')), '地図の画面は片付けた');
@@ -425,6 +426,16 @@ module.exports = function dungeonTests({ at, ROOT }) {
   at('ダンジョン：受け口の記録（POST /play/dungeon）は 10 階ごとのまとめ 1 回・ありえない階やドロップは 400', async () => {
     const W = await imp('tools/webhook/worker.mjs');
     const ok = (me, b, t) => W.dungeonCheck(me, b, t);
+    // 画面の本当のドロップ（floors.js）が、どの階・どのボスでも照合を通る（まじめに遊んだ人がチート疑いにならない）
+    const F = await imp('js/dungeon/floors.js'), K = await imp('js/dungeon/kit.js'), noEmb = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith('emb_'))), mate = { key: 'sword', lv: 10, who: 'a' };
+    for (let s = 0; s < 60; s++) {
+      const run = F.newClimb('s' + s, mate, []), sum = {}; let last = 0;
+      for (let fl = 1; fl <= 100; fl++) { run.floor = fl; run.wins = fl; for (const [k, n] of Object.entries(noEmb(F.rollDrop(run)))) sum[k] = (sum[k] || 0) + n;
+        if (fl % 10 === 0) { const c = ok({ run: { id: 'abc123', fl: last, at: 1 } }, { run: 'abc123', mode: 'climb', floor: fl, drops: sum }, 1e9); assert.ok(!c.bad, fl + '階 ' + JSON.stringify(sum)); last = fl; for (const k of Object.keys(sum)) delete sum[k]; } }
+      for (const [fl, raid] of [[25], [50], [75], [100], [25, 'r_eye'], [25, 'r_angel']]) { const b = F.newClimb('b' + s, mate, [], { mode: 'boss', floor: fl, raid }), c = ok({ run: null }, { run: 'abc123', mode: 'boss', floor: fl, won: true, end: true, drops: noEmb(F.rollDrop(b)), ...(raid ? { key: raid } : {}) }, 1e9); assert.ok(!c.bad, fl + ' ' + raid); }
+    }
+    for (const fk of Object.keys(K.FORGE)) assert.ok(K.FORGE[fk].icon && K.FORGE[fk].icon.length === 2, fk + ' の印（じゅんびの画面で使う）');
+    { const t0 = parseInt('mjabc123', 36), me9 = { run: null }; assert.ok(!ok(me9, { run: 'mjabc123', mode: 'climb', floor: 20 }, t0 + 60e3).bad, '前のまとめが届かなかった人も、時間が足りていれば通す'); assert.strictEqual(ok(me9, { run: 'mjabc123', mode: 'climb', floor: 90 }, t0 + 60e3).bad, 'bad floor', '早すぎる'); }
     const me0 = { top: 0, run: null };
     let c = ok(me0, { run: 'abc123', mode: 'climb', floor: 10, drops: { stone: 4, shard: 6 } }, 1e6); assert.ok(!c.bad && c.step === 10, JSON.stringify(c));
     assert.strictEqual(ok(me0, { run: 'abc123', mode: 'climb', floor: 11 }, 1e6).bad, 'bad floor', '1 回で 10 階より多くは進めない');
@@ -438,7 +449,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const cl = rd('js/dungeon/climb.js');
     assert.ok(cl.includes('% F.BLESS_EVERY === 0) report(run, false)') && cl.includes('report(run, true)'), '画面は 10 階ごとと終わりだけ送る');
     const src = rd('tools/webhook/worker.mjs'), fn = src.slice(src.indexOf('async function dungeonRec'), src.indexOf('// 島コインのみんなのランキング'));
-    assert.strictEqual((fn.match(/kv\.put\(/g) || []).length, 1, '1 回の頼みで書くのは 1 回');
+    assert.strictEqual((fn.match(/kv\.put\(/g) || []).length, 1,  '1 回の頼みで書くのは 1 回');
   });
   at('ダンジョン：大ボスは見た目に合う技だけ（泥はぬしだけ）・天使と魔眼は専用の技と動き・手下は分身／光の使い', async () => {
     const G = await imp('js/dungeon/rules.js'), F = await imp('js/dungeon/floors.js'), st = rd('js/dungeon/stage3d.js');

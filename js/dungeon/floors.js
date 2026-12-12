@@ -219,7 +219,7 @@ export function nextFloor(run, bless) {
 // all：村人の一覧（data の villagers）。life：島の Lv。meKey：自分。返す：Lv の高い順のおすすめ（役職ごとにいちばん上の人を先に）
 export function mateCandidates(all, life, meKey, n = 12) {
   const lvOf = (v) => (life && life[v.key] && life[v.key].level) || 1;
-  const pool = (Array.isArray(all) ? all : []).filter((v) => v && v.key && v.key !== meKey && !String(v.key).startsWith('_') && !v.gone)
+  const pool = (Array.isArray(all) ? all : []).filter((v) => v && v.key && v.key !== meKey && !String(v.key).startsWith('_') && !v.gone && !v.hidden)
     .map((v) => ({ id: v.key, who: v.display || v.name || v.key, key: v.job && JOB_KEYS.includes(v.job) ? v.job : jobOfName(v.key), il: lvOf(v), skin: v.skin }));
   pool.sort((a, b) => b.il - a.il || String(a.id).localeCompare(String(b.id)));
   const out = []; for (const k of JOB_KEYS) { const v = pool.find((x) => x.key === k); if (v) out.push(v); }

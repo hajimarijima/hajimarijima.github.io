@@ -1196,7 +1196,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path === '/play/care') return careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 村人のお世話（ためし・管理者だけ。config.care）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/play/arcade/score') return arcadeScore(request, body, { kv, v, date, nowMs, res }); // ゲーセンの記録（最高記録を上げた時だけ書く）
-  if (path === '/play/dungeon') return dungeonRec(body, { kv, v, date, nowMs, res }); // ダンジョンの最高階・ドロップ（10 階ごとのまとめ 1 回・管理者だけ）
+  if (path === '/play/dungeon') return dungeonRec(body, { kv, v, date, cfg, nowMs, res }); // 冒険の最高階・ドロップ（10 階ごとのまとめ 1 回。みんなには config.adventure.on）
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
     //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
@@ -1695,38 +1695,69 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
 // ---------- ダンジョンの記録（dungeon.html の「通常」「ボス」。決まりは js/dungeon/floors.js） ----------
 //   POST /play/dungeon … { run: 挑戦の名前, mode: 'climb'|'boss', floor: その時の階, end: 終わった, won: 勝って終わった, drops: { 物: 数 } }
 //   画面は 10 階ごと（10・20・…）と、挑戦が終わった時だけ送る（1 回の頼みで書くのは dgr:<村人> の 1 キー＝D1 に 1 回）
-//   照合：階は 1〜100・前に送った階より先・1 回で進むのは 10 階まで・1 階に 1 秒以上・ドロップは進んだ階の数でありえる量まで。1 日 DG_PER_DAY 回まで
-//   まだ管理者（staff）だけ
-export const DG_PER_DAY = 60, DG_FLOOR_MS = 1000;
-export const DG_DROP_MAX = { stone: 5, shard: 8, hiden: 1, ekey: 1, akey: 1, e_shard: 6, e_tear: 1, e_core: 1, a_feather: 6, a_ring: 1, a_core: 1 }; // 1 階で出る数の上限
+//   照合：階は 1〜100・前に送った階より先・1 階に 1 秒以上・ドロップは進んだ階と大ボスの数でありえる量まで（js/dungeon/floors.js の rollDrop）。1 日 DG_PER_DAY 回まで・大ボスは 1 日 DG_BOSS_DAY 体まで
+//     10 階より多く進んだ時は、途中のまとめが届かなかった人。挑戦の名前（始めた時刻の 36 進）からの時間が足りていれば通す
+//   { do: 'get' } 読むだけ（最高階・クラス・控え）／{ do: 'job', job } クラスを決める（1 回だけ。もう決めた人には前のクラスを返す）／{ do: 'save', save } 控えだけ預ける
+//   save：端末の冒険の持ち物の控え（文字のまま預かるだけ。順位・島コイン・取引には使わない。数は信用しない）
+//   管理者（staff）と、config.adventure.on の時の村人みんな
+export const DG_PER_DAY = 60, DG_FLOOR_MS = 1000, DG_BOSS_DAY = 2, DG_SAVE_MAX = 12000, DG_JOBS = ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex'];
+const advOpen = (cfg) => !!(cfg && cfg.adventure && cfg.adventure.on); // 冒険をみんなに出しているか
+// その間に出る数の上限。step：進んだ階・nb：その間の大ボスの数・key：鍵のボス
+const DG_KEYDROP = { r_eye: { e_shard: 6, e_tear: 1, e_core: 1, stone: 3 }, r_angel: { a_feather: 6, a_ring: 1, a_core: 1, stone: 3 } };
+export function dgDropMax(k, step, nb, key) {
+  if (key) return DG_KEYDROP[key][k] || 0;
+  if (k === 'stone') return 2 * step + 10 * nb;
+  if (k === 'shard') return 8 * step; // 前の画面の物
+  if (k === 'hiden') return 2 * nb;
+  if (/^b_(fang|wing|slime|sand)$/.test(k)) return 6 * nb;
+  if (/^b_(fang|wing|slime|sand)_[rs]$/.test(k) || k === 'ekey' || k === 'akey') return nb;
+  return 0;
+}
 export function dungeonCheck(me, body, nowMs) {
   const run = String((body && body.run) || '').slice(0, 24), mode = body && body.mode, fl = body && body.floor;
   if (!/^[a-z0-9]{4,24}$/.test(run) || !['climb', 'boss'].includes(mode) || !Number.isInteger(fl) || fl < 1 || fl > 100) return { bad: 'bad floor' };
   const last = me.run && me.run.id === run ? me.run : { id: run, fl: 0, at: 0 };
   const step = mode === 'boss' ? 1 : fl - last.fl;
-  if (mode === 'climb' && (step < 0 || step > 10 || (step === 0 && !body.end))) return { bad: 'bad floor' };
+  const key = mode === 'boss' && body.key != null ? (DG_KEYDROP[body.key] ? body.key : 'x') : null;
+  if (key === 'x' || (mode === 'boss' && !key && fl % 25)) return { bad: 'bad floor' };
+  if (mode === 'climb' && (step < 0 || (step === 0 && !body.end))) return { bad: 'bad floor' };
   if (last.at && step > 0 && nowMs - last.at < step * DG_FLOOR_MS) return { bad: 'bad floor' };
+  if (step > 10 && !last.at) { const st = parseInt(run, 36); if (!(st > nowMs - 60 * 86400e3 && st + step * DG_FLOOR_MS <= nowMs)) return { bad: 'bad floor' }; }
+  const nb = mode === 'boss' ? 1 : Math.floor(fl / 25) - Math.floor(last.fl / 25);
   const drops = {}, d = body.drops && typeof body.drops === 'object' ? body.drops : {};
   for (const [k, n] of Object.entries(d)) {
-    if (!DG_DROP_MAX[k] || !Number.isInteger(n) || n < 0 || n > DG_DROP_MAX[k] * Math.max(1, step)) return { bad: 'bad item' };
+    if (!Number.isInteger(n) || n < 0 || n > dgDropMax(k, Math.max(1, step), nb, key)) return { bad: 'bad item' };
     if (n) drops[k] = n;
   }
-  return { run, mode, fl, step, drops };
+  return { run, mode, fl, step, drops, key };
 }
-async function dungeonRec(body, { kv, v, date, nowMs, res }) {
-  if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+async function dungeonRec(body, { kv, v, date, cfg, nowMs, res }) {
+  if (!advOpen(cfg) && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
   const me = await readJ(kv, 'dgr:' + v, { top: 0, clears: 0, bag: {}, run: null, d: date, n: 0 });
+  const save = body && typeof body.save === 'string' && body.save.length <= DG_SAVE_MAX && body.save[0] === '{' ? body.save : null, act = body && body.do;
+  if (act === 'get') return res({ top: me.top || 0, clears: me.clears || 0, job: me.job || null, save: me.save || null });
+  if (act === 'job' || act === 'save') {
+    if (act === 'job' && !DG_JOBS.includes(body.job)) return res({ error: 'bad op' }, 400);
+    if (act === 'job' && me.job) return res({ job: me.job }); // 1 回決めたら変えられない
+    const n0 = me.d === date ? me.n || 0 : 0; if (n0 >= DG_PER_DAY) return res({ error: 'limit' }, 429);
+    const o = { ...me, d: date, n: n0 + 1, ...(act === 'job' ? { job: body.job } : save ? { save } : {}) };
+    await dgPut(kv, v, o);
+    return res({ saved: true, job: o.job || null });
+  }
   const c = dungeonCheck(me, body, nowMs);
   if (c.bad) return res({ error: c.bad }, 400);
   const n = me.d === date ? me.n || 0 : 0;
   if (n >= DG_PER_DAY) return res({ error: 'limit', top: me.top || 0 }, 429);
+  const bd = me.bd && me.bd.d === date ? me.bd.n : 0, big = c.mode === 'boss' && !c.key && body.won === true; // 大ボス（鍵のボスは鍵の数で止まる）
+  if (big && bd >= DG_BOSS_DAY) return res({ error: 'limit', top: me.top || 0 }, 429);
   const reached = c.mode === 'climb' ? (body.end && !body.won ? c.fl - 1 : c.fl) : 0;
   const bag = me.bag && typeof me.bag === 'object' ? me.bag : {};
   for (const [k, x] of Object.entries(c.drops)) bag[k] = (bag[k] || 0) + x;
-  const out = { top: Math.max(me.top || 0, reached), clears: (me.clears || 0) + (c.mode === 'climb' && body.end && body.won && c.fl === 100 ? 1 : 0), bag, run: body.end ? null : { id: c.run, fl: c.fl, at: nowMs }, d: date, n: n + 1, at: new Date(nowMs).toISOString() };
-  await kv.put('dgr:' + v, JSON.stringify(out));
+  const out = { ...me, top: Math.max(me.top || 0, reached), clears: (me.clears || 0) + (c.mode === 'climb' && body.end && body.won && c.fl === 100 ? 1 : 0), bag, run: c.mode === 'boss' ? me.run || null : body.end ? null : { id: c.run, fl: c.fl, at: nowMs }, d: date, n: n + 1, ...(big ? { bd: { d: date, n: bd + 1 } } : {}), ...(save ? { save } : {}), at: new Date(nowMs).toISOString() };
+  await dgPut(kv, v, out);
   return res({ saved: true, top: out.top, clears: out.clears, left: DG_PER_DAY - n - 1 });
 }
+const dgPut = (kv, v, o) => kv.put('dgr:' + v, JSON.stringify(o));
 // 島コインのみんなのランキング（rank.html の「島コイン」）：GET /play/arcade/top?game=coin で読む（表は art:coin の 1 キー。ゲーセンと同じ形）
 //   /play/coin（coinApi）で今の枚数を出すたびに coinTopSeen が表を確かめる。書くのは
 //     ・上位 COIN_TOP_KEEP 人に入る・出る時、順位の並びが変わる時（すぐ書く）
@@ -3140,7 +3171,7 @@ async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
 const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
 // 戦いの石（POST /shop/battle・管理者だけ）：1 日 perDay 回まで・gapMs あけて。src ごとに石の数（n）・いちばん下の色（min）・戦いのユニークの見こみ（uq）
 //   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
-const DG_SHARD = { givePerDay: 200, stonePerDay: 5, cost: 10, uq: 0.02 }; // ストーンのかけら：1 日に冒険から入れられる数・作れるストーンの数・1 つに使うかけら・ユニークの割合
+const DG_SHARD = { givePerDay: 200, giveAll: 60, stonePerDay: 5, cost: 10, uq: 0.02 }; // ストーンのかけら：1 日に冒険から入れられる数（管理者 givePerDay・村人 giveAll。こえた分は入れずに端末に残る）・作れるストーンの数・1 つに使うかけら・ユニークの割合
 const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
   src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
 const wsAsked = (m) => { const seen = new Set(); return (m.ops || []).filter((o) => o && o.t !== 'gain' && !WS_FREE.includes(o.t) && !MK_OPS.includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length; }; // まとめて保存（o.b が同じ）は 1 回と数える // トレードは別に数える（8.5)） // きょう頼んだ数（もらった物は数えない）
@@ -3238,10 +3269,10 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     if (nowMs - last < B.gapMs) return res({ error: 'cannot', why: '少し待ってね' }, 429);
     const rnd = wsRnd(env);
     op = { t: 'gain', items: [], stones: Array.from({ length: R.n }, () => rollBattleStone(cfg, rnd, rid(), R.min, R.uq)), src: 'battle', from: src };
-  } else if (path === '/shop/dgshard') { // ストーンのかけら（管理者だけ）：冒険で出たかけらを持ち物のかけらへ入れる（give）／持ち物のかけら 10 個でストーン 1 つ（stone）。1 日の上限で止める
-    if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
-    const D = DG_SHARD, done = today.ops.filter((o) => o && o.src === 'dg'), given = done.reduce((s, o) => s + (o.shards || 0), 0), made = done.filter((o) => o.stones && o.stones.length).length;
-    if (body.do === 'give') { const n = body.n; if (!Number.isInteger(n) || n < 1) return res({ error: 'cannot', why: '数がちがう' }, 400); if (given + n > D.givePerDay) return res({ error: 'limit', why: `きょうはあと ${Math.max(0, D.givePerDay - given)} 個まで`, left: 0 }, 429); op = { t: 'gain', items: [], shards: n, src: 'dg' }; }
+  } else if (path === '/shop/dgshard') { // ストーンのかけら：冒険で出たかけらを持ち物のかけらへ入れる（give。みんなには config.adventure.on）／ここから管理者だけ 持ち物のかけら 10 個でストーン 1 つ（stone）。1 日の上限で止める
+    const stf = !!(await readJ(kv, 'staff:' + v, null)); if (!stf && !(body.do === 'give' && advOpen(cfg))) return res({ error: 'forbidden' }, 403);
+    const D = DG_SHARD, gmax = stf ? D.givePerDay : D.giveAll, done = today.ops.filter((o) => o && o.src === 'dg'), given = done.reduce((s, o) => s + (o.shards || 0), 0), made = done.filter((o) => o.stones && o.stones.length).length;
+    if (body.do === 'give') { const n = Math.min(body.n, gmax - given); if (!Number.isInteger(body.n) || body.n < 1) return res({ error: 'cannot', why: '数がちがう' }, 400); if (n < 1) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429); op = { t: 'gain', items: [], shards: n, src: 'dg' }; }
     else if (body.do === 'stone') { if (made >= D.stonePerDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429); op = { t: 'gain', items: [], stones: [rollBattleStone(cfg, wsRnd(env), rid(), 0, D.uq)], spend: D.cost, src: 'dg' }; }
     else return res({ error: 'bad op' }, 400);
   } else return res({ error: 'not found' }, 404);

@@ -161,7 +161,7 @@ module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').
     const call = async (tok, body) => { const res = await W.default.fetch(new Request('https://w.example/play/trade', { method: 'POST', headers: { Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) }), env, { waitUntil: () => {} }); return { status: res.status, j: await res.json().catch(() => null) }; };
     try {
       const A = await W.issueMe(env, 'amy'), B = await W.issueMe(env, 'bob'), Cc = await W.issueMe(env, 'cat'), D = await W.issueMe(env, 'dan');
-      puts = 0;
+      W._resetWriteCount(); puts = 0; // 書いた回数の控え（20 回ごとに 1 回書く）に、前のテストの分が混ざらないように
       let r = await call(A, { do: 'post', give: [['fish_aji', 3]], want: [['log', 2]], to: 'bob' });
       assert.strictEqual(r.status, 200, r.j && r.j.why); assert.strictEqual(puts, 1, '出すのは書き込み 1 回');
       assert.strictEqual(r.j.inv.find((s) => s && s.item === 'fish_aji').n, 2, 'あずけた分は持ち物から減って見える');

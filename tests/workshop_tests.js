@@ -117,11 +117,11 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     const store = new Map();
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const life = { bob: { level: 1, badges: {}, slots: 9, inv: [{ item: 'log', n: 2 }, { item: 'fish_aji', n: 6 }, { item: 'treasure_box', n: 1 }, null, null, null, null, null, null] } };
-    let wsJson = { applied: {}, seen: [] };
+    let wsJson = { applied: {}, seen: [] }, advOnT = false;
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url) => {
       const u = String(url);
-      if (u.endsWith('/data/config.json')) return new Response(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'), { status: 200 });
+      if (u.endsWith('/data/config.json')) { const C = cfg(); C.adventure = { ...C.adventure, on: advOnT }; return new Response(JSON.stringify(C), { status: 200 }); }
       if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 });
       if (u.endsWith('/data/workshop.json')) return new Response(JSON.stringify(wsJson), { status: 200 });
       return new Response('{}', { status: 404 });
@@ -184,6 +184,17 @@ module.exports = function workshopTests({ at, t, ROOT }) {
         r = await call('/shop/state', tk); assert.strictEqual(r.j.left, before - 1); assert.strictEqual(r.j.inv.find((s) => s && s.item === 'fish_aji').n, aji - 2);
         assert.strictEqual((await call('/shop/do', tk, { t: 'batch', ops: [{ t: 'batch', ops: [] }] })).status, 400);
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 5 })).status, 403, '冒険のかけらは管理者だけ'); assert.strictEqual((await call('/shop/dgshard', tk, { do: 'forge', id: 'boss_w', lv: 1 })).status, 403, '強くするのも管理者だけ');
+        assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'bow' })).status, 403, '冒険を出す前は記録も管理者だけ');
+        // 冒険をみんなに出した時（config.adventure.on）：かけらを入れる・クラス・記録だけ開く。1 日 60 個まで。ストーン作りと強化は管理者だけのまま
+        advOnT = true; W._resetSiteConfig();
+        r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200, r.j && r.j.why); assert.strictEqual(r.j.op.shards, 50);
+        r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.op.shards, 10, '1 日 60 個まで');
+        assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 1 })).status, 429);
+        assert.strictEqual((await call('/shop/dgshard', tk, { do: 'stone' })).status, 403); assert.strictEqual((await call('/shop/dgshard', tk, { do: 'forge', id: 'boss_w', lv: 1 })).status, 403);
+        assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'king' })).status, 400);
+        assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'bow' })).j.job, 'bow'); assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'mage' })).j.job, 'bow', 'クラスは 1 回だけ');
+        assert.strictEqual((await call('/play/dungeon', tk, { do: 'save', save: '{"bag":{}}' })).status, 200); r = await call('/play/dungeon', tk, { do: 'get' }); assert.strictEqual(r.j.save, '{"bag":{}}'); assert.strictEqual(r.j.job, 'bow', '控えを預けてもクラスは消えない');
+        advOnT = false; W._resetSiteConfig();
         assert.ok(/sf\.results[^\n]*seen\.add\(id\)/.test(fs.readFileSync(path.join(ROOT, 'tools/webhook/worker.mjs'), 'utf8')), '管理者用の村人の当てた分は二重に足さない'); }
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });

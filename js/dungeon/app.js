@@ -1,5 +1,5 @@
 // ダンジョン（dungeon.html・テスト中）：画面。決まりは js/dungeon/rules.js、仲間と敵の絵は js/dungeon/sprites.js。
-//   管理者（staff）と手元（localhost）の時だけ遊べる（ほかの人は「準備中」の 1 行だけ）。遊びは端末の中だけ（localStorage）。受け口・data/ は使わない。
+//   みんなに出すのは config.adventure.on（false の間は管理者と手元だけ。ほかの人は「準備中」の 1 行だけ）。遊びは端末の中（localStorage）。受け口へは 10 階ごとと終わりのまとめだけ（climb.js の report）
 //   画面：最初の役職（はじまり島の 6 役職から）→ 出る仲間 → オートバトル → 勝利の表 → 報酬の 3 択（仲間をえらぶ・仲間を強化する）→ 次の戦闘 …
 //   （一本道。休憩・宝箱・強敵は決まった番）→ ボス → 踏破。仲間は 4 体まで。技は 2 つの枠に、覚えた技から入れかえて使う
 import { nav, esc } from '../common.js';
@@ -16,10 +16,10 @@ import * as FL from './floors.js';
 
 const KEY = 'town.dungeon.run', BEST = 'town.dungeon.best', SPD = 'town.dungeon.spd', MAN = 'town.dungeon.manual';
 const root = document.getElementById('dg');
-// 管理者（staff）でログインしている時と、手元の確かめ（localhost）の時だけ遊べる。ほかの人には「準備中」の 1 行と「遊ぶへ」だけ（job_test.html と同じ判定）
+// 管理者（staff）・手元の確かめ（localhost）・config.adventure.on の時のログインした村人だけ遊べる。ほかの人には「準備中」の 1 行と「遊ぶへ」だけ
 const OK = await (async () => {
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return true;
-  try { const { whoami } = await import('../mine.js'); const W = await whoami(); return !!(W && W.me && W.me.staff); } catch (e) { return false; }
+  try { const { whoami } = await import('../mine.js'); const W = await whoami(); return !!(W && W.me && (W.me.staff || (W.villager && W.config && W.config.adventure && W.config.adventure.on))); } catch (e) { return false; }
 })();
 nav('dungeon.html');
 applyCaveArt(); // 洞窟の壁・床・足場・戦闘の背景のドット絵（js/dungeon/cavebg.js）
@@ -469,7 +469,7 @@ async function battle() {
       if (others.some((o) => cross(b, o)) || [...nums].some((n) => cross(b, n))) continue;
       pick = [dx, dy, b]; break;
     }
-    if (!pick) pick = [0, 0, box(0, 0)];
+    if (!pick) { const b = box(0, 0), dx = b.l < sr.left + 2 ? sr.left + 2 - b.l : b.r > sr.right - 2 ? sr.right - 2 - b.r : 0; pick = [dx, 0, box(dx, 0)]; } // 空きがない時も、舞台の左右からはみ出さない（「ばつぐん！」が切れない）
     s.style.setProperty('--dx', pick[0] + 'px'); s.style.setProperty('--dy', pick[1] + 'px'); s.style.visibility = '';
     nums.add(pick[2]);
     const life = (cls.includes('crit') ? 1.35 : cls.includes('st') ? 1.1 : 1.0) / speed;
@@ -670,5 +670,6 @@ function viewEnd() {
 }
 
 CL.init({ root, ic, icon, spr, hydrate, sheet, unitHtml, roleBadge, hpBar, esc, ls, getRun: () => run, setRun: (v) => { run = v; }, save: () => (run ? save() : ls.set(KEY, null)), render, battle, startStrong: () => { viewStart(); hydrate(); } });
+if (OK) await CL.boot(); // 村人の Lv（クラスをえらべるか）・受け口の控え（端末が空の時だけ）
 render();
 window.DUNGEON = { get run() { return run; }, set run(v) { run = v; }, get stage() { return stage; }, G, render, battle, openUnit: (uid) => openUnit(memberOf(uid)), save: () => save() }; // 確かめ用
