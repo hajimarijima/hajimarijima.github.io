@@ -70,7 +70,7 @@ export const BOSS_EMB_P = 0.12;
 export const embOpen = (E, top) => (top || 0) >= E.at;
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
 // 冒険の装備：大ボスごとに 全部位（武器・頭・胸・足）。素材は大ボスごとに ノーマル・レア・激レア の 3 種類
-//   1 段＝ノーマル 3 / 2 段（強）＝ノーマル 6・レア 2・秘伝 1 / 3 段（極）＝ノーマル 4・レア 3・激レア 1（1 段上の強さ・光るふち）
+//   ★1＝ノーマル 3 / ★2＝ノーマル 6・レア 2・秘伝 1 / ★3＝ノーマル 4・レア 3・激レア 1（1 段上の強さ・金の光る枠）
 //   深い大ボスほど強い（sc）。同じ部位は 1 つだけ着る（town.dg.forgewear）
 export const FBOSS = {
   boss: { pre: 'ぬしの', wpre: 'ぬしの牙', col: ['#c87a3a', '#a85a22', '#ffb050'], mats: ['b_fang', 'b_fang_r', 'b_fang_s'], sc: 1 },
@@ -84,7 +84,7 @@ export const FPART = { // 部位：名前・印・効く物（1 段の強さ。�
   c: { part: '胸', noun: 'よろい', ic: 'shield', v: 6, d: (x) => `シールド ${x}%`, on: (f, x) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * x / 100); } },
   l: { part: '足', noun: 'すねあて', ic: 'chevrons-right', v: 5, d: (x) => `速さ +${x}%`, on: (f, x) => { f.spdMul = (f.spdMul || 1) * (1 + x / 100); } },
 };
-const LV = ['', '・強', '・極'];
+const LV = ['', '', '']; // 段は名前に字を足さない（枠の色 銅・銀・金 と ★ で見せる）
 const pv = (P, B, l) => Math.round(P.v * B.sc * l * 10) / 10;
 export const FORGE = {};
 for (const [bk, B] of Object.entries(FBOSS)) for (const [pk, P] of Object.entries(FPART)) {

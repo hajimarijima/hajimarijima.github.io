@@ -66,16 +66,17 @@ export const fgIcon = (fk, l, s = 32) => `<img class="pixel dgc-fgim${(l | 0) >=
 export function fillFgIcons(root) { root.querySelectorAll('img[data-fgi]').forEach((im) => { fgIconUrl(im.dataset.fgi, +im.dataset.l || 1).then((u) => { im.src = u; }).catch(() => {}); }); }
 
 // クラフトの中の「冒険の素材で作る装備」：大ボスごとに 武器・頭・胸・足。作ると その部位に着る（同じ部位は 1 つ）
-//   ボタンは 1 つ：持っていない→作る／持っているが着ていない→着る／着ている→強くする（3 段目は激レアを使う「極」）
+//   ボタンは 1 つ：持っていない→作る／持っているが着ていない→着る／着ている→強くする（★3 は激レアを使う）
+//   段の見せ方：アイコンの枠 ★1 銅・★2 銀・★3 金（光る）と、名前の横の小さな ★
 const BOSS_NAME = { boss: '洞窟のぬし', b50: '闇の大コウモリ', b75: '大王スライム', b100: '深淵のファラオ' };
 export function forgeSection(el) {
   addCss();
   const draw = () => {
     const fg = forgeGet(), bag = lsGet(BAG, {}) || {}, worn = wornGet();
     const row = (fk) => {
-      const F0 = K.FORGE[fk], l = fg[fk] | 0, on = worn[fk] > 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n), sl = Math.max(1, l && !on ? l : c ? l + 1 : l);
+      const F0 = K.FORGE[fk], l = fg[fk] | 0, on = worn[fk] > 0, c = F0.cost[l], ok = c && Object.entries(c).every(([m, n]) => (bag[m] || 0) >= n), sl = Math.max(1, l); // 今の段（持っていない物は ★1 の見本）
       const act = l && !on ? `<button type="button" class="dg-btn sub" data-fw="${fk}">着る</button>` : c ? `<button type="button" class="dg-btn${l ? ' sub' : ''}" data-fg="${fk}"${ok ? '' : ' disabled'}>${l ? '強くする' : '作る'}</button>` : `<em class="dgc-fgok">${lic('check', '3aa060', 18)}</em>`;
-      return `<li class="${l ? 'have' : ''}${on ? ' on' : ''}${sl >= 3 ? ' l3' : ''}"><span class="dgc-fgi">${fgIcon(fk, sl)}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, sl))}</b><i class="dgc-pt">${FG_PART[F0.p]}</i><small>${esc(F0.d[sl - 1])}</small></span>
+      return `<li class="${l ? 'have' : ''}${on ? ' on' : ''}${sl >= 3 ? ' l3' : ''}"><span class="dgc-fgi f${sl}">${fgIcon(fk, sl)}</span><span class="dgc-fgt"><span class="dgc-fg1"><b>${esc(forgeName(fk, sl))}</b><i class="dgc-st s${sl}">${'★'.repeat(sl)}</i><i class="dgc-pt">${FG_PART[F0.p]}</i><small>${esc(F0.d[sl - 1])}</small></span>
         <span class="dgc-fg2">${l && !on ? `<small class="dgc-fgc"><span>${l} 段目まで作った</span></small>` : c ? matNeed(c, bag) : '<small class="dgc-fgc"><span>いちばん上まで作った</span></small>'}${act}</span></span></li>`;
     };
     el.innerHTML = `<h2>${icon('hammer', { size: 20 })}<span>冒険の素材で作る装備</span></h2><p class="dgc-fgk"><span class="t1">ノーマル</span><span class="t2">レア</span><span class="t3">激レア</span></p>` + Object.entries(K.FBOSS).map(([bk, B]) => `<h3 class="dgc-fgb">${dIc(B.mats[0], 18)}<span>${BOSS_NAME[bk]}</span></h3><ul class="dgc-fg">${Object.keys(K.FPART).map((pk) => row(bk + '_' + pk)).join('')}</ul>`).join('');
@@ -145,7 +146,7 @@ export function makeGearHub({ root, makeBag, ws, store, config, L, guest, mode, 
   function drawX() {
     if (tab === 'wear') {
       const fg = forgeGet(), wf = wornGet(), worn = Object.keys(wf), w = wearGet();
-      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on' : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
+      x.innerHTML = `<ul class="dgc-worn"><li class="gh-fgw"><i>冒険</i><span>${Object.keys(K.FPART).map((pk) => { const k = worn.find((x) => K.FORGE[x].p === pk) || 'boss_' + pk; return `<span class="${wf[k] ? 'on f' + wf[k] : 'off'}" data-fwp="${pk}" title="${esc(forgeName(k, Math.max(1, wf[k] | 0)))}">${fgIcon(k, Math.max(1, wf[k] | 0), 26)}<em>${FG_PART[pk]}</em></span>`; }).join('')}</span><small>${worn.length}/4</small></li><li><i>レイド</i><b>${w ? esc(K.RAIDSET[w].name) : 'なし'}</b><small>${w ? rsGet(w).arm.length + '/4' : ''}</small></li></ul>${raidWear()}`;
       fillFgIcons(x);
       x.querySelectorAll('[data-fwp]').forEach((b) => b.addEventListener('click', () => { // 押すと その部位で持っている物を順に着かえる
         const pk = b.dataset.fwp, have = Object.keys(K.FORGE).filter((k) => K.FORGE[k].p === pk && (fg[k] | 0) > 0); if (have.length < 2) return;
@@ -214,7 +215,9 @@ function addCss() {
 .dgc-fgk{display:flex;gap:6px;margin:0 0 6px;font-size:11px;font-weight:800}.dgc-fgk span{padding:0 7px;border-radius:6px;line-height:18px;white-space:nowrap}
 .dgc-fgk .t1,.dgc-nd.t1{background:#fff;box-shadow:0 0 0 1px #c8c0b0}.dgc-fgk .t2,.dgc-nd.t2{background:#e4efff;box-shadow:0 0 0 1.5px #4a8ae8}.dgc-fgk .t3,.dgc-nd.t3{background:#fff2c0;box-shadow:0 0 0 1.5px #e0a020,0 0 6px rgba(240,190,60,.8)}
 .dgc-fgb{display:flex;align-items:center;gap:6px;margin:10px 0 6px;font-size:14px;white-space:nowrap}
-.dgc-fg li.on{box-shadow:0 0 0 2px #3a7ad8 inset}.dgc-fg li.l3 .dgc-fgi{box-shadow:0 0 0 2px #f0c050,0 0 12px 2px rgba(255,210,80,.9);background:radial-gradient(circle,#fff8d8,#ffe7a0)}
+.dgc-fg li.on{box-shadow:0 0 0 2px #3a7ad8 inset}.dgc-fgi.f1{box-shadow:0 0 0 2px #b8733a;background:linear-gradient(#fbeee2,#ecd2bc)}.dgc-fgi.f2{box-shadow:0 0 0 2px #a8b4c4,0 0 6px 1px rgba(200,215,235,.9);background:linear-gradient(#ffffff,#dfe6ef)}.dgc-fgi.f3{box-shadow:0 0 0 2px #e0a820,0 0 12px 2px rgba(255,210,80,.9);background:radial-gradient(circle,#fff8d8,#ffe7a0);animation:dgcFgGlow 1.4s ease-in-out infinite}@keyframes dgcFgGlow{50%{box-shadow:0 0 0 2px #e0a820,0 0 18px 5px rgba(255,214,90,1)}}
+.dgc-st{flex:none;font-style:normal;font-size:10px;letter-spacing:-1px;line-height:1}.dgc-st.s1{color:#b8733a}.dgc-st.s2{color:#8a98ac}.dgc-st.s3{color:#e0a020;text-shadow:0 0 3px rgba(255,210,80,.9)}
+.gh-fgw>span>span.f1 .dgc-fgim{box-shadow:0 0 0 2px #b8733a;border-radius:4px}.gh-fgw>span>span.f2 .dgc-fgim{box-shadow:0 0 0 2px #a8b4c4;border-radius:4px}.gh-fgw>span>span.f3 .dgc-fgim{box-shadow:0 0 0 2px #e0a820,0 0 8px rgba(255,210,80,.9);border-radius:4px}
 .dgc-fgim.l3{filter:drop-shadow(0 0 3px rgba(255,220,90,1)) drop-shadow(0 2px 0 rgba(0,0,0,.18))}
 .dgc-pt{flex:none;font-style:normal;font-size:11px;font-weight:800;padding:0 6px;border-radius:6px;background:#3a7ad8;color:#fff;line-height:17px}
 .gh-fgw>span{display:flex;gap:6px;min-width:0}.gh-fgw>span>span{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:800}.gh-fgw>span>span.off{opacity:.3;filter:grayscale(1)}.gh-fgw em{font-style:normal}.gh-fgw .dgc-fgim{width:26px;height:26px;image-rendering:pixelated}.dgc-fg .dg-btn{flex:none;padding:6px 10px;border:0;border-radius:10px;background:#e0a020;color:#fff;font:inherit;font-weight:800;font-size:13px;white-space:nowrap;box-shadow:0 3px 0 #b07a10}.dgc-fg .dg-btn.sub{background:#3a7ad8;box-shadow:0 3px 0 #22508f}.dgc-fg .dg-btn:disabled{opacity:.45}.dgc-fgok{flex:none;font-style:normal}
