@@ -200,11 +200,93 @@ module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').
     } finally { globalThis.fetch = realFetch; W._resetSiteFiles(); W._resetSiteConfig(); }
   });
 
+  at('マーケット：注文の形・頼んでよいか（準備中・1 日 3 回・同時 5 件・掲示板と別に数える）', async () => {
+    const WS = await imp('js/workshop.js'), C = cfg();
+    assert.deepStrictEqual(WS.exOrder({ give: [['log', 4]], want: [['coin', 20]] }), { side: 'sell', item: 'log', n: 4, coin: 20, unit: 5 });
+    assert.strictEqual(WS.exOrder({ give: [['coin', 21]], want: [['log', 4]] }), null, '1 個の値段は整数');
+    assert.strictEqual(WS.exOrder({ give: [['log', 1], ['cobble', 1]], want: [['coin', 2]] }), null, '品は 1 種類');
+    assert.match(WS.exBad(C, { give: [['log', 1]], want: [['coin', 5]], to: 'amy' }), /指名/);
+    assert.strictEqual(WS.exNet(C, 100), 95, '手数料 5%'); assert.strictEqual(WS.exNet(C, 19), 19);
+    const base = { v: 'bob', me: { key: 'bob', joinedDay: 1 }, day: 3, board: [], pend: [], todayOps: [], exOk: true };
+    const sell = { t: 'mpost', ex: 1, give: [['log', 2]], want: [['coin', 10]] };
+    assert.strictEqual(WS.mkAskBad(C, sell, base), null);
+    assert.match(WS.mkAskBad(C, sell, { ...base, exOk: false }), /準備中/);
+    assert.match(WS.mkAskBad(C, sell, { ...base, todayOps: [{ ex: 1 }, { ex: 1 }, { ex: 1 }] }), /1 日 3 回/);
+    assert.strictEqual(WS.mkAskBad(C, sell, { ...base, todayOps: Array(5).fill({ t: 'mpost' }) }), null, '掲示板の数とは別');
+    assert.strictEqual(WS.mkAskBad(C, { t: 'mpost' }, { ...base, todayOps: [{ t: 'mpost', ex: 1 }, { t: 'mpost', ex: 1 }] }), null);
+    const mine = Array.from({ length: 5 }, (_, i) => ({ id: 'e' + i, by: 'bob', ex: 1 }));
+    assert.match(WS.mkAskBad(C, sell, { ...base, board: mine }), /同時に 5 件/);
+    assert.strictEqual(WS.mkAskBad(C, { t: 'mpost' }, { ...base, board: mine }), null, '掲示板は別に 3 件');
+    const board = [{ id: 'x1', by: 'amy', ex: 1, give: [['log', 1]], want: [['coin', 5]] }];
+    assert.match(WS.mkAskBad(C, { t: 'mtake', pid: 'x1' }, { ...base, board, exOk: false }), /準備中/);
+    assert.match(WS.mkAskBad(C, { t: 'mtake', pid: 'x1' }, { ...base, board, todayOps: [{ ex: 1 }, { ex: 1 }, { ex: 1 }] }), /1 日 3 回/);
+    const L = { slots: 4, inv: [{ item: 'log', n: 5 }, null, null, null], coin: 30 };
+    const s = WS.simulate(C, L, [], [
+      { id: 'o1', t: 'mpost', ex: 1, pid: 'q0001', give: [['log', 2]], want: [['coin', 7]] },
+      { id: 'o2', t: 'mpost', ex: 1, pid: 'q0002', give: [['coin', 20]], want: [['cobble', 4]] },
+      { id: 'o3', t: 'mpost', ex: 1, pid: 'q0003', give: [['coin', 20]], want: [['cobble', 4]] },
+    ]);
+    assert.deepStrictEqual(s.results.map((r) => r.ok), [false, true, false], '値段が割り切れない・コインが足りない');
+    assert.strictEqual(s.L.coin, 10);
+  });
+
+  at('マーケット：毎日の更新（値段の合う注文を自動で決める・先に出ていた方の値段・残りは並ぶ・手数料・返金・値動き）', async () => {
+    const WSK = require(path.join(ROOT, 'tools', 'workshop.js')), MK = require(path.join(ROOT, 'tools', 'market.js'));
+    const C = cfg(); C.market = { ...C.market, ex: { ...(C.market.ex || {}), on: true } };
+    const inv = (...a) => { const x = a.map(([item, n]) => ({ item, n })); while (x.length < 4) x.push(null); return x; };
+    const S = {
+      config: C, state: { store: {} }, market: { posts: [], done: [], box: {}, seen: {} },
+      villagers: ['amy', 'bob', 'cat'].map((key) => ({ key, display: key.toUpperCase(), joinedDay: 1 })),
+      life: { amy: { slots: 4, inv: inv(['log', 20]), coin: 0, diary: [] }, bob: { slots: 4, inv: inv(), coin: 200, diary: [] }, cat: { slots: 4, inv: inv(), coin: 200, diary: [] } },
+    };
+    const run = (day, d, ops) => {
+      for (const k in S.life) S.life[k].diary.push({ day, text: '' });
+      const play = { shop: { [d]: ops } }, now = Date.parse(d + 'T21:00:00Z');
+      WSK.stepWorkshop(S, { day, date: d, play, hist: () => {}, now });
+      return MK.stepMarket(S, { day, date: d, play, hist: () => {}, now });
+    };
+    let d = '2026-12-01';
+    // amy：丸太 10 を 1 個 10 で出品（早い）。bob：丸太 4 を 1 個 12 で買い注文（遅い）→ 10 で 4 個決まり、bob に 2×4 を返す。cat：1 個 8 の買い注文は合わない
+    run(5, d, {
+      amy: [{ id: 'a1', t: 'mpost', ex: 1, pid: 'ex0a1', give: [['log', 10]], want: [['coin', 100]], at: d + 'T01:00:00Z' }],
+      bob: [{ id: 'b1', t: 'mpost', ex: 1, pid: 'ex0b1', give: [['coin', 48]], want: [['log', 4]], at: d + 'T02:00:00Z' }],
+      cat: [{ id: 'c1', t: 'mpost', ex: 1, pid: 'ex0c1', give: [['coin', 24]], want: [['log', 3]], at: d + 'T03:00:00Z' }],
+    });
+    assert.strictEqual(cnt(S.life.bob, 'log'), 4); assert.strictEqual(S.life.bob.coin, 200 - 40, '高く出した分は返る');
+    assert.strictEqual(S.life.amy.coin, 38, '40 から手数料 5%');
+    const pa = S.market.posts.find((p) => p.id === 'ex0a1');
+    assert.deepStrictEqual([pa.give, pa.want], [[['log', 6]], [['coin', 60]]], '残りは並んだまま');
+    assert.ok(S.market.posts.some((p) => p.id === 'ex0c1'), '値段が合わない買い注文は残る');
+    assert.deepStrictEqual(S.market.exHist.log, [[d, 10, 4, 10, 10]]);
+    // 次の日：cat が amy の出品を「買う」（1 件まるごと 60）
+    d = '2026-12-02';
+    run(6, d, { cat: [{ id: 'c2', t: 'mtake', ex: 1, pid: 'ex0a1', pay: [['coin', 60]], at: d + 'T01:00:00Z' }] });
+    assert.strictEqual(cnt(S.life.cat, 'log'), 6); assert.strictEqual(S.life.cat.coin, 200 - 24 - 60); assert.strictEqual(S.life.amy.coin, 38 + 57);
+    assert.strictEqual(S.market.exDone.length, 2); assert.deepStrictEqual(S.market.exHist.log.at(-1), [d, 10, 6, 10, 10]);
+    // 1 日 3 回をこえた注文は返る・取り下げは戻る
+    d = '2026-12-03';
+    run(7, d, { amy: [1, 2, 3, 4].map((i) => ({ id: 'a' + (i + 1), t: 'mpost', ex: 1, pid: 'ex0p' + i, give: [['log', 1]], want: [['coin', 50]], at: d + `T0${i}:00:00Z` })) });
+    assert.strictEqual(S.market.posts.filter((p) => p.by === 'amy').length, 3, '4 回目は返る'); assert.strictEqual(cnt(S.life.amy, 'log'), 7);
+    d = '2026-12-04';
+    run(8, d, { cat: [{ id: 'c3', t: 'mcancel', pid: 'ex0c1', at: d + 'T01:00:00Z' }] });
+    assert.strictEqual(S.life.cat.coin, 200 - 60, 'あずけたコインが戻る');
+    // 準備中（ex.on が false）なら、並んでいる注文も返す
+    S.config = cfg(); S.config.market = { ...S.config.market, ex: { ...(S.config.market.ex || {}), on: false } };
+    run(9, '2026-12-05', {});
+    assert.strictEqual(S.market.posts.filter((p) => p.ex).length, 0); assert.strictEqual(cnt(S.life.amy, 'log'), 10);
+  });
+
   t('トレード：画面（play.html のタブ・js/play/trade.js）・data/market.json・毎日の更新でつなぐ', () => {
     const html = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8');
     assert.ok(/trade: \['rotate-cw', 'トレード'\]/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /id="trade"/.test(html));
     const js = fs.readFileSync(path.join(ROOT, 'js', 'play', 'trade.js'), 'utf8');
     for (const w of ['交換する', '取り下げ', '相手を指名する', 'さんからトレードの申し込み', '掲示板に出す']) assert.ok(js.includes(w), w);
+    // マーケット（管理者だけ）：トレードの中の 2 つのタブ・品物の一覧と品物のページ
+    const mx = fs.readFileSync(path.join(ROOT, 'js', 'play', 'market.js'), 'utf8');
+    for (const w of ['値動き', '安い出品', '高い買い注文', '出品する', '買い注文を出す', '自分の注文', 'もどる']) assert.ok(mx.includes(w), w);
+    assert.ok(js.includes("data-mode=\"board\"") && js.includes('!p.ex'), 'マーケットの注文は掲示板に出さない');
+    assert.ok(/exC\.staff !== false && \(!!\(W\.me && W\.me\.staff\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')), 'マーケットは管理者だけ');
+    assert.strictEqual(cfg().market.ex.on, false, 'みんなにはまだ出さない');
     const M = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'market.json'), 'utf8'));
     assert.ok(Array.isArray(M.posts) && Array.isArray(M.done));
     const sim = fs.readFileSync(path.join(ROOT, 'tools', 'sim.js'), 'utf8');

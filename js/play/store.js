@@ -108,7 +108,8 @@ function memStore(config, P, mode, L) {
     },
     // トレード（見本は、この端末の中だけ。本番は受け口の /play/trade）
     async trade(b, board = []) {
-      const op = b.do === 'post' ? { t: 'mpost', pid: nid(), give: b.give, want: b.want, ...(b.to ? { to: b.to } : {}) } : { t: b.do === 'take' ? 'mtake' : 'mcancel', pid: b.pid };
+      const op = b.do === 'post' ? { t: 'mpost', pid: nid(), give: b.give, want: b.want, ...(b.ex ? { ex: 1 } : b.to ? { to: b.to } : {}) } : { t: b.do === 'take' ? 'mtake' : 'mcancel', pid: b.pid };
+      if (op.t !== 'mpost' && board.some((x) => x.id === b.pid && x.ex)) op.ex = 1; // マーケットの注文（受け口と同じ）
       if (op.t === 'mtake') { const p = board.find((x) => x.id === b.pid); if (!p) throw Object.assign(new Error('もうない募集'), { code: 'cannot' }); op.pay = p.want; }
       return push(op);
     },

@@ -660,7 +660,8 @@ async function main() {
   const caveEl = $('cave'), caveUi = makeCave({ root: caveEl, store, config, cave, guest, mode: W.mode });
   window.PLAY.cave = caveUi; // 確かめ用
   // トレード（掲示板。data/market.json）：タブが 6 つになる時は 3 つずつ 2 段（文字を折り返さない）
-  const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode });
+  const exC = (config.market && config.market.ex) || {}, exOn = !!exC.on || (exC.staff !== false && (!!(W.me && W.me.staff) || (W.mode === 'demo' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)))); // マーケット（取引所）：管理者（staff・手元の見本）だけ。みんなには config.market.ex.on
+  const tradeEl = $('trade'), tradeUi = makeTrade({ root: tradeEl, store, config, market: await load('market').catch(() => null), villagers: await load('villagers').catch(() => []), me: guest ? null : v, day: (stateJ && stateJ.day) || 0, guest, mode: W.mode, ex: exOn });
   window.PLAY.trade = tradeUi; // 確かめ用
   // トレードは config.market.on が true の時だけ（まだテスト中。見本では見られる）
   const tradeOn = W.mode === 'demo' || !!(config.market && config.market.on) || (W.mode === 'live' && !!(W.me && W.me.staff)); // 管理者（ログイン中の staff）は先に使える。受け口も staff だけ通す

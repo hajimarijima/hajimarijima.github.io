@@ -166,28 +166,64 @@ export function mkGive(config, L, list) {
   }
   return over;
 }
+// ---------- マーケット（取引所。掲示板の募集のうち ex: 1 の物＝品 1 種類 ⇄ 島コイン。画面 js/play/market.js） ----------
+//   出品＝{ give: [[品, n]], want: [['coin', 1 個の値段 × n]] }・買い注文＝{ give: [['coin', 値段 × n]], want: [[品, n]] }。1 個の値段は整数
+//   買う・売る（mtake）は 1 件まるごと。毎日の更新（tools/market.js）が、値段の合う出品と買い注文を自動で決める（数が合わなければ残りは並んだまま。値段は先に出ていた方）
+//   受け取るコインから手数料（fee）を引く。注文（出す・買う／売る・取り下げ）は 1 日 perDay 回まで。頼みには ex: 1 が付く（受け口が付ける）
+//   on：みんなに出す。staff：管理者（staff・localhost の見本）だけに画面を出す
+export const EX_DEF = { on: false, staff: true, fee: 0.05, perDay: 3, open: 5, days: 7, maxUnit: 9999, keepDone: 60, keepDays: 30 };
+export const exCfg = (config) => ({ ...EX_DEF, ...((config && config.market && config.market.ex) || {}) });
+export function exOrder(p) {
+  if (!p || !Array.isArray(p.give) || !Array.isArray(p.want) || p.give.length !== 1 || p.want.length !== 1) return null;
+  const [g, gn] = p.give[0] || [], [w, wn] = p.want[0] || [];
+  const mk = (side, item, n, coin) => (typeof item === 'string' && item !== MK_COIN && Number.isInteger(n) && n > 0 && Number.isInteger(coin) && coin > 0 && coin % n === 0 ? { side, item, n, coin, unit: coin / n } : null);
+  if (g !== MK_COIN && w === MK_COIN) return mk('sell', g, gn, wn);
+  if (g === MK_COIN && w !== MK_COIN) return mk('buy', w, wn, gn);
+  return null;
+}
+// 注文として正しいか（品 1 種類とコイン・値段は 1〜maxUnit・指名なし）。正しければ null
+export function exBad(config, p) {
+  const o = exOrder(p);
+  if (!o) return 'マーケットの形がちがう';
+  if (o.unit > exCfg(config).maxUnit) return '値段が高すぎる';
+  if (p.to != null) return 'マーケットは指名できない';
+  return null;
+}
+export const exNet = (config, c) => c - Math.floor(c * exCfg(config).fee); // 受け取るコイン（手数料を引いた後）
 // 頼んでよいか（受け口がその場で確かめる）。よければ null、だめならわけ
-//   ctx：{ v, me（村人の行。joinedDay）, day（町の今の日）, board（data/market.json の posts）, pend（まだ朝に入っていない自分の頼み）, todayOps（きょう積んだ自分の頼み）, isVillager(key) }
+//   ctx：{ v, me（村人の行。joinedDay）, day（町の今の日）, board（data/market.json の posts）, pend（まだ朝に入っていない自分の頼み）, todayOps（きょう積んだ自分の頼み）, isVillager(key), exOk（マーケットを使える人か） }
+//   マーケットの注文（ask.ex か、募集が ex）は、掲示板とは別に数える（同時に ex.open 件・1 日 ex.perDay 回。取り下げも 1 回）
 export function mkAskBad(config, ask, ctx) {
-  const K = mkCfg(config), board = ctx.board || [], pend = ctx.pend || [], todays = ctx.todayOps || [];
+  const K = mkCfg(config), X = exCfg(config), board = ctx.board || [], pend = ctx.pend || [], todays = ctx.todayOps || [];
   if (!ctx.me || ctx.me.staff) return '島の村人だけ';
   if (!((ctx.me.joinedDay || 0) + K.fromDay - 1 <= (ctx.day || 0))) return `島に来て ${K.fromDay} 日目から`;
   const cancelled = new Set(pend.filter((o) => o && o.t === 'mcancel').map((o) => o.pid));
+  const p = ask.t === 'mpost' ? null : board.find((x) => x.id === ask.pid);
+  const ex = ask.t === 'mpost' ? !!ask.ex : !!(p && p.ex);
+  if (ex) {
+    if (!ctx.exOk) return 'マーケットはまだ準備中';
+    if (todays.filter((o) => o && o.ex).length >= X.perDay) return `マーケットの注文は 1 日 ${X.perDay} 回まで`;
+  }
   if (ask.t === 'mpost') {
+    if (ex) {
+      const bad = exBad(config, ask);
+      if (bad) return bad;
+      const open = board.filter((x) => x.by === ctx.v && x.ex && !cancelled.has(x.id)).length + pend.filter((o) => o && o.t === 'mpost' && o.ex).length;
+      return open >= X.open ? `マーケットの注文は同時に ${X.open} 件まで` : null;
+    }
     if (ask.to != null) { if (ask.to === ctx.v) return '自分は指名できない'; if (!ctx.isVillager || !ctx.isVillager(ask.to)) return 'いない村人'; }
-    const open = board.filter((p) => p.by === ctx.v && !cancelled.has(p.id)).length + pend.filter((o) => o && o.t === 'mpost').length;
+    const open = board.filter((x) => x.by === ctx.v && !x.ex && !cancelled.has(x.id)).length + pend.filter((o) => o && o.t === 'mpost' && !o.ex).length;
     if (open >= K.open) return `出せるのは同時に ${K.open} 件まで`;
-    if (todays.filter((o) => o && o.t === 'mpost').length >= K.postPerDay) return `出せるのは 1 日 ${K.postPerDay} 件まで`;
+    if (todays.filter((o) => o && o.t === 'mpost' && !o.ex).length >= K.postPerDay) return `出せるのは 1 日 ${K.postPerDay} 件まで`;
     return null;
   }
-  const p = board.find((x) => x.id === ask.pid);
   if (!p) return 'もうない募集';
   if (ask.t === 'mcancel') return p.by !== ctx.v ? '自分の募集ではない' : cancelled.has(p.id) ? 'もう取り下げた' : null;
   if (ask.t !== 'mtake') return '形がちがう';
   if (p.by === ctx.v) return '自分の募集';
   if (p.to && p.to !== ctx.v) return 'ほかの人への申し込み';
   if (pend.some((o) => o && o.t === 'mtake' && o.pid === p.id)) return 'もう交換を押した';
-  if (todays.filter((o) => o && o.t === 'mtake').length >= K.takePerDay) return `受けられるのは 1 日 ${K.takePerDay} 件まで`;
+  if (!ex && todays.filter((o) => o && o.t === 'mtake' && !o.ex).length >= K.takePerDay) return `受けられるのは 1 日 ${K.takePerDay} 件まで`;
   return null;
 }
 
@@ -408,6 +444,7 @@ export function applyOp(config, L, op, store = null) {
       const bad = mkListBad(config, list) || (op.t === 'mpost' ? mkListBad(config, op.want) : null);
       if (bad) return fail(bad);
       if (op.t === 'mpost' && op.give.some(([it]) => op.want.some(([w]) => w === it))) return fail('出す物とほしい物が同じ');
+      if (op.t === 'mpost' && op.ex) { const xb = exBad(config, op); if (xb) return fail(xb); } // マーケットの注文は品 1 種類 ⇄ コイン
       const h = mkHold(config, L, inv, list);
       if (h.why) return fail(h.why);
       if (h.coin) L.coin = mkHave(L, null, MK_COIN) - h.coin;

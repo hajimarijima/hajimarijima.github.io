@@ -6,9 +6,11 @@
 //   画面：上に「出す → 島があずかる → 夜 0 時に交換」の流れ。しきり（掲示板・申し込み・出す）。
 //   募集は「もらえる物 ⇄ わたす物」を、アイコン ×数 の大きなタイルで左右に並べる（見る人から見た向き）。
 //   出す時は、持ち物の一覧（種類ごと：アイコン・名前・持っている数）から選んで、− ＋ で数を決める
+//   ex（管理者だけ・config.market.ex）の時は、いちばん上に「マーケット」「掲示板」の 2 つのタブ。マーケットは js/play/market.js（ex: 1 の募集。掲示板には出さない）
 import { esc } from '../common.js';
 import { icon } from '../icons.js';
 import { mkCfg, mkItemOk, mkName, invCounts, wsTool, MK_COIN } from '../workshop.js';
+import { makeMarket } from './market.js';
 
 const CSS = `
 .tx-hero{position:relative;margin:2px 0 10px;padding:12px 12px 10px;border-radius:16px;background:linear-gradient(135deg,#f6a64a 0%,#e2772e 55%,#b9551f 100%);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.14),0 3px 0 rgba(120,60,20,.18);overflow:hidden}
@@ -93,7 +95,7 @@ main.playpage:has(> .ptrade:not([hidden])){padding-bottom:12px}
 `;
 function addCss() { if (document.getElementById('tx-css')) return; const s = document.createElement('style'); s.id = 'tx-css'; s.textContent = CSS; document.head.append(s); }
 
-export function makeTrade({ root, store, config, market, villagers, me, day, guest, mode }) {
+export function makeTrade({ root, store, config, market, villagers, me, day, guest, mode, ex = false }) {
   const K = mkCfg(config), items = config.items || {};
   const names = new Map((villagers || []).map((v) => [v.key, v.display]));
   const nameOf = (k) => names.get(k) || '村人';
@@ -106,11 +108,13 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
       { id: 'demoA3', by: o[o.length - 1], to: o[0], give: [['berry', 9]], want: [['cobble', 12]], day, until: day + 1 },
     ] };
   }
-  const board = () => (market && Array.isArray(market.posts) ? market.posts : []);
-  const S = { shop: null, give: [], want: [], pick: false, to: null, q: '', msg: '', err: '', busy: false, tab: 'board', open: null, cat: 'all', wq: '' };
+  if (ex && !market) market = { posts: [] };
+  const allPosts = () => (market && Array.isArray(market.posts) ? market.posts : []);
+  const board = () => allPosts().filter((p) => p && !p.ex); // マーケット（ex: 1）の注文は掲示板に出さない
+  const S = { shop: null, give: [], want: [], pick: false, to: null, q: '', msg: '', err: '', busy: false, tab: 'board', open: null, cat: 'all', wq: '', mode: ex ? 'ex' : 'board' };
   const img = (it, s = 32) => (it === MK_COIN ? icon('gem', { size: s }) : `<img class="pixel" src="icons/${esc(it)}.png" alt="" width="${s}" height="${s}">`);
   const tradeables = Object.keys(items).filter((it) => mkItemOk(config, it)).sort((a, b) => (items[a].name || a).localeCompare(items[b].name || b, 'ja'));
-  const pend = () => ((S.shop && S.shop.ops) || []).filter((o) => o && ['mpost', 'mtake', 'mcancel'].includes(o.t) && o.ok !== false);
+  const pend = () => ((S.shop && S.shop.ops) || []).filter((o) => o && ['mpost', 'mtake', 'mcancel'].includes(o.t) && o.ok !== false && !o.ex);
   const lead = (p) => Math.max(0, (p.until || 0) - (day || 0));
   const canUse = !guest && me && ((me.joinedDay || 0) + K.fromDay - 1 <= (day || 0) || mode === 'demo');
   const have = () => invCounts((S.shop && S.shop.inv) || []);
@@ -179,13 +183,25 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     return h;
   }
 
+  const fit = () => { root.style.minHeight = ''; const want = innerHeight - 20 - (root.getBoundingClientRect().top + scrollY); if (root.offsetHeight < want) root.style.minHeight = `${Math.floor(want)}px`; }; // スマホは高さいっぱい
+  const mk = ex ? makeMarket({ config, market, villagers, me, day, guest, mode, canUse, getShop: () => S.shop, send: (b, ok) => send(b, ok), rerender: () => render() }) : null;
+  // いちばん上の 2 つのタブ（マーケットの品物のページでは隠す。左上は「もどる」）
+  const modes = () => (ex && !(S.mode === 'ex' && mk.inItem()) ? `<div class="mx-modes" role="tablist"><button type="button" class="mx-mode${S.mode === 'ex' ? ' on' : ''}" data-mode="ex" role="tab">${icon('trending-up', { size: 18 })}<span>マーケット</span></button><button type="button" class="mx-mode${S.mode === 'board' ? ' on' : ''}" data-mode="board" role="tab">${icon('scroll-text', { size: 18 })}<span>掲示板</span></button></div>` : '');
+  function wireModes() { root.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.mode; S.msg = ''; S.err = ''; render(); })); }
   function render() {
     addCss();
+    if (ex && S.mode === 'ex') {
+      let h = modes();
+      if (S.msg) h += `<p class="tx-msg" role="status">${esc(S.msg)}</p>`;
+      if (S.err) h += `<p class="tx-msg err">${esc(S.err)}</p>`;
+      root.innerHTML = h + mk.html(); fit(); mk.wire(root); wireModes();
+      return;
+    }
     const P = pend(), all = board();
     const mineOpen = me ? all.filter((p) => p.by === me.key).length + P.filter((o) => o.t === 'mpost').length : 0;
     const toMe = me ? all.filter((p) => p.to === me.key) : [];
     if (S.tab === 'ask' && !toMe.length) S.tab = 'board';
-    let h = `<div class="tx-hero"><h2>${icon('arrow-left-right', { size: 22 })}<span>トレード</span>${guest ? '' : `<small>あと ${Math.max(0, K.open - mineOpen)} 件出せる</small>`}</h2>` +
+    let h = modes() + `<div class="tx-hero"><h2>${icon('arrow-left-right', { size: 22 })}<span>トレード</span>${guest ? '' : `<small>あと ${Math.max(0, K.open - mineOpen)} 件出せる</small>`}</h2>` +
       `<div class="tx-flow"><span class="tx-step">${icon('send', { size: 14 })}<span>出す・押す</span></span><span class="tx-ar">${icon('chevron-right', { size: 16 })}</span>` +
       `<span class="tx-step">${icon('package', { size: 14 })}<span>島があずかる</span></span><span class="tx-ar">${icon('chevron-right', { size: 16 })}</span>` +
       `<span class="tx-step">${icon('moon', { size: 14 })}<span>夜0時に交換</span></span></div></div>`;
@@ -207,17 +223,14 @@ export function makeTrade({ root, store, config, market, villagers, me, day, gue
     else if (!canUse) h += `<p class="tx-foot">トレードは島に来て ${K.fromDay} 日目からできます。</p>`;
     h += `<p class="tx-foot">同時に ${K.open} 件・1 日 ${K.postPerDay} 件まで・${K.days} 日で自動で返る</p><p class="tx-foot" style="margin-top:2px">道具は出せない${mode === 'demo' ? '（見本は保存しません）' : ''}</p>`;
     root.innerHTML = h;
-    // スマホは高さいっぱい：カードの下が画面の下にそろう（中身が短い時も下に空きを作らない）
-    root.style.minHeight = '';
-    const want = innerHeight - 20 - (root.getBoundingClientRect().top + scrollY);
-    if (root.offsetHeight < want) root.style.minHeight = `${Math.floor(want)}px`;
-    wire();
+    fit(); // スマホは高さいっぱい：カードの下が画面の下にそろう（中身が短い時も下に空きを作らない）
+    wire(); wireModes();
   }
 
   async function send(b, ok) {
     if (S.busy) return;
     S.busy = true; S.err = ''; S.msg = '';
-    try { await store.trade(b, board()); S.msg = ok; return true; } catch (e) { S.err = e.message || 'うまく送れませんでした'; return false; } finally { S.busy = false; await refresh(); }
+    try { await store.trade(b, allPosts()); S.msg = ok; return true; } catch (e) { S.err = e.message || 'うまく送れませんでした'; return false; } finally { S.busy = false; await refresh(); }
   }
   function wire() {
     const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));

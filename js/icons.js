@@ -3,6 +3,8 @@
 // ISC License: Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 // Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 export const ICONS = {
+  'trending-up': '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>', // マーケット
+  store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-2-1a2.7 2.7 0 0 1-2 1a2.7 2.7 0 0 1-2-1a2.7 2.7 0 0 1-2 1a2.7 2.7 0 0 1-2-1a2.7 2.7 0 0 1-2 1a2.7 2.7 0 0 1-2-1a2.7 2.7 0 0 1-2 1a2 2 0 0 1-2-2V7"/>', // マーケット
   armchair: '<path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4"/><path d="M7 13h10"/><path d="M5 12a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-2-2Z"/><path d="M5 19v2m14-2v2"/>',
   shirt: '<path d="M8 4 3 7l-1 4 4 2 1-2v9h10v-9l1 2 4-2-1-4-5-3a4 4 0 0 1-8 0Z"/>',
   'claw-machine': '<path d="M3 3h18"/><path d="M12 3v5"/><rect x="9" y="8" width="6" height="3" rx="1"/><path d="M10 11l-3 4 2 4"/><path d="M14 11l3 4-2 4"/><circle cx="12" cy="18" r="1.6"/>', // クレーン（自作。lucide と同じ決まり）
