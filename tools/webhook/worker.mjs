@@ -3140,7 +3140,6 @@ async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
 const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
 // 戦いの石（POST /shop/battle・管理者だけ）：1 日 perDay 回まで・gapMs あけて。src ごとに石の数（n）・いちばん下の色（min）・戦いのユニークの見こみ（uq）
 //   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
-const DG_FORGE = { base: [0, 0.7, 0.35], up: 0.05, max: 0.95, great: 0.15, perDay: 80 }; // 冒険の装備を強くする確率（js/dungeon/kit.js の FORGE_UP と同じ）。失敗ごとに +5%（成功で 0）・1 日 80 回まで（失敗の数は D1 の play 表 dgf:<村人>）
 const DG_SHARD = { givePerDay: 200, stonePerDay: 5, cost: 10, uq: 0.02 }; // ストーンのかけら：1 日に冒険から入れられる数・作れるストーンの数・1 つに使うかけら・ユニークの割合
 const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
   src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
@@ -3162,18 +3161,11 @@ async function rareRnd(env, v, date, n) {
 }
 const wsStone = (cfg, st, src, rnd) => (rnd() < (gearCfg(cfg).drop[src] || 0) * gearBoost(st, 'u_find') ? rollStone(cfg, rnd, rid()) : null);
 async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env }) {
-  if (path === '/shop/dgshard' && body && body.do === 'forge' && request.method === 'POST') { // 冒険の装備を強くする（管理者だけ）：成功は受け口が決める。失敗が続いた数は dgf:<村人>
-    //   kv はここでは D1（town-play の play 表。playApi の PLAY_STORE）。読むのは staff: と dgf: の 2 回・書くのは dgf: の 1 回だけ（工房の wk: などは読まない）
+  if (path === '/shop/dgshard' && body && body.do === 'forge' && request.method === 'POST') { // 冒険の装備の強化（管理者だけ）：必ずできる。今の画面はここを呼ばない。前の画面が残っている人のためだけ（読むのは staff: の 1 回・書かない）
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
     const id = String(body.id || ''), lv = body.lv;
     if (!/^(boss|b50|b75|b100)_[whcl]$/.test(id) || !(lv === 1 || lv === 2)) return res({ error: 'cannot', why: '形がちがう' }, 400);
-    const fkk = 'dgf:' + v, rec = (await readJ(kv, fkk, null)) || {}, pity = rec.pity || {}, key = id + ':' + lv, F = DG_FORGE;
-    if (rec.day !== date) { rec.day = date; rec.n = 0; }
-    if ((rec.n | 0) >= F.perDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429);
-    const rate = Math.min(F.max, F.base[lv] + F.up * (pity[key] | 0)), x = wsRnd(env)(), ok = x < rate, great = ok && x < rate * F.great;
-    pity[key] = ok ? 0 : (pity[key] | 0) + 1; rec.pity = pity; rec.n = (rec.n | 0) + 1;
-    await kv.put(fkk, JSON.stringify(rec));
-    return res({ ok, great, rate, pity: pity[key] });
+    return res({ ok: true, great: false, pity: 0 });
   }
   const W = wsCfg(cfg), k = `wk:${date}:${v}`;
   const P = await wsPending(kv, env, v, nowMs), sim = simulate(cfg, P.L0, P.gains, P.ops);

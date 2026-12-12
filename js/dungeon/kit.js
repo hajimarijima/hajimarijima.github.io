@@ -84,14 +84,15 @@ export const FPART = { // 部位：名前・印・効く物（1 段の強さ。�
   c: { part: '胸', noun: 'よろい', ic: 'shield', v: 6, d: (x) => `シールド ${x}%`, on: (f, x) => { f.sh = (f.sh || 0) + Math.round((f.maxHp || 0) * x / 100); } },
   l: { part: '足', noun: 'すねあて', ic: 'chevrons-right', v: 5, d: (x) => `速さ +${x}%`, on: (f, x) => { f.spdMul = (f.spdMul || 1) * (1 + x / 100); } },
 };
-const LV = ['', '', '']; // 段は名前に字を足さない（枠の色 銅・銀・金 と ★ で見せる）
+// 装備の段（1〜3）の呼び名。段を字で見せる所はぜんぶここを通す（★のまま／クラス／+1 などに変える時はここだけ直す）
+export const forgeRank = (l) => '★'.repeat(Math.max(1, Math.min(3, l | 0)));
 const pv = (P, B, l) => Math.round(P.v * B.sc * l * 10) / 10;
 export const FORGE = {};
 for (const [bk, B] of Object.entries(FBOSS)) for (const [pk, P] of Object.entries(FPART)) {
   const [n, r, s] = B.mats;
   FORGE[bk + '_' + pk] = {
     boss: bk, p: pk, part: P.part, mat: n, el: pk === 'w' ? B.el : null, // 武器だけ属性（着ると攻撃がその属性に） icon: [P.ic, B.col[0].slice(1)],
-    name: (w) => LV.map((x) => (pk === 'w' ? B.wpre + w : B.pre + P.noun) + x),
+    name: (w) => Array(3).fill(pk === 'w' ? B.wpre + w : B.pre + P.noun), // 名前に段の字は足さない（枠の色 銅・銀・金 と forgeRank で見せる）
     d: [1, 2, 3].map((l) => P.d(pv(P, B, l))),
     cost: [{ [n]: 3 }, { [n]: 6, [r]: 2, hiden: 1 }, { [n]: 4, [r]: 3, [s]: 1 }],
     col: (l) => B.col[l >= 3 ? 2 : l >= 2 ? 1 : 0],
@@ -111,11 +112,7 @@ export function wornForge(fg, fw) {
   }
   return out;
 }
-// 強くする（★1→★2・★2→★3）は確率。結果は受け口が決める（tools/webhook/worker.mjs の DG_FORGE と同じ数）
-//   失敗：装備はそのまま・段も下がらない・素材は半分だけ減る（激レア 1 個は減らない）。失敗が続くと 1 回ごとに +5%（成功で 0 に）。成功のうち 15% は大成功（見た目だけ）
-export const FORGE_UP = { base: [0, 0.7, 0.35], up: 0.05, max: 0.95, great: 0.15 };
-export const forgeRate = (lv, pity) => Math.min(FORGE_UP.max, FORGE_UP.base[lv] + FORGE_UP.up * (pity | 0));
-export const failCost = (c) => Object.fromEntries(Object.entries(c).map(([m, n]) => [m, Math.floor(n / 2)]).filter(([, n]) => n > 0));
+// 強化（1→2・2→3）は材料（FORGE の cost）がそろえば必ずできる
 export const forgeLook = (fg) => Object.entries(fg || {}).reduce((o, [k, l]) => (FORGE[k] && l > 0 ? Object.assign(o, FORGE[k].look(l)) : o), {});
 // おすすめ（役わりごと）：手に入れた中から上の物
 const REC_EMB = { dps: ['star', 'slayer', 'backwater', 'blaze'], tank: ['phoenix', 'bulwark', 'aegis'], heal: ['banner', 'mender'], debuff: ['venom', 'gale', 'first'] };
