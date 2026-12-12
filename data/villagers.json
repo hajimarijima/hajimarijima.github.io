@@ -2917,5 +2917,23 @@
   "display": "tou24369",
   "via": "dm",
   "joinedAt": "07:23"
+ },
+ {
+  "key": "2826dc1b36",
+  "igId": "5b88a7a1163caef9",
+  "name": "s.kii_011326",
+  "userHash": "72007a9100d32cfd",
+  "skin": 35,
+  "joined": "2026-12-13",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "03-26",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "s.kii_011326",
+  "via": "dm",
+  "joinedAt": "08:11"
  }
 ]
