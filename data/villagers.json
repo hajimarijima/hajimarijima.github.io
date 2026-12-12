@@ -2383,5 +2383,23 @@
   "hidden": false,
   "display": "shushu4567p",
   "joinedAt": "15:52"
+ },
+ {
+  "key": "6b901f5d69",
+  "igId": "8df8bf438e29b817",
+  "name": "yuki_na930",
+  "userHash": "27c655f82ac9e9f2",
+  "skin": 0,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "09-30",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "yuki_na930",
+  "via": "dm",
+  "joinedAt": "17:32"
  }
 ]
