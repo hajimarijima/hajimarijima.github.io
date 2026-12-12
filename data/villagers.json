@@ -2348,5 +2348,23 @@
   "display": "tukibojwtmhnabijw2027",
   "via": "dm",
   "joinedAt": "15:15"
+ },
+ {
+  "key": "48e4d4526f",
+  "igId": "370565d01076f248",
+  "name": "12y.02h",
+  "userHash": "640ab5b072329515",
+  "skin": 68,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "04-13",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "12y.02h",
+  "via": "dm",
+  "joinedAt": "15:21"
  }
 ]
