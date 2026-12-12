@@ -111,6 +111,11 @@ export function wornForge(fg, fw) {
   }
   return out;
 }
+// 強くする（★1→★2・★2→★3）は確率。結果は受け口が決める（tools/webhook/worker.mjs の DG_FORGE と同じ数）
+//   失敗：装備はそのまま・段も下がらない・素材は半分だけ減る（激レア 1 個は減らない）。失敗が続くと 1 回ごとに +5%（成功で 0 に）。成功のうち 15% は大成功（見た目だけ）
+export const FORGE_UP = { base: [0, 0.7, 0.35], up: 0.05, max: 0.95, great: 0.15 };
+export const forgeRate = (lv, pity) => Math.min(FORGE_UP.max, FORGE_UP.base[lv] + FORGE_UP.up * (pity | 0));
+export const failCost = (c) => Object.fromEntries(Object.entries(c).map(([m, n]) => [m, Math.floor(n / 2)]).filter(([, n]) => n > 0));
 export const forgeLook = (fg) => Object.entries(fg || {}).reduce((o, [k, l]) => (FORGE[k] && l > 0 ? Object.assign(o, FORGE[k].look(l)) : o), {});
 // おすすめ（役わりごと）：手に入れた中から上の物
 const REC_EMB = { dps: ['star', 'slayer', 'backwater', 'blaze'], tank: ['phoenix', 'bulwark', 'aegis'], heal: ['banner', 'mender'], debuff: ['venom', 'gale', 'first'] };

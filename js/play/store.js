@@ -101,6 +101,7 @@ function memStore(config, P, mode, L) {
       return { ...(await st.farm()), acts: r.acts, gains: r.gains };
     },
     async shop() { return view(); },
+    async dgForge() { return null; }, // 見本：強くする結果は画面で決める（gearhub.js）
     async dgShard(b) { return push(b.do === 'stone' ? { t: 'gain', items: [], stones: [rollStone(config, Math.random, nid())], spend: 10, src: 'dg' } : { t: 'gain', items: [], shards: b.n, src: 'dg' }); }, // 見本はその場だけ
     async shopDo(op) { // { t: 'batch', ops } はぜんぶできる時だけ積む（回数は 1 回分）
       if (op && op.t === 'batch') { const keep = ops.length, bid = 'b' + ++n; try { let j; for (const o of op.ops) { j = push(o); ops[ops.length - 1].b = bid; } return { ...j, ...view() }; } catch (e) { ops.length = keep; throw e; } }
@@ -152,7 +153,8 @@ function liveStore(config, P0, me) {
     async farmDo(list) { try { return await api(config, '/play/farm', { ops: list }); } catch (e) { const b = e.body || {}; if (b.why) throw Object.assign(new Error(b.why), { code: 'cannot' }); if (b.error === 'closed') throw new Error('野菜畑はまだ準備中です'); throw e; } },
     async shop() { return api(config, '/shop/state'); },
     async shopDo(op) { return shopCall('/shop/do', op); },
-    async dgShard(b) { return shopCall('/shop/dgshard', b); }, // ストーンのかけら：冒険の分を入れる／10 個でストーン（管理者だけ）
+    async dgShard(b) { return shopCall('/shop/dgshard', b); },
+    async dgForge(b) { return shopCall('/shop/dgshard', b); }, // 冒険の装備を強くする：成功か失敗かは受け口が決める（管理者だけ） // ストーンのかけら：冒険の分を入れる／10 個でストーン（管理者だけ）
     async openBox() { return shopCall('/box/open', {}); },
     async trade(b) { return shopCall('/play/trade', b); },
     // 自分の村人の設定（性別 gender・MBTI mbti など。変えた項目だけ送る）。Worker の /me/settings が KV に 1 回だけ書き、毎日の更新が村人に入れる

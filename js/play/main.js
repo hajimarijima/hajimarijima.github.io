@@ -811,7 +811,7 @@ async function main() {
       return;
     }
     setTab(k);
-    if (gearNew && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
+    if (gearNew && k === 'craft') { forgeEl.hidden = false; import('./gearhub.js').then((m) => { forgeUi = forgeUi || m.forgeSection(forgeEl, store); forgeUi.refresh(); }); } // クラフト：島の道具・防具の下に 冒険の素材で作る装備
     renderer.setAnimationLoop(stage.hidden ? null : frame);
     if (!stage.hidden) resize();
   }

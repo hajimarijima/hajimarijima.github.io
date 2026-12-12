@@ -3140,6 +3140,7 @@ async function wsGain(kv, date, v, items, src, nowMs, stones = []) {
 const WS_FREE = ['wear', 'socket', 'unsocket'], WS_FREE_MAX = 80;
 // 戦いの石（POST /shop/battle・管理者だけ）：1 日 perDay 回まで・gapMs あけて。src ごとに石の数（n）・いちばん下の色（min）・戦いのユニークの見こみ（uq）
 //   照合：勝った・minMs〜maxMs の戦い・敵の体力の合計 minHp〜maxHp・与えたダメージは体力の 0.9〜8 倍・1 秒あたり maxDps まで
+const DG_FORGE = { base: [0, 0.7, 0.35], up: 0.05, max: 0.95, great: 0.15, perDay: 80 }; // 冒険の装備を強くする確率（js/dungeon/kit.js の FORGE_UP と同じ）。失敗ごとに +5%（成功で 0）・1 日 80 回まで
 const DG_SHARD = { givePerDay: 200, stonePerDay: 5, cost: 10, uq: 0.02 }; // ストーンのかけら：1 日に冒険から入れられる数・作れるストーンの数・1 つに使うかけら・ユニークの割合
 const BATTLE_DROP = { perDay: 12, gapMs: 20000, minMs: 15000, maxMs: 3600000, minHp: 100, maxHp: 2000000, maxDps: 20000,
   src: { stage: { n: 1, min: 0, uq: 0.03 }, boss: { n: 1, min: 1, uq: 0.06 }, raid: { n: 2, min: 1, uq: 0.08 }, dungeon: { n: 1, min: 0, uq: 0.05 } } };
@@ -3234,6 +3235,17 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
     op = { t: 'gain', items: [], stones: Array.from({ length: R.n }, () => rollBattleStone(cfg, rnd, rid(), R.min, R.uq)), src: 'battle', from: src };
   } else if (path === '/shop/dgshard') { // ストーンのかけら（管理者だけ）：冒険で出たかけらを持ち物のかけらへ入れる（give）／持ち物のかけら 10 個でストーン 1 つ（stone）。1 日の上限で止める
     if (!(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    if (body.do === 'forge') { // 冒険の装備を強くする：成功は受け口が決める（画面ではずるができない）。失敗が続いた数は dgf:<村人> に（1 回で書くのは 1 回）
+      const id = String(body.id || ''), lv = body.lv;
+      if (!/^(boss|b50|b75|b100)_[whcl]$/.test(id) || !(lv === 1 || lv === 2)) return res({ error: 'cannot', why: '形がちがう' }, 400);
+      const fkk = 'dgf:' + v, rec = (await readJ(kv, fkk, null)) || {}, pity = rec.pity || {}, key = id + ':' + lv, F = DG_FORGE;
+      if (rec.day !== date) { rec.day = date; rec.n = 0; }
+      if ((rec.n | 0) >= F.perDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429);
+      const rate = Math.min(F.max, F.base[lv] + F.up * (pity[key] | 0)), x = wsRnd(env)(), ok = x < rate, great = ok && x < rate * F.great;
+      pity[key] = ok ? 0 : (pity[key] | 0) + 1; rec.pity = pity; rec.n = (rec.n | 0) + 1;
+      await kv.put(fkk, JSON.stringify(rec));
+      return res({ ok, great, rate, pity: pity[key] });
+    }
     const D = DG_SHARD, done = today.ops.filter((o) => o && o.src === 'dg'), given = done.reduce((s, o) => s + (o.shards || 0), 0), made = done.filter((o) => o.stones && o.stones.length).length;
     if (body.do === 'give') { const n = body.n; if (!Number.isInteger(n) || n < 1) return res({ error: 'cannot', why: '数がちがう' }, 400); if (given + n > D.givePerDay) return res({ error: 'limit', why: `きょうはあと ${Math.max(0, D.givePerDay - given)} 個まで`, left: 0 }, 429); op = { t: 'gain', items: [], shards: n, src: 'dg' }; }
     else if (body.do === 'stone') { if (made >= D.stonePerDay) return res({ error: 'limit', why: 'きょうはここまで（0:00 で戻ります）', left: 0 }, 429); op = { t: 'gain', items: [], stones: [rollBattleStone(cfg, wsRnd(env), rid(), 0, D.uq)], spend: D.cost, src: 'dg' }; }
