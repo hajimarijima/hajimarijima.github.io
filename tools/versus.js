@@ -84,7 +84,7 @@ function giveXp(S, v, n, day) {
   if (!L || !(n > 0)) return;
   L.xp = (L.xp || 0) + n;
   const IC = S.config.inventory;
-  if (IC) { L.inv = L.inv || []; W.refreshLevel(L, day - (v.joinedDay || 0) + 1, IC); } // レベル・持ち物の枠も上がる
+  if (IC) { L.inv = L.inv || []; W.refreshLevel(L, IC); } // レベルも上がる
 }
 
 // 締める。結果（done に入れる形）を返す

@@ -63,7 +63,7 @@ export function makeWorkbench({ root, store, config, guest, mode, btn = null, L 
   const nm = (k) => wsName(config, k);
   const img = (k, s = 28) => `<img class="pixel" src="icons/${esc(k)}.png" alt="" width="${s}" height="${s}" onerror="this.style.visibility='hidden'">`;
   const S = { busy: '', err: '', msg: '', sel: '', guestAsk: false, shop: null, left: 0 };
-  const tryOp = (op) => { if (!S.shop) return { ok: false, why: '読みこみ中' }; const X = { ...L, inv: (S.shop.inv || []).map((s) => (s ? { ...s } : null)), slots: S.shop.slots, kit: S.shop.kit || null }; return applyOp(config, X, op, null); };
+  const tryOp = (op) => { if (!S.shop) return { ok: false, why: '読みこみ中' }; const X = { ...L, inv: (S.shop.inv || []).map((s) => (s ? { ...s } : null)), kit: S.shop.kit || null }; return applyOp(config, X, op, null); };
   const rows = () => workbenchRows(config, (S.shop && S.shop.inv) || []);
   const selRow = () => rows().find((r) => r.next && r.next === S.sel) || null;
   const setBtn = () => {

@@ -28,12 +28,11 @@ function readLife(dir) {
     if (Array.isArray(L.diary)) continue; // 古い形（日記が life.json の中）
     const d = groups[DF.diaryGroup(k)][k] || {};
     L.diary = d.diary || [];
-    if (d.locks) L.locks = d.locks;
     delete L.diaryLast; delete L.diaryN;
   }
   return life;
 }
-// 人ごとの日記と「持ち物の枠がいつ開くか」（locks：村人のページでしか使わない）は、64 組のファイルへ。中身が変わった組だけ書く
+// 人ごとの日記は、64 組のファイルへ。中身が変わった組だけ書く
 function writeLife(dir, life) {
   const ddir = path.join(dir, 'diary');
   fs.mkdirSync(ddir, { recursive: true });
@@ -41,7 +40,7 @@ function writeLife(dir, life) {
   for (const k in life) {
     const { diary = [], locks, ...rest } = life[k];
     slim[k] = { ...rest, diaryLast: diary[diary.length - 1] || null, diaryN: diary.length };
-    groups[DF.diaryGroup(k)].push(JSON.stringify(k) + ':' + JSON.stringify(locks ? { diary, locks } : { diary }));
+    groups[DF.diaryGroup(k)].push(JSON.stringify(k) + ':' + JSON.stringify({ diary }));
   }
   groups.forEach((rows, g) => {
     const p = path.join(dir, DF.diaryFile(g)), s = '{\n' + rows.join(',\n') + '\n}\n';

@@ -25,12 +25,12 @@ function findTo(villagers, name) {
 }
 // 持ち物から 1 つ渡す（道具はだめ）。渡せたら true
 function moveItem(S, from, to, item) {
-  const A = S.life[from], B = S.life[to], IC = S.config.inventory || {};
+  const A = S.life[from], B = S.life[to];
   if (!LT.giftOk(item) || !A || !B || !Array.isArray(A.inv) || !Array.isArray(B.inv)) return false;
   const i = A.inv.findIndex((s) => s && s.item === item && !I.isTool(s) && (s.n || 0) > 0);
-  if (i < 0 || !I.canFit(B.inv, B.slots, item, IC.stack || 64)) return false;
+  if (i < 0 || !I.canFit(B.inv, item)) return false;
   A.inv[i].n--; if (!A.inv[i].n) A.inv[i] = null;
-  I.addItem(B.inv, B.slots, item, 1, IC.stack || 64);
+  I.addItem(B.inv, item, 1);
   return true;
 }
 const diaryAdd = (S, k, day, text) => { const L = S.life[k], d = L && L.diary && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += text; };

@@ -14,7 +14,7 @@ let sfxP = null; const soft = (n, v = 0.35) => { (sfxP ||= import('./arcsfx.js')
 const KIND_ORDER = ['fishing_rod', 'axe', 'pickaxe', 'shovel', 'hoe', 'sword'];
 const KIND_NAME = { fishing_rod: '釣りざお', axe: '斧', pickaxe: 'つるはし', shovel: 'シャベル', hoe: 'くわ', sword: '剣' };
 
-// 管理者だけ（ためし）：持ち物は枠ではなく、種類ごとの一覧（名前・アイコン・数。0 個は出さない）。熟練度は「記録」の中へ
+// 持ち物に枠はない。種類ごとの一覧（名前・アイコン・数。0 個は出さない）。管理者だけ：熟練度は「記録」の中へ
 export const INV_MAX = 999; // 1 種類に持てる数（一覧の「いっぱい」）
 export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnly = false, staff = false, gearNew = false }) { // gearNew：ホームの装備・クラフトの作り直し（管理者だけ。材料は「持っている/いる」・ストーンのかけら）
   const W = wsCfg(config), BG = config.badges || {}, TN = BG.tierNames || ['銅', '銀', '金', 'ダイヤ'];
@@ -23,16 +23,15 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   const rcls = (k) => (isLegend(config, k) ? ' r-legend' : k === 'treasure_box' ? ' r-rare' : ''); // 激レアは黄色く光らせる（村人カードの★と同じ rarity: legend）
   // 12/7 本人の希望：持ち物の中のボタン列をやめ、遊ぶのタイルに分ける。sub が 'inv' の時は持ち物の一覧だけ、ほかはその画面だけ（チェストへ送るは外した）
   const PAGE = { inv: ['backpack', '持ち物'], craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], trade: ['arrow-left-right', '交換所'], box: ['gift', '宝箱'], skill: ['award', staff ? '記録' : '熟練度'] };
-  let DG = null; // 冒険の素材の名前とアイコン（js/dungeon/floors.js・lic.js。管理者だけ読む）
-  if (staff && typeof window !== 'undefined') Promise.all([import('../dungeon/floors.js'), import('../dungeon/lic.js')]).then(([f, l]) => { DG = { DROP: f.DROP, lic: l.lic }; if (S) render(); }).catch(() => {});
+  let DG = null; // 冒険の素材の名前とアイコン（js/dungeon/floors.js・lic.js。冒険がひらいている人だけ読む）
+  if ((staff || (config.adventure && config.adventure.on)) && typeof window !== 'undefined') Promise.all([import('../dungeon/floors.js'), import('../dungeon/lic.js')]).then(([f, l]) => { DG = { DROP: f.DROP, lic: l.lic }; if (S) render(); }).catch(() => {});
   const lsJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   // 持ち物の一覧（種類ごと）
   function invListHtml() {
     const row = (ic, name, n, unit = '個') => `<li class="bg-row iv-row"><span class="bg-ic">${ic}</span><span class="bg-nm">${esc(name)}</span><b class="iv-n${n >= INV_MAX ? ' full' : ''}">${n >= INV_MAX ? 'いっぱい' : `${n} ${unit}`}</b></li>`;
     const sec = (ic, title, rows) => (rows.length ? `<h3 class="gr-h iv-h">${icon(ic, { size: 16 })}<span>${title}</span><small>${rows.length} 種類</small></h3><ul class="bg-list iv-list">${rows.join('')}</ul>` : '');
     const c = counts(), items = Object.entries(c).filter(([k, n]) => n > 0 && !wsTool(k)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, n]) => row(img(k, 28), nm(k), Math.min(n, INV_MAX)));
-    const tl = {}; for (const s of S.inv || []) if (s && wsTool(s.item)) tl[s.item] = (tl[s.item] || 0) + 1;
-    const tools = Object.entries(tl).map(([k, n]) => row(img(k, 28), nm(k), n, '本'));
+    const tools = (S.inv || []).filter((s) => s && wsTool(s.item)).map((s) => row(img(s.item, 28), nm(s.item), s.max ? `のこり ${Math.max(0, Math.round((s.dur / s.max) * 100))}%` : 1, s.max ? '' : '本'));
     const K = S.kit || { armor: [], stones: [], shards: 0 }, am = {}; for (const a of K.armor || []) if (a) { const x = a.mat + '|' + a.part; am[x] = (am[x] || 0) + 1; }
     const armor = Object.entries(am).map(([x, n]) => { const [mat, part] = x.split('|'); return row(img(armorIcon(part, mat), 28), armorName(config, part, mat), n); });
     const st = {}; for (const s of K.stones || []) if (s) { const x = stoneIcon(s) + '|' + stName(s); st[x] = (st[x] || 0) + 1; }
@@ -65,7 +64,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   }
   function withQ() {
     if (!base || !PEND.q.length) return base;
-    const T = { ...L, inv: base.inv.map((s) => (s ? { ...s } : null)), slots: base.slots, kit: base.kit ? JSON.parse(JSON.stringify(base.kit)) : null, tools: base.tools || {} };
+    const T = { ...L, inv: base.inv.map((s) => (s ? { ...s } : null)), kit: base.kit ? JSON.parse(JSON.stringify(base.kit)) : null, tools: base.tools || {} };
     PEND.q = PEND.q.filter((q) => applyOp(config, T, q.op, null).ok); // 当てられなくなった変更は捨てる
     return { ...base, inv: T.inv, kit: T.kit };
   }
@@ -124,36 +123,29 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
   }
   PEND.save = () => savePop();
   const counts = () => invCounts(S ? S.inv : []);
-  const tryOp = (op) => { if (!S) return { ok: false, why: '読みこみ中' }; const T = { ...L, inv: S.inv.map((s) => (s ? { ...s } : null)), slots: S.slots, kit: S.kit || null }; return applyOp(config, T, op, null); };
+  const tryOp = (op) => { if (!S) return { ok: false, why: '読みこみ中' }; const T = { ...L, inv: S.inv.map((s) => (s ? { ...s } : null)), kit: S.kit || null }; return applyOp(config, T, op, null); };
 
   function render() {
     const [pic, ptl] = PAGE[sub] || PAGE.inv;
     if (!S) { root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span></h2><p class="muted">${esc(msg || '読みこんでいます…')}</p>`; return; }
-    const slots = Array.from({ length: S.slots }, (_, i) => S.inv[i] || null);
     const pend = (S.ops || []).filter((o) => o.ok);
-    if (viewOnly) { root.innerHTML = viewHtml(slots, pend); return; }
-    if (staff && sub === 'inv') { // 管理者だけ：枠の画面のかわりに種類ごとの一覧
-      root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : ''}</small></h2>` + (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') + invListHtml();
+    if (viewOnly) { root.innerHTML = viewHtml(pend); return; }
+    if (sub === 'inv') {
+      root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : ''}</small></h2>` + (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') + (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') + invListHtml();
       return;
     }
-    const showSlots = sub === 'inv' || sub === 'craft' || (sub === 'trade' && !EXNEW); // 材料を見ながら作る・交換する画面だけ、持ち物の枠も出す
     root.innerHTML = `<h2>${icon(pic, { size: 20 })}<span>${ptl}</span><small class="bg-left">${S.demo ? '<span class="demo">見本（保存しません）</span>' : S.left <= 0 ? 'きょうはここまで（0:00 で戻ります）' : S.left <= 5 ? `きょう あと ${S.left} 回 変えられます` : ''}</small></h2>` +
-      (showSlots ? `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` : '') +
       ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>${gearNew ? 'まだ届いていない分も入っています' : 'まだ島に届いていない分も入れて見せています（次の毎日の更新・夜 0 時に本当に動きます）。'}</span></p>` : '') +
       (msg ? `<p class="bg-msg" role="status">${esc(msg)}</p>` : '') +
-      (sub === 'inv' ? (guest ? '<p class="muted">つながると、自分の持ち物で遊べます（DM で届いた ID でログインしてね）。</p>' : '') : `<div class="bg-body">${body()}</div>`);
+      `<div class="bg-body">${body()}</div>`;
     wire();
     root.querySelectorAll('[data-excat]').forEach((b) => b.addEventListener('click', () => { exCat = b.dataset.excat; render(); }));
     root.querySelectorAll('.ex-fit').forEach((e) => { const w = e.clientWidth; if (w && e.scrollWidth > w) e.style.fontSize = Math.max(9, (parseFloat(getComputedStyle(e).fontSize) * w) / e.scrollWidth).toFixed(1) + 'px'; }); // 長い名前は 1 行のまま小さく
   }
-  // 見るだけ（遊ぶが開く前の「持ち物だけ」。js/play/invonly.js）：枠と、持っている物の名前・数の一覧。送る・作るなどのボタンは出さない
-  function viewHtml(slots, pend) {
-    const have = slots.filter(Boolean);
-    const sub = (s) => (wsTool(s.item) ? (s.max ? `のこり ${Math.max(0, Math.round((s.dur / s.max) * 100))}%` : '道具') : `${s.n} 個`);
-    return `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本</span>' : `${have.length} / ${S.slots} 枠`}</small></h2>` +
-      `<div class="bg-slots">${slots.map((s) => s ? `<span class="bg-slot${rcls(s.item)}" title="${esc(nm(s.item))}">${img(s.item)}${wsTool(s.item) ? (s.max ? `<i class="bg-dur" style="width:${Math.round((s.dur / s.max) * 100)}%"></i>` : '') : `<b>${s.n}</b>`}</span>` : '<span class="bg-slot empty"></span>').join('')}</div>` +
-      ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています。</span></p>` : '') +
-      (have.length ? `<ul class="bg-list bg-view">${have.map((s) => `<li class="bg-row${rcls(s.item)}"><span class="bg-ic">${img(s.item, 28)}</span><span class="bg-nm">${esc(nm(s.item))}<small>${sub(s)}</small></span></li>`).join('')}</ul>` : '<p class="muted">まだ何も持っていません。</p>');
+  // 見るだけ（遊ぶが開く前の「持ち物だけ」。js/play/invonly.js）：種類ごとの一覧。送る・作るなどのボタンは出さない
+  function viewHtml(pend) {
+    return `<h2>${icon('backpack', { size: 20 })}<span>持ち物</span><small class="bg-left">${S.demo ? '<span class="demo">見本</span>' : ''}</small></h2>` +
+      ((S.gains && S.gains.length) || pend.length ? `<p class="muted bg-note">${icon('clock', { size: 14 })}<span>まだ島に届いていない分も入れて見せています。</span></p>` : '') + invListHtml();
   }
 
   // ---------- チェストへ送る ----------

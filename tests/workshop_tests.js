@@ -9,29 +9,17 @@ module.exports = function workshopTests({ at, t, ROOT }) {
   const cfg = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
   const seq = (list) => { let i = 0; return () => list[i++ % list.length]; };
 
-  at('工房：1 枠の上限（木・石 64・魚や鉱石 16・激レア 8・道具 1）と、上限をこえた枠を消さずに分ける', async () => {
-    const WS = await imp('js/workshop.js'), C = cfg();
-    assert.deepStrictEqual(['log', 'cobble', 'planks', 'fish_aji', 'iron', 'berry', 'golden_fish', 'treasure_box', 'wood_axe'].map((k) => WS.stackOf(C, k)), [64, 64, 64, 16, 16, 16, 8, 8, 1]);
-    for (const [k, v] of Object.entries(C.items)) assert.ok(Number.isInteger(v.stack) && v.stack >= 1 && v.stack <= 64, 'stack がある：' + k);
-    const inv = [null, null, null];
-    assert.strictEqual(WS.addTo(inv, 3, 'fish_aji', 40, C), 0);
-    assert.deepStrictEqual(inv.map((s) => s && s.n), [16, 16, 8], '魚は 16 ずつ');
-    const inv2 = [{ item: 'fish_aji', n: 40 }, null, null, null];
-    WS.splitOver(inv2, 4, C);
-    assert.deepStrictEqual(inv2.map((s) => s && s.n), [16, 16, 8, null], '前の 64 のまま持っていた分は枠を分ける');
-    const inv3 = [{ item: 'golden_fish', n: 20 }, { item: 'wood_axe', dur: 3, max: 30 }];
-    WS.splitOver(inv3, 2, C);
-    assert.strictEqual(inv3[0].n, 20, '空きがなければ消さずにそのまま持つ');
-    // 毎日の更新の持ち物（tools/inventory.js）も同じ上限
-    const I = require(path.join(ROOT, 'tools', 'inventory.js'));
-    I.setItemStacks(C.items);
-    try {
-      const a = [null, null];
-      assert.strictEqual(I.addItem(a, 2, 'fish_saba', 40, 64), 8, '16 × 2 枠 = 32 まで');
-      assert.strictEqual(I.addItem([null], 1, 'log', 70, 64), 6, '木は 64');
-      const b = [{ item: 'berry', n: 30 }, null];
-      I.splitOver(b, 2); assert.deepStrictEqual(b.map((s) => s && s.n), [16, 14]);
-    } finally { I.setItemStacks(null); }
+  at('工房：持ち物に枠はない・同じ物は 1 つにまとまる・1 種類 999 まで（毎日の更新と同じ）', async () => {
+    const WS = await imp('js/workshop.js'), C = cfg(), I = require(path.join(ROOT, 'tools', 'inventory.js'));
+    assert.strictEqual(WS.WS_MAX, 999); assert.strictEqual(I.KIND_MAX, WS.WS_MAX);
+    for (const [k, v] of Object.entries(C.items)) assert.ok(!('stack' in v), '枠の数は残っていない：' + k);
+    const inv = [];
+    assert.strictEqual(WS.addTo(inv, 'fish_aji', 40), 0); WS.addTo(inv, 'fish_aji', 60);
+    assert.deepStrictEqual(inv, [{ item: 'fish_aji', n: 100 }]);
+    assert.strictEqual(WS.addTo(inv, 'fish_aji', 1000), 101, '999 をこえた分だけ返す');
+    const L = { slots: 1, inv: [{ item: 'log', n: 64 }] }; // 前の形（枠 1 つでいっぱい）でも、ほかの物が入る
+    assert.deepStrictEqual(WS.applyGains(C, L, [['fish_aji', 3], ['treasure_box', 1]]), {});
+    assert.strictEqual(WS.countOf(L.inv, 'fish_aji'), 3);
   });
 
   at('工房：レシピは熟練度（バッジ）で開く・持ち物の材料で作る（原木から板・棒）・前の道具はチェストへ', async () => {
@@ -228,8 +216,8 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     assert.strictEqual(L.fished, 1, '釣った魚は釣り人のバッジに数える');
     assert.strictEqual(S.state.store.fish_aji, 3, 'チェストに入った');
     assert.ok(S.workshop.results.aaaa1.ok && S.workshop.results.aaaa2.ok && !S.workshop.results.aaaa3.ok, 'できない頼みは当てない');
-    assert.strictEqual(L.inv.filter((s) => s && s.item === 'fish_aji').reduce((a, s) => a + s.n, 0) + (S.state.store.fish_aji || 0), 30, '魚の数は変わらない（枠を分けた分も）');
-    assert.ok(L.inv.every((s) => !s || s.n <= 16 || s.item === 'golden_fish'), '1 枠 16 まで');
+    assert.strictEqual(L.inv.filter((s) => s && s.item === 'fish_aji').reduce((a, s) => a + s.n, 0) + (S.state.store.fish_aji || 0), 30, '魚の数は変わらない');
+    assert.strictEqual(L.inv.filter((s) => s && s.item === 'fish_aji').length, 1, '同じ物は 1 つにまとまる');
     assert.ok(H.some((h) => /ボブさんが激レアの黄金の魚を見つけた！/.test(h.text)), '激レアは年表に');
     assert.ok(H.some((h) => h.type === 'chest' && /ボブさんがアジ 3 個を島のチェストに入れた/.test(h.text)), 'チェストに入れたのも年表に');
     assert.ok(st.legend >= 1);

@@ -392,54 +392,31 @@ t('同じ種なら同じ町になる', () => {
 // ---------- 持ち物欄 ----------
 const I = require('../tools/inventory');
 const IC = liveCfg().inventory;
-t('枠の数：最初 6・レベルと在籍日数で増える・上限 27', () => {
-  assert.strictEqual(I.slotCount(1, 1, IC), 6);
-  assert.strictEqual(I.slotCount(3, 1, IC), 7);
-  assert.strictEqual(I.slotCount(6, 7, IC), 9);
-  assert.strictEqual(I.slotCount(10, 14, IC), 11);
-  assert.strictEqual(I.slotCount(20, 30, IC), 14);
-  assert.strictEqual(I.slotCount(90, 100, IC), 27, '節目をぜんぶ通ると 27');
-  assert.strictEqual(I.slotCount(99, 999, IC), 27);
-  const locks = I.lockList(5, I.xpForLevel(5, IC), 10, 20, IC);
-  assert.ok(locks.some((l) => l.label === 'Lv6 で解放') && locks.some((l) => l.label === '在籍 14 日で解放'));
-  assert.strictEqual(locks.length, 27 - I.slotCount(5, 10, IC));
+t('持ち物：枠はない・同じ物は 1 つにまとまる・1 種類 999 まで', () => {
+  const inv = [{ item: 'log', n: 64 }, null, { item: 'wood_axe', dur: 3, max: 30 }, { item: 'log', n: 10 }, null];
+  I.tidy(inv);
+  assert.deepStrictEqual(inv, [{ item: 'log', n: 74 }, { item: 'wood_axe', dur: 3, max: 30 }], '前の形の枠もまとまる（数は減らない）');
+  for (let i = 0; i < 60; i++) assert.strictEqual(I.addItem(inv, 'x' + i, 1), 0, '何種類でも入る');
+  assert.strictEqual(I.addItem(inv, 'log', 1000), 75, '999 をこえた分だけ返す');
+  assert.ok(!I.canFit(inv, 'log') && I.canFit(inv, 'cobble'));
+  for (const k of ['base', 'max', 'stack', 'levelSlots', 'daySlots', 'tripCost']) assert.ok(!(k in IC), '枠の設定は残っていない：' + k);
 });
 t('レベル：経験値で上がる', () => {
   assert.strictEqual(I.levelFor(0, IC), 1);
   assert.strictEqual(I.levelFor(I.xpForLevel(6, IC), IC), 6);
   assert.strictEqual(I.levelFor(I.xpForLevel(6, IC) - 1, IC), 5);
 });
-t('1 枠 64 個まで・道具は 1 枠で耐久が減る', () => {
+t('道具は使うと耐久が減り、0 でこわれる', () => {
   const inv = [];
-  assert.strictEqual(I.addTool(inv, 5, 'axe', 3), true);
-  assert.strictEqual(I.addItem(inv, 5, 'log', 100, 64), 0);
-  assert.deepStrictEqual(inv.slice(0, 3).map((s) => s && (s.n || s.dur)), [3, 64, 36]);
-  assert.strictEqual(I.addItem(inv, 5, 'log', 200, 64), 200 - (28 + 64 + 64)); // 残り 2 枠 + 端数
+  assert.strictEqual(I.addTool(inv, 'axe', 3), true);
+  assert.strictEqual(I.addItem(inv, 'log', 256), 0);
   assert.strictEqual(I.useTool(inv, 'axe'), false);
   I.useTool(inv, 'axe');
   assert.strictEqual(I.useTool(inv, 'axe'), true, '3 回でこわれる');
   assert.ok(!I.hasTool(inv, 'axe'));
-  const out = I.unload(inv);
-  assert.strictEqual(out.log, 256);
+  assert.strictEqual(I.unload(inv).log, 256);
 });
-t('枠が多い人ほど往復が減って、たくさん集められる', () => {
-  const run = (slots) => { // 3 枠と 27 枠でくらべる
-    const { makeRng } = require('../tools/rand');
-    const R = makeRng('inv-test');
-    const inv = []; I.addTool(inv, slots, 'axe', 9999);
-    let total = 0, trips = 0;
-    for (let d = 0; d < 30; d++) {
-      const r = I.workDay({ inv, slots, budget: IC.actionsPerDay, cfg: IC, onUnload: (items) => { total += items.log || 0; }, produce: () => [['log', R.int(2, 4)], ['apple', R.chance(0.12) ? 1 : 0], ['sapling', R.chance(0.1) ? 1 : 0]] });
-      trips += r.trips;
-    }
-    total += I.unload(inv).log || 0;
-    return { total, trips };
-  };
-  const a = run(3), b = run(27);
-  assert.ok(a.trips > b.trips, `往復 3枠=${a.trips} 27枠=${b.trips}`);
-  assert.ok(b.total > a.total, `原木 3枠=${a.total} 27枠=${b.total}`);
-});
-t('sim.js：持ち物・レベル・枠が決まった結果になる', () => {
+t('sim.js：枠と倉庫への往復がない・レベルが決まった結果になる', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-inv-'));
   fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
   const env = { ...process.env, TOWN_DATA: dir };
@@ -447,10 +424,9 @@ t('sim.js：持ち物・レベル・枠が決まった結果になる', () => {
   execFileSync(process.execPath, [path.join(ROOT, 'tools/sim.js'), '--demo', '--days', '15'], { env });
   const life = STORE.readLife(dir);
   for (const L of Object.values(life)) {
-    assert.ok(L.slots >= 3 && L.slots <= 27);
-    assert.strictEqual(L.inv.length, L.slots);
-    for (const s of L.inv) if (s && s.n !== undefined) assert.ok(s.n <= 64);
-    assert.ok(L.level >= 1 && typeof L.next === 'string');
+    for (const k of ['slots', 'locks', 'next', 'held', 'trips', 'debt']) assert.ok(!(k in L), '枠の名残がない：' + k);
+    assert.ok(!L.diary.some((d) => /往復|持ち物の枠|持ち物がいっぱい/.test(d.text)), '日記に往復・枠が出ない');
+    assert.ok(L.level >= 1 && L.xpNext > L.xpBase);
   }
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -981,7 +957,6 @@ t('最初の道具：コメントの言葉で選ぶ・なければ人の少な�
     const o = ST.options.find((x) => x.id === L.startTool);
     assert.ok(o && !o.needsEnemies, v.key + ' の最初の道具');
     assert.ok(L.inv.some((s) => s && s.item === o.item), '木の道具を持っている');
-    assert.ok(L.slots === cfg.inventory.base, '持ち物は 3 つ');
     n[o.id] = (n[o.id] || 0) + 1;
   }
   const cnt = ST.options.filter((o) => !o.needsEnemies).map((o) => n[o.id] || 0);
@@ -1205,20 +1180,29 @@ t('24 時間：村人はみんな 1 日 24 個の行動を持つ（L.action も�
     assert.strictEqual(HR.encodeHours(arr), life[v.key].hours, 'まとめ直しても同じ');
   }
 });
-t('持ち物の枠：仕事のおわりの中身（L.held）が残り、枠の数だけ出る・あいた枠は空・道具は耐久つき', () => {
-  const { life, vs } = hourRun()[0];
+t('持ち物の並び：持っている物だけ・同じ物は 1 つ・あいた枠は出さない・道具は耐久つき', () => {
   const INV = require('../js/invslots.js');
   const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'config.json'), 'utf8'));
-  const act = vs.filter((v) => life[v.key] && life[v.key].hours);
-  assert.ok(act.every((v) => Array.isArray(life[v.key].held)), 'L.held がある');
-  assert.ok(act.every((v) => life[v.key].held.length <= life[v.key].slots), '枠より多くない');
-  assert.ok(act.some((v) => life[v.key].held.some((s) => s && s.dur !== undefined)), '道具（耐久つき）を持つ人がいる');
-  const L = { slots: 4, held: [{ item: 'wood_axe', dur: 30, max: 60 }, null, { item: 'log', n: 12 }] };
+  const L = { slots: 6, inv: [{ item: 'wood_axe', dur: 30, max: 60 }, null, { item: 'log', n: 12 }, { item: 'log', n: 5 }, null, null] };
   const h = INV.slotsHtml(L, cfg);
-  assert.strictEqual((h.match(/class="islot( vacant)?"/g) || []).length, 4, '枠の数だけ');
-  assert.strictEqual((h.match(/islot vacant/g) || []).length, 2, 'あいた枠 2 つ');
-  assert.ok(h.includes('class="dur"') && h.includes('>12<'), '耐久と個数');
-  assert.ok(INV.heldOf({ inv: [] }).label.includes('今の持ち物'), '古いデータは今の持ち物');
+  assert.strictEqual((h.match(/class="islot"/g) || []).length, 2, '2 種類だけ');
+  assert.ok(!h.includes('vacant') && h.includes('class="dur"') && h.includes('>17<'), '耐久と個数');
+  assert.ok(INV.slotsHtml({ inv: [] }, cfg).includes('まだ何も'));
+});
+t('自分の持ち物は、次の日の更新でチェストに入らない（仕事で集めた物だけ入る）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-own-'));
+  fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(dir, 'config.json'));
+  const env = { ...process.env, TOWN_DATA: dir };
+  execFileSync(process.execPath, [path.join(ROOT, 'tools/init.js'), '--demo'], { env });
+  const run = (n) => execFileSync(process.execPath, [path.join(ROOT, 'tools/sim.js'), '--demo', '--days', String(n)], { env });
+  run(2);
+  const life = STORE.readLife(dir), k = Object.keys(life)[0];
+  life[k].inv.push({ item: 'treasure_box', n: 2 }, { item: 'fish_tai', n: 3 });
+  STORE.writeLife(dir, life);
+  run(1);
+  const L = STORE.readLife(dir)[k], n = (it) => L.inv.reduce((a, s) => a + (s && s.item === it ? s.n : 0), 0);
+  assert.strictEqual(n('treasure_box'), 2); assert.strictEqual(n('fish_tai'), 3);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 t('畑の水やり：晴れ・くもりの日は農家が畑に水をやり（wf: の行動・f.wet＝その日）、雨の日はやらない', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-water-'));
@@ -1590,7 +1574,7 @@ t('すぐの入居：join.js で 0 日目に住み始め、daily（--gate）は�
   assert.ok(L.inv.some((s) => s && s.item === 'wood_pickaxe'), '選んだ木の道具を持ってくる');
   assert.strictEqual(L.startTool, 'pickaxe');
   assert.strictEqual(L.home, null, '家がないのでテント');
-  assert.strictEqual(L.hp, 20); assert.ok(L.slots >= 3 && L.next);
+  assert.strictEqual(L.hp, 20); assert.ok(!('slots' in L) && L.xpNext > 0);
   assert.ok(L.hours && L.hours.includes('sp') && L.hours.includes('sg'), 'その日の 24 時間（見て回る・夜は寝る）');
   assert.ok(L.diary.length === 1 && L.diary[0].day === 0 && L.diary[0].text.startsWith('今日から村に住むことになった。'), '日記の 1 行目');
   let hist = read('history.json');
@@ -1978,7 +1962,7 @@ t('拠点の投票：1 日目にする朝に決まり、そこにチェスト・
     fs.rmSync(dir, { recursive: true, force: true });
     return out;
   };
-  const c = (id, u, text) => ({ from: { id, username: u }, text, timestamp: new Date(Date.now() - 20 * 60e3).toISOString() });
+  const c = (id, u, text) => ({ from: { id, username: u }, text, timestamp: new Date(Date.now() - 20e3).toISOString() });
   const r = run([c('1', 'a1', 'C'), c('2', 'a2', '森'), c('3', 'a3', 'ｃ'), c('4', 'a4', 'A'), c('5', 'town_owner', 'A'), c('6', 'town_owner2', 'A'), c('7', 'a7', 'A')]);
   assert.ok(r.live && r.live.votes.C === 3 && r.live.votes.A === 2, '0 日目の受付（join.js）で票を数える（持ち主は数えない）');
   const C = r.cfg.baseVote.candidates[2];
@@ -3552,7 +3536,7 @@ t('役職の変更：住人だけ・1 人 1 日 1 回まで・同じコメント
   assert.strictEqual(JB.applyJobChanges(s3, cs, { day: 3, date: 'd' }).length, 0);
   assert.ok(cfg.jobChange && cfg.jobChange.note && cfg.jobChange.perDay === 1, 'config に jobChange');
 });
-t('役職の変更：木の道具を持ちかえる（石の道具は持ったまま・持ち物がいっぱいでも仕事は変わる）', () => {
+t('役職の変更：木の道具を持ちかえる（石の道具は持ったまま・何を持っていても道具は持てる）', () => {
   const W = require('../tools/welcome');
   const cfg = liveCfg();
   const life = {};
@@ -3562,12 +3546,12 @@ t('役職の変更：木の道具を持ちかえる（石の道具は持った�
   assert.strictEqual(L.startTool, 'fishing_rod');
   assert.ok(L.inv.some((s) => s && s.item === 'wood_fishing_rod') && !L.inv.some((s) => s && s.item === 'wood_pickaxe'), L.inv);
   assert.ok(note.includes('作業が漁業になったので'), note);
-  // 持ち物がいっぱい：仕事だけ変わる
+  // いろいろ持っていても、仕事が変わって道具も持てる（枠はない）
   const v2 = { key: 'k2', joinedDay: 1, startTool: 'hoe', jobChangedTo: 'hoe' };
-  const L2 = life.k2 = { startTool: 'pickaxe', inv: [{ item: 'stone_pickaxe', dur: 50 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }], xp: 0, diary: [] }; // 最初の 6 枠をぜんぶうめる
+  const L2 = life.k2 = { startTool: 'pickaxe', inv: [{ item: 'stone_pickaxe', dur: 50 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }, { item: 'cobble', n: 64 }, { item: 'log', n: 64 }], xp: 0, diary: [] };
   const n2 = W.ensureLife(L2, v2, { day: 3, life, config: cfg });
   assert.strictEqual(L2.startTool, 'hoe'); assert.ok(L2.inv.some((s) => s && s.item === 'stone_pickaxe'), '石のつるはしは持ったまま');
-  assert.ok(n2.includes('持てなかった'), n2);
+  assert.ok(L2.inv.some((s) => s && s.item === 'wood_hoe') && n2.includes('を持った'), n2);
 });
 t('役職の変更：join.js（一時フォルダ）で住人の仕事が変わり、歴史と持ち物に出る', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-job-'));

@@ -6,7 +6,7 @@ import { kitLook } from './workshop.js';
 import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
 import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
-import { heldOf } from './invslots.js';
+import { ownList, slotCell } from './invslots.js';
 import { listOf, inChoices } from './choices.js'; // 好きな食べ物・趣味・ひとことは選ぶだけ（js/choices.json）
 import { badgeCount } from './combat.js';
 import { renderReferral } from './referral.js';
@@ -323,46 +323,24 @@ function renderProfile(v, config, ctx) {
 }
 
 function renderInventory(L, config, v) {
-  const IC = config.inventory, items = config.items;
-  const slots = L.slots || IC.base, level = L.level || 1, xp = L.xp || 0;
+  const items = config.items || {};
+  const level = L.level || 1, xp = L.xp || 0;
   document.getElementById('lv').textContent = 'Lv' + level;
   const base = L.xpBase || 0, nxt = L.xpNext || 1;
   document.getElementById('xpbar').style.width = Math.max(0, Math.min(100, ((xp - base) / Math.max(1, nxt - base)) * 100)) + '%';
-  document.getElementById('slotsnum').textContent = `枠 ${slots}/${IC.max}`;
-  document.getElementById('nextslot').textContent = (L.next || '') + (L.trips ? `（倉庫への往復 これまで ${L.trips} 回）` : '');
+  document.getElementById('nextlv').textContent = `次のレベルまで あと ${Math.max(0, nxt - xp)}`;
   const box = document.getElementById('inv');
   const info = document.getElementById('invinfo');
-  const locks = L.locks || [];
-  // 夜にチェストへ入れる前（その日の仕事のおわり）の中身。古いデータは今の持ち物
-  const held = heldOf(L);
-  // 使える枠と、次に開く 2 マスまで（鍵のマスを全部は並べない）。のこりは一行で
-  const showLocked = Math.min(2, IC.max - slots);
-  for (let i = 0; i < slots + showLocked; i++) {
-    const cell = document.createElement('button');
-    cell.type = 'button';
-    cell.className = 'slot';
-    let tip = '';
-    if (i < slots) {
-      const s = held.list[i];
-      if (s) {
-        const it = items[s.item] || { name: s.item };
-        cell.innerHTML = `<img class="pixel" src="icons/${s.item}.png" alt="">` + (s.n > 1 ? `<span class="n">${s.n}</span>` : '') +
-          (s.dur !== undefined ? `<span class="dur"><i style="width:${(s.dur / s.max) * 100}%;background:${s.dur / s.max > 0.5 ? '#4ec04e' : s.dur / s.max > 0.2 ? '#e0c040' : '#d84a3a'}"></i></span>` : '');
-        tip = it.name + (s.n ? ` ${s.n} 個` : '') + (s.dur !== undefined ? `（耐久 ${s.dur}/${s.max}）` : '');
-      } else { tip = 'あき'; cell.classList.add('vacant'); }
-    } else {
-      const lk = locks[i - slots];
-      cell.classList.add('locked');
-      cell.innerHTML = '<img class="pixel lockimg" src="icons/lock.png" alt="">' + (lk ? `<span class="cond">${lk.short}</span>` : '');
-      tip = lk ? lk.label : 'まだ開いていない枠';
-    }
-    cell.title = tip; cell.setAttribute('aria-label', tip);
-    cell.addEventListener('click', () => { info.textContent = (i + 1) + ' 番の枠：' + tip; });
+  // 持っている物だけを、種類ごとに 1 つ並べる（枠はない）
+  const list = ownList(L);
+  for (const s of list) {
+    const cell = document.createElement('button'), c = slotCell(s, items);
+    cell.type = 'button'; cell.className = 'slot'; cell.innerHTML = c.html;
+    cell.title = c.tip; cell.setAttribute('aria-label', c.tip);
+    cell.addEventListener('click', () => { info.textContent = c.tip; });
     box.append(cell);
   }
-  const more = IC.max - slots - showLocked;
-  if (more > 0) { const p = document.createElement('p'); p.className = 'invmore'; p.textContent = `ほかに あと ${more} 枠。レベルや住んだ日数で開きます。`; box.after(p); }
-  info.textContent = held.label + '。枠を押すと中身が出ます。点線の枠は次に開く条件です。';
+  info.textContent = list.length ? '押すと、名前と数が出ます。' : 'まだ何も持っていません。';
   // 夜の見張りで倒した敵
   let tail = info;
   if (L.kills && L.kills.total) {

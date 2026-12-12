@@ -1,6 +1,6 @@
 // 鍛冶屋と鍛冶職人（sim.js・町の画面・村人ページ・テストで共通。three.js も DOM も使わない）。
-//   決まりと数は data/config.json の "smithing"。防具は持ち物の枠を使わず、村人の L.gear（{ head, body, feet }）に入る。
-//   道具は今持っている道具をより良い物に作り直す（持ち物の同じ枠に入れかえる）。材料は町のチェストから使う。
+//   決まりと数は data/config.json の "smithing"。防具は村人の L.gear（{ head, body, feet }）に入る。
+//   道具は今持っている道具をより良い物に作り直す。材料は町のチェストから使う。
 
 export const SLOTS = ['head', 'body', 'feet'];
 export const SLOT_JA = { head: '帽子', body: '服', feet: 'くつ' };
@@ -41,7 +41,7 @@ export function armorLook(gear, SM) {
 export function gearNames(L, items) {
   if (!L) return [];
   const out = [];
-  const inv = (L.held && L.held.length ? L.held : L.inv) || [];
+  const inv = L.inv || [];
   for (const s of inv) if (s && toolKind(s.item) && items[s.item]) out.push(items[s.item].name);
   for (const k of SLOTS) { const it = L.gear && L.gear[k]; if (it && items[it]) out.push(items[it].name); }
   return out;
@@ -79,7 +79,7 @@ export function pickJob({ store, people, config, built, CR }) {
       }
     }
     // 道具：持っている道具を、より良い段階に
-    for (const s of (L.inv || []).slice(0, L.slots || 99)) {
+    for (const s of (L.inv || [])) {
       const kind = s && toolKind(s.item);
       if (!kind || !(SM.toolKinds || []).includes(kind)) continue;
       const have = toolTier(s.item);

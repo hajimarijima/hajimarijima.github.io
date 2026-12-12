@@ -85,13 +85,12 @@ export async function loadAll() {
 // 日記は人ごとのファイル（開いた時だけ読む）。古い形（life.json の中）ならそれを使う
 export async function loadDiary(key, L) {
   if (L && Array.isArray(L.diary)) return L.diary;
-  // 日記は 64 組のファイルに分けてある。{ key: {diary, locks} }。locks（持ち物の枠がいつ開くか）は L にも入れる
+  // 日記は 64 組のファイルに分けてある。{ key: {diary} }
   try {
     const r = await fetch('data/' + diaryPath(key), { cache: 'no-cache' });
     if (r.ok) {
       const d = await r.json();
       const e = (d && d[key]) || {};
-      if (L && e.locks) L.locks = e.locks;
       if (Array.isArray(e.diary)) return e.diary;
     }
   } catch (e) { /* 読めない時は今日の分だけ */ }

@@ -34,7 +34,7 @@ module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').
     assert.match(s.results[1].why, /足りない/, '同じ物は二重に出せない'); assert.match(s.results[2].why, /足りない/, 'チェストにも送れない');
     assert.strictEqual(s.L.coin, 10, 'コインもあずかる'); assert.match(s.results[4].why, /島コインが足りない/);
     assert.strictEqual(L.coin, 40, '元の持ち物は変えない');
-    const G = { slots: 1, inv: [{ item: 'log', n: 60 }], coin: 0 };
+    const G = { inv: [{ item: 'log', n: 995 }], coin: 0 };
     assert.deepStrictEqual(WS.mkGive(C, G, [['log', 10], ['coin', 7]]), [['log', 6]], '入らない分を返す'); assert.strictEqual(G.coin, 7);
   });
 
@@ -128,7 +128,7 @@ module.exports = function marketTests({ at, t, ROOT, TOWN_DIR = require('path').
     run(8, d, { cat: [{ id: 'c4', t: 'mtake', pid: 'xpa6', pay: [['log', 1]], at: d + 'T01:00:00Z' }] });
     assert.strictEqual(S.life.amy.coin, 25); assert.strictEqual(S.life.cat.coin, 30, 'coin でも計算が合う');
     assert.deepStrictEqual({ fish: total('fish_aji'), log: total('log'), coin: total('coin') }, T0);
-    S.life.bob.inv = [{ item: 'fish_aji', n: 2 }, { item: 'cobble', n: 64 }, { item: 'coal', n: 16 }, { item: 'iron', n: 16 }]; // いっぱい
+    S.life.bob.inv = [{ item: 'fish_aji', n: 2 }, { item: 'log', n: 999 }]; // 原木はもう 999 個（1 種類の上限）
     const e = run(10, '2026-11-30', {});
     assert.strictEqual(e.expired, 1, '3 日で期限');
     assert.deepStrictEqual(S.market.box.bob, [['log', 9]], '入らない分は受け取り箱（消えない）'); assert.match(S.life.bob.diary.at(-1).text, /期限/);

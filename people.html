@@ -32,7 +32,7 @@
 import { loadAll, nav, esc, villagerUrl, JOB, faceCanvas, showError, emptyNote, gaugeHtml, loadDiary, titleBadges } from './js/common.js';
 import { searchVillagers, findExact, igUrl, normQ } from './js/search.js';
 import { hourOf, hourText } from './js/hours.js';
-import { slotsHtml, heldOf } from './js/invslots.js';
+import { slotsHtml } from './js/invslots.js';
 nav('people.html');
 // ---------- 村人さがし（インスタのユーザー名・あだ名の一部。?who=名前 でその人のカードを開く） ----------
 function setupSearch(D) {
@@ -40,7 +40,7 @@ function setupSearch(D) {
   const qs = new URLSearchParams(location.search);
   const hq = Number(qs.get('hour'));
   const hour = qs.has('hour') && Number.isFinite(hq) ? ((Math.floor(hq) % 24) + 24) % 24 : (new Date().getUTCHours() + 9) % 24;
-  const max = (D.config.needs || {}).max || 20, IC = D.config.inventory || {};
+  const max = (D.config.needs || {}).max || 20;
   const startOpt = (id) => ((D.config.startTools && D.config.startTools.options) || []).find((o) => o.id === id);
   async function card(v) {
     const L = D.life[v.key] || {};
@@ -52,8 +52,8 @@ function setupSearch(D) {
     el.innerHTML = `<div class="vhead"><span class="vface"></span><div><h2>${esc(v.display)}</h2>${titleBadges(v, D.config, L)}` +
       `<small class="muted">${v.body === 'chibi' ? '2 頭身' : '通常の体'}・${esc(o ? o.job + '（木の' + o.label + '）' : JOB[L.job] || 'まだ作業なし')}</small></div></div>` +
       `<dl class="info vinfo">` +
-      `<dt>レベル</dt><dd>Lv${L.level || 1}・持ち物の枠 ${L.slots || IC.base || 3}/${IC.max || 9}</dd>` +
-      `<dt>持ち物</dt><dd>${slotsHtml(L, D.config)}<small class="muted">${esc(heldOf(L).label)}</small></dd>` +
+      `<dt>レベル</dt><dd>Lv${L.level || 1}</dd>` +
+      `<dt>持ち物</dt><dd>${slotsHtml(L, D.config)}</dd>` +
       `<dt>朝型・夜型</dt><dd>${esc(L.chrono || 'ふつう')}</dd>` +
       `<dt>${hour}時の今</dt><dd>${esc(hourText(hourOf(L, hour)) || '—')}</dd>` +
       `<dt>きょうの日記</dt><dd>${esc(today ? today.text : 'まだありません')}</dd>` +

@@ -97,7 +97,6 @@ function siteOptions(world, state, config) {
 function stepDay(S) {
   const { config, villagers, world, state, life, history, inbox, demo, hidden, igFailed } = S;
   ITEMS0 = config.items;
-  I.setItemStacks(config.items); // 1 枠に重ねられる数は物ごと（config.items の stack）
   const day = state.day + 1;
   const date = addDays(state.startDate, day - 1);
   const R = makeRng(state.seed + ':day:' + day);
@@ -544,7 +543,7 @@ function stepDay(S) {
   // チェストは最初の村人が来た日に置く
   if (active.length && !world.chest.day) { world.chest.day = day; hist('event', '村のまん中にチェストを置いた。集めた物は、ここに入れる。'); }
 
-  const today = { weather: state.weather, jobs: { wood: 0, stone: 0, food: 0 }, gained: { wood: 0, stone: 0, food: 0 }, built: [], trips: 0, crafted: [], leveled: [] };
+  const today = { weather: state.weather, jobs: { wood: 0, stone: 0, food: 0 }, gained: { wood: 0, stone: 0, food: 0 }, built: [], crafted: [], leveled: [] };
   // 立てたたいまつは燃えつきる：1 晩に burnPerNight 本ずつ減る（足りなくなれば、見張りがまた作る）
   if (config.guardGear && (state.store.torch || 0) > 0) {
     state.store.torch = Math.max(0, state.store.torch - (config.guardGear.burnPerNight ?? 1));
@@ -604,8 +603,7 @@ function stepDay(S) {
       L.stamina = SC.max;
     }
     STA.migrate(L, SC); // 前の形（最大 20）の人は、最大 SC.max の形へ
-    const c = { v, L, bedH, codes: new Array(24), stArr: new Array(24),ev: [], notes: [], got: {}, pending: null, trips: 0, tripH: 0, work: 0, meals: 0, up: new Set(), broke: new Set(), extra: 0, want: false, debt: L.debt > 0 };
-    L.debt = 0;
+    const c = { v, L, bedH, codes: new Array(24), stArr: new Array(24),ev: [], notes: [], got: {}, bag: [], work: 0, meals: 0, up: new Set(), broke: new Set(), extra: 0, want: false };
     if (L.hurt && L.hurt >= day) c.off = 'hurt';           // 夜にケガをした人は、この日は休む
     else if (L.hp <= NE.restBelow) { c.off = 'weak'; L.restWhy = 'weak'; } // 体力が少ない人も休む
     else delete L.restWhy;
@@ -654,26 +652,24 @@ function stepDay(S) {
       if ((hashStr('isl:' + isl.id + ':' + c.v.key + ':' + day) % 100) < share * 100) c.base = { x: isl.x, z: isl.z };
     }
   }
-  // ---- 持ち物とチェスト ----
+  // ---- その日に集めた物とチェスト ----
+  // 仕事で集めた物は c.bag（その日の分）に入れ、夜にみんなのチェストへ。自分の持ち物（L.inv：釣り・宝箱・作った物など）は動かさない。
+  // 持ち物の枠と、いっぱいになった時の倉庫への往復はなくした（12/12 本人）
   const give = (c, items) => {
     for (const [it, n] of items) {
       if (!n) continue;
       c.got[it] = (c.got[it] || 0) + n;
-      const left = I.addItem(c.L.inv, c.L.slots, it, n, IC.stack);
-      if (left > 0) { c.pending = c.pending || {}; c.pending[it] = (c.pending[it] || 0) + left; }
+      const s = c.bag.find((x) => x && x.item === it);
+      if (s) s.n += n; else c.bag.push({ item: it, n });
     }
   };
   const unloadAll = (c) => {
-    const out = I.unload(c.L.inv);
-    if (c.pending) { for (const [it, n] of Object.entries(c.pending)) out[it] = (out[it] || 0) + n; c.pending = null; }
+    const out = {};
+    for (const s of c.bag) if (s && s.n > 0) out[s.item] = (out[s.item] || 0) + s.n;
+    c.bag = [];
     // 鉱石はいつも自分で持つ（倉庫はなくした。前に chest を選んだ人も）：掘った鉱石はチェストに入れず、自分の鉱石袋（L.ores）へ。鍛冶屋で自分の装備に使う
     if (OM.modeOf(c.v) === 'keep') for (const it of Object.keys(out)) if (ORE_ITEMS.has(it)) { c.L.ores = c.L.ores || {}; c.L.ores[it] = (c.L.ores[it] || 0) + out[it]; delete out[it]; }
     if (Object.keys(out).length) { const val = deposit(out); for (const r of RES) c.L.contrib[r] += val[r]; }
-  };
-  const invFull = (L) => { // 枠がぜんぶ埋まっていて、道具でない物が 1 つはある（配列を作らずに見る）
-    let item = false;
-    for (let i = 0; i < L.slots; i++) { const x = L.inv[i]; if (!x) return false; if (!item && !I.isTool(x)) item = true; }
-    return item;
   };
   // 食べる：チェストの食べ物（なければ自分の持ち物）を mealFood ぶん
   // 料理（config.cooking・tools/cooking.js）：拠点のたき火があれば、チェスト（なければ自分の持ち物）の材料で料理を作って食べる
@@ -682,11 +678,11 @@ function stepDay(S) {
     if (!CK) return 0;
     const opt = { CK, VAL, mealFood: H.mealFood, food: (c.v.profile && c.v.profile.food) || (c.v._priv && c.v._priv.food) || '', seed: c.v.key + ':meal:' + day + ':' + c.meals };
     let from = 'chest', meal = COOK.planMeal(state.store, opt);
-    if (!meal) { from = 'inv'; meal = COOK.planMeal(COOK.invBag(c.L.inv), opt); }
+    if (!meal) { from = 'bag'; meal = COOK.planMeal(COOK.invBag(c.bag), opt); }
     if (!meal) return 0;
     for (const d of meal.dishes) {
       if (from === 'chest') { for (const [it, n] of Object.entries(d.p.use)) { state.store[it] -= n; if (state.store[it] <= 0) delete state.store[it]; } }
-      else COOK.takeFromInv(c.L.inv, d.p.use);
+      else COOK.takeFromInv(c.bag, d.p.use);
       const L = c.L; L.dishes = L.dishes || {}; L.dishes[d.r.id] = (L.dishes[d.r.id] || 0) + 1;
       (c.dishes = c.dishes || []).push(d.r.id);
       first('dish_' + d.r.id, CK.firstText && CK.firstText[d.r.id] ? CK.firstText[d.r.id].replace('{who}', c.v.display) : `${c.v.display}が、たき火で${d.r.name}を作った。島ではじめての${d.r.name}。`, { who: [c.v.key], dish: d.r.id });
@@ -703,7 +699,7 @@ function stepDay(S) {
   const rawEat = (c, amount) => {
     if (state.res.food + 1e-9 >= amount) { spend('food', amount); return 1; }
     let got = 0;
-    const inv = c.L.inv;
+    const inv = c.bag;
     for (let i = 0; i < inv.length && got < amount - 1e-9; i++) {
       const s = inv[i];
       if (!s || !FOODS.includes(s.item)) continue;
@@ -717,7 +713,7 @@ function stepDay(S) {
     if (ck > 0) return ck;
     if (state.res.food + 1e-9 >= H.mealFood) { spend('food', H.mealFood); return 1; }
     let got = 0;
-    const inv = c.L.inv;
+    const inv = c.bag;
     for (let i = 0; i < inv.length && got < H.mealFood - 1e-9; i++) {
       const s = inv[i];
       if (!s || !FOODS.includes(s.item)) continue;
@@ -751,9 +747,9 @@ function stepDay(S) {
     if (GG.sword && (swordsNow < (GG.swordMax || 3) || I.getTool(L.inv, 'sword'))) {
       const cur = I.getTool(L.inv, 'sword');
       const ch = CR.choose(state.store, 'sword', CC, { built, have: cur ? I.toolTier(cur.item) : 'hand' });
-      if (ch.key && (cur || L.inv.slice(0, L.slots).some((s) => !s))) {
+      if (ch.key) {
         I.removeTool(L.inv, 'sword');
-        if (I.addTool(L.inv, L.slots, ch.key, CC.tiers[ch.recipe.tier].durability)) {
+        if (I.addTool(L.inv, ch.key, CC.tiers[ch.recipe.tier].durability)) {
           replaceStore(ch.store);
           c.ev.push({ h, text: `${tm(h)}、見張りのために${ITEMS[ch.key].name}を作った。` });
           today.crafted.push({ who: c.v.key, item: ch.key });
@@ -799,9 +795,8 @@ function stepDay(S) {
     }
     const j = r.job, T = life[j.to], to = active.find((v) => v.key === j.to), nm = ITEMS[j.key].name;
     if (j.type === 'tool') {
-      const old = I.getTool(T.inv, j.kind), oldCopy = old && { ...old };
       I.removeTool(T.inv, j.kind);
-      if (!I.addTool(T.inv, T.slots, j.key, CC.tiers[j.tier].durability)) { if (oldCopy) I.addTool(T.inv, T.slots, oldCopy.item, oldCopy.dur); return null; }
+      I.addTool(T.inv, j.key, CC.tiers[j.tier].durability);
     } else { T.gear = T.gear || {}; T.gear[j.slot] = j.key; }
     replaceStore(j.store);
     if (j.own) T.ores = j.own; // 本人が持っていた鉱石を使った分（js/smithing.js の pickJob）
@@ -1061,7 +1056,7 @@ function stepDay(S) {
     if (c.goHome) { c.goHome = false; return finish('wh', 'light'); }
     // 2. おなかがすいた → 食べる
     if (NE.eat > 0 && L.hunger <= H.eatBelow && c.meals < H.maxMeals) {
-      const invFood = () => { let s = 0; for (const x of L.inv) if (x && x.n > 0 && !x.dur) s += (VAL(x.item).food || 0) * x.n; return s; };
+      const invFood = () => { let s = 0; for (const x of c.bag) if (x && x.n > 0) s += (VAL(x.item).food || 0) * x.n; return s; };
       const f0 = state.res.food + invFood();
       const k = eat(c, h);
       // 1 日に食べた食べ物の量（料理でも生でも。state.today.eaten・meals。料理を入れてもつり合いが変わらないか見るため）
@@ -1077,21 +1072,12 @@ function stepDay(S) {
     const tired = c.tiredDay || STA.isTired(L.stamina, SC);
     if (tired) c.wasTired = true;
     const workCap = tired ? Math.max(1, H.workHours - SC.shortHours) : H.workHours;
-    // 4. 持ち物がいっぱい → チェストへ運ぶ（建てる材料を運んだ次の日も、最初に 1 回）
-    //    チェストが近い（carryNear 以内）時は、ついでに置いて仕事を続ける（1 時間はつかわない）。
-    //    遠い時は 1 時間かけて運ぶ。それが maxTrips 回をこえたら、持ちきれないので今日の仕事はおしまい
-    if (c.debt) { c.debt = false; unloadAll(c); c.trips++; c.tripH++; return finish('k', 'light'); }
-    if (c.pending || invFull(L)) {
-      if (c.at && dist(c.at, world.chest) <= H.carryNear) { unloadAll(c); c.trips++; }
-      else if (c.tripH < H.maxTrips) { unloadAll(c); c.trips++; c.tripH++; (c.tripHs = c.tripHs || []).push(h); return finish('k', 'light'); }
-      else if (!c.fullStop) { c.fullStop = true; c.fullStopAt = h; }
-    }
     // 今日の仕事は workHours 時間まで（あとは休む。夜なら見張り）
-    if (c.fullStop || c.work >= workCap) {
+    if (c.work >= workCap) {
       // 遠くで仕事を終えたら、まず 1 時間歩いて村へ帰る
       if (c.pos && dist(c.pos, world.chest) > FAR.homeR) { c.pos = null; c.fresh = true; c.homeWalk = (c.homeWalk || 0) + 1; c.homeAt = c.homeAt ?? h; return finish('wh', 'light'); }
       // 疲れて早めに切り上げた人は、家（テント）でくつろいで戻す
-      if (tired && !c.fullStop) { c.homeH = (c.homeH || 0) + 1; c.homeAt2 = c.homeAt2 ?? h; return finish('hm', 'free'); }
+      if (tired) { c.homeH = (c.homeH || 0) + 1; c.homeAt2 = c.homeAt2 ?? h; return finish('hm', 'free'); }
       if (night) { const gc = guardCraft(c, h); if (gc) return finish(gc, 'light'); c.guardH = (c.guardH || 0) + 1; return finish('w', 'light'); }
       return finish(freeHour(c, h), 'free');
     }
@@ -1126,9 +1112,9 @@ function stepDay(S) {
       if (!cur || !c.up.has(kind)) {
         c.up.add(kind);
         const ch = CR.choose(state.store, kind, CC, { built, have: cur ? I.toolTier(cur.item) : 'hand', goal: state.toolGoal });
-        if (ch.key && (cur || L.inv.slice(0, L.slots).some((s) => !s))) {
+        if (ch.key) {
           I.removeTool(L.inv, kind);
-          if (I.addTool(L.inv, L.slots, ch.key, CC.tiers[ch.recipe.tier].durability)) {
+          if (I.addTool(L.inv, ch.key, CC.tiers[ch.recipe.tier].durability)) {
             for (const k of Object.keys(state.store)) delete state.store[k];
             Object.assign(state.store, ch.store); syncRes();
             c.ev.push({ h, text: c.broke.has(kind) ? `${tm(h)}、${ITEMS[ch.key].name}を作り直した。` : `${tm(h)}、チェストの材料で${ITEMS[ch.key].name}を作った。` });
@@ -1425,10 +1411,7 @@ function stepDay(S) {
   let noFood = false;
   for (const c of ctxs) {
     const L = c.L, v = c.v;
-    // 仕事のおわりに持っていた物（サイトの持ち物の枠に出す。夜にチェストへ入れる前の中身。道具の耐久もそのまま）
-    L.held = L.inv.slice(0, L.slots).map((s) => (s ? { ...s } : null));
-    while (L.held.length && L.held[L.held.length - 1] === null) L.held.pop();
-    unloadAll(c); // 夜、持っている物をぜんぶチェストへ入れる（往復には数えない）
+    unloadAll(c); // 夜、その日に集めた物をチェストへ入れる
     L.targets = [...new Set(L.targets)];
     L.hours = HR.encodeHours(c.codes);
     // その日のおもな行動（動画・サイトの前の形のため）：整地 → いちばん長くした仕事 → 休み
@@ -1444,11 +1427,10 @@ function stepDay(S) {
     const gotVal = valueOf(c.got);
     for (const [it, n] of Object.entries(c.got)) L.items[it] = (L.items[it] || 0) + n;
     for (const r of RES) L.gathered[r] = Math.round((L.gathered[r] + gotVal[r]) * 100) / 100;
-    L.trips += c.trips; today.trips += c.trips;
     const xpType = { wood: 'chop', stone: 'dig' }[job] || 'gather';
-    L.xp += c.work * IC.xp[xpType] + c.trips * IC.xp.carry;
+    L.xp += c.work * IC.xp[xpType];
     L.amount = RES.includes(job) ? Math.round(gotVal[job] * 10) / 10 : 0;
-    L.today = { got: c.got, trips: c.trips, actions: c.work };
+    L.today = { got: c.got, actions: c.work };
     if (c.fishCm) L.today.fish = c.fishCm.filter((e) => e[2]).concat(c.fishCm.filter((e) => !e[2])).slice(0, 8); // 新記録の魚は必ず残す // 今日釣った魚と大きさ（町の画面の「+1 フナ 23cm」）
     if (RES.includes(job)) today.jobs[job]++;
     for (const r of RES) today.gained[r] = Math.round((today.gained[r] + gotVal[r]) * 10) / 10;
@@ -1525,9 +1507,6 @@ function stepDay(S) {
     // 料理（その日いちばんの 1 食：好物・ごちそうを先に）。食べた料理は村人ページの「今日のごはん」に出す
     if (c.meal) put(c.meal.h + 0.4, COOK.mealText(c.meal.meal, { at: c.meal.h, fav: c.meal.fav, favWord: CK.favWord || '大好きな{dish}が食べられて、うれしい！', tm, place: CK.place }));
     if (c.dishes) L.today.meals = c.dishes;
-    const lastTrip = (c.tripHs || []).slice(-1)[0];
-    if (c.fullStop) put(c.fullStopAt ?? after + 0.2, `チェストまで${c.trips}回往復したが、また持ち物がいっぱいになったので、早めに作業をおしまいにした。`);
-    else if (c.trips) put((lastTrip ?? after) + 0.2, `持ち物がいっぱいになって、チェストまで${c.trips}回往復した。`);
     // 仕事のあとの時間：ときどき 1 つだけ書く
     if (c.freeLog && c.freeLog.length && R4.chance(H.freeDiaryP ?? 0.6)) {
       const f = R4.pick(c.freeLog), o = f.other ? f.other.display : '';
@@ -1715,24 +1694,6 @@ function stepDay(S) {
     }
   }
   const lackingAll = () => lacking().length || partsLack().length;
-  if (plan && plan.site && plan.leveled && !plan.started && lacking().length) {
-    const pooled = { ...state.res };
-    const carriers = active.map((v) => ({ v, val: valueOf(Object.fromEntries(life[v.key].inv.filter((s) => s && !I.isTool(s) && config.spendOrder.wood.concat(config.spendOrder.stone, config.spendOrder.food).includes(s.item)).map((s) => [s.item, s.n]))) }));
-    for (const c of carriers) for (const r of RES) pooled[r] += c.val[r];
-    if (RES.every((r) => pooled[r] + 1e-9 >= (rawCost[r] || 0))) {
-      carriers.sort((a, b) => RES.reduce((s, r) => s + (lacking().includes(r) ? b.val[r] - a.val[r] : 0), 0));
-      for (const c of carriers) {
-        const lk = lacking();
-        if (!lk.length) break;
-        if (!lk.some((r) => c.val[r] > 0)) continue;
-        const L = life[c.v.key];
-        const val = deposit(I.unload(L.inv));
-        for (const r of RES) L.contrib[r] += val[r];
-        L.trips++; today.trips++; L.debt += IC.tripCost; L.xp += IC.xp.carry;
-        L.diary[L.diary.length - 1].text += '建てる材料をチェストへ運んだ。';
-      }
-    }
-  }
   // 材料と部品がそろった：使って建て始める（まず土台）
   if (plan && plan.site && plan.leveled && !plan.started && !lackingAll()) {
     for (const r of RES) if (rawCost[r]) spend(r, rawCost[r]);
@@ -1920,14 +1881,13 @@ function stepDay(S) {
   if (inbox && inbox.joinComments) bonusXp(inbox.joinComments.filter((c) => Date.parse(c.timestamp) >= Date.parse(jst(addDays(date, -1), 0))).map(P.commentUser), IC.xp.comment);
   if (closedVoters.length) bonusXp(closedVoters, IC.xp.vote, '投票に参加した。');
 
-  // ---- レベルと枠 ----
+  // ---- レベル ----
   for (const v of active) {
     const L = life[v.key];
-    const before = { level: L.level, slots: L.slots };
-    W.refreshLevel(L, daysIn(v), IC);
+    const before = { level: L.level };
+    W.refreshLevel(L, IC);
     const d = L.diary[L.diary.length - 1];
     if (L.level > before.level) d.text += `レベルが${L.level}になった。`;
-    if (L.slots > before.slots) d.text += `持ち物の枠がふえた（${L.slots}枠）。`;
   }
 
   // ---- 9. 住む家 ----
@@ -1951,7 +1911,7 @@ function stepDay(S) {
         const g = EV.giftFor(v, ITEMS0, hashStr);
         if (g) {
           ev.gifts[v.key] = g;
-          if (!L.inv || I.addItem(L.inv, L.slots, g, 1, IC.stack) > 0) deposit({ [g]: 1 }); // 持ち物がいっぱいならチェストへ
+          if (!L.inv || I.addItem(L.inv, g, 1) > 0) deposit({ [g]: 1 }); // 持ち物がいっぱいならチェストへ
           L.gifts = (L.gifts || []).concat({ day, item: g }).slice(-20);
         }
         noteDiary(v.key, `今日は誕生日。夕方、広場でみんながパーティを開いてくれた。${g ? `贈り物に${(ITEMS0[g] || {}).name || g}をもらった。` : ''}`);

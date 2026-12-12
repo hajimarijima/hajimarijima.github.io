@@ -19,7 +19,7 @@ function memStore(config, P, mode, L) {
   const date = jstDate();
   const day = emptyDay(), fish = [];
   let mine = 0;
-  const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)), slots: Math.max(L.slots || 3, 16) }; // 見本は枠を多めに（見本の持ち物 11 種のあとでも、作業台で道具を作れるように）
+  const L0 = { ...L, inv: (L.inv || []).map((s) => (s ? { ...s } : null)) };
   const gains = DEMO_GAINS.map((g) => g.slice()), ops = [], donated = [], farm = { plots: [], done: [], who: null };
   let n = 0, sid = 0;
   const nid = () => 'dm' + Date.now().toString(36).slice(-5) + ++sid;
@@ -30,7 +30,7 @@ function memStore(config, P, mode, L) {
   if (mode === 'demo' && L0.coin == null) L0.coin = 1500; // 見本：道具のレベル上げを試せる島コイン（その場だけ）
   const cur = () => simulate(config, L0, gains, ops).L;
   let rareNow = null; // レア狙い：今の回の魚（受け口と同じく、何度見ても同じ）
-  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, slots: s.L.slots, kit: s.L.kit || null, tools: s.L.tools || {}, coin: mkHave(s.L, null, MK_COIN), ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ((seen) => ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length)(new Set())), perDay: wsCfg(config).perDay, demo: true }; };
+  const view = () => { const s = simulate(config, L0, gains, ops); return { inv: s.L.inv, kit: s.L.kit || null, tools: s.L.tools || {}, coin: mkHave(s.L, null, MK_COIN), ops: ops.map((o, i) => ({ ...o, ok: s.results[i].ok, why: s.results[i].why || null })), gains, left: Math.max(0, wsCfg(config).perDay - ((seen) => ops.filter((o) => !['gain', 'wear', 'socket', 'unsocket', 'mpost', 'mtake', 'mcancel'].includes(o.t) && (!o.b || (!seen.has(o.b) && seen.add(o.b)))).length)(new Set())), perDay: wsCfg(config).perDay, demo: true }; };
   const force = (k) => (typeof window !== 'undefined' ? window[k] : undefined);
   const stoneDrop = (src) => { const f = force('__stoneForce'); const st = gearStats(config, cur().kit); return f || Math.random() < gearCfg(config).drop[src] * gearBoost(st, 'u_find') ? rollStone(config, Math.random, nid()) : null; };
   // 受け口と同じく、穴の数・新しいモッドはここで決める（見本だけ window.__holesForce で穴の数を決められる）

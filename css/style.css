@@ -262,10 +262,6 @@ dl.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .slot .n, .islot .n { position: absolute; right: 3px; bottom: 2px; font: 700 11px/1 sans-serif; color: var(--ink); background: rgba(255,253,247,.9); border-radius: 6px; padding: 1px 3px; }
 .slot .dur, .islot .dur { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 3px; border-radius: 2px; background: #e3dccb; overflow: hidden; }
 .slot .dur i, .islot .dur i { display: block; height: 100%; }
-.islot.vacant, .slot.vacant { background: #f8f4ea; box-shadow: none; }
-.slot.locked { background: transparent; border-style: dashed; box-shadow: none; opacity: .6; }
-.slot .lockimg { inset: 20% 30% 40%; width: 40%; height: 40%; opacity: .7; }
-.slot .cond { position: absolute; left: 0; right: 0; bottom: 3px; font: 700 9px/1.1 sans-serif; color: var(--sub); text-align: center; white-space: nowrap; overflow: hidden; }
 .invmore { margin: 6px 0 0; font-size: 13px; color: var(--sub); }
 .badges { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 8px 0 0; }
 .badge { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; }

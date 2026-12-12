@@ -1991,22 +1991,17 @@ export function wsTool(item) { const m = /^(?:(wood|stone|iron|gold|diamond)_)?(
 export const wsItem = (config, item) => (config && config.items && Object.prototype.hasOwnProperty.call(config.items, item) ? config.items[item] : null);
 export const wsName = (config, item) => (wsItem(config, item) || {}).name || item;
 export const isLegend = (config, item) => (wsItem(config, item) || {}).rarity === 'legend';
-// 1 枠に重ねられる数（items の stack。道具は重ねない）
-export function stackOf(config, item) {
-  if (wsTool(item)) return 1;
-  const it = wsItem(config, item), def = (config && config.inventory && config.inventory.stack) || 64;
-  return Math.max(1, Math.min(def, (it && it.stack) || def));
-}
+// 持ち物に枠はない（12/12 本人）。同じ物は 1 つにまとめ、1 種類 WS_MAX 個まで持てる
+export const WS_MAX = 999;
 export function countOf(inv, item) { let n = 0; for (const s of inv || []) if (s && s.item === item && !wsTool(s.item)) n += s.n || 0; return n; }
 export function invCounts(inv) { const o = {}; for (const s of inv || []) if (s && !wsTool(s.item)) o[s.item] = (o[s.item] || 0) + (s.n || 0); return o; }
-// 入るだけ入れて、入らなかった数を返す（同じ物の枠を先に埋め、あとは空いた枠へ。1 枠は stackOf まで）
-export function addTo(inv, slots, item, n, config) {
+// 入れて、入らなかった数（1 種類 WS_MAX 個をこえた分）を返す
+const putNew = (inv, o) => { const i = inv.findIndex((s) => !s); if (i >= 0) inv[i] = o; else inv.push(o); };
+export function addTo(inv, item, n) {
   if (wsTool(item)) return n;
-  while (inv.length < slots) inv.push(null);
-  const st = stackOf(config, item);
-  for (let i = 0; i < slots && n > 0; i++) { const s = inv[i]; if (s && s.item === item && s.n < st) { const k = Math.min(n, st - s.n); s.n += k; n -= k; } }
-  for (let i = 0; i < slots && n > 0; i++) if (!inv[i]) { const k = Math.min(n, st); inv[i] = { item, n: k }; n -= k; }
-  return n;
+  const k = Math.max(0, Math.min(n, WS_MAX - countOf(inv, item)));
+  if (k > 0) { const s = inv.find((x) => x && x.item === item); if (s) s.n += k; else putNew(inv, { item, n: k }); }
+  return n - k;
 }
 // n 個とる（足りなければ何もしないで false）。うしろの枠から
 export function takeFrom(inv, item, n) {
@@ -2035,16 +2030,6 @@ function takeGroup(config, inv, g, n, pick = null) {
   if (plan.reduce((a, [, m]) => a + m, 0) !== n) return false;
   for (const [k, m] of plan) if (!takeFrom(inv, k, m)) return false;
   return true;
-}
-// 余った数（stackOf より多い枠）を、空いた枠へ分ける（消さない。空きがなければそのまま持つ）
-export function splitOver(inv, slots, config) {
-  while (inv.length < slots) inv.push(null);
-  for (let i = 0; i < inv.length; i++) {
-    const s = inv[i]; if (!s || wsTool(s.item)) continue;
-    const st = stackOf(config, s.item);
-    while (s.n > st) { const j = inv.findIndex((x, k) => !x && k < slots); if (j < 0) break; const k = Math.min(st, s.n - st); inv[j] = { item: s.item, n: k }; s.n -= k; }
-  }
-  return inv;
 }
 
 // ---------- 道具を作る（材料は自分の持ち物から。原木 → 板 → 棒は足りない時に自動で） ----------
@@ -2093,7 +2078,7 @@ export function badgeNext(config, L) {
 }
 
 // ---------- トレード（掲示板。出した物は島があずかる。画面 js/play/trade.js・受け口の /play/trade・毎日の更新 tools/market.js） ----------
-// 品と数は [[物, 数]]。物は持ち物の物か 'coin'（島コイン。持ち物の枠ではなく L.coin の数。今はまだだれも持っていない）
+// 品と数は [[物, 数]]。物は持ち物の物か 'coin'（島コイン。持ち物ではなく L.coin の数。今はまだだれも持っていない）
 // 頼みは工房と同じ列（wk:）に積む。持ち物を本当に動かすのは毎日の更新：
 //   { t: 'mpost', pid, give, want, to? } 出す（give をあずける。to は指名した相手）
 //   { t: 'mtake', pid, pay } 受ける（pay＝募集のほしい物をあずける。朝、押した時刻が早い 1 人だけ入れかえ、ほかの人には返す）
@@ -2134,11 +2119,11 @@ function mkHold(config, L, inv, list) {
 }
 // 返す・渡す：list を L の持ち物へ入れる（コインは L.coin へ）。入らなかった分 [[物, 数]] を返す
 export function mkGive(config, L, list) {
-  const slots = L.slots || (L.inv || []).length || 3, over = [];
+  const over = [];
   L.inv = L.inv || [];
   for (const [it, n] of list || []) {
     if (it === MK_COIN) { L.coin = mkHave(L, null, MK_COIN) + n; continue; }
-    const left = addTo(L.inv, slots, it, n, config);
+    const left = addTo(L.inv, it, n);
     if (left) over.push([it, left]);
   }
   return over;
@@ -2327,10 +2312,9 @@ export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulett
 //     { t: 'gain', items, src } 遊ぶで手に入れた物（受け口が、釣れた時・宝を掘った時・おてつだいをぜんぶした時に積む）。頼みと同じ列に時刻の順で並ぶ
 //     防具とストーン：{ t: 'armor', part, mat, holes, aid }・{ t: 'wear' | 'scrap', armor }・{ t: 'socket', armor, hole, stone }・{ t: 'unsocket', armor, hole }・{ t: 'crush', stone }・{ t: 'reroll', stone, lock?, mods }
 //     （holes・aid・mods は受け口が決める。gain の stones・open の stone は見つけたストーン）
-// L（村人の持ち物 inv・枠 slots・badges・level）を書きかえる（できた時だけ）。store があればチェストへ入れる。{ ok, why?, text?, toStore? }
+// L（村人の持ち物 inv・badges・level）を書きかえる（できた時だけ）。store があればチェストへ入れる。{ ok, why?, text?, toStore? }
 export function applyOp(config, L, op, store = null) {
-  const slots = L.slots || (L.inv || []).length || 3, inv = (L.inv || []).map((s) => (s ? { ...s } : null)), toStore = {};
-  while (inv.length < slots) inv.push(null);
+  const inv = (L.inv || []).map((s) => (s ? { ...s } : null)), toStore = {};
   const fail = (why) => ({ ok: false, why });
   const nm = (k) => wsName(config, k);
   if (!op || typeof op !== 'object') return fail('形がちがう');
@@ -2363,11 +2347,9 @@ export function applyOp(config, L, op, store = null) {
     if (!p.ok) return fail('材料が足りない：' + Object.entries(p.missing).map(([k, n]) => `${nm(k)} あと ${n}`).join('・'));
     for (const k of Object.keys(before)) { const d = before[k] - (p.after[k] || 0); if (d > 0) takeFrom(inv, k, d); }
     if (cur >= 0) { toStore[inv[cur].item] = 1; inv[cur] = null; } // 前の道具は島のチェストへ
-    for (const [k, n] of Object.entries(p.after)) { const d = n - (before[k] || 0); if (d > 0 && addTo(inv, slots, k, d, config) > 0) return fail('持ち物がいっぱい'); }
-    const j = inv.findIndex((s, i) => !s && i < slots);
-    if (j < 0) return fail('持ち物がいっぱい');
+    for (const [k, n] of Object.entries(p.after)) { const d = n - (before[k] || 0); if (d > 0 && addTo(inv, k, d) > 0) return fail('持ち物がいっぱい'); }
     const dur = ((CC.tiers || {})[T.tier] || {}).durability || 30;
-    inv[j] = { item: op.recipe, dur, max: dur };
+    putNew(inv, { item: op.recipe, dur, max: dur });
     text = nm(op.recipe);
   } else if (op.t === 'trade') {
     const T = (wsCfg(config).trades || []).find((x) => x.id === op.trade), times = op.times == null ? 1 : op.times;
@@ -2384,8 +2366,8 @@ export function applyOp(config, L, op, store = null) {
     }
     for (const [g, n] of Object.entries(T.give || {})) if (!takeGroup(config, inv, g, n * times, pick)) return fail(pick && g.startsWith('@') ? `えらんだ${WS_GROUPS[g] || nm(g)}が合わない` : `${WS_GROUPS[g] || nm(g)}が足りない`);
     for (const [it, n] of Object.entries(T.get || {})) {
-      if (wsTool(it)) { const dur = ((((config && config.crafting) || {}).tiers || {})[wsTool(it).tier] || {}).durability || 30; for (let k = 0; k < n * times; k++) { const j = inv.findIndex((s, i) => !s && i < slots); if (j < 0) return fail('持ち物がいっぱい'); inv[j] = { item: it, dur, max: dur }; } }
-      else if (addTo(inv, slots, it, n * times, config) > 0) return fail('持ち物がいっぱい');
+      if (wsTool(it)) { const dur = ((((config && config.crafting) || {}).tiers || {})[wsTool(it).tier] || {}).durability || 30; for (let k = 0; k < n * times; k++) putNew(inv, { item: it, dur, max: dur }); }
+      else if (addTo(inv, it, n * times) > 0) return fail('持ち物がいっぱい');
     }
     text = Object.entries(T.get || {}).map(([it, n]) => `${nm(it)}${n * times > 1 ? ` ${n * times} 個` : ''}`).join('・');
   } else if (op.t === 'gain') { // 遊ぶで手に入れた（釣れた・宝箱をもらった・激レア）。受け口が積む。入らない分は島のチェストへ（できないことはない）
@@ -2398,7 +2380,7 @@ export function applyOp(config, L, op, store = null) {
     if (op.spend != null) { const sp = op.spend; if (!Number.isInteger(sp) || sp < 1 || sp > 100) return fail('形がちがう'); gear = gear || gearOf(L); if (gear.shards < sp) return fail(`ストーンのかけらが足りない（あと ${sp - gear.shards} 個）`); gear.shards -= sp; } // ストーンのかけらを使う（10 個でストーン 1 つ。受け口の /shop/dgshard だけが積む）
     for (const [it, n] of list) {
       if (!wsItem(config, it) || wsTool(it) || !Number.isInteger(n) || n < 1 || n > 99) return fail('形がちがう');
-      const left = addTo(inv, slots, it, n, config);
+      const left = addTo(inv, it, n);
       if (left) toStore[it] = (toStore[it] || 0) + left;
     }
     text = list.map(([it, n]) => `${nm(it)}${n > 1 ? ` ${n} 個` : ''}`).concat((op.stones || []).map(() => 'ストーン'), sh ? [`かけら ${sh} 個`] : []).join('・');
@@ -2411,7 +2393,7 @@ export function applyOp(config, L, op, store = null) {
     if (!boxOk(config, op.got)) return fail('中身がちがう');
     if (op.stone != null && !addStones([op.stone])) return fail('中身がちがう');
     if (!takeFrom(inv, 'treasure_box', 1)) return fail('宝箱がない');
-    if (addTo(inv, slots, op.got[0], op.got[1], config) > 0) return fail('持ち物がいっぱい');
+    if (addTo(inv, op.got[0], op.got[1]) > 0) return fail('持ち物がいっぱい');
     text = `${nm(op.got[0])}${op.got[1] > 1 ? ` ${op.got[1]} 個` : ''}${op.stone ? '・ストーン' : ''}`;
   } else if (MK_OPS.includes(op.t)) { // トレード：出す・受けるは持ち物からあずける（返す・入れかえは毎日の更新 tools/market.js）
     if (!(typeof op.pid === 'string' && /^[A-Za-z0-9]{4,24}$/.test(op.pid))) return fail('形がちがう');
@@ -2472,9 +2454,9 @@ export function applyOp(config, L, op, store = null) {
 }
 // 手に入れた物（釣った物・宝箱・激レア）を入れる。入らなかった分 { 物: 数 } を返す（毎日の更新はチェストへ）
 export function applyGains(config, L, gains) {
-  const slots = L.slots || (L.inv || []).length || 3, over = {};
+  const over = {};
   L.inv = L.inv || [];
-  for (const [it, n] of gains) { if (!wsItem(config, it) || wsTool(it)) continue; const left = addTo(L.inv, slots, it, n, config); if (left) over[it] = (over[it] || 0) + left; }
+  for (const [it, n] of gains) { if (!wsItem(config, it) || wsTool(it)) continue; const left = addTo(L.inv, it, n); if (left) over[it] = (over[it] || 0) + left; }
   return over;
 }
 // まだ毎日の更新に入っていない分を足した、今の持ち物（受け口・画面の見本）。ops の順に確かめ、できない物は ok: false
@@ -3106,7 +3088,7 @@ const wsRnd = (env) => (typeof env._rnd === 'function' ? env._rnd : () => crypto
 async function wsPending(kv, env, v, nowMs) {
   const life = (await siteFile(env, 'life', nowMs)) || {}, ws = (await siteFile(env, 'workshop', nowMs)) || {};
   const sf = life[v] ? null : await readJ(kv, 'staff:' + v, null); // 管理者用の村人は公開の life.json にいない（/staff/put）
-  const L0 = life[v] && typeof life[v] === 'object' ? life[v] : sf && sf.life && typeof sf.life === 'object' ? sf.life : { inv: [], slots: 3 };
+  const L0 = life[v] && typeof life[v] === 'object' ? life[v] : sf && sf.life && typeof sf.life === 'object' ? sf.life : { inv: [] };
   const seen = new Set(Array.isArray(ws.seen) ? ws.seen : []), ops = [];
   if (sf && sf.results && typeof sf.results === 'object') for (const id of Object.keys(sf.results)) seen.add(id); // 管理者用の村人：暮らしに当てた分（二重に足さない）
   for (let i = 2; i >= 0; i--) {
@@ -3379,7 +3361,7 @@ async function shopApi(path, request, body, { kv, v, date, cfg, nowMs, res, env 
   const P = await wsPending(kv, env, v, nowMs), sim = simulate(cfg, P.L0, P.gains, P.ops);
   const today = await readJ(kv, k, { ops: [] });
   today.ops = today.ops || [];
-  const view = () => ({ inv: sim.L.inv, slots: sim.L.slots || 3, kit: sim.L.kit || null, tools: sim.L.tools || {}, coin: mkHave(sim.L, null, MK_COIN), ops: P.ops.map((op, i) => ({ ...op, ok: sim.results[i].ok, why: sim.results[i].why || null })), gains: P.gains, left: Math.max(0, W.perDay - wsAsked(today)), perDay: W.perDay });
+  const view = () => ({ inv: sim.L.inv, slots: sim.L.inv.length, kit: sim.L.kit || null, tools: sim.L.tools || {}, coin: mkHave(sim.L, null, MK_COIN), ops: P.ops.map((op, i) => ({ ...op, ok: sim.results[i].ok, why: sim.results[i].why || null })), gains: P.gains, left: Math.max(0, W.perDay - wsAsked(today)), perDay: W.perDay });
   if (path === '/shop/state' && request.method === 'GET') return res(view());
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   let op;
@@ -3495,7 +3477,7 @@ async function tradeApi(body, { kv, env, v, date, cfg, nowMs, res }) {
   op.id = rid(); op.at = new Date(nowMs).toISOString();
   today.ops.push(op);
   await kv.put(k, JSON.stringify(today), { expirationTtl: DAY_TTL });
-  return res({ op, text: r.text, inv: L.inv, slots: L.slots || 3 });
+  return res({ op, text: r.text, inv: L.inv, slots: L.inv.length });
 }
 async function pullShop(kv, dates, out, each) {
   out.shop = {};

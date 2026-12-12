@@ -252,13 +252,13 @@ module.exports = function museumTests({ t, at, ROOT, TOWN_DIR = require('path').
       const b = world.buildings.find((x) => x.type === cfg.museum.build);
       assert.ok(b, 'world.json に博物館');
       assert.strictEqual(world.buildings.filter((x) => x.type === cfg.museum.build).length, 1);
-      // 寄贈：1 人の持ち物の空いた枠に真珠を 1 つ入れて（写しだけ。食べたり運んだりしない物）、受け口の形で積む
+      // 寄贈：1 人の持ち物に真珠を 1 つ入れて（写しだけ。食べたり運んだりしない物）、受け口の形で積む
       const ST = require(path.join(ROOT, 'tools', 'store.js'));
       const life = ST.readLife(tmp);
       const vs = JSON.parse(fs.readFileSync(path.join(tmp, 'villagers.json'), 'utf8')).filter((v) => v.joinedDay <= st.day && !v.gone);
-      const who = vs.find((v) => life[v.key] && (life[v.key].inv || []).some((s) => !s)), item = 'pearl';
-      const inv = life[who.key].inv, i0 = inv.findIndex((s) => !s);
-      inv[i0] = { item, n: 1 }; ST.writeLife(tmp, life);
+      const who = vs.find((v) => life[v.key] && Array.isArray(life[v.key].inv)), item = 'pearl';
+      const inv = life[who.key].inv;
+      inv.push({ item, n: 1 }); ST.writeLife(tmp, life);
       const before = (ST.readLife(tmp)[who.key].inv || []).filter((s) => s && s.item === item).reduce((a, s) => a + s.n, 0);
       fs.mkdirSync(path.join(tmp, 'inbox'), { recursive: true });
       fs.writeFileSync(path.join(tmp, 'inbox', 'play.json'), JSON.stringify({ donate: { [st.date]: { [who.key]: [{ id: 'test0001', item, at: new Date().toISOString() }] } } }));

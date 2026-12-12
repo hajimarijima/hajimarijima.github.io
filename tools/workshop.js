@@ -20,8 +20,8 @@ function stepWorkshop(S, { day, date, play = null, hist = () => {}, now = Date.n
   const diary = (k, text) => { const L = S.life[k], d = L && L.diary && L.diary[L.diary.length - 1]; if (d && d.day === day) d.text += text; };
   const nm = (it) => WS.wsName(config, it);
   const firstItems = new Set((((config.titles && config.titles.list) || []).filter((t) => t && t.auto === 'firstItem' && t.item).map((t) => t.item)));
-  // 1 枠の上限より多く重なっている枠は、空いた枠へ分ける（前の上限 64 のまま持っていた分。消さない）
-  for (const [k] of active) { const L = S.life[k]; if (L && Array.isArray(L.inv)) WS.splitOver(L.inv, L.slots || L.inv.length, config); }
+  // 同じ物は 1 つにまとめる（前の形の、枠ごとに分かれていた分）
+  for (const [k] of active) { const L = S.life[k]; if (L && Array.isArray(L.inv)) require('./inventory').tidy(L.inv); }
   const shop = (play && play.shop) || {}, list = [];
   for (const d of Object.keys(shop).sort()) for (const [k, ops] of Object.entries(shop[d] || {})) for (const op of ops || []) if (op && op.id) list.push({ k, op });
   list.sort((a, b) => String(a.op.at || '').localeCompare(String(b.op.at || '')));

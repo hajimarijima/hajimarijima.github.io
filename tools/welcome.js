@@ -32,13 +32,9 @@ function giveStartTool(L, v, { life, config }) {
     if (cur && I.toolTier(cur.item) === 'wood') I.removeTool(L.inv, old.id);
     const byJob = v.jobChangedTo === want.id; // コメントで仕事を変えた
     const has = byJob && !!I.getTool(L.inv, want.id); // 同じ種類の道具（石・鉄なども）をもう持っている
-    if (has || I.addTool(L.inv, L.slots, want.item, dur)) {
-      L.startTool = want.id; L.startAuto = false;
-      return byJob ? (has ? '' : `作業が${want.job}になったので、${ITEMS[want.item].name}を持った。`) : `最初の道具を${ITEMS[want.item].name}にかえた。`;
-    }
-    // 持ち物がいっぱいでも、コメントで変えた仕事は変える（道具はあとで作る）
-    if (byJob) { L.startTool = want.id; L.startAuto = false; return `作業が${want.job}になった（持ち物がいっぱいで、${ITEMS[want.item].name}は持てなかった）。`; }
-    return '';
+    if (!has) I.addTool(L.inv, want.item, dur);
+    L.startTool = want.id; L.startAuto = false;
+    return byJob ? (has ? '' : `作業が${want.job}になったので、${ITEMS[want.item].name}を持った。`) : `最初の道具を${ITEMS[want.item].name}にかえた。`;
   }
   let pick = want;
   if (!pick) {
@@ -48,32 +44,28 @@ function giveStartTool(L, v, { life, config }) {
     pick = autoOpts.map((o, i) => ({ o, n: n[o.id], r: (i + h) % autoOpts.length })).sort((a, b) => a.n - b.n || a.r - b.r)[0].o;
   }
   L.startTool = pick.id; L.startAuto = !want;
-  if (!I.getTool(L.inv, pick.id)) I.addTool(L.inv, L.slots, pick.item, dur);
+  if (!I.getTool(L.inv, pick.id)) I.addTool(L.inv, pick.item, dur);
   return `${ITEMS[pick.item].name}を持ってきた。`;
 }
 
-// 体力・おなか・持ち物・レベルの枠をそろえて、最初の道具を持たせる。戻り値は日記に足す文
+// 体力・おなか・持ち物・レベルをそろえて、最初の道具を持たせる。戻り値は日記に足す文
 function ensureLife(L, v, { day, life, config }) {
   const NE = config.needs || NE_DEFAULT, IC = config.inventory;
   L.hp = L.hp ?? NE.max; L.hunger = L.hunger ?? NE.max;
-  L.inv = L.inv || []; L.xp = L.xp || 0; L.trips = L.trips || 0; L.items = L.items || {}; L.debt = L.debt || 0;
-  L.level = I.levelFor(L.xp, IC); L.slots = I.slotCount(L.level, day - v.joinedDay + 1, IC);
-  I.ensureSize(L.inv, L.slots);
+  L.inv = L.inv || []; L.xp = L.xp || 0; L.items = L.items || {};
+  L.level = I.levelFor(L.xp, IC);
+  I.tidy(L.inv);
   // 前の形の道具（axe / pickaxe / hoe）は木の道具として読む
   for (const s of L.inv) if (s && (s.item === 'axe' || s.item === 'pickaxe' || s.item === 'hoe')) s.item = 'wood_' + s.item;
   return giveStartTool(L, v, { life, config });
 }
 
-// レベル・持ち物の枠・次の枠の案内（daysIn ＝ 住んだ日数）
-function refreshLevel(L, daysIn, IC) {
+// レベルと、次のレベルまでの経験値。前の形の「枠」の数は消す
+function refreshLevel(L, IC) {
   L.level = I.levelFor(L.xp, IC);
-  L.slots = I.slotCount(L.level, daysIn, IC);
-  I.ensureSize(L.inv, L.slots);
+  I.tidy(L.inv);
+  for (const k of ['slots', 'locks', 'next', 'held', 'trips', 'debt']) delete L[k];
   L.xpNext = I.xpForLevel(L.level + 1, IC); L.xpBase = I.xpForLevel(L.level, IC);
-  const perDay = L.xp / Math.max(1, daysIn);
-  L.locks = I.lockList(L.level, L.xp, daysIn, perDay, IC);
-  const nx = L.locks[0];
-  L.next = !nx ? '枠はぜんぶ開いた' : nx.type === 'level' ? `次の枠：Lv${nx.at} まであと ${I.xpForLevel(nx.at, IC) - L.xp} 経験値` : `次の枠：在籍 ${nx.at} 日まであと ${nx.at - daysIn} 日`;
 }
 
 // 住む家：家のある建物の空きに、来た順に入る。なければ null（たき火のそばのテント）。active は来た順に並べかえる
@@ -106,7 +98,7 @@ function removeOwners(S, owners) {
 
 // まだ町に来ていない村人を、今の日（state.day）のまま迎える。
 //   S = { config, villagers, world, state, life, history, social }
-//   ・life の入れ物・体力とおなか・持ち物の枠・最初の道具
+//   ・life の入れ物・体力とおなか・持ち物・最初の道具
 //   ・その日の日記の 1 行目（「今日から村に住むことになった。よろしく。」）と、町の歴史の 1 行
 //   ・住む家（なければテント）・その日の 24 時間の行動（起きている間は村を見て回る、夜は寝る）
 //   ・1 日目より後なら、まだなければ町のチェストを置く（0 日目は 1 日目の朝に置く）
@@ -131,14 +123,12 @@ function welcomeNow(S, { now = new Date() } = {}) {
     if (!v.joinedAt) v.joinedAt = time;
     const L = life[v.key] = newLife();
     const note = ensureLife(L, v, { day, life, config });
-    refreshLevel(L, day - v.joinedDay + 1, IC);
+    refreshLevel(L, IC);
     L.chrono = chronoOf(v, H);
     // 今日の 24 時間：起きている間は村のまわりを見て回る（散歩）、夜は地面で寝る。次の朝からはふつうに働く
     L.hours = HR.encodeHours(Array.from({ length: 24 }, (_, h) => (H.night && HR.isNight(h, H) ? 'sg' : 'sp')));
     L.job = null; L.action = null; L.target = null; L.targets = [];
-    L.held = L.inv.slice(0, L.slots).map((s) => (s ? { ...s } : null));
-    while (L.held.length && L.held[L.held.length - 1] === null) L.held.pop();
-    L.today = { got: {}, trips: 0, actions: 0 }; L.amount = 0;
+    L.today = { got: {}, actions: 0 }; L.amount = 0;
     L.diary.push({ day, date, text: '今日から村に住むことになった。よろしく。' + note + (day === 0 ? 'まだ町は始まっていない。始まる日まで、島を見て回る。' : '') });
     if (S.social) { S.social.view = S.social.view || {}; if (!S.social.view[v.key]) S.social.view[v.key] = []; }
   }

@@ -120,13 +120,13 @@ function give(S, v, t, { day, date }) {
     let note = `称号「${t.name}」をもらった（${t.desc || ''}）。`;
     // ごほうび（t.gift = { 物: 数 }）：持ち物に入れる。入りきらない分は町のチェストへ
     if (t.gift && typeof t.gift === 'object') {
-      const IC = (S.config && S.config.inventory) || {}, ITEMS = (S.config && S.config.items) || {};
+      const ITEMS = (S.config && S.config.items) || {};
       const got = [];
       for (const [it, n0] of Object.entries(t.gift)) {
         if (it === 'coin') { const n = Math.floor(Number(n0) || 0); if (n > 0) { L.coin = Math.max(0, Math.floor(Number(L.coin) || 0)) + n; got.push(`島コイン ${n} 枚`); } continue; } // 島コイン（招待のごほうび。L.coin）
         const n = Math.floor(Number(n0) || 0); if (n <= 0 || !ITEMS[it]) continue;
         let left = n;
-        if (Array.isArray(L.inv)) { INV = INV || require('./inventory'); left = INV.addItem(L.inv, L.slots || IC.base || 3, it, n, IC.stack); }
+        if (Array.isArray(L.inv)) { INV = INV || require('./inventory'); left = INV.addItem(L.inv, it, n); }
         const ch = S.state && S.state.chest;
         if (left > 0 && ch && ch.items && typeof ch.items === 'object' && !Array.isArray(ch.items)) ch.items[it] = (ch.items[it] || 0) + left;
         got.push(`${ITEMS[it].name || it} ${n} こ`);

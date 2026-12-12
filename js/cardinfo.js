@@ -84,7 +84,7 @@ export function treasureOf(L, config) {
   const items = (config && config.items) || {};
   if (!L) return null;
   const ids = [];
-  const inv = (L.held && L.held.length ? L.held : L.inv) || [];
+  const inv = L.inv || [];
   for (const s of inv) if (s && s.item) ids.push(s.item);
   for (const k of Object.keys(L.gear || {})) if (L.gear[k]) ids.push(L.gear[k]);
   let best = null, bs = -1;
