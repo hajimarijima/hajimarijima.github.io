@@ -2882,5 +2882,22 @@
    }
   },
   "lookAt": "2026-12-12T15:08:35.664Z"
+ },
+ {
+  "key": "cdd257b438",
+  "igId": "dba732201d1e68c7",
+  "name": "yasukensamba1573",
+  "userHash": "c1bcb9dc878b5119",
+  "skin": 54,
+  "joined": "2026-12-13",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "06-04",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "yasukensamba1573",
+  "joinedAt": "07:09"
  }
 ]
