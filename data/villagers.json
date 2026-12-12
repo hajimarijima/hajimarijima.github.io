@@ -2561,5 +2561,23 @@
   "display": "tatematsuy",
   "via": "dm",
   "joinedAt": "20:23"
+ },
+ {
+  "key": "dda56c80c7",
+  "igId": "334011eb8952eb19",
+  "name": "naonaoya6y",
+  "userHash": "22309716d54d164e",
+  "skin": 29,
+  "joined": "2026-12-12",
+  "joinedDay": 6,
+  "source": "comment",
+  "birthday": "07-28",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "naonaoya6y",
+  "via": "dm",
+  "joinedAt": "23:38"
  }
 ]
