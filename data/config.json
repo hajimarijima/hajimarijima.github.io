@@ -429,6 +429,7 @@
     "xpBase": 20,
     "xpExp": 1.5,
     "maxLevel": 99,
+    "playXp": { "fish": 1, "chore": 2, "treasure": 5, "box": 2, "explore": 3, "farm": 1, "dayMax": 30, "note": "遊んだ分の村人の経験値（tools/playxp.js）。釣り 1 回・おてつだい 1 回・宝探し・宝箱 1 個・探索・畑の作業 1 回ごと。1 日 dayMax まで" },
     "xp": {
       "chop": 2,
       "dig": 2,

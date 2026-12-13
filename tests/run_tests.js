@@ -6024,6 +6024,15 @@ at('新しい建物と村人の出来事（ためし）：管理者か手元だ�
   assert.ok(/export const PARK_PRICE = 50;/.test(fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8')), '受け口と同じ値段');
 });
 
+t('遊んだ分の村人の経験値：釣り・おてつだい・宝探しで入る・1 日の上限・同じ日は 2 回足さない・まだ来ていない日は足さない', () => {
+  const PX = require('../tools/playxp.js');
+  assert.strictEqual(PX.playXpOf({ fish: 3, chores: 2, treasure: true }), 3 + 4 + 5);
+  assert.strictEqual(PX.playXpOf({ fish: 50, chores: 50 }), 30);
+  const life = { a: { xp: 10 }, b: { xp: 0 } }, play = { days: { '2026-12-12': { a: { fish: 2 }, x: { fish: 9 } }, '2026-12-13': { a: { chores: 1 } }, '2026-12-14': { a: { fish: 5 } } } };
+  const g = PX.stepPlayXp({ play, life, active: [{ key: 'a' }, { key: 'b' }], date: '2026-12-14' });
+  assert.deepStrictEqual(g, { a: 4 }); assert.strictEqual(life.a.xp, 14); assert.deepStrictEqual(life.a.playXpDays, ['2026-12-12', '2026-12-13']);
+  PX.stepPlayXp({ play, life, active: [{ key: 'a' }], date: '2026-12-14' }); assert.strictEqual(life.a.xp, 14);
+});
 (async () => {
   for (const [name, fn] of asyncTests) { await fn(); ok++; console.log('OK  ' + name); }
   console.log(`\nぜんぶ通りました（${ok} 件）`);

@@ -1881,6 +1881,9 @@ function stepDay(S) {
   if (inbox && inbox.joinComments) bonusXp(inbox.joinComments.filter((c) => Date.parse(c.timestamp) >= Date.parse(jst(addDays(date, -1), 0))).map(P.commentUser), IC.xp.comment);
   if (closedVoters.length) bonusXp(closedVoters, IC.xp.vote, '投票に参加した。');
 
+  // ---- 8.6 遊んだ分の経験値（釣り・おてつだい・宝探し・探索・畑。tools/playxp.js） ----
+  require('./playxp').stepPlayXp({ play: S.play, life, active, date, cfg: IC.playXp });
+
   // ---- レベル ----
   for (const v of active) {
     const L = life[v.key];
