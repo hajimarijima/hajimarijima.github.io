@@ -2339,7 +2339,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション', login: 'ログインボーナス' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -3164,13 +3164,15 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 //                     | { t: 'park' }（遊園地の入園：管理者だけ・その日 1 回 PARK_PRICE 枚。day.park）
 //                     | { t: 'work', job, act: 'in'|'out' }（in で時刻を残し、out で 時給 × 時間 ＋ 売れた数 × sale）
 export const PARK_PRICE = 50; // 遊園地の入園（島コイン。js/townevents.js のカードと同じ数）
+export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイン。js/dailycoin.js の画面と同じ数）
+//                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
 async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
   const C = coinCfg(cfg);
   if (!C.on) return res({ error: '島コインはまだ準備中です' }, 403);
   const view = async (extra = {}) => { // own：集めた着せ替えとインテリアのレシピ
     const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, P.ops).L, coin = mkHave(L, null, MK_COIN);
     await coinTopSeen(request, kv, v, coin, nowMs).catch(() => {}); // 島コインのみんなのランキング（並びが変わる時などだけ書く）
-    return res({ coin, own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], ms: (coinMissionSlots(cfg, day), day.ms), spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null, park: day.park ? 1 : 0 }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
+    return res({ coin, own: { looks: Array.isArray(L.looks) ? L.looks : [], furn: L.furn && typeof L.furn === 'object' && !Array.isArray(L.furn) ? L.furn : {} }, day: { coinIn: day.coinIn || 0, room: coinRoom(cfg, day), mis: day.mis || [], ms: (coinMissionSlots(cfg, day), day.ms), spins: day.spins || 0, workMin: day.workMin || 0, work: day.work || null, park: day.park ? 1 : 0, login: day.login ? 1 : 0 }, missions: C.missions, jobs: C.jobs, price: C.price, roulette: { min: C.roulette.min, max: C.roulette.max, perDay: C.roulette.perDay }, ...extra });
   };
   if (request.method === 'GET') return view();
   const save = () => kv.put(dk, JSON.stringify(day), { expirationTtl: DAY_TTL });
@@ -3240,6 +3242,15 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (day.park) return view({ park: 1 });
     if (!(await pay(PARK_PRICE, 'park'))) return res({ error: '島コインが足りない' }, 400);
     day.park = 1; await save(); return view({ park: 1, paid: PARK_PRICE });
+  }
+  if (t === 'daily') { // ログインボーナス（12/13 本人）：ログインした村人がその日（JST。day は pd:日付:人）に初めて開いた時に LOGIN_BONUS 枚。1 日 1 回（day.login で確かめ、2 回目は書かない）。
+    //   まず管理者（staff）だけ。みんなには config.coin.loginBonus.on。1 日の上限（dayMax）には数えない
+    const LB = { on: false, n: LOGIN_BONUS, ...(C.loginBonus && typeof C.loginBonus === 'object' ? C.loginBonus : {}) };
+    if (!LB.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    if (day.login) return view({ daily: { got: 0, n: LB.n } });
+    const n = Number.isInteger(LB.n) && LB.n > 0 && LB.n <= 1000 ? LB.n : LOGIN_BONUS;
+    day.login = 1; const op = dayCoin(day, n, 'login', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } });
+    await save(); return view({ daily: { got: op ? op.n : 0, n } });
   }
   if (t === 'work') {
     const job = String(body.job || '');

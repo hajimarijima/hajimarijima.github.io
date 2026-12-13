@@ -6024,6 +6024,19 @@ at('新しい建物と村人の出来事（ためし）：管理者か手元だ�
   assert.ok(/export const PARK_PRICE = 50;/.test(fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8')), '受け口と同じ値段');
 });
 
+t('毎日のログインボーナスの画面：受け口に頼むだけ（端末で足さない）・管理者だけ・ログインしていない人には出さない・ガチャのドット絵のコイン・字は 1 行', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'dailycoin.js'), 'utf8'), common = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8'), panel = fs.readFileSync(path.join(ROOT, 'js', 'play', 'coinpanel.js'), 'utf8');
+  const wk = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8');
+  assert.ok(src.includes("api(cfg, '/play/coin', { t: 'daily' })") && !/localStorage\.setItem\([^)]*coin/i.test(src), '島コインは受け口が足す');
+  assert.ok(/if \(!pub && !m\.body\.staff\) return;/.test(src) && /if \(!\(m && m\.status === 200 && m\.body\)\) return;/.test(src), 'まず管理者だけ・ログインした人だけ');
+  assert.ok(/export const LOGIN_BONUS = 50;/.test(src) && /export const LOGIN_BONUS = 50;/.test(wk), '受け口と同じ 50 枚');
+  const svg = (s) => (/COIN_SVG = "([^"]+)"/.exec(s) || [])[1];
+  assert.ok(svg(src) && svg(src) === svg(panel), 'ガチャのページと同じドット絵のコイン');
+  assert.ok(!/魔法陣|マイクラ|マインクラフト/.test(src), '魔法陣・作品の名前を使わない');
+  for (const c of ['.dlb-t{', '.dlb-d{', '.dlb-n{', '.dlb-h{', '.dlb-ok{']) assert.ok(new RegExp(c.replace(/[.{]/g, '\\$&') + '[^}]*white-space:nowrap').test(src), c + ' は 1 行');
+  assert.ok(common.includes("import('./dailycoin.js').then((m) => m.dailyCoin(cfg))") && /loggedIn\(cfg\)/.test(common), 'どのページでも、ログインの印がある時だけ読む');
+});
+
 t('遊んだ分の村人の経験値：釣り・おてつだい・宝探しで入る・1 日の上限・同じ日は 2 回足さない・まだ来ていない日は足さない', () => {
   const PX = require('../tools/playxp.js');
   assert.strictEqual(PX.playXpOf({ fish: 3, chores: 2, treasure: true }), 3 + 4 + 5);

@@ -136,6 +136,8 @@ export function nav(current) {
     gatePage(cfg, current);
     root.classList.remove('pg-wait');
     import('./mine.js').then((m) => m.setupMine()).catch((e) => console.warn('自分の村人の表示', e));
+    // 毎日のログインボーナス（島コイン 50 枚。まず管理者だけ。足すのは受け口）：ログインの印がある時と、手元の見本だけ読み込む
+    if (cfg && cfg.coin && cfg.coin.on && (loggedIn(cfg) || (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && /[?&]demo-me=1\b/.test(location.search)))) import('./dailycoin.js').then((m) => m.dailyCoin(cfg)).catch(() => {});
   });
 }
 

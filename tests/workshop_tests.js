@@ -484,6 +484,15 @@ module.exports = function workshopTests({ at, t, ROOT }) {
       r = await call('/play/coin', tk, { t: 'park' }); assert.strictEqual(r.status, 400, '30 枚では入れない'); assert.match(r.j.error, /足りない/);
       { const d2 = JSON.parse(store.get(dk)); d2.gains = d2.gains.filter((g) => g.src !== 'park'); store.set(dk, JSON.stringify(d2)); } // 下のガチャ・毎日の更新の数は入園の前（80 枚）にもどす
       store.delete('staff:bob'); assert.strictEqual((await call('/play/coin', tk, { t: 'park' })).status, 403, '入園はまだ管理者だけ'); store.set('staff:bob', '{}');
+      // 毎日のログインボーナス（管理者だけ）：その日 1 回 50 枚（1 日の上限 dayMax には数えない）。2 回目は足さない・書かない。ログインしていない人は 401
+      assert.strictEqual(W.LOGIN_BONUS, 50);
+      assert.strictEqual((await call('/play/coin', undefined, { t: 'daily' })).status, 401, 'ログインしていない人はもらえない');
+      store.delete('staff:bob'); assert.strictEqual((await call('/play/coin', tk, { t: 'daily' })).status, 403, 'ログインボーナスはまだ管理者だけ'); store.set('staff:bob', '{}');
+      r = await call('/play/coin', tk, { t: 'daily' }); assert.strictEqual(r.status, 200, JSON.stringify(r.j)); assert.deepStrictEqual([r.j.daily.got, r.j.coin, r.j.day.login, r.j.day.room], [50, 130, 1, 0], '50 枚・上限を使い切っていてももらえる');
+      { const n0 = store.get(dk); r = await call('/play/coin', tk, { t: 'daily' }); assert.deepStrictEqual([r.j.daily.got, r.j.coin], [0, 130], '同じ日は 2 回もらえない'); assert.strictEqual(store.get(dk), n0, '2 回目は書かない'); }
+      assert.ok(JSON.parse(store.get(dk)).gains.some((g) => g.t === 'coin' && g.src === 'login' && g.n === 50), 'その日の記録（pd:日付:人）に残る');
+      assert.strictEqual(WS.applyOp(C, { coin: 0, inv: [] }, { t: 'coin', n: 50, src: 'login' }).ok, true, '毎日の更新で L.coin に入る');
+      { const d3 = JSON.parse(store.get(dk)); d3.gains = d3.gains.filter((g) => g.src !== 'login'); store.set(dk, JSON.stringify(d3)); } // 下の数はボーナスの前（80 枚）にもどす
       assert.strictEqual((await call('/play/coin', tk, { t: 'gacha', kind: 'look' })).status, 400, '300 枚ないとガチャは引けない（1 回 300）');
       // 毎日の更新：pd の gains の coin を L.coin に当てる（simulate と同じ答え）
       const P = JSON.parse(store.get(dk)).gains;
