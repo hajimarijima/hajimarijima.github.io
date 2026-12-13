@@ -2953,5 +2953,22 @@
   "display": "saya.64_s2",
   "via": "dm",
   "joinedAt": "08:44"
+ },
+ {
+  "key": "b8359c1218",
+  "igId": "d4f1cdd1e81fcfc8",
+  "name": "hassi.2013",
+  "userHash": "3308e66f1aeeca60",
+  "skin": 50,
+  "joined": "2026-12-13",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "10-17",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "hassi.2013",
+  "joinedAt": "09:38"
  }
 ]
