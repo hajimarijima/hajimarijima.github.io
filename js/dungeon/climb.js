@@ -648,24 +648,26 @@ function statHtml(run, src) {
 // 長い名前は字を小さくして 1 行に全部入れる（切らない）
 function fitNames() { for (const s of document.querySelectorAll('.dgc-tn>span, .dgc-team li>b, .dgc-sk1 b, .dgc-bag div>small, .dgc-gl span, .dgc-pts span, .dgc-tw .dgc-t3, .dgc-tw li>button>b')) { let f = parseFloat(getComputedStyle(s).fontSize) || 12; while (s.scrollWidth > s.clientWidth + 1 && f > 8) s.style.fontSize = --f + 'px'; } }
 const statOf = (L) => L.stat || Object.fromEntries(Object.entries(L.dealt || {}).map(([k, n]) => [k, { d: n }])); // 前の版の記録は攻撃だけ
-// 1 階ごとの表：1 人ずつの活やく・ドロップ。1.5 秒で次の階へ（「止める」で止まる）
+// 1 階ごとの表：1 人ずつの活やく・ドロップ。5 秒で次の階へ（横のバーが減っていく）（「止める」で止まる）
 let autoT = null;
 function viewFloor(run, auto) {
   const L = run.last || { floor: run.floor, dealt: {}, drop: {} };
   const src = statOf(L);
   const drops = Object.entries(L.drop || {});
   C.root.innerHTML = `<section class="dg-panel dgc dgc-res">
-    <div class="dgc-top"><b>${C.icon('check', { size: 18 })}<span>${L.floor}階 クリア</span></b><small id="dgccount">${auto ? '次へ 1.5秒' : ''}</small></div>
+    <div class="dgc-top"><b>${C.icon('check', { size: 18 })}<span>${L.floor}階 クリア</span></b><small id="dgccount">${auto ? '次の階まで 5 秒' : ''}</small></div>${auto ? '<div class="dgc-nextbar" id="dgcnb"><i></i></div>' : ''}
     <div class="dgc-statw" id="dgcstat">${statHtml(run, src)}</div>
     <h3 class="dgc-h">ドロップ</h3>
     <p class="dgc-drops">${drops.length ? drops.map(([k, n]) => `<span>${dropIc(k)}${F.DROP[k].name}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="none">なし</span>'}</p>
     <div class="dgc-2b"><button type="button" class="dg-btn sub" id="dgcstop">止める</button><button type="button" class="dg-btn" id="dgcnext">すぐ次へ</button></div>
   </section>`;
-  const go = () => { clearTimeout(autoT); autoT = null; F.nextFloor(run); C.save(); C.battle(); };
+  let tick = null, sec = 5;
+  const go = () => { clearTimeout(autoT); autoT = null; clearInterval(tick); F.nextFloor(run); C.save(); C.battle(); };
   $('#dgcnext').addEventListener('click', go);
-  $('#dgcstop').addEventListener('click', () => { clearTimeout(autoT); autoT = null; const c = $('#dgccount'); if (c) c.textContent = '止めている'; $('#dgcstop').disabled = true; $('#dgcnext').textContent = 'つづける'; });
+  $('#dgcstop').addEventListener('click', () => { clearTimeout(autoT); autoT = null; clearInterval(tick); const nb = $('#dgcnb'); if (nb) nb.classList.add('stop'); const c = $('#dgccount'); if (c) c.textContent = '止めている'; $('#dgcstop').disabled = true; $('#dgcnext').textContent = 'つづける'; });
   clearTimeout(autoT);
   if (auto && !qs.has('dgstop')) autoT = setTimeout(() => { if (run === C.getRun() && run.phase === 'next') go(); }, 5000); // 次の階へは 5 秒待ってから（12/13 本人）
+  if (autoT) tick = setInterval(() => { sec--; const c = $('#dgccount'); if (!c || sec <= 0) { clearInterval(tick); return; } c.textContent = `次の階まで ${sec} 秒`; }, 1000);
   done();
 }
 // 10 階ごとの恵み
@@ -868,6 +870,7 @@ function addStyle() {
 .dgc-ep.on{transform:translateY(-4px);border-color:var(--ec);box-shadow:0 6px 0 #0c0816,0 0 18px var(--ec)}.dgc-ep.on .dgc-mc{opacity:.6}
 .dgc-epi{position:relative;grid-column:1;grid-row:1/span 6;align-self:center;display:grid;place-items:center;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ec) 45%,#2a2140),#1a1428 70%);box-shadow:0 0 0 2px var(--ec),0 0 14px color-mix(in srgb,var(--ec) 60%,transparent)}
 .dgc-ep b{position:relative;grid-column:2;font-size:min(20px,5.2vw);white-space:nowrap;color:color-mix(in srgb,var(--ec) 45%,#fff)}.dgc-ep small{position:relative;grid-column:2;font-size:min(13px,3.4vw);font-weight:700;color:rgba(255,255,255,.6);white-space:nowrap}.dgc-ep em{position:relative;grid-column:2;font-style:normal;font-size:min(16px,4.2vw);font-weight:800;white-space:nowrap}
+.dgc-nextbar{height:10px;margin:-2px 0 4px;border-radius:5px;background:#eadfcb;overflow:hidden;flex:none}.dgc-nextbar i{display:block;height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#f5b041,#e07a1f);animation:dgcnb 5s linear forwards}.dgc-nextbar.stop i{animation-play-state:paused;background:#c9bba3}@keyframes dgcnb{from{width:100%}to{width:0}}
 .dgc-epgo{flex:none}.dgc-epgo:disabled{opacity:.55}
 @keyframes dgcepspin{to{transform:translate(-50%,-50%) rotate(360deg)}}@media (prefers-reduced-motion:reduce){.dgc-ep .dgc-mc{animation:none}}
 .dgc-lock{gap:12px!important}.dgc-lkv{position:relative;overflow:hidden;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;border-radius:16px;background:linear-gradient(170deg,#2a2140,#171126 70%);color:#fff;padding:20px 10px}
