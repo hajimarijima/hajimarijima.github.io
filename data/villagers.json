@@ -3240,5 +3240,23 @@
   "joinedAt": "22:56",
   "profileAt": "2026-12-13T13:59:46.040Z",
   "mbti": "ENFP"
+ },
+ {
+  "key": "f895706022",
+  "igId": "47ca00de85cfe8fa",
+  "name": "miri.h_0920",
+  "userHash": "3f3bb3629b246ba5",
+  "skin": 179,
+  "joined": "2026-12-14",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "09-20",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "miri.h_0920",
+  "via": "dm",
+  "joinedAt": "03:10"
  }
 ]
