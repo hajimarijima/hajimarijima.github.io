@@ -321,6 +321,11 @@ export function localPost() {
     if (path === '/tennis/rpup') return { ok: true, parts: 1 };
     if (path === '/tennis/rank') return { top: [{ rk: 1, nm: 'いちばんの人のながい名前', r: 1100, g: 9, w: 8 }, { rk: 2, nm: 'admin', r: 1040, g: 5, w: 3 }, { rk: 3, nm: 'むらびと', r: 1016, g: 2, w: 1 }, { rk: 4, nm: 'さんかく', r: 984, g: 3, w: 1 }], me: { rk: 2, nm: 'admin', r: 1040, g: 5, w: 3 }, n: 4, staff: true };
     if (path === '/tennis/rp') return { error: 'none' };
+    if (path === '/tennis/cup') { // 大会の申し込み（端末だけで確かめる時。見本の 3 人＋自分）
+      let me = !!get('cup'); if (b.act === 'join') me = true; else if (b.act === 'leave') me = false; put('cup', me);
+      const list = [{ nm: 'いちばんの人のながい名前ながい名前', skin: 12 }, { nm: 'むらびと', skin: 30 }, { nm: 'さんかく', skin: 55 }, ...(me ? [{ nm: 'admin', skin: 7 }] : [])];
+      return { ok: true, in: me, n: list.length, list, staff: true };
+    }
     if (path === '/tennis/ice') return { ice: [], turn: false };
     if (b.proto !== PROTO) return { error: 'reload' };
     let r = get(b.code);

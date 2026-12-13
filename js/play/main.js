@@ -593,7 +593,7 @@ async function main() {
     if (!tnEl) return;
     who.style.position = on ? 'static' : ''; // テニスの間は、上に固定の名前の行を外す（得点板・抜けるボタンが隠れる）
     if (on && guest) { tnEl.innerHTML = '<p class="tn-guest" style="margin:0;padding:40px 12px;text-align:center;font-weight:800;font-size:16px;background:#fff;border-radius:14px;white-space:nowrap">ログインすると遊べる</p>'; return; } // ゲーセンと同じ案内
-    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff) }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff), cup: !!(W.config && W.config.tnCup && W.config.tnCup.on) }); window.PLAY.tennis = tn; tnTop(); }); return; }
     if (on && tn && tn.pause) tnTop();
     if (tn && tn.pause) tn.pause(!on);
   }

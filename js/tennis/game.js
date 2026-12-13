@@ -3,7 +3,7 @@
 //   相手は今はコンピューター（makeNpc）。オンラインにする時は opponent をネットの相手（WebRTC の入力）に差しかえる。
 import * as THREE from 'three';
 import { makeCharacter, animate, setAccent, chibiOf } from '../character.js';
-import { skinSrc, skinSlim, skinUrl } from '../common.js';
+import { skinSrc, skinSlim, skinUrl, faceCanvas } from '../common.js';
 import { COURT, SWING, SKILLS, SKILL_KEYS, LEVELS, LEVEL_KEYS, TIMING_WORD, GRADE, SHOTS, sideSign, netHeightAt, trajectory, pointText, isDeuceCourt } from './rules.js';
 import { makeMatch, makeNpc, interceptFor, facingYaw } from './match.js';
 import { sfx, clap, unlock, soundOn, setSound } from './sfx.js';
@@ -45,6 +45,11 @@ const CSS = `
 .tn-rp .t{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden}
 .tn.tn-replay .tn-stick,.tn.tn-replay .tn-btns,.tn.tn-replay .tn-keys,.tn.tn-replay .tn-pad,.tn.tn-replay .tn-rpad{display:none!important}
 .tn-rpl .tn-go{height:40px;margin-top:6px;font-size:14px}
+.tn-rpi{display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left}
+.tn-rpi .tn-face{width:24px;height:24px;background:#24508a}
+.tn-rpi .tn-face canvas{width:24px;height:24px}
+.tn-rpi .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tn-rpi small{flex:none;font-size:12px;font-weight:700;opacity:.9}
 .tn-two{display:flex;gap:8px}
 .tn-two .tn-go{flex:1;min-width:0}
 .tn-rkl{max-height:min(44vh,370px);overflow:auto;margin-top:6px}
@@ -126,6 +131,12 @@ const CSS = `
 .tn-go{margin-top:12px;width:100%;height:48px;border:0;border-radius:14px;background:#f08a24;color:#fff;font:900 18px ${FONT};white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 #b8620c}
 .tn-go.sub{background:#fff;color:#1d2433;border:2px solid #e3d7c0;box-shadow:none;margin-top:8px;height:42px;font-size:15px}
 .tn-go.alt{background:#3a72b8;box-shadow:0 3px 0 #24508a}
+.tn-go.cup{background:#d23c3c;box-shadow:0 3px 0 #8e2020}
+.tn-go:disabled{opacity:.6;cursor:default}
+.tn-cup-n{margin:10px 0 0;font-weight:900;font-size:15px}
+.tn-cup .tn-rkl{max-height:min(30vh,260px)}
+.tn-face{flex:none;width:26px;height:26px;border-radius:5px;overflow:hidden;background:#e3d7c0}
+.tn-face canvas{display:block;width:26px;height:26px;image-rendering:pixelated}
 .tn-code{margin:4px 0 8px;line-height:1.1;font:900 46px ${FONT};letter-spacing:.2em;padding-left:.2em;white-space:nowrap;color:#1d2433}
 .tn-wait{margin:10px 0 0;font-size:14px;font-weight:800;color:#3a72b8;white-space:nowrap}
 .tn-wait i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3a72b8;margin-right:6px;vertical-align:1px;animation:tnBlink 1s ease-in-out infinite alternate}
@@ -390,7 +401,8 @@ function legs(P, crouch, spread) {
 
 // ---------- 開く ----------
 // staff：管理者だけの物（右上のつなぎ方の 1 行）を出すか。net：友だちとの対戦。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
-export function openTennis({ host, me = null, standalone = false, net = null, staff = false } = {}) {
+// cup：テニス大会の申し込みを出すか（12/13 は管理者だけでテスト。config の tnCup.on でみんなに）
+export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false } = {}) {
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
@@ -819,15 +831,40 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
+      ${staff || cup ? '<button type="button" class="tn-go cup tn-m-cup">テニス大会に申し込む</button>' : ''}
       <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">リプレイ</button></div>
       <p class="tn-rec tn-rkme tn-myrec">自分の記録 …</p>
       ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
     wireNote(); lobbyCount(); myRecLine();
+    const cupB = ov.querySelector('.tn-m-cup'); if (cupB) cupB.addEventListener('click', () => cupScreen());
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
     ov.querySelector('.tn-m-rp').addEventListener('click', () => replayScreen());
     ov.querySelector('.tn-m-rk').addEventListener('click', () => rankScreen());
+  }
+  // ---------- テニス大会の申し込み（受け口の /tennis/cup。D1 の tncup 1 行） ----------
+  let cupVs = null;
+  const cupVillagers = async () => cupVs || (cupVs = await fetch('data/villagers.json').then((r) => r.json()).catch(() => null)) || [];
+  async function cupScreen(act = '') {
+    running = false; ov.hidden = false; quitBtn.hidden = true;
+    ov.innerHTML = `<div class="tn-card tn-cup"><h2>テニス大会</h2><p class="sub">参加する人 募集中！</p>
+      <p class="tn-rec">日にち・ルールは、決まったらお知らせします</p>
+      <button type="button" class="tn-go cup tn-cup-go" disabled>読みこみ中…</button>
+      <p class="tn-rec tn-cup-me"></p><p class="tn-cup-n"></p><div class="tn-rkl tn-cupl"></div>
+      <button type="button" class="tn-go sub tn-back">もどる</button></div>`;
+    ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
+    const j = await post('/tennis/cup', act ? { act } : {}).catch(() => null), go = ov.querySelector('.tn-cup-go'); if (!go || !go.isConnected) return;
+    if (!j || !j.ok) { go.textContent = j && j.error === 'full' ? 'いっぱいになりました' : '読めませんでした'; return; }
+    go.disabled = false; go.textContent = j.in ? '参加をやめる' : '参加する'; go.classList.toggle('sub', !!j.in); go.classList.toggle('cup', !j.in);
+    ov.querySelector('.tn-cup-me').textContent = j.in ? '申し込みました！ 当日をお楽しみに' : '';
+    ov.querySelector('.tn-cup-n').textContent = `参加する人 ${j.n} 人`;
+    const box = ov.querySelector('.tn-cupl');
+    box.innerHTML = j.list.length ? j.list.map((x, i) => `<div class="tn-rkr"><b>${i + 1}</b><i class="tn-face"></i><span>${esc(x.nm)}</span></div>`).join('') : '<p class="tn-rec">まだだれもいません</p>';
+    // 顔（スキン）：受け口の k を島の村人（data/villagers.json の key か name）と合わせる。見つからない人は 0 番の顔
+    const vs = await cupVillagers(), faces = box.querySelectorAll('.tn-face');
+    j.list.forEach((x, i) => { const v = vs.find((y) => y.key === x.k || y.name === x.k); faceCanvas(v || (x.skin != null ? x.skin : 0), 26).then((c) => { if (faces[i] && faces[i].isConnected) faces[i].appendChild(c); }); });
+    go.addEventListener('click', () => { if (!j.in || confirm('テニス大会の参加をやめますか？')) cupScreen(j.in ? 'leave' : 'join'); });
   }
   // ---------- 見返す（リプレイ）：この端末の IndexedDB だけ（受け口・D1 には送らない）。直近 RP_KEEP 試合 ----------
   function saveRec(res) {
@@ -887,14 +924,19 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     }));
   }
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const rpLabel = (m) => { const d = new Date(m.at); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　${m.res || '途中まで'} ${(m.g || [0, 0]).join('-')}（${mmss(m.dur || 0)}）`; };
+  const rpLabel = (m) => { const d = new Date(m.at); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　${m.res || '途中まで'} ${(m.g || [0, 0]).join('-')}`; };
+  // 相手の名前：受け口が付けた島の名前（look.nm）。前の記録や見本は「あいて」
+  const oppNm = (pl) => (pl && typeof pl.nm === 'string' && pl.nm ? pl.nm.slice(0, 12) : 'あいて');
+  const lookV = (pl) => ({ skin: pl && Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl && pl.look, skinBody: pl && pl.skinBody, body: pl && pl.body });
   async function replayScreen() {
     running = false; ov.hidden = false; quitBtn.hidden = true;
     ov.innerHTML = `<div class="tn-card"><h2>リプレイ</h2><p class="sub">この端末に残した、さいきんの ${RP_KEEP} 試合</p><div class="tn-rpl"><p class="tn-rec">読みこみ中…</p></div><button type="button" class="tn-go sub tn-back">もどる</button></div>`;
     ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
     const list = await listReplays(), box = ov.querySelector('.tn-rpl'); if (!box) return;
     if (!list.length) { box.innerHTML = '<p class="tn-rec">まだありません（オンライン対戦のあとに残ります）</p>'; return; }
-    box.innerHTML = list.map((m) => `<button type="button" class="tn-go alt tn-rpi" data-id="${esc(m.id)}">${esc(rpLabel(m))}</button>`).join('');
+    box.innerHTML = list.map((m) => `<button type="button" class="tn-go alt tn-rpi" data-id="${esc(m.id)}"><i class="tn-face"></i><span class="nm">vs ${esc(oppNm(m.look))}</span><small>${esc(rpLabel(m))}</small></button>`).join('');
+    const faces = box.querySelectorAll('.tn-face'); // 相手の顔（スキン）
+    list.forEach((m, i) => faceCanvas(lookV(m.look), 24).then((c) => { if (faces[i] && faces[i].isConnected) faces[i].appendChild(c); }));
     box.querySelectorAll('.tn-rpi').forEach((b) => b.addEventListener('click', () => playReplay(b.dataset.id)));
   }
   async function playReplay(id, rObj = null, who = '', back = 'list') {
@@ -902,7 +944,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     sbNm[0].textContent = who || myName;
     const pl = r.look || {};
     setOpp({ display: 'あいて', skin: Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl.look, skinBody: pl.skinBody, body: pl.body, profile: pl.color ? { color: pl.color } : undefined }, 0x2a62d8); G.oppOnline = true;
-    oppName = 'あいて'; sbNm[1].textContent = oppName;
+    oppName = oppNm(pl); sbNm[1].textContent = oppName;
     running = false; ov.hidden = true; quitBtn.hidden = true; dbgEl.hidden = true; clkEl.hidden = true; trailPts.length = 0;
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     G.replay = { r, t: 0, speed: 1, paused: false, sc: -1, shown: -1, drag: false, back };
@@ -1031,7 +1073,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
   function startOnline(L, T) {
     const pl = L.peerLook || {};
     setOpp({ display: 'あいて', skin: Number.isInteger(pl.skin) ? pl.skin : NPC_SKIN, look: pl.look, skinBody: pl.skinBody, body: pl.body, profile: pl.color ? { color: pl.color } : undefined }, 0x2a62d8); G.oppOnline = true;
-    oppName = 'あいて'; sbNm[1].textContent = oppName;
+    oppName = oppNm(pl); sbNm[1].textContent = oppName;
     const host = L.side === 0;
     G.online = T; G.isHost = host; G.inbox = [];
     G.M = makeMatch({ seed: (Date.now() & 0xffff) + 1, firstServer: host ? 0 : 1, skills: ['smash', 'smash'], easy: [true, true], online: true }); // 部屋を作った人からサーブ
