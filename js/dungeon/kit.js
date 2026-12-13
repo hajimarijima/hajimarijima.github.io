@@ -6,9 +6,9 @@
 // 紋章は 1 人 1 つだけ（12/12。録画のキャラのパッシブと同じ形：名前・「いつ」・「何が起きる」）。役職ごとに 1 つ付ける
 //   when：いつ（短く）・d：何が起きる（1 行）。at：その階までたどり着くと手に入る
 export const EMB = {
-  blaze: { name: '烈火の紋章', icon: 'flame#ff6a5a', when: 'いつも', d: '攻撃 +20%', at: 0, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.2; } },
-  aegis: { name: '守護の紋章', icon: 'shield#7cb8ff', when: '戦いの始め', d: 'HP 25% のシールド', at: 0, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.25); } },
-  mender: { name: '癒し手の紋章', icon: 'heart#7be08a', when: '回復する時', d: '回復の量 +25%', at: 0, on: (f) => { f.healMul = (f.healMul || 1) * 1.25; } },
+  blaze: { name: '烈火の紋章', icon: 'flame#ff6a5a', when: 'いつも', d: '攻撃 +12%', at: 0, on: (f) => { f.atkMul = (f.atkMul || 1) * 1.12; } },
+  aegis: { name: '守護の紋章', icon: 'shield#7cb8ff', when: '戦いの始め', d: 'HP 30% のシールド', at: 0, on: (f) => { f.sh = (f.sh || 0) + Math.round(f.maxHp * 0.3); } },
+  mender: { name: '癒し手の紋章', icon: 'heart#7be08a', when: '回復する時', d: '回復の量 +30%', at: 0, on: (f) => { f.healMul = (f.healMul || 1) * 1.3; } },
   first: { name: '先手の紋章', icon: 'chevrons-right#8fd8ff', when: '戦いの始め', d: 'ゲージ +50 で先に動く', at: 5, on: (f) => { f.g0 = Math.min(90, (f.g0 || 0) + 50); } },
   gale: { name: '疾風の紋章', icon: 'wind#8fd8ff', when: 'いつも', d: '速さ +20%', at: 10, on: (f) => { f.spdMul = (f.spdMul || 1) * 1.2; } },
   venom: { name: '毒牙の紋章', icon: 'droplet#86e85a', when: '毒にした時', d: '毒のダメージ +50%', at: 10, on: (f) => { f.poisonMul = (f.poisonMul || 1) * 1.5; } },
@@ -54,8 +54,10 @@ export const EMB = {
   j_hx3: { name: '怨念の紋章', icon: 'moon#c08aff', when: '仲間が倒れた時', d: '攻撃と速さ +20%', job: 'hex', lv: 30, on: (f) => { f.mourn = 0.2; } },
 };
 // 持っているか：at（その階に着いた）・boss（宝箱から出た＝got）・rec（記録の数）・job（その役職の Lv）
-export function embHave(k, { top = 0, job = null, lv = 0, got = [], rec = {} } = {}) {
+//   rand：紋章をランダムで手に入れる形（config.adventure.emblemRandom）。だれでも使える 15 個は、はじめに 3 つ（at が 0）から選んだ 1 つと、宝箱から出た物（got）だけ
+export function embHave(k, { top = 0, job = null, lv = 0, got = [], rec = {}, rand = false } = {}) {
   const E = EMB[k]; if (!E) return false;
+  if (rand && !E.job && !E.boss && !E.rec) return got.includes(k);
   if (E.job) return E.job === job && lv >= E.lv;
   if (E.boss) return got.includes(k);
   if (E.rec) return (rec[E.rec.k] || 0) >= E.rec.n;
@@ -68,6 +70,21 @@ export const BOSS_EMB = Object.fromEntries(Object.entries(EMB).filter(([, E]) =>
 export const BOSS_EMB_P = 0.12;
 
 export const embOpen = (E, top) => (top || 0) >= E.at;
+// ---- ランダムの形（12/13 本人「紋章の手に入れ方もうちょっとランダムに」）：だれでも使える紋章 15 個は、はじめに 3 つ（STARTER）から 1 つ選び、のこり（選ばなかった 2 つも）は強い敵（5 の倍数の階）と大ボスの宝箱から出る ----
+//   出る割合：強い敵 elite＋深さ 1 階ごとに eliteUp（eliteMax まで）・大ボスの宝箱 boss（どの階も同じ）
+//   出る物：まだ持っていない物から。at が「今の階＋ahead」より深い物は出ない（深い階ほど良い物が出る）。今の階より浅い物は deep 倍出やすい
+//   もう持っている物は出ない（全部持っていたら出ない）。同じ挑戦で同じ物は 1 回だけ
+export const EMB_RAND = { elite: 0.04, eliteUp: 0.0006, eliteMax: 0.1, boss: 0.3, ahead: 20, deep: 2 };
+export const randEmbKeys = Object.keys(EMB).filter((k) => !EMB[k].job && !EMB[k].boss && !EMB[k].rec);
+export const STARTER = randEmbKeys.filter((k) => EMB[k].at === 0); // 烈火・守護・癒し手
+export function rollRandEmb(R, floor, kind, pool) {
+  const C = EMB_RAND, p = kind === 'boss' ? C.boss : Math.min(C.eliteMax, C.elite + C.eliteUp * floor);
+  const L = (pool || []).filter((k) => randEmbKeys.includes(k) && EMB[k].at <= floor + C.ahead);
+  if (!L.length || R() >= p) return null;
+  const w = L.map((k) => (EMB[k].at <= floor ? C.deep : 1)), sum = w.reduce((a, b) => a + b, 0);
+  let x = R() * sum; for (let i = 0; i < L.length; i++) { x -= w[i]; if (x < 0) return L[i]; }
+  return L[L.length - 1];
+}
 // 冒険の装備：大ボスの素材の名前と見た目をそのまま生かす（作ると自動で身につく・段は 2 つ）。look は模型に着せる色
 // 冒険の装備：大ボスごとに 全部位（武器・頭・胸・足）。素材は大ボスごとに ノーマル・レア・激レア の 3 種類
 //   ★1＝ノーマル 3 / ★2＝ノーマル 6・レア 2・秘伝 1 / ★3＝ノーマル 4・レア 3・激レア 1（1 段上の強さ・金の光る枠）
@@ -116,7 +133,7 @@ export function wornForge(fg, fw) {
 export const forgeLook = (fg) => Object.entries(fg || {}).reduce((o, [k, l]) => (FORGE[k] && l > 0 ? Object.assign(o, FORGE[k].look(l)) : o), {});
 // おすすめ（役わりごと）：手に入れた中から上の物
 const REC_EMB = { dps: ['star', 'slayer', 'backwater', 'blaze'], tank: ['phoenix', 'bulwark', 'aegis'], heal: ['banner', 'mender'], debuff: ['venom', 'gale', 'first'] };
-export function recEmb(role, top) { return (REC_EMB[role] || REC_EMB.dps).find((k) => embOpen(EMB[k], top)) || 'blaze'; }
+export function recEmb(role, top, has = null) { return (REC_EMB[role] || REC_EMB.dps).find((k) => (has ? has(k) : embOpen(EMB[k], top))) || 'blaze'; }
 // 前の形（{ b, s }・セット）からも 1 つを取り出す
 export const embKey = (e) => (typeof e === 'string' ? e : e && e.b) || null;
 

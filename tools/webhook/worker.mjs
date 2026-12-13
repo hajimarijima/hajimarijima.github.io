@@ -1231,7 +1231,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   if (path === '/play/care') return careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 村人のお世話（ためし・管理者だけ。config.care）
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
   if (path === '/play/arcade/score') return arcadeScore(request, body, { kv, v, date, nowMs, res }); // ゲーセンの記録（最高記録を上げた時だけ書く）
-  if (path === '/play/dungeon') return dungeonRec(body, { kv, v, date, cfg, nowMs, res }); // 冒険の最高階・ドロップ（10 階ごとのまとめ 1 回。みんなには config.adventure.on）
+  if (path === '/play/dungeon') return dungeonRec(body, { request, kv, env, v, date, cfg, nowMs, res }); // 冒険の最高階・ドロップ（10 階ごとのまとめ 1 回。みんなには config.adventure.on）
   if (path === '/me/settings') {
     // 鉱石の持ち方（oreMode）と誕生日（birthday 'MM-DD'）。片方だけでもよい。送った項目が変な値なら 400
     //   倉庫はなくした（2026-12-11）。新しい画面は oreMode を送らない。古い画面の storage は受けるが、tools/play.js・oremode.js が自分で持つ扱いにする
@@ -1694,12 +1694,13 @@ export function arcadeRank(rows, row, keep = ARCADE_KEEP) {
 }
 async function arcadeTop(request, env, kv) {
   const game = new URL(request.url).searchParams.get('game') || '';
-  if (!ARCADE_GAMES[game] && game !== 'coin') return cors(env, jsonRes({ error: 'bad game' }, 400)); // coin：島コインのいまの枚数（下の coinTopSeen）
-  const keep = game === 'coin' ? COIN_TOP_KEEP : ARCADE_KEEP;
+  if (!ARCADE_GAMES[game] && game !== 'coin' && game !== 'dg') return cors(env, jsonRes({ error: 'bad game' }, 400)); // dg：冒険の最高の階（下の dgTopSeen） // coin：島コインのいまの枚数（下の coinTopSeen）
+  const keep = game === 'coin' ? COIN_TOP_KEEP : game === 'dg' ? DG_TOP_KEEP : ARCADE_KEEP;
   const cache = arcCache(), ck = arcTopReq(request, game);
   if (cache) { const hit = await cache.match(ck).catch(() => null); if (hit) return hit; }
   let t = await readJ(kv, 'art:' + game, { rows: [] });
-  if (game === 'coin' && !t.full) t = (await coinTopRebuild(env, kv, Date.now()).catch(() => null)) || t; // まだ全員分を作っていない時は、ここで 1 回作る（あとは 15 分ごとの cron）
+  if (game === 'coin' && !t.full) t = (await coinTopRebuild(env, kv, Date.now()).catch(() => null)) || t;
+  if (game === 'dg' && !t.full) t = (await dgTopRebuild(kv, Date.now()).catch(() => null)) || t; // 冒険：表がまだない時だけ dgr: を 1 回読んで作る // まだ全員分を作っていない時は、ここで 1 回作る（あとは 15 分ごとの cron）
   const top = (Array.isArray(t.rows) ? t.rows : []).slice(0, keep).map((r) => (r.st ? { v: null, s: r.s, st: 1 } : { v: r.v, s: r.s }));
   const r = cors(env, jsonRes({ game, top, keep, ...(game === 'coin' && t.at ? { at: t.at } : {}) }));
   r.headers.set('Cache-Control', `public, max-age=${ARCADE_TOP_SEC}`);
@@ -1902,11 +1903,13 @@ export function dungeonCheck(me, body, nowMs) {
   }
   return { run, mode, fl, step, drops, key };
 }
-async function dungeonRec(body, { kv, v, date, cfg, nowMs, res }) {
+async function dungeonRec(body, { request, kv, env, v, date, cfg, nowMs, res }) {
   if (!advOpen(cfg) && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
   const me = await readJ(kv, 'dgr:' + v, { top: 0, clears: 0, bag: {}, run: null, d: date, n: 0 });
   const save = body && typeof body.save === 'string' && body.save.length <= DG_SAVE_MAX && body.save[0] === '{' ? body.save : null, act = body && body.do;
   if (act === 'get') return res({ top: me.top || 0, clears: me.clears || 0, job: me.job || null, save: me.save || null });
+  // 冒険は村人 Lv（config.adventure.classLv）から（12/13）。公開の life.json の Lv で見る（読めない時・life.json にいない管理者用の村人は通す）。管理者は Lv に関係なく
+  { const need = (cfg.adventure && cfg.adventure.classLv) || 5, life = await siteFile(env, 'life', nowMs), L = life && life[v]; if (L && (L.level || 1) < need && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'lv', need }, 403); }
   if (act === 'job' || act === 'save') {
     if (act === 'job' && !DG_JOBS.includes(body.job)) return res({ error: 'bad op' }, 400);
     if (act === 'job' && me.job) return res({ job: me.job }); // 1 回決めたら変えられない
@@ -1924,8 +1927,10 @@ async function dungeonRec(body, { kv, v, date, cfg, nowMs, res }) {
   const reached = c.mode === 'climb' ? (body.end && !body.won ? c.fl - 1 : c.fl) : 0;
   const bag = me.bag && typeof me.bag === 'object' ? me.bag : {};
   for (const [k, x] of Object.entries(c.drops)) bag[k] = (bag[k] || 0) + x;
-  const out = { ...me, top: Math.max(me.top || 0, reached), clears: (me.clears || 0) + (c.mode === 'climb' && body.end && body.won && c.fl === 100 ? 1 : 0), bag, run: c.mode === 'boss' ? me.run || null : body.end ? null : { id: c.run, fl: c.fl, at: nowMs }, d: date, n: n + 1, ...(big ? { bd: { d: date, n: bd + 1 } } : {}), ...(save ? { save } : {}), at: new Date(nowMs).toISOString() };
+  const up = reached > (me.top || 0), iso = new Date(nowMs).toISOString();
+  const out = { ...me, top: Math.max(me.top || 0, reached), ...(up ? { topAt: iso } : {}), clears: (me.clears || 0) + (c.mode === 'climb' && body.end && body.won && c.fl === 100 ? 1 : 0), bag, run: c.mode === 'boss' ? me.run || null : body.end ? null : { id: c.run, fl: c.fl, at: nowMs }, d: date, n: n + 1, ...(big ? { bd: { d: date, n: bd + 1 } } : {}), ...(save ? { save } : {}), at: new Date(nowMs).toISOString() };
   await dgPut(kv, v, out);
+  if (up) await dgTopSeen(request, kv, v, out.top, iso, nowMs).catch((e) => console.log('dg top', String(e && e.message || e).slice(0, 200))); // 冒険のランキング：最高の階が上がった時だけ
   return res({ saved: true, top: out.top, clears: out.clears, left: DG_PER_DAY - n - 1 });
 }
 const dgPut = (kv, v, o) => kv.put('dgr:' + v, JSON.stringify(o));
@@ -1980,6 +1985,34 @@ async function coinTopSeen(request, kv, v, coin, nowMs) {
   if (!next.must && t.at && nowMs - Date.parse(t.at) < COIN_TOP_STALE_MS) return false; // 枚数だけ：少し待つ
   await kv.put('art:coin', JSON.stringify({ rows: next.rows, at, ...(t.full ? { full: 1 } : {}) }));
   const cache = arcCache(); if (cache) await cache.delete(arcTopReq(request, 'coin')).catch(() => {});
+  return true;
+}
+
+// 冒険のみんなのランキング（rank.html の「冒険」。12/13 本人「ランキングにエンドレス階数のせてほしい」）：通常モードでたどり着いた最高の階（dgr:<村人>.top）の高い順。
+//   GET /play/arcade/top?game=dg で読む（表は art:dg の 1 キー。島コインと同じ形）。dungeonRec で top が上がった時だけ dgTopSeen が表を直す（上位に入らない人は書かない）。
+//   同じ階なら先に着いた人が上（at＝その階に着いた時。dgr: の topAt）。表がまだない時は dgr: を 1 回だけ読んで作る（dgTopRebuild）。管理者用の村人は st: 1（画面は admin）
+export const DG_TOP_KEEP = 50;
+export async function dgTopRebuild(kv, nowMs) {
+  const each = async (prefix, fn) => { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const k of l.keys || []) await fn(k.name); cur = l.list_complete ? null : l.cursor; } while (cur); };
+  const staff = new Set(), rows = [], at = new Date(nowMs).toISOString();
+  await each('staff:', (k) => { const v = k.slice(6); if (validKey(v)) staff.add(v); });
+  await each('dgr:', async (k) => { const v = k.slice(4); if (!validKey(v)) return; const me = await readJ(kv, k, null), s = Math.max(0, Math.floor(Number(me && me.top) || 0)); if (s > 0) rows.push({ v, s, at: String((me && (me.topAt || me.at)) || at), ...(staff.has(v) ? { st: 1 } : {}) }); });
+  rows.sort((x, y) => y.s - x.s || String(x.at).localeCompare(String(y.at)));
+  const out = { rows: rows.slice(0, DG_TOP_KEEP), at, full: 1 };
+  await kv.put('art:dg', JSON.stringify(out));
+  return out;
+}
+export async function dgTopSeen(request, kv, v, top, at, nowMs) {
+  const t = await readJ(kv, 'art:dg', null);
+  if (!t || !t.full) await dgTopRebuild(kv, nowMs); // はじめの 1 回（いま書いた dgr: も入る）
+  else {
+    const old = (Array.isArray(t.rows) ? t.rows : []).find((r) => r && r.v === v), s = Math.max(0, Math.floor(Number(top) || 0));
+    if (!coinTopRank(t.rows, { v, s, at }, DG_TOP_KEEP)) return false; // 上位に入らない・変わらない：書かない
+    const st = old ? !!old.st : !!(await readJ(kv, 'staff:' + v, null));
+    const next = coinTopRank(t.rows, { v, s, at, ...(st ? { st: 1 } : {}) }, DG_TOP_KEEP); if (!next) return false;
+    await kv.put('art:dg', JSON.stringify({ rows: next.rows, at: new Date(nowMs).toISOString(), full: 1 }));
+  }
+  const cache = arcCache(); if (cache && request) await cache.delete(arcTopReq(request, 'dg')).catch(() => {});
   return true;
 }
 

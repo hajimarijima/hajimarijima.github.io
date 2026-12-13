@@ -217,6 +217,7 @@ Promise.all([loadAll(), whoami().catch(() => null)]).then(([D, ME]) => {
     ['food', '食べもの', 'apple', '食べもの係', '畑・木の実などで集めた食べもの', count((v) => (life(v.key).gathered || {}).food || 0, '個'), true],
     ['build', '大工', 'hammer', '大工', '建てるのを手伝った建物の数', count((v) => (life(v.key).built || []).length, '軒'), false], // 12/10 本人「大工は不要」で出さない
     ['mole', 'もぐらたたき', 'hammer', 'もぐらたたき', 'ゲーセンの 1 回の点の最高', arcRank('mole', '点', 'まだだれも遊んでいません。'), !!apiBase(D.config)],
+    ['dg', '冒険', 'door-open', '冒険（エンドレス）', '通常モードでたどり着いた最高の階', arcRank('dg', '階', 'まだだれも冒険していません。'), !!apiBase(D.config)], // 12/13 本人「ランキングにエンドレス階数のせてほしい」（受け口の art:dg）
     ['runner', '島ダッシュ', 'footprints', '島ダッシュ', '1 回の点の最高（距離＋時計×20＋星×50）', arcRank('runner', '点', 'まだだれも走っていません。'), !!apiBase(D.config)],
     ['ref', '招待', 'user-plus', '招待', '招待のリンクから島に住んだ人の数', count((v) => refN[v.key] || 0, '人'), Object.keys(refN).length > 0],
   ].filter((k) => k[6]);
@@ -231,7 +232,7 @@ Promise.all([loadAll(), whoami().catch(() => null)]).then(([D, ME]) => {
     if (location.hash.slice(1) !== K[0]) history.replaceState(null, '', '#' + K[0]);
     const heading = `<h2 class="rk-head">${icon(K[2], { size: 20 })}${K[3]}</h2><p class="muted rk-note">${K[4]}</p>`;
     extra.replaceChildren();
-    if (['coin', 'mole', 'runner'].includes(K[0])) panel.innerHTML = heading + '<p role="status">読み込み中…</p>'; // 受け口から読む表
+    if (['coin', 'mole', 'runner', 'dg'].includes(K[0])) panel.innerHTML = heading + '<p role="status">読み込み中…</p>'; // 受け口から読む表
     try {
       const out = await K[5]();
       if (opened !== view) return;

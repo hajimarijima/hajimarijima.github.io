@@ -713,7 +713,11 @@ async function main() {
   // 遊ぶの入り口（12/7 本人の希望）：上に名前の行、下に大きいアイコンのタイル（出している遊びだけ）。
   //   押すとその遊び、「遊ぶにもどる」でタイルへ（?tab=〇〇 の時はその遊びを直接開く）
   const hub = document.createElement('div'); hub.className = 'phub-wrap';
-  const tileBtn = (k) => `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`;
+  // 冒険は村人 Lv（config.adventure.classLv）から（12/13 本人。みんなに効く）。足りない間は鍵つきのタイル。管理者は Lv に関係なく入れる（手元は ?lv=3 でためせる）
+  const advNeed = advCfg.classLv || 5, advQLv = tnLocal && /^\d+$/.test(qs.get('lv') || '');
+  const advLock = !guest && !(W.me && W.me.staff) && !(tnLocal && !advQLv) && (advQLv ? +qs.get('lv') : (L.level || 1)) < advNeed;
+  if (advLock && !document.getElementById('phublock-css')) { const st = document.createElement('style'); st.id = 'phublock-css'; st.textContent = '.phub-tile.phub-lock{position:relative;background:#f4efe6;color:#9a8a74;border-style:dashed}.phub-tile.phub-lock>span{white-space:nowrap}.phub-tile.phub-lock>small{margin-top:-4px;font-size:min(11px,2.8vw);font-weight:800;color:#b08a4a;white-space:nowrap}'; document.head.append(st); }
+  const tileBtn = (k) => (k === 'dungeon' && advLock ? `<button type="button" class="phub-tile phub-lock" role="listitem" data-go="${k}" aria-disabled="true">${icon('lock', { size: 30 })}<span>${esc(TILE[k][1])}</span><small>村人 Lv${advNeed} から</small></button>` : `<button type="button" class="phub-tile" role="listitem" data-go="${k}">${icon(TILE[k][0], { size: 30 })}<span>${esc(TILE[k][1])}</span></button>`);
   const shown = okTabs.filter((k) => TILE[k]);
   if (tidyOn) { // 見出しで 3 段（どの段も同じ列数の格子なので、タイルの横幅はそろう）
     const GROUP = [['遊び', 'gamepad-2', ['fish', 'treasure', 'chore', 'arcade', 'tennis', 'dungeon', 'cave', 'farm', 'village']], ['島コイン', 'coins', ['mission', 'oshare']], ['持ち物', 'backpack', []]];
@@ -807,7 +811,7 @@ async function main() {
   function openTile(k) {
     if (!okTabs.includes(k)) return;
     // 役職・レイドの入口は冒険（ダンジョン）へまとめた（12/11）
-    if (k === 'dungeon') { location.assign('dungeon.html'); return; } // ダンジョン（ためし）も別のページ
+    if (k === 'dungeon') { if (!advLock) location.assign('dungeon.html'); return; } // 鍵つき（村人 Lv が足りない）の間は開かない // ダンジョン（ためし）も別のページ
     hub.hidden = true; back.hidden = false;
     for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl, advWearEl]) if (el) el.hidden = true;
     if (PANEL[k]) {

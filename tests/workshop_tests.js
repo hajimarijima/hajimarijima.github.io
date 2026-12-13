@@ -183,6 +183,8 @@ module.exports = function workshopTests({ at, t, ROOT }) {
         r = await call('/shop/dgshard', tk, { do: 'give', n: 50 }); assert.strictEqual(r.status, 200); assert.strictEqual(r.j.op.shards, 10, '1 日 60 個まで');
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'give', n: 1 })).status, 429);
         assert.strictEqual((await call('/shop/dgshard', tk, { do: 'stone' })).status, 403); assert.strictEqual((await call('/shop/dgshard', tk, { do: 'forge', id: 'boss_w', lv: 1 })).status, 403);
+        r = await call('/play/dungeon', tk, { do: 'job', job: 'bow' }); assert.ok(r.status === 403 && r.j.error === 'lv', '村人 Lv5 より下は冒険の記録・クラスを受け付けない'); assert.strictEqual((await call('/play/dungeon', tk, { do: 'get' })).status, 200, '控えを読むのはよい');
+        life.bob.level = 5; W._resetSiteFiles();
         assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'king' })).status, 400);
         assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'bow' })).j.job, 'bow'); assert.strictEqual((await call('/play/dungeon', tk, { do: 'job', job: 'mage' })).j.job, 'bow', 'クラスは 1 回だけ');
         assert.strictEqual((await call('/play/dungeon', tk, { do: 'save', save: '{"bag":{}}' })).status, 200); r = await call('/play/dungeon', tk, { do: 'get' }); assert.strictEqual(r.j.save, '{"bag":{}}'); assert.strictEqual(r.j.job, 'bow', '控えを預けてもクラスは消えない');

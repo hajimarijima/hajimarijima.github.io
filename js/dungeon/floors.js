@@ -8,7 +8,7 @@
 import * as G from './rules.js';
 import { JOB_KEYS, jobOfName } from '../jobs/data.js';
 import { learned, recSkills } from './skills20.js';
-import { applyKit, KEYP, EMB, BOSS_EMB, BOSS_EMB_P } from './kit.js';
+import { applyKit, KEYP, EMB, BOSS_EMB, BOSS_EMB_P, rollRandEmb } from './kit.js';
 import { applyPassives, towerMember, TW_LV0 } from './tower.js';
 
 export const FLOOR_MAX = 100;   // 百階の塔は 100 階で踏破（通常は終わりなく続く）
@@ -164,7 +164,7 @@ export const DROP = {
   a_ring: { name: '光輪のかけら', icon: 'sun#e0a020', set: 'angel', mat: 'ring' },
   a_core: { name: '天の心核', icon: 'heart#3aa0e0', set: 'angel', mat: 'core' },
 };
-for (const [k, E] of Object.entries(EMB)) if (E.boss) DROP['emb_' + k] = { name: E.name, icon: E.icon, emb: k }; // 宝箱から出る紋章
+for (const [k, E] of Object.entries(EMB)) if (E.boss || (!E.job && !E.rec)) DROP['emb_' + k] = { name: E.name, icon: E.icon, emb: k }; // 宝箱から出る紋章
 // 前の 紋章のかけら（shard）を ストーンのかけら（stone）へ置きかえる（端末の town.dg.bag）
 export function moveOldShard(bag) { if (bag && bag.shard > 0) { bag.stone = (bag.stone || 0) + bag.shard; delete bag.shard; return true; } return false; }
 export const BOSS_MAT = { boss: 'b_fang', b50: 'b_wing', b75: 'b_slime', b100: 'b_sand' }; // 大ボス → その大ボスの素材（ノーマル。レアは _r・激レアは _s）
@@ -187,6 +187,7 @@ export function rollDrop(run) {
   }
   else if (t === 'elite') { add('stone', 2); }
   else { if (R() < 0.5) add('stone', 1); } // 紋章のかけらはなくした（新しい素材を足さない。12/12）
+  if (run.embR && !run.raid && (t === 'boss' || t === 'elite')) { const pool = run.embR.filter((k) => !out['emb_' + k] && !(run.drops || {})['emb_' + k]), k = rollRandEmb(R, run.floor, t, pool); if (k) add('emb_' + k, 1); } // ランダムの形の紋章（run.embR＝この挑戦を始めた時にまだ持っていない物。kit.js の rollRandEmb）
   return out;
 }
 

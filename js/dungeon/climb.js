@@ -52,7 +52,7 @@ const myEq = (k) => { const o = ls().get(EQK, {}) || {}, sk = learned(k, myLv(k)
 const setEq = (k, eq) => { const o = ls().get(EQK, {}) || {}; o[k] = eq; ls().set(EQK, o); };
 const best = () => ls().get(BEST, { top: 0, clears: 0 });
 // 読みこみの時に 1 回：村人の Lv（config.adventure.classLv からクラスをえらべる。?lv=5 でためせる）・レイドを出すか・受け口の控え（この端末が空の時だけ読む）
-const A0 = { lv: 1, need: 5, raid: true, like: 0 };
+const A0 = { lv: 1, need: 5, raid: true, like: 0, staff: false, xpRest: null, xpPct: 0 };
 // いいね応援（インスタのいいねで、味方みんなの攻撃が上がる。js/dungeon/floors.js の likePct）：じゅんびと戦いに 1 行で出す
 export const likeNow = () => A0.like;
 export const likeLine = () => `<p class="dgc-like">${lic('heart', 'e0506a', 15)}<span>いいね応援</span><b>+${A0.like}%</b></p>`;
@@ -60,17 +60,21 @@ const hasJob = () => { try { return JOB_KEYS.includes(localStorage.getItem('town
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 export async function boot() {
   try {
-    const [{ whoami }, { load }] = await Promise.all([import('../mine.js'), import('../common.js')]), W = await whoami(), cf = (W.config || (await load('config'))).adventure || {};
-    A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid; A0.raidCfg = cf.raidCfg;
-    const life = W.villager ? await load('life').catch(() => ({})) : {}; A0.lv = (W.villager && (life[W.villager.key] || {}).level) || 1;
-    if (LOCAL && /^\d+$/.test(qs.get('lv') || '')) A0.lv = +qs.get('lv');
+    const [{ whoami }, { load }] = await Promise.all([import('../mine.js'), import('../common.js')]), W = await whoami(), CF = W.config || (await load('config')), cf = CF.adventure || {};
+    A0.need = cf.classLv || 5; A0.raid = LOCAL || !!(W.me && W.me.staff) || !!cf.raid; A0.raidCfg = cf.raidCfg; { const er = cf.emblemRandom || {}; A0.embRand = !!(er.all || (er.staff && (LOCAL || (W.me && W.me.staff)))); }
+    const life = W.villager ? await load('life').catch(() => ({})) : {}, LF = (W.villager && life[W.villager.key]) || {}; A0.lv = LF.level || 1;
+    const qlv = LOCAL && /^\d+$/.test(qs.get('lv') || ''); if (qlv) A0.lv = +qs.get('lv');
+    A0.staff = !!(W.me && W.me.staff) || (LOCAL && !qlv); // 管理者は Lv に関係なく入れる（手元は ?lv=3 で鍵の画面をためせる）
+    { const IC = CF.inventory || {}, goal = IC.xpBase && IC.xpExp ? Math.round(IC.xpBase * Math.pow(A0.need - 1, IC.xpExp)) : 0; if (goal && typeof LF.xp === 'number' && !qlv) { A0.xpRest = Math.max(0, goal - LF.xp); A0.xpPct = Math.max(0, Math.min(100, Math.round((LF.xp / goal) * 100))); } }
     const tl = LOCAL && /^\d+$/.test(qs.get('like') || '') ? +qs.get('like') : null; // ?like=730（手元だけ）でためせる
     A0.like = F.likePct(tl != null ? { post: tl, latest: tl, sum10: tl } : W.me && W.me.likes, cf.like);
     const empty = [BEST, BAG, 'town.dg.forge'].every((k) => ls().get(k, null) == null);
     if (!hasJob() || empty) { const A = await recApi(); if (A) { const j = await A.api(A.config, '/play/dungeon', { do: 'get' }); if (empty && j.save) loadSave(j.save); if (JOB_KEYS.includes(j.job) && !hasJob()) setMyJob(j.job); } }
   } catch (e) { console.warn('冒険の控え', e && (e.code || e.message)); }
 }
-const needClass = () => !hasJob() && A0.lv >= A0.need;
+// 冒険は村人の Lv（config.adventure.classLv）から（12/13 本人。みんなに効く。管理者は Lv に関係なく入れる）。入ったら クラス → はじめの紋章 の順にえらぶ
+const advLocked = () => !A0.staff && A0.lv < A0.need;
+const needClass = () => !hasJob() && !advLocked();
 // 控え：冒険の持ち物・記録（この端末の town.dg.* と鍵のボスのセット・クラスの Lv）。まとめ送りの時にいっしょに預ける（書き込みは増えない）。端末を変えた時・消えた時にここから戻す
 const SAVE_KEYS = () => [BEST, BAG, EQK, EMB, EMBGOT, BKILLS, XP, EMBSTAR, BOSSDAY, FORGE_K, 'town.dg.forgewear', 'town.jt.eye', 'town.jt.angel', 'town.jt.wear'];
 function makeSave() { const o = {}; for (const k of SAVE_KEYS()) { try { const v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) { /* なし */ } } o.JL = jt().JL || {}; const s = JSON.stringify(o); return s.length <= 12000 ? s : null; }
@@ -83,9 +87,14 @@ const ROLE = { sword: 'dps', knight: 'tank', mage: 'dps', bow: 'dps', cleric: 'h
 // 紋章：役職ごとに 1 つ（手に入れていない物は おすすめ にもどす）
 const EMBGOT = 'town.dg.embgot', BKILLS = 'town.dg.bkills';
 let islandRec = null; // 島の記録（魚の数など）。持ち物の画面を開いた時か、紋章のタブで 1 度だけ読む
-const embCtx = (k = myJob()) => { const b = best(); let rl = 0; try { rl = Math.max(0, (JSON.parse(localStorage.getItem('town.raid')) || {}).kills | 0); } catch (e) { rl = 0; } return { top: b.top || 0, job: k, lv: myLv(k), got: ls().get(EMBGOT, []) || [], rec: { clears: b.clears || 0, bkills: ls().get(BKILLS, 0) | 0, raid: rl, ...(islandRec || {}) } }; };
+const embCtx = (k = myJob()) => { const b = best(); if (A0.embRand) embMigrate(); let rl = 0; try { rl = Math.max(0, (JSON.parse(localStorage.getItem('town.raid')) || {}).kills | 0); } catch (e) { rl = 0; } return { top: b.top || 0, job: k, lv: myLv(k), got: ls().get(EMBGOT, []) || [], rand: A0.embRand, rec: { clears: b.clears || 0, bkills: ls().get(BKILLS, 0) | 0, raid: rl, ...(islandRec || {}) } }; };
 const embOwn = (x, k = myJob()) => K.embHave(x, embCtx(k));
-const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && (!K.EMB[x].job || K.EMB[x].job === k) && embOwn(x, k) ? x : K.recEmb(ROLE[k], top); };
+const myEmb = (k = myJob()) => { const o = ls().get(EMB, {}) || {}, top = best().top || 0, x = o[k]; return K.EMB[x] && (!K.EMB[x].job || K.EMB[x].job === k) && embOwn(x, k) ? x : ((r) => (embOwn(r, k) ? r : K.randEmbKeys.find((y) => embOwn(y, k)) || r))(K.recEmb(ROLE[k], top, (y) => embOwn(y, k))); };
+// ランダムの形に変わった時に 1 回だけ：前の形（たどり着いた階）でもう持っていた紋章は、そのまま持っている物（town.dg.embgot）に入れる
+//   まだ冒険に出ていない人（最高 0 階）は入れない（はじめの 3 つから 1 つ選ぶ＝viewEmbPick）
+function embMigrate() { if (ls().get('town.dg.embmig', 0)) return; const top = best().top || 0, got = ls().get(EMBGOT, []) || []; if (top > 0) for (const k of K.randEmbKeys) if (top >= K.EMB[k].at && !got.includes(k)) got.push(k); ls().set(EMBGOT, got); ls().set('town.dg.embmig', 1); }
+// この挑戦で出るかもしれない紋章（まだ持っていない物）。ランダムの形の人だけ
+const embPool = () => (A0.embRand ? K.randEmbKeys.filter((k) => !embOwn(k)) : null);
 const setEmb = (k, x) => { const o = ls().get(EMB, {}) || {}; o[k] = x; ls().set(EMB, o); };
 // 技の★はなくした（どの技も★なしの強さ。前に上がっていた★も戦いには入れない）
 // レイドの装備（job_test.html と同じ所）
@@ -141,16 +150,40 @@ function startMode(m) {
   viewParty('climb', 1);
 }
 let prepOnce = !!qs.get('prep'); // ?prep=job：はじめに じゅんび（役職えらびの知らせから）
+// ---------- はじめの紋章：3 枚のカードから 1 つ（ランダムの形の人だけ。選ばなかった 2 つは宝箱から出る） ----------
+const needEmb = () => A0.embRand && !K.randEmbKeys.some((k) => embOwn(k));
+function viewEmbPick(sel = null) {
+  const card = (k) => { const E = K.EMB[k], [n, c] = E.icon.split('#'); return `<li><button type="button" class="dgc-ep${sel === k ? ' on' : ''}" data-k="${k}" style="--ec:#${c}">${CIRCLE}<span class="dgc-epi">${lic(n, c, 34)}</span><b>${E.name}</b><small>${E.when}</small>${E.d.replace('% の', '% の・').split('・').map((x) => `<em>${x}</em>`).join('')}</button></li>`; };
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-epick">
+    <div class="dgc-top"><b>${lic('sparkles', 'e0a020', 18)}<span>はじめの紋章</span></b><small>1 つえらぶ</small></div>
+    <p class="dgc-eph">のこりの紋章は、強い敵と大ボスの宝箱から出る</p>
+    <ul class="dgc-eps">${K.STARTER.map(card).join('')}</ul>
+    <button type="button" class="dg-btn dgc-epgo" id="dgcepgo"${sel ? '' : ' disabled'}>${sel ? `${K.EMB[sel].name}にする` : 'カードを押してえらぶ'}</button>
+  </section>`;
+  C.root.querySelectorAll('.dgc-ep').forEach((b) => b.addEventListener('click', () => viewEmbPick(b.dataset.k)));
+  $('#dgcepgo').addEventListener('click', () => { if (!sel) return; const got = ls().get(EMBGOT, []) || []; if (!got.includes(sel)) got.push(sel); ls().set(EMBGOT, got); for (const j of JOB_KEYS) setEmb(j, sel); viewModes(); });
+  fitNames(); done();
+}
+function viewLocked() {
+  C.root.innerHTML = `<section class="dg-panel dgc dgc-lock">
+    <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>村人 Lv${A0.need} から</small></div>
+    <div class="dgc-lkv">${CIRCLE}<span class="dgc-lkico">${lic('lock', 'c8902a', 40)}</span><b>冒険は村人 Lv${A0.need} から遊べます</b><p>いまは Lv${A0.lv}${A0.xpRest != null ? `・あと ${A0.xpRest} 経験値` : ''}</p>${A0.xpRest != null ? `<span class="dgc-lkbar"><i style="width:${A0.xpPct}%"></i></span>` : ''}<small>Lv${A0.need} になったら、クラスと紋章をえらべる</small></div>
+    <a class="dg-btn dgc-lkback" href="play.html">遊ぶにもどる</a>
+  </section>`;
+  done();
+}
 export function viewModes() {
   home = true;
+  if (advLocked()) return viewLocked(); // 村人の Lv が足りない：鍵の画面だけ（もどるだけ）
   if (needClass()) { prepOnce = false; return viewClass(); } // クラスをまだ決めていない（1 回だけ。決めたら二度と出ない）
+  if (needEmb()) return viewEmbPick(); // ランダムの形で、だれでも使える紋章を 1 つも持っていない：はじめの 3 つから 1 つ選ぶ
   if (prepOnce) { prepOnce = false; return viewPrep(['sk', 'emb', 'gear', 'tool', 'stone', 'mat'].includes(qs.get('prep')) ? qs.get('prep') : 'gear'); }
   const k = myJob(), J = JOB[k], b = best(), lv = myLv(k), B = K.EMB[myEmb(k)];
   const xp = myXp(k), need = K.needXp(lv);
   const cur = ok(C.getRun()) ? C.getRun() : null, last = cur || MODES.map((M) => progressOf(M.m)).find(Boolean) || null;
   C.root.innerHTML = `<section class="dg-panel dgc dgc-home">
     <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>最高 ${b.top || 0}階・踏破 ${b.clears || 0}回</small></div>
-    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは冒険にまとまりました</span></p>` : !hasJob() ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは Lv${A0.need} でえらべる（いまは剣士）</span></p>` : ''}
+    ${qs.get('from') === 'job' ? `<p class="dgc-note">${lic('swords', 'e0a020', 16)}<span>クラスは冒険にまとまりました</span></p>` : ''}
     <button type="button" class="dgc-me" id="dgcme">
       <span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span>
       <span class="dgc-mid"><span class="dgc-l1">${C.roleBadge(k, 14)}<b>${J.name}</b><em>Lv${lv}</em><span class="dgc-xp"><i style="width:${lv >= K.LV_MAX ? 100 : Math.round((xp / need) * 100)}%"></i></span></span>
@@ -330,6 +363,7 @@ function embHow(x) {
   if (E.job) return `${JOB[E.job].name} Lv${E.lv} で手に入る`;
   if (E.boss) return `${(G.ENEMIES[E.boss] || {}).name || '大ボス'}の宝箱からまれに`;
   if (E.rec) { const v = embCtx().rec[E.rec.k] || 0; return `${E.rec.t}（今 ${Math.min(v, E.rec.n)}/${E.rec.n}）`; }
+  if (A0.embRand) return '強い敵・大ボスの宝箱から出る';
   return `${E.at} 階に着くと手に入る`;
 }
 // 島の記録（村人の暮らし）を 1 度だけ読む。書き込みはしない
@@ -553,7 +587,7 @@ async function viewParty(mode, floor, raid = null) {
       ls().set(MATES, pick);
       const me = { key: k, lv, eq: myEq(k), who: '自分' };
       const mates = pick.map((id) => { const v = list.find((x) => x.id === id); return { id: v.id, who: v.who, key: v.key, lv }; });
-      const run = F.newClimb(Date.now().toString(36), me, mates, { mode, floor, raid, kit: myKit() });
+      const run = F.newClimb(Date.now().toString(36), me, mates, { mode, floor, raid, kit: myKit() }); const ep = embPool(); if (ep) run.embR = ep;
       leaveHome(); C.setRun(run); C.save(); C.battle();
     });
     done();
@@ -728,7 +762,7 @@ export function record(run) {
   for (const [k, n] of Object.entries(run.drops || {})) {
     const D = F.DROP[k];
     if (D && D.set) { const o = rsGet(D.set); if (D.keyOf) o.keys += n; else o.m[D.mat] = (o.m[D.mat] || 0) + n; rsSet(D.set, o); continue; } // 鍵・レイドの素材は job_test.html と同じ所へ
-    if (D && D.emb) { const got = ls().get(EMBGOT, []) || []; if (!got.includes(D.emb)) { got.push(D.emb); ls().set(EMBGOT, got); } else { const m = BOSS_MATS[(Object.keys(K.BOSS_EMB).indexOf(K.EMB[D.emb].boss)) % 4]; bag[m] = (bag[m] || 0) + 3; } continue; } // もう持っている紋章は大ボスの素材 3 つに
+    if (D && D.emb) { const got = ls().get(EMBGOT, []) || []; if (!got.includes(D.emb)) { got.push(D.emb); ls().set(EMBGOT, got); } else if (K.EMB[D.emb].boss) { const m = BOSS_MATS[(Object.keys(K.BOSS_EMB).indexOf(K.EMB[D.emb].boss)) % 4]; bag[m] = (bag[m] || 0) + 3; } else bag.stone = (bag.stone || 0) + 3; continue; } // もう持っている紋章：大ボスの紋章は大ボスの素材 3 つ・だれでも使える紋章はストーンのかけら 3 つ // もう持っている紋章は大ボスの素材 3 つに
     bag[k] = (bag[k] || 0) + n;
   }
   ls().set(BAG, bag);
@@ -827,6 +861,21 @@ function addStyle() {
 .dgc-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}.dgc-sub button{font:inherit;font-size:13px;font-weight:700;padding:6px 0;border-radius:9px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.6);white-space:nowrap}.dgc-sub button.on{background:#e0a020;color:#fff;border-color:#e0a020}
 .dgc-list.dgc-body{align-content:start;grid-auto-rows:max-content}
 .dgc-raid .dgc-play span{gap:5px}.dgc-raid .dgc-play span b{line-height:1.4}.dgc-raid .dgc-play span small{line-height:1.4}.dgc-raid .dgc-play:disabled{opacity:1;background:#5d566e;box-shadow:0 4px 0 #3b3549;color:#fff}.dgc-raid .dgc-play:disabled *{color:#fff;opacity:1}
+.dgc-epick{gap:12px!important}.dgc-eph{margin:0;font-size:min(13px,3.4vw);font-weight:700;color:#7a6a58;white-space:nowrap;text-align:center}
+.dgc-eps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1 1 auto;min-height:0;align-content:center}.dgc-eps>li{display:flex}
+.dgc-ep{position:relative;overflow:hidden;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 4px 20px;border:2px solid color-mix(in srgb,var(--ec) 55%,#e6d8c0);border-radius:16px;background:linear-gradient(170deg,#2a2140,#171126 70%);color:#fff;font:inherit;cursor:pointer;box-shadow:0 4px 0 #0c0816,0 0 0 0 var(--ec);transition:transform .15s,box-shadow .15s}
+.dgc-ep .dgc-mc{position:absolute;left:50%;right:auto;top:56px;width:130%;height:auto;margin:0;z-index:0;transform:translate(-50%,-50%);color:var(--ec);opacity:.28;animation:dgcepspin 18s linear infinite;pointer-events:none}
+.dgc-ep.on{transform:translateY(-4px);border-color:var(--ec);box-shadow:0 6px 0 #0c0816,0 0 18px var(--ec)}.dgc-ep.on .dgc-mc{opacity:.6}
+.dgc-epi{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ec) 45%,#2a2140),#1a1428 70%);box-shadow:0 0 0 2px var(--ec),0 0 14px color-mix(in srgb,var(--ec) 60%,transparent)}
+.dgc-ep b{position:relative;font-size:min(14px,3.5vw);white-space:nowrap;color:color-mix(in srgb,var(--ec) 45%,#fff)}.dgc-ep small{position:relative;font-size:min(11px,2.9vw);font-weight:700;color:rgba(255,255,255,.6);white-space:nowrap}.dgc-ep em{position:relative;font-style:normal;font-size:min(12.5px,3.2vw);font-weight:800;white-space:nowrap}
+.dgc-epgo{flex:none}.dgc-epgo:disabled{opacity:.55}
+@keyframes dgcepspin{to{transform:translate(-50%,-50%) rotate(360deg)}}@media (prefers-reduced-motion:reduce){.dgc-ep .dgc-mc{animation:none}}
+.dgc-lock{gap:12px!important}.dgc-lkv{position:relative;overflow:hidden;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;border-radius:16px;background:linear-gradient(170deg,#2a2140,#171126 70%);color:#fff;padding:20px 10px}
+.dgc-lkv .dgc-mc{position:absolute;left:50%;right:auto;top:38%;width:min(300px,80%);height:auto;margin:0;z-index:0;transform:translate(-50%,-50%);color:#e0a020;opacity:.22;animation:dgcepspin 24s linear infinite;pointer-events:none}
+.dgc-lkico{position:relative;display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#5a4520,#1a1428 70%);box-shadow:0 0 0 2px #e0a020,0 0 18px rgba(224,160,32,.5)}
+.dgc-lkv b{position:relative;font-size:min(18px,4.6vw);white-space:nowrap;color:#ffe9a8}.dgc-lkv p{position:relative;margin:0;font-size:min(14px,3.6vw);font-weight:800;white-space:nowrap}.dgc-lkv small{position:relative;font-size:min(12px,3.1vw);font-weight:700;color:rgba(255,255,255,.62);white-space:nowrap}
+.dgc-lkbar{position:relative;display:block;width:min(240px,70%);height:10px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}.dgc-lkbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#e0a020,#ffd56a)}
+.dgc-lkback{flex:none;text-align:center;text-decoration:none}
 .dgc-bag{margin:0!important;padding:8px!important;box-shadow:none!important}.dgc-bag>h2{justify-content:flex-end;margin:0 0 4px;font-size:13px}.dgc-bag>h2>:not(.bg-left){display:none}
 .dgc-bag.wear .gr-hole:not(.full){outline:2px dashed #3a7ad8;outline-offset:1px}
 .dgc-guide{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;white-space:nowrap}.dgc-guide b{font-size:15px}
