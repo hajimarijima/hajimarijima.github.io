@@ -4418,5 +4418,407 @@
   "who": [
    "cb7a527ff5"
   ]
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "fish",
+  "text": "xiaomei7711が 3.6cm のホタルメダカを釣った！ 島の新記録",
+  "who": [
+   "97b0272712"
+  ],
+  "item": "fish_hotaru",
+  "cm": 3.6
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "find",
+  "text": "sosuke120419が鉄鉱石を見つけた。",
+  "who": [
+   "e04db39c1f"
+  ],
+  "item": "iron",
+  "rock": "r0_60"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "fish",
+  "text": "hassi.2013が 20cm のドジョウを釣った！ 島の新記録",
+  "who": [
+   "b8359c1218"
+  ],
+  "item": "fish_dojou",
+  "cm": 20
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "visit",
+  "text": "st234345がrunmin0407の家へ、ymgc_kazがmofujam1120の家へ遊びに行った。",
+  "who": [
+   "3132aaf82c",
+   "2509e73e56",
+   "222f48f2e1",
+   "6bfef1cc42"
+  ],
+  "small": true
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "craft",
+  "text": "matutake142さんが自分の持ち物で木のつるはしを作った。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "item": "wood_pickaxe"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "craft",
+  "text": "matutake142さんが自分の持ち物で木のシャベルを作った。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "item": "wood_shovel"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "craft",
+  "text": "matutake142さんが自分の持ち物で木の斧を作った。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "item": "wood_axe"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "craft",
+  "text": "matutake142さんが自分の持ち物で木の剣を作った。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "item": "wood_sword"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "craft",
+  "text": "matutake142さんが自分の持ち物で木の釣りざおを作った。",
+  "who": [
+   "b6be3bbb3c"
+  ],
+  "item": "wood_fishing_rod"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "runmin0407が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "2509e73e56"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "mofujam1120が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "6bfef1cc42"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "guest6snが「サバ釣り」の銅バッジをもらった（釣ったサバの数 11 匹）。",
+  "who": [
+   "7687dd729a"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "vuevuereが「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 10 匹）。",
+  "who": [
+   "dd16776782"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "kan_sandaが「アジ釣り」の銅バッジをもらった（釣ったアジの数 12 匹）。",
+  "who": [
+   "a8102bd1e7"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "_3yu.96_が「ブルーギル釣り」の銅バッジをもらった（釣ったブルーギルの数 10 匹）。",
+  "who": [
+   "2591f94d09"
+  ],
+  "badge": "fish_bluegill",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "yuwa.0425が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "67308a1fb7"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "saki97021が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "7ade409b10"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "xiaomei7711が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "97b0272712"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "12y.02hが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "48e4d4526f"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "shushu4567pが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "45b26f839f"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "ri12ki1ya5が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "838c43cc0d"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "nari_2013wが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "0292eb3699"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "yasukensamba1573が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "cdd257b438"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "yasukensamba1573が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "cdd257b438"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "tou24369が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "115a0e0dc7"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "s.kii_011326が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "2826dc1b36"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "saya.64_s2が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "c73fa0dbe3"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "hassi.2013が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b8359c1218"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "kz221auが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "81ba6294f9"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "haruponniponが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "216fab79a3"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "cai_4600が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "32a530640c"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "k58.nikuraが「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "b97febc4c1"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "sakurrrra11が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "d4485802c9"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "kisuke9261が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "c86af1f62e"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "badge",
+  "text": "haruto83186が「はじまりの住人」のバッジをもらった（村ができて 7 日目までに住んだ）。",
+  "who": [
+   "cb7a527ff5"
+  ],
+  "badge": "founder",
+  "tier": 0
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "title",
+  "text": "hassi.2013 に称号『大物ハンター』がおくられた。",
+  "who": [
+   "b8359c1218"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 8,
+  "date": "2026-12-14",
+  "type": "title",
+  "text": "runmin0407 に称号『人気者』がおくられた。",
+  "who": [
+   "2509e73e56"
+  ],
+  "title": "popular"
  }
 ]

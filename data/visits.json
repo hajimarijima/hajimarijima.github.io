@@ -53,8 +53,26 @@
    "home": "hut_0",
    "note": 7,
    "kind": "villager"
+  },
+  {
+   "id": "v8-0",
+   "day": 8,
+   "from": "3132aaf82c",
+   "to": "2509e73e56",
+   "home": "hut_1",
+   "note": 1,
+   "kind": "villager"
+  },
+  {
+   "id": "v8-1",
+   "day": 8,
+   "from": "222f48f2e1",
+   "to": "6bfef1cc42",
+   "home": "hut_1",
+   "note": 6,
+   "kind": "villager"
   }
  ],
  "seen": [],
- "day": 7
+ "day": 8
 }
