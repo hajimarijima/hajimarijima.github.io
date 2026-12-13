@@ -1,7 +1,7 @@
 // ダンジョンの「通常」（1 階から 100 階まで上がる）と「ボス」のモードの決まり。DOM を使わない（tests/dungeon_tests.js・受け口からも読む）。
 //   ・4 人組：自分＋ほかのプレイヤー 3 人（その人の役職。写しが無い人は名前から仮に決める）。戦いは js/dungeon/rules.js の fight() をそのまま使う
 //   ・1 階ごとにオートで戦う → だれが何ダメージ・ドロップ → 次の階へ。HP は階をまたいで残る。10 階ごとに 30% 回復
-//   ・5 の倍数は強い敵。10 階ごとに「階の恵み」を 3 つから 1 つ（その挑戦のあいだ ずっと）。25 階ごとに大ボス（最初はボス 1 体だけ）
+//   ・5 の倍数は強い敵。10 階ごとに「階の恵み」を 3 つから 1 つ（百階の塔だけ。その挑戦のあいだ ずっと）。25 階ごとに大ボス（最初はボス 1 体だけ）
 //   ・100 階で踏破（そこで終わり）。負けたら、次は 1 階から（役職 Lv・技は持ちこむ。恵みと HP はその挑戦だけ）
 //   ・ボスのモード：たどり着いた大ボス（25・50・75・100 階）に 1 回ずつ挑む
 //   遊びは端末の中だけ（localStorage）。受け口へは送らない（段階 3 で 10 階ごとのまとめ送りにする）
@@ -211,7 +211,7 @@ export function applyClimb(run, res) {
   // 倒れた仲間は 20% で起きる。10 階ごとに 30% 回復
   for (const m of run.team) { const mx = G.maxHpOf(m); if (m.hp <= 0) m.hp = Math.round(mx * 0.2); if (run.floor % BLESS_EVERY === 0) m.hp = Math.min(mx, m.hp + Math.round(mx * 0.3)); }
   if (run.mode === 'boss' || (run.mode === 'tower' && run.floor >= FLOOR_MAX)) { run.phase = 'clear'; run.last = out; return out; }
-  run.phase = run.floor % BLESS_EVERY === 0 ? 'bless' : run.mode === 'tower' ? 'tpick' : 'next'; // 塔は毎階 3 択
+  run.phase = run.mode !== 'tower' ? 'next' : run.floor % BLESS_EVERY === 0 ? 'bless' : 'tpick'; // 塔は毎階 3 択・10 階ごとに恵み。通常（エンドレス）に恵みは出さない（12/13 本人）
   run.last = out;
   return out;
 }
@@ -219,6 +219,15 @@ export function applyClimb(run, res) {
 export function nextFloor(run, bless) {
   if (bless && BLESS[bless] && blessCount(run, bless) < BLESS[bless].max) run.bless.push(bless);
   run.floor = run.mode === 'tower' ? Math.min(FLOOR_MAX, run.floor + 1) : run.floor + 1; run.offer = null; run.phase = 'prebattle';
+  return run;
+}
+
+// 通常（エンドレス）の続きに入る時：仲間を選び直す。同じ人はそのまま（HP も）・新しく入れた人は満タンで入る。mates：[{ id, who, key, lv }]
+export function swapMates(run, mates) {
+  const me = run.team.find((m) => m.me) || run.team[0];
+  let n = Math.max(1, ...run.team.map((m) => +String(m.uid).slice(1) || 0));
+  const rest = mates.slice(0, PARTY - 1).map((v) => run.team.find((m) => m !== me && m.vid === v.id) || member(v, 'u' + ++n));
+  run.team = [me, ...rest]; run.pick = run.team.map((m) => m.uid);
   return run;
 }
 

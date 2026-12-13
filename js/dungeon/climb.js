@@ -141,6 +141,7 @@ function stash() {
 function startMode(m) {
   const cur = C.getRun();
   if (m === 'raid') return A0.raid ? viewRaid() : viewModes();
+  if (m === 'climb') { const r = progressOf('climb'); if (r) return viewParty('climb', r.phase === 'next' ? r.floor + 1 : r.floor, null, r); } // 通常の続き：入るたびに仲間を選び直す（前の仲間を選んだ形で。12/13 本人）
   if (modeOf(cur) === m && ok(cur)) { leaveHome(); return C.render(); }
   stash();
   const o = slotsGet(), r = o[m];
@@ -559,13 +560,15 @@ async function candidates() {
   if (CAND.length < 3) CAND = CAND.concat(['あおい', 'そら', 'はる', 'みなと'].map((n, i) => ({ id: '_s' + i, who: n, key: JOB_KEYS[(i * 2 + 1) % 6], il: 1 }))).slice(0, 12);
   return CAND;
 }
-async function viewParty(mode, floor, raid = null) {
+// cont：通常の続き（その挑戦の仲間を最初から選んだ形にして、選び直して続ける）
+async function viewParty(mode, floor, raid = null, cont = null) {
   C.root.innerHTML = '<section class="dg-panel dgc"><p class="dgc-hint">仲間をさがしています…</p></section>';
   const list = await candidates();
-  let pick = (ls().get(MATES, []) || []).filter((id) => list.some((v) => v.id === id)).slice(0, 3);
+  const had = cont ? cont.team.filter((m) => !m.me && m.vid).map((m) => m.vid) : (ls().get(MATES, []) || []);
+  let pick = had.filter((id) => list.some((v) => v.id === id)).slice(0, 3);
   for (const v of list) { if (pick.length >= 3) break; if (!pick.includes(v.id)) pick.push(v.id); }
   const k = myJob(), lv = myLv(k);
-  const title = mode === 'boss' ? (raid ? G.ENEMIES[raid].name : floor + '階の大ボス') : '1階から';
+  const title = mode === 'boss' ? (raid ? G.ENEMIES[raid].name : floor + '階の大ボス') : cont ? floor + '階から' : '1階から';
   const draw = () => {
     const sel = pick.map((id) => list.find((v) => v.id === id));
     C.root.innerHTML = `<section class="dg-panel dgc">
@@ -576,7 +579,7 @@ async function viewParty(mode, floor, raid = null) {
       </div>
       <p class="dgc-hint">押して入れる・外す（仲間も Lv${lv}）</p>
       <ul class="dgc-cand">${list.map((v) => `<li><button type="button" class="${pick.includes(v.id) ? 'on' : ''}" data-v="${v.id}">${C.roleBadge(v.key, 14)}<b>${C.esc(v.who)}</b><span>${JOB[v.key].name}</span><i>${pick.includes(v.id) ? '入っている' : '入れる'}</i></button></li>`).join('')}</ul>
-      <button type="button" class="dg-btn" id="dgcgo"${pick.length === 3 ? '' : ' disabled'}>${C.icon('swords', { size: 18 })}<span>${raid && F.RAIDS[raid].key ? '鍵を使って出発' : 'この 4 人で出発'}</span></button>
+      <button type="button" class="dg-btn" id="dgcgo"${pick.length === 3 ? '' : ' disabled'}>${C.icon('swords', { size: 18 })}<span>${raid && F.RAIDS[raid].key ? '鍵を使って出発' : cont ? 'この 4 人でつづける' : 'この 4 人で出発'}</span></button>
     </section>`;
     $('#dgcback').addEventListener('click', () => (mode === 'boss' ? viewBossPick(raid ? 'raid' : 'boss') : viewModes()));
     const flip = (id) => { if (pick.includes(id)) pick = pick.filter((x) => x !== id); else if (pick.length < 3) pick.push(id); draw(); };
@@ -587,6 +590,7 @@ async function viewParty(mode, floor, raid = null) {
       ls().set(MATES, pick);
       const me = { key: k, lv, eq: myEq(k), who: '自分' };
       const mates = pick.map((id) => { const v = list.find((x) => x.id === id); return { id: v.id, who: v.who, key: v.key, lv }; });
+      if (cont) { if (C.getRun() !== cont) { stash(); const o = slotsGet(); delete o.climb; slotsSet(o); } F.swapMates(cont, mates); leaveHome(); C.setRun(cont); C.save(); return C.render(); }
       const run = F.newClimb(Date.now().toString(36), me, mates, { mode, floor, raid, kit: myKit() }); const ep = embPool(); if (ep) run.embR = ep;
       leaveHome(); C.setRun(run); C.save(); C.battle();
     });
@@ -597,7 +601,7 @@ async function viewParty(mode, floor, raid = null) {
 
 const dropIc = (k) => { const [n, c] = F.DROP[k].icon.split('#'); return lic(n, c, 16); };
 // ---------- 通常・ボスの挑戦の中 ----------
-// 上の帯：今の階・恵みの数・次の大ボス
+// 上の帯：今の階・モード・次の大ボス
 // 左上の「もどる」の帯（挑戦は残る。はじめの画面の「つづきから」で同じ所から）
 const backTop = (label) => `<div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>${label}</small></div>`;
 const modeName = (run) => (run.mode === 'tower' ? '百階の塔' : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : '通常');
@@ -605,9 +609,10 @@ const modeName = (run) => (run.mode === 'tower' ? '百階の塔' : run.mode === 
 const floorStat = (run) => { const L = run.last || { dealt: {}, drop: {} }, d = Object.entries(L.drop || {}); return `<div class="dgc-statw" id="dgcstat">${statHtml(run, statOf(L))}</div>${d.length ? `<p class="dgc-drops">${d.map(([k, n]) => `<span>${dropIc(k)}${F.DROP[k].name}${n > 1 ? ' ×' + n : ''}</span>`).join('')}</p>` : ''}`; };
 export function topBar(run) {
   const nb = Math.ceil(run.floor / F.BOSS_EVERY) * F.BOSS_EVERY;
-  return `<div class="dgc-top"><b>${C.icon('flag', { size: 18 })}<span>${run.floor}階</span></b><small>${run.mode === 'tower' ? `百階の塔・${run.team.length}人・大ボス ${nb}階` : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : `恵み ${run.bless.length}・大ボス ${nb}階`}</small></div>`;
+  return `<div class="dgc-top"><b>${C.icon('flag', { size: 18 })}<span>${run.floor}階</span></b><small>${run.mode === 'tower' ? `百階の塔・${run.team.length}人・大ボス ${nb}階` : run.mode === 'boss' ? (run.raid ? 'レイド' : 'ボス') : `通常・大ボス ${nb}階`}</small></div>`;
 }
 export function view(run) {
+  if (run.phase === 'bless' && run.mode !== 'tower') { run.phase = 'next'; run.offer = null; C.save(); } // 前の版の通常の挑戦：恵みの画面は出さずに次の階へ
   if (run.phase === 'next') return viewFloor(run, true);
   if (run.phase === 'bless') return viewBless(run);
   if (run.phase === 'over' || run.phase === 'clear') return viewEnd(run);
@@ -646,7 +651,7 @@ function statHtml(run, src) {
     <tbody>${all.map((r) => `<tr><th><div class="dgc-th">${C.roleBadge(r.m.key, 16)}<span class="dgc-tn">${r.m.uid === mvp ? '<i class="dgc-mvp">MVP</i>' : ''}<span>${C.esc(r.m.who)}</span></span></div></th>${cell(r, 'd', 'r')}${cell(r, 'b', 'b')}${cell(r, 'h', 'g')}${cell(r, 't', 'p')}</tr>`).join('')}</tbody></table>`;
 }
 // 長い名前は字を小さくして 1 行に全部入れる（切らない）
-function fitNames() { for (const s of document.querySelectorAll('.dgc-tn>span, .dgc-team li>b, .dgc-sk1 b, .dgc-bag div>small, .dgc-gl span, .dgc-pts span, .dgc-tw .dgc-t3, .dgc-tw li>button>b')) { let f = parseFloat(getComputedStyle(s).fontSize) || 12; while (s.scrollWidth > s.clientWidth + 1 && f > 8) s.style.fontSize = --f + 'px'; } }
+function fitNames() { for (const s of document.querySelectorAll('.dgc-tn>span, .dgc-team li>b, .dgc-sk1 b, .dgc-bag div>small, .dgc-gl span, .dgc-pts span, .dgc-tw .dgc-t3, .dgc-tw li>button>b, .dgc-cand b')) { let f = parseFloat(getComputedStyle(s).fontSize) || 12; while (s.scrollWidth > s.clientWidth + 1 && f > 8) s.style.fontSize = --f + 'px'; } }
 const statOf = (L) => L.stat || Object.fromEntries(Object.entries(L.dealt || {}).map(([k, n]) => [k, { d: n }])); // 前の版の記録は攻撃だけ
 // 1 階ごとの表：1 人ずつの活やく・ドロップ。5 秒で次の階へ（横のバーが減っていく）（「止める」で止まる）
 let autoT = null;
@@ -670,7 +675,7 @@ function viewFloor(run, auto) {
   if (autoT) tick = setInterval(() => { sec--; const c = $('#dgccount'); if (!c || sec <= 0) { clearInterval(tick); return; } c.textContent = `次の階まで ${sec} 秒`; }, 1000);
   done();
 }
-// 10 階ごとの恵み
+// 10 階ごとの恵み（百階の塔だけ）
 function viewBless(run) {
   if (!run.offer) { run.offer = F.rollBless(run); C.save(); }
   let sel = -1;
@@ -967,10 +972,10 @@ function addStyle() {
 .dgc-pm{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:2px solid rgba(0,0,0,.12);background:rgba(255,255,255,.7);font:inherit;min-width:0}
 .dgc-pm.me{border-color:#e0a020}.dgc-pm.empty{justify-content:center;opacity:.5}
 .dgc-pm b,.dgc-pm small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:12px}
-.dgc-cand{list-style:none;margin:0;padding:0;display:grid;gap:5px;overflow:auto;flex:1 1 auto;min-height:0}
-.dgc-cand button{width:100%;display:flex;align-items:center;gap:8px;font:inherit;padding:8px 10px;border-radius:10px;border:2px solid rgba(0,0,0,.1);background:rgba(255,255,255,.7);white-space:nowrap}
-.dgc-cand b{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}.dgc-cand span{font-size:12px;opacity:.75}
-.dgc-cand i{font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:#2b2238;color:#fff}
+.dgc-cand{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;overflow:auto;flex:1 1 auto;min-height:0}
+.dgc-cand li{min-width:0}.dgc-cand button{width:100%;min-width:0;display:flex;align-items:center;gap:8px;font:inherit;padding:8px 10px;border-radius:10px;border:2px solid rgba(0,0,0,.1);background:rgba(255,255,255,.7);white-space:nowrap}
+.dgc-cand b{flex:1;min-width:0;text-align:left;overflow:hidden}.dgc-cand span{flex:none;font-size:12px;opacity:.75}
+.dgc-cand i{flex:none;font-style:normal;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:#2b2238;color:#fff}
 .dgc-cand button.on{border-color:#e0a020}.dgc-cand button.on i{background:#e0a020}
 .dgc-big{font-size:24px;font-weight:800;text-align:center;margin:6px 0;white-space:nowrap}
 .dgc-team{list-style:none;margin:0;padding:0;display:grid;gap:6px}

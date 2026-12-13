@@ -298,7 +298,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(a3[0].stk > 0 && a3[0].stk <= 30, '積み上げ：自分の番ごとに +1（30 まで）');
   });
 
-  at('ダンジョン：通常は 1→100 階・25 階ごとに大ボス 1 体だけ・10 階ごとに恵み・負けたら 1 階から・与えたダメージとドロップ', async () => {
+  at('ダンジョン：通常は 1→100 階・25 階ごとに大ボス 1 体だけ・恵みは出ない・負けたら 1 階から・与えたダメージとドロップ', async () => {
     const F = await imp('js/dungeon/floors.js');
     const G = await imp('js/dungeon/rules.js');
     assert.strictEqual(F.FLOOR_MAX, 100); assert.deepStrictEqual(F.bossFloors(), [25, 50, 75, 100]);
@@ -320,7 +320,11 @@ module.exports = function dungeonTests({ at, ROOT }) {
       if (run.phase === 'bless') { blessAt.push(run.floor); const o = F.rollBless(run); assert.strictEqual(o.length, 3); F.nextFloor(run, o[0]); } else if (run.phase === 'next') F.nextFloor(run);
       if (run.floor > 30) break;
     }
-    assert.deepStrictEqual(blessAt.slice(0, 2), [10, 20], '10 階ごとに恵み');
+    assert.deepStrictEqual(blessAt, [], '通常（エンドレス）に階の恵みは出ない（12/13 本人）');
+    { const tw = F.newClimb('twb', { key: 'sword', lv: 10, who: '自分' }, [], { mode: 'tower' }); const won = { win: true, fighters: [] }; tw.floor = 10; F.applyClimb(tw, won); assert.strictEqual(tw.phase, 'bless', '塔は 10 階ごとに恵み'); tw.phase = 'prebattle'; tw.floor = 11; F.applyClimb(tw, won); assert.strictEqual(tw.phase, 'tpick'); }
+    { const c = F.newClimb('sw', me, mates); c.team[1].hp = 5; F.swapMates(c, [mates[0], { id: 'd', who: 'え', key: 'sword', lv: 50 }, mates[2]]);
+      assert.deepStrictEqual(c.team.map((m) => m.who), ['自分', 'あ', 'え', 'う'], '続きに入る時に仲間を選び直せる'); assert.strictEqual(c.team[1].hp, 5, '同じ人は HP そのまま'); assert.strictEqual(new Set(c.team.map((m) => m.uid)).size, 4); assert.deepStrictEqual(c.pick, c.team.map((m) => m.uid));
+      const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes("if (m === 'climb') { const r = progressOf('climb'); if (r) return viewParty('climb', r.phase === 'next' ? r.floor + 1 : r.floor, null, r); }"), '通常の続きは仲間えらびから'); }
     assert.ok(run.drops.stone > 0, 'ドロップがたまる');
     // 負けたら終わり（次は新しい挑戦＝1 階から）
     const weak = F.newClimb('t2', { key: 'mage', lv: 1, who: '自分' }, mates.map((m) => ({ ...m, lv: 1 })));
