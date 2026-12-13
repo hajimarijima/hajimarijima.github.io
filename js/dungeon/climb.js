@@ -665,7 +665,7 @@ function viewFloor(run, auto) {
   $('#dgcnext').addEventListener('click', go);
   $('#dgcstop').addEventListener('click', () => { clearTimeout(autoT); autoT = null; const c = $('#dgccount'); if (c) c.textContent = '止めている'; $('#dgcstop').disabled = true; $('#dgcnext').textContent = 'つづける'; });
   clearTimeout(autoT);
-  if (auto && !qs.has('dgstop')) autoT = setTimeout(() => { if (run === C.getRun() && run.phase === 'next') go(); }, 1500);
+  if (auto && !qs.has('dgstop')) autoT = setTimeout(() => { if (run === C.getRun() && run.phase === 'next') go(); }, 5000); // 次の階へは 5 秒待ってから（12/13 本人）
   done();
 }
 // 10 階ごとの恵み
