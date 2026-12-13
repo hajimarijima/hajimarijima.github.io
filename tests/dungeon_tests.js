@@ -322,9 +322,10 @@ module.exports = function dungeonTests({ at, ROOT }) {
     }
     assert.deepStrictEqual(blessAt, [], '通常（エンドレス）に階の恵みは出ない（12/13 本人）');
     { const tw = F.newClimb('twb', { key: 'sword', lv: 10, who: '自分' }, [], { mode: 'tower' }); const won = { win: true, fighters: [] }; tw.floor = 10; F.applyClimb(tw, won); assert.strictEqual(tw.phase, 'bless', '塔は 10 階ごとに恵み'); tw.phase = 'prebattle'; tw.floor = 11; F.applyClimb(tw, won); assert.strictEqual(tw.phase, 'tpick'); }
-    { const c = F.newClimb('sw', me, mates); c.team[1].hp = 5; F.swapMates(c, [mates[0], { id: 'd', who: 'え', key: 'sword', lv: 50 }, mates[2]]);
-      assert.deepStrictEqual(c.team.map((m) => m.who), ['自分', 'あ', 'え', 'う'], '続きに入る時に仲間を選び直せる'); assert.strictEqual(c.team[1].hp, 5, '同じ人は HP そのまま'); assert.strictEqual(new Set(c.team.map((m) => m.uid)).size, 4); assert.deepStrictEqual(c.pick, c.team.map((m) => m.uid));
-      const cl = rd('js/dungeon/climb.js'); assert.ok(cl.includes("if (m === 'climb') { const r = progressOf('climb'); if (r) return viewParty('climb', r.phase === 'next' ? r.floor + 1 : r.floor, null, r); }"), '通常の続きは仲間えらびから'); }
+    { const cl = rd('js/dungeon/climb.js'); const c = F.newClimb('sw', me, mates); c.team[1].hp = 5; F.swapMates(c, [mates[0], { id: 'd', who: 'え', key: 'sword', lv: 50 }, mates[2]]);
+      assert.deepStrictEqual(c.team.map((m) => m.who), ['自分', 'あ', 'え', 'う'], '続きに入る時に仲間を選び直せる'); assert.ok(c.team.every((m) => m.hp === G.maxHpOf(m)), '続きに入るたびに自分も仲間も HP 満タン'); assert.strictEqual(c.team[1].uid, 'u2', '同じ人は同じ番号');
+      assert.strictEqual(F.mateLv({ il: 23 }), 23, '仲間の Lv は村人本人の Lv'); assert.strictEqual(F.mateLv({}), 1); assert.strictEqual(F.mateLv({ il: 999 }), F.LV_MAX); assert.ok(!cl.includes('（仲間も Lv') && cl.includes('lv: F.mateLv(v)'), '仲間えらびは自分の Lv を仲間に使わない'); assert.strictEqual(new Set(c.team.map((m) => m.uid)).size, 4); assert.deepStrictEqual(c.pick, c.team.map((m) => m.uid));
+      assert.ok(cl.includes("if (m === 'climb') { const r = progressOf('climb'); if (r) return viewParty('climb', r.phase === 'next' ? r.floor + 1 : r.floor, null, r); }"), '通常の続きは仲間えらびから'); }
     assert.ok(run.drops.stone > 0, 'ドロップがたまる');
     // 負けたら終わり（次は新しい挑戦＝1 階から）
     const weak = F.newClimb('t2', { key: 'mage', lv: 1, who: '自分' }, mates.map((m) => ({ ...m, lv: 1 })));

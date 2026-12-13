@@ -575,9 +575,9 @@ async function viewParty(mode, floor, raid = null, cont = null) {
       <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>${title}・仲間 ${pick.length}/3</small></div>
       <div class="dgc-party">
         <div class="dgc-pm me"><span class="dgc-art">${C.spr('a', k, 'dgc-spr')}</span><b>自分</b><small>${JOB[k].name}</small></div>
-        ${[0, 1, 2].map((i) => { const v = sel[i]; return v ? `<button type="button" class="dgc-pm" data-x="${v.id}"><span class="dgc-art">${C.spr('a', v.key, 'dgc-spr')}</span><b>${JOB[v.key].name}</b><small>Lv${lv}</small></button>` : '<div class="dgc-pm empty"><b>＋</b></div>'; }).join('')}
+        ${[0, 1, 2].map((i) => { const v = sel[i]; return v ? `<button type="button" class="dgc-pm" data-x="${v.id}"><span class="dgc-art">${C.spr('a', v.key, 'dgc-spr')}</span><b>${JOB[v.key].name}</b><small>Lv${F.mateLv(v)}</small></button>` : '<div class="dgc-pm empty"><b>＋</b></div>'; }).join('')}
       </div>
-      <p class="dgc-hint">押して入れる・外す（仲間も Lv${lv}）</p>
+      <p class="dgc-hint">押して入れる・外す（仲間はその人の Lv）</p>
       <ul class="dgc-cand">${list.map((v) => `<li><button type="button" class="${pick.includes(v.id) ? 'on' : ''}" data-v="${v.id}">${C.roleBadge(v.key, 14)}<b>${C.esc(v.who)}</b><span>${JOB[v.key].name}</span><i>${pick.includes(v.id) ? '入っている' : '入れる'}</i></button></li>`).join('')}</ul>
       <button type="button" class="dg-btn" id="dgcgo"${pick.length === 3 ? '' : ' disabled'}>${C.icon('swords', { size: 18 })}<span>${raid && F.RAIDS[raid].key ? '鍵を使って出発' : cont ? 'この 4 人でつづける' : 'この 4 人で出発'}</span></button>
     </section>`;
@@ -589,7 +589,7 @@ async function viewParty(mode, floor, raid = null, cont = null) {
       if (kk && !qs.has('dgall')) { const o = rsGet(kk); if (o.keys < 1) return viewBossPick('raid'); o.keys--; rsSet(kk, o); } // 鍵は入る時に 1 つ使う
       ls().set(MATES, pick);
       const me = { key: k, lv, eq: myEq(k), who: '自分' };
-      const mates = pick.map((id) => { const v = list.find((x) => x.id === id); return { id: v.id, who: v.who, key: v.key, lv }; });
+      const mates = pick.map((id) => { const v = list.find((x) => x.id === id); return { id: v.id, who: v.who, key: v.key, lv: F.mateLv(v) }; }); // 仲間の Lv はその村人本人の Lv（12/13 本人）
       if (cont) { if (C.getRun() !== cont) { stash(); const o = slotsGet(); delete o.climb; slotsSet(o); } F.swapMates(cont, mates); leaveHome(); C.setRun(cont); C.save(); return C.render(); }
       const run = F.newClimb(Date.now().toString(36), me, mates, { mode, floor, raid, kit: myKit() }); const ep = embPool(); if (ep) run.embR = ep;
       leaveHome(); C.setRun(run); C.save(); C.battle();

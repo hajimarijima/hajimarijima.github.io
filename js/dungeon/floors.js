@@ -222,12 +222,16 @@ export function nextFloor(run, bless) {
   return run;
 }
 
-// 通常（エンドレス）の続きに入る時：仲間を選び直す。同じ人はそのまま（HP も）・新しく入れた人は満タンで入る。mates：[{ id, who, key, lv }]
+// 仲間の Lv：その村人本人の島の Lv（mateCandidates の il＝life.json の level）。自分のクラスの Lv ではない（12/13 本人）
+export const mateLv = (v) => Math.max(1, Math.min(LV_MAX, Math.round(Number(v && v.il) || 1)));
+// 通常（エンドレス）の続きに入る時：仲間を選び直す。同じ人は同じ番号のまま入れ直す（Lv はその人の今の Lv）。
+//   入るたびに自分も仲間も HP 満タンで始める（前の HP は引き継がない。12/13 本人）。mates：[{ id, who, key, lv }]
 export function swapMates(run, mates) {
   const me = run.team.find((m) => m.me) || run.team[0];
   let n = Math.max(1, ...run.team.map((m) => +String(m.uid).slice(1) || 0));
-  const rest = mates.slice(0, PARTY - 1).map((v) => run.team.find((m) => m !== me && m.vid === v.id) || member(v, 'u' + ++n));
+  const rest = mates.slice(0, PARTY - 1).map((v) => { const old = run.team.find((m) => m !== me && m.vid === v.id); return member(v, old ? old.uid : 'u' + ++n); });
   run.team = [me, ...rest]; run.pick = run.team.map((m) => m.uid);
+  for (const m of run.team) m.hp = G.maxHpOf(m);
   return run;
 }
 
