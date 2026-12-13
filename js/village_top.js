@@ -5,7 +5,7 @@
 // 町の日数とは別：家並みは「村の形」として 0 日目から出す（config.village.top が false の時は出さない。?village=0 / 1 で切りかえて確かめられる）。
 import * as THREE from 'three';
 import { mergeStatic as mergeStatic0 } from './merge3d.js';
-import { buildVillage, VS } from './play/village.js';
+import { buildVillage, VS, setSignRes } from './play/village.js';
 import { villageFacilities } from './facilitycard.js';
 import { arcadeSpot, tennisSpot } from './arcadedoor.js';
 import { planOn, hallOf, streetOf } from './townplan.js';
@@ -33,6 +33,23 @@ export function villageCenter(world) {
 //   影：前と同じく、まとめた中のどれかが影を落とせば落とす・受けるのは全部
 const mergeStatic = (root) => mergeStatic0(root, { castAny: true, transparent: true, receive: true });
 
+// まとめた大きな形（家並みぜんぶで 200 万頂点・70MB ほど）の法線と色は、GPU に送った後は CPU 側に要らないので捨てる（スマホの軽い設定だけ）。
+//   位置と添字は残す（押した所・写真モードの当たり・大きさの計算に使う）。GPU の中身はそのまま（見た目は変わらない）
+function dropCpuCopies(root) {
+  root.traverse((o) => {
+    const g = o.isMesh && !o.isInstancedMesh && o.geometry;
+    if (!g || !g.attributes.position || g.attributes.position.count < 20000) return;
+    // GPU に送る前に、法線は 1 バイト・色は 2 バイトの整数にして小さくする（法線 12→3 バイト・色 12→6 バイト。見た目はほぼ同じ）
+    const n = g.attributes.normal, c = g.attributes.color;
+    if (n && n.array instanceof Float32Array && n.itemSize === 3) { const q = new Int8Array(n.array.length); for (let i = 0; i < q.length; i++) q[i] = Math.round(Math.max(-1, Math.min(1, n.array[i])) * 127); g.setAttribute('normal', new THREE.BufferAttribute(q, 3, true)); }
+    if (c && c.array instanceof Float32Array && c.itemSize === 3) { const q = new Uint16Array(c.array.length); for (let i = 0; i < q.length; i++) q[i] = Math.round(Math.max(0, Math.min(1, c.array[i])) * 65535); g.setAttribute('color', new THREE.BufferAttribute(q, 3, true)); }
+    for (const k of ['normal', 'color']) {
+      const a = g.attributes[k];
+      if (a && !a.isInterleavedBufferAttribute) a.onUpload(function () { this.array = new this.array.constructor(0); });
+    }
+  });
+}
+
 // 長方形（真上から見た四角）を、すき間なくおおう円に分ける（トップの当たりは円）
 function rectCircles(s, out, extra) {
   const w = s.x1 - s.x0, d = s.z1 - s.z0;
@@ -42,7 +59,8 @@ function rectCircles(s, out, extra) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push({ x: s.x0 + (i + 0.5) * cw, z: s.z0 + (j + 0.5) * cd, r, village: s.kind, ...extra });
 }
 
-export function makeVillageTop({ config, villagers, world, state = null }) {
+// lite：スマホの軽い設定（js/town.js の LITE）。名札の字の絵を小さくし、まとめた大きな形の CPU 側の写し（法線・色）を GPU に送った後で捨てる
+export function makeVillageTop({ config, villagers, world, state = null, lite = false }) {
   const C = villageCenter(world);
   // 村の家・間の路地を置かない所（村の座標＝トップ − C）：池（ふちに人が立つ分も）、
   //   町の予定地（config.townPlan.soon の黒い教会と、集会所から扉の前を通って横の通りへの小道）、野菜畑と直売所（world.garden）。
@@ -73,7 +91,9 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
     const G = world.garden, gc = Math.cos(G.rot || 0), gs = Math.sin(G.rot || 0), lx = 1.75; // 四角のまん中（畑の向きでまわす）
     keep.push({ ell: { cx: G.x + lx * gc - C.x, cz: G.z - lx * gs - C.z, rx: 10.5, rz: 10.5 } });
   }
+  setSignRes(lite ? 320 : 1024);
   const V = buildVillage({ config, villagers, top: true, keep });
+  setSignRes(1024);
   const root = V.root;
   V.scene.remove(root);
   // 釣り場（桟橋・小舟・釣り人）は村の島の岸に合わせて作るので、トップ（岸の位置がちがう）では森の中に浮いてしまう。トップには出さない
@@ -115,6 +135,7 @@ export function makeVillageTop({ config, villagers, world, state = null }) {
   // 競技場の試合（ためし・管理者だけ。js/stadiumtop.js）に渡す物：村の道さがし・床の高さ・家（遊びの単位。トップ＝ C ＋ 遊びの単位 × VS）
   const games = V.stadium && V.info.layout.stadium ? { stadium: V.stadium, houses: V.houses, findPath: V.findPath, nearestWalkable: V.nearestWalkable, walkable: V.walkable, floorAt: V.floorAt, padAt: V.padAt, K: V.K, STAD: { x: V.info.layout.stadium.x / V.K, z: V.info.layout.stadium.z / V.K }, box: new THREE.Box3().setFromObject(V.stadium.group), flat: FLAT } : null;
   mergeStatic(root);
+  if (lite) dropCpuCopies(root);
   // 当たり（トップの座標）。飾りの木と岩の分は除く
   const isRing = (s) => (s.kind === 'rock') || (s.kind === 'tree' && ringAt.some((p) => Math.abs((s.x0 + s.x1) / 2 - p.x) < 0.05 && Math.abs((s.z0 + s.z1) / 2 - p.z) < 0.05));
   const rects = V.solids.filter((s) => !isRing(s)).map((s) => ({ kind: s.kind, x0: C.x + s.x0 * VS, x1: C.x + s.x1 * VS, z0: C.z + s.z0 * VS, z1: C.z + s.z1 * VS }));

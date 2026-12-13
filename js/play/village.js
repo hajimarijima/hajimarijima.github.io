@@ -22,6 +22,10 @@ export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
 const CLEAR = 0.5;               // 村人の体の半分（腕の外まで）＋少し
 const FONT = '"BIZ UDPGothic", "Yu Gothic", "Meiryo", sans-serif';
+// 札・看板の字の絵の横の画素数。ふつうは 1024。スマホの軽い設定（トップの島：js/village_top.js）では小さくする
+//   （家の名札は 100 枚近くあり、1024 のままだと名札の絵だけで 100MB をこえて、iPhone のアプリの中のブラウザが落ちた）
+let SIGN_PX = 1024;
+export function setSignRes(px) { SIGN_PX = px || 1024; }
 const lerp = (a, b, k) => a + (b - a) * k;
 const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const rotOf = (fx, fz) => Math.atan2(fx, fz); // 正面の向き（ローカル +z）→ rot
@@ -50,7 +54,7 @@ function makeSign(text, o, icon) {
 }
 // 札の字（1 行。はみ出す時は字を小さくする）。draw(text) で書き直せる
 function signCanvas(w, h, o, icon) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w);
+  const cv = document.createElement('canvas'); cv.width = SIGN_PX; cv.height = Math.round(SIGN_PX * h / w);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const g = cv.getContext('2d'), cw = cv.width, chh = cv.height;
   const draw = (text) => {
@@ -897,9 +901,10 @@ function framedWin(par, x, y, z, ry, w, h, o = {}) {
 // 字を板から浮かせた看板：厚い板＋出っぱった縁（4 本）＋字（字だけの絵を 3 枚、少しずつ前へ。奥の 2 枚は濃い色で字の厚みに見せる）。字は 1 行（はみ出す時は小さく）
 const signTexCache = {};
 function textTex(text, w, h, k = 0.84) {
-  const key = text + '|' + (w / h).toFixed(2) + '|' + k;
+  const key = text + '|' + (w / h).toFixed(2) + '|' + k + '|' + SIGN_PX;
   if (signTexCache[key]) return signTexCache[key];
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(64, Math.round(1024 * h / w));
+  const TX = Math.max(512, SIGN_PX); // 浮かせた看板（店の名前など。数は少なく大きい）は 512 より小さくしない
+  const cv = document.createElement('canvas'); cv.width = TX; cv.height = Math.max(TX / 16, Math.round(TX * h / w));
   const g = cv.getContext('2d'), cw = cv.width, chh = cv.height;
   let fs = Math.round(chh * k); g.font = `900 ${fs}px ${FONT}`;
   while (fs > 10 && g.measureText(text).width > cw * 0.9) { fs -= 2; g.font = `900 ${fs}px ${FONT}`; }

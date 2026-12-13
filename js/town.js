@@ -28,6 +28,7 @@ import { taglineOf, timelineHtml, howCommentHtml, islandRulesHtml, buildOrderHtm
 import { tidyOn } from './common.js'; // 画面の整理（管理者のためし・config.tidy.on）
 import { goalHtml, chestHtml, projectList, projectCardHtml } from './chestview.js';
 import { icon } from './icons.js'; // 閉じるボタンなどの線のアイコン（Lucide の形）
+import { bootGuard, bootStart, bootOk, retry3d } from './bootguard.js'; // 3D が続けて落ちる端末は軽い表示（古い iPhone のアプリの中のブラウザ）
 // 動画の書き出し（?video=1）で開いた時
 let IS_VIDEO = false;
 // 小屋の番号札（小屋 1 号・2 号…）：ふだんは出さない（css の body:not(.showhuttag) .btag.huttag）。
@@ -140,7 +141,14 @@ async function main() {
     world.trees = world.trees.filter((t) => !inG(t)); world.rocks = world.rocks.filter((r) => !inG(r));
   }
   // 遊ぶの「村」と同じ家並み（js/village_top.js）：拠点のまわりに 0 日目から出す。家・道・広場にかかる木と岩は描かない（world.json は変えない）
-  const VT = villageTopOn(config) && world.square ? makeVillageTop({ config, villagers: D.villagers, world, state: D.state }) : null;
+  // スマホ（小さい画面・指で操作）は、最初から軽い設定。?lite=1 で PC でも軽い設定、?lite=0 でスマホでもふつうの設定（下の描く道具もこれを使う）
+  const small = Math.min(innerWidth, innerHeight) < 700;
+  const qLite = new URLSearchParams(location.search).get('lite');
+  const LITE = qLite === '1' || (qLite !== '0' && (small || matchMedia('(pointer: coarse)').matches));
+  // 3D が続けて落ちた端末（古い iPhone のインスタの中のブラウザなど。メモリの上限をこえる）は、3D を作らずに島の絵とボタンだけ出す（js/bootguard.js）
+  if (bootGuard.fallback) { renderPanel(D); showLightIsland(); return; }
+  bootStart();
+  const VT = villageTopOn(config) && world.square ? makeVillageTop({ config, villagers: D.villagers, world, state: D.state, lite: LITE }) : null;
   if (VT) VT.cleared = clearForVillage(world, VT);
   // 家並みがある時は、町の小屋（4 人で 1 軒・町割りの場所）は出さない：家並みの家（1 人 1 軒。人が増えると通りの空いた区画に自動で足す）が住む所。
   //   小屋の場所は前の町割りのままなので、家並みの柵・広場・道に重なってしまう（12/8 本人「変なところに家がある」「中が 4 人部屋」）。
@@ -174,17 +182,16 @@ async function main() {
   renderPanel(D);
 
   const stage = document.getElementById('stage');
-  const small = Math.min(innerWidth, innerHeight) < 700;
-  // スマホ（小さい画面・指で操作）は、最初から軽い設定：画素の倍率 1・影なし・描く距離を短く・ふちのなめらかさなし。
-  // ?lite=1 で PC でも軽い設定、?lite=0 でスマホでもふつうの設定
-  const qLite = new URLSearchParams(location.search).get('lite');
+  // スマホ（LITE。上で決めた）は、最初から軽い設定：画素の倍率 1・影なし・描く距離を短く・ふちのなめらかさなし。
   IS_VIDEO = new URLSearchParams(location.search).get('video') === '1';
-  const LITE = qLite === '1' || (qLite !== '0' && (small || matchMedia('(pointer: coarse)').matches));
   const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1 : 2));
   renderer.shadowMap.enabled = !LITE;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.appendChild(renderer.domElement);
+  // 軽い設定では、家並みの大きな形の CPU 側の写しを捨てている（js/village_top.js）。3D の中身がなくなって戻った時は、開き直して作り直す
+  if (LITE) renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+  setTimeout(bootOk, 15000); // 15 秒動いたら、落ちなかった印（js/bootguard.js）
   const labels = new CSS2DRenderer();
   labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1'; // 名札はこの中だけで重なる（村人カードより下）
   stage.appendChild(labels.domElement);
@@ -3308,6 +3315,17 @@ async function main() {
     if (stLocal) stGo(); else whoami().then((W) => { if (W && W.me && W.me.staff) stGo(); }).catch(() => {}); }
 }
 
+
+// 3D を作らない軽い表示（js/bootguard.js）：島の地図の所に、島の絵と「3D で見る」「遊ぶ」のボタン。上のカード・下のパネルはいつもどおり
+function showLightIsland() {
+  const st = document.getElementById('stage');
+  if (!st) return;
+  document.documentElement.classList.add('no3d');
+  st.innerHTML = '<div class="lite2d" role="region" aria-label="島の絵"><img src="img/island_lite.jpg" alt="はじまり島" decoding="async">' +
+    '<div class="l2-box"><b>かんたん表示</b><span>3D が重い端末なので、絵で表示しています</span>' +
+    '<div class="l2-btns"><button type="button" class="btn l2-3d">3D で見る</button><a class="btn l2-play" href="play.html">遊ぶ</a></div></div></div>';
+  st.querySelector('.l2-3d').onclick = () => retry3d();
+}
 
 function renderPanel(D) {
   const { state, history, active, life, config, world } = D;

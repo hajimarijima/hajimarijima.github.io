@@ -131,7 +131,10 @@ function dotTex() {
 }
 // まわりの町と山のかげ（ドームの下のふち）
 function skylineTex() {
-  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 128; const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const lite = typeof window !== 'undefined' && !!(window.TOWN && window.TOWN.lite); // スマホの軽い設定は半分の幅（形は同じ。x を半分にして描く）
+  const cv = document.createElement('canvas'); cv.width = lite ? 1024 : 2048; cv.height = 128; const g = cv.getContext('2d'), H = cv.height;
+  if (lite) g.scale(0.5, 1);
+  const W = 2048;
   g.fillStyle = '#05070f'; g.beginPath(); g.moveTo(0, H);
   for (let x = 0; x <= W; x += 16) { const y = H * 0.55 - Math.sin(x / 210) * 18 - Math.sin(x / 67) * 6; g.lineTo(x, y); }
   g.lineTo(W, H); g.closePath(); g.fill();
@@ -226,8 +229,10 @@ export async function openPlanetariumInside({ name = 'プラネタリウム' } =
     `<button type="button" class="close hr-close" aria-label="閉じる" title="閉じる">${icon('x', { size: 20 })}</button></div><div class="vr-view"></div>`;
   document.body.append(box0); document.documentElement.classList.add('vroom-open');
   const view = box0.querySelector('.vr-view');
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x060a1e); view.prepend(renderer.domElement);
+  // スマホの軽い設定（トップの島が LITE の時）は、町の 3D と 2 つ同時に動くので、画素の倍率を 1.5 までにする
+  const lite = !!(window.TOWN && window.TOWN.lite);
+  const renderer = new THREE.WebGLRenderer({ antialias: !lite });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1.5 : 2)); renderer.setClearColor(0x060a1e); view.prepend(renderer.domElement);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0x6f84c8, 0x1a1830, 0.9));
   const pl = new THREE.PointLight(0x9fc0ff, 22, 18, 1.4); pl.position.set(0, 3.2, 0); scene.add(pl);

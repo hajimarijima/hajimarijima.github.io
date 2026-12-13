@@ -1632,3 +1632,13 @@ body.bsv-on { padding-bottom: 72px; }
 .nogl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; background: #bcd9ea; color: #2a2a2a; }
 .nogl b { font-size: 18px; }
 .nogl .btn { margin-top: 12px; }
+/* 3D が続けて落ちた端末の軽い表示（js/bootguard.js・js/town.js の showLightIsland）：島の絵と「3D で見る」「遊ぶ」 */
+.no3d .map { touch-action: auto; }
+.no3d #photobtn, .no3d #setbtn, .no3d .fs-open { display: none; }
+.lite2d { position: absolute; inset: 0; }
+.lite2d img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.no3d #clockchip { display: none; }
+.lite2d .l2-box { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: calc(100% - 24px); padding: var(--pad-card); background: rgba(255,255,255,.92); border-radius: var(--radius); box-shadow: var(--shadow); text-align: center; color: var(--ink); }
+.lite2d .l2-box b { font-size: 16px; white-space: nowrap; }
+.lite2d .l2-box span { font-size: 12px; color: var(--sub); white-space: nowrap; }
+.lite2d .l2-btns { display: flex; gap: 8px; margin-top: 8px; }
