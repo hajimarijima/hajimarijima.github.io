@@ -3024,5 +3024,23 @@
   "display": "cai_4600",
   "via": "dm",
   "joinedAt": "13:02"
+ },
+ {
+  "key": "b97febc4c1",
+  "igId": "22989b5d0303b5b3",
+  "name": "k58.nikura",
+  "userHash": "55f6fdd0c58159b9",
+  "skin": 166,
+  "joined": "2026-12-13",
+  "joinedDay": 7,
+  "source": "comment",
+  "birthday": "02-09",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "k58.nikura",
+  "via": "dm",
+  "joinedAt": "14:07"
  }
 ]
