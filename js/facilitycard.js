@@ -197,5 +197,6 @@ export function villageFacilities(V) {
   const out = [], add = (kind, o) => { if (!o || !o.group) return; o.group.updateWorldMatrix(true, true); out.push({ kind, box: new THREE.Box3().setFromObject(o.group), model: o.group }); };
   add('hospital', V.hospital); add('stadium', V.stadium);
   if (V.extras) { add('pharmacy', V.extras.pharmacy); add('zoo', V.extras.zoo); }
+  if (V.planetarium) { add('planetarium', V.planetarium); out[out.length - 1].open = V.planetarium.open; } // プラネタリウム：カードでなく、押すとすぐ中（js/planetarium.js）
   return out;
 }

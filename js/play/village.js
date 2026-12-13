@@ -16,6 +16,7 @@ import { makeRng } from './rules.js';
 import { makeHero, tickHero, rodTip } from './hero.js';
 import { setTool, animate } from '../character.js';
 import { makeAptA, makeAptC } from '../apartment.js';
+import { makePlanetarium, PLANET } from '../planetarium.js';
 
 export const VS = 1.9;           // 動画の村人の大きさ（背 3.8）
 const K = 1 / VS;                // 動画の単位 → 遊びの単位
@@ -1840,6 +1841,11 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     box(HOS, -26, 14, -6.5, 24.5), { ...box(HOS, 14, 25, 11, 13.5), road: true }, box(PHA, -9, 6.6, -22, 5.7),
     box(ARC, -8.6, 9, -6, 29), box(ZOO, -21.3, 24, -24.3, 24.3),
   ] : [];
+  // プラネタリウム（12/12 の動画のコメントでいちばんいいねが多かった建物。config.village.planetarium か ?planet=1 の時）：東の通りの北、パン屋の麦畑の東の空き地。正面（南）は東の通り
+  //   家・路地・マンションは、この敷地と通りまでの石の道にかからない（今の家並みに重ならない所を選んだ。人が増えても、家はほかの空いた区画へ）
+  const PLANET_ON = !!(cfg.village && cfg.village.planetarium) || (typeof location !== 'undefined' && /[?&]planet=1\b/.test(location.search || ''));
+  const PLA = { x: 86, z: -28, rot: 0 };
+  if (PLANET_ON) KEEP.push(box(PLA, -PLANET.plinth - 1.2, PLANET.plinth + 1.2, -PLANET.back - 1.2, PLANET.front + 0.8), { ...box(PLA, -2.6, 2.6, PLANET.front, -4 - PLA.z), road: true });
   KEEP.push(...keep); // トップの島：町の予定地（教会のシルエット・集会所からの小道。js/village_top.js）にも家・道を置かない
   const L = layoutA(HUT_FP, BAK_FP, LSH_FP, FREE.length, KEEP, APT_FP);
   if (EXTRAS) {
@@ -1858,6 +1864,7 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
     L.paths.push({ x0: ZOO.x - 2, x1: ZOO.x + 2, z0: -22, z1: 22, kind: 'dirt' });                         // 動物園の中の道（左右の囲いの間）
     L.paths.push({ x0: STAD.x + 1, x1: FISH.x, z0: -L.RW, z1: L.RW, kind: 'dirt' });                       // 競技場への道の先から釣り場へ
   }
+  if (PLANET_ON) L.paths.push({ x0: PLA.x - 2.2, x1: PLA.x + 2.2, z0: PLA.z + PLANET.front - 0.2, z1: -L.RW, kind: 'stone' }); // 階段の前から東の通りへ石の道
   const pads = []; // 道のほかの床（トラック・テニスコート・歩道）：{ h, x0..z1, in? }
   const padH = (x, z) => pads.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (!p.in || p.in(x, z)) ? Math.max(h, p.h) : h), 0);
   const onPath = (x, z) => Math.max(padH(x, z), L.paths.reduce((h, p) => (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 ? Math.max(h, PATH_H[p.kind] ?? PATH_H.dirt) : h), 0));
@@ -2008,10 +2015,21 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   const stadium = EXTRAS ? makeStadium(ctx(STAD)) : null;
   const hospital = EXTRAS ? makeHospital(ctx(HOS)) : null;
   const extras = EXTRAS ? { pharmacy: makePharmacy(ctx(PHA)), arcade: makeArcade(ctx(ARC)), zoo: makeZoo(ctx(ZOO)) } : null;
+  // プラネタリウム：押すとすぐ中（星空のドームと座席。js/planetarium.js）
+  let planetarium = null;
+  if (PLANET_ON) {
+    const g = makePlanetarium(); g.position.set(PLA.x, 0, PLA.z); g.rotation.y = PLA.rot; root.add(g);
+    // 当たり：丸い台は円に近い 3 つの四角で（四角 1 つだと、まわりの道の角まで通れなくなる）、玄関と階段は 1 つ
+    const P0 = PLANET.plinth, c45 = P0 * 0.72;
+    solidRect(PLA.x - c45, PLA.x + c45, PLA.z - P0, PLA.z + P0, 'planetarium'); solidRect(PLA.x - P0, PLA.x + P0, PLA.z - c45, PLA.z + c45, 'planetarium');
+    solidRect(PLA.x - 5.7, PLA.x + 5.7, PLA.z + P0 - 1, PLA.z + PLANET.front - 0.2, 'planetarium');
+    planetarium = { group: g, open: () => import('../planetarium.js').then((m) => m.openPlanetariumInside()) };
+  }
   // 看板を押した時（押したら返事の文。押していなければ null）
   const _rc = new THREE.Raycaster();
   function tap(ray) {
     _rc.set(ray.origin, ray.direction);
+    if (planetarium && _rc.intersectObject(planetarium.group, true).length) { planetarium.open(); return 'プラネタリウムの中へ'; }
     if (stadium && _rc.intersectObject(stadium.board, true).length) { const f = stadium.setField({ soccer: 'rugby', rugby: 'baseball', baseball: 'track' }[stadium.field] || 'soccer'); return { rugby: 'ラグビーのラインにしました', baseball: '野球の球場にしました', track: 'トラックと芝だけにしました' }[f] || 'サッカーのラインにしました'; }
     return null;
   }
@@ -2155,8 +2173,8 @@ export function buildVillage({ config, villagers, top = false, keep = [] }) { //
   function follow(target) { _t.set(target.x, 0, target.z); sun.target.position.copy(_t); sun.position.copy(_t).add(SUN_OFF); if (arcadeNear) arcadeNear(target); }
   follow({ x: 0, z: 0 });
   const start = { x: 0, z: (L.PH - 4) * K, yaw: Math.PI }; // 広場の南のほう、北（予定地のほう）を向く
-  const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null } };
+  const info = { huts: houses.length, solids: solids.length, R: RI, north: L.zN * K, layout: { bak: { x: L.bak.x * K, z: L.bak.z * K }, lsh: { x: L.lsh.x * K, z: L.lsh.z * K }, fc: { x: L.fc.x * K, z: L.fc.z * K }, lc: { x: L.lc.x * K, z: L.lc.z * K }, plots: L.plots.map((p) => ({ x: p.x * K, z: p.z * K })), stadium: EXTRAS ? { x: STAD.x * K, z: STAD.z * K } : null, hospital: EXTRAS ? { x: HOS.x * K, z: HOS.z * K } : null, planetarium: PLANET_ON ? { x: PLA.x * K, z: PLA.z * K, rot: PLA.rot } : null } };
   if (EXTRAS) Object.assign(info.layout, { pharmacy: { x: PHA.x * K, z: PHA.z * K }, arcade: { x: ARC.x * K, z: ARC.z * K }, zoo: { x: ZOO.x * K, z: ZOO.z * K }, fishing: { x: extras.fishing.group.position.x * K, z: extras.fishing.group.position.z * K, rot: extras.fishing.group.rotation.y } });
   const padAt = (x, z) => padH(x / K, z / K) * K; // 道でない床（競技場のトラック・テニスコートなど）の高さ。トップは道の板だけ低くするので分けて使う
-  return { scene, sun, root, houses, apts, shops, solids, walkable, lineOk, findPath, floorAt, padAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, tap, houseAt };
+  return { scene, sun, root, houses, apts, shops, solids, walkable, lineOk, findPath, floorAt, padAt, nearestWalkable, follow, start, info, K, isle: ISLE, stadium, hospital, extras, planetarium, tap, houseAt };
 }

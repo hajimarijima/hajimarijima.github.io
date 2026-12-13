@@ -6046,6 +6046,18 @@ t('遊んだ分の村人の経験値：釣り・おてつだい・宝探しで�
   assert.deepStrictEqual(g, { a: 4 }); assert.strictEqual(life.a.xp, 14); assert.deepStrictEqual(life.a.playXpDays, ['2026-12-12', '2026-12-13']);
   PX.stepPlayXp({ play, life, active: [{ key: 'a' }], date: '2026-12-14' }); assert.strictEqual(life.a.xp, 14);
 });
+t('プラネタリウム：12/12 のいちばんいいねの建物。村（遊ぶとトップの島）の東の通りの北に 1 つ・押すとすぐ中（星空のドームと座席）・投票では建てない', () => {
+  const cfg = liveCfg();
+  assert.strictEqual(cfg.village.planetarium, true, 'config.village.planetarium');
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'planetarium.js'), 'utf8');
+  assert.ok(/export function makePlanetarium/.test(src) && /export async function openPlanetariumInside/.test(src) && src.includes("signTex('プラネタリウム'"), '外と中');
+  assert.ok(src.includes('SphereGeometry(PLANET.dome') && src.includes('// 座席') && src.includes('天の川'), 'ドームの屋根・座席・星空');
+  const vil = fs.readFileSync(path.join(ROOT, 'js', 'play', 'village.js'), 'utf8');
+  assert.ok(vil.includes('makePlanetarium()') && vil.includes('KEEP.push(box(PLA,') && vil.includes("kind: 'stone' }); // 階段の前から東の通りへ"), '家・道にかからない敷地と通りへの道');
+  assert.ok(vil.includes("planetarium.open(); return 'プラネタリウムの中へ'"), '遊ぶの村：押すと中');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'facilitycard.js'), 'utf8').includes("add('planetarium', V.planetarium)"), 'トップの島：押すと中（施設の当たり）');
+  assert.ok(!/マイクラ|マインクラフト/.test(src));
+});
 (async () => {
   for (const [name, fn] of asyncTests) { await fn(); ok++; console.log('OK  ' + name); }
   console.log(`\nぜんぶ通りました（${ok} 件）`);

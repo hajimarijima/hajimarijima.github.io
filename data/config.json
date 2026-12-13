@@ -1702,6 +1702,8 @@
     "extras": true,
     "apts": true,
     "aptsMin": 4,
+    "planetarium": true,
+    "planetariumNote": "true の時、東の通りの北（パン屋の麦畑の東）にプラネタリウム（js/planetarium.js）。12/12 の動画のコメントで、いちばんいいねが多かった建物（4 いいね）。投票では建てない。押すとすぐ中（星空のドームと座席）",
     "aptsNote": "apts が true の時、家と路地が埋まったら住む人をマンション（js/apartment.js。A：もりのハイツ 3 階・101〜304 号室、C：そらのテラス 7 階・201〜704 号室）に住ませる。aptsMin は人が少なくても建てておく棟数（はじめの 2 棟は A。空き部屋は「空き」と出る）",
     "aptRooms": {
       "aabe8121f9": "A1-103",
