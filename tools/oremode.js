@@ -59,7 +59,7 @@ function applyOreComments(S, comments, { day = 0, date = '', owners = [] } = {})
 
 // play.json の settings（{ 村人の key: { oreMode: 'self'|'storage', oreAt|at, birthday, birthdayAt|at } }）を村人に入れる
 function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
-  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [], look: [] };
+  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [], look: [], cls: [] };
   for (const [k, s] of Object.entries(settings || {})) {
     const v = (S.villagers || []).find((x) => x.key === k);
     if (!v || v.left || !s) continue;
@@ -104,6 +104,8 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
       if (JSON.stringify(v.look || null) !== JSON.stringify(nw) && (v.look || nw.opt)) { v.look = nw; out.look.push(v); }
       v.lookAt = new Date(lkT).toISOString();
     }
+    // 冒険のクラス（受け口の dgr: の job。1 回決めたら変わらない）。村人カードとページに出す
+    if (typeof s.cls === 'string' && s.cls && v.cls !== s.cls) { v.cls = s.cls; out.cls.push(v); }
   }
   return out;
 }

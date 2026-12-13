@@ -1624,3 +1624,11 @@ body.bsv-on { padding-bottom: 72px; }
 @keyframes bsvPop { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bsvIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 @keyframes bsvUp { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* 冒険でえらんだクラスの札（村人カード・くわしく・自分の村人）と、3D が出せない時の案内 */
+.clstag { display: inline-block; flex: none; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 1.7; font-weight: 700; white-space: nowrap; color: #fff; background: color-mix(in srgb, var(--jc) 78%, #000); }
+.me-row .clstag { width: max-content; justify-self: start; }
+.vcard .clstag { font-size: 11px; line-height: 1.6; }
+.nogl { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; background: #bcd9ea; color: #2a2a2a; }
+.nogl b { font-size: 18px; }
+.nogl .btn { margin-top: 12px; }

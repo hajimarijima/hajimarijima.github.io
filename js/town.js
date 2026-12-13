@@ -20,7 +20,7 @@ import { chestOn, chestText } from './chestshow.js';
 import { loadAll, nav, esc, skinUrl, skinSrc, skinSlim, gaugeHtml,villagerUrl, JOB, ACTION, RES, RES_COLOR, fmtDate, faceCanvas, homeName, buildingLabel, buildingDesc, showError, emptyNote, startNote, joinText, titleBadges, bestFishText, mbtiText, mdText } from './common.js';
 import { pageHidden } from './pages.js'; // しまっておくページ（投票のページなど。config.pages）
 import { makeSky, jstHour, parseTime, phaseName } from './daynight.js';
-import { favColor, favEdge, favInk, genderText, hitokoto, foodText, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
+import { favColor, favEdge, favInk, genderText, classOf, classChip, hitokoto, foodText, treasureOf } from './cardinfo.js'; // 村人カード（短い方。くわしくは villager.js）
 import { hourOf, hourText, isNight } from './hours.js';
 import { staminaCfg, staminaAt, isTired, staminaWord } from './stamina.js';
 import { tagName, igUrl, searchVillagers, findExact } from './search.js';
@@ -3179,7 +3179,7 @@ async function main() {
     const fc = favColor(v);
     card.classList.toggle('fav', !!fc);
     if (fc) { card.style.setProperty('--fav', favEdge(fc)); card.style.setProperty('--favink', favInk(favEdge(fc))); } else { card.style.removeProperty('--fav'); card.style.removeProperty('--favink'); }
-    who.innerHTML = `<span class="cnamerow"><b class="cname">${esc(v.display)}</b>${genderText(v) ? `<span class="gtag">${esc(genderText(v))}</span>` : ''}</span>${hitokoto(v) ? `<span class="hitokoto">「${esc(hitokoto(v))}」</span>` : ''}<span class="muted nowline">${esc((now && `${curHour}時・${hourText(now)}`) || ACTION[L.action] || JOB[L.job] || '')}・${esc(homeName(L, world, config, state))}</span>${cardExtraHtml(v, L)}<span class="gauges">${gaugeHtml('heart', L.hp, (config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (config.needs || {}).max || 20)}</span>`;
+    who.innerHTML = `<span class="cnamerow"><b class="cname">${esc(v.display)}</b>${genderText(v) ? `<span class="gtag">${esc(genderText(v))}</span>` : ''}${classChip(classOf(v))}</span>${hitokoto(v) ? `<span class="hitokoto">「${esc(hitokoto(v))}」</span>` : ''}<span class="muted nowline">${esc((now && `${curHour}時・${hourText(now)}`) || ACTION[L.action] || JOB[L.job] || '')}・${esc(homeName(L, world, config, state))}</span>${cardExtraHtml(v, L)}<span class="gauges">${gaugeHtml('heart', L.hp, (config.needs || {}).max || 20)}${gaugeHtml('food', L.hunger, (config.needs || {}).max || 20)}</span>`;
     const a = document.createElement('a');
     a.className = 'btn'; a.href = villagerUrl(v); a.textContent = 'くわしく';
     const x = document.createElement('button');
@@ -3350,4 +3350,10 @@ function renderPanel(D) {
   }).catch(() => {});
 }
 
-main().catch(showError);
+main().catch((e) => {
+  // 3D が作れない端末・アプリの中のブラウザ：島の場所に、開き方を出す（前は画面のいちばん下に小さく出るだけで、真っ白に見えた）
+  const st = document.getElementById('stage');
+  if (!/WebGL/i.test((e && e.message) || '') || !st) return showError(e);
+  console.error(e);
+  st.innerHTML = '<div class="nogl" role="alert"><b>島を表示できませんでした</b><span>Safari か Chrome で</span><span>開き直してみてね</span><a class="btn" href="play.html">遊ぶはこちら</a></div>';
+});

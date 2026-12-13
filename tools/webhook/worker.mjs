@@ -1133,6 +1133,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     const out = { settings: {}, days: {}, chores: {}, treasure: {} };
     const each = async (prefix, fn) => { let cur; do { const l = await kv.list({ prefix, cursor: cur }); for (const k of l.keys || []) await fn(k.name); cur = l.list_complete ? null : l.cursor; } while (cur); };
     await each('set:', async (k) => { out.settings[k.slice(4)] = await readJ(kv, k, {}); });
+    await each('dgr:', async (k) => { const j = (await readJ(kv, k, {})).job, w = k.slice(4); if (DG_JOBS.includes(j) && validKey(w)) (out.settings[w] = out.settings[w] || {}).cls = j; }); // えらんだクラス（村人カードとページに出す）
     for (const d of dates) {
       out.days[d] = {};
       await each(`pd:${d}:`, async (k) => { out.days[d][k.slice(4 + d.length)] = await readJ(kv, k, {}); });

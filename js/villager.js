@@ -5,7 +5,7 @@ import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
-import { favColor, favEdge, colorName, genderText, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
+import { favColor, favEdge, colorName, genderText, classOf, classChip, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { ownList, slotCell } from './invslots.js';
 import { listOf, inChoices } from './choices.js'; // 好きな食べ物・趣味・ひとことは選ぶだけ（js/choices.json）
 import { badgeCount } from './combat.js';
@@ -71,10 +71,13 @@ async function main() {
   if (fc) { nameEl.classList.add('favname'); nameEl.style.setProperty('--fav', favEdge(fc)); }
   if (genderText(v)) { const g = document.createElement('span'); g.className = 'pgtag'; g.textContent = genderText(v); nameEl.append(g); }
   const tr = treasureOf(L, D.config), fr = bestFriends(v, D.social, D.active, 8), lived = livedDays(v, D.state);
+  const mineW = await whoami().catch(() => null); // 自分のページは、えらんだその日から出す（ほかの人には次の日の更新から）
+  const cls = classOf(v, mineW && mineW.villager && mineW.villager.key === v.key ? localStorage.getItem('town.myjob') : null);
   // [見出し, 値, 値が HTML か]（HTML の時は、中の文字をここでエスケープしてある）
   document.getElementById('info').innerHTML = [
     ['参加した日', v.joinedAt && /^\d{2}:\d{2}$/.test(v.joinedAt) ? `${fmtDate(v.joined)} ${v.joinedAt} に島に来た（${v.joinedDay}日目）` : `${fmtDate(v.joined)}（${v.joinedDay}日目）`],
     ...(lived ? [['住んで', `${lived} 日目`]] : []),
+    ...(cls ? [['クラス', classChip(cls), true]] : []), // 冒険でえらんだクラス
     // 本人がコメント・DM で書いた値（書いていない人は出さない）
     ...(genderText(v) ? [['性別', genderText(v)]] : []),
     ...(hitokoto(v) ? [['ひとこと', `「${hitokoto(v)}」`]] : []),

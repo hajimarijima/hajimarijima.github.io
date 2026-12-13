@@ -20,6 +20,7 @@ function queueEnv(env = process.env) {
 }
 // 受け取った中身の形をととのえる（変な値は捨てる）
 const KEY = /^[A-Za-z0-9_-]{1,40}$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CLS = ['sword', 'knight', 'mage', 'bow', 'cleric', 'hex']; // js/jobs/data.js の JOB_KEYS と同じ
 function clean(j) {
   const out = { settings: {}, days: {}, chores: {}, treasure: {} };
   // 設定：鉱石の持ち方（self / storage）と誕生日（MM-DD）。いつ変えたか（oreAt・birthdayAt・at）も持つ（sim の tools/oremode.js が、コメントと新しい方を使う）
@@ -34,6 +35,7 @@ function clean(j) {
     if (typeof s.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(s.mbti)) { o.mbti = s.mbti; const t = ISO(s.mbtiAt) || ISO(s.at); if (t) o.mbtiAt = t; } // MBTI
     if (['m', 'f', 's'].includes(s.gender)) { o.gender = s.gender; const t = ISO(s.genderAt) || ISO(s.at); if (t) o.genderAt = t; } // 性別（遊ぶの画面）
     if (s.look && typeof s.look === 'object' && !Array.isArray(s.look)) { const t = ISO(s.lookAt) || ISO(s.at); if (t) { o.look = s.look; o.lookAt = t; } } // 見た目を変えた所（値は tools/oremode.js が js/skingen.js の決まりで確かめる）
+    if (CLS.includes(s.cls)) o.cls = s.cls; // 冒険のクラス
     if (Object.keys(o).length) out.settings[k] = o;
   }
   for (const [d, m] of Object.entries((j && j.days) || {})) {

@@ -5088,6 +5088,8 @@ t('見た目を変える：web の look は v.look.opt に入る（体の種類�
   const out = OMx.applyPlaySettings(S, { a: { look: { hs: 'bob', hc: 3, bad: 'x', sk: 99 }, lookAt: '2026-12-10T01:00:00Z' } });
   assert.deepStrictEqual(S.villagers[0].look, { body: 'female', seed: 9, opt: { hs: 'bob', hc: 3 } });
   assert.strictEqual(out.look.length, 1);
+  assert.deepStrictEqual(PLx.clean({ settings: { a: { cls: 'mage' }, b: { cls: 'zzz' } } }).settings, { a: { cls: 'mage' } }); // 冒険のクラス
+  { const C = { villagers: [{ key: 'a' }] }; OMx.applyPlaySettings(C, { a: { cls: 'mage' } }); assert.strictEqual(C.villagers[0].cls, 'mage'); }
   OMx.applyPlaySettings(S, { a: { look: { hs: 'long' }, lookAt: '2026-12-09T00:00:00Z' } });
   assert.strictEqual(S.villagers[0].look.opt.hs, 'bob', '古い設定は使わない');
   OMx.applyPlaySettings(S, { a: { look: {}, lookAt: '2026-12-11T00:00:00Z' } });

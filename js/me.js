@@ -12,6 +12,7 @@ import { whoami, atName, api, forget, withDemo, loginFormHtml, bindLoginForm } f
 import { renderReferral } from './referral.js';
 import { listOf, pick } from './choices.js'; // 好きな食べ物は選ぶだけ（js/choices.json）
 import { renderLookEdit } from './lookedit.js';
+import { classOf, classChip } from './cardinfo.js';
 
 nav('me.html');
 const main = document.getElementById('main');
@@ -39,11 +40,13 @@ async function run() {
   const demo = W.mode === 'demo';
   const tb = titleBadges(v, config, L);
   const fish = bestFishText(L, config);
+  const cls = classOf(v, localStorage.getItem('town.myjob')); // 冒険でえらんだクラス
   main.innerHTML = `<h1>自分の村人</h1>` + (demo ? '<p><span class="demo">見本の画面（保存しません）</span></p>' : '') +
     `<section class="card mecard meprof"><div class="me-view" id="meview"></div><div class="me-main">` +
     `<h2 class="me-name">${esc(atName(v))}</h2><p class="muted me-you">あなたは ${esc(atName(v))} として島にいます</p>` +
     `<div class="lvrow"><b class="lv">Lv${lv}</b><div class="xpbar"><i style="width:${pct}%"></i></div><span class="muted">${esc(JOB[L.job] || 'まだ作業なし')}</span></div>` +
     (tb ? `<div class="me-row"><span class="me-k">称号・バッジ</span>${tb}</div>` : '<div class="me-row"><span class="me-k">称号・バッジ</span><span class="muted">まだありません</span></div>') +
+    (cls ? `<div class="me-row"><span class="me-k">クラス</span>${classChip(cls)}</div>` : '') +
     `<div class="me-row"><span class="me-k">持ち物</span>${slotsHtml(L, config)}</div>` +
     (fish ? `<div class="me-row"><span class="me-k">釣り</span><span>${esc(fish.replace('いちばんの大物：', ''))}</span></div>` : '') +
     `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +

@@ -3,6 +3,7 @@
 //   記録から出す物：仲のよい人（data/social.json の pairs。town.js の pairScore と同じ点）・住んで何日目・誕生日まで・星座・今日の気分・宝物
 
 import { pick } from './choices.js';
+import { JOB as CLASSES } from './jobs/data.js';
 
 // 好きな色（js/profile-fields.js の FAV_COLORS と同じ 13 色。テストで同じか確かめる）
 export const FAV_COLORS = [
@@ -31,6 +32,9 @@ export const favInk = (hex) => (hex && lum(hex) > 0.45 ? '#2a2a2a' : '#ffffff');
 
 // 性別のラベル。本人が書いた人だけ（v.gender。名前から決めたスキンの体の種類は使わない）
 export const GENDER_LABEL = { f: '女の子', m: '男の子', s: 'ひみつ' };
+// 冒険でえらんだクラス（v.cls。毎日の更新で入る）。まだの人は空。mine：自分の端末でえらんだばかりの時の値
+export const classOf = (v, mine) => { const k = (v && v.cls) || mine; return (Object.hasOwn(CLASSES, k || '') && CLASSES[k]) || null; };
+export const classChip = (c) => (c ? `<span class="clstag" style="--jc:${c.col}">${c.name}</span>` : '');
 export const genderText = (v) => (v && GENDER_LABEL[v.gender]) || '';
 // ひとこと・趣味・好きな食べ物（プロフィールの項目 message・hobby・food）。選ぶ一覧（js/choices.json）にある物だけ出す（前に自由に書かれた文は出さない）
 export const hitokoto = (v) => pick('message', v && v.profile && v.profile.message);
