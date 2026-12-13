@@ -3246,7 +3246,8 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   if (t === 'daily') { // ログインボーナス（12/13 本人）：ログインした村人がその日（JST。day は pd:日付:人）に初めて開いた時に LOGIN_BONUS 枚。1 日 1 回（day.login で確かめ、2 回目は書かない）。
     //   まず管理者（staff）だけ。みんなには config.coin.loginBonus.on。1 日の上限（dayMax）には数えない
     const LB = { on: false, n: LOGIN_BONUS, ...(C.loginBonus && typeof C.loginBonus === 'object' ? C.loginBonus : {}) };
-    if (!LB.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const lbOn = LB.on && (!LB.from || new Date(nowMs + 9 * 3600e3).toISOString().slice(0, 10) >= String(LB.from)); // from（JST の日付）から、みんなに
+    if (!lbOn && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
     if (day.login) return view({ daily: { got: 0, n: LB.n } });
     const n = Number.isInteger(LB.n) && LB.n > 0 && LB.n <= 1000 ? LB.n : LOGIN_BONUS;
     day.login = 1; const op = dayCoin(day, n, 'login', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } });

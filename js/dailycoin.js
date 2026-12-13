@@ -65,7 +65,8 @@ export async function dailyCoin(cfg) {
   try { if (localStorage.getItem(LS) === today) return; } catch (e) { /* 覚えられない端末は毎回聞く（受け口は 2 回目を書かない） */ }
   const m = await meOnce().catch(() => null);
   if (!(m && m.status === 200 && m.body)) return; // ログインしていない人はもらえない
-  const pub = !!(C.loginBonus && C.loginBonus.on);
+  const LB = C.loginBonus || {};
+  const pub = !!(LB.on && (!LB.from || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) >= String(LB.from))); // from（JST の日付）から、みんなに
   if (!pub && !m.body.staff) return; // まだ管理者だけ
   const { api } = await import('./mine.js');
   const j = await api(cfg, '/play/coin', { t: 'daily' }).catch(() => null);
