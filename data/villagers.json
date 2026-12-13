@@ -3258,5 +3258,23 @@
   "display": "miri.h_0920",
   "via": "dm",
   "joinedAt": "03:10"
+ },
+ {
+  "key": "edd20f4d83",
+  "igId": "a1291160beb79b5e",
+  "name": "ru1.0612",
+  "userHash": "750ad0f4fbadc794",
+  "skin": 170,
+  "joined": "2026-12-14",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "06-12",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "ru1.0612",
+  "via": "dm",
+  "joinedAt": "06:51"
  }
 ]
