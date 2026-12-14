@@ -3311,5 +3311,23 @@
   "hidden": false,
   "display": "souma21101",
   "joinedAt": "19:48"
+ },
+ {
+  "key": "f19a5bbecc",
+  "igId": "3776088d620332a3",
+  "name": "sasakai733",
+  "userHash": "74224c864149a3ed",
+  "skin": 129,
+  "joined": "2026-12-14",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "07-04",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "sasakai733",
+  "via": "dm",
+  "joinedAt": "21:22"
  }
 ]
