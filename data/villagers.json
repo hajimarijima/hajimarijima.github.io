@@ -3329,5 +3329,23 @@
   "display": "sasakai733",
   "via": "dm",
   "joinedAt": "21:22"
+ },
+ {
+  "key": "13ee3da0f4",
+  "igId": "5d5fa8987d88402d",
+  "name": "mura07002",
+  "userHash": "12351e2fdea355c6",
+  "skin": 60,
+  "joined": "2026-12-14",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "08-20",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "mura07002",
+  "via": "dm",
+  "joinedAt": "21:53"
  }
 ]
