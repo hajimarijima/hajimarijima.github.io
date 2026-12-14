@@ -4,11 +4,13 @@
 //   得点：0・15・30・40・デュース・アドバンテージ・ゲーム。GAMES_TO_WIN ゲーム先取で 1 セット。
 
 export const COURT = { halfL: 10, halfW: 4, svc: 5.4, netH: 0.9, postH: 1.06, postX: 4.9, ballR: 0.11 };
+// 線にふれたらイン：白線の幅 0.08（外側の端は境目から 0.04）＋ボールの半径。中心がここまでならイン
+export const LINE_IN = 0.04 + COURT.ballR;
 export const PHYS = { g: 9.8, drag: 0.014, magnus: 0.05, rest: 0.68, fric: 0.7, kick: 1.3, spinDecay: 0.12 };
 export const GAMES_TO_WIN = 3;
 export const SWING = { dur: 0.38, win0: 0.1, win1: 0.92, reach: 1.75, reachHigh: 3.1, body: 0.3 }; // 振る時間・当たる間・届く遠さ・体の太さ（コンピューター）
 // 人が打つ時はゆるく：当たる間を広く・届く遠さを長く・ずれの割りを大きく（ジャストの幅が広い）。コンピューターの強さは変えない
-export const EASY = { win0: 0.08, win1: 0.94, reach: 1.95, reachHigh: 3.25, div: 0.44, just: 0.42 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
+export const EASY = { win0: 0.09, win1: 0.93, reach: 1.87, reachHigh: 3.18, div: 0.42, just: 0.4 }; // ふつうの難しさ（空振りが少し減る程度） // 振る時間・当たる間・届く遠さ・体の太さ
 export const SKILL_CHARGE = 7; // （前の版：時間でたまる秒。今は使わない）
 // ひっさつスマッシュ：ラリーが続いている間の時間でたまる（secs 秒で満タン・点が入ったら 0 から）。満タンでボタンが光り、押すと次の 1 球がスマッシュ
 //   速く、相手のいない奥の隅へ。決まりやすいが、相手の近くに来れば返せる（コンピューターも少しは返す）
@@ -32,7 +34,7 @@ export const SKILL_KEYS = Object.keys(SKILLS);
 // コンピューターの強さ：反応の遅れ（秒）・走る速さ・打ちミス（からぶり・大きくずれる）の確率・ねらいのぶれ・スキルを使う確率
 export const LEVELS = {
   easy: { name: 'やさしい', react: 0.45, speed: 0.68, miss: 0.24, timing: 0.34, aim: 1.8, skill: 0, deep: 0.55, shots: { top: 0.06, lob: 0.04, slice: 0.03, lobNet: 0.15 } },
-  normal: { name: 'ふつう', react: 0.26, speed: 0.85, miss: 0.13, timing: 0.2, aim: 1.25, skill: 0.35, deep: 0.8, shots: { top: 0.2, lob: 0.07, slice: 0.08, lobNet: 0.4 } },
+  normal: { name: 'ふつう', react: 0.26, speed: 0.9, miss: 0.11, timing: 0.2, aim: 1.25, skill: 0.35, deep: 0.8, shots: { top: 0.2, lob: 0.07, slice: 0.08, lobNet: 0.4 } },
   hard: { name: 'つよい', react: 0.12, speed: 1.0, miss: 0.06, timing: 0.1, aim: 0.75, skill: 0.7, deep: 1, shots: { top: 0.3, lob: 0.08, slice: 0.12, lobNet: 0.55 } },
 };
 export const LEVEL_KEYS = Object.keys(LEVELS);
@@ -207,7 +209,7 @@ export function serveBox(server, deuce) {
   return { fromX, x0: boxX > 0 ? 0 : -COURT.halfW, x1: boxX > 0 ? COURT.halfW : 0, z0: -s * COURT.svc, z1: 0 };
 }
 export function inServeBox(box, x, z) {
-  const zs = Math.min(box.z0, box.z1), ze = Math.max(box.z0, box.z1), r = COURT.ballR * 0.5;
+  const zs = Math.min(box.z0, box.z1), ze = Math.max(box.z0, box.z1), r = LINE_IN;
   return x >= box.x0 - r && x <= box.x1 + r && z >= zs - r && z <= ze + r;
 }
 export function planServe({ server, deuce, from, q = 1, rand = Math.random, kind = 'normal' }) {
@@ -224,7 +226,7 @@ export function planServe({ server, deuce, from, q = 1, rand = Math.random, kind
 }
 
 // 打った球がコートに入ったか（はねた所で決める）
-export const inCourt = (x, z, side) => Math.abs(x) <= COURT.halfW + COURT.ballR * 0.5 && Math.abs(z) <= COURT.halfL + COURT.ballR * 0.5 && sideOf(z) === side;
+export const inCourt = (x, z, side) => Math.abs(x) <= COURT.halfW + LINE_IN && Math.abs(z) <= COURT.halfL + LINE_IN && sideOf(z) === side;
 
 // ---------- 得点 ----------
 export function newScore(server = 0, gamesToWin = GAMES_TO_WIN) { return { pts: [0, 0], games: [0, 0], server, gamesToWin, winner: null, done: false }; }
