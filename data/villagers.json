@@ -3276,5 +3276,23 @@
   "display": "ru1.0612",
   "via": "dm",
   "joinedAt": "06:51"
+ },
+ {
+  "key": "6610f0e282",
+  "igId": "c70bd14bf8d6c2ea",
+  "name": "hir_to0115",
+  "userHash": "637e242b979d0540",
+  "skin": 136,
+  "joined": "2026-12-14",
+  "joinedDay": 8,
+  "source": "comment",
+  "birthday": "01-15",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "hir_to0115",
+  "via": "dm",
+  "joinedAt": "18:06"
  }
 ]
