@@ -40,7 +40,7 @@ module.exports = function workshopTests({ at, t, ROOT }) {
     assert.ok(!WS.applyOp(C, L, { t: 'craft', recipe: 'wood_fishing_rod' }, store).ok, '同じ物はもう作らない');
     const L2 = { badges: { fisher: 0 }, slots: 4, inv: [{ item: 'wood_fishing_rod', dur: 4, max: 30 }, { item: 'cobble', n: 2 }, { item: 'stick', n: 3 }, null] };
     assert.ok(WS.applyOp(C, L2, { t: 'craft', recipe: 'stone_fishing_rod' }, store).ok);
-    assert.strictEqual(store.wood_fishing_rod, 1, '前の釣りざおは島のチェストへ');
+    assert.ok(!store.wood_fishing_rod && !L2.inv.some((s) => s && s.item === 'wood_fishing_rod'), '前の釣りざおはなくなる（ロスト。チェストには入れない）');
     const L3 = { level: 1, badges: {}, slots: 3, inv: [null, null, null] };
     const f = WS.applyOp(C, L3, { t: 'craft', recipe: 'wood_fishing_rod' }, null);
     assert.ok(!f.ok && /材料/.test(f.why), '材料がなければ作れない');

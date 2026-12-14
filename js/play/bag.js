@@ -397,7 +397,7 @@ export function makeBag({ root, store, config, L, guest, mode, onChange, viewOnl
       op = { t: 'send', items };
     } else if (kind === 'craft') {
       const r = config.crafting.recipes[sel];
-      ok = await confirmBox(`${nm(sel)}を作る`, `<div class="bm-make">${img(sel, 40)}<span>使う材料</span></div>` + itemsHtml(Object.entries(r.from)) + '<p class="muted">同じ種類の古い道具は、島のチェストに入れます。</p>', '作る');
+      ok = await confirmBox(`${nm(sel)}を作る`, `<div class="bm-make">${img(sel, 40)}<span>使う材料</span></div>` + itemsHtml(Object.entries(r.from)) + '<p class="muted">同じ種類の古い道具は、なくなります。</p>', '作る');
       op = { t: 'craft', recipe: sel };
     } else if (kind === 'trade') {
       const T = (W.trades || []).find((x) => x.id === id);

@@ -2380,7 +2380,7 @@ export function applyOp(config, L, op, store = null) {
     const before = invCounts(inv), p = craftUse(before, r, CC);
     if (!p.ok) return fail('材料が足りない：' + Object.entries(p.missing).map(([k, n]) => `${nm(k)} あと ${n}`).join('・'));
     for (const k of Object.keys(before)) { const d = before[k] - (p.after[k] || 0); if (d > 0) takeFrom(inv, k, d); }
-    if (cur >= 0) { toStore[inv[cur].item] = 1; inv[cur] = null; } // 前の道具は島のチェストへ
+    if (cur >= 0) inv[cur] = null; // 前の道具はなくなる（ロスト。12/14 本人：チェストには入れない）
     for (const [k, n] of Object.entries(p.after)) { const d = n - (before[k] || 0); if (d > 0 && addTo(inv, k, d) > 0) return fail('持ち物がいっぱい'); }
     const dur = ((CC.tiers || {})[T.tier] || {}).durability || 30;
     putNew(inv, { item: op.recipe, dur, max: dur });
