@@ -3564,5 +3564,23 @@
   "display": "haruto_09.11",
   "via": "dm",
   "joinedAt": "20:15"
+ },
+ {
+  "key": "2f30d570d4",
+  "igId": "3f79d18d23a84705",
+  "name": "5zqyz.0_",
+  "userHash": "ddae79096decdbc9",
+  "skin": 133,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "11-17",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "5zqyz.0_",
+  "via": "dm",
+  "joinedAt": "21:36"
  }
 ]
