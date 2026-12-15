@@ -1226,6 +1226,7 @@ async function playCore(request, env, nowMs = Date.now()) {
   }
   if (path === '/play/donate' && request.method === 'GET') return donateApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 博物館の寄贈（5.6)）
   if (path === '/play/farm' && request.method === 'GET') return farmApi(request, body, { kv, env, v, date, cfg, nowMs, day, dk, res }); // 野菜畑（5.7)）
+  if (path === '/play/mayor') return mayorApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // 村長の投票（D1 だけ。みんなには config.mayorVote.on）
   if (path === '/play/raid') return raidApi(request, body, { kv, env, v, date, cfg, nowMs, res }); // レイド（みんなで 1 体のボス。D1 だけ。みんなには config.adventure.raid）
   if (path === '/play/coin') return coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 島コイン（config.coin）
   if (path === '/play/care') return careApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }); // 村人のお世話（ためし・管理者だけ。config.care）
@@ -1727,6 +1728,34 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
   }
   const list = rows || t.rows || [], i = list.findIndex((r) => r && r.v === v);
   return res({ saved: true, best: s, rank: i >= 0 ? i + 1 : null, left: ARCADE_PER_DAY - n - 1 });
+}
+// ---------- 村長の投票（遊ぶの「村長の投票」。js/play/mayor.js） ----------
+//   記録は D1 の表 mayor_vote だけ（KV は使わない）。主キーが (s, v) なので、村人 1 人 1 票（何回送っても 1 行）。期間中は入れ直せる（同じ行を書きかえる。同じ人へは書かない）
+//   GET  /play/mayor … { open, from, to, test, cands, mine（自分が入れた人）, winner }。票数・順位・だれがだれに入れたかは返さない（集計は管理者が tools_wrangler/q_mayor.cjs で D1 を読む）
+//   POST /play/mayor { c: 候補の村人 key } … 期間（日本時間の from の 0:00〜to の 23:59）の外は 409（closed）・候補にない人は 400（bad cand）
+//   config.mayorVote.on が false の間は管理者（staff）だけ。ためしの記録は別（s = 'test:<from>'）で、期間に関係なく試せる。本番は s = 'main:<from>'（次の選挙と混ざらない）
+export const mayorCfg = (cfg) => {
+  const m = (cfg && cfg.mayorVote) || {}, day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d) : '');
+  return { on: !!m.on, from: day(m.from), to: day(m.to), cands: [...new Set((Array.isArray(m.cands) ? m.cands : []).filter(validKey))], winner: validKey(m.winner) ? m.winner : null };
+};
+let mayorTableOk = false;
+export function _resetMayorTable() { mayorTableOk = false; }
+async function mayorApi(request, body, { kv, env, v, date, cfg, nowMs, res }) {
+  const M = mayorCfg(cfg), staff = !!(await readJ(kv, 'staff:' + v, null));
+  if (!M.on && !staff) return res({ error: 'forbidden' }, 403);
+  if (!M.cands.length || !M.from || !M.to) return res({ error: 'off' }, 404);
+  const db = env.PLAY_DB; if (!db) return res({ error: 'no db' }, 503);
+  if (!mayorTableOk) { await db.prepare('CREATE TABLE IF NOT EXISTS mayor_vote (s TEXT, v TEXT, c TEXT, at INTEGER, PRIMARY KEY (s, v)) WITHOUT ROWID').run(); mayorTableOk = true; }
+  const test = !M.on, s = (test ? 'test:' : 'main:') + M.from, open = test || (date >= M.from && date <= M.to);
+  const view = async () => ({ open, ...(!open && date < M.from ? { soon: true } : {}), from: M.from, to: M.to, test, cands: M.cands, mine: ((await db.prepare('SELECT c FROM mayor_vote WHERE s = ?1 AND v = ?2').bind(s, v).first()) || {}).c || null, winner: M.winner });
+  if (request.method === 'GET') return res(await view());
+  if (request.method !== 'POST') return res({ error: 'method' }, 405);
+  if (!open) return res({ error: 'closed', ...(await view()) }, 409);
+  const c = body && body.c;
+  if (typeof c !== 'string' || !M.cands.includes(c)) return res({ error: 'bad cand' }, 400);
+  const r = await db.prepare('INSERT INTO mayor_vote (s, v, c, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (s, v) DO UPDATE SET c = excluded.c, at = excluded.at WHERE mayor_vote.c <> excluded.c').bind(s, v, c, nowMs).run();
+  if (r.meta.changes && typeof kv.n === 'number') kv.n += 1; // 書いた回数（1 日の上限の数え）
+  return res({ ok: true, ...(await view()) });
 }
 // ---------- レイド（raid_test.html。決まった時間に、みんなで 1 体のボスの体力をけずる） ----------
 //   記録は D1 の raid_boss・raid_run・raid_hit だけ（KV は使わない。D1 が無い時は 503）。体力はサーバーの 1 つの数で、引くのは 1 文の UPDATE（同時に送っても消えない）
