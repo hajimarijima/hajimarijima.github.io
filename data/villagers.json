@@ -3654,5 +3654,23 @@
   "display": "ni_shykon",
   "via": "dm",
   "joinedAt": "22:19"
+ },
+ {
+  "key": "db12367709",
+  "igId": "3bbd859f38b1d543",
+  "name": "kenkenken_1225",
+  "userHash": "0bd03726d856b134",
+  "skin": 119,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "12-25",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "kenkenken_1225",
+  "via": "dm",
+  "joinedAt": "22:36"
  }
 ]
