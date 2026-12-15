@@ -1794,6 +1794,7 @@ async function raidTables(db) {
 async function raidApi(request, body, { kv, env, v, date, cfg, nowMs, res }) {
   const staff = !!(await readJ(kv, 'staff:' + v, null)), pub = !!(cfg.adventure && cfg.adventure.raid);
   if (!pub && !staff) return res({ error: 'forbidden' }, 403);
+  if (!staff) { const need = (cfg.adventure && cfg.adventure.classLv) || 5, life = await siteFile(env, 'life', nowMs), L = life && life[v]; if (L && (L.level || 1) < need) return res({ error: 'lv', need }, 403); } // 冒険と同じ：村人 Lv が足りない人は断る（life.json にいない人は通す）
   const db = env.PLAY_DB; if (!db) return res({ error: 'no db' }, 503);
   await raidTables(db);
   const C = raidCfg(cfg), s = pub ? 'main' : 'test', tries = pub ? C.tries : C.test.tries, hp0 = pub ? C.hp : C.test.hp, w = raidWin(C, nowMs), open = w.open || (!pub && !!C.test.always);

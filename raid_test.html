@@ -252,6 +252,7 @@ let NET = null, SV = null; // NET(body)：受け口へ送る（なしなら読�
   try { M = await import('./js/mine.js'); W = await M.whoami(); ok = !!(W && W.mode === 'live' && W.me && (W.me.staff || (W.config && W.config.adventure && W.config.adventure.raid))); } catch (e) { ok = false; }
   if (!ok) await stop('レイドは準備中です');
   const cf = W.config || await load('config');
+  if (!W.me.staff) { const need = (cf.adventure && cf.adventure.classLv) || 5, life = W.villager ? await load('life').catch(() => ({})) : {}, L = W.villager && life[W.villager.key]; if (L && (L.level || 1) < need) await stop(`レイドは村人 Lv${need} から`); } // 冒険と同じ：村人の Lv が足りない人は入れない（受け口も断る）
   NET = (body) => M.api(cf, '/play/raid', body);
   const myjob = () => { try { return localStorage.getItem('town.myjob') || ''; } catch (e) { return ''; } };
   try { SV = await NET(); } catch (e) { await stop('いまつながりません'); }
