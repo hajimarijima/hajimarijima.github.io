@@ -3600,5 +3600,23 @@
   "display": "fu_kuha_ru0209",
   "via": "dm",
   "joinedAt": "21:37"
+ },
+ {
+  "key": "5ee2ca078f",
+  "igId": "0024ea4d76e79641",
+  "name": "arata___0311",
+  "userHash": "1f85f9c4e33b893a",
+  "skin": 112,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "03-11",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "arata___0311",
+  "via": "dm",
+  "joinedAt": "21:47"
  }
 ]
