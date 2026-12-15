@@ -3437,5 +3437,23 @@
   "hidden": false,
   "display": "yo_shi1131_karari",
   "joinedAt": "10:50"
+ },
+ {
+  "key": "a7be8c9f17",
+  "igId": "f422e4f1dc2e7dc1",
+  "name": "ibunosk126",
+  "userHash": "e30586dc516aefca",
+  "skin": 149,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "01-26",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ibunosk126",
+  "via": "dm",
+  "joinedAt": "17:59"
  }
 ]
