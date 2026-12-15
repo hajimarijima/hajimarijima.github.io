@@ -3528,5 +3528,41 @@
   "display": "sakana33.33",
   "via": "dm",
   "joinedAt": "20:12"
+ },
+ {
+  "key": "2f7c7e15f9",
+  "igId": "61a5eae85bdae0b6",
+  "name": "kazu_0013",
+  "userHash": "a73f74fcaa154222",
+  "skin": 31,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "09-02",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "kazu_0013",
+  "via": "dm",
+  "joinedAt": "20:15"
+ },
+ {
+  "key": "3408191622",
+  "igId": "089ef0a7867518c1",
+  "name": "haruto_09.11",
+  "userHash": "841b547ffd7fcfcd",
+  "skin": 100,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "04-30",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "haruto_09.11",
+  "via": "dm",
+  "joinedAt": "20:15"
  }
 ]
