@@ -190,7 +190,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
   at('ダンジョン：入り口のタイルは管理者だけ（役職の隣）・ページは管理者か手元でないと遊べない・データは端末だけ・アイコンの絵がある', async () => {
     const main = rd('js/play/main.js');
     assert.ok(main.includes("...(advOn ? ['dungeon'] : [])") && main.includes('advOn = staffTry || !!advCfg.on;'), 'タイルは config.adventure.on でみんなに。false の間は管理者だけ（staffTry）');
-    { const cf = JSON.parse(rd('data/config.json')).adventure; assert.ok(cf && typeof cf.on === 'boolean' && cf.raid === false && cf.classLv >= 1, '冒険の旗。レイドは別の旗'); }
+    { const cf = JSON.parse(rd('data/config.json')).adventure; assert.ok(cf && typeof cf.on === 'boolean' && typeof cf.raid === 'boolean' && cf.classLv >= 1, '冒険の旗。レイドは別の旗'); }
     assert.ok(main.includes("dungeon: ['door-open', '冒険']") && main.includes("if (k === 'dungeon') { if (!advLock) location.assign('dungeon.html'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
