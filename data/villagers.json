@@ -3709,5 +3709,23 @@
   "display": "ta.kumi7013",
   "via": "dm",
   "joinedAt": "23:04"
+ },
+ {
+  "key": "c29eca265d",
+  "igId": "d088ea854698d1bc",
+  "name": "ahobakkayaro",
+  "userHash": "e947a07bfc85cdb0",
+  "skin": 148,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "12-06",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "ahobakkayaro",
+  "via": "dm",
+  "joinedAt": "23:14"
  }
 ]
