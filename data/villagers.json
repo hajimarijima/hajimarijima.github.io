@@ -3618,5 +3618,23 @@
   "display": "arata___0311",
   "via": "dm",
   "joinedAt": "21:47"
+ },
+ {
+  "key": "00318c4d30",
+  "igId": "7edd8d4b13fd490d",
+  "name": "xgh_q_",
+  "userHash": "13d8d3a6bce567c1",
+  "skin": 44,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "12-04",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "xgh_q_",
+  "via": "dm",
+  "joinedAt": "21:58"
  }
 ]
