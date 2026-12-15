@@ -3672,5 +3672,23 @@
   "display": "kenkenken_1225",
   "via": "dm",
   "joinedAt": "22:36"
+ },
+ {
+  "key": "32293fbc22",
+  "igId": "38555c2161e2c43a",
+  "name": "shin120903",
+  "userHash": "8c596663a6544ba5",
+  "skin": 104,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "09-03",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "shin120903",
+  "via": "dm",
+  "joinedAt": "22:53"
  }
 ]
