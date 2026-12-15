@@ -3455,5 +3455,23 @@
   "display": "ibunosk126",
   "via": "dm",
   "joinedAt": "17:59"
+ },
+ {
+  "key": "6d96ff882c",
+  "igId": "52b197c70932c0e9",
+  "name": "ranma.1_5.0",
+  "userHash": "3b5631bd1c94a5a5",
+  "skin": 120,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "12-18",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "ranma.1_5.0",
+  "via": "dm",
+  "joinedAt": "18:05"
  }
 ]
