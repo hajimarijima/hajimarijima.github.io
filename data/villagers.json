@@ -3636,5 +3636,23 @@
   "display": "xgh_q_",
   "via": "dm",
   "joinedAt": "21:58"
+ },
+ {
+  "key": "faae48894d",
+  "igId": "1f66ddfbae10d733",
+  "name": "ni_shykon",
+  "userHash": "e28177bfaff4f689",
+  "skin": 66,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "10-27",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "ni_shykon",
+  "via": "dm",
+  "joinedAt": "22:19"
  }
 ]
