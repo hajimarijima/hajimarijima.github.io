@@ -3582,5 +3582,23 @@
   "display": "5zqyz.0_",
   "via": "dm",
   "joinedAt": "21:36"
+ },
+ {
+  "key": "75e8ea8df0",
+  "igId": "ef06d6e02157bf33",
+  "name": "fu_kuha_ru0209",
+  "userHash": "ad44cf115851c5a4",
+  "skin": 23,
+  "joined": "2026-12-15",
+  "joinedDay": 9,
+  "source": "comment",
+  "birthday": "02-09",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "fu_kuha_ru0209",
+  "via": "dm",
+  "joinedAt": "21:37"
  }
 ]
