@@ -4104,5 +4104,23 @@
   "display": "machamacha1257",
   "via": "dm",
   "joinedAt": "21:51"
+ },
+ {
+  "key": "7dc190e45c",
+  "igId": "48131373787576e5",
+  "name": "saya.cookie",
+  "userHash": "b8f624fbef1eeb3e",
+  "skin": 53,
+  "joined": "2026-12-16",
+  "joinedDay": 10,
+  "source": "comment",
+  "birthday": "03-30",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "saya.cookie",
+  "via": "dm",
+  "joinedAt": "21:55"
  }
 ]
