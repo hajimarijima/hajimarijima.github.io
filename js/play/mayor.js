@@ -98,10 +98,9 @@ export function makeMayor({ root, config, W, villagers }) {
     let pl = '';
     if (PL) {
       const pk = pick && byKey.get(pick) ? pick : null;
-      const own = S.self && S.open && !win && !S.staff ? `<b>${icon('pencil', { size: 16 })}<span>あなたの意気込み（40 字まで）</span></b>${editor(S.self, PL[S.self], false)}` : '';
-      const view = pk ? `<b>${icon('message-circle', { size: 16 })}<span>${esc(nameOf(pk))} の意気込み</span></b>${PL[pk] ? `<q>${esc(PL[pk])}</q>` : '<i>意気込みはまだありません</i>'}${S.staff ? editor(pk, PL[pk], true) : ''}`
-        : `<b>${icon('message-circle', { size: 16 })}<span>意気込み</span></b><i>候補をえらぶと見られます</i>`;
-      pl = `<div class="mvt-pl">${view}</div>` + (own ? `<div class="mvt-pl mvt-own">${own}</div>` : '');
+      // 意気込みはインスタの立候補コメントの引用（config.mayorVote.pledges）。候補本人が書く欄は出さない。無い人は空欄（欄ごと出さない）
+      const view = pk && (PL[pk] || S.staff) ? `<b>${icon('message-circle', { size: 16 })}<span>${esc(nameOf(pk))} の意気込み</span></b>${PL[pk] ? `<q>${esc(PL[pk])}</q>` : ''}${S.staff ? editor(pk, PL[pk], true) : ''}` : '';
+      pl = view ? `<div class="mvt-pl">${view}</div>` : '';
     }
     root.innerHTML = head + note + banner + '<div class="mvt-grid" role="radiogroup" aria-label="立候補者"></div>' + pl + '<div class="mvt-foot"><p class="mvt-msg" aria-live="polite"></p><button type="button" class="mvt-go"></button></div>';
     const grid = root.querySelector('.mvt-grid');

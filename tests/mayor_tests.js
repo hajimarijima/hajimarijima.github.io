@@ -107,7 +107,7 @@ module.exports = function mayorTests({ t, at, ROOT }) {
     const m = fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8'), y = fs.readFileSync(path.join(ROOT, 'js', 'play', 'mayor.js'), 'utf8');
     assert.ok(/mayorOn = !guest && Array\.isArray\(mayorV\.cands\) && mayorV\.cands\.length > 0 && \(!!mayorV\.on \|\| bagStaff\)/.test(m) && /mayor: \['vote', '村長の投票'\]/.test(m) && /config\.mayorVote\.winner === v\.key/.test(m), 'タイル・村長の印');
     assert.ok(y.includes("'/play/mayor'") && !/localStorage/.test(y), '受け口だけで数える（端末に票を残さない）');
-    assert.ok(/PLEDGE_MAX = 40/.test(y) && /MAYOR_PLEDGE_MAX = 40/.test(fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8')) && y.includes("'/play/mayor/pledges'") && y.includes('意気込みはまだありません'), '意気込み：40 字・ログインしていない人も読む・まだの人の表示');
+    assert.ok(/PLEDGE_MAX = 40/.test(y) && /MAYOR_PLEDGE_MAX = 40/.test(fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8')) && y.includes("'/play/mayor/pledges'") && !y.includes('あなたの意気込み'), '意気込み：40 字・ログインしていない人も読む・候補本人が書く欄は出さない（インスタのコメントの引用だけ）');
     assert.ok(!cfg.pledges || Object.keys(cfg.pledges).every((k) => cfg.cands.includes(k)), 'config の pledges は候補だけ');
     const wk = fs.readFileSync(path.join(ROOT, 'tools', 'webhook', 'worker.mjs'), 'utf8'), body = wk.slice(wk.indexOf('async function mayorApi'), wk.indexOf('// ---------- レイド'));
     assert.ok(!/kv\.put|TOWN_KV|github|ghPut/i.test(body), 'KV・公開のファイルに書かない');
