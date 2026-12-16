@@ -4086,5 +4086,23 @@
   "hidden": false,
   "display": "yuri_ita_jpa",
   "joinedAt": "21:44"
+ },
+ {
+  "key": "2a8efe5075",
+  "igId": "e707de5195d1809c",
+  "name": "machamacha1257",
+  "userHash": "58ffa36b26e0111a",
+  "skin": 120,
+  "joined": "2026-12-16",
+  "joinedDay": 10,
+  "source": "comment",
+  "birthday": "08-09",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "machamacha1257",
+  "via": "dm",
+  "joinedAt": "21:51"
  }
 ]
