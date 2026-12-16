@@ -1173,6 +1173,11 @@ async function playCore(request, env, nowMs = Date.now()) {
     return r;
   }
   if (path === '/play/arcade/top' && request.method === 'GET') return arcadeTop(request, env, kv); // ゲーセンのみんなのランキング（だれでも読める・60 秒キャッシュ）
+  if (path === '/play/mayor/pledges' && request.method === 'GET') { // 村長の立候補者の意気込み（ログインしていない人も読める・票のことは返さない）
+    const [o, st] = await mayorPublic(env, await siteConfig(env, nowMs), nowMs);
+    const r = cors(env, jsonRes(o, st)); if (st === 200) r.headers.set('Cache-Control', 'public, max-age=60');
+    return r;
+  }
   const v = await whoIs(request, env);
   if (!v) return cors(env, jsonRes({ error: 'unknown link' }, 401));
   const date = jstDate(nowMs), cfg = await siteConfig(env, nowMs), L = limitsOf(cfg);
@@ -1734,22 +1739,68 @@ async function arcadeScore(request, body, { kv, v, date, nowMs, res }) {
 //   GET  /play/mayor … { open, from, to, test, cands, mine（自分が入れた人）, winner }。票数・順位・だれがだれに入れたかは返さない（集計は管理者が tools_wrangler/q_mayor.cjs で D1 を読む）
 //   POST /play/mayor { c: 候補の村人 key } … 期間（日本時間の from の 0:00〜to の 23:59）の外は 409（closed）・候補にない人は 400（bad cand）
 //   config.mayorVote.on が false の間は管理者（staff）だけ。ためしの記録は別（s = 'test:<from>'）で、期間に関係なく試せる。本番は s = 'main:<from>'（次の選挙と混ざらない）
+//   意気込み（12/16 本人「web から意気込み見れるように」）：D1 の表 mayor_pledge（主キー (s, c)＝候補 1 人 1 行）。GET の答えに pledges（候補 key → 文字）を足す
+//     POST /play/mayor { pledge: 文字 } … 立候補者本人だけ・期間中だけ。1 行・40 字まで（改行などは 400 bad pledge・長いと 400 too long）。空にすると消す
+//     POST /play/mayor { pledge, c: 候補 key } … 管理者（staff）は、どの候補のも期間に関係なく書きかえ・消せる（荒れた時のため）
+//     config.mayorVote.pledges（key → 文字）があれば、それを優先して出す（'' にすると出さない）
+//   GET /play/mayor/pledges … ログインしていない人も読める（みんなに出している時だけ）。{ open, from, to, cands, pledges, winner }。票のことは返さない
+export const MAYOR_PLEDGE_MAX = 40;
 export const mayorCfg = (cfg) => {
   const m = (cfg && cfg.mayorVote) || {}, day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d) : '');
-  return { on: !!m.on, from: day(m.from), to: day(m.to), cands: [...new Set((Array.isArray(m.cands) ? m.cands : []).filter(validKey))], winner: validKey(m.winner) ? m.winner : null };
+  const cands = [...new Set((Array.isArray(m.cands) ? m.cands : []).filter(validKey))], pl = {};
+  if (m.pledges && typeof m.pledges === 'object' && !Array.isArray(m.pledges)) for (const k of cands) if (typeof m.pledges[k] === 'string') pl[k] = [...m.pledges[k].replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim()].slice(0, MAYOR_PLEDGE_MAX).join('');
+  return { on: !!m.on, from: day(m.from), to: day(m.to), cands, winner: validKey(m.winner) ? m.winner : null, ...(Object.keys(pl).length ? { pledges: pl } : {}) };
 };
 let mayorTableOk = false;
 export function _resetMayorTable() { mayorTableOk = false; }
+async function mayorTables(db) {
+  if (mayorTableOk) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS mayor_vote (s TEXT, v TEXT, c TEXT, at INTEGER, PRIMARY KEY (s, v)) WITHOUT ROWID').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS mayor_pledge (s TEXT, c TEXT, t TEXT, at INTEGER, by TEXT, PRIMARY KEY (s, c)) WITHOUT ROWID').run();
+  mayorTableOk = true;
+}
+// 出す意気込み：D1 の分に config の分を上書き（config で '' にした人は出さない）。候補にない人の行は出さない
+async function mayorPledges(db, s, M) {
+  const out = {}, rows = (await db.prepare('SELECT c, t FROM mayor_pledge WHERE s = ?1').bind(s).all()).results || [];
+  for (const r of rows) if (M.cands.includes(r.c) && r.t) out[r.c] = String(r.t);
+  for (const [k, t] of Object.entries(M.pledges || {})) { if (t) out[k] = t; else delete out[k]; }
+  return out;
+}
+const mayorOpen = (M, date) => date >= M.from && date <= M.to;
+// ログインしていない人用（GET /play/mayor/pledges）。みんなに出している時だけ・本番の記録だけ
+export async function mayorPublic(env, cfg, nowMs) {
+  const M = mayorCfg(cfg), date = jstDate(nowMs);
+  if (!M.on || !M.cands.length || !M.from || !M.to) return [{ error: 'off' }, 404];
+  const db = env.PLAY_DB; if (!db) return [{ error: 'no db' }, 503];
+  await mayorTables(db);
+  const open = mayorOpen(M, date);
+  return [{ open, ...(!open && date < M.from ? { soon: true } : {}), from: M.from, to: M.to, cands: M.cands, pledges: await mayorPledges(db, 'main:' + M.from, M), winner: M.winner }, 200];
+}
 async function mayorApi(request, body, { kv, env, v, date, cfg, nowMs, res }) {
   const M = mayorCfg(cfg), staff = !!(await readJ(kv, 'staff:' + v, null));
   if (!M.on && !staff) return res({ error: 'forbidden' }, 403);
   if (!M.cands.length || !M.from || !M.to) return res({ error: 'off' }, 404);
   const db = env.PLAY_DB; if (!db) return res({ error: 'no db' }, 503);
-  if (!mayorTableOk) { await db.prepare('CREATE TABLE IF NOT EXISTS mayor_vote (s TEXT, v TEXT, c TEXT, at INTEGER, PRIMARY KEY (s, v)) WITHOUT ROWID').run(); mayorTableOk = true; }
-  const test = !M.on, s = (test ? 'test:' : 'main:') + M.from, open = test || (date >= M.from && date <= M.to);
-  const view = async () => ({ open, ...(!open && date < M.from ? { soon: true } : {}), from: M.from, to: M.to, test, cands: M.cands, mine: ((await db.prepare('SELECT c FROM mayor_vote WHERE s = ?1 AND v = ?2').bind(s, v).first()) || {}).c || null, winner: M.winner });
+  await mayorTables(db);
+  const test = !M.on, s = (test ? 'test:' : 'main:') + M.from, open = test || mayorOpen(M, date);
+  const view = async () => ({ open, ...(!open && date < M.from ? { soon: true } : {}), from: M.from, to: M.to, test, cands: M.cands, mine: ((await db.prepare('SELECT c FROM mayor_vote WHERE s = ?1 AND v = ?2').bind(s, v).first()) || {}).c || null, winner: M.winner,
+    pledges: await mayorPledges(db, s, M), ...(M.cands.includes(v) ? { self: v } : {}), ...(staff ? { staff: true } : {}) });
   if (request.method === 'GET') return res(await view());
   if (request.method !== 'POST') return res({ error: 'method' }, 405);
+  if (body && typeof body === 'object' && !Array.isArray(body) && Object.hasOwn(body, 'pledge')) { // 意気込みを書く・消す
+    const c = body.c === undefined || body.c === null ? v : body.c, raw = body.pledge;
+    if (typeof c !== 'string' || !M.cands.includes(c)) return res({ error: 'bad cand' }, 400);
+    if (c !== v && !staff) return res({ error: 'forbidden' }, 403);
+    if (!staff && (!open || M.winner)) return res({ error: 'closed', ...(await view()) }, 409);
+    if (typeof raw !== 'string' || /[\u0000-\u001f\u007f\u2028\u2029]/.test(raw)) return res({ error: 'bad pledge' }, 400);
+    const t = raw.trim();
+    if ([...t].length > MAYOR_PLEDGE_MAX) return res({ error: 'too long' }, 400);
+    const r = t
+      ? await db.prepare('INSERT INTO mayor_pledge (s, c, t, at, by) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (s, c) DO UPDATE SET t = excluded.t, at = excluded.at, by = excluded.by WHERE mayor_pledge.t <> excluded.t').bind(s, c, t, nowMs, v).run()
+      : await db.prepare('DELETE FROM mayor_pledge WHERE s = ?1 AND c = ?2').bind(s, c).run();
+    if (r.meta.changes && typeof kv.n === 'number') kv.n += 1;
+    return res({ ok: true, ...(await view()) });
+  }
   if (!open) return res({ error: 'closed', ...(await view()) }, 409);
   const c = body && body.c;
   if (typeof c !== 'string' || !M.cands.includes(c)) return res({ error: 'bad cand' }, 400);
