@@ -4050,5 +4050,23 @@
   "hidden": false,
   "display": "yuiyui06.16",
   "joinedAt": "20:20"
+ },
+ {
+  "key": "a361136941",
+  "igId": "67cdd1f9f90fb9ef",
+  "name": "kazuki._825",
+  "userHash": "43f21108ba00ce39",
+  "skin": 129,
+  "joined": "2026-12-16",
+  "joinedDay": 10,
+  "source": "comment",
+  "birthday": "08-25",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "kazuki._825",
+  "via": "dm",
+  "joinedAt": "20:53"
  }
 ]
