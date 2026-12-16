@@ -4140,5 +4140,25 @@
   "display": "augo2525",
   "via": "dm",
   "joinedAt": "22:53"
+ },
+ {
+  "key": "2cba1b37ee",
+  "igId": "958ff6f3158de91f",
+  "name": "kasitsukikun",
+  "userHash": "6ec10b96365c27cb",
+  "skin": 91,
+  "joined": "2026-12-16",
+  "joinedDay": 10,
+  "source": "comment",
+  "birthday": "01-14",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "kasitsukikun",
+  "via": "dm",
+  "gender": "m",
+  "profileAt": "2026-12-16T14:10:43.465Z",
+  "joinedAt": "23:11"
  }
 ]
