@@ -4068,5 +4068,23 @@
   "display": "kazuki._825",
   "via": "dm",
   "joinedAt": "20:53"
+ },
+ {
+  "key": "3424c70827",
+  "igId": "a6ce81ed17f7ff89",
+  "name": "yuri_ita_jpa",
+  "userHash": "1a29ccea6a573f88",
+  "skin": 162,
+  "joined": "2026-12-16",
+  "joinedDay": 10,
+  "source": "comment",
+  "birthday": "06-30",
+  "profile": {
+   "food": "たまご"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "yuri_ita_jpa",
+  "joinedAt": "21:44"
  }
 ]
