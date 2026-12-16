@@ -4253,5 +4253,23 @@
   "gender": "m",
   "profileAt": "2026-12-16T14:10:43.465Z",
   "joinedAt": "23:11"
+ },
+ {
+  "key": "a9705ed53c",
+  "igId": "faab0ad09ef5ba33",
+  "name": "_chan.taru_",
+  "userHash": "1a908f2babe9b4e4",
+  "skin": 24,
+  "joined": "2026-12-17",
+  "joinedDay": 11,
+  "source": "comment",
+  "birthday": "08-16",
+  "profile": {
+   "food": "にんじん"
+  },
+  "hidden": false,
+  "display": "_chan.taru_",
+  "via": "dm",
+  "joinedAt": "05:49"
  }
 ]
