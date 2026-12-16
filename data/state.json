@@ -2,18 +2,18 @@
  "title": "はじまり島",
  "seed": "machi-12",
  "startDate": "2026-12-07",
- "day": 10,
- "date": "2026-12-16",
+ "day": 11,
+ "date": "2026-12-17",
  "demo": false,
  "resources": {
-  "wood": 1216,
-  "stone": 1596,
-  "food": 1295
+  "wood": 1457,
+  "stone": 1854,
+  "food": 1522
  },
  "totals": {
-  "wood": 1422.5,
-  "stone": 1614,
-  "food": 2036.64
+  "wood": 1674.5,
+  "stone": 1872,
+  "food": 2392.84
  },
  "followers": 230,
  "followerLog": [
@@ -56,6 +56,10 @@
   {
    "day": 10,
    "followers": 213
+  },
+  {
+   "day": 11,
+   "followers": 230
   }
  ],
  "reached": [],
@@ -85,47 +89,47 @@
  ],
  "toolGoal": null,
  "store": {
-  "berry": 672,
-  "flower_r": 156,
-  "seeds": 725,
-  "wool": 405,
-  "fish_koi": 87,
-  "fish_funa": 214,
-  "fish_masu": 124,
-  "flower_y": 172,
-  "old_boot": 52,
-  "fish_namazu": 60,
-  "fish_aji": 114,
-  "fish_saba": 220,
-  "driftwood": 106,
-  "fish_mebaru": 211,
-  "fish_tai": 75,
-  "fish_kasago": 133,
-  "cobble": 1596,
-  "log": 1163,
-  "stump": 150,
-  "sapling": 40,
-  "fish_ugui": 94,
+  "berry": 743,
+  "flower_r": 183,
+  "seeds": 857,
+  "wool": 457,
+  "fish_koi": 109,
+  "fish_funa": 248,
+  "fish_masu": 145,
+  "flower_y": 196,
+  "old_boot": 61,
+  "fish_namazu": 68,
+  "fish_aji": 125,
+  "fish_saba": 259,
+  "driftwood": 128,
+  "fish_mebaru": 246,
+  "fish_tai": 86,
+  "fish_kasago": 170,
+  "cobble": 1854,
+  "log": 1393,
+  "stump": 169,
+  "sapling": 50,
+  "fish_ugui": 118,
   "coal": 2,
-  "old_coin": 37,
-  "pearl": 31,
+  "old_coin": 44,
+  "pearl": 33,
   "string": 9,
   "treasure_box": 41,
   "mermaid_comb": 2,
-  "fish_hoshi": 35,
+  "fish_hoshi": 36,
   "rainbow_shell": 2,
   "iron": 4,
   "diamond": 1,
   "ancient_compass": 1,
   "moon_drop": 1,
-  "fish_tsuki": 7,
-  "planks": 2,
-  "stick": 2,
-  "apple": 11,
-  "fish_bluegill": 12,
-  "fish_dojou": 19,
-  "fish_hotaru": 2,
-  "wheat": 5,
+  "fish_tsuki": 9,
+  "planks": 3,
+  "apple": 27,
+  "fish_hotaru": 3,
+  "fish_bluegill": 15,
+  "fish_dojou": 16,
+  "wheat": 22,
+  "fish_same": 1,
   "fish_maguro": 1
  },
  "bonus": {
@@ -134,7 +138,7 @@
   "food": 0
  },
  "weather": "晴れ",
- "updated": "2026-12-15T16:36:40.942Z",
+ "updated": "2026-12-16T15:39:16.816Z",
  "base": {
   "kind": "base",
   "key": "A",
@@ -168,12 +172,13 @@
   "dish_tuna_teriyaki": 4,
   "dish_bread": 4,
   "harvest_wheat": 5,
-  "bone_meal": 5
+  "bone_meal": 5,
+  "same": 11
  },
  "res": {
-  "wood": 1216.5,
-  "stone": 1596,
-  "food": 1295.48
+  "wood": 1457.75,
+  "stone": 1854,
+  "food": 1522.8999999999999
  },
  "fishing": {
   "top": {
@@ -298,6 +303,11 @@
      4
     ],
     [
+     22,
+     "ad730bc777",
+     11
+    ],
+    [
      21,
      "bf4e6531b3",
      5
@@ -326,11 +336,6 @@
      20,
      "5c13f99ad6",
      3
-    ],
-    [
-     20,
-     "5c13f99ad6",
-     3
     ]
    ],
    "fish_kasago": [
@@ -338,6 +343,16 @@
      39,
      "1499b8ccc0",
      9
+    ],
+    [
+     38,
+     "bf4e6531b3",
+     11
+    ],
+    [
+     38,
+     "2591f94d09",
+     11
     ],
     [
      29,
@@ -360,32 +375,27 @@
      9
     ],
     [
+     28,
+     "838c43cc0d",
+     11
+    ],
+    [
+     28,
+     "75e8ea8df0",
+     11
+    ],
+    [
      27,
      "b06beb3e97",
      4
-    ],
-    [
-     27,
-     "a8102bd1e7",
-     5
-    ],
-    [
-     27,
-     "7687dd729a",
-     10
-    ],
-    [
-     26,
-     "67308a1fb7",
-     2
-    ],
-    [
-     26,
-     "74d601294b",
-     6
     ]
    ],
    "fish_aji": [
+    [
+     38,
+     "6d83b756e2",
+     11
+    ],
     [
      36,
      "dfd342457e",
@@ -429,11 +439,6 @@
     [
      34,
      "c9b9b20754",
-     9
-    ],
-    [
-     34,
-     "81ba6294f9",
      9
     ]
    ],
@@ -484,9 +489,9 @@
      8
     ],
     [
-     55,
-     "e877f564a3",
-     7
+     56,
+     "115a0e0dc7",
+     11
     ]
    ],
    "fish_dojou": [
@@ -548,6 +553,16 @@
      9
     ],
     [
+     57,
+     "6b901f5d69",
+     11
+    ],
+    [
+     57,
+     "2cba1b37ee",
+     11
+    ],
+    [
      56,
      "b06beb3e97",
      7
@@ -578,19 +593,9 @@
      3
     ],
     [
-     50,
-     "67308a1fb7",
-     3
-    ],
-    [
-     50,
-     "be6205e504",
-     4
-    ],
-    [
-     50,
-     "a8102bd1e7",
-     6
+     53,
+     "97b0272712",
+     11
     ]
    ],
    "fish_saba": [
@@ -625,6 +630,11 @@
      5
     ],
     [
+     45,
+     "cdd257b438",
+     11
+    ],
+    [
      44,
      "7687dd729a",
      4
@@ -638,14 +648,14 @@
      44,
      "a4b9014917",
      6
-    ],
-    [
-     44,
-     "1329e1b51d",
-     10
     ]
    ],
    "fish_ugui": [
+    [
+     36,
+     "33be340da3",
+     11
+    ],
     [
      30,
      "6dfaa037be",
@@ -667,6 +677,11 @@
      8
     ],
     [
+     28,
+     "b8c3598092",
+     11
+    ],
+    [
      27,
      "8ec426118a",
      1
@@ -685,16 +700,6 @@
      27,
      "6dfaa037be",
      7
-    ],
-    [
-     27,
-     "b8c3598092",
-     9
-    ],
-    [
-     26,
-     "b4081949a1",
-     3
     ]
    ],
    "fish_masu": [
@@ -771,6 +776,11 @@
      8
     ],
     [
+     67,
+     "608203b456",
+     11
+    ],
+    [
      65,
      "094298950e",
      10
@@ -794,11 +804,6 @@
      62,
      "2591f94d09",
      9
-    ],
-    [
-     59,
-     "5c13f99ad6",
-     6
     ]
    ],
    "fish_hoshi": [
@@ -860,6 +865,11 @@
      10
     ],
     [
+     128,
+     "6b901f5d69",
+     11
+    ],
+    [
      124,
      "be6205e504",
      5
@@ -882,9 +892,19 @@
      10
     ],
     [
+     71,
+     "67308a1fb7",
+     11
+    ],
+    [
      59,
      "5a50d3e66d",
      10
+    ],
+    [
+     53,
+     "67308a1fb7",
+     11
     ],
     [
      48,
@@ -914,6 +934,11 @@
    ],
    "fish_hotaru": [
     [
+     4.3,
+     "e8ce9558b3",
+     11
+    ],
+    [
      3.7,
      "45b26f839f",
      10
@@ -934,18 +959,35 @@
      6
     ],
     [
+     2.7,
+     "094298950e",
+     11
+    ],
+    [
      2.3,
      "5a50d3e66d",
      6
+    ],
+    [
+     2.2,
+     "e8ce9558b3",
+     11
     ],
     [
      2.1,
      "d4485802c9",
      9
     ]
+   ],
+   "fish_same": [
+    [
+     132,
+     "6b901f5d69",
+     11
+    ]
    ]
   },
-  "catches": 1647
+  "catches": 1963
  },
  "huntFails": 6,
  "nextTool": {
@@ -976,7 +1018,7 @@
  "cave": {
   "open": 0,
   "need": 200,
-  "have": 166
+  "have": 177
  },
  "museum": {
   "open": 0,
@@ -994,112 +1036,94 @@
  "today": {
   "weather": "晴れ",
   "jobs": {
-   "wood": 41,
-   "stone": 41,
-   "food": 84
+   "wood": 44,
+   "stone": 43,
+   "food": 90
   },
   "gained": {
-   "wood": 220,
-   "stone": 226,
-   "food": 313.2
+   "wood": 252,
+   "stone": 258,
+   "food": 356.4
   },
   "built": [],
   "crafted": [
    {
-    "who": "81c6fcfc09",
+    "who": "222f48f2e1",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "5ca36767ac",
+    "who": "97b0272712",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "67308a1fb7",
+    "who": "45b26f839f",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "e813790f69",
+    "who": "0c1cf490e3",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "6b901f5d69",
+    "who": "0badb4a370",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "608203b456",
+    "who": "838c43cc0d",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "a8102bd1e7",
+    "who": "115a0e0dc7",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "6228022955",
-    "item": "wood_pickaxe"
-   },
-   {
-    "who": "18d1daf217",
+    "who": "0292eb3699",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "74d601294b",
+    "who": "48e4d4526f",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "633726f856",
+    "who": "5c13f99ad6",
     "item": "wood_fishing_rod"
    },
    {
-    "who": "a4b9014917",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "33be340da3",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "d25f82b54c",
-    "item": "wood_pickaxe"
-   },
-   {
-    "who": "bf4e6531b3",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "b4081949a1",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "2591f94d09",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "b8c3598092",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "be6205e504",
-    "item": "wood_fishing_rod"
-   },
-   {
-    "who": "2e3eadc2f2",
-    "item": "wood_pickaxe"
-   },
-   {
-    "who": "e626d88efa",
+    "who": "d46cb5901b",
     "item": "wood_axe"
    },
    {
-    "who": "ff06b355d9",
+    "who": "2adcc1f692",
     "item": "wood_axe"
+   },
+   {
+    "who": "72af788d15",
+    "item": "wood_pickaxe"
+   },
+   {
+    "who": "38a638b993",
+    "item": "wood_pickaxe"
    }
   ],
   "leveled": [],
-  "eaten": 111.84,
-  "meals": 100,
+  "eaten": 128.78,
+  "meals": 115,
   "watered": 8,
-  "birthdays": [],
-  "events": [],
+  "birthdays": [
+   "c6f882f5ea"
+  ],
+  "events": [
+   {
+    "id": "birthday",
+    "name": "誕生日パーティ",
+    "who": [
+     "c6f882f5ea"
+    ],
+    "icon": "cake",
+    "gifts": {
+     "c6f882f5ea": "carrot"
+    }
+   }
+  ],
   "talks": 6
  },
  "penAsked": 3

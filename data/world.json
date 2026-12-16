@@ -556,85 +556,85 @@
    "id": "b0",
    "x": 35.21,
    "z": -14.65,
-   "ready": false,
-   "regrow": 1
+   "ready": true,
+   "regrow": 0
   },
   {
    "id": "b1",
    "x": 33.59,
    "z": -11.51,
-   "ready": true,
-   "regrow": 0
+   "ready": false,
+   "regrow": 2
   },
   {
    "id": "b2",
    "x": 36.72,
    "z": 9.53,
-   "ready": false,
-   "regrow": 1
+   "ready": true,
+   "regrow": 0
   },
   {
    "id": "b3",
    "x": 34.83,
    "z": 11.49,
    "ready": false,
-   "regrow": 2
+   "regrow": 1
   },
   {
    "id": "b4",
    "x": 36.48,
    "z": -6.34,
-   "ready": false,
-   "regrow": 1
+   "ready": true,
+   "regrow": 0
   },
   {
    "id": "b5",
    "x": 37.39,
    "z": -0.55,
-   "ready": true,
-   "regrow": 0
+   "ready": false,
+   "regrow": 2
   },
   {
    "id": "b6",
    "x": 34.04,
    "z": -8.07,
    "ready": false,
-   "regrow": 2
+   "regrow": 1
   },
   {
    "id": "b7",
    "x": 35.15,
    "z": 5.99,
    "ready": false,
-   "regrow": 2
+   "regrow": 1
   },
   {
    "id": "b8",
    "x": 29.29,
    "z": -12.04,
-   "ready": false,
-   "regrow": 1
+   "ready": true,
+   "regrow": 0
   },
   {
    "id": "b9",
    "x": 31.22,
    "z": -6.08,
-   "ready": true,
-   "regrow": 0
+   "ready": false,
+   "regrow": 2
   },
   {
    "id": "b10",
    "x": 32.08,
    "z": 13.13,
    "ready": false,
-   "regrow": 2
+   "regrow": 1
   },
   {
    "id": "b11",
    "x": 31.26,
    "z": 1.54,
-   "ready": true,
-   "regrow": 0
+   "ready": false,
+   "regrow": 2
   }
  ],
  "fields": [
@@ -643,13 +643,13 @@
    "x": -6.3,
    "z": 27.55,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3,
+   "wet": 11,
+   "harvested": 4,
    "meal": 7
   },
   {
@@ -657,13 +657,13 @@
    "x": -11.32,
    "z": 36.98,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3,
+   "wet": 11,
+   "harvested": 4,
    "meal": 7
   },
   {
@@ -671,78 +671,78 @@
    "x": -18.54,
    "z": 35.09,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   },
   {
    "id": "f3",
    "x": -11.56,
    "z": 11.43,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   },
   {
    "id": "f4",
    "x": 23.99,
    "z": 37.39,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   },
   {
    "id": "f5",
    "x": 8.32,
    "z": 9.96,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   },
   {
    "id": "f6",
    "x": -6.92,
    "z": 35.89,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   },
   {
    "id": "f7",
    "x": 27.54,
    "z": 31.79,
    "rot": 0,
-   "stage": 4,
+   "stage": 2,
    "day": 2,
    "crop": "wheat",
    "max": 4,
    "wild": 1,
-   "wet": 10,
-   "harvested": 3
+   "wet": 11,
+   "harvested": 4
   }
  ],
  "fieldSlots": [],
@@ -7086,6 +7086,38 @@
   {
    "x": 61.62,
    "z": -120.32
+  },
+  {
+   "x": 44.68,
+   "z": 98.47
+  },
+  {
+   "x": 35,
+   "z": 102.23
+  },
+  {
+   "x": 51.74,
+   "z": 109.62
+  },
+  {
+   "x": 36.1,
+   "z": -73.49
+  },
+  {
+   "x": -60.81,
+   "z": -63.91
+  },
+  {
+   "x": -45.17,
+   "z": -79.15
+  },
+  {
+   "x": 52.51,
+   "z": -95.96
+  },
+  {
+   "x": -22.3,
+   "z": -119.15
   }
  ],
  "special": {
@@ -7500,7 +7532,7 @@
   "z": 31,
   "day": 0
  },
- "treeSeq": 471,
+ "treeSeq": 553,
  "noGrow": [
   [
    -17.45,
@@ -8601,6 +8633,266 @@
   [
    16.49,
    -23.91
+  ],
+  [
+   -17.73,
+   -8.94
+  ],
+  [
+   -19.62,
+   -5
+  ],
+  [
+   -23.77,
+   -6.17
+  ],
+  [
+   -23.33,
+   -90.11
+  ],
+  [
+   -23.67,
+   65.35
+  ],
+  [
+   -27.65,
+   6.26
+  ],
+  [
+   -28.94,
+   -67.66
+  ],
+  [
+   -29.56,
+   -114.56
+  ],
+  [
+   -29.3,
+   31.78
+  ],
+  [
+   -31.35,
+   -43.25
+  ],
+  [
+   -34.55,
+   29.55
+  ],
+  [
+   -34.83,
+   40.89
+  ],
+  [
+   -35.42,
+   67.47
+  ],
+  [
+   -0.75,
+   -63.74
+  ],
+  [
+   -37.11,
+   36.49
+  ],
+  [
+   -36.79,
+   16.69
+  ],
+  [
+   -39.45,
+   52.47
+  ],
+  [
+   -38.9,
+   90.59
+  ],
+  [
+   -42.16,
+   -115.07
+  ],
+  [
+   -43.06,
+   -122.36
+  ],
+  [
+   -42.69,
+   89.81
+  ],
+  [
+   -46.33,
+   46.05
+  ],
+  [
+   -46.89,
+   65.93
+  ],
+  [
+   -48.6,
+   51.81
+  ],
+  [
+   -48.62,
+   60.39
+  ],
+  [
+   -52.34,
+   31.76
+  ],
+  [
+   -54.22,
+   37.48
+  ],
+  [
+   -54.34,
+   46.86
+  ],
+  [
+   -2.27,
+   -92.5
+  ],
+  [
+   -4.65,
+   -69.76
+  ],
+  [
+   -8.33,
+   -42.81
+  ],
+  [
+   -9.05,
+   -59.85
+  ],
+  [
+   -8.75,
+   -89.73
+  ],
+  [
+   -8.37,
+   -97.96
+  ],
+  [
+   -12.5,
+   -63.3
+  ],
+  [
+   -12.43,
+   -105.03
+  ],
+  [
+   -11.8,
+   94.1
+  ],
+  [
+   -14.19,
+   -17.71
+  ],
+  [
+   -14.41,
+   -48.89
+  ],
+  [
+   -13.95,
+   -59.26
+  ],
+  [
+   -16.06,
+   -14.66
+  ],
+  [
+   -16.43,
+   67.67
+  ],
+  [
+   -15.92,
+   84.06
+  ],
+  [
+   1.09,
+   -51.82
+  ],
+  [
+   0.71,
+   -72.67
+  ],
+  [
+   21.82,
+   -43.07
+  ],
+  [
+   23.17,
+   -19.6
+  ],
+  [
+   31.12,
+   -53.67
+  ],
+  [
+   2.99,
+   -45.22
+  ],
+  [
+   40.33,
+   56.03
+  ],
+  [
+   40.99,
+   65.41
+  ],
+  [
+   43.31,
+   50.62
+  ],
+  [
+   45.18,
+   65.36
+  ],
+  [
+   52.52,
+   48.43
+  ],
+  [
+   62.09,
+   61.37
+  ],
+  [
+   61.5,
+   65.01
+  ],
+  [
+   65.98,
+   56.2
+  ],
+  [
+   6.09,
+   -44.28
+  ],
+  [
+   9.07,
+   -31.33
+  ],
+  [
+   9.09,
+   -48.41
+  ],
+  [
+   10.34,
+   -30.06
+  ],
+  [
+   11,
+   -42.7
+  ],
+  [
+   12.24,
+   -36.45
+  ],
+  [
+   12.85,
+   -48.88
+  ],
+  [
+   18.08,
+   -56.52
   ]
  ],
  "garden": {
@@ -8659,7 +8951,7 @@
   ],
   "seen": [],
   "log": {
-   "date": "2026-12-16",
+   "date": "2026-12-17",
    "acts": []
   }
  },
@@ -8668,156 +8960,156 @@
   "size": 16,
   "fill": "g",
   "chunks": {
-   "0,0": "4b11gu68gf109g4q11g6q9g8q8g8q8g",
-   "0,1": "8q6gfg8q9g7q6go2g6q3gpgf7gq38go79go17gt7gp42g",
-   "-1,0": "13gb6gt6g5b11g5bgx9g5b12g3b21g3w2gf9g5w11g5w3gp8g3w34go50gf19g",
-   "0,-1": "5gx4gu4gt2gpgu4gu4gr51gt9gx20gu35g2b8gk4g4b12g4b12g4b8g3b2g2b9g4b12g4b12g",
-   "-1,-1": "5gp24gu31gu2gu7gu30gx3go7gt18gx2gu25gp17gx12gx17gx11gp13gb15gb",
-   "-1,1": "x37gf5gf13gf12go25gr7gt25gr103gu4go3gp11g",
-   "1,-1": "2gu18gu2go31gt17gp2gu17gt3gu30gkp13gk11go19gk14gk2gk3gt30go2gt9gk12g",
-   "1,0": "k7go19go12gt8gk32gk10gogkgk11gt56go54gu33g",
+   "0,0": "4b11gu68gf50gp58g4q11g6q9g8q8g8q8g",
+   "0,1": "8q6gfg8q9g7q6go2g6q3gtgf7gq36gp81go17gu7gp42g",
+   "-1,0": "13gb6gx6g5b11g5b11g5b12g3b20gr3w2gf9g5w11g5w3gp8g3w34go50gf19g",
+   "0,-1": "10gu4gt2gtgu4gu4go51gt30gu35g2b8gk4g4b12g4b12g4b8g3b2g2b9g4b12g4b12g",
+   "-1,-1": "5gt21gp2gu31gu2gu7gu31gr2go7gt21gu25gt60gp13gb15gb",
+   "-1,1": "38gf5gf13gf12go25go7gu25go103gu4go3gp11g",
+   "1,-1": "2gu18gu2gr31gu17gp2gu17gx3gu30gkt13gk11go19gk14gk2gk3gx30go2gx9gk12g",
+   "1,0": "k7go19go12gx8gk32gk10grgkgk11gu56go51gp2gx33g",
    "-7,-1": "44gt46gt48gr63gt34gt11gr4g",
    "-7,0": "61gtgt78gr13gt63gt2gt32g",
-   "-1,-3": "3gx7gx27gt12go10gt7go26gu5gt3gt18gt4gtu5gu4gt44gx2gx2go2gu12gu21gx5gx16g",
-   "-1,-5": "22gt7gp5gr11gt2gt66gt8gt18gt37gt18go32gp19g",
-   "-1,-6": "20gtgt7gt6gr19gt17gt22gt18gt3gr23gr2gt5gt18gt13gt5gtgt10gt9gt24gt2gr11g",
+   "-1,-3": "39gt12go10gt7go26gu5gt3gt18gt4gtu5gu4gt50go2gu12gu44g",
+   "-1,-5": "10gp11gt7gt5gr11gt2gt66gt8gt9gp8gt37gt18go32gt19g",
+   "-1,-6": "20gtgt7gt6gr19gt17gt7gr14gt18gt3gr23gr2gt5gt18gt13gt5gtgt10gt9gt24gt2gr11g",
    "-1,-7": "186gt20gt6gt26gtgt4gr3gt3g",
-   "-1,6": "13gt2gt19gtgt7gt22gt2gt183g",
+   "-1,6": "4gp8gt2gt19gtgt7gt22gt2gt183g",
    "-1,4": "16gt6gt32gt12gt20gt18gr3gt10g2t22gt6gt2gt22gt23gt2gt8gtgt13gt7gt3gt10g",
    "-1,5": "30gt2gtgp3gt3gr9gt3gt9gr17gt31gt4gt9gt12gt8gt9g2t2gr4g2t28gt8gr9gt9gt23g",
-   "-1,3": "25gx10gu6gu4gu13gu50gugt37gp6gt34gr7gt52g",
-   "-1,2": "35gx9go9gx27go79go35gx55gt",
-   "-1,-2": "guo5gx2gx17go13gu28gu31gx3gu3gp29gu12gx24go12gu5gp37go18g",
-   "-1,-4": "21go4go3gp8gp8gx13gt41go32gx25go29go6go2gx37go12gxg",
-   "-2,-2": "16gt5gu12gt13gt17gt8gugogu2go52go19gu2gx28gr4gu33gt5gt11gp10g",
-   "-2,-4": "8gu10gt2gr29gt4gx2gt4gp32gt12gu3gt32gt22go5gt2gtgt18gt27gt2gt8gt9go4g",
-   "-2,-5": "gt7gt6gr3grt5gt12gt12gt22gt24gt14gt19gp8gt20gt8gt2gt14gt4gt2gt10gt13gt19gt2gx6g",
-   "-2,-6": "17gt4gt17gt34gr9gt3gt10gt6gt3grt5gt26gt2gt9gt7gt2gt2gt6gr7gt4gt24gt8gp9gr2gt6gt9g",
+   "-1,3": "36gu6gu4gu13gu50gugt37gt6gt34gr7gt17gp34g",
+   "-1,-2": "guo26go13gu28gu35gu3gp29gu37go12gu5gt37go18g",
+   "-2,-4": "8gu10gt2gr29gt7gt4gt32gt12gu3gt32gt10gr11go5gt2gtgt18gt27gt2gt8gt9go4g",
+   "-2,-5": "gt7gt6gr3grt5gt12gt12gt22gt24gt14gt19gt8gt20gt3gp4gt2gt14gt4gt2gt10gt13gt19gt9g",
+   "-2,-6": "17gt4gt7gp9gt34gr9gt3gt10gt6gt3grt5gt26gt2gt9gt7gt2gt2gt6gr7gt4gt24gt8gt9gr2gt6gt9g",
+   "-2,1": "48gt31gt3gt2gu29gp42gt2gu47gu11gp13gp18g",
    "-2,3": "3gt12gt54gu9gr12gt4gt22gt17gt22gt7gt10gt17gt8grgtgr3gt31gt5gt",
    "-2,5": "14gt4gt4gt13gt23gr5gt2gtgt7gt9gt20gt3g2t2gt18grgr18gt7gt32gtgr7gt2gt8gt4gt4gt17gt4g",
    "-2,-3": "4gt11gt4gt19gt25gt4gt4gt9go10gt11gt17gt16gtgo44gt2gt14gt13gt3go5gt11gu9g",
-   "-2,4": "p10gp9gt13gt5gt25gt13gt8gt3gt18gt2gt3grgt19gt29gt4gt7gt25gt2gt2gt14gt23g",
-   "-2,0": "6gt10gt19gt11gt4gtgugt21gtgo2go18gu8gt26gxgu19gt17gu44gtgo23gpgx2g",
-   "-2,1": "4gx43gt2gx8gx19gt3gt2gu5gx37gx3gx24gt2gu18gx4gx23gu11gp13gp8gx9g",
-   "-2,2": "4gr19gt14gx21gx25go9gt16gt55gr9gu2gt10gt3gu29gt12gt7gxgx4g",
+   "-2,4": "t10gt9gt13gt5gt25gt13gt8gt3gt18gt2gt3grgt19gt29gt4gt7gt25gt2gt2gt14gt23g",
+   "-2,0": "6gt10gt19gt11gt4gtgugt21gtgo21gu8gt28gu19gt17gu44gtgo23gt4g",
    "-1,-13": "111gt144g",
-   "-2,-1": "2gu8gp12gr27gu4gu26gt23gu22gt12gt19gt6go20go23gt11gr27g",
+   "-1,2": "10gp34go19gp97go91gt",
+   "-2,-1": "2gu8gp12go27gu4gu26gt23gu22gt12gt19gt6go20go23gt11gr27g",
+   "-2,-2": "16gt5gu12gt13gt17gt8gugogu2go52go19gu31go4gu33gt5gu11gp10g",
    "-2,-7": "241gt4gtgt7g",
+   "-2,2": "4go19gx62go9gt16gt13gp41gr9gu2gt10gt3gu29gt12gt14g",
    "-2,6": "8gt31gt215g",
+   "-1,-4": "21go4go3gt8gp22gt41go45gp12gogp27go6go40go14g",
    "-3,-3": "t3gt17gt37gt9gt21gt9gt26gt17gt4gp22gt4go4go23gt24g2t3go6gt9g",
-   "-3,-4": "19gt5gt4gt12gt12gr7gt3gt7gt19gt14gt20gt19gt5gt2gt20gt6gt11gt13gpgt9gt7gt10gt6gt2g",
-   "-3,2": "t2go3gtgt5gt17gt5gt2gt8gt4gt19gr7gr5gt22gt2gt6gt23gp2gt21gtgtgt5gt32grt21gp6gr10g",
-   "-3,3": "2gtgt40gt5gt26gt5gt20gt10gt12gt13gt16gt11gt11gt5gt8gt11gt7gt2gp20gt8gtgtg",
-   "-3,4": "9gt9gt21gt2gt22gr26gt7gt3gt4gt6gt2gr9gt7gp10gt2gt7gtgt25gt6gt22gt5gtgt2gt4gt5gt5gt7gt",
-   "-3,5": "18gt13gt3gt6gt3gt16gt4gp3gr9gt7gt21gr9gt10gt17gt2gtgt8gt23gt30gt14gt19g",
-   "-3,-2": "25gt48gt22gu6go3gt14gp13gu4gugt48gu3go14gu2gu4gu13gu12gp8g",
-   "-3,-5": "2gt7gt17gtr5gt2gt9gt17gt5gpgt3gt42gt4gt19g2t8gt10gt22gt39gt2gt18gt2go",
-   "-3,-6": "56gt14gt11gt10gt4gt2gt4gt22gt14gtgtgt6gr12gt12gp7gt9gt3gr4gt4gt16gt5gt2gt10gr4g",
+   "-3,-4": "19gt5gt4gt12gt12gr7gt3gt7gt19gt14gt20gt19gt5gt2gt20gt6gt11gt13gtgt9gt7gt10gt6gt2g",
+   "-3,2": "t2go3gtgt5gt17gt5gt2gt8gt4gt19gr7gr5gt22gt2gt6gt23gt2gt21gtgtgt5gt32grt21gp6gr10g",
+   "-3,3": "2gtgt40gt5gt13gr12gt5gt20gt10gt12gt13gt16gt11gt11gt5gt8gt11gt7gt2gt20gt8gtgtg",
+   "-3,4": "9gt9gt21gt2gt22gr26gt7gt3gt4gt6gt2gr9gt7gt10gt2gt7gtgt25gt6gt22gt5gtgt2gt4gtgr3gt5gt7gt",
+   "-3,5": "18gt13gt3gt6gt3gt16gt4gt3gr9gt7gt21gr9gt10gt17gt2gtgt8gt23gt30gt14gt19g",
+   "-3,-2": "25gt29gp18gt22gu6gr3gt14gt13gu4gugt48gu3go3gp10gu2gu4gu13gu12gp8g",
+   "-3,-5": "2gt7gt17gtr5gt2gt9gt17gt5gpgt3gt42gt4gt19g2t8gt10gt22gt33gp5gt2gt18gt2go",
+   "-3,-6": "56gt14gt11gt10gt4gt2gt4gt22gt14gtgtgt6gr12gt12gt7gt9gt3gr4gt4gt16gt5gt2gt10gr4g",
    "-3,1": "2gtgtgt7gt12gt4gt23gt21gt24go3gt5gr7gt19gt22gt2gt14grgt2gt11gt10gt17gtgtgr3gt14gt4g",
-   "-3,0": "29gt5go21gp28gu2gtgt8go9gt24gt2gt3gt2gt10gt9go3gt16gt21gt9gt11gt20gt3g",
-   "-3,-1": "u14gr11gtgt2go106gu5gu35go7gt21gr8gu12gp22g",
-   "-4,-3": "2gt25gt2gut7gt24gt8gt2gt19gt2gr2gr18gt6gt4gr2gtgt37gt10gt13gt23gtgt10gt16g",
-   "-4,-4": "18gr3gp8gt7gtgtgt24gt6gr20gt2gr21gt7gt7gt18gt7gt32gp8gt2gt42gr3g",
-   "-4,-5": "20gtgrgt3gt37gt8gp13gt20gt13gt4gt4gt15gt3gt34gt8gr2gr2gt2gtgt17gt16gt2gr5gt2g",
+   "-3,0": "29gt5gr21gp28gu2gtgt8go9gt24gt2gt3gt2gt10gt13gt16gt21gt9gt11gt20gt3g",
+   "-3,-1": "u14gr11gtgt2go106gu5gu35go7gt21gr8gu12gt22g",
+   "-4,-3": "2gt25gt2gut7gt18gp5gt8gt2gt19gt2gr2gr18gt6gt4gr2gtgt37gt10gt13gt23gtgt10gt16g",
+   "-4,-4": "18gr3gt8gt7gtgtgt24gt6gr20gt2gr21gt7gt7gt18gt7gt32gt8gt2gt42gr3g",
+   "-4,-5": "20gtgrgt3gt37gt8gt13gt20gt13gt4gt4gt15gt3gt32gpgt8gr2gr2gt2gtgt17gt16gt2gr5gt2g",
    "-4,-6": "156gtgt32gt29gt8gt7gt11gt5g",
-   "-4,0": "4gr8gt24gt20go3gu28gt7gp21gp12gt12gt5gt8gt18gp5go18gtgp2gt17gt25g",
-   "-4,1": "5gt10gt7gt6gt12gp5gt7go4gt7gtgt7gt20gt4gr8gtgt9gr10gt20gr20gt7gt9gt20gt18gtgt3gt9gr",
+   "-4,0": "4gr8gt24gt20go3gu28gt7gp21gt12gt12gt5gt8gt18gt5go18gtgt2gt17gt25g",
+   "-4,1": "5gt10gt7gt6gt12gt5gt7go4gt7gtgt7gt20gt4gr8gtgt9gr10gt20gr20gt7gt9gt20gt18gtgt3gt9gr",
    "-4,2": "7gt2gt24gt14gr5gt3gt21gt17gt2gtgt5gtgt28gt4gt5gt15gt13gt22gt2gtgt6gtgt9gt20gt4g",
-   "-4,3": "gp2gtgt2gt28gr8gt10gt14gr7gp4gt31gt7gt2gt3gr4gtgt21gt4gt33gt12gr35gr5g",
+   "-4,3": "gp2gtgt2gt28gr8gt10gt14gr7gt4gt31gt7gt2gt3gr4gtgt21gt4gt33gt12gr25gp9gr5g",
    "-4,5": "14gp11gt19gt28gr3gt47gt128g",
-   "-4,-2": "6gt13gt4gt4gu3gr20gtgu7gt62gt4gt4gu27gt9gt24gt4gt19gtgt22go4g",
-   "-4,-1": "3gt8gu9go11gp22gt12gt22gt30go21gp11gu24go10gu13gt8go9gt13gt14g",
+   "-4,-2": "6gt13gt4gt4gu3gr20gtgu7gt62gt4gt4gu27gt9gt24gt4gt19gtgt27g",
+   "-4,-1": "3gt4gr3gu9go11gt22gt12gt22gt30go21gp11gu5gr18go10gu13gt8go9gt13gt9gp4g",
    "-4,4": "28gp7gt11gp29gr19gt8gt53gr66gt10gr16g",
-   "-5,-3": "16gr8gt24gr22gt27gt8gt23gt20gt35gt3gt5gt10gt10gt7gtgt22g",
-   "-5,-4": "18gt9gr10gt7gt26gtgt24gt6gt19gt5gt10gt10gt2gt3gt3gt12gr5gt6gt6gp19gt13gt9gt11g",
+   "-5,-3": "16gr8gt24gr22gt27gt8gt23gt20gt35gtp2gt5gt10gt10gt7gtgt22g",
+   "-5,-4": "18gt9gr10gt7gt26gtgt17gp6gt6gt19gt5gt10gt10gt2gt3gt3gt12gr5gtgp4gt6gp19gt13gt9gt11g",
    "-5,-5": "63gt57gt3gtgr26grgt42gt2g2t19gr7gt12gt8gt2g",
-   "-5,0": "gr17gr32gr58gt3gr17gtgp2gt28gt12gt26gp7gr6gp33g",
-   "-5,1": "24gr5gt2gr5gp28gt7g2t20gt3gt8gt17gt2gt2gt6gt23gt5gt4gt7gr10gt10gt2gt4gt8gt7gt2gt8gt6gt4g",
-   "-5,2": "7gr2gt3gt23gt7gt10gt28gtgpgrt9gt9grgt18gr2gt19gt4gt19gt2g2t3gt23gtgt6gtgrgt23gt5gt",
+   "-5,0": "gr17gr32gr24gp33gt3gr13gp3gtgp2gt28gt12gt26gt7gr6gt33g",
+   "-5,1": "24gr5gt2gr5gt28gt7g2t20gt3gt8gt17gt2gt2gt6gt23gt5gt4gt7gr10gt10gt2gt4gt8gt7gt2gt8gt6gt4g",
+   "-5,2": "7gr2gt3gt23gt7gt10gt28gtgpgrt9gt9grgt18gr2gt5gp13gt4gt19gt2g2t3gt23gtgt6gtgrgt23gt5gt",
    "-5,3": "gtgt2gt5gr10gt10gr2gt9gt39gt2gt2gr27gtgt27gtgt9gt8gt3gt13gr3g2t4gt41gtgt4gr6g",
-   "-5,-2": "11gr9gtgt11gt5gt24gt4gr4grgt19g2t9gt7gr4gtr8gt4gt2gt9gt12gt13gt2gr2gt6gp11gt28gp24g",
-   "-5,-1": "19go50gp2go23go58gt41gt27gr29g",
-   "-5,4": "7gt34gr27gr19gp65gp99g",
+   "-5,-2": "11gr9gtgt11gt5gt24gt4gr4grgt19g2t9gt7gr4gtr8gt4gt2gt9gt12gt13gt2gr2gt6gt11gt28gp24g",
+   "-5,-1": "19go27gp22gt2go23go58gt41gt27gr22gp6g",
+   "-5,4": "7gt34gr18gp8gr19gt65gt99g",
    "-6,-2": "9gr2gt4gt5gt20gt2gt2gt2g2t6gt12gt9gt8gt3gp7gt12gr9gtgt10gt7gp2gp24gr7gt3gtgt6gt20gt3g2t3grgtgt23g",
    "-6,-3": "7gt54gr7gt2gt12gt7gp6gr3gr3gt17gt9gt11grgt7gt13gt4gt6gt10gr15gt5gt4gt32g",
    "-6,-4": "79gt29gt49gt13gt15gt11gt5gt42gt5g",
    "-6,-1": "10gtgt8gtgt20gt9gt10gt3gt19gt8gt2gtgt26gt3gt4gtgtgt21gr3gt6gr21gtgt18gu29gr6g",
-   "-6,1": "gt17gt28g2t23gt2gt16gt6grgt26gt4gr5gt13gt7gr6gt13gr7gt20gt21gt7gr4gr8g",
-   "-6,2": "35gt8gr17gt5gt20gr27gt9gt9gt14gt11gt53gt37g",
+   "-6,1": "gt17gt28g2t23gt2gt16gt6grgt26gt4gr5gt13gt7gr6gt13gr7gt20gt6gp14gt7gr4gr8g",
+   "-6,2": "35gt8gr17gt5gt20gr27gt9gt9gt14gt11gt22gp30gt37g",
    "-6,3": "7gt2gtgr31gt12gt5gt30gt14gr65gr31gt48g",
-   "-6,0": "18gp77gp21gt10gt19gp62gr9gr23gr9g",
+   "-6,0": "18gp77gp21gt10gt12gp6gp62gr9gr23gr2gp6g",
    "-7,-2": "47gt63gt95gt48g",
    "-7,1": "46gp47gt48gt31gt63gr16g",
-   "0,-13": "51gt7gt36gt50gt9gt23gt18gt4gt5gt44g",
-   "0,-2": "6go2gu7gu11gu6gu4gx12gu6go2gx25gu9gxgx2gu6go11gugu2gxgx17gx2go2gx20gu2go4gu3gp9gx39gutgu2gx11g",
-   "0,-3": "19gt4gt4gr6gp21gt10gt23gp5gt17gt5gt2gt4gu12gx8gogt17gt2gu2gogt36gu2gu20gu6gu6g",
-   "0,-4": "13gp97gtp12gt14gto11gp22gpgt6g2t2gt6gu54gt2grg",
-   "0,-6": "21gt3gt6gr2gt7gr25gt3g2t23gt3gt4gtgt10gt28gt20gr4gt11gt9gt10gt8gt4gt28gt4g",
-   "0,-7": "194gt5gt2gt2gt6gr10gt2gt5gt12gt7gtg",
-   "0,3": "3gu78gu12go6gu10gp6gu35gp18gt27gu13gu6gt7gp9go9gt3g",
+   "0,-13": "51gt7gt36gt23gp26gt9gt23gt18gt4gt5gt44g",
+   "0,-2": "4gpgo2gu7gu11gu6gu17gu6go28gu14gu18gugu25go5gp9gr7gu2go4gu3gt49gutgu14g",
+   "0,-3": "19gt4gt4go6gt21gt10gtgp21gp5gt17gt5gt2gt4gu21gogt17gt2gu2gogt36gu2gu20gu6gu6g",
+   "0,-4": "9gr3gt97g2t12gt14gto11gt22gpgt6g2t2gt6gu31gp22gt2gog",
+   "0,-6": "21gt3gt6gr2gt7gr25gt3g2t23gt3gt4gtgt10gt28gt20gr4gtgp9gt9gt6gp3gt8gt4gt28gt4g",
+   "0,-7": "194gt5gt2gt2gt6gr10gt2gt5gt12gt5gpgtg",
+   "0,3": "3gu78gu12go6gu10gp6gu35gt18gt27gu13gu6gt7gp9go9gt3g",
    "0,4": "8gt4gt19gtgr5gt17gt10gtgt8gr40grgt9gt18gr11gt5gt4gt16g2t7gt10gt7gt21gtgp3g2tgt3g",
-   "0,5": "17gt16gt2gt7gt19gt5gt12gtgt4gtgr19gt2gt22gt2gt14gt3g2t5gtgt5gt21gr2gt8gt7gt10gp10gtgp7gt2gt2g",
+   "0,5": "17gt16gt2gt7gt19gt5gt12gtgt4gtgr19gt2gt22gt2gt14gt3g2t5gtgt5gt21gr2gt8gt7gt10gp10gtgt7gt2gt2g",
    "6,-1": "32gt63gt3gt44gt80gt17gt11g",
-   "6,0": "16gtr30gp3gt47gt29gr79gt45g",
-   "0,-12": "9gt32gp2g2t17gr20gr28gt31gt10gp23gt6gr67g",
-   "0,2": "83gr27gp25go16gp49gu13gu3gt5go27g",
+   "6,0": "16gtr30gt3gt47gt29gr79gt45g",
+   "0,-12": "4gp4gt32gt2g2t17gr20gr28gt31gt10gt23gt6gr67g",
+   "0,2": "83go27gt25go16gp49gu13gu3gt5go27g",
    "0,6": "17gt7gr3gt8gr19gt197g",
-   "0,-5": "16gr5gr121gr12gp42gr19gtgp33g",
-   "1,-2": "5gt18gt16gt6gx3gt22gt22gt11gt8gt2gt5gt10gt9gogt6gt18gt7gt4gt12gt6gp21gu3gt19g",
+   "0,-5": "16gr5gr93gp27gr12gt42gr19gtgp33g",
+   "1,-2": "5gt18gt16gt10gt22gt22gt11gt8gt2gt5gt10gt9gogt6gt18gt7gx4gu12gu6gt21gu3gu19g",
    "1,-3": "t10gu6gpt11gu20gtgt5guo2gt24gt16gt9gt27gtgo3gt4gt11gt12gtgt8gu8go23gt4gt2gt2go7gt9gu2g",
-   "1,-4": "22gt7gt3gt6gt6gt18gtgp10gt17go5gu12gt11gt3gt39go18gt10go36gt9go5g",
+   "1,-4": "22gt7gt3gt6gt6gt18gtgt10gt17go5gu12gt11gt3gt39go18gt10go36gt9go5g",
    "1,-5": "24gr10gtgt6gt10gt12grt4gt5gt32gt3gt4gt2gt4gr10gt3gt6gr6gt25gr2gt61gt2gt2g",
-   "1,-6": "gt6gt18gt4gt7gt41gt3gtgtgt9gt2gt9gtgp12gt42gt2gt11gr8gr52gt7g",
-   "1,3": "10gt2gt4gt12gt13gt6gtgot27go2gt3gt24gr20grgo2gt4gt7gt34gt8gr3gt2gt2gtgt5gt26grgt10g",
+   "1,-6": "gt6gt18gt4gt7gt41gt3gtgtgt9gt2gt9gtgp12gt19gp22gt2gt11gr8gr52gt7g",
+   "1,3": "10gt2gt4gt12gt13gt6gtgot22gr4go2gt3gt24gr20grgo2gt4gt7gt34gt8gr3gt2gt2gtgt5gt26grgt10g",
    "1,4": "8gtgt3gr8gt2gt9gt9gt25gt10gt6gr3gt13gt3gr6gt13gt5gt12gt8gt20gt9gt5gt12gt7gtgt32gtg",
-   "1,5": "4gr3gt2gt6gt21gt2gt2gr6gt18gt2gt6gt17gt11gt4gt5gr12gt4gr15gt7gt3gr5gt26gt3gt4gt4gr20gtgt2gt13g",
+   "1,5": "4gr3gt2gt6gt21gt2gt2gr6gt8gp9gt2gt6gt17gt11gt4gt5gr12gt4gr15gt7gt3gr5gt26gt3gt4gt4gr12gr7gtgt2gt13g",
    "1,-12": "r8gt23gt32gt47gt141g",
    "1,-13": "84gt29gr31g2t2gt27g2t31gr13gp30g",
-   "1,2": "14go22gxgx111gt5gp17gt11gt23gt26gt4gt2gt2gt6g",
+   "1,2": "151gt5gt17gt11gt23gt26gt4gt2gt2gt6g",
    "1,6": "5gt4gt5gr18gt220g",
-   "1,1": "128go26gx10gx46gx35gt6g",
-   "2,-2": "16go12go13gu22go2gu5go3gu69gu10gt18gu5gt27gtgo6gogt9gu8go10gpg",
-   "2,-3": "7gt18gt2gt8gt26go9gu2gt19gu3gtgp21gp22gu6gp3gr19gp43gu12gu13gu4g",
-   "2,-5": "19gr11g2t7gt2gt4gt4gt7gt19gp8gt31gt24gtgt3gt17gt3gt5gt2gt23gt2gt8gt3gtgt19gt5gr3g",
-   "2,-6": "17gtgt35gt8gt2gt2gt25gt2gt4gt19gt21gt5grgt2gt2gt37gt6gt12gt4gr16gtgtgt6gt4g",
-   "2,2": "x3gt14gt12gx2gt6gu4gu7gt13gt23go9gt26gt7gt5gt4gp12gt16gt4gtgt4gt18gt5gt12gt12gt13g",
-   "2,3": "7gp7gt27gtgt4gr6gr19gt35gr17gtgt21gr4gtgr5gt11gt19gt7gt8gt5gr21gtgt2gr2gr2g",
-   "2,4": "t14gt5gt20gt33gt3gtgt5gt24gr3gt8gt22gp10gt7gr3gt5gt7gr9gtgt8gtgt8gt17gp6gt12g",
+   "1,1": "92gp156gx6g",
+   "2,-2": "4gp11go12go13gu22go2gu5go3gu69gu10gt18gu5gt27gtgo6gogx9gu8go10gtg",
+   "2,-3": "7gt18gt2gt8gt19gp6go9gu2gt19gu3gtgt21gp22gu6gt3go19gp43gu12gu8gp4gu4g",
+   "2,-5": "19gr11g2t7gt2gt4gt4gt7gt19gt8gt31gt24gtgt3gt17gt3gt5gt2gt23gt2gt8gt3gtgt19gt5gr3g",
+   "2,-6": "17gtgt35gt8gt2gt2gt25gt2gt4gt16gr2gt21gt5grgt2gt2gt37gt6gt12gt4gr16gtgtgt2gp3gt4g",
+   "2,2": "4gt14gt15gt6gx4gx7gt13gt33gt26gt7gt5gt4gt12gt16gt4gtgt4gt18gt5gt12gt12gt13g",
+   "2,3": "7gt7gt27gtgt4gr6gr19gt35gr17gtgt21gr4gtgr5gt11gt19gt7gt8gt5gr21gtgt2gr2gr2g",
+   "2,4": "t14gt5gt20gt33gt3gtgt5gt24gr3gt8gt22gt10gt7gr3gt5gt7gr9gtgt8gtgt8gt17gp6gt12g",
    "2,5": "6gr2gp6gt2gt3gt3gp21gp21gr13gt5grgt13gt4gt28gt5gt2gr20gt8gtgt9gtgt18gt42g",
-   "2,-4": "16go20gt22gt7go3gtgt7gtgp19gt7go4go4gt4gr26gt25gt2go3gt20go14gr5gt8g2t3gt12g",
-   "2,0": "8gr10gt19gu18gu26gt8gt8go14gp7gu3gu18gu13gu34gt11gu5gt33gugu3g",
-   "2,1": "24gu18gugt10gu27go3gt2gt23gu3gt3gogp7gt19gt8gt27go9gp9gx2gt39gt2g",
-   "2,-1": "10go14gt27gt6gt30gt16gt18gt4gp5gt10gu34gt20gt6gu43g",
-   "3,-1": "3gu2gugu41gugo8gu2gu26gu3go12gt10gt9gt19gt6gt2gt14gt8gt2gt9go11go19gu3gt4gt4go13g",
-   "3,-2": "26gt40go7go12go27gu50gu10gogogp7go16gp12go5go13gu15g",
-   "3,-3": "17gtgr4gt11gt7gt5gt13gt5gt4gt24gr5go2gt4gt12go6g2t7gt10gt26gt17gt14gt12go6gt21g",
-   "3,-5": "11gt6gtgt10gt32gt4gt4gt2gtgt35g2t9gr28gr6grgt8gt2gt2gt9gt20gp23gr21g",
+   "2,-4": "16go20gt22gt7go3gtgt7gtgt19gt7go4go4gt4gr26gt25gt2go3gt20go14go5gt8g2t3gt12g",
+   "2,0": "8gr10gx19gx14gp3gu26gx8gt8go14gp7gu3gx18gx13gx34gu11gx5gt33gxgx3g",
+   "2,1": "24gx18gugt10gx27go3gt2gt23gx3gt3grgp2gp4gt19gt8gt37gp12gt39gt2g",
+   "2,-1": "10go14gt27gu6gt30gt16gt18gt4gt5gt10gu34gt20gt6gx11gp31g",
+   "3,-1": "3gu2gugu41gugo8gu2gu26gu3go4gp7gu10gt9gt19gt6gt2gt14gt8gt2gt6gp2go11go19gu3gt4gt4go13g",
+   "3,-2": "26gxgp37gpo7go12go27gu50gu10gogogp7go16gp12gr5go13gu15g",
+   "3,-3": "17gtgo4gt11gt7gt5gt13gt5gu4gt12gp11go5go2gx4gt12go6gxu7gu10gx26gu17gu14gu12go6gx21g",
+   "3,-5": "11gt6gtgt10gt32gt4gt4gt2gtgt35g2t9gr28gr6grgt8gt2gt2gt9gt20gt23gr12gp8g",
    "3,-6": "144gt64gt30gt15g",
-   "3,0": "8gtgt17gt22go3gu17gt4gr23gt6gt8go17gt2gtgt18gu9gt12go16gt19gtgt25gu5gug",
-   "3,1": "50gu40gt8gt24gu12gu24gu3gu2gt21gu11gu21gu3gt8gr16g",
-   "3,2": "13gtgt26gt11g2t7gt27gt11gt4gt6go5gt6gt37gogtgt3gr3gt42gt4gt2gt2gt12gr10g",
-   "3,3": "8gt3gr4gt3gt9g2t9gt22gt8gt4gt16gt17gp5gt8gt35gt3gt6gt21gt31gt6gt5gr12g",
-   "3,4": "16gt17gt3gp13gt27gt32gt14gr17gr20gt8gt26gr9gr2gt23gt3gr8gt2g",
-   "3,5": "2gt31gp21gt7gt3gr14gt13gt14gt143g",
-   "3,-4": "28gt8gr77g2t19gr11gt22gt3gp11gr6gt2gt28gtgt21gt3gpg",
-   "4,-1": "2gt18gt6gt20gu4gt9gt23gtgr10gt9gt37gtgt5gt14gt10gt9gt3go5gp26gt25g",
-   "4,-3": "t19gr42gr4gr6gr69gt13gp5gt7gt7go8gt12gt4gr20gt12gr9gt3g",
-   "4,-4": "48gp24gr6gr44gt9gt33gt58gt22gr4g",
+   "3,0": "8gtgt17gt22gp3gu17gt4go23gt6gt8go17gt2gtgt18gx9gt29gt19gtgt25gx5gxg",
+   "3,1": "50gx40gt8gt24gx12gx24gx3gx2gt21gx11gx21gx3gt8gr16g",
+   "3,2": "13gtgt26gt11g2t7gt27gt11gt4gt6go5gt6gt39gtgt3gr3gt42gt4gt2gt2gt12gr10g",
+   "3,3": "8gt3gr4gt3gt9g2t9gt22gt8gt4gt16gt9gp7gp5gt8gt35gt3gt6gt21gt31gt6gt5gr12g",
+   "3,4": "16gt11gp5gt3gp13gt27gt32gt10gp3gr17gr17gp2gt8gt26gr9gr2gt23gt3gr8gt2g",
+   "3,5": "2gt31gp2gp18gt7gt3gr14gt13gt14gt143g",
+   "3,-4": "28gt8gr77g2t19go11gt22gt3gt11go6gt2gt28gtgt21gt3gpg",
+   "4,-1": "2gx18gx6gx20gu4gu9gx23gxgo10gx9gt37gugt5gt14gt10gx9gt3go5gp26gx25g",
+   "4,-3": "t19gr42gr4go6go69gu13gt5gu4gp2gx7go8gu12gu4go20gx12go9gu3g",
+   "4,-4": "48gt24gr6gr44gt9gt33gt58gt22go4g",
    "4,-5": "97gt33gt13gr33gr12gt5gr12gt4gr23gt15g",
-   "4,1": "10gr2gp22gr11gt25gt10gp23gt23gu18gt9gt7gt9gt10gtp7gt5gt4gt19gt10gt12gr",
-   "4,0": "gt10gt21gt4gr5gt2gt3gt4gt16gt7gt7gtgtgt9gr10gt19gt5gt6gt29gt2gtgtgt4gpgo21gt7gtgr2gt27gr",
-   "4,3": "gr6gr6gr5gt10gt20gp38gp7gt16gt2gr27gr38gt4gp6gt42gt13g",
-   "4,-2": "r14gt7gr18gt7gt5gp17gr14gt5gt36gt3gt3gt18gr21gtgo4gt6gt19gt20gt18gt",
-   "4,2": "13gt36gt2gr4gt15gr7gt5gt20gt7gt18gt6gt12gt7gt2gt20gt3gr4gt16gt4gt6gt24gp4g",
-   "4,4": "37gp30gr45gr32gr108g",
-   "5,-1": "3gp11gt16gt7gt11gt4gt3gt10gt25gtgtgt3gt23gt12gtr6gt62gt24gt16g",
-   "5,-3": "20gt32gt45gt6gr5gp24gp12gr12gt19gt9gr8gt10gr11gr6gtgt2gt18g",
+   "4,1": "10gr2gt22gr11gt25gu10gp23gx23gx18gt9gt7gt9gt10gtp7gt5gt4gt6gp12gt10gt12gr",
+   "4,0": "gt10gt21gx4go5gx2gt3gx4gx16gx7gt7gugxgu9go10gt19gt5gu6gt5gp23gt2gtgtgt4gpgo21gx7gxgr2gt27gr",
+   "4,3": "gr6gr6gr5gt10gt20gt38gt7gt16gt2gr27gr38gt4gt6gt42gt13g",
+   "4,-2": "o14gu7go18gu7gu5gp17go14gx5gx36gu3gx3gu18go21gugo4gx6gx19gx20gx18gu",
+   "4,2": "13gt36gt2gr4gt15gr7gt5gt20gtgp5gt18gt6gt12gt7gt2gt20gt3gr4gt16gt4gt6gt24gt4g",
+   "4,4": "8gr28gt30gr45gr32gr12gp95g",
+   "5,-1": "3gt11gt16gx7gt11gt4gt3gt10gt25gtgtgt3gt23gt3gp4gp3gtr6gt62gt24gt16g",
+   "5,-3": "3gp16gt32gt45gt6gr5gt6gp17gp12go12gu19gt9gr8gt10gr11go6gugu2gt18g",
    "5,-4": "96gt111gt18gtgr26g",
    "5,1": "14gt17gr8gt9gtgt14gr4gr6gt11gt10gt12gt8gt8gt3gt10gt27gt2gt10gr7gt9gt18gt5g2t20g",
    "5,2": "2gt4gt20gr3gtgt2gt6gt44gt10gt12gr6grt11gt26gt19gt43gt31g",
-   "5,0": "9gt19gt8gr2gt7gp3gt6gt19gt17gt3gp39gtgtgt38gr8gt17gt21gr3gt5gr2gt2gtgt3g",
+   "5,0": "9gt19gt8gr2gt7gp3gt6gt19gt17gt3gt39gtgugt38gr8gt17gt21gr3gt5gr2gt2gtgt3g",
    "5,3": "144gt111g",
-   "5,-2": "2gr24gt3gt30gr5gt5gt6gr12gr7gr30gr6gr10gt27gt19gr26gtgt2gt2gt11gp6gt2g",
+   "5,-2": "2gr24gt3gt30go5gx5gt6go12gr7go30go6go10gx27gx19gr26gxgu2gu2gt11gt6gt2g",
    "6,1": "18gt142gt94g",
    "6,-2": "130gt94gr30g",
    "-1,-12": "15gr240g",
@@ -8826,59 +9118,52 @@
  },
  "objs": {
   "-10,-36": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
-  },
-  "-10,-5": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "-10,-73": {
    "born": 5,
    "logs": 0
   },
   "-11,-16": {
-   "regrow": 1,
-   "born": 9
-  },
-  "-11,-3": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
+   "born": 9,
+   "logs": 0
   },
   "-11,-40": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "-11,68": {
    "born": 5,
    "logs": 0
   },
   "-12,-6": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-12,-9": {
    "born": 8,
-   "logs": 0
+   "logs": 5,
+   "owner": "f3bbccfa15"
   },
   "-12,1": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "-12,31": {
+   "regrow": 1,
+   "born": 10
   },
   "-12,50": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -8888,104 +9173,58 @@
    "logs": 0
   },
   "-13,-35": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
-  },
-  "-13,-4": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-13,-48": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "spawned": 11
   },
-  "-13,34": {
+  "-13,82": {
    "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 10
   },
   "-14,-42": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "-14,-71": {
    "born": 5,
    "logs": 0
   },
   "-15,-12": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
+  "-15,-2": {
+   "regrow": 1,
+   "born": 10
+  },
   "-15,-20": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-15,-32": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
-  "-15,3": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "-15,55": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
-  "-16,-36": {
+  "-16,-25": {
    "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-16,-61": {
-   "regrow": 1,
-   "born": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-16,16": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
+   "born": 10
   },
   "-16,51": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -8994,24 +9233,19 @@
    "born": 8,
    "logs": 0
   },
-  "-17,-23": {
-   "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "-17,-58": {
-   "regrow": 1,
    "born": 6,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "-17,-70": {
    "born": 7,
    "logs": 0
+  },
+  "-17,29": {
+   "regrow": 1,
+   "born": 10
   },
   "-17,93": {
    "born": 6,
@@ -9023,7 +9257,7 @@
    "work": 12
   },
   "-18,8": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9032,39 +9266,9 @@
    "born": 2,
    "logs": 0
   },
-  "-19,15": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-19,21": {
+  "-19,30": {
    "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-19,35": {
-   "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-1,-34": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 10
   },
   "-1,-73": {
    "born": 7,
@@ -9075,20 +9279,20 @@
    "logs": 0
   },
   "-20,-10": {
-   "regrow": -1,
+   "regrow": -2,
    "born": 5,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-20,-23": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-20,-28": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9097,90 +9301,38 @@
    "born": 8,
    "logs": 0
   },
-  "-20,19": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-20,8": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
+  "-21,-16": {
+   "regrow": 1,
+   "born": 10
   },
   "-21,15": {
-   "regrow": 1,
-   "born": 9
-  },
-  "-21,27": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-21,47": {
-   "regrow": 1,
-   "born": 4,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 9,
+   "logs": 0
   },
   "-21,64": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-22,3": {
    "born": 7,
    "logs": 0
   },
   "-23,-13": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-23,-18": {
+   "regrow": 1,
    "born": 6,
-   "logs": 0
-  },
-  "-23,-61": {
-   "regrow": 1,
-   "born": 7,
    "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-23,-65": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "cutDay": 11,
+   "dig": 1
   },
   "-23,-86": {
    "born": 8,
    "logs": 0
-  },
-  "-23,47": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
   },
   "-23,61": {
    "born": 8,
@@ -9199,26 +9351,32 @@
    "owner": "366ebbe3f2"
   },
   "-24,-64": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "-24,-72": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-24,3": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "-24,33": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "-24,6": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9228,37 +9386,19 @@
    "logs": 0
   },
   "-25,21": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
-  },
-  "-25,24": {
-   "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-25,34": {
-   "regrow": 1,
-   "born": 5,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "dig": 1,
+   "spawned": 11
   },
   "-25,52": {
-   "regrow": 1,
    "born": 7,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "-26,-31": {
-   "regrow": -1,
+   "regrow": -2,
    "born": 4,
    "logs": 0,
    "cutDay": 8,
@@ -9266,32 +9406,20 @@
    "spawned": 9
   },
   "-26,-33": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
-  "-26,27": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-26,31": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "-26,44": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
+  },
+  "-27,-17": {
+   "regrow": 1,
+   "born": 10
   },
   "-27,-77": {
    "born": 7,
@@ -9302,7 +9430,7 @@
    "logs": 0
   },
   "-28,-13": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
@@ -9317,25 +9445,16 @@
    "logs": 0
   },
   "-28,11": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
   },
-  "-28,16": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "-28,43": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "-28,46": {
    "logs": 5,
@@ -9356,79 +9475,53 @@
    "owner": "8121b986e0",
    "work": 12
   },
-  "-29,19": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-29,24": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "-29,26": {
-   "regrow": 1,
    "born": 6,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "-29,29": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "-2,-13": {
-   "regrow": -1,
+   "regrow": -2,
    "born": 4,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-2,-15": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-2,-24": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
    "spawned": 9
-  },
-  "-2,-49": {
-   "regrow": 1,
-   "born": 6,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
   },
   "-2,-61": {
    "born": 8,
    "logs": 0
   },
   "-2,-63": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-2,-79": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-2,51": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -9438,7 +9531,7 @@
    "logs": 0
   },
   "-30,-16": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9448,30 +9541,30 @@
    "logs": 0
   },
   "-30,-82": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-30,39": {
    "logs": 5,
-   "owner": "a49992fc88",
+   "owner": "c1edd8303f",
    "work": 12
   },
   "-31,-20": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-31,-60": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-31,75": {
    "born": 4,
    "logs": 0
   },
   "-32,-27": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9485,8 +9578,8 @@
    "owner": "1011b5415d"
   },
   "-32,64": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-33,-38": {
    "born": 3,
@@ -9497,7 +9590,7 @@
    "owner": "2843a0d0a9"
   },
   "-34,-24": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
@@ -9507,9 +9600,13 @@
    "born": 8,
    "logs": 0
   },
-  "-34,61": {
+  "-34,46": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "-34,61": {
+   "born": 9,
+   "logs": 0
   },
   "-35,-15": {
    "born": 5,
@@ -9524,14 +9621,14 @@
    "logs": 0
   },
   "-36,-19": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
    "spawned": 7
   },
   "-36,-3": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
@@ -9554,11 +9651,11 @@
    "logs": 0
   },
   "-37,-25": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-37,-8": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9572,11 +9669,11 @@
    "logs": 0
   },
   "-37,72": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-38,-18": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9586,22 +9683,18 @@
    "logs": 0
   },
   "-39,-2": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-39,-24": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
-  "-3,-37": {
+  "-39,3": {
    "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 10
   },
   "-3,90": {
    "born": 2,
@@ -9611,16 +9704,28 @@
    "born": 6,
    "logs": 0
   },
+  "-40,-39": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-40,-76": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-41,-17": {
+   "regrow": 1,
+   "born": 10
+  },
   "-41,-19": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
    "spawned": 7
   },
   "-41,-51": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-41,14": {
    "born": 5,
@@ -9635,22 +9740,22 @@
    "logs": 0
   },
   "-42,-85": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-42,5": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
    "spawned": 7
   },
   "-43,84": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-44,-19": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
@@ -9661,8 +9766,8 @@
    "logs": 0
   },
   "-45,41": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-45,65": {
    "born": 3,
@@ -9677,25 +9782,25 @@
    "logs": 0
   },
   "-47,-20": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-47,-26": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-47,-7": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
   },
   "-48,-16": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9709,7 +9814,7 @@
    "logs": 0
   },
   "-49,-47": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9719,30 +9824,30 @@
    "logs": 0
   },
   "-49,3": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "dig": 1,
    "spawned": 7
   },
   "-4,-26": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-4,-66": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-50,-31": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
   "-50,-7": {
-   "regrow": -3,
+   "regrow": -4,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
@@ -9750,6 +9855,10 @@
   "-50,44": {
    "born": 8,
    "logs": 0
+  },
+  "-50,80": {
+   "regrow": 1,
+   "born": 10
   },
   "-51,-11": {
    "born": 7,
@@ -9764,7 +9873,7 @@
    "logs": 0
   },
   "-52,-16": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9775,35 +9884,39 @@
    "work": 12
   },
   "-52,18": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-52,5": {
    "logs": 4,
    "owner": "adf01043af",
    "work": 12
   },
-  "-53,-76": {
+  "-52,65": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "-53,-76": {
+   "born": 9,
+   "logs": 0
   },
   "-53,70": {
    "born": 6,
    "logs": 0
   },
   "-54,-24": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
    "spawned": 9
   },
   "-54,7": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-55,-29": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
@@ -9826,12 +9939,12 @@
    "logs": 0
   },
   "-58,-63": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-58,11": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-58,2": {
    "born": 6,
@@ -9842,62 +9955,29 @@
    "logs": 0
   },
   "-59,-52": {
-   "regrow": 1,
-   "born": 9
-  },
-  "-5,-23": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 9,
+   "logs": 0
   },
   "-5,-30": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
    "spawned": 9
   },
-  "-5,-32": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "-5,-40": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
-  },
-  "-5,-48": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-5,-52": {
-   "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "spawned": 11
   },
   "-5,30": {
-   "regrow": 1,
    "born": 7,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "-5,50": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -9908,9 +9988,17 @@
    "owner": "ff06b355d9",
    "work": 12
   },
+  "-5,8": {
+   "regrow": 1,
+   "born": 10
+  },
   "-60,-65": {
    "born": 3,
    "logs": 0
+  },
+  "-60,6": {
+   "regrow": 1,
+   "born": 10
   },
   "-60,66": {
    "born": 3,
@@ -9933,15 +10021,15 @@
    "logs": 0
   },
   "-62,-14": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-62,-34": {
    "born": 2,
    "logs": 0
   },
   "-62,-4": {
-   "regrow": -3,
+   "regrow": -4,
    "born": 3,
    "logs": 0,
    "cutDay": 6,
@@ -9951,6 +10039,10 @@
   "-62,-48": {
    "born": 7,
    "logs": 0
+  },
+  "-62,-7": {
+   "regrow": 1,
+   "born": 10
   },
   "-62,70": {
    "born": 7,
@@ -9965,12 +10057,16 @@
    "logs": 0
   },
   "-63,13": {
+   "born": 9,
+   "logs": 0
+  },
+  "-63,48": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "-63,53": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-64,-3": {
    "born": 3,
@@ -9980,25 +10076,29 @@
    "born": 8,
    "logs": 0
   },
-  "-65,12": {
+  "-64,67": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "-65,12": {
+   "born": 9,
+   "logs": 0
   },
   "-65,6": {
    "born": 8,
    "logs": 0
   },
   "-66,-21": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-66,-28": {
    "born": 7,
    "logs": 0
   },
   "-66,13": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-66,17": {
    "born": 5,
@@ -10013,15 +10113,15 @@
    "logs": 0
   },
   "-68,73": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-69,41": {
    "born": 1,
    "logs": 0
   },
   "-6,-8": {
-   "regrow": -1,
+   "regrow": -2,
    "born": 3,
    "logs": 0,
    "cutDay": 8,
@@ -10040,24 +10140,36 @@
    "logs": 0
   },
   "-70,69": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-70,8": {
    "born": 4,
    "logs": 0
   },
+  "-72,-52": {
+   "regrow": 1,
+   "born": 10
+  },
   "-72,30": {
    "born": 3,
    "logs": 0
+  },
+  "-72,37": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-73,-18": {
+   "regrow": 1,
+   "born": 10
   },
   "-73,10": {
    "born": 8,
    "logs": 0
   },
   "-73,18": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-73,57": {
    "born": 8,
@@ -10067,9 +10179,13 @@
    "born": 7,
    "logs": 0
   },
-  "-74,-12": {
+  "-73,8": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "-74,-12": {
+   "born": 9,
+   "logs": 0
   },
   "-74,-23": {
    "logs": 3,
@@ -10121,44 +10237,20 @@
    "logs": 0
   },
   "-7,-12": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
-  "-7,-34": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-7,-56": {
-   "regrow": 1,
-   "born": 6,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "-7,22": {
-   "born": 8,
-   "logs": 0
-  },
-  "-7,49": {
    "regrow": 1,
-   "born": 7,
+   "born": 8,
    "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "cutDay": 11
   },
   "-7,57": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-7,83": {
    "born": 6,
@@ -10167,6 +10259,10 @@
   "-81,-8": {
    "born": 6,
    "logs": 0
+  },
+  "-82,-43": {
+   "regrow": 1,
+   "born": 10
   },
   "-83,-38": {
    "born": 5,
@@ -10181,7 +10277,7 @@
    "logs": 0
   },
   "-85,-3": {
-   "regrow": -3,
+   "regrow": -4,
    "born": 3,
    "logs": 0,
    "cutDay": 6,
@@ -10203,41 +10299,19 @@
    "born": 8,
    "logs": 0
   },
+  "-88,-23": {
+   "regrow": 1,
+   "born": 10
+  },
   "-88,-4": {
    "born": 5,
    "logs": 0
   },
-  "-8,-10": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-8,-26": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "-8,-28": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
-  },
-  "-8,-32": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
   },
   "-8,-69": {
    "born": 1,
@@ -10256,21 +10330,45 @@
    "born": 2,
    "logs": 0
   },
+  "-91,-23": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-91,9": {
+   "regrow": 1,
+   "born": 10
+  },
   "-94,-10": {
    "born": 4,
    "logs": 0
   },
+  "-94,1": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-95,-26": {
+   "regrow": 1,
+   "born": 10
+  },
   "-95,8": {
    "born": 5,
    "logs": 0
+  },
+  "-96,6": {
+   "regrow": 1,
+   "born": 10
+  },
+  "-98,18": {
+   "regrow": 1,
+   "born": 10
   },
   "-99,3": {
    "born": 8,
    "logs": 0
   },
   "-9,-20": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "-9,-46": {
    "born": 5,
@@ -10278,32 +10376,9 @@
    "owner": "8121b986e0",
    "work": 12
   },
-  "-9,-8": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "-9,35": {
+  "-9,-62": {
    "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "-9,44": {
-   "regrow": 1,
-   "born": 7,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 10
   },
   "-9,65": {
    "born": 6,
@@ -10314,34 +10389,22 @@
    "logs": 0
   },
   "0,-21": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
-  },
-  "0,-28": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "spawned": 11
   },
   "0,-37": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
-  },
-  "0,-39": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "spawned": 11
+  },
+  "0,-53": {
+   "regrow": 1,
+   "born": 10
   },
   "0,-57": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "0,62": {
    "born": 4,
@@ -10352,32 +10415,37 @@
    "logs": 0
   },
   "10,-16": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "10,-190": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "10,-27": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "10,-35": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "10,19": {
+   "born": 9,
+   "logs": 0
+  },
+  "10,41": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "10,45": {
-   "regrow": -3,
+   "regrow": -4,
    "born": 3,
    "logs": 0,
    "cutDay": 6,
@@ -10387,61 +10455,45 @@
    "born": 8,
    "logs": 0
   },
-  "11,-23": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "11,60": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
    "spawned": 8
   },
-  "12,-11": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "12,-21": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "12,-25": {
-   "regrow": 1,
    "born": 6,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "12,-67": {
    "born": 5,
    "logs": 0
   },
   "12,44": {
-   "regrow": -3,
+   "regrow": -4,
    "born": 2,
    "logs": 0,
    "cutDay": 6,
    "spawned": 7
   },
   "12,57": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "12,79": {
    "born": 6,
    "logs": 0
   },
   "13,-183": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "13,-196": {
    "born": 4,
@@ -10452,70 +10504,73 @@
    "logs": 0
   },
   "13,-31": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "13,-35": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
+  },
+  "13,-43": {
+   "regrow": 1,
+   "born": 10
   },
   "13,-64": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "13,-71": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "13,28": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11
   },
   "13,97": {
    "born": 5,
    "logs": 0
   },
   "14,-18": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "14,-25": {
-   "regrow": 1,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
+  },
+  "14,-67": {
+   "regrow": 1,
+   "born": 10
   },
   "15,-58": {
    "born": 8,
    "logs": 0
   },
   "15,0": {
+   "regrow": -1,
    "born": 6,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "15,38": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "15,58": {
    "born": 6,
    "logs": 0
-  },
-  "16,-29": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
   },
   "16,-34": {
    "born": 7,
@@ -10537,19 +10592,28 @@
    "born": 4,
    "logs": 0
   },
+  "17,-194": {
+   "regrow": 1,
+   "born": 10
+  },
   "17,-21": {
    "logs": 3,
    "owner": "c9bb5b3e6b"
   },
   "18,-16": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "18,-19": {
+   "born": 9,
+   "logs": 0
+  },
+  "18,-47": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "18,-62": {
    "born": 3,
@@ -10564,6 +10628,7 @@
    "owner": "c133d7265b"
   },
   "19,-10": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
@@ -10575,37 +10640,37 @@
    "work": 12
   },
   "19,-8": {
+   "born": 9,
+   "logs": 0
+  },
+  "19,-89": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "19,47": {
    "born": 3,
    "logs": 0
   },
   "1,-17": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "spawned": 9
   },
-  "1,-24": {
-   "regrow": 1,
+  "1,-31": {
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "1,-31": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
+   "spawned": 11
   },
   "1,-9": {
-   "regrow": 1,
    "born": 7,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
+  },
+  "1,55": {
+   "regrow": 1,
+   "born": 10
   },
   "20,-37": {
    "born": 8,
@@ -10616,30 +10681,14 @@
    "logs": 0
   },
   "21,-15": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "21,-60": {
-   "regrow": 1,
-   "born": 9
-  },
-  "21,29": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "21,34": {
-   "regrow": 1,
-   "born": 6,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 9,
+   "logs": 0
   },
   "21,87": {
    "born": 1,
@@ -10649,43 +10698,38 @@
    "born": 6,
    "logs": 0
   },
-  "22,26": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "22,47": {
    "born": 8,
    "logs": 0
   },
   "23,-4": {
+   "regrow": 1,
    "born": 7,
-   "logs": 0
-  },
-  "23,34": {
-   "regrow": -5,
    "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
+   "cutDay": 11,
    "gone": 1,
-   "removedDay": 10
+   "removedDay": 11,
+   "spawned": 11
   },
   "23,41": {
    "logs": 4,
    "owner": "6d96ff882c",
    "work": 12
   },
+  "24,-13": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
   "24,-18": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "24,-58": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
@@ -10700,39 +10744,67 @@
    "logs": 0
   },
   "25,-2": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "25,-21": {
+   "regrow": 1,
    "born": 6,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "25,2": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "25,31": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "26,-12": {
+   "regrow": 1,
+   "born": 10
+  },
+  "27,-20": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
   },
   "27,-48": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
-  },
-  "27,25": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
   },
   "27,43": {
    "born": 7,
    "logs": 0
   },
+  "28,-18": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
   "28,-45": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
@@ -10742,12 +10814,13 @@
    "logs": 0
   },
   "29,-12": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "29,-33": {
+   "regrow": -1,
    "born": 5,
    "logs": 0,
    "cutDay": 9,
@@ -10755,8 +10828,8 @@
    "spawned": 10
   },
   "29,41": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "29,94": {
    "born": 6,
@@ -10767,19 +10840,20 @@
    "logs": 0
   },
   "2,-15": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "2,-33": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "2,-53": {
    "born": 8,
    "logs": 0
   },
   "2,53": {
+   "regrow": -1,
    "born": 6,
    "logs": 0,
    "cutDay": 9,
@@ -10787,30 +10861,46 @@
    "spawned": 10
   },
   "2,95": {
+   "born": 9,
+   "logs": 0
+  },
+  "30,-21": {
    "regrow": 1,
-   "born": 9
+   "logs": 0,
+   "cutDay": 11
   },
   "30,13": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "30,6": {
+   "regrow": 1,
    "born": 7,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11
   },
   "31,-11": {
+   "regrow": 1,
    "born": 7,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "31,-37": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "31,-47": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
@@ -10820,58 +10910,52 @@
    "born": 2,
    "logs": 0
   },
+  "32,-18": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
   "32,-34": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
-  "32,32": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
-  "32,34": {
-   "regrow": -5,
-   "logs": 0,
-   "cutDay": 4,
-   "spawned": 5,
-   "gone": 1,
-   "removedDay": 10
-  },
   "33,-75": {
+   "born": 9,
+   "logs": 0
+  },
+  "33,83": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "34,-42": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "34,13": {
-   "regrow": -4,
-   "logs": 0,
-   "cutDay": 5,
-   "spawned": 6
-  },
-  "34,29": {
    "regrow": -5,
    "logs": 0,
-   "cutDay": 4,
-   "dig": 1,
-   "spawned": 5,
+   "cutDay": 5,
+   "spawned": 6,
    "gone": 1,
-   "removedDay": 10
+   "removedDay": 11
   },
   "34,8": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "35,-21": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
@@ -10883,25 +10967,34 @@
    "work": 12
   },
   "35,1": {
+   "regrow": 1,
    "born": 7,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "35,10": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "35,23": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
    "dig": 1,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "35,33": {
    "logs": 3,
-   "owner": "aaffe5cef6",
+   "owner": "366ebbe3f2",
    "work": 12
   },
   "35,43": {
@@ -10909,48 +11002,59 @@
    "logs": 0
   },
   "36,-3": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
+  },
+  "36,-37": {
+   "regrow": 1,
+   "born": 10
   },
   "36,-53": {
    "born": 8,
    "logs": 0
   },
   "36,-59": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "36,-8": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "36,91": {
    "born": 5,
    "logs": 0
   },
   "37,-13": {
-   "logs": 3,
-   "owner": "c9bb5b3e6b"
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
   },
   "37,-23": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "37,-28": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "37,-39": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "37,-7": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -10960,22 +11064,29 @@
    "logs": 0
   },
   "37,41": {
-   "regrow": 1,
-   "born": 9
-  },
-  "37,5": {
-   "born": 8,
+   "born": 9,
    "logs": 0
   },
-  "37,73": {
+  "37,5": {
    "regrow": 1,
-   "born": 9
+   "born": 8,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "37,73": {
+   "born": 9,
+   "logs": 0
   },
   "37,9": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "38,-42": {
    "born": 7,
@@ -10988,8 +11099,14 @@
    "work": 12
   },
   "38,12": {
+   "regrow": 1,
    "born": 8,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11
+  },
+  "38,7": {
+   "regrow": 1,
+   "born": 10
   },
   "38,76": {
    "born": 5,
@@ -11000,10 +11117,12 @@
    "logs": 0
   },
   "39,2": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "39,23": {
    "logs": 3,
@@ -11011,25 +11130,17 @@
    "work": 12
   },
   "39,48": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "3,-195": {
    "born": 6,
    "logs": 0
   },
-  "3,-24": {
-   "regrow": 1,
+  "3,-40": {
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "3,-40": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
+   "spawned": 11
   },
   "3,-42": {
    "logs": 4,
@@ -11037,35 +11148,49 @@
    "work": 12
   },
   "3,48": {
-   "regrow": -2,
+   "regrow": -3,
    "born": 4,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "40,-42": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
+  },
+  "40,13": {
+   "logs": 5,
+   "owner": "6d96ff882c",
+   "work": 12
   },
   "40,17": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "40,19": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "40,21": {
    "born": 6,
    "logs": 0
   },
+  "40,28": {
+   "regrow": 1,
+   "born": 10
+  },
   "41,-15": {
    "born": 8,
-   "logs": 0
+   "logs": 3,
+   "owner": "1011b5415d"
   },
   "41,-21": {
    "born": 2,
@@ -11081,8 +11206,12 @@
    "born": 5,
    "logs": 0
   },
+  "41,80": {
+   "regrow": 1,
+   "born": 10
+  },
   "42,-18": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -11092,67 +11221,89 @@
    "logs": 0
   },
   "42,15": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
    "dig": 1,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "42,3": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "42,34": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
    "dig": 1,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "43,-30": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "43,-33": {
+   "regrow": -1,
    "born": 6,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "43,-44": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "43,18": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
    "spawned": 8
   },
-  "44,-39": {
+  "43,81": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "44,-39": {
+   "born": 9,
+   "logs": 0
   },
   "44,-61": {
    "born": 7,
    "logs": 0
   },
   "44,15": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
+  },
+  "44,78": {
+   "regrow": 1,
+   "born": 10
   },
   "45,-34": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
+  },
+  "45,23": {
+   "regrow": 1,
+   "born": 10
   },
   "45,31": {
    "logs": 4,
@@ -11160,59 +11311,71 @@
    "work": 12
   },
   "46,-17": {
+   "born": 9,
+   "logs": 0
+  },
+  "46,-41": {
    "regrow": 1,
-   "born": 9
+   "born": 10
   },
   "46,5": {
    "born": 8,
-   "logs": 0
+   "logs": 5,
+   "owner": "f644ec1dc4"
   },
   "46,7": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "47,-28": {
+   "regrow": -1,
    "born": 3,
    "logs": 0,
    "cutDay": 9,
    "spawned": 10
   },
   "47,34": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "47,43": {
    "born": 4,
    "logs": 0
   },
   "48,-12": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
    "spawned": 8
   },
   "48,-17": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "48,10": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "48,28": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "48,54": {
    "born": 6,
@@ -11223,86 +11386,84 @@
    "logs": 0
   },
   "4,-15": {
-   "regrow": -1,
+   "regrow": -2,
    "logs": 0,
    "cutDay": 8,
    "dig": 1,
    "spawned": 9
   },
-  "4,-17": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "4,-26": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "4,-30": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "4,-46": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "4,-52": {
-   "regrow": 1,
    "born": 6,
    "logs": 0,
    "cutDay": 10,
-   "dig": 1
+   "dig": 1,
+   "spawned": 11
   },
   "50,-13": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "50,-67": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "50,19": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "50,30": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
+  },
+  "50,55": {
+   "regrow": 1,
+   "born": 10
+  },
+  "50,82": {
+   "regrow": 1,
+   "born": 10
   },
   "51,-16": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "51,26": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "52,-2": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "52,-25": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
@@ -11316,15 +11477,40 @@
    "logs": 0
   },
   "53,-37": {
+   "regrow": 1,
    "born": 6,
-   "logs": 5,
-   "owner": "8121b986e0"
+   "logs": 0,
+   "cutDay": 11
   },
   "54,-16": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
+  },
+  "54,-21": {
+   "regrow": 1,
+   "born": 10
+  },
+  "54,-35": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "54,-40": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "54,-44": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
   },
   "54,30": {
    "born": 3,
@@ -11335,11 +11521,25 @@
    "owner": "adf01043af",
    "work": 12
   },
+  "54,66": {
+   "regrow": 1,
+   "born": 10
+  },
   "55,-22": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
+  },
+  "55,-36": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "55,-40": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
   },
   "55,-5": {
    "logs": 3,
@@ -11347,13 +11547,15 @@
    "work": 12
   },
   "55,26": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "55,3": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
@@ -11364,37 +11566,70 @@
    "logs": 0
   },
   "56,-16": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
   "56,15": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
    "dig": 1,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "57,4": {
    "born": 8,
    "logs": 0
   },
+  "58,-31": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "58,-34": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "58,-39": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
   "58,24": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "58,34": {
    "born": 8,
    "logs": 0
   },
   "59,-11": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
+  },
+  "59,-44": {
+   "logs": 5,
+   "owner": "3132aaf82c",
+   "work": 12
   },
   "59,-80": {
    "born": 7,
@@ -11409,26 +11644,32 @@
    "born": 3,
    "logs": 0
   },
-  "5,-16": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "5,-23": {
-   "regrow": 1,
-   "born": 5,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
   "5,-37": {
    "logs": 5,
    "owner": "aabe8121f9",
+   "work": 12
+  },
+  "5,29": {
+   "regrow": 1,
+   "born": 10
+  },
+  "5,79": {
+   "regrow": 1,
+   "born": 10
+  },
+  "5,94": {
+   "regrow": 1,
+   "born": 10
+  },
+  "60,-10": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "60,-46": {
+   "logs": 3,
+   "owner": "5f7757892a",
    "work": 12
   },
   "60,13": {
@@ -11436,37 +11677,64 @@
    "logs": 0
   },
   "60,28": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "61,-13": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
+  "61,-42": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
   "61,23": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "61,62": {
    "born": 6,
    "logs": 0
   },
+  "62,-49": {
+   "regrow": 1,
+   "born": 10
+  },
   "62,15": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
    "dig": 1,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
+  },
+  "63,-20": {
+   "regrow": 1,
+   "born": 10
+  },
+  "63,-40": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
   },
   "63,-54": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "63,-76": {
    "born": 3,
@@ -11476,41 +11744,86 @@
    "born": 1,
    "logs": 0
   },
+  "64,-12": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
   "64,-48": {
    "born": 7,
    "logs": 0
   },
   "64,-61": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "64,-65": {
    "born": 8,
    "logs": 0
   },
-  "64,60": {
+  "64,28": {
    "regrow": 1,
-   "born": 9
+   "born": 10
+  },
+  "64,3": {
+   "logs": 5,
+   "owner": "829ae10169"
+  },
+  "64,60": {
+   "born": 9,
+   "logs": 0
   },
   "65,-13": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
    "spawned": 8
+  },
+  "65,-39": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
   },
   "65,-4": {
    "born": 2,
    "logs": 0
   },
   "66,-16": {
-   "logs": 4,
-   "owner": "1011b5415d",
-   "work": 12
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "66,-29": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "66,2": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "66,63": {
    "born": 4,
    "logs": 0
+  },
+  "67,-20": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "67,-67": {
    "born": 5,
@@ -11528,67 +11841,144 @@
    "born": 8,
    "logs": 0
   },
+  "68,-24": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
   "68,-50": {
    "born": 5,
    "logs": 0
+  },
+  "68,3": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "68,54": {
    "born": 8,
    "logs": 0
   },
+  "69,-10": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "69,-15": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "69,-21": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "69,-34": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "69,-38": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "69,-7": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "69,21": {
+   "regrow": 1,
+   "born": 10
+  },
   "69,24": {
-   "regrow": -4,
+   "regrow": -5,
    "logs": 0,
    "cutDay": 5,
-   "spawned": 6
+   "spawned": 6,
+   "gone": 1,
+   "removedDay": 11
   },
   "69,49": {
    "born": 3,
    "logs": 0
   },
   "69,51": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "69,55": {
    "born": 7,
    "logs": 0
   },
   "69,66": {
-   "regrow": 1,
-   "born": 9
-  },
-  "6,-20": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
-  },
-  "6,-26": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "born": 9,
+   "logs": 0
   },
   "6,-29": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "6,54": {
-   "regrow": -2,
+   "regrow": -3,
    "born": 3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
   },
+  "70,-13": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
   "70,-2": {
+   "regrow": 1,
    "born": 2,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "70,13": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "71,-19": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "71,-5": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "71,-56": {
    "born": 5,
@@ -11598,63 +11988,239 @@
    "born": 1,
    "logs": 0
   },
+  "72,-11": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "72,-24": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "72,-29": {
+   "regrow": 1,
+   "born": 10
+  },
+  "73,-27": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
   "73,-54": {
    "born": 8,
    "logs": 0
   },
   "73,3": {
+   "regrow": 1,
    "born": 3,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "74,-30": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
   },
   "74,20": {
+   "regrow": 1,
    "born": 2,
-   "logs": 3,
-   "owner": "c1edd8303f",
-   "work": 12
+   "logs": 0,
+   "cutDay": 11
+  },
+  "74,4": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "74,5": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "75,-36": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "75,-4": {
+   "regrow": 1,
+   "born": 10
   },
   "75,45": {
    "born": 3,
    "logs": 0
   },
   "75,47": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "75,59": {
    "born": 7,
    "logs": 0
   },
+  "76,-15": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "76,-18": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "76,-21": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "76,-24": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "76,-33": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
   "76,5": {
+   "regrow": 1,
    "born": 3,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "76,53": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "77,-38": {
+   "regrow": 1,
    "born": 5,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "77,-57": {
    "born": 7,
    "logs": 0
   },
   "77,16": {
-   "regrow": 1,
-   "born": 9
-  },
-  "79,-17": {
-   "born": 5,
+   "born": 9,
    "logs": 0
   },
-  "79,-39": {
+  "77,2": {
    "regrow": 1,
-   "born": 9
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "77,22": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "77,8": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "78,-37": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "78,11": {
+   "regrow": 1,
+   "born": 10
+  },
+  "78,13": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "78,5": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "79,-10": {
+   "logs": 4,
+   "owner": "6bfef1cc42",
+   "work": 12
+  },
+  "79,-17": {
+   "regrow": 1,
+   "born": 5,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "79,-27": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "79,-32": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "79,-39": {
+   "born": 9,
+   "logs": 0
+  },
+  "80,-14": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "80,-41": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "80,-51": {
    "born": 5,
@@ -11673,20 +12239,68 @@
    "logs": 0
   },
   "80,9": {
+   "regrow": 1,
    "born": 6,
-   "logs": 0
+   "logs": 0,
+   "cutDay": 11
+  },
+  "81,3": {
+   "regrow": 1,
+   "born": 10
+  },
+  "82,-10": {
+   "logs": 4,
+   "owner": "b97febc4c1"
+  },
+  "82,-18": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "83,-16": {
+   "born": 9,
+   "logs": 0
+  },
+  "83,-21": {
    "regrow": 1,
-   "born": 9
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "83,-38": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
   },
   "83,-42": {
    "born": 6,
-   "logs": 0
+   "logs": 4,
+   "owner": "6ef135d6f2",
+   "work": 12
   },
   "83,-50": {
    "born": 8,
    "logs": 0
+  },
+  "84,-18": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "84,-28": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
   },
   "84,-47": {
    "born": 6,
@@ -11698,7 +12312,9 @@
   },
   "85,-45": {
    "born": 3,
-   "logs": 0
+   "logs": 5,
+   "owner": "c73fa0dbe3",
+   "work": 12
   },
   "85,25": {
    "born": 2,
@@ -11709,12 +12325,30 @@
    "logs": 0
   },
   "86,-17": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "86,6": {
+   "born": 9,
+   "logs": 0
+  },
+  "87,-18": {
    "regrow": 1,
-   "born": 9
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
+  },
+  "87,-23": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "gone": 1,
+   "removedDay": 11,
+   "spawned": 11
+  },
+  "87,-37": {
+   "logs": 4,
+   "owner": "2adcc1f692"
   },
   "87,15": {
    "born": 8,
@@ -11732,6 +12366,15 @@
    "born": 8,
    "logs": 0
   },
+  "88,-34": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11
+  },
+  "89,-40": {
+   "regrow": 1,
+   "born": 10
+  },
   "89,0": {
    "born": 7,
    "logs": 0
@@ -11741,15 +12384,25 @@
    "logs": 0
   },
   "8,-21": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "8,55": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "spawned": 8
+  },
+  "8,62": {
+   "regrow": 1,
+   "born": 10
+  },
+  "90,-34": {
+   "regrow": 1,
+   "logs": 0,
+   "cutDay": 11,
+   "dig": 1
   },
   "93,23": {
    "born": 7,
@@ -11768,321 +12421,349 @@
    "logs": 0
   },
   "96,3": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "9,-15": {
+   "regrow": -1,
    "logs": 0,
    "cutDay": 9,
    "dig": 1,
    "spawned": 10
   },
   "9,-26": {
-   "regrow": 1,
-   "logs": 0,
-   "cutDay": 10
-  },
-  "9,-30": {
-   "regrow": 1,
-   "born": 4,
    "logs": 0,
    "cutDay": 10,
-   "gone": 1,
-   "removedDay": 10,
-   "spawned": 10
+   "spawned": 11
   },
   "9,-32": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "9,-33": {
-   "regrow": 1,
    "logs": 0,
-   "cutDay": 10
+   "cutDay": 10,
+   "spawned": 11
   },
   "9,-55": {
-   "regrow": 1,
-   "born": 9
+   "born": 9,
+   "logs": 0
   },
   "9,61": {
-   "regrow": -2,
+   "regrow": -3,
    "logs": 0,
    "cutDay": 7,
    "dig": 1,
    "spawned": 8
   },
-  "-72,37": {
+  "-6,32": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "78,11": {
+  "-53,-45": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-34,46": {
+  "28,21": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "5,79": {
+  "-67,67": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-15,-2": {
+  "86,-8": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "63,-20": {
+  "-10,-55": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-40,-39": {
+  "14,-23": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "41,80": {
+  "-82,8": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "50,55": {
+  "32,-2": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "43,81": {
+  "-6,-80": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "40,28": {
+  "79,38": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "54,66": {
+  "60,-31": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "45,23": {
+  "-80,-36": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "72,-29": {
+  "50,-28": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "13,-43": {
+  "-41,-29": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "26,-12": {
+  "52,74": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "19,-89": {
+  "9,22": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-95,-26": {
+  "51,3": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-9,-62": {
+  "7,8": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "17,-194": {
+  "4,-32": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "33,83": {
+  "-65,-14": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-21,-16": {
+  "64,74": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "8,62": {
+  "-87,15": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "89,-40": {
+  "52,-10": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-16,-25": {
+  "87,-41": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "5,29": {
+  "12,-84": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-73,8": {
+  "8,-201": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "14,-67": {
+  "60,71": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "50,82": {
+  "49,-4": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-13,82": {
+  "-67,4": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-63,48": {
+  "-5,-15": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "5,94": {
+  "91,-8": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-50,80": {
+  "38,3": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-19,30": {
+  "4,-50": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "1,55": {
+  "-79,8": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "64,28": {
+  "-68,-53": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-72,-52": {
+  "36,-32": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-39,3": {
+  "38,-33": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-82,-43": {
+  "-11,-54": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "10,41": {
+  "4,-192": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-60,6": {
+  "-32,40": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-62,-7": {
+  "-27,23": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-64,67": {
+  "7,-44": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-40,-76": {
+  "-18,-95": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-88,-23": {
+  "4,-73": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "18,-47": {
+  "74,29": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-91,-23": {
+  "-53,-69": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "38,7": {
+  "-64,63": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-41,-17": {
+  "74,9": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-73,-18": {
+  "32,24": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-98,18": {
+  "74,-38": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "44,78": {
+  "39,-81": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-52,65": {
+  "-71,-1": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "81,3": {
+  "42,-45": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "46,-41": {
+  "-67,40": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-91,9": {
+  "60,65": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "62,-49": {
+  "-39,-20": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-94,1": {
+  "55,-65": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "75,-4": {
+  "1,-85": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "54,-21": {
+  "27,13": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-5,8": {
+  "30,83": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "36,-37": {
+  "58,54": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "0,-53": {
+  "83,-48": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-17,29": {
+  "-12,96": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-27,-17": {
+  "56,-43": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-12,31": {
+  "-85,43": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "-96,6": {
+  "-3,61": {
    "regrow": 2,
-   "born": 10
+   "born": 11
   },
-  "69,21": {
+  "-66,-59": {
    "regrow": 2,
-   "born": 10
+   "born": 11
+  },
+  "-22,-70": {
+   "regrow": 2,
+   "born": 11
+  },
+  "-48,-66": {
+   "regrow": 2,
+   "born": 11
+  },
+  "53,82": {
+   "regrow": 2,
+   "born": 11
+  },
+  "20,-87": {
+   "regrow": 2,
+   "born": 11
+  },
+  "-15,36": {
+   "regrow": 2,
+   "born": 11
+  },
+  "-7,-72": {
+   "regrow": 2,
+   "born": 11
+  },
+  "-85,29": {
+   "regrow": 2,
+   "born": 11
+  },
+  "12,-97": {
+   "regrow": 2,
+   "born": 11
+  },
+  "-53,-1": {
+   "regrow": 2,
+   "born": 11
   },
   "-100,-8": {
    "hp": 9,
@@ -12121,10 +12802,11 @@
    "id": "r-10_51",
    "x": 180.4,
    "z": -54.57,
-   "hp": 6,
+   "hp": 0,
    "max": 6,
    "blocks": "ssssss",
-   "gen": 1
+   "gen": 1,
+   "back": 16
   },
   "-11,-63": {
    "hp": 0,
@@ -12137,10 +12819,11 @@
    "x": 155.76,
    "z": -66.77,
    "kind": 0,
-   "hp": 8,
+   "hp": 1,
    "max": 8,
    "blocks": "ssssssss",
-   "gen": 1
+   "gen": 1,
+   "work": 4
   },
   "-12,-45": {
    "hp": 0,
@@ -12180,26 +12863,29 @@
    "x": -27.71,
    "z": 43.22,
    "kind": 0,
-   "hp": 6,
+   "hp": 0,
    "max": 10,
    "blocks": "sssssssscs",
    "gen": 1,
-   "work": 4,
+   "back": 17,
    "far": null
   },
   "-13,24": {
-   "hp": 1,
+   "hp": 0,
    "max": 8,
    "blocks": "ssscssss",
    "gen": 1,
-   "work": 4,
+   "back": 16,
    "far": null
   },
-  "-13,37": {
-   "hp": 0,
-   "max": 10,
-   "blocks": "sssscssssc",
-   "back": 11
+  "-56,-16": {
+   "id": "r-13_37",
+   "x": -105.4,
+   "z": -29.14,
+   "hp": 9,
+   "max": 9,
+   "blocks": "sssssssss",
+   "gen": 1
   },
   "-13,42": {
    "hp": 0,
@@ -12242,10 +12928,11 @@
    "x": 126.8,
    "z": -61.96,
    "kind": 2,
-   "hp": 6,
+   "hp": 0,
    "max": 6,
    "blocks": "ssssss",
-   "gen": 1
+   "gen": 1,
+   "back": 16
   },
   "-16,31": {
    "hp": 0,
@@ -12260,11 +12947,11 @@
    "z": -26.81,
    "kind": 2,
    "far": 1,
-   "hp": 2,
+   "hp": 0,
    "max": 9,
    "blocks": "sssssssss",
    "gen": 1,
-   "work": 4
+   "back": 15
   },
   "-17,-90": {
    "hp": 7,
@@ -12276,10 +12963,11 @@
    "x": 123.47,
    "z": 26.86,
    "kind": 2,
-   "hp": 9,
+   "hp": 2,
    "max": 9,
    "blocks": "csssssssc",
-   "gen": 1
+   "gen": 1,
+   "work": 4
   },
   "-18,-28": {
    "hp": 0,
@@ -12316,17 +13004,18 @@
    "id": "r-1_47",
    "x": 61.38,
    "z": -71.92,
-   "hp": 3,
+   "hp": 0,
    "max": 9,
    "blocks": "scsssccss",
    "gen": 1,
-   "work": 0
+   "back": 18
   },
   "-20,-21": {
-   "hp": 6,
+   "hp": 0,
    "max": 6,
    "blocks": "ssssss",
-   "gen": 1
+   "gen": 1,
+   "back": 16
   },
   "-20,-82": {
    "hp": 10,
@@ -12377,10 +13066,11 @@
    "gen": 1
   },
   "-24,-15": {
-   "hp": 6,
+   "hp": 0,
    "max": 6,
    "blocks": "ssscss",
-   "gen": 1
+   "gen": 1,
+   "back": 15
   },
   "-24,71": {
    "hp": 8,
@@ -12409,11 +13099,15 @@
    "gen": 1,
    "back": 16
   },
-  "-27,5": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "sssssss",
-   "back": 11
+  "-47,52": {
+   "id": "r-27_5",
+   "x": -87.79,
+   "z": 100.29,
+   "kind": 2,
+   "hp": 9,
+   "max": 9,
+   "blocks": "ssssssscs",
+   "gen": 1
   },
   "-27,61": {
    "hp": 6,
@@ -12438,11 +13132,11 @@
    "blocks": "ssssss"
   },
   "-28,32": {
-   "hp": 4,
+   "hp": 0,
    "max": 10,
    "blocks": "scssssssss",
    "gen": 1,
-   "work": 0
+   "back": 15
   },
   "-29,-27": {
    "hp": 0,
@@ -12484,11 +13178,11 @@
    "blocks": "ssssss"
   },
   "-33,-16": {
-   "hp": 3,
+   "hp": 1,
    "max": 10,
    "blocks": "sssssssiss",
    "gen": 1,
-   "work": 4
+   "work": 0
   },
   "-33,-34": {
    "hp": 0,
@@ -12611,10 +13305,10 @@
    "blocks": "sssscsssss"
   },
   "-40,-26": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "ssgsssc",
-   "back": 11
+   "hp": 10,
+   "max": 10,
+   "blocks": "sssssicsss",
+   "gen": 1
   },
   "-40,-61": {
    "hp": 3,
@@ -12640,11 +13334,14 @@
    "max": 7,
    "blocks": "sssscss"
   },
-  "-42,10": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "ssssscs",
-   "back": 11
+  "41,-89": {
+   "id": "r-42_10",
+   "x": 79.79,
+   "z": -168.4,
+   "hp": 8,
+   "max": 8,
+   "blocks": "ssssssss",
+   "gen": 1
   },
   "-43,-20": {
    "hp": 0,
@@ -12689,10 +13386,10 @@
    "work": 4
   },
   "-45,2": {
-   "hp": 0,
-   "max": 8,
-   "blocks": "ssscscss",
-   "back": 11
+   "hp": 10,
+   "max": 10,
+   "blocks": "ssssdssssc",
+   "gen": 1
   },
   "-45,32": {
    "hp": 0,
@@ -12750,11 +13447,16 @@
    "blocks": "ssissss",
    "back": 13
   },
-  "-53,-17": {
-   "hp": 0,
-   "max": 6,
-   "blocks": "ssssss",
-   "back": 11
+  "8,-22": {
+   "id": "r-53_-17",
+   "x": 16.27,
+   "z": -40.36,
+   "kind": 2,
+   "far": 1,
+   "hp": 10,
+   "max": 10,
+   "blocks": "isssssssss",
+   "gen": 1
   },
   "-53,-60": {
    "hp": 7,
@@ -12954,10 +13656,11 @@
    "x": 153.91,
    "z": -63.2,
    "kind": 2,
-   "hp": 9,
+   "hp": 0,
    "max": 9,
    "blocks": "sssssssss",
-   "gen": 1
+   "gen": 1,
+   "back": 17
   },
   "-68,-28": {
    "hp": 9,
@@ -13312,22 +14015,27 @@
    "x": 97.31,
    "z": -87.72,
    "kind": 0,
-   "hp": 3,
+   "hp": 0,
    "max": 10,
    "blocks": "ssgssscscs",
    "gen": 1,
-   "work": 4
+   "back": 18
   },
   "0,-188": {
    "hp": 8,
    "max": 8,
    "blocks": "scsscccc"
   },
-  "0,-25": {
-   "hp": 0,
+  "-7,-10": {
+   "id": "r0_-25",
+   "x": -11.69,
+   "z": -17.65,
+   "kind": 1,
+   "far": 1,
+   "hp": 7,
    "max": 7,
-   "blocks": "cssssss",
-   "back": 11
+   "blocks": "sgsssss",
+   "gen": 1
   },
   "0,-71": {
    "hp": 6,
@@ -13366,13 +14074,15 @@
    "max": 6,
    "blocks": "ssssss"
   },
-  "11,22": {
-   "hp": 0,
-   "max": 9,
-   "blocks": "ssssssscs",
-   "gen": 1,
-   "back": 11,
-   "far": null
+  "-35,78": {
+   "id": "r11_22",
+   "x": -65.79,
+   "z": 149.86,
+   "kind": 0,
+   "hp": 10,
+   "max": 10,
+   "blocks": "ssssssssss",
+   "gen": 2
   },
   "11,27": {
    "hp": 0,
@@ -13394,10 +14104,10 @@
    "back": 15
   },
   "13,-47": {
-   "hp": 3,
+   "hp": 0,
    "max": 10,
    "blocks": "sscssscscs",
-   "work": 4
+   "back": 16
   },
   "13,-56": {
    "hp": 0,
@@ -13421,10 +14131,10 @@
    "blocks": "sssssisisc"
   },
   "14,-49": {
-   "hp": 2,
+   "hp": 0,
    "max": 9,
    "blocks": "ssssssgss",
-   "work": 4
+   "back": 15
   },
   "14,18": {
    "hp": 0,
@@ -13439,11 +14149,11 @@
    "x": 121.78,
    "z": -59.46,
    "kind": 1,
-   "hp": 1,
+   "hp": 0,
    "max": 9,
    "blocks": "sssssssss",
-   "work": 0,
-   "gen": 1
+   "gen": 1,
+   "back": 17
   },
   "15,53": {
    "hp": 0,
@@ -13461,13 +14171,15 @@
    "max": 8,
    "blocks": "ssssssss"
   },
-  "16,24": {
-   "hp": 0,
-   "max": 10,
-   "blocks": "ssssssssss",
-   "gen": 1,
-   "back": 11,
-   "far": null
+  "30,52": {
+   "id": "r16_24",
+   "x": 57.71,
+   "z": 99.94,
+   "kind": 1,
+   "hp": 9,
+   "max": 9,
+   "blocks": "ssssssssc",
+   "gen": 2
   },
   "16,71": {
    "hp": 9,
@@ -13608,10 +14320,10 @@
    "far": null
   },
   "24,-15": {
-   "hp": 0,
+   "hp": 6,
    "max": 6,
    "blocks": "ssssss",
-   "back": 11
+   "gen": 1
   },
   "24,-36": {
    "hp": 0,
@@ -13657,6 +14369,16 @@
    "blocks": "sssssss",
    "gen": 1,
    "back": 17
+  },
+  "-13,6": {
+   "id": "r25_2",
+   "x": -24.38,
+   "z": 12.61,
+   "kind": 0,
+   "hp": 8,
+   "max": 8,
+   "blocks": "sssssgss",
+   "gen": 2
   },
   "25,90": {
    "hp": 8,
@@ -13711,10 +14433,11 @@
    "x": 130.95,
    "z": -88.68,
    "kind": 1,
-   "hp": 9,
+   "hp": 2,
    "max": 9,
    "blocks": "ssssssssg",
-   "gen": 1
+   "gen": 1,
+   "work": 4
   },
   "29,-54": {
    "hp": 0,
@@ -13754,22 +14477,27 @@
    "x": 118.15,
    "z": 9.1,
    "kind": 1,
+   "hp": 0,
+   "max": 7,
+   "blocks": "sssssss",
+   "gen": 1,
+   "back": 17
+  },
+  "21,94": {
+   "id": "r30_32",
+   "x": 40.41,
+   "z": 180.4,
+   "kind": 2,
    "hp": 7,
    "max": 7,
    "blocks": "sssssss",
    "gen": 1
   },
-  "30,32": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "sssssss",
-   "back": 11
-  },
   "30,5": {
-   "hp": 0,
-   "max": 10,
-   "blocks": "ssssssscss",
-   "back": 11
+   "hp": 9,
+   "max": 9,
+   "blocks": "sccssssss",
+   "gen": 1
   },
   "30,64": {
    "hp": 8,
@@ -13924,17 +14652,18 @@
    "x": 151.94,
    "z": -84.67,
    "kind": 2,
-   "hp": 8,
+   "hp": 1,
    "max": 8,
    "blocks": "ssssssss",
-   "gen": 1
+   "gen": 1,
+   "work": 4
   },
   "3,37": {
-   "hp": 1,
+   "hp": 0,
    "max": 8,
    "blocks": "sscsscss",
    "gen": 1,
-   "work": 4,
+   "back": 17,
    "far": null
   },
   "3,66": {
@@ -13948,10 +14677,11 @@
    "blocks": "scsssscsss"
   },
   "40,0": {
-   "hp": 10,
+   "hp": 4,
    "max": 10,
    "blocks": "ssssssscss",
-   "gen": 1
+   "gen": 1,
+   "work": 0
   },
   "40,74": {
    "hp": 6,
@@ -13986,10 +14716,10 @@
    "back": 14
   },
   "43,23": {
-   "hp": 0,
-   "max": 6,
-   "blocks": "sssccs",
-   "back": 11
+   "hp": 8,
+   "max": 8,
+   "blocks": "sccissss",
+   "gen": 1
   },
   "43,57": {
    "hp": 8,
@@ -14013,11 +14743,15 @@
    "blocks": "sscsis",
    "back": 14
   },
-  "45,37": {
-   "hp": 0,
-   "max": 8,
-   "blocks": "ssscssss",
-   "back": 11
+  "72,64": {
+   "id": "r45_37",
+   "x": 137.49,
+   "z": 122.97,
+   "kind": 1,
+   "hp": 9,
+   "max": 9,
+   "blocks": "sssscssss",
+   "gen": 1
   },
   "45,63": {
    "hp": 7,
@@ -14030,20 +14764,24 @@
    "blocks": "ssscss",
    "back": 13
   },
-  "46,27": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "ssiisss",
-   "back": 11
+  "-17,-55": {
+   "id": "r46_27",
+   "x": -31.76,
+   "z": -103.58,
+   "kind": 1,
+   "hp": 8,
+   "max": 8,
+   "blocks": "ssssscss",
+   "gen": 1
   },
   "47,-51": {
-   "hp": 1,
+   "hp": 0,
    "max": 8,
    "blocks": "ssssscsc",
-   "work": 4
+   "back": 17
   },
   "47,-57": {
-   "hp": 7,
+   "hp": 1,
    "max": 8,
    "blocks": "sscsssss",
    "work": 4
@@ -14137,11 +14875,15 @@
    "blocks": "ssssisssc",
    "back": 14
   },
-  "51,3": {
-   "hp": 0,
-   "max": 7,
-   "blocks": "sssssss",
-   "back": 11
+  "-13,-91": {
+   "id": "r51_3",
+   "x": -22.95,
+   "z": -172.2,
+   "kind": 2,
+   "hp": 9,
+   "max": 9,
+   "blocks": "ssssssscc",
+   "gen": 1
   },
   "51,39": {
    "hp": 0,
@@ -14173,10 +14915,10 @@
    "back": 14
   },
   "52,-42": {
-   "hp": 1,
+   "hp": 0,
    "max": 8,
    "blocks": "sssssssi",
-   "work": 4
+   "back": 17
   },
   "52,79": {
    "hp": 6,
@@ -14189,9 +14931,10 @@
    "blocks": "isssss"
   },
   "53,-62": {
-   "hp": 9,
+   "hp": 6,
    "max": 9,
-   "blocks": "scssscsss"
+   "blocks": "scssscsss",
+   "work": 0
   },
   "53,47": {
    "hp": 2,
@@ -14204,11 +14947,15 @@
    "max": 7,
    "blocks": "ssscsss"
   },
-  "54,42": {
-   "hp": 0,
-   "max": 8,
-   "blocks": "ssssssis",
-   "back": 11
+  "-60,-6": {
+   "id": "r54_42",
+   "x": -112.96,
+   "z": -9.67,
+   "kind": 2,
+   "hp": 7,
+   "max": 7,
+   "blocks": "ssssiss",
+   "gen": 1
   },
   "54,7": {
    "hp": 0,
@@ -14216,11 +14963,15 @@
    "blocks": "sssscssssi",
    "back": 14
   },
-  "55,11": {
-   "hp": 0,
-   "max": 8,
-   "blocks": "scssssss",
-   "back": 11
+  "9,-64": {
+   "id": "r55_11",
+   "x": 17.12,
+   "z": -120.15,
+   "kind": 1,
+   "hp": 7,
+   "max": 7,
+   "blocks": "sississ",
+   "gen": 1
   },
   "-49,78": {
    "id": "r55_21",
@@ -14237,15 +14988,17 @@
    "x": 122.24,
    "z": -65.04,
    "kind": 2,
-   "hp": 10,
+   "hp": 0,
    "max": 10,
    "blocks": "ssscssssss",
-   "gen": 1
+   "gen": 1,
+   "back": 18
   },
   "56,-56": {
-   "hp": 7,
+   "hp": 0,
    "max": 7,
-   "blocks": "sssssss"
+   "blocks": "sssssss",
+   "back": 16
   },
   "58,-42": {
    "hp": 0,
@@ -14265,10 +15018,10 @@
    "back": 13
   },
   "59,-53": {
-   "hp": 7,
+   "hp": 0,
    "max": 8,
    "blocks": "ssscssss",
-   "work": 4
+   "back": 18
   },
   "59,-71": {
    "hp": 8,
@@ -14291,10 +15044,10 @@
    "blocks": "ssssssd"
   },
   "60,-19": {
-   "hp": 0,
-   "max": 6,
-   "blocks": "ssssss",
-   "back": 11
+   "hp": 9,
+   "max": 9,
+   "blocks": "ssscsssss",
+   "gen": 1
   },
   "60,48": {
    "hp": 8,
@@ -14337,9 +15090,10 @@
    "work": 4
   },
   "64,-59": {
-   "hp": 9,
+   "hp": 3,
    "max": 9,
-   "blocks": "iisssssss"
+   "blocks": "iisssssss",
+   "work": 0
   },
   "64,12": {
    "hp": 0,
@@ -14373,16 +15127,17 @@
    "blocks": "ssssssss"
   },
   "68,-44": {
-   "hp": 4,
+   "hp": 0,
    "max": 10,
    "blocks": "ssissscssc",
-   "work": 0
+   "back": 18
   },
   "68,18": {
-   "hp": 6,
+   "hp": 3,
    "max": 6,
    "blocks": "ssscss",
-   "gen": 1
+   "gen": 1,
+   "work": 0
   },
   "68,57": {
    "hp": 9,
@@ -14444,15 +15199,16 @@
    "back": 14
   },
   "71,-31": {
-   "hp": 2,
+   "hp": 0,
    "max": 8,
    "blocks": "ssssssss",
-   "work": 0
+   "back": 16
   },
   "71,2": {
-   "hp": 6,
+   "hp": 0,
    "max": 6,
-   "blocks": "scssss"
+   "blocks": "scssss",
+   "back": 18
   },
   "72,-67": {
    "hp": 8,
@@ -14470,30 +15226,31 @@
    "blocks": "ssssssc"
   },
   "72,6": {
-   "hp": 4,
+   "hp": 0,
    "max": 10,
    "blocks": "ssssssssss",
-   "work": 0
+   "back": 16
   },
   "73,-60": {
-   "hp": 10,
+   "hp": 6,
    "max": 10,
-   "blocks": "sssccsssss"
-  },
-  "74,-11": {
-   "hp": 2,
-   "max": 8,
-   "blocks": "ssssssss",
-   "work": 0
-  },
-  "74,-28": {
-   "hp": 8,
-   "max": 9,
-   "blocks": "cscsccsss",
+   "blocks": "sssccsssss",
    "work": 4
   },
+  "74,-11": {
+   "hp": 0,
+   "max": 8,
+   "blocks": "ssssssss",
+   "back": 16
+  },
+  "74,-28": {
+   "hp": 0,
+   "max": 9,
+   "blocks": "cscsccsss",
+   "back": 16
+  },
   "74,16": {
-   "hp": 5,
+   "hp": 2,
    "max": 6,
    "blocks": "sssccc",
    "work": 4
@@ -14504,27 +15261,28 @@
    "blocks": "sssssssi"
   },
   "75,-44": {
-   "hp": 9,
+   "hp": 0,
    "max": 10,
    "blocks": "ssssssssss",
-   "work": 4
+   "back": 15
   },
   "75,-49": {
-   "hp": 7,
+   "hp": 0,
    "max": 7,
-   "blocks": "ssccsss"
+   "blocks": "ssccsss",
+   "back": 15
   },
   "79,-23": {
-   "hp": 7,
+   "hp": 0,
    "max": 8,
    "blocks": "ssssssss",
-   "work": 4
+   "back": 18
   },
   "79,15": {
-   "hp": 5,
+   "hp": 3,
    "max": 9,
    "blocks": "cssssssss",
-   "work": 4
+   "work": 0
   },
   "79,31": {
    "hp": 10,
@@ -14537,20 +15295,22 @@
    "blocks": "scssissssc"
   },
   "80,-7": {
-   "hp": 10,
+   "hp": 3,
    "max": 10,
-   "blocks": "csssssssss"
+   "blocks": "csssssssss",
+   "work": 4
   },
   "80,18": {
-   "hp": 7,
+   "hp": 3,
    "max": 10,
    "blocks": "scsssssssc",
-   "work": 0
+   "work": 4
   },
   "81,-27": {
-   "hp": 6,
+   "hp": 0,
    "max": 6,
-   "blocks": "sssssc"
+   "blocks": "sssssc",
+   "back": 16
   },
   "81,39": {
    "hp": 8,
@@ -14558,9 +15318,10 @@
    "blocks": "sssssssc"
   },
   "82,-32": {
-   "hp": 8,
+   "hp": 1,
    "max": 8,
-   "blocks": "ssssssss"
+   "blocks": "ssssssss",
+   "work": 4
   },
   "84,15": {
    "hp": 8,
@@ -14573,39 +15334,46 @@
    "blocks": "sscssssc"
   },
   "85,-24": {
-   "hp": 8,
+   "hp": 0,
    "max": 8,
-   "blocks": "ssssssss"
+   "blocks": "ssssssss",
+   "back": 18
   },
   "85,-35": {
-   "hp": 8,
+   "hp": 1,
    "max": 8,
-   "blocks": "sssssssc"
+   "blocks": "sssssssc",
+   "work": 4
   },
   "85,-50": {
-   "hp": 8,
+   "hp": 5,
    "max": 8,
-   "blocks": "ssscssss"
+   "blocks": "ssscssss",
+   "work": 0
   },
   "86,-26": {
-   "hp": 7,
+   "hp": 0,
    "max": 7,
-   "blocks": "sssssss"
+   "blocks": "sssssss",
+   "back": 18
   },
   "86,-39": {
-   "hp": 6,
+   "hp": 0,
    "max": 6,
-   "blocks": "ssssss"
+   "blocks": "ssssss",
+   "back": 17
   },
   "86,2": {
-   "hp": 7,
+   "hp": 3,
    "max": 7,
-   "blocks": "sssssss"
+   "blocks": "sssssss",
+   "work": 4
   },
   "87,-20": {
-   "hp": 9,
+   "hp": 2,
    "max": 9,
-   "blocks": "sssssscsc"
+   "blocks": "sssssscsc",
+   "work": 4
   },
   "88,39": {
    "hp": 9,
@@ -14629,14 +15397,16 @@
    "back": 12
   },
   "8,-68": {
-   "hp": 6,
+   "hp": 5,
    "max": 6,
-   "blocks": "isssss"
+   "blocks": "isssss",
+   "work": 4
   },
   "90,-42": {
-   "hp": 10,
+   "hp": 6,
    "max": 10,
-   "blocks": "ssssscsssc"
+   "blocks": "ssssscsssc",
+   "work": 4
   },
   "90,14": {
    "hp": 10,
@@ -14644,9 +15414,10 @@
    "blocks": "scssssscss"
   },
   "92,-24": {
-   "hp": 7,
+   "hp": 0,
    "max": 7,
-   "blocks": "sssssgs"
+   "blocks": "sssssgs",
+   "back": 16
   },
   "92,33": {
    "hp": 7,
@@ -14654,9 +15425,10 @@
    "blocks": "sssssss"
   },
   "94,-27": {
-   "hp": 8,
+   "hp": 2,
    "max": 8,
-   "blocks": "sssssccs"
+   "blocks": "sssssccs",
+   "work": 0
   },
   "95,27": {
    "hp": 10,
@@ -14664,9 +15436,10 @@
    "blocks": "ssssssssss"
   },
   "97,-18": {
-   "hp": 7,
+   "hp": 6,
    "max": 7,
-   "blocks": "sssssss"
+   "blocks": "sssssss",
+   "work": 4
   },
   "97,1": {
    "hp": 9,
@@ -14706,19 +15479,6 @@
   }
  },
  "extra": [
-  {
-   "rock": 1,
-   "id": "r25_2",
-   "x": 48.72,
-   "z": 5.3,
-   "kind": 0,
-   "far": 1,
-   "hp": 0,
-   "max": 6,
-   "blocks": "ssssss",
-   "gen": 1,
-   "back": 11
-  },
   {
    "rock": 1,
    "id": "r66_-33",
