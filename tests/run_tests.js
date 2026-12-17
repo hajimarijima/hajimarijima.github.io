@@ -5399,6 +5399,7 @@ require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火�
 require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 require('./raid_tests.js')({ at, ROOT }); // レイド：同時・2 重・上限・回数・時間外・日付またぎ
 require('./tnleague_tests.js')({ at, ROOT }); // テニス大会：ランダムだけ・2 人がそろった時だけ・同じ 2 人の上限・時間外・スタミナなし・管理者だけ・称号
+require('./medal_tests.js')({ t, at, ROOT }); // メダル落とし（ためし・管理者だけ）：財布・ボールの行き先・入口・塔の寸法
 require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
