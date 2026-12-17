@@ -1,5 +1,5 @@
 'use strict';
-// メダル落とし（medal.html・ためし・管理者だけ）：財布（はじめの枚数・毎日の補充・上限）・ボールの行き先の割合・入口（管理者だけ）・ボールの塔の寸法（めり込まない）
+// メダル落とし（medal.html・ためし・管理者だけ）：財布（はじめの枚数・毎日の補充・上限）・ボールの段の抽選の割合・入口（管理者だけ）・ボールの段の寸法（めり込まない）
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -27,14 +27,27 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.strictEqual(R.untilRefill(J('2026-12-17T23:00:00')), 3600000);
   });
 
-  at('メダル落とし：ボールの行き先（JP・30・10・4・はずれ）は決まった割合で、入るポケットは盤の上の同じ種類のどれか', async () => {
+  at('メダル落とし：ボールの抽選（動画の仕組み）は 3 段。適当に押すと UP は 1/8 前後・うまく押すと 1/3 前後。上の段ほど口が短く OUT の枚数が多い', async () => {
     const R = await imp('js/medal/rules.js');
     let seed = 7; const rng = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; // mulberry32
-    const c = {}, N = 200000;
-    for (let i = 0; i < N; i++) { const r = R.draw(rng); c[r.win] = (c[r.win] || 0) + 1; assert.strictEqual(R.POCKETS[r.pocket], r.win); }
-    for (const [k, p] of R.ODDS) assert.ok(Math.abs(c[k] / N - p) < p * 0.12 + 0.002, `${k} の割合 ${c[k] / N}`);
-    assert.ok(R.POCKETS.includes('jp') && R.POCKETS.includes('miss'));
-    assert.strictEqual(R.payOf('jp', 123.5), 123); assert.strictEqual(R.payOf('s10', 200), 10); assert.strictEqual(R.payOf('miss', 200), 0);
+    assert.ok(R.STAGES.length >= 3 && R.STAGES.length <= 4, '3〜4 段');
+    for (let s = 0; s < R.STAGES.length; s++) {
+      // 適当に押す：時計のどこかで押して、その時の口で決める
+      let up = 0, open = 0; const N = 120000, P = R.upPeriod(s);
+      for (let i = 0; i < N; i++) { const u = R.upAt(s, rng() * P * 50); if (u.open) open++; if (R.shot(u.open, rng)) up++; }
+      assert.ok(Math.abs(open / N - R.openShare(s)) < 0.01, `${s} 段目の口が開いている割合 ${open / N}`);
+      assert.ok(Math.abs(up / N - R.randomRate(s)) < 0.006, `${s} 段目の UP ${up / N}`);
+      assert.ok(R.randomRate(s) > 1 / 11 && R.randomRate(s) < 1 / 6.5, `${s} 段目の適当押し ${R.randomRate(s)}（1/8 前後）`);
+      if (s) { assert.ok(R.STAGES[s].open < R.STAGES[s - 1].open, '上の段ほど口が短い'); assert.ok(R.payOut(s) > R.payOut(s - 1), '上の段ほど OUT の枚数が多い'); }
+    }
+    assert.ok(Math.abs(R.P_OPEN - 1 / 3) < 1e-9, 'うまく押すと 1/3');
+    // UP の動き：開いている間は 1 つのポケットに止まり（下がっている）、次は別のポケット。場所は 0〜CELLS-1
+    for (let s = 0; s < R.STAGES.length; s++) for (let n = 0; n < 200; n++) {
+      const c = R.upCell(s, n); assert.ok(c >= 0 && c < R.CELLS && c !== R.upCell(s, n + 1));
+      const u = R.upAt(s, n * R.upPeriod(s) + 0.01); assert.ok(u.open && u.lift === 0 && u.pos === c);
+      const m = R.upAt(s, n * R.upPeriod(s) + R.STAGES[s].open + R.UP_RISE + R.UP_MOVE / 2); assert.ok(!m.open && m.lift === 1, '横へ動く間は上がっている');
+    }
+    assert.strictEqual(R.payJP(123.5), 123);
   });
 
   t('メダル落とし：管理者だけ（config.medalPusher.on は false）・遊ぶのタイルから medal.html・ページもログインの関所と staff の判定', () => {
@@ -55,20 +68,16 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(read('js/medal/game.js')), 'スマホは高さいっぱい');
   });
 
-  t('メダル落とし：ボールの塔の寸法（ボールはレール 2 本に乗る高さ・管と橋のはなれ・盤のふちとポケットの輪に当たらない）', () => {
+  t('メダル落とし：ボールの段の寸法（ボールはポケット・UP に収まり、上がった UP はボールとしきりの上を通る）', () => {
     const g = read('js/medal/game.js');
     const num = (n) => { const r = new RegExp(`\\b${n} = (-?[0-9.]+)`).exec(g); assert.ok(r, n); return +r[1]; };
-    const BR = num('BR'), RG = num('RG'), RR = num('RR'), BH = num('BH'), RIM = num('RIM'), PK = num('PK'), PKR = num('PKR');
-    // らせんの坂（2 周で 0.56 下がる）でも、ボールのまん中からレールの線までが BR+RR 以上
-    const slope = Math.atan((1.3 - 0.75) / (2 * 2 * Math.PI * 0.2));
-    assert.ok(Math.hypot(RG, BH * Math.cos(slope)) >= BR + RR - 1e-4, 'レールにめり込まない');
-    // ふちを回る所：盤のふちの輪（半径 0.305・太さ 0.008・高さ 0.012）とポケットの輪（半径 PKR・太さ 0.006・高さ 0.006）
-    assert.ok(Math.hypot(0.305 - RIM, BR - 0.012) >= BR + 0.008, 'ふちの輪');
-    assert.ok(Math.hypot(RIM - (PK + PKR), BR - 0.006) >= BR + 0.006, 'ポケットの輪');
-    assert.ok(Math.hypot(PKR, BR - 0.006) >= BR + 0.006, 'ポケットに入ったボールと輪');
-    // ポケットの輪の口（130°）は、ボールの通る高さでの幅より広い
-    const gapW = 2 * PKR * Math.sin((130 / 2) * Math.PI / 180) - 2 * 0.006, ballW = 2 * Math.sqrt(BR * BR - (BR - 0.006) ** 2);
-    assert.ok(gapW > ballW, 'ポケットの口からボールが入る');
-    assert.ok(/LX \+ 0\.035/.test(g), '橋のレールはリフトの管の真上から少しはなす');
+    const BR = num('BR'), CW = num('CW'), CD = num('CD'), CELLD = num('CELLD'), UPH = num('UPH'), CAR = num('CAR');
+    assert.ok(CW / 2 - 0.003 > BR, 'しきり（厚み 0.006）の間にボールが入る');
+    assert.ok(CD / 2 > BR, 'ポケットの奥行き');
+    assert.ok(0.044 - 0.002 >= BR, 'UP の左右の板の内側にボールが入る');
+    assert.ok(0.044 + 0.002 < CW / 2 - 0.003, 'UP の板としきりがぶつからない');
+    assert.ok(-CELLD + UPH > 2 * BR, '上がった UP の底は、台の上を転がるボールより上');
+    assert.ok(Math.hypot(0.034, CAR) >= BR + 0.005 - 1e-4, '台車の輪にボールがめり込まない');
+    assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールのめり込みを早送りで確かめる仕組み');
   });
 };
