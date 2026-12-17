@@ -1,5 +1,5 @@
 'use strict';
-// メダル落とし（medal.html・ためし・管理者だけ）：財布（はじめの枚数・毎日の補充・上限）・ボールの段の抽選の割合・入口（管理者だけ）・ボールの段の寸法（めり込まない）
+// メダルの塔（medal.html・ためし・管理者だけ）：財布と BET・4 段の割合と払い戻し・入口（管理者だけ）・寸法（めり込まない）
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -9,45 +9,43 @@ module.exports = function medalTests({ t, at, ROOT }) {
   const J = (s) => Date.parse(s + '+09:00'); // 日本時間
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-  at('メダル落とし：はじめ 50 枚・毎日 0 時（日本時間）に 50 枚まで補充（多い人には足さない）・入れると 1 枚へって JP が育つ・0 枚では入れられない', async () => {
+  at('メダルの塔：はじめ 50 枚・毎日 0 時（日本時間）に 50 枚まで補充（多い人には足さない）・BET は 1〜10 で持っている枚数まで・打つと BET 枚へる', async () => {
     const R = await imp('js/medal/rules.js');
     const w0 = R.wallet(null, J('2026-12-17T10:00:00'));
-    assert.strictEqual(w0.n, 50); assert.strictEqual(w0.first, true); assert.strictEqual(w0.day, '2026-12-17');
+    assert.strictEqual(w0.n, 50); assert.strictEqual(w0.first, true); assert.strictEqual(w0.bet, 1);
     const same = R.wallet({ ...R.pack(w0), n: 3 }, J('2026-12-17T23:59:00'));
     assert.strictEqual(same.n, 3, '同じ日は足さない'); assert.strictEqual(same.gift, 0);
     const next = R.wallet({ ...R.pack(w0), n: 3 }, J('2026-12-18T00:00:30'));
     assert.strictEqual(next.n, 50, '次の日の 0 時に 50 枚まで'); assert.strictEqual(next.gift, 47);
-    const rich = R.wallet({ ...R.pack(w0), n: 320, day: '2026-12-16' }, J('2026-12-17T08:00:00'));
-    assert.strictEqual(rich.n, 320, '50 枚より多い人には足さない'); assert.strictEqual(rich.gift, 0);
+    assert.strictEqual(R.wallet({ ...R.pack(w0), n: 320, day: '2026-12-16' }, J('2026-12-17T08:00:00')).n, 320, '多い人には足さない');
     assert.strictEqual(R.wallet({ n: 10 ** 9, day: '2026-12-17' }, J('2026-12-17T08:00:00')).n, R.MEDAL.max, '上限');
     assert.strictEqual(R.wallet({ n: -5 }, J('2026-12-17T08:00:00')).n, 50, 'こわれた記録ははじめから');
-    const w1 = R.insert(w0); assert.strictEqual(w1.n, 49); assert.strictEqual(w1.jp, R.MEDAL.jpBase + R.MEDAL.jpAdd);
-    assert.strictEqual(R.insert({ ...w0, n: 0 }), null, '0 枚では入れられない');
-    assert.strictEqual(R.gain(w1, 5).n, 54); assert.ok(R.gain(w1, 5).best >= 54);
-    assert.strictEqual(R.untilRefill(J('2026-12-17T23:00:00')), 3600000);
+    assert.strictEqual(R.setBet(w0, 99).bet, 10); assert.strictEqual(R.setBet(w0, 0).bet, 1); assert.strictEqual(R.setBet({ ...w0, n: 4 }, 9).bet, 4, '持っている枚数まで');
+    const w5 = R.setBet(w0, 5); assert.strictEqual(R.bet(w5).n, 45); assert.strictEqual(R.bet({ ...w5, n: 4 }), null, '足りなければ打てない');
+    assert.strictEqual(R.gain(w0, 7).n, 57); assert.strictEqual(R.untilRefill(J('2026-12-17T23:00:00')), 3600000);
   });
 
-  at('メダル落とし：ボールの抽選（動画の仕組み）は 3 段。適当に押すと UP は 1/8 前後・うまく押すと 1/3 前後。上の段ほど口が短く OUT の枚数が多い', async () => {
+  at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT と UP 2 つ・倍率）と、払い戻しが賭けた分の 85〜95%（計算と、40 万回打った数が合う）', async () => {
     const R = await imp('js/medal/rules.js');
-    let seed = 7; const rng = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; // mulberry32
-    assert.ok(R.STAGES.length >= 3 && R.STAGES.length <= 4, '3〜4 段');
-    for (let s = 0; s < R.STAGES.length; s++) {
-      // 適当に押す：時計のどこかで押して、その時の口で決める
-      let up = 0, open = 0; const N = 120000, P = R.upPeriod(s);
-      for (let i = 0; i < N; i++) { const u = R.upAt(s, rng() * P * 50); if (u.open) open++; if (R.shot(u.open, rng)) up++; }
-      assert.ok(Math.abs(open / N - R.openShare(s)) < 0.01, `${s} 段目の口が開いている割合 ${open / N}`);
-      assert.ok(Math.abs(up / N - R.randomRate(s)) < 0.006, `${s} 段目の UP ${up / N}`);
-      assert.ok(R.randomRate(s) > 1 / 11 && R.randomRate(s) < 1 / 6.5, `${s} 段目の適当押し ${R.randomRate(s)}（1/8 前後）`);
-      if (s) { assert.ok(R.STAGES[s].open < R.STAGES[s - 1].open, '上の段ほど口が短い'); assert.ok(R.payOut(s) > R.payOut(s - 1), '上の段ほど OUT の枚数が多い'); }
+    assert.strictEqual(R.STAGES.length, 4, '4 段');
+    const p0 = R.STAGES[0].pockets; assert.strictEqual(p0.filter((c) => c === 'up').length, 2); assert.ok(p0.every((c) => c === 'up' || c === 'out' || c === 'out2'));
+    assert.strictEqual(p0.indexOf('up', 1) - p0.indexOf('up'), p0.length / 2, 'UP は向かい合わせ');
+    const kinds = (k) => [...new Set(R.STAGES[k].pockets)].sort().join(',');
+    assert.strictEqual(kinds(1), 'up,x1,x2,xq'); assert.strictEqual(kinds(2), 'hold,up,x3,x6,xq'); assert.strictEqual(kinds(3), 'jp,x12,x15,x6');
+    for (let k = 1; k < 4; k++) { assert.ok(Math.abs(Object.values(R.ODDS[k]).reduce((a, b) => a + b, 0) - 1) < 1e-9); for (const c of Object.keys(R.ODDS[k])) assert.ok(R.STAGES[k].pockets.includes(c), c + ' のポケットがある'); }
+    assert.ok(R.P_UP_OPEN > R.P_UP_SHUT, '門が下がった時に打つと UP に入りやすい');
+    assert.ok(R.rtpRandom >= 0.85 && R.rtpRandom <= 0.95, '適当に打つ ' + R.rtpRandom);
+    assert.ok(R.rtpTimed >= 0.85 && R.rtpTimed <= 0.95, 'うまく打つ ' + R.rtpTimed);
+    let seed = 11; const rng = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; // mulberry32
+    const N = 400000, bet = 3; let paid = 0, open = 0;
+    for (let i = 0; i < N; i++) {
+      const g = R.gateAt(rng() * R.gatePeriod * 100); if (g.open) open++;
+      if (!R.shot(g.open, rng)) continue;
+      for (let k = 1; k < 4;) { const c = R.draw(k, rng); if (c === 'up') { k++; continue; } if (c === 'hold') continue; paid += R.pay(c, bet, c === 'xq' ? R.drawQ(rng) : 1); break; }
     }
-    assert.ok(Math.abs(R.P_OPEN - 1 / 3) < 1e-9, 'うまく押すと 1/3');
-    // UP の動き：開いている間は 1 つのポケットに止まり（下がっている）、次は別のポケット。場所は 0〜CELLS-1
-    for (let s = 0; s < R.STAGES.length; s++) for (let n = 0; n < 200; n++) {
-      const c = R.upCell(s, n); assert.ok(c >= 0 && c < R.CELLS && c !== R.upCell(s, n + 1));
-      const u = R.upAt(s, n * R.upPeriod(s) + 0.01); assert.ok(u.open && u.lift === 0 && u.pos === c);
-      const m = R.upAt(s, n * R.upPeriod(s) + R.STAGES[s].open + R.UP_RISE + R.UP_MOVE / 2); assert.ok(!m.open && m.lift === 1, '横へ動く間は上がっている');
-    }
-    assert.strictEqual(R.payJP(123.5), 123);
+    assert.ok(Math.abs(open / N - R.openShare) < 0.01, '門が下がっている割合 ' + open / N);
+    assert.ok(Math.abs(paid / (N * bet) - R.rtpRandom) < 0.03, '打った数の払い戻し ' + paid / (N * bet) + ' / 計算 ' + R.rtpRandom);
+    assert.strictEqual(R.pay('x6', 4), 24); assert.strictEqual(R.pay('xq', 4, 7), 28); assert.strictEqual(R.pay('jp', 2), 120); assert.strictEqual(R.pay('out', 9), 0);
   });
 
   t('メダル落とし：管理者だけ（config.medalPusher.on は false）・遊ぶのタイルから medal.html・ページもログインの関所と staff の判定', () => {
@@ -68,16 +66,17 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(read('js/medal/game.js')), 'スマホは高さいっぱい');
   });
 
-  t('メダル落とし：ボールの段の寸法（ボールはポケット・UP に収まり、上がった UP はボールとしきりの上を通る）', () => {
+  t('メダルの塔：寸法（輪の上の物は、上を通るといの床・腕より低い。かごのすき間をボールが通る。門が上がった時の札はボールより上）', () => {
     const g = read('js/medal/game.js');
     const num = (n) => { const r = new RegExp(`\\b${n} = (-?[0-9.]+)`).exec(g); assert.ok(r, n); return +r[1]; };
-    const BR = num('BR'), CW = num('CW'), CD = num('CD'), CELLD = num('CELLD'), UPH = num('UPH'), CAR = num('CAR');
-    assert.ok(CW / 2 - 0.003 > BR, 'しきり（厚み 0.006）の間にボールが入る');
-    assert.ok(CD / 2 > BR, 'ポケットの奥行き');
-    assert.ok(0.044 - 0.002 >= BR, 'UP の左右の板の内側にボールが入る');
-    assert.ok(0.044 + 0.002 < CW / 2 - 0.003, 'UP の板としきりがぶつからない');
-    assert.ok(-CELLD + UPH > 2 * BR, '上がった UP の底は、台の上を転がるボールより上');
-    assert.ok(Math.hypot(0.034, CAR) >= BR + 0.005 - 1e-4, '台車の輪にボールがめり込まない');
+    const BR = num('BR'), ROLL_UP = num('ROLL_UP'), DIV_H = num('DIV_H'), SIGN_H = num('SIGN_H'), LIP_H = num('LIP_H'), CAGE = num('CAGE'), ROD = num('ROD'), CHUTE_TOP = num('CHUTE_TOP'), GATE_UP = num('GATE_UP'), ARM_Y = num('ARM_Y');
+    assert.ok(DIV_H < ROLL_UP - 0.008 && LIP_H < ROLL_UP - 0.008, 'しきり・ふちは、といの床の下');
+    assert.ok(ARM_Y > SIGN_H && ARM_Y > 2 * BR, '右の腕は札とポケットのボールより上');
+    assert.ok(CAGE - ROD > BR, 'かごの中をボールが上がる');
+    assert.ok(2 * CAGE * Math.sin(Math.PI / 3) - 2 * ROD > 2 * BR, 'かごのすき間（120°）をボールが通る');
+    assert.ok(0.05 < ROLL_UP && 0.05 + GATE_UP - 0.045 > ROLL_UP + 2 * BR, '門の札：下がった時はボールの下・上がった時はボールの上');
+    assert.ok(CHUTE_TOP > SIGN_H + 0.04, '坂は札の上を通る');
+    assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールのめり込みを早送りで確かめる仕組み');
   });
 };
