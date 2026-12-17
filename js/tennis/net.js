@@ -326,6 +326,11 @@ export function localPost() {
       const list = [{ nm: 'いちばんの人のながい名前ながい名前', skin: 12 }, { nm: 'むらびと', skin: 30 }, { nm: 'さんかく', skin: 55 }, ...(me ? [{ nm: 'admin', skin: 7 }] : [])];
       return { ok: true, in: me, n: list.length, list, staff: true };
     }
+    if (path === '/tennis/lg') { // テニス大会の順位（端末だけで確かめる時の見本。?lgphase=end で終わった後）
+      const ph = new URLSearchParams(location.search).get('lgphase') || 'open';
+      const nms = ['いちばんの人のながい名前ながい名前', 'むらびと', 'さんかく', 'しかく', 'まる', 'ほし'], top = nms.map((nm, i) => ({ rk: i + 1, k: '', nm, p: 47 - i * 7, n: 12 - i, w: 8 - i }));
+      return { on: false, no: 1, days: ['2026-12-19', '2026-12-20'], from: '10:00', to: '22:00', open: ph === 'open', phase: ph, free: ph === 'open', pt: { win: 5, lose: 2, upset: 2, upsetGap: 100, pairPerDay: 3 }, top, me: { rk: 2, k: '', nm: 'admin', p: 40, n: 11, w: 7 }, n: top.length, staff: true };
+    }
     if (path === '/tennis/ice') return { ice: [], turn: false };
     if (b.proto !== PROTO) return { error: 'reload' };
     let r = get(b.code);

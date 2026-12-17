@@ -135,6 +135,12 @@ const CSS = `
 .tn-go:disabled{opacity:.6;cursor:default}
 .tn-cup-n{margin:10px 0 0;font-weight:900;font-size:15px}
 .tn-cup .tn-rkl{max-height:min(30vh,260px)}
+.tn-lg .tn-rkl{max-height:min(30vh,260px)}
+.tn-lg-when{margin:0;font-weight:800;font-size:14px;color:#1d2433;white-space:nowrap}
+.tn-lg-st{margin:2px 0 0;font-weight:900;font-size:15px;color:#5a6070;white-space:nowrap}
+.tn-lg-st.on{color:#d23c3c}
+.tn-medal{flex:none;width:26px;height:26px;image-rendering:pixelated}
+.tn.short .tn-lg .tn-rkl{max-height:min(24vh,200px)}
 .tn-face{flex:none;width:26px;height:26px;border-radius:5px;overflow:hidden;background:#e3d7c0}
 .tn-face canvas{display:block;width:26px;height:26px;image-rendering:pixelated}
 .tn-code{margin:4px 0 8px;line-height:1.1;font:900 46px ${FONT};letter-spacing:.2em;padding-left:.2em;white-space:nowrap;color:#1d2433}
@@ -402,7 +408,8 @@ function legs(P, crouch, spread) {
 // ---------- 開く ----------
 // staff：管理者だけの物（右上のつなぎ方の 1 行）を出すか。net：友だちとの対戦。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
 // cup：テニス大会の申し込みを出すか（12/13 は管理者だけでテスト。config の tnCup.on でみんなに）
-export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false } = {}) {
+// lg：テニス大会（土日のポイント制）をみんなに出すか（config の tnLeague.on。false の間は管理者だけ）
+export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false, lg = false } = {}) {
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
@@ -831,12 +838,13 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
-      ${staff || cup ? '<button type="button" class="tn-go cup tn-m-cup">テニス大会に申し込む</button>' : ''}
+      ${staff || lg ? '<button type="button" class="tn-go cup tn-m-lg">テニス大会（土日）</button>' : cup ? '<button type="button" class="tn-go cup tn-m-cup">テニス大会に申し込む</button>' : ''}
       <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">リプレイ</button></div>
       <p class="tn-rec tn-rkme tn-myrec">自分の記録 …</p>
       ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
     wireNote(); lobbyCount(); myRecLine();
     const cupB = ov.querySelector('.tn-m-cup'); if (cupB) cupB.addEventListener('click', () => cupScreen());
+    const lgB = ov.querySelector('.tn-m-lg'); if (lgB) lgB.addEventListener('click', () => leagueScreen());
     ov.querySelector('.tn-m-cpu').addEventListener('click', () => cpuScreen());
     ov.querySelector('.tn-m-fr').addEventListener('click', () => friendScreen());
     ov.querySelector('.tn-m-rd').addEventListener('click', () => { unlock(); netGo('random'); });
@@ -866,6 +874,36 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     j.list.forEach((x, i) => { const v = vs.find((y) => y.key === x.k || y.name === x.k); faceCanvas(v || (x.skin != null ? x.skin : 0), 26).then((c) => { if (faces[i] && faces[i].isConnected) faces[i].appendChild(c); }); });
     go.addEventListener('click', () => { if (!j.in || confirm('テニス大会の参加をやめますか？')) cupScreen(j.in ? 'leave' : 'join'); });
   }
+  // ---------- テニス大会（土日のポイント制。受け口の /tennis/lg・D1 の tn_lg）：プレイヤーどうしの「だれかと（ランダム）」だけ。コンピューター戦はここから選べない ----------
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const lgDay = (s) => { const d = new Date(s + 'T00:00:00+09:00'); return isNaN(d) ? '' : `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}(${WD[new Date(d.getTime() + 9 * 3600e3).getUTCDay()]})`; };
+  async function leagueScreen() {
+    running = false; ov.hidden = false; quitBtn.hidden = true;
+    ov.innerHTML = `<div class="tn-card tn-lg"><h2>テニス大会</h2><p class="tn-lg-when">読みこみ中…</p>
+      <p class="tn-lg-st"></p><p class="tn-rec tn-lg-pt"></p>
+      <button type="button" class="tn-go cup tn-lg-go" disabled>だれかと対戦する</button>
+      <p class="tn-rec tn-rkme tn-lg-me"></p><div class="tn-rkl tn-lgl"></div>
+      <div class="tn-two"><button type="button" class="tn-go sub tn-lg-cup">申し込み一覧</button><button type="button" class="tn-go sub tn-back">もどる</button></div></div>`;
+    ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
+    ov.querySelector('.tn-lg-cup').addEventListener('click', () => cupScreen());
+    const j = await post('/tennis/lg', {}).catch(() => null), go = ov.querySelector('.tn-lg-go'); if (!go || !go.isConnected) return;
+    const when = ov.querySelector('.tn-lg-when'), st = ov.querySelector('.tn-lg-st');
+    if (!j || !Array.isArray(j.top)) { when.textContent = 'じゅんび中です（少しあとで）'; go.hidden = true; return; } // 受け口がまだ古い（404）・管理者でない時も、ここで止まる
+    ov.querySelector('h2').textContent = `第${j.no}回 テニス大会`;
+    when.textContent = `${(j.days || []).map(lgDay).join('・')} ${j.from}〜${j.to}`;
+    const P = j.pt || {};
+    ov.querySelector('.tn-lg-pt').textContent = `勝ち ${P.win}・負け ${P.lose}・格上に勝つと +${P.upset}`;
+    const msg = j.open ? (j.on ? '開催中！ 何回でも対戦できます' : '管理者のためし（みんなには出ていない）') : j.phase === 'end' ? '終わりました！ 結果発表' : j.phase === 'between' ? '日曜の朝に再開します' : 'まだ始まっていません';
+    st.textContent = msg; st.className = 'tn-lg-st' + (j.open ? ' on' : '');
+    go.hidden = j.phase === 'end'; go.disabled = !j.open;
+    if (j.open) go.addEventListener('click', () => { unlock(); netGo('random'); });
+    ov.querySelector('.tn-lg-me').textContent = j.me ? `あなた ${j.me.rk} 位・${j.me.p} ポイント（${j.me.n} 試合 ${j.me.w} 勝）` : 'あなたは まだ 0 ポイント';
+    const box = ov.querySelector('.tn-lgl');
+    box.innerHTML = j.top.length ? j.top.map((x) => `<div class="tn-rkr${x.rk <= 3 ? ' top' : ''}">${x.rk <= 3 ? `<img class="tn-medal" src="icons/title_tn_cup_${x.rk}.png" alt="${x.rk}位">` : `<b>${x.rk}</b>`}<i class="tn-face"></i><span>${esc(x.nm)}</span><i>${x.p}pt</i></div>`).join('') : '<p class="tn-rec">まだだれもいません</p>';
+    box.querySelectorAll('.tn-rkr span').forEach((s) => { for (let f = 14; s.scrollWidth > s.clientWidth + 0.5 && f > 9; f -= 0.5) s.style.fontSize = f - 0.5 + 'px'; }); // 長い名前は字を小さくして 1 行に入れる（「…」で落とさない）
+    const vs = await cupVillagers(), faces = box.querySelectorAll('.tn-face');
+    j.top.forEach((x, i) => { const v = vs.find((y) => y.key === x.k || y.name === x.k); faceCanvas(v || 0, 26).then((c) => { if (faces[i] && faces[i].isConnected) faces[i].appendChild(c); }); });
+  }
   // ---------- 見返す（リプレイ）：この端末の IndexedDB だけ（受け口・D1 には送らない）。直近 RP_KEEP 試合 ----------
   function saveRec(res) {
     const R = G.rec; G.rec = null;
@@ -878,6 +916,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
   function hostView(win) { const S = G.M.score, host = G.isHost; return { w: host ? (win ? 0 : 1) : (win ? 1 : 0), g: host ? [...S.games] : [S.games[1], S.games[0]], p: host ? [...S.pts] : [S.pts[1], S.pts[0]] }; }
   function rkShow(t) { G.rkText = t; const el = ov.querySelector('.tn-rkd'); if (el) el.textContent = t; }
   const rkLine = (j, mine) => { const b = G.rkWin && Number(j && j.b) > 0 ? Number(j.b) : 0, t = mine + b; return !j || !j.ok ? '' : !j.rated ? (j.why === 'self' ? '' : '同じ相手は 1 日 3 試合まで点が動きます') : `ランキングの点 ${t >= 0 ? '+' : ''}${t}${b ? `（早勝ち +${b}）` : ''}`; }; // 早勝ちボーナスは勝った人だけ（合計にふくめて出す）
+  const lgJoin = (t, n) => (n > 0 ? (t ? t + '・' : '') + `大会 +${n}` : t); // テニス大会のポイント（受け口が数えた時だけ）
   async function rkUp(L, r) { const z = r && (await packReplay(r).catch(() => null)); if (z) await L.rpup(z, null); }
   async function rankAfter(L, T, win, r) {
     G.rkText = ''; G.rkRec = r; G.rkWin = win; myRk = null; // メニューの「自分の記録」は読み直す
@@ -890,11 +929,11 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     if (m.k === 'rc' && L.side === 1 && typeof m.rc === 'string' && G.rkWin == null) { G.rkPend = m; return; } // まだ自分の画面で試合が終わっていない
     if (m.k === 'rc' && L.side === 1 && typeof m.rc === 'string') {
       const j = await L.result({ ...hostView(G.rkWin), rc: m.rc });
-      rkShow(rkLine(j, j && typeof j.d === 'number' ? -j.d : 0));
-      try { T.send({ k: 'rk', j: j && j.ok ? { ok: 1, rated: j.rated, why: j.why, d: j.d, b: j.b, up: !!(j.up && j.up[0]) } : null }, true); } catch (e) { /* もう閉じた */ }
+      rkShow(lgJoin(rkLine(j, j && typeof j.d === 'number' ? -j.d : 0), j && Array.isArray(j.lg) ? j.lg[1] : 0));
+      try { T.send({ k: 'rk', j: j && j.ok ? { ok: 1, rated: j.rated, why: j.why, d: j.d, b: j.b, up: !!(j.up && j.up[0]), lg: Array.isArray(j.lg) ? Number(j.lg[0]) || 0 : 0 } : null }, true); } catch (e) { /* もう閉じた */ }
       if (j && j.up && j.up[1]) rkUp(L, G.rkRec);
     } else if (m.k === 'rk' && L.side === 0 && m.j) {
-      rkShow(rkLine(m.j, Number(m.j.d) || 0));
+      rkShow(lgJoin(rkLine(m.j, Number(m.j.d) || 0), Number(m.j.lg) || 0));
       if (m.j.up) rkUp(L, G.rkRec);
     }
   }
@@ -981,6 +1020,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
       if (!st) { se.textContent = ''; return; }
       const left = st.next ? st.next - (performance.now() - st.at) : 0;
       if (st.next && left <= 0) { st = null; upd(); return; } // 回復した：受け口の計算で読み直す
+      if (st.free) { se.textContent = '大会中：何回でも対戦できます'; se.classList.remove('none'); return; }
       se.textContent = st.s >= st.max ? `対戦 のこり ${st.s}/${st.max}（満タン）` : `対戦 のこり ${st.s}/${st.max}・次の回復まで ${hms(left)}`;
       se.classList.toggle('none', st.s < 1);
     };
@@ -990,7 +1030,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
       try {
         const j = await post('/tennis/lobby', {});
         el.textContent = j && Number.isInteger(j.waiting) ? `いま待っている部屋 ${j.waiting}` : '';
-        st = j && Number.isInteger(j.st) ? { s: j.st, max: j.max || 5, next: Number(j.next) || 0, at: performance.now() } : null;
+        st = j && Number.isInteger(j.st) ? { s: j.st, max: j.max || 5, next: Number(j.next) || 0, at: performance.now(), free: !!j.free } : null;
       } catch (e) { el.textContent = ''; st = null; }
       show();
     };

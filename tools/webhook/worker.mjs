@@ -3675,6 +3675,69 @@ const tnNames = async (env, nowMs) => { const vs = await siteFile(env, 'villager
 // 結果のつじつま：ゲーム 0〜3・ポイント 0〜20。勝ちは 3 ゲーム取った方か、時間切れの時に多い方
 const tnScoreOk = (w, g, p) => (w === 0 || w === 1) && [g, p].every((a) => Array.isArray(a) && a.length === 2 && a.every((n) => Number.isInteger(n) && n >= 0)) && g.every((n) => n <= 3) && p.every((n) => n <= 20) && (g[w] === 3 ? g[1 - w] < 3 : g[1 - w] < 3 && ((g[w] - g[1 - w]) || (p[w] - p[1 - w])) > 0);
 let tnRankMem = null;
+// ---------- テニス大会（土日のポイント制。12/17。config の tnLeague） ----------
+//   プレイヤーどうしの「だれかと（ランダム）」の試合だけ数える（コンピューター・フレンドコードは数えない）。
+//   数えるのは /tennis/result で 2 人の結果が合った時（ゲストの送信）だけ。片方だけの報告・自分どうし・始まっていない部屋（start なし）・短すぎる試合は数えない。
+//   同じ 2 人は 1 日 pairPerDay 試合まで（別のアカウントで稼ぐのを止める）。点は D1 の tn_lg（合計）・tn_lg_m（数えた試合）。KV は使わない
+//   on が false の間は管理者（staff）がいる試合だけ、別の記録（s = 'test'）に数える。test.always なら時間外でも試せる
+//   開催中（土日の from〜to）は、スタミナを使わない（何回でも対戦できる）
+export const TN_LG_DEF = { on: false, no: 1, days: [], from: '10:00', to: '22:00', win: 5, lose: 2, upset: 2, upsetGap: 100, pairPerDay: 3, minSec: 60, top: 10, winners: {}, test: { always: true } };
+export const tnLgCfg = (cfg) => { const c = (cfg && cfg.tnLeague) || {}; return { ...TN_LG_DEF, ...c, test: { ...TN_LG_DEF.test, ...(c.test || {}) } }; };
+// 開いているか（日本時間）。phase：before（始まる前）・open・between（土曜の夜〜日曜の朝）・end（終わった）・none（日にちなし）
+export function tnLgWin(C, nowMs) {
+  const d = jstDate(nowMs), hm = new Date(nowMs + 9 * 3600e3).toISOString().slice(11, 16), days = (Array.isArray(C.days) ? C.days : []).filter((x) => typeof x === 'string').slice().sort();
+  const open = days.includes(d) && hm >= C.from && hm < C.to;
+  if (!days.length) return { open: false, phase: 'none', d };
+  const first = days[0], last = days[days.length - 1];
+  const phase = open ? 'open' : d > last || (d === last && hm >= C.to) ? 'end' : d < first || (d === first && hm < C.from) ? 'before' : 'between';
+  return { open, phase, d };
+}
+// 1 試合のポイント：勝ち win（レートが upsetGap 以上高い相手に勝つと +upset）・負け lose
+export const tnLgPts = (C, win, myRate, oppRate) => (win ? C.win + (oppRate - myRate >= C.upsetGap ? C.upset : 0) : C.lose);
+// その人がスタミナなしで対戦できるか（開催中。on でない間は管理者だけ）
+const tnLgFree = (C, w, staff) => (C.on ? w.open : staff && (w.open || !!C.test.always));
+// 村人ごとに「スタミナなしで対戦できるか」（config に tnLeague が無ければ、だれも false）
+async function tnLgFreeOf(env, kv, nowMs, who) {
+  const cfg = await siteConfig(env, nowMs).catch(() => null);
+  if (!cfg || !cfg.tnLeague) return who.map(() => false);
+  const C = tnLgCfg(cfg), W = tnLgWin(C, nowMs), out = [];
+  for (const x of who) out.push(tnLgFree(C, W, !C.on && !!(await readJ(kv, 'staff:' + x, null))));
+  return out;
+}
+let tnLgOk = false, tnLgMem = null;
+export function _resetTnLeague() { tnLgOk = false; tnLgMem = null; }
+async function tnLgTables(db) {
+  if (tnLgOk) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS tn_lg (s TEXT, no INTEGER, v TEXT, p INTEGER, n INTEGER, w INTEGER, at INTEGER, PRIMARY KEY (s, no, v)) WITHOUT ROWID').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS tn_lg_m (s TEXT, no INTEGER, code TEXT, d TEXT, pk TEXT, id TEXT, h TEXT, g TEXT, ph INTEGER, pg INTEGER, at INTEGER, PRIMARY KEY (s, no, code)) WITHOUT ROWID').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS tn_lg_m_pair ON tn_lg_m (s, no, d, pk)').run();
+  tnLgOk = true;
+}
+// 試合の結果が合った時に呼ぶ。数えたら { p: [ホストの点, ゲストの点] }、数えない時は { why }
+async function tnLgCount(env, kv, nowMs, { code, room, w, eh, eg }) {
+  const cfg = await siteConfig(env, nowMs).catch(() => null); if (!cfg || !cfg.tnLeague) return null; // 大会の設定がない（今までどおり）
+  const C = tnLgCfg(cfg), W = tnLgWin(C, nowMs), db = env.PLAY_DB, H = room.host, Gv = room.g.v;
+  if (!db) return { why: 'db' };
+  let s = null;
+  if (C.on) { if (W.open) s = 'main'; } else if ((W.open || C.test.always) && ((await readJ(kv, 'staff:' + H, null)) || (await readJ(kv, 'staff:' + Gv, null)))) s = 'test';
+  if (!s) return { why: 'closed' };
+  if (room.kind !== 'random') return { why: 'friend' }; // フレンドコードの試合は数えない（相手を選べるので）
+  const t0 = Number((await readJ(kv, 'tnst', null))?.r?.[code]);
+  if (!(t0 > 0)) return { why: 'nostart' }; // 受け口が「始まった」を見ていない試合
+  const dur = nowMs - t0; if (dur < C.minSec * 1000 || dur > 20 * 60e3) return { why: 'time' }; // 短すぎる・長すぎる試合
+  await tnLgTables(db);
+  const pk = [H, Gv].sort().join('|'), id = tnTok(), ph = tnLgPts(C, w === 0, eh, eg), pg = tnLgPts(C, w === 1, eg, eh);
+  const up = (v, p, won) => db.prepare('INSERT INTO tn_lg (s, no, v, p, n, w, at) SELECT ?1, ?2, ?3, ?4, 1, ?5, ?6 WHERE EXISTS (SELECT 1 FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND code = ?7 AND id = ?8) ON CONFLICT (s, no, v) DO UPDATE SET p = p + excluded.p, n = n + 1, w = w + excluded.w, at = excluded.at').bind(s, C.no, v, p, won ? 1 : 0, nowMs, code, id);
+  await db.batch([
+    db.prepare('INSERT INTO tn_lg_m (s, no, code, d, pk, id, h, g, ph, pg, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE (SELECT COUNT(*) FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND d = ?4 AND pk = ?5) < ?12 ON CONFLICT DO NOTHING').bind(s, C.no, code, W.d, pk, id, H, Gv, ph, pg, nowMs, C.pairPerDay),
+    up(H, ph, w === 0), up(Gv, pg, w === 1),
+  ]);
+  const got = await db.prepare('SELECT id FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND code = ?3').bind(s, C.no, code).first();
+  if (!got || got.id !== id) return { why: got ? 'dup' : 'pair' }; // 同じ試合の 2 回目・同じ 2 人の 1 日の上限
+  if (typeof kv.n === 'number') kv.n += 3;
+  tnLgMem = null;
+  return { p: [ph, pg], s };
+}
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 let tnU = { at: -1e15, gb: null };
 export function _resetTurnUsage() { tnU = { at: -1e15, gb: null }; }
@@ -3797,7 +3860,8 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       await kv.put('tnrank', JSON.stringify(rk)); // 2 人分を 1 回で
       for (const v of before) if (!after.includes(v)) await tnRpDrop(kv, v); // 4 位以下になった人の預けた記録は消す
       tnRankMem = null;
-      return res({ ok: true, rated: pn < TN_RANK.pairPerDay, d: dh, b: fb, up: [after.includes(H), after.includes(Gv)] });
+      const lg = await tnLgCount(env, kv, nowMs, { code, room, w, eh: eh[0], eg: eg[0] }).catch(() => null); // テニス大会のポイント（開催中・ランダムの試合だけ）
+      return res({ ok: true, rated: pn < TN_RANK.pairPerDay, d: dh, b: fb, up: [after.includes(H), after.includes(Gv)], ...(lg && lg.p ? { lg: lg.p } : {}) });
     }
     if (path === '/tennis/rpup') { // 上位 3 人の記録を預ける（結果を数えた部屋・いま 3 位以内の人だけ。1 人 1 試合・上書き）
       const v = side === 0 ? room.host : room.g && room.g.v;
@@ -3817,12 +3881,13 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       if (side !== 0 || !room.o || !room.a || !room.g) return res({ error: 'bad' }, 400);
       if (tnStarted.has(code)) return res({ ok: true });
       const st = tnStRow(await readJ(kv, 'tnst', null), nowMs), who = [...new Set([room.host, room.g.v].filter(Boolean))], cur = who.map((w) => tnStamina(st.u[w], nowMs));
-      if (cur.some((c) => c.s < 1)) return res({ error: 'daily' }, 429); // 部屋をいくつも同時に作って、残り 1 で何試合も始めるのを止める（始める時にもう一度見る）
+      const free = await tnLgFreeOf(env, kv, nowMs, who); // テニス大会の開催中はスタミナを使わない
+      if (cur.some((c, i) => c.s < 1 && !free[i])) return res({ error: 'daily' }, 429); // 部屋をいくつも同時に作って、残り 1 で何試合も始めるのを止める（始める時にもう一度見る）
       tnStarted.add(code); if (tnStarted.size > 500) tnStarted.clear();
       for (const [w, e] of Object.entries(st.u)) if (!who.includes(w) && tnStamina(e, nowMs).s >= TN_ST.max) delete st.u[w]; // 満タンに戻った人は消す（行を小さく）
       for (const [k, t] of Object.entries(st.r)) if (!(nowMs - Number(t) < 20 * 60e3)) delete st.r[k];
       st.r[code] = nowMs; // 試合が始まった時刻（受け口の時計。早勝ちボーナスの試合時間はここから数える。同じ 1 回の書き込みに入れる）
-      st.n++; who.forEach((w, i) => { const c = cur[i]; st.u[w] = [c.s - 1, c.s >= TN_ST.max ? nowMs : c.t]; }); // 満タンから減った時は、そこから 6 時間を数える
+      st.n++; who.forEach((w, i) => { if (free[i]) return; const c = cur[i]; st.u[w] = [c.s - 1, c.s >= TN_ST.max ? nowMs : c.t]; }); // 満タンから減った時は、そこから 6 時間を数える（大会中の人は減らさない）
       await kv.put('tnst', JSON.stringify(st), { expirationTtl: 2 * 86400 }); // 2 日だれも遊ばなければ消える（全員満タン）
       return res({ ok: true });
     } // 試合中の資格の出し直し（書かない。tnturn は 5 分に 1 回まで）
@@ -3849,7 +3914,7 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     }
     return res({ now: nowMs, peer: pr });
   }
-  if (path !== '/tennis/make' && path !== '/tennis/join' && path !== '/tennis/lobby' && path !== '/tennis/rank' && path !== '/tennis/rp' && path !== '/tennis/cup') return res({ error: 'not found' }, 404);
+  if (path !== '/tennis/make' && path !== '/tennis/join' && path !== '/tennis/lobby' && path !== '/tennis/rank' && path !== '/tennis/rp' && path !== '/tennis/cup' && path !== '/tennis/lg') return res({ error: 'not found' }, 404);
   const v = await whoIs(request, env);
   if (!v) return res({ error: 'unknown link' }, 401);
   const staff = !!(await readJ(kv, 'staff:' + v, null));
@@ -3883,12 +3948,26 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
     const nm = await tnNames(env, nowMs), list = Object.entries(row.u).sort((a, b) => a[1] - b[1]).filter(([k]) => staff || k !== '_winter0203');
     return res({ ok: true, in: !!row.u[v], n: list.length, list: list.map(([k]) => ({ k, nm: nm(k) })), staff }); // k は顔（スキン）を出すため（画面が data/villagers.json と合わせる）
   }
+  if (path === '/tennis/lg') { // テニス大会の順位（読むだけ。30 秒覚える）。on でない間は管理者だけ（別の記録 s = 'test'）
+    const cfg = (await siteConfig(env, nowMs)) || {}, C = tnLgCfg(cfg), Wn = tnLgWin(C, nowMs);
+    if (!C.on && !staff) return res({ error: 'forbidden' }, 403);
+    const s = C.on ? 'main' : 'test', db = env.PLAY_DB;
+    if (!tnLgMem || tnLgMem.s !== s || tnLgMem.no !== C.no || nowMs - tnLgMem.at >= 30e3) {
+      let rows = [];
+      if (db) { await tnLgTables(db); rows = ((await db.prepare('SELECT v, p, n, w FROM tn_lg WHERE s = ?1 AND no = ?2 ORDER BY p DESC, w DESC, at ASC').bind(s, C.no).all()).results) || []; }
+      tnLgMem = { at: nowMs, s, no: C.no, rows, nm: await tnNames(env, nowMs) };
+    }
+    const { nm } = tnLgMem, rows = staff ? tnLgMem.rows : tnLgMem.rows.filter((x) => x.v !== '_winter0203'), mi = rows.findIndex((x) => x.v === v);
+    const row = (x, i) => ({ rk: i + 1, k: x.v, nm: nm(x.v), p: Number(x.p) || 0, n: Number(x.n) || 0, w: Number(x.w) || 0 });
+    return res({ on: !!C.on, no: C.no, days: C.days, from: C.from, to: C.to, open: C.on ? Wn.open : Wn.open || !!C.test.always, phase: Wn.phase, free: tnLgFree(C, Wn, staff), pt: { win: C.win, lose: C.lose, upset: C.upset, upsetGap: C.upsetGap, pairPerDay: C.pairPerDay }, top: rows.slice(0, C.top).map(row), me: mi >= 0 ? row(rows[mi], mi) : null, n: rows.length, staff });
+  }
   const day = tnStRow(await readJ(kv, 'tnst', null), nowMs), me = tnStamina(day.u[v], nowMs);
+  const [free] = await tnLgFreeOf(env, kv, nowMs, [v]); // テニス大会の開催中（スタミナを使わない）
   if (path === '/tennis/lobby') { // いま相手を待っている部屋の数（読むだけ。受け口のメモリに 30 秒置く）と、自分のスタミナ（読んで計算するだけ）
     if (!(tnLobby.at && nowMs - tnLobby.at < TENNIS.lobbyCache)) tnLobby = { at: nowMs, n: (await tnRooms(env, nowMs)).filter((r) => tnWaiting(r, nowMs)).length };
-    return res({ waiting: tnLobby.n, st: me.s, max: TN_ST.max, next: me.next });
+    return res({ waiting: tnLobby.n, st: me.s, max: TN_ST.max, next: me.next, ...(free ? { free: true } : {}) });
   }
-  if (me.s < 1) return res({ error: 'daily', next: me.next }, 429); // スタミナ切れ（6 時間で 1 回復）
+  if (me.s < 1 && !free) return res({ error: 'daily', next: me.next }, 429); // スタミナ切れ（6 時間で 1 回復）。大会中は数えない
   const look = tnLook(body.look);
   const seat = tnSeat(body.seat); // 端末（タブ）ごとの席 ID。管理者は同じアカウントでも席がちがえば対戦できる
   const selfRoom = (hv, hs) => hv === v && (!staff || !seat || !hs || hs === seat);

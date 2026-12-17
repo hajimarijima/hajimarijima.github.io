@@ -1,0 +1,133 @@
+'use strict';
+// テニス大会（土日のポイント制・/tennis/result と /tennis/lg）：本物の受け口と、メモリの中の D1（sqlite）で確かめる。
+//   プレイヤーどうしのランダムだけ・2 人の結果が合った時だけ・同じ 2 人は 1 日 3 試合まで・時間外・短い試合・始まっていない試合・on でない間は管理者だけ・開催中はスタミナなし
+const path = require('path');
+const assert = require('assert');
+
+module.exports = function tnLeagueTests({ at, ROOT }) {
+  const imp = (f) => import(require('url').pathToFileURL(path.join(ROOT, f)).href);
+  const J = (s) => Date.parse(s + '+09:00'); // 日本時間
+  async function world(lg) {
+    const { DatabaseSync } = require('node:sqlite'), W = await imp('tools/webhook/worker.mjs'), sq = new DatabaseSync(':memory:');
+    W._resetPlayTable(); W._resetSiteConfig(); W._resetWriteCount(); W._resetTennisMem(); W._resetTnLeague();
+    const st = (q, a = []) => ({ bind: (...x) => st(q, x), run: async () => ({ success: true, meta: { changes: Number(sq.prepare(q).run(...a).changes) } }), first: async () => sq.prepare(q).get(...a) || null, all: async () => ({ results: sq.prepare(q).all(...a) }) });
+    const batch = async (L) => { sq.exec('BEGIN'); try { const o = []; for (const x of L) o.push(await x.run()); sq.exec('COMMIT'); return o; } catch (e) { sq.exec('ROLLBACK'); throw e; } };
+    let q = Promise.resolve();
+    const env = { PLAY_DB: { prepare: (s) => st(s), batch: (L) => (q = q.then(() => batch(L))) }, STORE_MODE: 'd1', SITE_ORIGIN: 'http://x.test' };
+    const cfg = { tnLeague: { on: true, no: 1, days: ['2026-12-19', '2026-12-20'], from: '10:00', to: '22:00', test: { always: false }, ...lg } };
+    const toks = {}, f0 = globalThis.fetch;
+    const call = async (p, v, b, now) => {
+      const t = v ? await (toks[v] = toks[v] || W.issueMe(env, v, now)) : null;
+      globalThis.fetch = async (u) => { if (String(u).includes('config.json')) return new Response(JSON.stringify(cfg)); throw new Error('no net'); };
+      try { const r = await W.tennisApi(new Request('http://x.test' + p, { method: 'POST', headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), env, now); return { s: r.status, j: await r.json() }; } finally { globalThis.fetch = f0; }
+    };
+    const kv = await W.kvOf(env, J('2026-12-19T00:00:00'));
+    // 1 試合（a がホスト）。win：ホストから見た勝ち 0/1。kind：random/friend。dur：始まってから結果まで
+    let n = 0;
+    const match = async (a, b, t, { kind = 'random', win = 0, dur = 120e3, start = true, guest = true } = {}) => {
+      n++; W._resetTennisMem(); // 待っている部屋の覚えを消す（前の試合の部屋に入らない）
+      const mk = await call('/tennis/make', a, { mode: kind, seat: a + n }, t); assert.strictEqual(mk.s, 200, JSON.stringify(mk));
+      const jn = kind === 'random' ? await call('/tennis/make', b, { mode: 'random', seat: b + n }, t + 10) : await call('/tennis/join', b, { code: mk.j.code, seat: b + n }, t + 10);
+      assert.ok(jn.s === 200 && jn.j.side === 1 && jn.j.code === mk.j.code, 'ランダムで 2 人がつながる ' + JSON.stringify(jn));
+      const c = mk.j.code, hb = { proto: 2, code: c, side: 0, tok: mk.j.tok }, gb = { proto: 2, code: c, side: 1, gv: jn.j.gv, tok: jn.j.tok };
+      await call('/tennis/sync', null, { ...gb, seat: b + n, sdp: 'v=0o' }, t + 20);
+      await call('/tennis/sync', null, { ...hb, seat: a + n, sdp: 'v=0a' }, t + 30);
+      const s0 = start ? await call('/tennis/start', null, hb, t + 40) : null;
+      const sc = win === 0 ? { w: 0, g: [3, 1], p: [0, 0] } : { w: 1, g: [1, 3], p: [0, 0] };
+      const h = await call('/tennis/result', null, { ...hb, ...sc }, t + 40 + dur);
+      const g = guest ? await call('/tennis/result', null, { ...gb, ...sc, rc: h.j.rc }, t + 41 + dur) : null;
+      return { s0, h, g, code: c };
+    };
+    const pts = (s = 'main') => { try { return pts0(s); } catch (e) { if (/no such table/.test(e.message)) return {}; throw e; } }; // 1 試合も数えていない時は表がまだない
+    const pts0 = (s) => Object.fromEntries(sq.prepare('SELECT v, p, n, w FROM tn_lg WHERE s = ? AND no = 1').all(s).map((x) => [x.v, [x.p, x.n, x.w]]));
+    return { W, sq, env, cfg, call, kv, match, pts, staff: (v) => kv.put('staff:' + v, JSON.stringify({ villager: { key: v } })) };
+  }
+  const SAT = J('2026-12-19T12:00:00');
+
+  at('テニス大会：時間の計算（土日の 10:00〜22:00・始まる前・土曜の夜・終わった後）', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), C = W.tnLgCfg({ tnLeague: { days: ['2026-12-20', '2026-12-19'] } });
+    const ph = (s) => W.tnLgWin(C, J(s)).phase;
+    assert.deepStrictEqual([ph('2026-12-18T23:00:00'), ph('2026-12-19T09:59:00'), ph('2026-12-19T10:00:00'), ph('2026-12-19T21:59:00'), ph('2026-12-19T22:00:00'), ph('2026-12-20T09:00:00'), ph('2026-12-20T15:00:00'), ph('2026-12-20T22:00:00'), ph('2026-12-21T01:00:00')],
+      ['before', 'before', 'open', 'open', 'between', 'between', 'open', 'end', 'end']);
+    assert.strictEqual(W.tnLgWin(W.tnLgCfg({}), SAT).phase, 'none', '日にちがなければ開かない');
+    const D = W.tnLgCfg({ tnLeague: {} });
+    assert.ok(D.on === false && D.from === '10:00' && D.to === '22:00' && D.win === 5 && D.lose === 2 && D.pairPerDay === 3, '書かなければ on は false・10:00〜22:00');
+    assert.ok(W.tnLgPts(D, true, 1000, 1000) === 5 && W.tnLgPts(D, true, 1000, 1100) === 7 && W.tnLgPts(D, false, 1100, 1000) === 2, '勝ち 5・格上に勝つと +2・負け 2');
+  });
+
+  at('テニス大会：ランダムの試合だけ・2 人の結果が合った時だけ数える・順位表', async () => {
+    const w = await world({});
+    const m = await w.match('aaa', 'bbb', SAT);
+    assert.ok(m.g.s === 200 && JSON.stringify(m.g.j.lg) === '[5,2]', '勝った人 5・負けた人 2 ' + JSON.stringify(m.g.j));
+    assert.deepStrictEqual(w.pts(), { aaa: [5, 1, 1], bbb: [2, 1, 0] });
+    assert.ok(!('lg' in m.h.j), 'ホストの送信（片方だけ）では数えない');
+    const one = await w.match('ccc', 'ddd', SAT + 600e3, { guest: false });
+    assert.ok(one.h.s === 200 && !w.pts().ccc, '片方だけの報告は数えない');
+    const fr = await w.match('aaa', 'ccc', SAT + 1200e3, { kind: 'friend' });
+    assert.ok(fr.g.s === 200 && !fr.g.j.lg && !w.pts().ccc, 'フレンドコードの試合は数えない');
+    const ns = await w.match('ccc', 'ddd', SAT + 1800e3, { start: false });
+    assert.ok(!ns.g.j.lg && !w.pts().ccc, '受け口が「始まった」を見ていない試合は数えない');
+    const sh = await w.match('ccc', 'ddd', SAT + 2400e3, { dur: 30e3 });
+    assert.ok(sh.h.j.error === 'short' && !w.pts().ccc, '1 分たたない試合は数えない');
+    const lb = await w.call('/tennis/lg', 'ccc', {}, SAT + 3000e3);
+    assert.ok(lb.s === 200 && lb.j.on && lb.j.open && lb.j.top.length === 2 && lb.j.top[0].k === 'aaa' && lb.j.top[0].p === 5 && lb.j.top[0].rk === 1 && lb.j.me === null, '順位表：上から・自分がいなければ me は null');
+    w.W._resetTnLeague(); const la = await w.call('/tennis/lg', 'bbb', {}, SAT + 3001e3);
+    assert.ok(la.j.me && la.j.me.rk === 2 && la.j.me.p === 2 && la.j.pt.win === 5, '自分の順位とポイント');
+  });
+
+  at('テニス大会：同じ 2 人は 1 日 3 試合まで・次の日はまた数える・格上に勝つと +2', async () => {
+    const w = await world({});
+    for (let i = 0; i < 4; i++) await w.match(i % 2 ? 'bbb' : 'aaa', i % 2 ? 'aaa' : 'bbb', SAT + i * 600e3);
+    const p = w.pts(); assert.ok(p.aaa[1] === 3 && p.bbb[1] === 3, '4 試合目は数えない（ホストを入れかえても同じ 2 人）' + JSON.stringify(p));
+    await w.match('aaa', 'bbb', J('2026-12-20T11:00:00'));
+    assert.strictEqual(w.pts().aaa[1], 4, '次の日はまた数える');
+    await w.kv.put('tnrank', JSON.stringify({ u: { ccc: [1000, 1, 0], ddd: [1200, 9, 9] }, pd: {}, done: [] }));
+    const u = await w.match('ccc', 'ddd', J('2026-12-20T12:00:00'));
+    assert.deepStrictEqual(u.g.j.lg, [7, 2], 'レートが 100 以上高い相手に勝つと 7');
+  });
+
+  at('テニス大会：時間外は数えない・開催中はスタミナを使わない', async () => {
+    const w = await world({});
+    await w.match('aaa', 'bbb', J('2026-12-19T22:00:00'));
+    await w.match('aaa', 'bbb', J('2026-12-19T09:50:00'));
+    assert.deepStrictEqual(w.pts(), {}, '22:00 から・10:00 まえは数えない');
+    await w.kv.put('tnst', JSON.stringify({ d: '2026-12-19', n: 0, u: { aaa: [0, SAT], bbb: [0, SAT] }, r: {} }));
+    const lo = await w.call('/tennis/lobby', 'aaa', {}, SAT + 1000);
+    assert.ok(lo.j.free === true && lo.j.st === 0, '開催中はスタミナ 0 でも対戦できる印');
+    const m = await w.match('aaa', 'bbb', SAT + 2000);
+    assert.ok(m.s0.s === 200 && JSON.stringify(m.g.j.lg) === '[5,2]', 'スタミナ 0 でも開催中は始められる');
+    const stt = JSON.parse(w.sq.prepare("SELECT v FROM play WHERE k = 'tnst'").get().v);
+    assert.ok(stt.u.aaa[0] === 0 && stt.u.bbb[0] === 0, '開催中はスタミナを減らさない');
+    await w.kv.put('tnst', JSON.stringify({ d: '2026-12-19', n: 0, u: { aaa: [0, J('2026-12-19T21:00:00')] }, r: {} }));
+    const out = await w.call('/tennis/make', 'aaa', { mode: 'friend', seat: 'zz' }, J('2026-12-19T22:30:00'));
+    assert.strictEqual(out.j.error, 'daily', '時間外はいつものスタミナ');
+  });
+
+  at('テニス大会：on が false の間は管理者だけ（別の記録）・みんなの順位表は見られない', async () => {
+    const w = await world({ on: false, test: { always: true } });
+    await w.staff('adm');
+    const x = await w.call('/tennis/lg', 'aaa', {}, SAT);
+    assert.strictEqual(x.s, 403, '管理者でない人は見られない');
+    await w.match('aaa', 'bbb', SAT);
+    assert.deepStrictEqual(w.pts('test'), {}, '管理者のいない試合は数えない');
+    const m = await w.match('adm', 'bbb', J('2026-12-17T15:00:00'));
+    assert.ok(JSON.stringify(m.g.j.lg) === '[5,2]' && w.pts('test').adm && !Object.keys(w.pts('main')).length, '管理者は時間外でも試せる・記録は test');
+    const a = await w.call('/tennis/lg', 'adm', {}, J('2026-12-17T15:01:00'));
+    assert.ok(a.s === 200 && a.j.on === false && a.j.open && a.j.top[0].k === 'adm', '管理者は順位表を見られる');
+  });
+
+  at('テニス大会：1〜3 位の称号（config の winners）・バッジの絵', async () => {
+    const fs = require('fs'), TT = require(path.join(ROOT, 'tools/titles')), cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
+    assert.ok(cfg.tnLeague && cfg.tnLeague.on === false && cfg.tnLeague.from === '10:00' && cfg.tnLeague.to === '22:00', '本番の config は on: false（管理者だけ）・10:00〜22:00');
+    const L = cfg.titles.list.filter((t) => t.auto === 'tnLeague');
+    assert.deepStrictEqual(L.map((t) => [t.id, t.name, t.rank]), [['tn_cup1_1', '第1回 テニス大会 1位', 1], ['tn_cup1_2', '第1回 テニス大会 2位', 2], ['tn_cup1_3', '第1回 テニス大会 3位', 3]]);
+    for (const t of L) assert.ok(fs.existsSync(path.join(ROOT, t.img)), 'バッジの絵 ' + t.img);
+    const vs = ['k1', 'k2', 'k3', 'k4'].map((key) => ({ key, display: key, joinedDay: 0 })), life = Object.fromEntries(vs.map((v) => [v.key, { diary: [] }]));
+    const S = { config: { titles: { list: L }, tnLeague: { winners: {} } }, villagers: vs, life, history: [] };
+    assert.strictEqual(TT.awardTitles(S, { day: 30, date: 'x' }).length, 0, '結果を書くまではおくらない');
+    S.config.tnLeague.winners = { 1: ['k2', 'k1', 'k4'] };
+    const got = TT.awardTitles(S, { day: 31, date: 'x' }).map((o) => [o.v.key, o.title.id]);
+    assert.deepStrictEqual(got, [['k2', 'tn_cup1_1'], ['k1', 'tn_cup1_2'], ['k4', 'tn_cup1_3']]);
+    assert.strictEqual(TT.awardTitles(S, { day: 32, date: 'x' }).length, 0, '1 回だけ');
+  });
+};

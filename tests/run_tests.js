@@ -2520,7 +2520,7 @@ t('称号バッジ：config の形・絵がある・自動でおくる決まり�
   const cfg = liveCfg();
   const L = cfg.titles.list, ids = L.map((x) => x.id);
   assert.strictEqual(new Set(ids).size, ids.length, 'id が重ならない');
-  const AUTO = ['first', 'nth', 'count', 'allFish', 'days', 'friends', 'fishRecord', 'bridge', 'home', 'firstItem', 'referrals'];
+  const AUTO = ['first', 'nth', 'count', 'allFish', 'days', 'friends', 'fishRecord', 'bridge', 'home', 'firstItem', 'referrals', 'tnLeague'];
   for (const x of L) {
     if (x.auto === 'firstItem') assert.ok(x.item && cfg.items[x.item], x.id + ' の item');
     assert.ok(/^[a-z0-9_]+$/.test(x.id) && x.name && x.desc, x.id + ' の名前と説明');
@@ -5398,7 +5398,8 @@ require('./stamina_tests.js')({ t, at, ROOT, TOWN_DIR }); // スタミナ（村�
 require('./cooking_tests.js')({ t, at, ROOT, TOWN_DIR }); // 料理（たき火でチェストの材料から作って食べる・日記・好物・食べ物のつり合い）
 require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 require('./raid_tests.js')({ at, ROOT }); // レイド：同時・2 重・上限・回数・時間外・日付またぎ
-require('./mayor_tests.js')({ t, at, ROOT }); // 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
+require('./tnleague_tests.js')({ at, ROOT }); // テニス大会：ランダムだけ・2 人がそろった時だけ・同じ 2 人の上限・時間外・スタミナなし・管理者だけ・称号
+require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
 // ---------- 始め直し（新しいアカウント・島だけ） ----------

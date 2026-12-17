@@ -91,6 +91,8 @@ function meets(t, v, L, S, day, cache) {
     case 'bridge': if (!S.state) return null; return (cache.bridge || (cache.bridge = bridgeCrew(S.state))).has(v.key);
     // 招待リンクから住んだ人が n 人（町を出た人は数えない。tools/referral.js）
     case 'referrals': return REF.referralCount(S.villagers, v.key) >= (t.n || 1);
+    // テニス大会の 1〜3 位（config.tnLeague.winners の { 第何回: [1位, 2位, 3位] }。大会のあと持ち主が書く）
+    case 'tnLeague': { const W = ((S.config.tnLeague || {}).winners || {})[String(t.no || 1)]; return Array.isArray(W) && W[(t.rank || 1) - 1] === v.key; }
     default: return null;
   }
 }
