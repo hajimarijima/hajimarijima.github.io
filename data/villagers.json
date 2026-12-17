@@ -4362,5 +4362,23 @@
   "display": "sawa343085",
   "via": "dm",
   "joinedAt": "21:46"
+ },
+ {
+  "key": "aa45d1dfaa",
+  "igId": "aa1677303aba7008",
+  "name": "oa.akit.7",
+  "userHash": "c8f1b4af2dcc9f45",
+  "skin": 4,
+  "joined": "2026-12-17",
+  "joinedDay": 11,
+  "source": "comment",
+  "birthday": "08-21",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "oa.akit.7",
+  "via": "dm",
+  "joinedAt": "22:06"
  }
 ]
