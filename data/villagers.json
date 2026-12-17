@@ -4344,5 +4344,23 @@
   "display": "okaichigo15",
   "via": "dm",
   "joinedAt": "19:44"
+ },
+ {
+  "key": "cb765adf58",
+  "igId": "c9c3aca88b16cc11",
+  "name": "sawa343085",
+  "userHash": "61ff7dfaff98cc23",
+  "skin": 47,
+  "joined": "2026-12-17",
+  "joinedDay": 11,
+  "source": "comment",
+  "birthday": "09-04",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "sawa343085",
+  "via": "dm",
+  "joinedAt": "21:46"
  }
 ]
