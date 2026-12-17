@@ -66,17 +66,18 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(read('js/medal/game.js')), 'スマホは高さいっぱい');
   });
 
-  t('メダルの塔：寸法（輪の上の物は、上を通るといの床・腕より低い。かごのすき間をボールが通る。門が上がった時の札はボールより上）', () => {
+  t('メダルの塔：寸法（ポケットは手前が開いた箱で札は屋根の上・かべは輪のふちの内側・といの外へ出る坂や腕はない・どっしりした台・門の札はボールにかからない）', () => {
     const g = read('js/medal/game.js');
     const num = (n) => { const r = new RegExp(`\\b${n} = (-?[0-9.]+)`).exec(g); assert.ok(r, n); return +r[1]; };
-    const BR = num('BR'), ROLL_UP = num('ROLL_UP'), DIV_H = num('DIV_H'), SIGN_H = num('SIGN_H'), LIP_H = num('LIP_H'), CAGE = num('CAGE'), ROD = num('ROD'), CHUTE_TOP = num('CHUTE_TOP'), GATE_UP = num('GATE_UP'), ARM_Y = num('ARM_Y');
-    assert.ok(DIV_H < ROLL_UP - 0.008 && LIP_H < ROLL_UP - 0.008, 'しきり・ふちは、といの床の下');
-    assert.ok(ARM_Y > SIGN_H && ARM_Y > 2 * BR, '右の腕は札とポケットのボールより上');
+    const BR = num('BR'), ROLL_UP = num('ROLL_UP'), DIV_H = num('DIV_H'), HOOD_H = num('HOOD_H'), LIP_H = num('LIP_H'), CAGE = num('CAGE'), ROD = num('ROD'), GATE_UP = num('GATE_UP');
+    assert.ok(DIV_H < ROLL_UP - 0.008 && LIP_H < ROLL_UP - 0.008, '箱のかべ・ふちは、入ってくるボールの下');
+    assert.ok(HOOD_H > DIV_H, '奥の屋根はかべより高い（箱に見える）');
+    assert.ok(/RR - r - 0\.016/.test(g), 'かべは輪のふちの内側で終わる');
     assert.ok(CAGE - ROD > BR, 'かごの中をボールが上がる');
-    assert.ok(2 * CAGE * Math.sin(Math.PI / 3) - 2 * ROD > 2 * BR, 'かごのすき間（120°）をボールが通る');
     assert.ok(0.05 < ROLL_UP && 0.05 + GATE_UP - 0.045 > ROLL_UP + 2 * BR, '門の札：下がった時はボールの下・上がった時はボールの上');
-    assert.ok(CHUTE_TOP > SIGN_H + 0.04, '坂は札の上を通る');
+    assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールのめり込みを早送りで確かめる仕組み');
   });
+
 };

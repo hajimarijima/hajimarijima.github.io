@@ -15,20 +15,20 @@ import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js
 const BR = 0.04;                 // ボールの半径
 const NS = R.STAGES.length;      // 段の数（4）
 // 段ごと：輪の外の半径・内の半径・上の面の高さ
-const ST = [{ R: 0.62, r: 0.26, Y: 0 }, { R: 0.48, r: 0.2, Y: 0.42 }, { R: 0.36, r: 0.15, Y: 0.82 }, { R: 0.24, r: 0.1, Y: 1.2 }];
+const ST = [{ R: 0.62, r: 0.26, Y: 0 }, { R: 0.48, r: 0.2, Y: 0.42 }, { R: 0.36, r: 0.15, Y: 0.82 }, { R: 0.24, r: 0.085, Y: 1.2 }];
 const RT = (k) => ST[k].R + 0.06; // といのまん中の半径（輪の外）
 const ROLL_UP = 0.06;            // といの床の上の高さ（輪の上の面から）。ボールのまん中は ROLL_UP + BR
-const DIV_H = 0.04;              // しきりの高さ（といの床の下 0.052 より低い）
-const SIGN_H = 0.08;             // ポケットの札（内側に立つ）の上のはし
+const DIV_H = 0.045;             // ポケットの箱の横のかべの高さ（入ってくるボールの下 0.06 より低い）
+const HOOD_H = 0.06;             // ポケットの箱の奥の屋根の高さ
+const SIGN_H = 0.05;             // 屋根の上に立つ札の高さ
+const HD = (k) => Math.min(0.1, ST[k].R - ST[k].r - 2 * 0.04 - 0.04); // 奥の屋根の深さ
+const RS = (k) => Math.max((ST[k].R + ST[k].r) / 2, ST[k].r + HD(k) + 0.04 + 0.012); // ポケットに入ったボールのまん中の半径
 const LIP_H = 0.02;              // 輪の外のふちの高さ
 const CAGE = 0.06, ROD = 0.004;  // 塔の中のかご（金の柱 3 本）の半径・柱の太さ
-const CHUTE_TOP = 0.16;          // かごから出る坂の上のはしの床の高さ（札の上を通る）
 const A = 0.75;                  // といの弓の半分の角度（前＝90° から左右へ）
 const FRONT = Math.PI / 2;       // 前（カメラの方・+z）の角度
-const THC = FRONT + A + 0.12;    // かごから出る坂の向き（といの左のはし）
-const THR = FRONT - A - 0.2;     // といの右のはしの支えの腕の向き
+const THC = FRONT + A + 0.12;    // 2 段目からの、ボールの出口の箱の前（といの左のはし）
 const GATE_UP = 0.16;            // UP の門が上がる高さ（上がった札の下は、通るボールの上より上）
-const ARM_Y = 0.09;              // 右の腕の下の高さ（ポケットのボールと札の上）
 const ease = (u) => u * u * (3 - 2 * u);
 const posAt = (r, th, y, out) => out.set(r * Math.cos(th), y, r * Math.sin(th)); // 角度 th（x＝cos・z＝sin）の所
 
@@ -175,8 +175,10 @@ export function openMedal(root, opts = {}) {
   // ---------- 塔 ----------
   const machine = new THREE.Group(); scene.add(machine);
   // 1 段目の下の台（オレンジの太い柱）
-  { const p = mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.5, 48), ORANGE, machine); p.position.y = -0.05 - 0.25; // 台の上の面は -0.05（1 段目の土台の下にくっつく）
-    const band = mesh(new THREE.TorusGeometry(0.52, 0.012, 8, 64), GOLD, machine); band.rotation.x = Math.PI / 2; band.position.y = -0.12; }
+  { const TOPR = ST[0].R + 0.06 + 0.07; // 1 段目のといの外まで
+    const p = mesh(new THREE.CylinderGeometry(TOPR, TOPR + 0.05, 0.44, 64), ORANGE, machine); p.position.y = -0.05 - 0.22; // 台の上の面は -0.05（1 段目の土台の下にくっつく）
+    const pl = mesh(new THREE.CylinderGeometry(TOPR + 0.09, TOPR + 0.11, 0.06, 64), ORANGE_D, machine); pl.position.y = -0.55 + 0.03; // 床の上の幅の広い足もと
+    for (const y of [-0.09, -0.46]) { const band = mesh(new THREE.TorusGeometry(TOPR + (y < -0.3 ? 0.045 : 0.006), 0.014, 8, 96), GOLD, machine); band.rotation.x = Math.PI / 2; band.position.y = y; } }
   // 塔の中のかご：金の柱 3 本（坂の出口 THC の左右 60° を空ける）
   const CAGE_Y0 = -0.06, CAGE_Y1 = ST[NS - 1].Y + 0.24;
   for (let j = 0; j < 3; j++) { const a = THC + Math.PI / 3 + (j * 2 * Math.PI) / 3, c = mesh(new THREE.CylinderGeometry(ROD, ROD, CAGE_Y1 - CAGE_Y0, 8), GOLD, machine); c.position.set(CAGE * Math.cos(a), (CAGE_Y0 + CAGE_Y1) / 2, CAGE * Math.sin(a)); }
@@ -193,26 +195,29 @@ export function openMedal(root, opts = {}) {
     { rim: 0x3a8cff, floor: 1, skirt: std(0x2a6ad0, { r: 0.4 }), rail: 0x9ad0ff },
     { rim: 0xff4a3a, floor: 1, skirt: std(0xc8281a, { r: 0.4 }), rail: 0xffe0a0 },
   ];
+  const WALL = [std(0xd99a2a, { r: 0.4, m: 0.3 }), std(0xd8443a, { r: 0.4 }), std(0x3a78d0, { r: 0.4 }), std(0xd8443a, { r: 0.4 })], ROOF = [std(0xffd25a, { r: 0.35, m: 0.4 }), std(0xff7a6a, { r: 0.4 }), std(0x7ab0ff, { r: 0.4 }), std(0xffb04a, { r: 0.4 })];
   const annulus = (r0, r1, h) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, r0, 0, Math.PI * 2, true); s.holes.push(hole); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 64 }); g.rotateX(Math.PI / 2); return g; }; // 上の面が y=0・下へ h
   for (let k = 0; k < NS; k++) {
     const { R: RR, r, Y } = ST[k], P = R.STAGES[k].pockets, N = P.length, S = STYLE[k];
     // 動かない土台（輪の下。かごの外から外の半径まで）
-    { const b = mesh(annulus(CAGE + ROD + 0.003, k === NS - 1 ? 0.45 : RR, 0.03), k === 0 ? ORANGE_D : ORANGE, machine); b.position.y = Y - 0.02; } // 最上段はドームが乗る広さ
+    { const b = mesh(annulus(CAGE + ROD + 0.003, Math.max(k === NS - 1 ? 0.45 : 0, RT(k) + 0.07), 0.03), k === 0 ? ORANGE_D : ORANGE, machine); b.position.y = Y - 0.02; } // 最上段はドームが乗る広さ
     // 回る輪
     const ring = new THREE.Group(); ring.position.y = Y; machine.add(ring); rings.push(ring);
     const tex = canvasTex(1024, 1024, (g, w) => {
       const c = w / 2;
       for (let i = 0; i < N; i++) { const a0 = ((i - 0.5) / N) * Math.PI * 2, a1 = ((i + 0.5) / N) * Math.PI * 2; g.fillStyle = PC[P[i]][0]; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c, a0, a1); g.closePath(); g.fill(); g.strokeStyle = 'rgba(90,50,20,.35)'; g.lineWidth = 6; g.stroke(); }
-      for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, rr2 = c * (0.5 + 0.5 * (r / RR)) * 0.98; g.save(); g.translate(c + Math.cos(a) * rr2, c + Math.sin(a) * rr2); g.rotate(a - Math.PI / 2); g.font = `900 ${Math.round(c * 0.11)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PC[P[i]][1]; g.globalAlpha = 0.75; g.fillText(R.LABEL[P[i]], 0, 0); g.restore(); }
+      if (0) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, rr2 = c * (0.5 + 0.5 * (r / RR)) * 0.98; g.save(); g.translate(c + Math.cos(a) * rr2, c + Math.sin(a) * rr2); g.rotate(a - Math.PI / 2); g.font = `900 ${Math.round(c * 0.11)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PC[P[i]][1]; g.globalAlpha = 0.75; g.fillText(R.LABEL[P[i]], 0, 0); g.restore(); }
     });
     { const f = mesh(new THREE.RingGeometry(r, RR, 96, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, transparent: S.floor < 1, opacity: S.floor, side: THREE.DoubleSide }), ring, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true;
       const sk = mesh(new THREE.CylinderGeometry(RR, RR, 0.02, 96, 1, true), S.skirt, ring); sk.position.y = -0.01; // 輪の厚み
       const lip = mesh(new THREE.TorusGeometry(RR - 0.004, 0.008, 8, 96), std(S.rim, { r: 0.3, m: 0.5 }), ring); lip.rotation.x = Math.PI / 2; lip.position.y = LIP_H - 0.008; // 外のふち（上のはし LIP_H）
-      const iw = mesh(new THREE.CylinderGeometry(r, r, SIGN_H - 0.045 + 0.02, 64, 1, true), S.skirt, ring); iw.position.y = (SIGN_H - 0.045 - 0.02) / 2; } // 内のかべ（札の下まで）
+      const iw = mesh(new THREE.CylinderGeometry(r, r, HOOD_H + 0.02, 64, 1, true), S.skirt, ring); iw.position.y = (HOOD_H - 0.02) / 2; } // 内のかべ（箱の奥）
     for (let i = 0; i < N; i++) {
-      const a = ((i + 0.5) / N) * Math.PI * 2, d = mesh(new THREE.BoxGeometry(RR - r - 0.004, DIV_H, 0.006), GOLD, ring); d.position.set(((RR + r) / 2) * Math.cos(a), DIV_H / 2, ((RR + r) / 2) * Math.sin(a)); d.rotation.y = -a; // しきり
-      const th = (i / N) * Math.PI * 2, sw = 2 * r * Math.sin(Math.PI / N) - 0.012, sg = mesh(new THREE.PlaneGeometry(sw, SIGN_H - 0.005), new THREE.MeshStandardMaterial({ map: sign(P[i]), roughness: 0.5, emissive: 0xffffff, emissiveMap: sign(P[i]), emissiveIntensity: 0.15 }), ring, false);
-      sg.position.set((r + 0.004) * Math.cos(th), (SIGN_H + 0.005) / 2, (r + 0.004) * Math.sin(th)); sg.rotation.y = Math.PI / 2 - th; // 内のかべの前に立つ札（外向き）
+      const a = ((i + 0.5) / N) * Math.PI * 2, d = mesh(new THREE.BoxGeometry(RR - r - 0.016, DIV_H, 0.008), WALL[k], ring); d.position.set(((RR - 0.014 + r) / 2) * Math.cos(a), DIV_H / 2, ((RR - 0.014 + r) / 2) * Math.sin(a)); d.rotation.y = -a; // 箱の横のかべ（輪のふちの内側まで）
+      const th = (i / N) * Math.PI * 2, hd = HD(k), rh = r + hd / 2, hw = 2 * (r + hd) * Math.sin(Math.PI / N) - 0.01;
+      const hood = mesh(new THREE.BoxGeometry(hd, HOOD_H, 2 * r * Math.sin(Math.PI / N) + (hw - 2 * r * Math.sin(Math.PI / N)) / 2), [WALL[k], WALL[k], ROOF[k], WALL[k], WALL[k], WALL[k]], ring); hood.position.set(rh * Math.cos(th), HOOD_H / 2, rh * Math.sin(th)); hood.rotation.y = -th; // 箱の奥の屋根
+      const sw = hw - 0.004, sg = mesh(new THREE.BoxGeometry(sw, SIGN_H, 0.008), [ORANGE_D, ORANGE_D, ORANGE_D, ORANGE_D, new THREE.MeshStandardMaterial({ map: sign(P[i]), roughness: 0.5, emissive: 0xffffff, emissiveMap: sign(P[i]), emissiveIntensity: 0.15 }), ORANGE_D], ring);
+      sg.position.set((r + hd - 0.006) * Math.cos(th), HOOD_H + SIGN_H / 2, (r + hd - 0.006) * Math.sin(th)); sg.rotation.y = Math.PI / 2 - th; // 屋根の上に立つ札（外向き）
       if (k === 0 && P[i] === 'up') { // UP の門：金の柱 2 本と UP の札（上がったり下がったりする）
         const gt = new THREE.Group(); ring.add(gt); const half = Math.PI / N - 0.035, rg = RR - 0.035;
         const posts = [-1, 1].map((s) => { const p = mesh(new THREE.BoxGeometry(0.012, 1, 0.012), GOLD, gt); p.position.set(rg * Math.cos(th + s * half), 0, rg * Math.sin(th + s * half)); return p; });
@@ -222,19 +227,19 @@ export function openMedal(root, opts = {}) {
       }
     }
     // とい：輪の外の弓形の床と、光る外のレール
-    const Rt = RT(k), th0 = FRONT - A - 0.12, th1 = k ? THC + 0.06 : FRONT + A + 0.12;
+    const Rt = RT(k), face = THC + (0.04 + 0.01) / Rt, th0 = FRONT - A - 0.12, th1 = k ? face + 0.08 / Rt : FRONT + A + 0.12;
     { const f = mesh(new THREE.RingGeometry(Rt - 0.05, Rt + 0.05, 48, 1, -th1, th1 - th0), std(0xfff3dc, { r: 0.5, side: THREE.DoubleSide }), machine); f.rotation.x = -Math.PI / 2; f.position.y = Y + ROLL_UP;
       const sk = mesh(new THREE.CylinderGeometry(Rt + 0.05, Rt + 0.05, 0.008, 48, 1, true, Math.PI / 2 - th1, th1 - th0), std(S.rim, { r: 0.4, side: THREE.DoubleSide }), machine); sk.position.y = Y + ROLL_UP - 0.004; // 床の外のへり
       const pts = []; for (let i = 0; i <= 48; i++) { const t = th0 + ((th1 - th0) * i) / 48; pts.push(posAt(Rt + 0.055, t, Y + ROLL_UP + 0.02, new THREE.Vector3())); }
       mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.008, 8, false), std(S.rail, { e: 0.9, r: 0.3 }), machine, false);
       for (let i = 0; i < 9; i++) lamp(posAt(Rt + 0.062, FRONT - A + (2 * A * i) / 8, Y + ROLL_UP - 0.006, new THREE.Vector3()), i % 2 ? 0x7ae8ff : 0xfff0a0, machine);
-      if (k === 0) for (const t of [th0 + 0.04, FRONT, th1 - 0.04]) { const p = mesh(new THREE.CylinderGeometry(0.01, 0.01, Y + ROLL_UP + 0.55, 8), GOLD, machine); posAt(Rt, t, (Y + ROLL_UP - 0.55) / 2 - 0.004, p.position); } // 1 段目のといの足（床まで）
-      else { // 右のはしの支えの腕（ポケットの札とボールより上）と、かごから出る坂（左のはし）
-        const arm = mesh(new THREE.BoxGeometry(Rt + 0.06 - (CAGE + ROD + 0.004), 0.01, 0.012), GOLD, machine); posAt((Rt + 0.06 + CAGE + ROD + 0.004) / 2, THR, Y + ARM_Y + 0.005, arm.position); arm.rotation.y = -THR;
-        const r0 = CAGE + ROD + 0.006, r1 = Rt - 0.05, L = Math.hypot(r1 - r0, CHUTE_TOP - ROLL_UP), sl = Math.atan2(CHUTE_TOP - ROLL_UP, r1 - r0);
-        const cg = new THREE.Group(); cg.position.y = Y; cg.rotation.y = -THC; machine.add(cg);
-        const fl = mesh(new THREE.BoxGeometry(L, 0.008, 0.09), std(0xfff3dc, { r: 0.5 }), cg); fl.position.set((r0 + r1) / 2, (CHUTE_TOP + ROLL_UP) / 2 - 0.004, 0); fl.rotation.z = -sl;
-        for (const s of [-1, 1]) { const rl = mesh(new THREE.CylinderGeometry(0.005, 0.005, L, 8), std(S.rail, { e: 0.6, r: 0.3 }), cg); rl.position.set((r0 + r1) / 2, (CHUTE_TOP + ROLL_UP) / 2 + 0.022, s * 0.056); rl.rotation.z = Math.PI / 2 - sl; }
+      for (const t of [th0 + 0.05, FRONT - A / 2, FRONT, FRONT + A / 2, th1 - 0.05]) { const p = mesh(new THREE.CylinderGeometry(0.014, 0.018, ROLL_UP + 0.016, 10), GOLD, machine); posAt(Rt + 0.025, t, Y - 0.02 + (ROLL_UP + 0.016) / 2, p.position); } // といの支え（土台の上に立つ短い柱）
+      if (k) { // ボールの出口の箱（塔の中を上がったボールが、ここの穴から出てくる）
+        const g = new THREE.Group(); g.position.y = Y + ROLL_UP; g.rotation.y = -(face + 0.04 / Rt); machine.add(g);
+        const bx = mesh(new THREE.BoxGeometry(0.13, 0.12, 0.08), [ORANGE, ORANGE, GOLD, ORANGE, ORANGE, ORANGE], g); bx.position.set(Rt, 0.06, 0);
+        const cap = mesh(new THREE.BoxGeometry(0.15, 0.016, 0.1), GOLD, g); cap.position.set(Rt, 0.128, 0);
+        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.046, 24), new THREE.MeshBasicMaterial({ color: 0x2a160a })); hole.position.set(Rt, 0.048, -0.0405); hole.rotation.y = Math.PI; g.add(hole);
+        const rim = mesh(new THREE.TorusGeometry(0.048, 0.005, 8, 24), GOLD, g, false); rim.position.set(Rt, 0.048, -0.041);
       }
     }
   }
@@ -266,7 +271,7 @@ export function openMedal(root, opts = {}) {
 
   // ---------- ボール ----------
   //   roll：といを左右に転がる → drop：目の前のポケットへ → sit：入った（輪といっしょに回る）
-  //   → up：沈んで（sink）塔の中を上がり（rise）、坂を下りて（chute）次の段の roll へ / hold：同じ段で rise から / 倍率・JP：払って終わり / OUT：終わり
+  //   → up：沈んで（sink）塔の中を上がり（rise）、箱の穴から（pass）次の段の roll へ / hold：同じ段で rise から / 倍率・JP：払って終わり / OUT：終わり
   let B = null, forceSeq = null, lastGet = 0;
   const prev = new THREE.Vector3(), axis = new THREE.Vector3(), mv = new THREE.Vector3(), bp = ball.position;
   // 転がる：始め th0 → 終わり thf（D 秒）。左右に行ったり来たりして、だんだん小さくなる
@@ -322,27 +327,25 @@ export function openMedal(root, opts = {}) {
       if (Math.floor(B.t * 4) !== Math.floor((B.t - dt) * 4)) sfx('arc-tick', { vol: 0.16, rate: 1.1 + k * 0.1 });
       if (u >= 1) { B.ph = 'drop'; B.t = 0; }
     } else if (B.ph === 'drop') { // ふちを越えるまでは といの高さ、越えたらポケットの底へ
-      const u = Math.min(1, B.t / 0.5), th = pocketTh(k, B.cell, T), rm = (s.R + s.r) / 2, rad = RT(k) + (rm - RT(k)) * ease(Math.min(1, u / 0.7));
-      const inside = Math.max(0, (s.R - 0.08 - rad) / (s.R - 0.08 - rm)), y = s.Y + BR + ROLL_UP * (1 - Math.min(1, inside) ** 2);
-      posAt(rad, th, rad < s.R - 0.08 ? y : s.Y + ROLL_UP + BR, p);
+      const u = Math.min(1, B.t / 0.5), th = pocketTh(k, B.cell, T), rm = RS(k), rad = RT(k) + (rm - RT(k)) * ease(Math.min(1, u / 0.7)), e0 = s.R - 0.01;
+      const inside = Math.min(1, Math.max(0, (e0 - rad) / (e0 - rm)));
+      posAt(rad, th, s.Y + BR + ROLL_UP * (1 - inside * inside), p); // 輪のふちを越えたら、箱の床へ下りる
       if (u >= 1) land();
     } else if (B.ph === 'sit') {
-      posAt((s.R + s.r) / 2, pocketTh(k, B.cell, T), s.Y + BR, p);
+      posAt(RS(k), pocketTh(k, B.cell, T), s.Y + BR, p);
       const c = B.code, wait = c === 'up' || c === 'hold' ? 0.45 : 0.9;
       if (B.t > wait) { if (c === 'up' || c === 'hold') { B.ph = 'sink'; B.t = 0; } else { const sc = Math.max(0, 1 - (B.t - wait) / 0.35); ball.scale.setScalar(Math.max(0.001, sc)); if (sc <= 0) { endBall(); return; } } }
     } else if (B.ph === 'sink') { // ポケットの穴へ沈む → 塔の中に出る
-      posAt((s.R + s.r) / 2, pocketTh(k, B.cell, T), s.Y + BR, p); ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.3));
+      posAt(RS(k), pocketTh(k, B.cell, T), s.Y + BR, p); ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.3));
       if (B.t >= 0.3) { B.ph = 'rise'; B.t = 0; B.k2 = B.code === 'up' ? k + 1 : k; p.set(0, s.Y + BR, 0); prev.copy(p); sfx('arc-spin', { vol: 0.5 }); }
     } else if (B.ph === 'rise') { // かごの中を上がる（見せ場）
-      const y0 = s.Y + BR, y1 = ST[B.k2].Y + CHUTE_TOP + BR, D = B.k2 === k ? 0.6 : 1.5, u = Math.min(1, B.t / D);
+      const y0 = s.Y + BR, y1 = ST[B.k2].Y + ROLL_UP + BR, D = B.k2 === k ? 0.6 : 1.5, u = Math.min(1, B.t / D);
       ball.scale.setScalar(Math.min(1, 0.001 + B.t / 0.2)); p.set(0, y0 + (y1 - y0) * ease(u), 0); ball.rotation.y += dt * 8;
-      if (u >= 1) { B.k = B.k2; B.ph = 'chute'; B.t = 0; ball.scale.setScalar(1); }
-    } else if (B.ph === 'chute') { // かごのすき間から坂へ出て、といの左のはしへ
-      const r0 = CAGE + ROD + 0.006, r1 = RT(k), u = Math.min(1, B.t / 0.6), rad = u < 0.2 ? r0 * (u / 0.2) : r0 + (r1 - r0) * ((u - 0.2) / 0.8);
-      const fy = rad <= r0 ? CHUTE_TOP : rad >= r1 - 0.05 ? ROLL_UP : CHUTE_TOP - (CHUTE_TOP - ROLL_UP) * ((rad - r0) / (r1 - 0.05 - r0));
-      const sl = Math.atan2(CHUTE_TOP - ROLL_UP, r1 - 0.05 - r0), hs = CHUTE_TOP - (CHUTE_TOP - ROLL_UP) * ((rad - r0) / (r1 - 0.05 - r0)) + BR / Math.cos(sl);
-      posAt(rad, THC, s.Y + (rad <= r0 ? fy + BR : Math.max(hs, ROLL_UP + BR)), p); // 坂の上ではボールのまん中は床から BR／cos（めり込まない）
-      if (u >= 1) { startRoll(k, THC); sfx('arc-tick', { vol: 0.4 }); }
+      if (u >= 1) { B.k = B.k2; B.ph = 'pass'; B.t = 0; }
+    } else if (B.ph === 'pass') { // 塔の中で小さくなって、といの左のはしの箱の穴から出てくる
+      if (B.t < 0.15) { ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.15)); }
+      else { posAt(RT(k), THC, s.Y + ROLL_UP + BR, p); if (B.t - dt < 0.15) prev.copy(p); ball.scale.setScalar(Math.max(0.001, Math.min(1, (B.t - 0.15) / 0.25))); }
+      if (B.t >= 0.4) { ball.scale.setScalar(1); startRoll(k, THC); sfx('arc-tick', { vol: 0.4 }); }
     }
     mv.subVectors(p, prev); const d = Math.hypot(mv.x, mv.z);
     if (d > 1e-5 && d < 0.2) { axis.set(mv.z, 0, -mv.x).normalize(); ball.rotateOnWorldAxis(axis, d / BR); }
