@@ -4380,5 +4380,23 @@
   "display": "oa.akit.7",
   "via": "dm",
   "joinedAt": "22:06"
+ },
+ {
+  "key": "a7dd7ba944",
+  "igId": "ba0764e41ca12baf",
+  "name": "ko.ta.dayo4649",
+  "userHash": "0c70dc8329730c5f",
+  "skin": 45,
+  "joined": "2026-12-17",
+  "joinedDay": 11,
+  "source": "comment",
+  "birthday": "07-12",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ko.ta.dayo4649",
+  "via": "dm",
+  "joinedAt": "22:19"
  }
 ]
