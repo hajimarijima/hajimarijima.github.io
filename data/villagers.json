@@ -4289,5 +4289,23 @@
   "display": "to.ra4586",
   "via": "dm",
   "joinedAt": "07:35"
+ },
+ {
+  "key": "9aff030c66",
+  "igId": "bba5455fef1ced42",
+  "name": "yui_sg250",
+  "userHash": "662438bdaa3f59a1",
+  "skin": 180,
+  "joined": "2026-12-17",
+  "joinedDay": 11,
+  "source": "comment",
+  "birthday": "12-20",
+  "profile": {
+   "food": "にんじん"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "yui_sg250",
+  "joinedAt": "17:52"
  }
 ]
