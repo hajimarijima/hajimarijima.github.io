@@ -213,7 +213,9 @@ function poseFighter(V, f, t, dt, foe) {
     else { animate(obj, 'strike', t, Math.min(0.999, p)); if (f.mv === 'jab' || f.mv === 'jab3') lean.position.z = 0; }
     if (!f.ground && f.mv !== 'rise') { P.rleg.rotation.x = -0.7; P.lleg.rotation.x = 0.3; }
   } else if (f.st === 'hit' || f.st === 'tumble') {
-    animate(obj, 'idle', t); P.rarm.rotation.set(-2.2, 0, 0.5); P.larm.rotation.set(-2.2, 0, -0.5); P.head.rotation.x = -0.3;
+    // 打たれた：両腕を横へひらいて頭をうしろへ。武器は腕にそって下向き（剣を上へ立てない：細い刃が線に見えるため）
+    animate(obj, 'idle', t); P.rarm.rotation.set(-0.5, 0, 0.9); P.larm.rotation.set(-0.5, 0, -0.9); P.head.rotation.x = -0.3;
+    if (P.tool) P.tool.rotation.x = Math.PI / 2 + 0.6;
     if (!spin) lean.rotation.x = -0.28; // のけぞる（うしろへ）
   } else if (!f.ground) {
     animate(obj, 'idle', t); holdPose(obj, 'idle');
