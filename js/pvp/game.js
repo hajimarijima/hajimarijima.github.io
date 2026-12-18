@@ -184,15 +184,14 @@ function pixTex(w, h, draw) { const c = document.createElement('canvas'); c.widt
 function noise(g, w, h, cols, seed = 1) { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(x, y, 1, 1); } }
 function buildWorld(scene) {
   const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256; const sg = sky.getContext('2d');
-  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a8ad8'); gr.addColorStop(0.55, '#9cc8f0'); gr.addColorStop(1, '#e4f2ff'); sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
+  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3e5aa8'); gr.addColorStop(0.5, '#8a8cc8'); gr.addColorStop(0.78, '#e6a88c'); gr.addColorStop(1, '#f6cf9a'); // 夕方寄りの空（白い石の舞台が空に溶けない） sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
   const st = new THREE.CanvasTexture(sky); st.colorSpace = THREE.SRGBColorSpace; scene.background = st;
   scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x6a5a48, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff2dc, 1.6); sun.position.set(6, 14, 10); scene.add(sun);
-  const grassT = pixTex(16, 16, (g, w, h) => noise(g, w, h, ['#5cb84a', '#4ea83e', '#68c454', '#58b046'], 3));
-  const sideT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#8a6242', '#7a563a', '#94704c', '#6e4c32'], 5); g.fillStyle = '#5cb84a'; g.fillRect(0, 0, w, 3); g.fillStyle = '#4ea83e'; for (let x = 0; x < w; x += 2) g.fillRect(x, 3, 1, 1 + (x % 3)); });
-  const stoneT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#9a9a94', '#8a8a84', '#a8a8a0', '#7e7e78'], 7); g.fillStyle = '#6e6e68'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); });
-  const woodT = pixTex(16, 4, (g, w, h) => { noise(g, w, h, ['#b88a52', '#a87a44', '#c4965e'], 11); g.fillStyle = '#7a5430'; g.fillRect(0, h - 1, w, 1); });
-  const slabT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#c8c4b4', '#bab6a6', '#d4d0c0', '#b0ac9c'], 17); g.fillStyle = '#58b046'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); g.fillStyle = '#9a968a'; g.fillRect(0, 8, w, 1); g.fillRect(8, 0, 1, h); });
+  const sun = new THREE.DirectionalLight(0xffe6c8, 1.5); sun.position.set(6, 14, 10); scene.add(sun);
+  // 白っぽい石（12/19 本人「灰色とかさあんじゃん？シロっぽくとかさ」）：大きめの石板を敷き並べた床（目地・色むら）・側面・裏
+  const floorT = pixTex(32, 32, (g, w, h) => { noise(g, w, h, ['#e4e2dc', '#d8d6d0', '#eceae4', '#d0cec8', '#dcdad4'], 23); for (const [x, y, c] of [[0, 0, '#d2d0c8'], [16, 0, '#e8e6e0'], [0, 16, '#e6e4de'], [16, 16, '#cecbc4']]) { g.globalAlpha = 0.35; g.fillStyle = c; g.fillRect(x, y, 16, 16); } g.globalAlpha = 1; g.fillStyle = '#a8a6a0'; g.fillRect(0, 0, w, 1); g.fillRect(0, 16, w, 1); g.fillRect(0, 0, 1, h); g.fillRect(16, 0, 1, h); g.fillStyle = '#bcbab4'; g.fillRect(0, 17, w, 1); g.fillRect(17, 0, 1, h); });
+  const wallT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#c4c2bc', '#b8b6b0', '#ccc9c2', '#b0aea8'], 29); g.fillStyle = '#96948e'; g.fillRect(0, 0, w, 1); g.fillRect(0, 8, w, 1); g.fillRect(5, 0, 1, 8); g.fillRect(12, 8, 1, 8); });
+  const rimT = pixTex(8, 8, (g, w, h) => { noise(g, w, h, ['#8a8882', '#7e7c76', '#94928c'], 31); g.fillStyle = '#6a6862'; g.fillRect(0, h - 1, w, 1); });
   const darkT = pixTex(4, 4, (g, w, h) => noise(g, w, h, ['#3a3430', '#2e2a26', '#443c36'], 19));
   const planks = []; // 浮いた足場（キャラの手前に来たら すける）
   const rep = (t, a, b) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(a, b); c.needsUpdate = true; return c; };
@@ -201,22 +200,25 @@ function buildWorld(scene) {
   for (const sf of R.SURF) {
     const W = sf.x1 - sf.x0, D = sf.z1 - sf.z0, H = sf.y1 - sf.y0;
     let mats;
-    if (sf.id === 'island') { const sx = lam(rep(sideT, W, 1)), sz = lam(rep(sideT, D, 1)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; }
-    else if (sf.id === 'platC') { const w = lam(rep(woodT, W, 1)); mats = [w, w, lam(rep(woodT, W, D * 2)), lam(rep(darkT, W, D)), w, w]; } // まん中の高い足場：木の板（裏は暗く＝浮いて見える）
-    else { const sx = lam(rep(stoneT, W, 0.5)), sz = lam(rep(stoneT, D, 0.5)), top = lam(rep(slabT, W / 2, D / 2)); mats = [sz, sz, top, lam(rep(darkT, W, D)), sx, sx]; } // 左右の低い足場：ふちに草の生えた石の板（地面の草と見分けがつく色）
+    if (sf.id === 'island') { const sx = lam(rep(wallT, W / 1.5, H / 1.5)), sz = lam(rep(wallT, D / 1.5, H / 1.5)); mats = [sz, sz, lam(rep(floorT, W / 4, D / 4)), sx, sx, sx]; } // 主舞台：白っぽい石板の床
+    else { const sx = lam(rep(rimT, W * 2, 1)), sz = lam(rep(rimT, D * 2, 1)); mats = [sz, sz, lam(rep(floorT, W / 3, D / 3)), lam(rep(darkT, W, D)), sx, sx]; } // 浮いた足場 3 枚：同じ白い石の板。ふちは濃い灰色・裏は暗い（厚みと影が見える）
     if (!sf.solid) for (const x of new Set(mats)) x.transparent = true;
     const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mats); b.position.set((sf.x0 + sf.x1) / 2, (sf.y0 + sf.y1) / 2, (sf.z0 + sf.z1) / 2); scene.add(b);
     if (!sf.solid) {
       planks.push(b);
       // 浮いていることが分かるように：真下の地面に影・板の下にたれる根（当たりはない）
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x0a2a10, transparent: true, opacity: 0.32, depthWrite: false }));
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x2a2830, transparent: true, opacity: 0.3, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.set(b.position.x, 0.015, b.position.z); scene.add(sh);
-      const root = new THREE.MeshLambertMaterial({ color: sf.id === 'platC' ? 0x7a5430 : 0x4e8a3a });
-      for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35 + (i % 2) * 0.25, 0.1), root); v.position.set(sf.x0 + W * (0.15 + i * 0.23), sf.y0 - 0.17 - (i % 2) * 0.12, sf.z1 - 0.06); scene.add(v); }
+      const glow = new THREE.MeshBasicMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.7 }); // 裏にひかえめな水色の光の線（浮いている印）
+      const ln = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, 0.04, 0.06), glow); ln.position.set(b.position.x, sf.y0 - 0.02, sf.z1 - 0.2); scene.add(ln);
     }
   }
   // 囲い（場外なし）：低くて目立たない木の柵（左右・奥）と、手前はごく低い石のふち（体や顔を隠さない）。当たりは rules.js の WALL（どの高さでも出られない）
-  const post = lam(rep(woodT, 1, 1)), rail = lam(rep(woodT, 2, 1)), rock = lam(rep(stoneT, 1, 1)), Wl = R.WALL;
+  const post = lam(rep(wallT, 0.3, 0.6)), rail = lam(rep(wallT, 4, 0.2)), rock = lam(rep(rimT, 8, 1)), Wl = R.WALL; // 柵は白っぽい石の低い柱と横木
+  { // 主舞台のふちの濃い灰色の縁取り（床と同じ高さの細い帯。足が埋まらない）
+    const m0 = R.SURF[0], rim = lam(rep(rimT, 10, 1));
+    for (const [w, d, x, z] of [[m0.x1 - m0.x0, 0.32, 0, m0.z1 - 0.16], [m0.x1 - m0.x0, 0.32, 0, m0.z0 + 0.16], [0.32, m0.z1 - m0.z0, m0.x0 + 0.16, 0], [0.32, m0.z1 - m0.z0, m0.x1 - 0.16, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.06, d + 0.02), rim); b.position.set(x, -0.025, z); scene.add(b); }
+  }
   const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
   for (const sx of [-1, 1]) { // 左右の低い柵
     const x = sx * (Wl.x + 0.12);
@@ -227,16 +229,17 @@ function buildWorld(scene) {
   box(Wl.x * 2, 0.12, 0.1, 0, Wl.h - 0.06, -Wl.z - 0.12, rail);
   box(Wl.x * 2 + 0.4, 0.16, 0.24, 0, 0.08, Wl.z + 0.14, rock); // 手前はごく低い石のふちだけ
   // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
-  const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(pixTex(16, 16, (g, w, h) => noise(g, w, h, ['#7a6a5a', '#6a5a4c', '#857464', '#5e5044'], 9)));
+  const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(rep(wallT, 3, 1)); // 下の岩も白っぽい石
   // 下は岩が逆三角にすぼまる（空に浮いた島）。少しずつずらして、でこぼこに
-  [[0.9, 1.4, 0, 0], [0.74, 1.4, 0.3, -0.2], [0.56, 1.4, -0.4, 0.3], [0.38, 1.3, 0.3, 0.2], [0.22, 1.2, -0.2, -0.3], [0.1, 1.1, 0.1, 0.1]].reduce((y, [w, h, x, z]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * w), rm); r.position.set(x, y - h / 2, z); scene.add(r); return y - h; }, m.y0);
+  const gl = new THREE.MeshBasicMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.55 });
+  [[0.9, 1.4, 0, 0], [0.74, 1.4, 0.3, -0.2], [0.56, 1.4, -0.4, 0.3], [0.38, 1.3, 0.3, 0.2], [0.22, 1.2, -0.2, -0.3], [0.1, 1.1, 0.1, 0.1]].reduce((y, [w, h, x, z], i) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * w), rm); r.position.set(x, y - h / 2, z); scene.add(r); if (i % 2 === 0) { const l = new THREE.Mesh(new THREE.BoxGeometry(W * w + 0.04, 0.05, D * w + 0.04), gl); l.position.set(x, y - h * 0.55, z); scene.add(l); } return y - h; }, m.y0); // ひかえめな水色の線
   // 島の下と遠くに雲（海は見せない。空に浮いている）
-  const cw = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa8b8, transparent: true, opacity: 0.95 });
+  const cw = new THREE.MeshLambertMaterial({ color: 0xffeee4, emissive: 0x8a7a8a, transparent: true, opacity: 0.95 });
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, r = 16 + (i % 4) * 6, s = 1.4 + (i % 3) * 0.6, c = new THREE.Group(); [[0, 0, 5, 1.4, 3], [-2, 0.5, 3, 1.6, 2.4], [1.8, 0.7, 3.2, 1.8, 2.6]].forEach(([x, y, w, h, d]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), cw); b.position.set(x * s, y * s, 0); c.add(b); }); c.position.set(Math.cos(a) * r, -9 - (i % 3) * 3, Math.sin(a) * r - 6); scene.add(c); }
   // 遠くの雲と島（ゆっくり流れる）
   const far = new THREE.Group(); scene.add(far);
   // 雲：白い箱を 3〜4 個重ねたもこもこ（遠くの空に）
-  const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 }), cs = new THREE.MeshBasicMaterial({ color: 0xe4ecf8, transparent: true, opacity: 0.92 });
+  const cm = new THREE.MeshBasicMaterial({ color: 0xffe8dc, transparent: true, opacity: 0.92 }), cs = new THREE.MeshBasicMaterial({ color: 0xf0d0c8, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 9; i++) {
     const c = new THREE.Group(), s = 1 + (i % 3) * 0.35;
     [[0, 0, 4, 1.2], [-1.4, 0.6, 2.2, 1.4], [0.9, 0.8, 2.4, 1.6], [2.2, 0.2, 1.8, 1]].forEach(([x, y, w, h], k) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, 1.6 * s), k ? cm : cs); b.position.set(x * s, y * s, 0); c.add(b); });
@@ -259,7 +262,7 @@ function buildFighter(scene, look) {
   const root = new THREE.Group(); root.add(lean); scene.add(root);
   root.scale.setScalar(R.BODY.h / 2); // 村人は 2 の高さ → 体の当たりの背に合わせる
   const mats = []; obj.traverse((o) => { if (!o.isMesh) return; o.material = Array.isArray(o.material) ? o.material.map((x) => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) mats.push(x); });
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ color: 0x1a1820, transparent: true, opacity: 0.45, depthWrite: false })); // 白い床でもはっきり見える影
   sh.rotation.x = -Math.PI / 2; scene.add(sh);
   const bub = makeGuardLight(scene), trail = makeTrail(scene);
   return { obj, P, lean, root, mats, sh, bub, trail, yaw: 0, op: 1, flash: 0, gflash: 0, windT: 0, seed: Math.random() * 10 };
@@ -349,7 +352,7 @@ function poseFighter(V, f, t, dt, foe) {
   V.trail.update(V.hold ? 0 : dt, fxc, fxc === 0xd8ecff ? 0.14 : 0.22);
   // かげ：真下の足場に
   const g = R.groundUnder(f.x, f.z, f.y + 0.01);
-  V.sh.visible = !!g; if (g) { const k = Math.max(0.3, 1 - (f.y - g.y1) / 6); V.sh.position.set(f.x, g.y1 + 0.02, f.z); V.sh.scale.setScalar(k); V.sh.material.opacity = 0.3 * k; }
+  V.sh.visible = !!g; if (g) { const k = Math.max(0.3, 1 - (f.y - g.y1) / 6); V.sh.position.set(f.x, g.y1 + 0.02, f.z); V.sh.scale.setScalar(k); V.sh.material.opacity = 0.45 * k; }
 }
 
 // 飛び道具の見た目（矢・火の玉・呪いの玉）
