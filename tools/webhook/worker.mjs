@@ -3263,7 +3263,7 @@ export const MT_POCKETS = [
 export const MT_MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 }, MT_XQ = 10, MT_UP0 = 0.125;
 export const MT_DRAW = MT_POCKETS.map((ps) => { const N = ps.length, o = {}; for (const c of ps) { const q = c === 'out2' ? 'out' : c; o[q] = (o[q] || 0) + 1 / N; } return o; }).map((o, k) => (k ? { ...o } : { ...o, up: MT_UP0, out: o.out + (o.up - MT_UP0) }));
 // JP ルーレット（12/19）：最上段に上がった時に回る。止まる目（jr）もここで引く。目の平均は MT_MULT.jp と同じ（払い戻しは変わらない）
-export const MT_JPR = [30, 60, 40, 100, 30, 50, 120, 40, 80, 50];
+export const MT_JPR = [30, 60, 40, 120, 50, 60]; // 6 面
 export function mtDrawBall(rnd) {
   const path = []; let k = 0, jr = -1;
   for (let i = 0; i < 40; i++) {

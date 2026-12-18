@@ -224,7 +224,7 @@ export function openMedal(root, opts = {}) {
   for (const a of rodA) { const c = mesh(new THREE.CylinderGeometry(ROD, ROD, CAGE_Y1 - CAGE_Y0, 8), GOLD, machine); c.position.set(CAGE * Math.cos(a), (CAGE_Y0 + CAGE_Y1) / 2, CAGE * Math.sin(a));
     for (let k = 0; k < NS; k++) { const cl = mesh(new THREE.CylinderGeometry(ROD + 0.004, ROD + 0.004, 0.02, 10), GOLD, machine); cl.position.set(CAGE * Math.cos(a), ST[k].Y - 0.06, CAGE * Math.sin(a)); } }
   // 段ごとの物
-  const rings = [], gates = [], signTex = {}, signMats = [];
+  const rings = [], gates = [], signTex = {}, signMats = [], bands = [];
   // 字のふち：字が明るい色なら濃い茶、暗い色なら白（スマホでも読めるように太い縁取り）
   const edgeOf = (fg) => { const v = parseInt(fg.slice(1), 16), l = (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255; return l > 0.6 ? '#5a2208' : '#ffffff'; };
   const label = (g, t, x, y, px, fg, maxW) => { // 縁取りつきの太い字（1 行。はみ出す時は字を小さく）
@@ -257,12 +257,13 @@ export function openMedal(root, opts = {}) {
     { const b = mesh(annulus(CAGE + ROD + 0.012, BO - 0.006, 0.018, 0.006), std(STAGE_HEX[k], { r: 0.45 }), machine); b.position.y = Y - 0.02 - 0.006; // 土台は段ごとの色（段の境目が分かるように）
       tor(BO + 0.002, 0.009, Y - 0.038, GOLD, machine, 128);
       for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * Math.PI * 2; bolt((BO - 0.008) * Math.cos(a), Y - 0.02, (BO - 0.008) * Math.sin(a), machine, 0.005); }
-      if (k > 0) { // 土台の下の帯（段の色）と、段の名前（まわりに 6 つ。正面にも 1 つ来る）
-        const BH = 0.05, bt = canvasTex(2048, 96, (g, w, h) => { g.fillStyle = STAGE_CSS[k]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, w, 6); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h - 6, w, 6);
+      { // 土台の下の帯（段の色）と、段の名前（まわりに 6 つ。正面にも 1 つ来る）。1 段目は下の台の胴の上の方に巻く（縦の柱の外）
+        const BH = 0.05, bR = k ? BO : TOPR + 0.06, bY = k ? Y - 0.044 : -0.066, bt = canvasTex(2048, 96, (g, w, h) => { g.fillStyle = STAGE_CSS[k]; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, w, 6); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h - 6, w, 6);
           for (let i = 0; i < 6; i++) label(g, R.STAGES[k].name, ((i + 0.5) * w) / 6, h / 2 + 3, 66, '#ffffff', w / 6 - 40); });
-        const band = mesh(new THREE.CylinderGeometry(BO, BO, BH, 128, 1, true), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.5, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.25 }), machine, false);
-        band.position.y = Y - 0.044 - BH / 2; band.rotation.y = -Math.PI / 6; // 6 つのうち 1 つを正面（+z）に。帯の u=0 は +z、字のまん中は u=1/12
-        tor(BO + 0.002, 0.006, Y - 0.044 - BH, GOLD, machine, 128); } }
+        const band = mesh(new THREE.CylinderGeometry(bR, bR, BH, 128, 1, true), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.5, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.25 }), machine, false);
+        bands[k] = band; band.material.transparent = true;
+        band.position.y = bY - BH / 2; band.rotation.y = -Math.PI / 6; // 6 つのうち 1 つを正面（+z）に。帯の u=0 は +z、字のまん中は u=1/12
+        tor(bR + 0.002, 0.006, bY - BH, GOLD, machine, 128); if (!k) tor(bR + 0.002, 0.006, bY, GOLD, machine, 128); } }
     // 外のガラス（前は低く、うしろは高い）と、金のわく
     if (k < NS - 1) {
       const G = GLASS_R(k), y0 = Y - 0.02, top = (rr0, th) => Y + P.glassTop(th);
@@ -344,38 +345,42 @@ export function openMedal(root, opts = {}) {
     tor(0.43, 0.012, Y3 - 0.03, GOLD, machine, 96);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, arc = mesh(new THREE.TorusGeometry(0.43, 0.004, 6, 48, Math.PI / 2), GOLD, machine, false); arc.position.y = Y3 - 0.03; arc.rotation.set(0, -a, 0); } // ドームの金の骨
     const fin = mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.06, 10), GOLD, machine); fin.position.y = Y3 - 0.03 + 0.43 + 0.02; }
-  // JP ルーレット（12/19 本人：いちばん上の段の、その上の空いた所に。見本の動画のように）。正面を向いた円板で、目は R.JPR。
-  //   最上段に上がった時に回り、だんだん遅くなって、上の矢印の所で受け口が決めた目（jr）に止まる。止まった目がその回の JP の倍率
-  const RW = 0.2, NJ = R.JPR.length, SEG = (Math.PI * 2) / NJ;
+  // JP ルーレット（12/19 本人：いちばん上の段の、その上の空いた所に。「6 面の暗いのが回る。正面からじゃなくて」）。
+  //   暗い色の 6 面の筒（六角の柱）が、たての軸で横に回る。面ごとに JP の倍率（R.JPR）。前の金の矢印 2 つ（上と下）の間に来た面が当たり。
+  //   最上段に上がった時に回り、だんだん遅くなって、受け口が決めた目（jr）の面が前に来て止まる。止まった目がその回の JP の倍率
+  const RD = 0.2, HD = 0.15, NJ = R.JPR.length, SEG = (Math.PI * 2) / NJ, AP = RD * Math.cos(Math.PI / NJ); // 角までの半径・高さ・面の数・面のまん中までの距離
   const FIN_TOP = Y3 - 0.03 + 0.43 + 0.05; // ドームの上の金具の上のはし
-  const RWY = FIN_TOP + 0.05 + RW;          // 円板のまん中
-  const RTOP = RWY + RW + 0.07;             // 矢印の上のはし（カメラに入れる）
-  const wheel = new THREE.Group(); wheel.position.set(0, RWY, 0); machine.add(wheel);
-  const wheelTex = canvasTex(1024, 1024, (g, w) => {
-    const c = w / 2, r0 = c - 4;
-    for (let i = 0; i < NJ; i++) { // 目 i はキャンバスの角度 −90°＋i×SEG（上から時計回り）。3D では π/2 − i×SEG
-      const v = R.JPR[i], [bg, fg] = JPR_COL[v] || ['#ffffff', '#7a4a1e'], a0 = -Math.PI / 2 + (i - 0.5) * SEG;
-      g.fillStyle = bg; g.beginPath(); g.moveTo(c, c); g.arc(c, c, r0, a0, a0 + SEG); g.closePath(); g.fill();
-      g.strokeStyle = '#7a3a0e'; g.lineWidth = 10; g.stroke();
-      g.save(); g.translate(c, c); g.rotate(i * SEG); label(g, `×${v}`, 0, -r0 * 0.68, 118, fg, 2 * r0 * 0.6 * Math.sin(SEG / 2)); g.restore();
-    }
-    g.lineWidth = 16; g.strokeStyle = '#7a3a0e'; g.beginPath(); g.arc(c, c, r0 - 6, 0, 7); g.stroke();
+  const DY = FIN_TOP + 0.06 + HD / 2;       // 筒のまん中の高さ
+  const RW = RD + 0.02;                     // 横の広さ（カメラに入れる）
+  const RTOP = DY + HD / 2 + 0.1;        // 上の矢印の上のはし（カメラに入れる）
+  const wheel = new THREE.Group(); wheel.position.set(0, DY, 0); machine.add(wheel); // 回る筒（rotation.y）
+  const DRUM = std(0x161a2a, { r: 0.25, m: 0.4 });
+  { const body = mesh(new THREE.CylinderGeometry(RD, RD, HD, NJ, 1), DRUM, wheel); body.rotation.y = Math.PI / NJ; // 面のまん中が角度 i×SEG に来る向き
+    for (const sy of [-1, 1]) { const cap = mesh(new THREE.CylinderGeometry(RD + 0.004, RD + 0.004, 0.012, NJ, 1), GOLD, wheel); cap.rotation.y = Math.PI / NJ; cap.position.y = sy * (HD / 2 + 0.006); } // 上下の金のふち
+    const fin = mesh(new THREE.ConeGeometry(0.03, 0.05, NJ), GOLD, wheel); fin.position.y = HD / 2 + 0.012 + 0.025; } // てっぺんの金のかざり
+  const panelMats = R.JPR.map((v, i) => {
+    const [bg, fg] = JPR_COL[v] || ['#ffffff', '#7a4a1e'];
+    const t = canvasTex(512, 384, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a3048'); gr.addColorStop(0.5, '#12152a'); gr.addColorStop(1, '#2a3048'); g.fillStyle = gr; g.fillRect(0, 0, w, h); // 暗い面
+      g.lineWidth = 14; g.strokeStyle = bg; rr(g, 16, 16, w - 32, h - 32, 26); g.stroke(); // 目の色のふち
+      label(g, `×${v}`, w / 2, h / 2 + 8, 190, v >= 100 ? '#ffe060' : '#ffffff', w - 70);
+    });
+    const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35 });
+    const p = mesh(new THREE.PlaneGeometry(RD * 0.9, HD * 0.86), m, wheel, false), a = i * SEG; // 面 i：角度 a（x＝sin・z＝cos）。rotation.y＝−i×SEG で前（+z）に来る
+    p.position.set((AP + 0.0015) * Math.sin(a), 0, (AP + 0.0015) * Math.cos(a)); p.rotation.y = a;
+    return m;
   });
-  const wheelMat = new THREE.MeshStandardMaterial({ map: wheelTex, roughness: 0.45, emissive: 0xffffff, emissiveMap: wheelTex, emissiveIntensity: 0.2 });
-  { const body = mesh(new THREE.CylinderGeometry(RW, RW, 0.03, 96), ORANGE_D, wheel); body.rotation.x = Math.PI / 2; // 円板の厚み（向きは z）
-    const face = mesh(new THREE.CircleGeometry(RW - 0.004, 96), wheelMat, wheel, false); face.position.z = 0.0152; // 目の面（正面）
-    const rim = tor(RW + 0.008, 0.012, RWY, GOLD, machine, 128); rim.rotation.x = 0; } // 外の金のわく（回らない。正面を向いた輪）
-  { const hub = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.03, 48), GOLD, machine); hub.rotation.x = Math.PI / 2; hub.position.set(0, RWY, 0.03); // まん中の金具（回らない）
-    const ht = canvasTex(256, 256, (g, w) => { g.fillStyle = '#e8302a'; g.beginPath(); g.arc(w / 2, w / 2, w / 2 - 4, 0, 7); g.fill(); label(g, 'JP', w / 2, w / 2 + 6, 120, '#fff3a0', w - 60); });
-    const hf = mesh(new THREE.CircleGeometry(0.042, 48), new THREE.MeshStandardMaterial({ map: ht, roughness: 0.4, emissive: 0xffffff, emissiveMap: ht, emissiveIntensity: 0.3 }), machine, false); hf.position.set(0, RWY, 0.0452); }
-  { const post = mesh(new THREE.CylinderGeometry(0.016, 0.02, RWY - FIN_TOP, 12), GOLD, machine); post.position.set(0, (RWY + FIN_TOP) / 2, -0.03); } // 円板をささえる柱（うしろ）
-  for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; lamp(new THREE.Vector3((RW + 0.03) * Math.cos(a), RWY + (RW + 0.03) * Math.sin(a), 0.006), i % 2 ? 0xff7a3a : 0xfff0a0, machine); } // まわりの電球
-  { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(-0.034, 0.07); s.lineTo(0.034, 0.07); s.closePath(); // 上の矢印（下向き。回らない）
-    const pg = new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1 });
-    const pt = mesh(pg, std(0xe8302a, { r: 0.35, e: 0.25 }), machine); pt.position.set(0, RWY + RW - 0.035, 0.026);
-    const pb = mesh(new THREE.SphereGeometry(0.012, 12, 8), GOLD, machine); pb.position.set(0, RWY + RW + 0.03, 0.046); }
-  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const l = mesh(leafG, i % 2 ? LEAF : LEAF2, machine); l.position.set(sd * (RW + 0.03), RWY - RW * 0.55, -0.03 + i * 0.008); l.rotation.set(0, sd > 0 ? 0 : Math.PI, -0.25 - i * 0.14); } // 下の左右のヤシの葉
-  wheel.rotation.z = 1 * SEG; // はじめは ×60 の目を上に
+  { const base = mesh(new THREE.CylinderGeometry(RD + 0.02, RD + 0.03, 0.02, 48), GOLD, machine); base.position.y = DY - HD / 2 - 0.012 - 0.008 - 0.01; // 回らない台（筒との間は 1cm あける）
+    const post = mesh(new THREE.CylinderGeometry(0.02, 0.024, base.position.y - 0.01 - FIN_TOP, 12), GOLD, machine); post.position.y = (base.position.y - 0.01 + FIN_TOP) / 2; } // 台をささえる柱
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; lamp(new THREE.Vector3((RD + 0.024) * Math.sin(a), DY - HD / 2 - 0.022, (RD + 0.024) * Math.cos(a)), i % 2 ? 0xff7a3a : 0xfff0a0, machine); } // 台のまわりの電球
+  { const tri = (dn) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(-0.03, dn * 0.05); s.lineTo(0.03, dn * 0.05); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }); };
+    const RED = std(0xe8302a, { r: 0.35, e: 0.3 });
+    const AY = DY + HD / 2 + 0.078; // 上の金の腕の高さ（てっぺんのかざりより上）
+    const up = mesh(tri(1), RED, machine); up.position.set(0, AY - 0.008 - 0.052, RD + 0.025); // 前の矢印（下向き。腕からつり下げる。回らない。筒の角より前）
+    const arm = mesh(new THREE.CylinderGeometry(0.008, 0.008, 2 * RD + 0.07, 10), GOLD, machine); arm.rotation.x = Math.PI / 2; arm.position.set(0, AY, 0.005); // 上の腕（前からうしろへ）
+    const bpY = DY - HD / 2 - 0.02, pole = mesh(new THREE.CylinderGeometry(0.01, 0.01, AY - bpY, 10), GOLD, machine); pole.position.set(0, (AY + bpY) / 2, -RD - 0.03); } // うしろの柱（台から腕まで）
+  for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const l = mesh(leafG, i % 2 ? LEAF : LEAF2, machine); l.position.set(sd * (RD + 0.04), DY - HD / 2 - 0.03, -0.06 + i * 0.01); l.rotation.set(0, sd > 0 ? 0 : Math.PI, -0.25 - i * 0.14); } // 下の左右のヤシの葉
+  wheel.rotation.y = -R.JPR.indexOf(R.MULT.jp) * SEG; // はじめは ×60 の面を前に
   // ボール
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 24, 16), (() => { const bt = ballTex(); return new THREE.MeshStandardMaterial({ map: bt, roughness: 0.3, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.35 }); })()); ball.castShadow = true; ball.visible = false; scene.add(ball);
   const ballLight = new THREE.PointLight(0xfff0c0, 0, 0.8, 1.5); scene.add(ballLight);
@@ -493,18 +498,18 @@ export function openMedal(root, opts = {}) {
   // JP ルーレット：はやく回り始め、だんだん遅くなって、受け口が決めた目（jr）が上の矢印に来て止まる → 光る → ボールが最上段を転がる
   const RL = { on: false, t: 0, from: 0, D: 0, dur: 4.2, jr: 1, last: 0, done: false, flash: 0 };
   function rlStart(jr) {
-    const from = wheel.rotation.z, tgt = jr * SEG, d = (((from - tgt) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const from = wheel.rotation.y, tgt = -jr * SEG, d = (((from - tgt) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     Object.assign(RL, { on: true, t: 0, from, D: 4 * 2 * Math.PI + d, jr, last: Math.round(from / SEG), done: false, flash: 0 });
     sfx('arc-spin', { vol: 0.6 }); say('<b>JP ルーレット!!</b>', 9, true);
   }
   function rlTick(dt) {
-    if (RL.flash > 0) { RL.flash = Math.max(0, RL.flash - dt); wheelMat.emissiveIntensity = RL.flash > 0 && Math.sin(RL.flash * 18) > 0 ? 0.75 : 0.2; }
+    if (RL.flash > 0) { RL.flash = Math.max(0, RL.flash - dt); panelMats[RL.jr].emissiveIntensity = RL.flash > 0 && Math.sin(RL.flash * 18) > 0 ? 1.1 : 0.35; } // 止まった面を光らせる
     if (!RL.on) return;
     RL.t += dt; const u = Math.min(1, RL.t / RL.dur);
-    wheel.rotation.z = RL.from - RL.D * (1 - (1 - u) ** 3);
-    const i = Math.round(wheel.rotation.z / SEG); if (i !== RL.last) { RL.last = i; if (u < 1) sfx('arc-tick', { vol: 0.35, rate: 0.85 + 0.7 * (1 - u) }); }
+    wheel.rotation.y = RL.from - RL.D * (1 - (1 - u) ** 3);
+    const i = Math.round(wheel.rotation.y / SEG); if (i !== RL.last) { RL.last = i; if (u < 1) sfx('arc-tick', { vol: 0.35, rate: 0.85 + 0.7 * (1 - u) }); }
     if (u >= 1) {
-      RL.on = false; RL.done = true; RL.flash = 1.6; wheel.rotation.z = RL.jr * SEG;
+      RL.on = false; RL.done = true; RL.flash = 1.6; wheel.rotation.y = -RL.jr * SEG;
       const v = R.JPR[RL.jr]; sfx('arc-stop', { vol: 0.7 }); if (v >= 100) sfx('arc-reach', { vol: 0.7 });
       say(`JP は <b>×${v}</b>（${v * (B ? B.bet : W.bet)} 枚）に決定!`, 3, true);
     }
@@ -572,7 +577,7 @@ export function openMedal(root, opts = {}) {
       const dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el)); let lo2 = 0.3, hi2 = 12;
       for (let i = 0; i < 28; i++) { const D = (lo2 + hi2) / 2; place(tgt, dir, D); const e = ext(pts); if (e.x1 - e.x0 < mw && e.y1 - e.y0 < mh) hi2 = D; else lo2 = D; }
       place(tgt, dir, hi2); const e = ext(pts), vh = 2 * hi2 * Math.tan((camera.fov * Math.PI) / 360);
-      if (dy === 'low') dy = Math.max(0, (0.92 - (e.y1 - e.y0) / 2) * 0.95); // 縦長の画面：寄せた段を下の方に置き、上に次の段が見えるように
+      if (dy === 'low') dy = Math.max(0, (0.8 - (e.y1 - e.y0) / 2) * 0.95); // 下のはしにその段の帯（段の名前）が切れずに入る // 縦長の画面：寄せた段を下の方に置き、上に次の段が見えるように
       const upv = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       camera.position.addScaledVector(upv, ((e.y0 + e.y1) / 2 + dy) * vh / 2).addScaledVector(rt, ((e.x0 + e.x1) / 2) * vh * asp / 2); camera.updateMatrixWorld();
       out.p.copy(camera.position); out.q.copy(camera.quaternion);
@@ -584,10 +589,10 @@ export function openMedal(root, opts = {}) {
     //   横は、といの左右のはし（ボールが転がる所）まで。縦長のスマホでも段が画面の横いっぱいになる
     //   カメラはボールを追わない（12/18 本人：酔う）。段ごとに固定の位置で、その段のといの左右のはしまで入る
     for (let k = 0; k < NS; k++) { const s = ST[k], Rt = RT(k), Rg = k < NS - 1 ? GLASS_R(k) : Rt + 0.06, Rx = Rt * Math.sin(P.END) + 0.07, Zx = Rt * Math.cos(P.END);
-      // 横長（PC）は、下の土台を入れず（といの下のはしまで）段をまん中に。最上段は上の JP ルーレットも入れる（12/19）
-      const tall = asp < 0.8, pts = [V(-Rx, s.Y + ROLL_UP, Zx), V(Rx, s.Y + ROLL_UP, Zx), tall ? V(0, s.Y - 0.03, Rg + 0.02) : V(0, s.Y + ROLL_UP - 0.04, Rt + TW + 0.02), V(0, s.Y + HOOD_H + SIGN_H + 0.02, -s.r - 0.06)];
+      // 横長（PC）は、その段の下の帯（段の名前）まで入れて段をまん中に。最上段は上の JP ルーレットも入れる（12/19）
+      const tall = asp < 0.8, pts = [V(-Rx, s.Y + ROLL_UP, Zx), V(Rx, s.Y + ROLL_UP, Zx), k === NS - 1 && !tall ? V(0, s.Y + ROLL_UP - 0.04, Rt + TW + 0.02) : k ? V(0, s.Y - 0.1, Rg + 0.02) : V(0, -0.12, TOPR + 0.06), V(0, s.Y + HOOD_H + SIGN_H + 0.02, -s.r - 0.06)];
       if (k === NS - 1) pts.push(V(-RW - 0.05, RTOP, 0), V(RW + 0.05, RTOP, 0));
-      fitTo(V(0, s.Y, 0), 0.32, pts, 1.9, tall ? 1.75 : 1.8, CAMS.st[k], tall ? 'low' : k === NS - 1 ? 0 : 0.3); } // 横長：段を少し下へ（下の土台を減らし、上に次の段が少し見える）
+      fitTo(V(0, s.Y, 0), 0.32, pts, 1.9, tall ? 1.75 : 1.8, CAMS.st[k], tall ? 'low' : 0); } // 横長：段を少し下へ。下のはしにその段の帯（段の名前）。上の段の帯は寄ると消す
     applyCam();
   }
   const CAM = { f: 0, k: 0, from: 0, to: 0, t: 1 }, cp1 = new THREE.Vector3(), cq1 = new THREE.Quaternion();
@@ -629,6 +634,8 @@ export function openMedal(root, opts = {}) {
     if (sayT > 0) { sayT -= dt; if (sayT <= 0) { sayEl.innerHTML = B ? (B.k ? `${R.STAGES[B.k].name}` : 'ころころ…') : DEF(); sayEl.classList.remove('big'); } }
     const fast = jpFlash > 0 || RL.on || RL.flash > 0 || (B && B.ph === 'sit' && B.code !== 'out' && B.code !== 'out2');
     // いまの段：右上の札を光らせ、その段を前から明るく照らす（段が変わる時だけ、カメラといっしょに移る）
+    // 段の名前の帯：寄っている時は、いまの段とその下だけ見せる（上の段の帯が大きく入って、どの段か分かりにくくならないように）
+    for (let k = 0; k < NS; k++) { const op = 1 - ease(CAM.f) * Math.min(1, Math.max(0, k - CAM.k)); bands[k].material.opacity = op; bands[k].visible = op > 0.01; }
     const lvK = Math.round(CAM.k); if (lvK !== lvShown) { lvShown = lvK; for (const e of lvEls) e.classList.toggle('on', +e.dataset.k === lvK); }
     { const a = Math.max(0, Math.min(NS - 1, Math.floor(CAM.k))), b2 = Math.min(NS - 1, a + 1), fr = CAM.k - a, y = ST[a].Y + (ST[b2].Y - ST[a].Y) * fr, rt = RT(a) + (RT(b2) - RT(a)) * fr;
       stLight.position.set(0, y + 0.4, rt + 0.55); stLight.intensity = 1.3 * ease(CAM.f); }
@@ -677,7 +684,7 @@ export function openMedal(root, opts = {}) {
     get gate() { return R.gateAt(T); }, fire, ballHits, sweep, pause,
     setBet: (b) => { setBet(b); drawUI(); }, setN: (n) => { if (!live) { W = { ...W, n }; drawUI(); } },
     force: (seq, jr = null) => { forceSeq = seq ? [...seq] : null; forceJr = jr; },
-    get roulette() { return { on: RL.on, done: RL.done, jr: RL.jr, rot: wheel.rotation.z, top: ((Math.round(wheel.rotation.z / SEG) % NJ) + NJ) % NJ }; },
+    get roulette() { return { on: RL.on, done: RL.done, jr: RL.jr, rot: wheel.rotation.y, front: ((Math.round(-wheel.rotation.y / SEG) % NJ) + NJ) % NJ }; },
     // 早送り：ボールが ph になるまで（さらに t 秒）。門が下がるまで：openGate()
     seek: (ph, t = 0) => { for (let i = 0; i < 20000 && B && B.ph !== ph; i++) advance(1 / 60); for (let i = 0; i < t * 60 && B; i++) advance(1 / 60); intro = 0; CAM.f = 1; CAM.k = CAM.from = CAM.to = B ? (B.ph === 'rise' ? B.k2 : B.k) : 0; CAM.t = 1; applyCam(); },
     openGate: () => { for (let i = 0; i < 2000 && !R.gateAt(T).open; i++) advance(1 / 60); advance(0.2); },
