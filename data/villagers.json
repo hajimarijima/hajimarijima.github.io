@@ -265,7 +265,8 @@
   "via": "dm",
   "joinedAt": "08:36",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "popular"
   ]
  },
  {
@@ -504,7 +505,8 @@
     "ch": "pink"
    }
   },
-  "lookAt": "2026-12-13T22:05:02.397Z"
+  "lookAt": "2026-12-13T22:05:02.397Z",
+  "cls": "cleric"
  },
  {
   "key": "c9bb5b3e6b",
@@ -4471,7 +4473,19 @@
   "hidden": false,
   "display": "ko.ta.dayo4649",
   "via": "dm",
-  "joinedAt": "22:19"
+  "joinedAt": "22:19",
+  "look": {
+   "body": "none",
+   "seed": 45,
+   "opt": {
+    "sk": 4,
+    "hs": "bangs",
+    "hc": 2,
+    "es": "tall",
+    "ec": 2
+   }
+  },
+  "lookAt": "2026-12-18T01:30:51.983Z"
  },
  {
   "key": "4efa438e50",
@@ -4502,12 +4516,29 @@
   "source": "comment",
   "birthday": "03-05",
   "profile": {
-   "food": "魚"
+   "food": "カレー"
   },
   "hidden": false,
   "display": "ayu.y0305",
   "via": "dm",
-  "joinedAt": "21:51"
+  "joinedAt": "21:51",
+  "profileAt": "2026-12-18T13:09:38.607Z",
+  "look": {
+   "body": "none",
+   "seed": 154,
+   "opt": {
+    "sk": 2,
+    "hs": "long",
+    "hc": 1,
+    "es": "big",
+    "ec": 0,
+    "br": "thick",
+    "la": 1,
+    "mo": "open",
+    "ch": "pink"
+   }
+  },
+  "lookAt": "2026-12-18T13:09:14.085Z"
  },
  {
   "key": "af4954f2e3",

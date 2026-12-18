@@ -161,8 +161,35 @@
    "home": "hut_2",
    "note": 3,
    "kind": "villager"
+  },
+  {
+   "id": "v13-0",
+   "day": 13,
+   "from": "2509e73e56",
+   "to": "633726f856",
+   "home": "hut_0",
+   "note": 0,
+   "kind": "villager"
+  },
+  {
+   "id": "v13-1",
+   "day": 13,
+   "from": "c7a34776d8",
+   "to": "2843a0d0a9",
+   "home": "hut_0",
+   "note": 1,
+   "kind": "villager"
+  },
+  {
+   "id": "v13-2",
+   "day": 13,
+   "from": "a340921f35",
+   "to": "37a4bb4787",
+   "home": "hut_2",
+   "note": 2,
+   "kind": "villager"
   }
  ],
  "seen": [],
- "day": 12
+ "day": 13
 }
