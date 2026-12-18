@@ -164,7 +164,8 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールと絵のめり込みを早送りで確かめる仕組み');
     assert.ok(/R\.JPR/.test(g) && /function rlStart\(jr\)/.test(g) && /rlStart\(B\.jr\)/.test(g) && /m\.jr/.test(g), '12/19：最上段の上の JP ルーレットは、受け口が決めた目（jr）で止まる');
     assert.ok(/'arc-spin'/.test(g) && /'arc-stop'/.test(g), 'ルーレットの音');
-    assert.ok(/class="md-lv"/.test(g) && /STAGE_HEX\[k\]/.test(g), '12/19：段ごとの色といまの段の札');
+    assert.ok(!/md-lv/.test(g) && !/STAGES\[k\]\.name/.test(g) && /STAGE_HEX\[k\]/.test(g), '12/19：段ごとの色は残し、段の名前の字（帯・札）はなし');
+    assert.ok(!/枚 GET/.test(g) && !/に決定/.test(g) && /c === 'jp'\) rlStart\(B\.jr\)/.test(g), '12/19：JP に入ってから抽選。知らせは枚数だけ');
     for (const f of ['js/medal/physics.js']) assert.ok(!/マイクラ|マインクラフト/.test(read(f)), f + '：使わない言葉');
   });
 
