@@ -192,6 +192,8 @@ function buildWorld(scene) {
   const sideT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#8a6242', '#7a563a', '#94704c', '#6e4c32'], 5); g.fillStyle = '#5cb84a'; g.fillRect(0, 0, w, 3); g.fillStyle = '#4ea83e'; for (let x = 0; x < w; x += 2) g.fillRect(x, 3, 1, 1 + (x % 3)); });
   const stoneT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#9a9a94', '#8a8a84', '#a8a8a0', '#7e7e78'], 7); g.fillStyle = '#6e6e68'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); });
   const woodT = pixTex(16, 4, (g, w, h) => { noise(g, w, h, ['#b88a52', '#a87a44', '#c4965e'], 11); g.fillStyle = '#7a5430'; g.fillRect(0, h - 1, w, 1); });
+  const slabT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#c8c4b4', '#bab6a6', '#d4d0c0', '#b0ac9c'], 17); g.fillStyle = '#58b046'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); g.fillStyle = '#9a968a'; g.fillRect(0, 8, w, 1); g.fillRect(8, 0, 1, h); });
+  const darkT = pixTex(4, 4, (g, w, h) => noise(g, w, h, ['#3a3430', '#2e2a26', '#443c36'], 19));
   const planks = []; // 浮いた足場（キャラの手前に来たら すける）
   // まわりは海（島の下の方に広がる。波の明るい点）
   const seaT = pixTex(32, 32, (g, w, h) => { noise(g, w, h, ['#2f7fc8', '#2a74bc', '#3688d0', '#2b78c2'], 13); g.fillStyle = '#9fd4f4'; for (let i = 0; i < 14; i++) g.fillRect((i * 13) % w, (i * 7) % h, 3, 1); });
@@ -204,14 +206,14 @@ function buildWorld(scene) {
     const W = sf.x1 - sf.x0, D = sf.z1 - sf.z0, H = sf.y1 - sf.y0;
     let mats;
     if (sf.id === 'island') { const sx = lam(rep(sideT, W, 1)), sz = lam(rep(sideT, D, 1)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; }
-    else if (sf.id === 'platC') { const w = lam(rep(woodT, W, 1)); mats = [w, w, lam(rep(woodT, W, D * 2)), w, w, w]; } // まん中の高い足場：木の板
-    else { const sx = lam(rep(stoneT, W, 0.5)), sz = lam(rep(stoneT, D, 0.5)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; } // 左右の低い足場：草をのせた石の板
+    else if (sf.id === 'platC') { const w = lam(rep(woodT, W, 1)); mats = [w, w, lam(rep(woodT, W, D * 2)), lam(rep(darkT, W, D)), w, w]; } // まん中の高い足場：木の板（裏は暗く＝浮いて見える）
+    else { const sx = lam(rep(stoneT, W, 0.5)), sz = lam(rep(stoneT, D, 0.5)), top = lam(rep(slabT, W / 2, D / 2)); mats = [sz, sz, top, lam(rep(darkT, W, D)), sx, sx]; } // 左右の低い足場：ふちに草の生えた石の板（地面の草と見分けがつく色）
     if (!sf.solid) for (const x of new Set(mats)) x.transparent = true;
     const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mats); b.position.set((sf.x0 + sf.x1) / 2, (sf.y0 + sf.y1) / 2, (sf.z0 + sf.z1) / 2); scene.add(b);
     if (!sf.solid) {
       planks.push(b);
       // 浮いていることが分かるように：真下の地面に影・板の下にたれる根（当たりはない）
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x0a2a10, transparent: true, opacity: 0.22, depthWrite: false }));
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x0a2a10, transparent: true, opacity: 0.32, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.set(b.position.x, 0.015, b.position.z); scene.add(sh);
       const root = new THREE.MeshLambertMaterial({ color: sf.id === 'platC' ? 0x7a5430 : 0x4e8a3a });
       for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35 + (i % 2) * 0.25, 0.1), root); v.position.set(sf.x0 + W * (0.15 + i * 0.23), sf.y0 - 0.17 - (i % 2) * 0.12, sf.z1 - 0.06); scene.add(v); }
@@ -225,7 +227,7 @@ function buildWorld(scene) {
     for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 4) box(0.24, Wl.h + 0.15, 0.24, x, (Wl.h + 0.15) / 2, z, post);
     for (const y of [0.5, Wl.h - 0.12]) box(0.12, 0.16, Wl.z * 2, x, y, 0, rail);
   }
-  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 1.6 + (i % 3) * 0.35, 0.5, x + 0.55, (1.6 + (i % 3) * 0.35) / 2, -Wl.z - 0.25, rock); // 奥の岩の壁（でこぼこ）
+  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 1.0 + (i % 3) * 0.25, 0.5, x + 0.55, (1.0 + (i % 3) * 0.25) / 2, -Wl.z - 0.25, rock); // 奥の岩の壁（でこぼこ。低めにして浮いた足場と重ねて見せない）
   for (let x = -Wl.x; x <= Wl.x + 1e-6; x += Wl.x / 5) box(0.2, 0.72, 0.2, x, 0.36, Wl.z + 0.12, post); // 手前の低い柵
   box(Wl.x * 2, 0.14, 0.12, 0, 0.62, Wl.z + 0.12, rail);
   // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
@@ -425,14 +427,15 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
     // カメラ：自分のキャラに固定。いつも正面から・同じ見下ろし角度・同じ距離（寄り引きしない）。自分はまん中より少し下に映る。動くと舞台が流れて見える
-    const PITCH = 0.62, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
+    const PITCH = 0.5, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
     const tv = new V3();
     function camera(dt) {
       const me = S.a, yaw = 0, tan = Math.tan((cam.fov * Math.PI) / 360);
-      const half = cam.aspect < 1 ? 4.2 : 8.5; // 自分のまわりに見える横の幅（相手がだいたい入る）。画面の大きさだけで決まる
-      const d = Math.max(14, Math.min(60, half / (tan * cam.aspect))), lift = 0.16 * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る
+      // 距離は画面の形だけで決まる（寄り引きしない）。PC＝まわりが横に広く見える。スマホ＝体の高さが画面の 1/6 くらい（相手が外なら矢印）
+      const d = cam.aspect < 1 ? (R.BODY.h * 6) / (2 * tan) : Math.max(14, Math.min(60, 8.5 / (tan * cam.aspect)));
+      const lift = (cam.aspect < 1 ? 0.02 : 0.16) * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る（スマホは足もとが下から 4 割の所＝操作ボタンの上）
       const k = camAt.init ? 1 - Math.exp(-dt * 14) : 1; camAt.init = true;
       camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z += (me.z - camAt.z) * k; camAt.d = d; camAt.yaw = yaw;
       const h = Math.cos(PITCH) * d;
@@ -442,7 +445,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const arw = root.querySelector('#pvarw'), hudEl = root.querySelector('.pv-hud');
     function arrow() {
       const o = S.b; cam.updateMatrixWorld(); tv.set(o.x, o.y + 0.9, o.z).project(cam);
-      const inside = tv.z < 1 && Math.abs(tv.x) < 0.97 && Math.abs(tv.y) < 0.97;
+      const inside = tv.z < 1 && Math.abs(tv.x) < 1.06 && Math.abs(tv.y) < 1.06; // 体が少しでも見えている間は出さない
       arw.classList.toggle('on', !inside); if (inside) return;
       const w = host.clientWidth, h = host.clientHeight; let vx = tv.x, vy = -tv.y; if (tv.z > 1) { vx = -vx; vy = -vy; }
       const top = hudEl.offsetHeight + 34, bot = h - (pad ? 236 : 26), cx = w / 2, cy = (top + bot) / 2, ang = Math.atan2(vy, vx);
