@@ -62,7 +62,7 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 .md-app{position:fixed;inset:0;display:flex;flex-direction:column;height:100dvh;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#3a2a18;-webkit-user-select:none;user-select:none}
 .md-top,.md-bot{flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(#fff6e6,#ffe7c4);box-sizing:border-box;min-width:0}
 .md-top{height:calc(52px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);border-bottom:2px solid #e8a04a}
-.md-bot{height:calc(96px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:2px solid #e8a04a;gap:10px}
+.md-bot{height:calc(136px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:2px solid #e8a04a;gap:10px}
 .md-back{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 8px;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;font-weight:800;font-size:14px;text-decoration:none;white-space:nowrap;box-sizing:border-box}
 .md-title{flex:1;min-width:0;font-size:min(17px,4.4vw);font-weight:900;white-space:nowrap;overflow:hidden;color:#c2560e}
 .md-snd{flex:none;width:36px;height:36px;display:grid;place-items:center;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;padding:0;cursor:pointer;box-sizing:border-box}
@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 .md-cnt i.md{background:radial-gradient(circle at 38% 34%,#ffffff,#d8dde4 50%,#8a94a0);box-shadow:inset 0 0 0 2px #6a7480,inset 0 0 0 5px #c4ccd6}
 .md-ic{display:flex;align-items:center;gap:3px;font-weight:800;font-size:11px;line-height:13px;color:#7a4a1e;white-space:nowrap;font-variant-numeric:tabular-nums}
 .md-ic i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff3a8,#f2c440 55%,#b8861c)}
-.md-buy{flex:none;height:28px;padding:0 10px;border:2px solid #b8540e;border-radius:10px;background:linear-gradient(#fff3a0,#ffc838);color:#7a2a08;font:900 12px system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-sizing:border-box}
+.md-buy{flex:1;min-width:0;height:56px;padding:0 10px;border:2px solid #b8540e;border-radius:14px;background:linear-gradient(#fff3a0,#ffc838);color:#7a2a08;font:900 15px system-ui,sans-serif;white-space:nowrap;overflow:hidden;cursor:pointer;box-sizing:border-box;touch-action:manipulation}
 .md-buy:disabled{filter:grayscale(.7);opacity:.5;cursor:default}
 .md-buy.go{animation:mdgo .7s ease-in-out infinite alternate}
 .md-buy .l{display:none}
@@ -86,15 +86,16 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 .md-say{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 20px);box-sizing:border-box;padding:6px 16px;border-radius:18px;background:rgba(58,42,24,.82);color:#fff6e0;font-weight:900;font-size:min(16px,4.2vw);white-space:nowrap;overflow:hidden;pointer-events:none}
 .md-say b{color:#ffd23a}
 .md-say.big{background:rgba(194,64,14,.9);font-size:min(20px,5.2vw)}
-.md-pan{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.md-pan{flex:1;min-width:0;max-width:440px;display:flex;flex-direction:column;gap:8px}
 .md-row{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
 .md-lab{flex:none;font-weight:900;font-size:13px;color:#7a4a1e;width:34px}
-.md-arw{flex:none;width:36px;height:34px;border:2px solid #e3b077;border-radius:10px;background:#fff;color:#c2560e;font:900 14px system-ui,sans-serif;padding:0;cursor:pointer;box-sizing:border-box}
+.md-arw{flex:none;width:52px;height:56px;border:2px solid #e3b077;border-radius:14px;background:#fff;color:#c2560e;font:900 20px system-ui,sans-serif;padding:0;cursor:pointer;box-sizing:border-box;touch-action:manipulation}
 .md-arw:disabled{opacity:.4;cursor:default}
-.md-bet{flex:none;min-width:44px;height:34px;display:grid;place-items:center;border-radius:10px;background:#3a2a18;color:#ffe27a;font-weight:900;font-size:17px;font-variant-numeric:tabular-nums;box-sizing:border-box}
-.md-unit{flex:none;font-weight:800;font-size:13px;color:#7a4a1e}
-.md-get{flex:none;min-width:70px;height:28px;padding:0 10px;display:flex;align-items:center;border-radius:10px;background:#fff;border:2px solid #f0c890;color:#c2400e;font-weight:900;font-size:15px;font-variant-numeric:tabular-nums;box-sizing:border-box}
-.md-fire{flex:none;width:80px;height:80px;border-radius:50%;border:3px solid #b8540e;background:radial-gradient(circle at 40% 34%,#fff3a0,#ffc838 45%,#f08a1a);color:#7a2a08;font:900 14px system-ui,sans-serif;white-space:nowrap;padding:0;cursor:pointer;box-sizing:border-box;box-shadow:0 4px 0 #a8480c}
+.md-bet{flex:none;min-width:56px;height:56px;display:grid;place-items:center;border-radius:14px;background:#3a2a18;color:#ffe27a;font-weight:900;font-size:24px;font-variant-numeric:tabular-nums;box-sizing:border-box}
+.md-unit{flex:none;font-weight:800;font-size:14px;color:#7a4a1e}
+.md-gw{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:14px;background:rgba(255,246,230,.92);border:2px solid #f0c890;font-weight:900;font-size:13px;color:#7a4a1e;white-space:nowrap;pointer-events:none}
+.md-get{flex:none;min-width:56px;height:26px;padding:0 8px;display:flex;align-items:center;border-radius:10px;background:#fff;color:#c2400e;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;box-sizing:border-box}
+.md-fire{flex:none;margin-left:auto;width:120px;height:120px;border-radius:50%;border:4px solid #b8540e;background:radial-gradient(circle at 40% 34%,#fff3a0,#ffc838 45%,#f08a1a);color:#7a2a08;font:900 19px system-ui,sans-serif;white-space:nowrap;padding:0;cursor:pointer;box-sizing:border-box;box-shadow:0 5px 0 #a8480c;touch-action:manipulation}
 .md-fire:disabled{filter:grayscale(.7);opacity:.55;cursor:default;box-shadow:none}
 .md-fire.go{animation:mdgo .9s ease-in-out infinite alternate}
 @keyframes mdgo{0%{transform:none}100%{transform:scale(1.06)}}
@@ -126,10 +127,10 @@ export function openMedal(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
   <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン"><i></i>島コイン <span>0</span></span></div></div>
-  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div></div>
+  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>
-    <div class="md-row"><span class="md-lab">獲得</span><span class="md-get">0 枚</span><button type="button" class="md-buy"><span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
+    <div class="md-row"><button type="button" class="md-buy"><span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
   </div><button type="button" class="md-fire">ボール発射</button></div></div>`;
   const $ = (s) => root.querySelector(s);
   const stageEl = $('.md-stage'), cntEl = $('.md-cnt'), cntN = $('.md-cnt span'), sayEl = $('.md-say'), sndBtn = $('.md-snd'), fireBtn = $('.md-fire'), betEl = $('.md-bet'), getEl = $('.md-get'), buyBtn = $('.md-buy'), icN = $('.md-ic span');
