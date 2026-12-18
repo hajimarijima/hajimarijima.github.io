@@ -1,34 +1,20 @@
-// メダルの塔（medal.html・ためし。管理者だけ）：塔と 4 段の回る輪の 3D と、手元のボタン。決まり（財布・割合・倍率）は js/medal/rules.js。
+// メダルの塔（medal.html・ためし。管理者だけ）：塔と 4 段の回る輪の 3D と、手元のボタン。決まり（財布・倍率）は js/medal/rules.js、形と物理は js/medal/physics.js。
 //   12/17 本人が見せてくれた動画の機械の仕組み（押し出しの台はない）：
-//   ・手元で BET を決めて「ボール発射」。ボールは 1 段目の手前の光る弓形のといを左右に転がり、勢いが落ちた所で目の前を通るポケットに入る。
-//   ・輪はずっと回る。1 段目は OUT と、向かい合わせの UP が 2 つ。UP の門（金の柱 2 本と UP の札）は上がったり下がったりする。
-//   ・UP に入ると、ボールは塔の中（金の柱 3 本のかご）を上がり、次の段のといに出る。カメラもその段へ寄る。
+//   ・手元で BET を決めて「ボール発射」。ボールは 1 段目の右の箱から打ち出され、手前の光る弓形のといを左右に転がり、
+//     勢いが落ちると内へ転がって、前の窓から目の前を通るポケットに落ちる。止まったポケットが結果（決めた道は走らない。物理で動く）。
+//   ・輪はずっと回る。1 段目は OUT と、向かい合わせの UP が 2 つ。UP の口の外のふちから、門の板が上がったり下がったりする。
+//   ・UP に入ると、ボールは塔の中（金の柱 3 本のかご）を上がり、次の段の左の箱の穴から出て、また転がる。カメラもその段へ寄る。
 //   ・2 段目（赤いすけた輪）：×1・×2・×?・UP。3 段目（青）：×3・×6・×?・HOLD・UP。最上段（透明なドームの中の赤い皿）：×6・×12・×15・JP。
-//   めり込み・突き抜けをしないように：輪の上の物（しきり・札・門）は、上を通るといの床・腕より低い。ボールは床・とい・ポケットに乗る高さで走る。
-//   MEDAL.sweep で、ボールの通る道ぜんぶのめり込みを毎コマ計れる。
+//   ・段ごとに外を透明なガラスが囲む（前は低く、うしろは高い。ボールとポケットがかくれない）。ガラスにも当たる。
+//   絵の形は physics.js の当たりの形と同じ数から作る（見た目と結果がずれない）。MEDAL.sweep で、ボールと絵の三角形のめり込みを毎コマ計れる。
 //   見た目は島の木と南国とオレンジの色。実在の機械の名前・ロゴ・炎や雷や岩の絵は使わない。幾何学模様・魔法陣の演出は使わない（本人の決まり）。
 import * as THREE from 'three';
 import * as R from './rules.js';
+import * as P from './physics.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
 
-// ---------- 大きさ（m のつもり） ----------
-const BR = 0.04;                 // ボールの半径
-const NS = R.STAGES.length;      // 段の数（4）
-// 段ごと：輪の外の半径・内の半径・上の面の高さ
-const ST = [{ R: 0.62, r: 0.26, Y: 0 }, { R: 0.48, r: 0.2, Y: 0.42 }, { R: 0.36, r: 0.15, Y: 0.82 }, { R: 0.24, r: 0.085, Y: 1.2 }];
-const RT = (k) => ST[k].R + 0.06; // といのまん中の半径（輪の外）
-const ROLL_UP = 0.06;            // といの床の上の高さ（輪の上の面から）。ボールのまん中は ROLL_UP + BR
-const DIV_H = 0.045;             // ポケットの箱の横のかべの高さ（入ってくるボールの下 0.06 より低い）
-const HOOD_H = 0.06;             // ポケットの箱の奥の屋根の高さ
-const SIGN_H = 0.05;             // 屋根の上に立つ札の高さ
-const HD = (k) => Math.min(0.1, ST[k].R - ST[k].r - 2 * 0.04 - 0.04); // 奥の屋根の深さ
-const RS = (k) => Math.max((ST[k].R + ST[k].r) / 2, ST[k].r + HD(k) + 0.04 + 0.012); // ポケットに入ったボールのまん中の半径
-const LIP_H = 0.02;              // 輪の外のふちの高さ
-const CAGE = 0.06, ROD = 0.004;  // 塔の中のかご（金の柱 3 本）の半径・柱の太さ
-const A = 0.75;                  // といの弓の半分の角度（前＝90° から左右へ）
-const FRONT = Math.PI / 2;       // 前（カメラの方・+z）の角度
-const THC = FRONT + A + 0.12;    // 2 段目からの、ボールの出口の箱の前（といの左のはし）
-const GATE_UP = 0.16;            // UP の門が上がる高さ（上がった札の下は、通るボールの上より上）
+// ---------- 大きさ（m のつもり。physics.js と同じ） ----------
+const { BR, NS, ST, RT, TW, ROLL_UP, HOOD_H, SIGN_H, LIP_H, LIP_R, CAGE, ROD, FRONT, INNER_H, GLASS_R, BOX, CAP_T, RAIL_R, RAIL_OFF, RAIL_UP, ILIP_R, ILIP_UP } = P;
 const ease = (u) => u * u * (3 - 2 * u);
 const posAt = (r, th, y, out) => out.set(r * Math.cos(th), y, r * Math.sin(th)); // 角度 th（x＝cos・z＝sin）の所
 
@@ -174,14 +160,43 @@ export function openMedal(root, opts = {}) {
 
   // ---------- 塔 ----------
   const machine = new THREE.Group(); scene.add(machine);
-  // 1 段目の下の台（オレンジの太い柱）
-  { const TOPR = ST[0].R + 0.06 + 0.07; // 1 段目のといの外まで
-    const p = mesh(new THREE.CylinderGeometry(TOPR, TOPR + 0.05, 0.44, 64), ORANGE, machine); p.position.y = -0.05 - 0.22; // 台の上の面は -0.05（1 段目の土台の下にくっつく）
-    const pl = mesh(new THREE.CylinderGeometry(TOPR + 0.09, TOPR + 0.11, 0.06, 64), ORANGE_D, machine); pl.position.y = -0.55 + 0.03; // 床の上の幅の広い足もと
-    for (const y of [-0.09, -0.46]) { const band = mesh(new THREE.TorusGeometry(TOPR + (y < -0.3 ? 0.045 : 0.006), 0.014, 8, 96), GOLD, machine); band.rotation.x = Math.PI / 2; band.position.y = y; } }
-  // 塔の中のかご：金の柱 3 本（坂の出口 THC の左右 60° を空ける）
-  const CAGE_Y0 = -0.06, CAGE_Y1 = ST[NS - 1].Y + 0.24;
-  for (let j = 0; j < 3; j++) { const a = THC + Math.PI / 3 + (j * 2 * Math.PI) / 3, c = mesh(new THREE.CylinderGeometry(ROD, ROD, CAGE_Y1 - CAGE_Y0, 8), GOLD, machine); c.position.set(CAGE * Math.cos(a), (CAGE_Y0 + CAGE_Y1) / 2, CAGE * Math.sin(a)); }
+  // 凹凸の絵（バンプ）：縦のみぞ・木目
+  const grooveTex = canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const x = (i + 0.5) * (w / 16); const gr = g.createLinearGradient(x - 6, 0, x + 6, 0); gr.addColorStop(0, '#808080'); gr.addColorStop(0.5, '#202020'); gr.addColorStop(1, '#808080'); g.fillStyle = gr; g.fillRect(x - 6, 0, 12, h); } });
+  grooveTex.wrapS = grooveTex.wrapT = THREE.RepeatWrapping; grooveTex.colorSpace = THREE.NoColorSpace;
+  const grainTex = woodTex('#9a9a9a', '#303030', 256, 256, 5); grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.colorSpace = THREE.NoColorSpace;
+  const ORANGE_R = std(0xf08a24, { r: 0.5 }); ORANGE_R.bumpMap = grooveTex; ORANGE_R.bumpScale = 2.2; grooveTex.repeat.set(4, 1);
+  const WOOD = std(0xb07a46, { r: 0.75 }); WOOD.bumpMap = grainTex; WOOD.bumpScale = 1.6; WOOD.map = woodTex('#b07a46', '#5a3a1a', 256, 256, 5); WOOD.color.set(0xffffff);
+  const DARK = new THREE.MeshBasicMaterial({ color: 0x2a160a });
+  const bolt = (x, y, z, parent, s = 0.006) => { const b = new THREE.Mesh(BOLT_G, GOLD); b.scale.setScalar(s / 0.006); b.position.set(x, y, z); parent.add(b); return b; };
+  const BOLT_G = new THREE.SphereGeometry(0.006, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  // 角度にそって形（断面）を回した帯。断面の点 [r, 上下, 高さの基準の半径]。高さは yf(基準の半径, 角度)＋上下
+  const bandGeo = (pts, th0, th1, n, yf, loop = false) => {
+    const m = pts.length, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) { const th = th0 + ((th1 - th0) * i) / n, c = Math.cos(th), s = Math.sin(th);
+      for (let j = 0; j < m; j++) { const [r, dy, r0] = pts[j]; pos.push(r * c, yf(r0 ?? r, th) + dy, r * s); uv.push(i / n, j / Math.max(1, m - 1)); } }
+    const M = loop ? m : m - 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < M; j++) { const j2 = (j + 1) % m, a = i * m + j, b = (i + 1) * m + j, c2 = (i + 1) * m + j2, d = i * m + j2; idx.push(a, b, d, b, c2, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  };
+  const circ = (rc, yc, rad, r0, n = 10) => Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; return [rc + rad * Math.cos(a), yc + rad * Math.sin(a), r0]; });
+  const obbMesh = (o, mat, parent, y0 = 0, sh = true) => { const m = mesh(new THREE.BoxGeometry(2 * o.hu, 2 * o.hy, 2 * o.ht), mat, parent, sh); m.position.set(o.cx, y0 + o.cy, o.cz); m.rotation.y = -Math.atan2(o.uz, o.ux); return m; };
+  const tor = (rad, tube, y, mat, parent, seg = 128) => { const t = mesh(new THREE.TorusGeometry(rad, tube, 8, seg), mat, parent); t.rotation.x = Math.PI / 2; t.position.y = y; return t; };
+
+  // 1 段目の下の台：段のある足もと・縦のみぞの太い胴・金の帯とびょう・上のふち
+  const TOPR = GLASS_R(0) + 0.03;
+  { const y0 = -0.55;
+    mesh(new THREE.CylinderGeometry(TOPR + 0.14, TOPR + 0.16, 0.04, 72), ORANGE_D, machine).position.y = y0 + 0.02; // 足もと（いちばん下の段）
+    mesh(new THREE.CylinderGeometry(TOPR + 0.09, TOPR + 0.11, 0.035, 72), WOOD, machine).position.y = y0 + 0.04 + 0.0175; // 2 段目（木）
+    mesh(new THREE.CylinderGeometry(TOPR + 0.05, TOPR + 0.07, 0.03, 72), ORANGE_D, machine).position.y = y0 + 0.075 + 0.015; // 3 段目
+    const hB = -0.05 - (y0 + 0.105); const body = mesh(new THREE.CylinderGeometry(TOPR, TOPR + 0.03, hB, 72), ORANGE_R, machine); body.position.y = y0 + 0.105 + hB / 2; // 胴（縦のみぞ）
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + 0.1, rib = mesh(new THREE.BoxGeometry(0.022, hB - 0.1, 0.03), ORANGE_D, machine); rib.position.set((TOPR + 0.02) * Math.cos(a), y0 + 0.105 + hB / 2, (TOPR + 0.02) * Math.sin(a)); rib.rotation.y = -a; } // 縦の柱（出っぱり）
+    for (const [y, rr2] of [[-0.1, TOPR + 0.034], [y0 + 0.15, TOPR + 0.04]]) { tor(rr2, 0.014, y, GOLD, machine, 96); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const b2 = bolt((rr2 + 0.012) * Math.cos(a), y, (rr2 + 0.012) * Math.sin(a), machine); b2.rotation.z = -Math.PI / 2; b2.rotation.y = -a; } } // 金の帯とびょう
+    tor(TOPR + 0.012, 0.018, -0.062, ORANGE_D, machine, 96); } // 上のふち（丸いへり）
+  // 塔の中のかご：金の柱 3 本（右の打ち出しと左の出口をよける）。段ごとに金の輪（えり）
+  const CAGE_Y0 = -0.06, CAGE_Y1 = ST[NS - 1].Y + 0.24, thExit = P.trough(1).thS;
+  const rodA = [0, 1, 2].map((j) => thExit + Math.PI / 3 + (j * 2 * Math.PI) / 3);
+  for (const a of rodA) { const c = mesh(new THREE.CylinderGeometry(ROD, ROD, CAGE_Y1 - CAGE_Y0, 8), GOLD, machine); c.position.set(CAGE * Math.cos(a), (CAGE_Y0 + CAGE_Y1) / 2, CAGE * Math.sin(a));
+    for (let k = 0; k < NS; k++) { const cl = mesh(new THREE.CylinderGeometry(ROD + 0.004, ROD + 0.004, 0.02, 10), GOLD, machine); cl.position.set(CAGE * Math.cos(a), ST[k].Y - 0.06, CAGE * Math.sin(a)); } }
   // 段ごとの物
   const rings = [], gates = [], signTex = {};
   const sign = (code) => signTex[code] || (signTex[code] = canvasTex(128, 96, (g, w, h) => {
@@ -195,63 +210,100 @@ export function openMedal(root, opts = {}) {
     { rim: 0x3a8cff, floor: 1, skirt: std(0x2a6ad0, { r: 0.4 }), rail: 0x9ad0ff },
     { rim: 0xff4a3a, floor: 1, skirt: std(0xc8281a, { r: 0.4 }), rail: 0xffe0a0 },
   ];
-  const WALL = [std(0xd99a2a, { r: 0.4, m: 0.3 }), std(0xd8443a, { r: 0.4 }), std(0x3a78d0, { r: 0.4 }), std(0xd8443a, { r: 0.4 })], ROOF = [std(0xffd25a, { r: 0.35, m: 0.4 }), std(0xff7a6a, { r: 0.4 }), std(0x7ab0ff, { r: 0.4 }), std(0xffb04a, { r: 0.4 })];
-  const annulus = (r0, r1, h) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, r0, 0, Math.PI * 2, true); s.holes.push(hole); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 64 }); g.rotateX(Math.PI / 2); return g; }; // 上の面が y=0・下へ h
+  const WALL = [std(0xd99a2a, { r: 0.4, m: 0.3 }), std(0xd8443a, { r: 0.4 }), std(0x3a78d0, { r: 0.4 }), std(0xd8443a, { r: 0.4 })];
+  const ROOF = [0xffd25a, 0xff7a6a, 0x7ab0ff, 0xffb04a].map((c) => { const m = std(c, { r: 0.4, m: 0.2 }); m.bumpMap = grooveTex; m.bumpScale = 1.2; return m; });
+  const annulus = (r0, r1, h, bev) => { const s = new THREE.Shape(); s.absarc(0, 0, r1, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, r0, 0, Math.PI * 2, true); s.holes.push(hole); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: !!bev, bevelThickness: bev || 0, bevelSize: bev || 0, bevelSegments: 2, curveSegments: 96 }); g.rotateX(Math.PI / 2); return g; }; // 上の面が y=0・下へ h（面取りはその外）
+  const GLASS = new THREE.MeshStandardMaterial({ map: canvasTex(512, 64, (g, w, h) => { // うすい青と、映りこみの白い帯
+    g.fillStyle = 'rgba(210,240,255,0.10)'; g.fillRect(0, 0, w, h);
+    for (const [x, ww, a] of [[60, 26, 0.32], [96, 8, 0.22], [300, 40, 0.18], [350, 10, 0.26], [450, 18, 0.2]]) { const gr = g.createLinearGradient(x - ww, 0, x + ww, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - ww, 0, ww * 2, h); }
+    const top = g.createLinearGradient(0, 0, 0, h); top.addColorStop(0, 'rgba(255,255,255,.25)'); top.addColorStop(0.2, 'rgba(255,255,255,0)'); g.fillStyle = top; g.fillRect(0, 0, w, h); }),
+    transparent: true, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false });
   for (let k = 0; k < NS; k++) {
-    const { R: RR, r, Y } = ST[k], P = R.STAGES[k].pockets, N = P.length, S = STYLE[k];
-    // 動かない土台（輪の下。かごの外から外の半径まで）
-    { const b = mesh(annulus(CAGE + ROD + 0.003, Math.max(k === NS - 1 ? 0.45 : 0, RT(k) + 0.07), 0.03), k === 0 ? ORANGE_D : ORANGE, machine); b.position.y = Y - 0.02; } // 最上段はドームが乗る広さ
+    const { R: RR, r, Y } = ST[k], L = P.layout(k), Pk = L.P, N = L.N, S = STYLE[k], RB = P.ringBoxes(k);
+    // 動かない土台（輪の下。かごの外からガラスの外まで）。面取り・外の金の輪・びょう
+    const BO = k < NS - 1 ? GLASS_R(k) + 0.02 : 0.45; // 最上段はドームが乗る広さ
+    { const b = mesh(annulus(CAGE + ROD + 0.012, BO - 0.006, 0.018, 0.006), k === 0 ? ORANGE_D : ORANGE, machine); b.position.y = Y - 0.02 - 0.006;
+      tor(BO + 0.002, 0.009, Y - 0.038, GOLD, machine, 128);
+      for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * Math.PI * 2; bolt((BO - 0.008) * Math.cos(a), Y - 0.02, (BO - 0.008) * Math.sin(a), machine, 0.005); } }
+    // 外のガラス（前は低く、うしろは高い）と、金のわく
+    if (k < NS - 1) {
+      const G = GLASS_R(k), y0 = Y - 0.02, top = (rr0, th) => Y + P.glassTop(th);
+      const pos = [], uv = [], idx = [], n = 160;
+      for (let i = 0; i <= n; i++) { const th = (i / n) * Math.PI * 2, c = Math.cos(th), s2 = Math.sin(th); pos.push(G * c, y0, G * s2, G * c, top(0, th), G * s2); uv.push(i / n * 3, 0, i / n * 3, 1); }
+      for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
+      GLASS.map.wrapS = THREE.RepeatWrapping; const glass = new THREE.Mesh(gg, GLASS); glass.renderOrder = 2; glass.userData.glass = true; machine.add(glass);
+      mesh(bandGeo(circ(G, 0.004, 0.006, G, 8), 0, Math.PI * 2, 160, top, true), GOLD, machine, false).userData.frame = true; // 上のわく
+      tor(G + 0.004, 0.009, y0 + 0.008, GOLD, machine, 160); // 下のわく
+      for (const d of [-0.9, -0.3, 0.3, 0.9]) { const th = FRONT + Math.PI + d, hh = top(0, th) - y0, m = mesh(new THREE.CylinderGeometry(0.006, 0.006, hh, 8), GOLD, machine); posAt(G + 0.007, th, y0 + hh / 2, m.position); } // うしろの金の柱
+    }
     // 回る輪
     const ring = new THREE.Group(); ring.position.y = Y; machine.add(ring); rings.push(ring);
     const tex = canvasTex(1024, 1024, (g, w) => {
       const c = w / 2;
-      for (let i = 0; i < N; i++) { const a0 = ((i - 0.5) / N) * Math.PI * 2, a1 = ((i + 0.5) / N) * Math.PI * 2; g.fillStyle = PC[P[i]][0]; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c, a0, a1); g.closePath(); g.fill(); g.strokeStyle = 'rgba(90,50,20,.35)'; g.lineWidth = 6; g.stroke(); }
-      if (0) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, rr2 = c * (0.5 + 0.5 * (r / RR)) * 0.98; g.save(); g.translate(c + Math.cos(a) * rr2, c + Math.sin(a) * rr2); g.rotate(a - Math.PI / 2); g.font = `900 ${Math.round(c * 0.11)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PC[P[i]][1]; g.globalAlpha = 0.75; g.fillText(R.LABEL[P[i]], 0, 0); g.restore(); }
+      for (let i = 0; i < N; i++) { g.fillStyle = PC[Pk[i]][0]; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c, L.b[i], L.b[i + 1]); g.closePath(); g.fill(); g.strokeStyle = 'rgba(90,50,20,.35)'; g.lineWidth = 6; g.stroke(); }
+      g.globalAlpha = 0.18; g.strokeStyle = '#5a3a1a'; g.lineWidth = 3; for (const f of [0.62, 0.8, 0.94]) { g.beginPath(); g.arc(c, c, c * f, 0, 7); g.stroke(); } g.globalAlpha = 1; // 床のみぞ
     });
-    { const f = mesh(new THREE.RingGeometry(r, RR, 96, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, transparent: S.floor < 1, opacity: S.floor, side: THREE.DoubleSide }), ring, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true;
-      const sk = mesh(new THREE.CylinderGeometry(RR, RR, 0.02, 96, 1, true), S.skirt, ring); sk.position.y = -0.01; // 輪の厚み
-      const lip = mesh(new THREE.TorusGeometry(RR - 0.004, 0.008, 8, 96), std(S.rim, { r: 0.3, m: 0.5 }), ring); lip.rotation.x = Math.PI / 2; lip.position.y = LIP_H - 0.008; // 外のふち（上のはし LIP_H）
-      const iw = mesh(new THREE.CylinderGeometry(r, r, HOOD_H + 0.02, 64, 1, true), S.skirt, ring); iw.position.y = (HOOD_H - 0.02) / 2; } // 内のかべ（箱の奥）
+    { const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, transparent: S.floor < 1, opacity: S.floor, side: THREE.DoubleSide, bumpMap: grainTex, bumpScale: 0.6 });
+      const f = mesh(new THREE.RingGeometry(r, RR, 192, 1), fm, ring, false); f.rotation.x = -Math.PI / 2; f.receiveShadow = true;
+      const sk = mesh(new THREE.CylinderGeometry(RR, RR, 0.02, 192, 1, true), S.skirt, ring); sk.position.y = -0.01; // 輪の厚み
+      tor(RR - 0.002, 0.005, -0.02, std(S.rim, { r: 0.3, m: 0.5 }), ring, 192); // 下のへり（玉ぶち）
+      // 外のふち（金の管）。1 段目は門の所が切れている
+      const LIPM = std(S.rim, { r: 0.3, m: 0.5 }), gs = RB.gate.map((g) => [g.c - g.gh, g.c + g.gh]).sort((a, b) => a[0] - b[0]);
+      const arcs = gs.length ? gs.map((g, i) => [g[1], (gs[(i + 1) % gs.length][0] + (i + 1 === gs.length ? Math.PI * 2 : 0))]) : [[0, Math.PI * 2]];
+      for (const [a0, a1] of arcs) { const t = mesh(new THREE.TorusGeometry(RR - 0.004, LIP_R, 10, Math.ceil(((a1 - a0) / (Math.PI * 2)) * 240), a1 - a0), LIPM, ring); t.rotation.set(Math.PI / 2, 0, a0); t.position.y = LIP_H - LIP_R; }
+      const iw = mesh(new THREE.CylinderGeometry(r, r, INNER_H, 96, 1, true), S.skirt, ring); iw.position.y = INNER_H / 2; // 内のかべ（箱の奥）
+      tor(r - 0.002, 0.006, INNER_H, std(S.rim, { r: 0.3, m: 0.5 }), ring, 96); } // 内のかべの上のへり
     for (let i = 0; i < N; i++) {
-      const a = ((i + 0.5) / N) * Math.PI * 2, d = mesh(new THREE.BoxGeometry(RR - r - 0.016, DIV_H, 0.008), WALL[k], ring); d.position.set(((RR - 0.014 + r) / 2) * Math.cos(a), DIV_H / 2, ((RR - 0.014 + r) / 2) * Math.sin(a)); d.rotation.y = -a; // 箱の横のかべ（輪のふちの内側まで）
-      const th = (i / N) * Math.PI * 2, hd = HD(k), rh = r + hd / 2, hw = 2 * (r + hd) * Math.sin(Math.PI / N) - 0.01;
-      const hood = mesh(new THREE.BoxGeometry(hd, HOOD_H, 2 * r * Math.sin(Math.PI / N) + (hw - 2 * r * Math.sin(Math.PI / N)) / 2), [WALL[k], WALL[k], ROOF[k], WALL[k], WALL[k], WALL[k]], ring); hood.position.set(rh * Math.cos(th), HOOD_H / 2, rh * Math.sin(th)); hood.rotation.y = -th; // 箱の奥の屋根
-      const sw = hw - 0.004, sg = mesh(new THREE.BoxGeometry(sw, SIGN_H, 0.008), [ORANGE_D, ORANGE_D, ORANGE_D, ORANGE_D, new THREE.MeshStandardMaterial({ map: sign(P[i]), roughness: 0.5, emissive: 0xffffff, emissiveMap: sign(P[i]), emissiveIntensity: 0.15 }), ORANGE_D], ring);
-      sg.position.set((r + hd - 0.006) * Math.cos(th), HOOD_H + SIGN_H / 2, (r + hd - 0.006) * Math.sin(th)); sg.rotation.y = Math.PI / 2 - th; // 屋根の上に立つ札（外向き）
-      if (k === 0 && P[i] === 'up') { // UP の門：金の柱 2 本と UP の札（上がったり下がったりする）
-        const gt = new THREE.Group(); ring.add(gt); const half = Math.PI / N - 0.035, rg = RR - 0.035;
-        const posts = [-1, 1].map((s) => { const p = mesh(new THREE.BoxGeometry(0.012, 1, 0.012), GOLD, gt); p.position.set(rg * Math.cos(th + s * half), 0, rg * Math.sin(th + s * half)); return p; });
-        const pl = mesh(new THREE.PlaneGeometry(2 * rg * Math.sin(half) - 0.006, 0.045), new THREE.MeshStandardMaterial({ map: sign('up'), emissive: 0xffd040, emissiveMap: sign('up'), emissiveIntensity: 0.4, roughness: 0.4, side: THREE.DoubleSide }), gt, false);
-        pl.position.set(rg * Math.cos(th) * Math.cos(half), 0, rg * Math.sin(th) * Math.cos(half)); pl.rotation.y = Math.PI / 2 - th;
-        gates.push({ posts, pl });
-      }
+      obbMesh(RB.div[i], WALL[k], ring); // 箱の横のかべ（輪のふちの内側まで）
+      obbMesh(RB.hood[i], [WALL[k], WALL[k], ROOF[k], WALL[k], WALL[k], WALL[k]], ring); // 箱の奥の屋根
+      const so = RB.sign[i], sm = new THREE.MeshStandardMaterial({ map: sign(Pk[i]), roughness: 0.5, emissive: 0xffffff, emissiveMap: sign(Pk[i]), emissiveIntensity: 0.15 });
+      obbMesh(so, [sm, ORANGE_D, ORANGE_D, ORANGE_D, ORANGE_D, ORANGE_D], ring); // 屋根の上に立つ札（外向き）
+      // 札の金のわく（札の箱からはみ出さない）
+      const a = Math.atan2(so.uz, so.ux), fr = new THREE.Group(); fr.position.set(so.cx, so.cy, so.cz); fr.rotation.y = -a; ring.add(fr);
+      for (const [hh, ww, y2, z2] of [[0.007, 2 * so.ht, so.hy - 0.0035, 0], [0.007, 2 * so.ht, -so.hy + 0.0035, 0], [2 * so.hy, 0.007, 0, so.ht - 0.0035], [2 * so.hy, 0.007, 0, -so.ht + 0.0035]]) { const b2 = mesh(new THREE.BoxGeometry(2 * so.hu + 0.0004, hh, ww), GOLD, fr, false); b2.position.set(0, y2, z2); } // わくは札の箱の中（当たりの形と同じ）
     }
-    // とい：輪の外の弓形の床と、光る外のレール
-    const Rt = RT(k), face = THC + (0.04 + 0.01) / Rt, th0 = FRONT - A - 0.12, th1 = k ? face + 0.08 / Rt : FRONT + A + 0.12;
-    { const f = mesh(new THREE.RingGeometry(Rt - 0.05, Rt + 0.05, 48, 1, -th1, th1 - th0), std(0xfff3dc, { r: 0.5, side: THREE.DoubleSide }), machine); f.rotation.x = -Math.PI / 2; f.position.y = Y + ROLL_UP;
-      const sk = mesh(new THREE.CylinderGeometry(Rt + 0.05, Rt + 0.05, 0.008, 48, 1, true, Math.PI / 2 - th1, th1 - th0), std(S.rim, { r: 0.4, side: THREE.DoubleSide }), machine); sk.position.y = Y + ROLL_UP - 0.004; // 床の外のへり
-      const pts = []; for (let i = 0; i <= 48; i++) { const t = th0 + ((th1 - th0) * i) / 48; pts.push(posAt(Rt + 0.055, t, Y + ROLL_UP + 0.02, new THREE.Vector3())); }
-      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.008, 8, false), std(S.rail, { e: 0.9, r: 0.3 }), machine, false);
-      for (let i = 0; i < 9; i++) lamp(posAt(Rt + 0.062, FRONT - A + (2 * A * i) / 8, Y + ROLL_UP - 0.006, new THREE.Vector3()), i % 2 ? 0x7ae8ff : 0xfff0a0, machine);
-      for (const t of [th0 + 0.05, FRONT - A / 2, FRONT, FRONT + A / 2, th1 - 0.05]) { const p = mesh(new THREE.CylinderGeometry(0.014, 0.018, ROLL_UP + 0.016, 10), GOLD, machine); posAt(Rt + 0.025, t, Y - 0.02 + (ROLL_UP + 0.016) / 2, p.position); } // といの支え（土台の上に立つ短い柱）
-      if (k) { // ボールの出口の箱（塔の中を上がったボールが、ここの穴から出てくる）
-        const g = new THREE.Group(); g.position.y = Y + ROLL_UP; g.rotation.y = -(face + 0.04 / Rt); machine.add(g);
-        const bx = mesh(new THREE.BoxGeometry(0.13, 0.12, 0.08), [ORANGE, ORANGE, GOLD, ORANGE, ORANGE, ORANGE], g); bx.position.set(Rt, 0.06, 0);
-        const cap = mesh(new THREE.BoxGeometry(0.15, 0.016, 0.1), GOLD, g); cap.position.set(Rt, 0.128, 0);
-        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.046, 24), new THREE.MeshBasicMaterial({ color: 0x2a160a })); hole.position.set(Rt, 0.048, -0.0405); hole.rotation.y = Math.PI; g.add(hole);
-        const rim = mesh(new THREE.TorusGeometry(0.048, 0.005, 8, 24), GOLD, g, false); rim.position.set(Rt, 0.048, -0.041);
-      }
+    for (const g of RB.gate) { // UP の門：外のふちの切れ目から上がったり下がったりする板（短い箱をならべる）
+      const gt = new THREE.Group(); ring.add(gt);
+      const pm = new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.35, metalness: 0.4, emissive: 0xffa020, emissiveIntensity: 0.3 });
+      for (const o of P.gateBoxes(g, 0)) obbMesh(o, pm, gt);
+      gates.push({ gt, pm, base: P.gateTop(0) });
+    }
+    // とい（回らない）：弓形の谷の床（物理と同じ式の曲面）・外の光るレール・内のふち・打ち出し／出口の箱・せき
+    const tr = P.trough(k), Rt = tr.Rt, rin = Rt - TW, rout = Rt + TW, hf = (rr0, th) => tr.h(rr0, th), n = 120;
+    { const FL = std(0xfff3dc, { r: 0.5, side: THREE.DoubleSide }); FL.bumpMap = grainTex; FL.bumpScale = 0.8;
+      mesh(bandGeo([[rin, 0], [rout, 0]], tr.th0, tr.th1, n, hf), FL, machine); // 床の上の面
+      const SKM = std(S.rim, { r: 0.4, side: THREE.DoubleSide });
+      mesh(bandGeo([[rout, 0, rout], [rout, -0.024, rout]], tr.th0, tr.th1, n, hf), SKM, machine); // 外のへり
+      mesh(bandGeo([[rin, 0, rin], [rin, -0.024, rin]], tr.th0, tr.th1, n, hf), SKM, machine); // 内のへり
+      mesh(bandGeo([[rin, -0.024, rin], [rin + 0.012, -0.034, rin], [rout - 0.012, -0.034, rout], [rout, -0.024, rout]], tr.th0, tr.th1, n, hf), ORANGE_D, machine); // 下（面取り）
+      mesh(bandGeo(circ(Rt + RAIL_OFF, RAIL_UP, RAIL_R, rout, 12), tr.th0, tr.th1, n, hf, true), std(S.rail, { e: 0.9, r: 0.3 }), machine, false); // 外の光るレール
+      const IL = std(S.rim, { r: 0.3, m: 0.5 });
+      for (const [a0, a1] of [[tr.th0, FRONT - tr.win], [FRONT + tr.win, tr.th1]]) mesh(bandGeo(circ(rin + 0.004, ILIP_UP, ILIP_R, rin, 10), a0, a1, 40, hf, true), IL, machine); // 内のふち（前の窓の外）
+      for (const a of [FRONT - tr.win, FRONT + tr.win]) { const e = mesh(new THREE.SphereGeometry(ILIP_R, 10, 8), IL, machine); posAt(rin + 0.004, a, hf(rin, a) + ILIP_UP, e.position); } // 内のふちのはし
+      for (let i = 0; i < 11; i++) { const a = FRONT - P.A + (2 * P.A * i) / 10; lamp(posAt(rout + 0.009, a, hf(rout, a) - 0.012, new THREE.Vector3()), i % 2 ? 0x7ae8ff : 0xfff0a0, machine); }
+      for (const a of [tr.th0 + 0.1, FRONT - P.A / 2, FRONT, FRONT + P.A / 2, tr.th1 - 0.1]) { const y1 = hf(Rt, a) - 0.034, y0 = Y - 0.02, p = mesh(new THREE.CylinderGeometry(0.013, 0.017, y1 - y0, 10), GOLD, machine); posAt(Rt, a, (y0 + y1) / 2, p.position); } // といの支え（土台の上に立つ短い柱）
+      const [bx, cp] = P.troughBoxes(k);
+      const bm = obbMesh(bx, [ORANGE, ORANGE, GOLD, ORANGE, ORANGE, ORANGE], machine, Y); // 打ち出し（1 段目）・出口（2 段目より上）の箱
+      const lid = obbMesh({ ...bx, cy: bx.cy + bx.hy + 0.006, hy: 0.006, hu: bx.hu + 0.008, ht: bx.ht + 0.008 }, GOLD, machine, Y); void lid; void bm;
+      const ba = Math.atan2(bx.uz, bx.ux), hy0 = hf(Rt, tr.thS) + BR - Y - bx.cy, side = tr.dir; // 穴：ボールの出る側の面
+      const hg = new THREE.Group(); hg.position.set(bx.cx, Y + bx.cy, bx.cz); hg.rotation.y = -ba; machine.add(hg);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(BR + 0.006, 24), DARK); hole.position.set(0, hy0, side * (bx.ht + 0.0002)); if (side < 0) hole.rotation.y = Math.PI; hg.add(hole);
+      const hr = mesh(new THREE.RingGeometry(BR + 0.006, BR + 0.014, 32), GOLD, hg, false); hr.position.set(0, hy0, side * (bx.ht + 0.0003)); if (side < 0) hr.rotation.y = Math.PI; // 穴の金のふち（箱の面にはりつく）
+      obbMesh(cp, [GOLD, GOLD, ORANGE_D, GOLD, GOLD, GOLD], machine, Y); // はしのせき
     }
   }
   // 最上段：透明なドームと、てっぺんの JP の札
   const Y3 = ST[NS - 1].Y;
-  { const d = new THREE.Mesh(new THREE.SphereGeometry(0.43, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false })); d.position.y = Y3 - 0.03; machine.add(d);
-    const ring = mesh(new THREE.TorusGeometry(0.43, 0.012, 8, 64), GOLD, machine); ring.rotation.x = Math.PI / 2; ring.position.y = Y3 - 0.03;
+  { const d = new THREE.Mesh(new THREE.SphereGeometry(P.DOME_R, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false })); d.position.y = Y3 + P.DOME_Y; d.userData.glass = true; machine.add(d);
+    tor(0.43, 0.012, Y3 - 0.03, GOLD, machine, 96);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, arc = mesh(new THREE.TorusGeometry(0.43, 0.004, 6, 48, Math.PI / 2), GOLD, machine, false); arc.position.y = Y3 - 0.03; arc.rotation.set(0, -a, 0); } // ドームの金の骨
     const fin = mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.06, 10), GOLD, machine); fin.position.y = Y3 - 0.03 + 0.43 + 0.02; }
   const jpC = document.createElement('canvas'); jpC.width = 512; jpC.height = 160;
   const jpTex = new THREE.CanvasTexture(jpC); jpTex.colorSpace = THREE.SRGBColorSpace;
   const JPY = Y3 - 0.03 + 0.43 + 0.05 + 0.0875 - 0.003; // 札の下はドームの上の金具に乗る
   { const s = mesh(new THREE.BoxGeometry(0.56, 0.175, 0.04), [ORANGE_D, ORANGE_D, ORANGE_D, ORANGE_D, new THREE.MeshStandardMaterial({ map: jpTex, emissive: 0xffffff, emissiveMap: jpTex, emissiveIntensity: 0.5, roughness: 0.5 }), ORANGE_D], machine); s.position.set(0, JPY, 0);
+    const fz = mesh(new THREE.BoxGeometry(0.58, 0.195, 0.03), GOLD, machine); fz.position.set(0, JPY, -0.008); // 札の金のわく
     for (let i = 0; i < 9; i++) lamp(new THREE.Vector3(-0.26 + i * 0.065, JPY - 0.1, 0.022), i % 2 ? 0xff7a3a : 0xfff0a0, machine);
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const l = mesh(leafG, i % 2 ? LEAF : LEAF2, machine); l.position.set(sd * 0.26, JPY + 0.03, -0.015 + i * 0.01); l.rotation.set(0, sd > 0 ? 0 : Math.PI, -0.15 - i * 0.12); } }
   // ボール
@@ -259,54 +311,41 @@ export function openMedal(root, opts = {}) {
   const ballLight = new THREE.PointLight(0xfff0c0, 0, 0.6, 1.5); scene.add(ballLight);
 
   // ---------- 動き ----------
-  let T = 0; // 時計（輪の回り・門）
-  const spinOf = (k) => (2 * Math.PI) / R.STAGES[k].spin;
-  const pocketTh = (k, i, t) => (i / R.STAGES[k].pockets.length) * Math.PI * 2 - spinOf(k) * t; // ポケット i の今の角度
-  const wrapPi = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+  let T = 0; // 時計（輪の回り・門）。物理の 1 こま（P.H 秒）ずつ進める
   function drawMachine() {
-    for (let k = 0; k < NS; k++) rings[k].rotation.y = spinOf(k) * T;
+    for (let k = 0; k < NS; k++) rings[k].rotation.y = P.ringAngle(k, T);
     const g = R.gateAt(T);
-    for (const gt of gates) { const top = 0.05 + GATE_UP * g.lift; for (const p of gt.posts) { p.scale.y = top; p.position.y = top / 2; } gt.pl.position.y = top - 0.0225; gt.pl.material.emissiveIntensity = g.open ? 0.9 : 0.2; }
+    for (const gt of gates) { gt.gt.position.y = P.gateTop(g.lift) - gt.base; gt.pm.emissiveIntensity = g.open ? 0.5 : 0.15; gt.pm.color.setHex(g.open ? 0xffd23a : 0xff6a3a); }
   }
 
   // ---------- ボール ----------
-  //   roll：といを左右に転がる → drop：目の前のポケットへ → sit：入った（輪といっしょに回る）
-  //   → up：沈んで（sink）塔の中を上がり（rise）、箱の穴から（pass）次の段の roll へ / hold：同じ段で rise から / 倍率・JP：払って終わり / OUT：終わり
+  //   ready：箱の穴から出てくる → roll：物理（といを転がって、ポケットに落ちて止まる）→ sit：止まったポケットが結果（輪といっしょに回る）
+  //   → up：沈んで（sink）塔の中を上がり（rise）、次の段の箱の穴から（pass）出て、また ready / hold：同じ段で / 倍率・JP：払って終わり / OUT：終わり
   let B = null, forceSeq = null, lastGet = 0;
-  const prev = new THREE.Vector3(), axis = new THREE.Vector3(), mv = new THREE.Vector3(), bp = ball.position;
-  // 転がる：始め th0 → 終わり thf（D 秒）。左右に行ったり来たりして、だんだん小さくなる
-  const lo = FRONT - A + 0.03, hi = (k) => (k ? THC : FRONT + A - 0.03);
-  const rollTh = (k, u) => { const v = B.thf + (B.th0 - B.thf) * (1 - u) ** 2 * Math.cos(3 * Math.PI * u); return Math.min(hi(k), Math.max(lo, v)); };
-  // 入るポケットと時間を決める：結果 code のポケットが、転がり終わった時に前（FRONT−0.05〜+0.3）を通るように
-  // 1 段目の UP に入る時、門の札がボールの通る高さ（0.06〜0.14）にかからない（下がりきり か 上がりきり）
-  function gateClear(k, code, t0) {
-    if (k || code !== 'up') return true;
-    for (let t = t0; t < t0 + 0.4; t += 0.02) { const l = R.gateAt(t).lift; if (l > 0.06 && l < 0.86) return false; }
-    return true;
+  const bp = ball.position, wAxis = new THREE.Vector3();
+  // 打つ強さを決める（ゆらぎ）。確かめ用に結果を決めた時だけ、同じ物理を先に計算して、その結果になる強さを選ぶ（見た目と結果は同じ）
+  //   その時の輪の向きで届かない時は null（少し待って、次のこまでまた探す）
+  function pickSpeed(k) {
+    const want = forceSeq && forceSeq.length ? forceSeq[0] : null;
+    if (!want) return P.launchSpeed(k, Math.random());
+    for (let i = 0; i < 24; i++) { const u = Math.random(), r = P.simulate(k, T, P.launchSpeed(k, u)); if (r.code === want || (want === 'out' && r.code === 'out2')) { forceSeq.shift(); return P.launchSpeed(k, u); } }
+    return null;
   }
-  function planRoll(k, code) {
-    const P = R.STAGES[k].pockets, idx = P.map((c, i) => (c === code ? i : -1)).filter((i) => i >= 0), D0 = 2.2 + Math.random() * 0.8;
-    for (let D = D0; D < D0 + R.STAGES[k].spin + 1; D += 1 / 60) {
-      for (const i of idx) { const d = wrapPi(pocketTh(k, i, T + D) - FRONT); if (d > -0.05 && d < 0.3 && gateClear(k, code, T + D)) { B.D = D; B.cell = i; B.thf = FRONT + d; return; } }
-    }
-    B.D = D0; B.cell = idx[0]; B.thf = FRONT + wrapPi(pocketTh(k, idx[0], T + D0) - FRONT); // 前を通らない時（ない）
+  function ready(k) { // 箱の穴の前に出てくる（大きくなる）
+    const tr = P.trough(k); B.k = k; B.ph = 'ready'; B.t = 0; B.s = null;
+    bp.fromArray(P.startPos(k)); ball.scale.setScalar(0.001); void tr;
   }
-  function startRoll(k, th0) {
-    const code = forceSeq && forceSeq.length && k ? forceSeq.shift() : k ? R.draw(k) : B.up ? 'up' : (Math.random() < 0.5 ? 'out' : 'out2');
-    B.k = k; B.code = code; B.ph = 'roll'; B.t = 0; B.th0 = th0; planRoll(k, code);
-  }
+  function launch() { const sp = pickSpeed(B.k); if (sp === null) return; B.ph = 'roll'; B.t = 0; B.lt = T; B.sp = sp; B.s = P.makeBall(B.k, T, sp); ball.scale.setScalar(1); sfx('arc-tick', { vol: 0.4 }); }
   function fire() {
     if (B || W.n < W.bet) return false;
     const w = R.bet(W); if (!w) return false;
     W = w; saveDirty = true; sfxUnlock(); sfxPreload(SFX); sfx('arc-insert', { vol: 0.6 });
-    const g = R.gateAt(T); B = { k: 0, open: g.open, bet: W.bet };
-    B.up = forceSeq && forceSeq.length ? forceSeq.shift() === 'up' : R.shot(g.open);
-    ball.visible = true; ball.scale.setScalar(1); startRoll(0, lo); posAt(RT(0), lo, ST[0].Y + ROLL_UP + BR, bp); prev.copy(bp);
-    lastGet = 0; drawUI(); say(g.open ? '<b>門が下がった！</b> ころころ…' : 'ころころ…', 2);
+    B = { k: 0, bet: W.bet }; ball.visible = true; ready(0);
+    lastGet = 0; drawUI(); say('ころころ…', 2);
     return true;
   }
-  function land() { // ポケットに入った時
-    const k = B.k, c = B.code; B.ph = 'sit'; B.t = 0; sfx('arc-stop', { vol: 0.5 });
+  function land() { // ポケットに止まった時
+    const k = B.k, c = P.layout(k).P[B.s.cell]; B.code = c; B.cell = B.s.cell; B.ph = 'sit'; B.t = 0; sfx('arc-stop', { vol: 0.5 });
     if (c === 'up') { sfx('arc-reach', { vol: 0.7 }); say(`<b>${R.STAGES[k + 1].name}突入!!</b>`, 2.6, true); }
     else if (c === 'hold') { sfx('arc-reach', { vol: 0.6 }); say('<b>HOLD!!</b> もう 1 回', 2.2, true); }
     else if (c === 'out' || c === 'out2') { sfx('arc-miss', { vol: 0.5 }); say(`OUT… <b>${B.bet} 枚</b>はなくなった`, 2.6); }
@@ -319,37 +358,33 @@ export function openMedal(root, opts = {}) {
   }
   function endBall() { ball.visible = false; ball.scale.setScalar(1); B = null; drawUI(); }
   let jpFlash = 0;
+  // 物理の 1 こま（T はもう進めてある）
+  function physStep() {
+    if (!B || !B.s || !(B.ph === 'roll' || B.ph === 'sit' || B.ph === 'sink')) return;
+    const s = B.s; P.stepBall(s, T);
+    const wl = Math.hypot(s.wx, s.wy, s.wz); if (wl > 1e-6) { wAxis.set(s.wx / wl, s.wy / wl, s.wz / wl); ball.rotateOnWorldAxis(wAxis, wl * P.H); }
+    bp.set(s.x, s.y, s.z);
+    if (B.ph === 'roll') { if (Math.floor(s.t * 4) !== Math.floor((s.t - P.H) * 4) && s.zone === 'roll') sfx('arc-tick', { vol: 0.16, rate: 1.1 + B.k * 0.1 }); if (s.cell >= 0) land(); }
+  }
+  // 物理ではない所（出てくる・沈む・上がる）。dt 秒
   function ballTick(dt) {
     if (!B) return;
     B.t += dt; const p = bp, k = B.k, s = ST[k];
-    if (B.ph === 'roll') {
-      const u = Math.min(1, B.t / B.D); posAt(RT(k), rollTh(k, u), s.Y + ROLL_UP + BR, p);
-      if (Math.floor(B.t * 4) !== Math.floor((B.t - dt) * 4)) sfx('arc-tick', { vol: 0.16, rate: 1.1 + k * 0.1 });
-      if (u >= 1) { B.ph = 'drop'; B.t = 0; }
-    } else if (B.ph === 'drop') { // ふちを越えるまでは といの高さ、越えたらポケットの底へ
-      const u = Math.min(1, B.t / 0.5), th = pocketTh(k, B.cell, T), rm = RS(k), rad = RT(k) + (rm - RT(k)) * ease(Math.min(1, u / 0.7)), e0 = s.R - 0.01;
-      const inside = Math.min(1, Math.max(0, (e0 - rad) / (e0 - rm)));
-      posAt(rad, th, s.Y + BR + ROLL_UP * (1 - inside * inside), p); // 輪のふちを越えたら、箱の床へ下りる
-      if (u >= 1) land();
-    } else if (B.ph === 'sit') {
-      posAt(RS(k), pocketTh(k, B.cell, T), s.Y + BR, p);
+    if (B.ph === 'ready') { ball.scale.setScalar(Math.max(0.001, Math.min(1, B.t / 0.25))); if (B.t >= 0.3) launch(); }
+    else if (B.ph === 'sit') {
       const c = B.code, wait = c === 'up' || c === 'hold' ? 0.45 : 0.9;
       if (B.t > wait) { if (c === 'up' || c === 'hold') { B.ph = 'sink'; B.t = 0; } else { const sc = Math.max(0, 1 - (B.t - wait) / 0.35); ball.scale.setScalar(Math.max(0.001, sc)); if (sc <= 0) { endBall(); return; } } }
     } else if (B.ph === 'sink') { // ポケットの穴へ沈む → 塔の中に出る
-      posAt(RS(k), pocketTh(k, B.cell, T), s.Y + BR, p); ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.3));
-      if (B.t >= 0.3) { B.ph = 'rise'; B.t = 0; B.k2 = B.code === 'up' ? k + 1 : k; p.set(0, s.Y + BR, 0); prev.copy(p); sfx('arc-spin', { vol: 0.5 }); }
+      ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.3));
+      if (B.t >= 0.3) { B.ph = 'rise'; B.t = 0; B.s = null; B.k2 = B.code === 'up' ? k + 1 : k; p.set(0, s.Y + BR, 0); sfx('arc-spin', { vol: 0.5 }); }
     } else if (B.ph === 'rise') { // かごの中を上がる（見せ場）
       const y0 = s.Y + BR, y1 = ST[B.k2].Y + ROLL_UP + BR, D = B.k2 === k ? 0.6 : 1.5, u = Math.min(1, B.t / D);
       ball.scale.setScalar(Math.min(1, 0.001 + B.t / 0.2)); p.set(0, y0 + (y1 - y0) * ease(u), 0); ball.rotation.y += dt * 8;
       if (u >= 1) { B.k = B.k2; B.ph = 'pass'; B.t = 0; }
-    } else if (B.ph === 'pass') { // 塔の中で小さくなって、といの左のはしの箱の穴から出てくる
-      if (B.t < 0.15) { ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.15)); }
-      else { posAt(RT(k), THC, s.Y + ROLL_UP + BR, p); if (B.t - dt < 0.15) prev.copy(p); ball.scale.setScalar(Math.max(0.001, Math.min(1, (B.t - 0.15) / 0.25))); }
-      if (B.t >= 0.4) { ball.scale.setScalar(1); startRoll(k, THC); sfx('arc-tick', { vol: 0.4 }); }
+    } else if (B.ph === 'pass') { // 塔の中で小さくなって、次の段の箱の穴から出てくる
+      ball.scale.setScalar(Math.max(0.001, 1 - B.t / 0.15));
+      if (B.t >= 0.15) ready(B.k);
     }
-    mv.subVectors(p, prev); const d = Math.hypot(mv.x, mv.z);
-    if (d > 1e-5 && d < 0.2) { axis.set(mv.z, 0, -mv.x).normalize(); ball.rotateOnWorldAxis(axis, d / BR); }
-    prev.copy(p);
   }
 
   // ---------- 手元のボタン ----------
@@ -391,11 +426,11 @@ export function openMedal(root, opts = {}) {
       camera.position.addScaledVector(upv, ((e.y0 + e.y1) / 2 + dy) * vh / 2).addScaledVector(rt, ((e.x0 + e.x1) / 2) * vh * asp / 2); camera.updateMatrixWorld();
       out.p.copy(camera.position); out.q.copy(camera.quaternion);
     };
-    const V = (x, y, z) => new THREE.Vector3(x, y, z), R0 = RT(0) + 0.08;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), R0 = GLASS_R(0) + 0.03;
     // 全体：1 段目の前から JP の札まで（上から 4 段とも見える）
     fitTo(V(0, 0.6, 0), 0.22, [V(-R0, -0.1, 0), V(R0, -0.1, 0), V(0, -0.1, R0), V(0, -0.55, R0), V(-0.3, JPY + 0.1, 0), V(0.3, JPY + 0.1, 0)], 1.84, 1.68, CAMS.all, 0.1);
     // 段ごと：その段の輪とといが大きく見えて、上の JP の札も入る
-    for (let k = 0; k < NS; k++) { const s = ST[k], Rk = RT(k) + 0.08; fitTo(V(0, s.Y + 0.05, 0), 0.3, [V(-Rk, s.Y - 0.03, 0), V(Rk, s.Y - 0.03, 0), V(0, s.Y - 0.03, Rk), V(0, s.Y + 0.25, -s.R), V(-0.3, JPY + 0.1, 0), V(0.3, JPY + 0.1, 0)], 1.8, 1.7, CAMS.st[k]); }
+    for (let k = 0; k < NS; k++) { const s = ST[k], Rk = k < NS - 1 ? GLASS_R(k) + 0.02 : RT(k) + 0.08; fitTo(V(0, s.Y + 0.05, 0), 0.3, [V(-Rk, s.Y - 0.03, 0), V(Rk, s.Y - 0.03, 0), V(0, s.Y - 0.03, Rk), V(0, s.Y + 0.25, -s.R), V(-0.3, JPY + 0.1, 0), V(0.3, JPY + 0.1, 0)], 1.8, 1.7, CAMS.st[k]); }
     applyCam();
   }
   const CAM = { f: 0, k: 0 }, cp1 = new THREE.Vector3(), cq1 = new THREE.Quaternion();
@@ -407,7 +442,15 @@ export function openMedal(root, opts = {}) {
   new ResizeObserver(fit).observe(stageEl); fit();
 
   // ---------- 回す ----------
-  let saveT = 0, last = performance.now(), paused = false;
+  let saveT = 0, last = performance.now(), paused = false, acc = 0;
+  // dt 秒進める：物理は P.H 秒ずつ（輪・門の時計 T もいっしょに。先に計算した時と同じ動きになる）
+  function advance(dt) {
+    acc += dt; let n = 0;
+    while (acc >= P.H - 1e-9 && n < 60) { acc -= P.H; T += P.H; physStep(); n++; }
+    if (n >= 60) acc = 0;
+    drawMachine(); ballTick(dt);
+  }
+  const perf = { n: 0, js: 0, gl: 0 };
   function camTick(dt) {
     const fGoal = B && !(B.ph === 'sit' && B.t > 1.2 && B.code !== 'up' && B.code !== 'hold') ? 1 : 0;
     const kGoal = !B ? CAM.k : B.ph === 'rise' ? k01(B) : B.k;
@@ -419,7 +462,7 @@ export function openMedal(root, opts = {}) {
   function frame(tm) {
     const dt = Math.min(0.1, Math.max(0, (tm - last) / 1000)); last = tm;
     if (paused) return;
-    T += dt; drawMachine(); ballTick(dt); camTick(dt);
+    const t0 = performance.now(); advance(dt); camTick(dt);
     ballLight.intensity = B && ball.visible ? 0.9 : 0; if (B) ballLight.position.copy(bp).y += 0.06;
     if (jpFlash > 0) { jpFlash -= dt; jpDirty = true; }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0) { sayEl.innerHTML = B ? (B.k ? `${R.STAGES[B.k].name}` : 'ころころ…') : DEF(); sayEl.classList.remove('big'); } }
@@ -428,7 +471,8 @@ export function openMedal(root, opts = {}) {
     for (let i = 0; i < lamps.length; i++) lamps[i].material.emissiveIntensity = 0.35 + 0.65 * (Math.sin(T * (fast ? 16 : 3) + i * 0.9) > 0 ? 1 : 0.2);
     drawCnt();
     saveT += dt; if (saveDirty && saveT > 0.6) { saveT = 0; saveDirty = false; saveW(); }
-    renderer.render(scene, camera);
+    const t1 = performance.now(); renderer.render(scene, camera); const t2 = performance.now();
+    perf.n++; perf.js += t1 - t0; perf.gl += t2 - t1;
   }
   drawUI(); drawCnt(); drawMachine();
   renderer.setAnimationLoop(frame);
@@ -458,18 +502,21 @@ export function openMedal(root, opts = {}) {
   function sweep(seq) {
     if (B) return null; const n0 = W.n; W = { ...W, n: Math.max(W.n, W.bet) }; forceSeq = [...seq]; fire();
     let worst = -1, who = '', n = 0;
-    for (let i = 0; i < 30000 && B; i++) { const ph = B.ph; T += 1 / 60; drawMachine(); ballTick(1 / 60); const h = ballHits(); if (h.depth > worst) { worst = h.depth; who = `${h.who}@${ph}`; } n++; }
+    for (let i = 0; i < 30000 && B; i++) { const ph = B.ph; advance(1 / 60); const h = ballHits(); if (h.depth > worst) { worst = h.depth; who = `${h.who}@${ph}`; } n++; }
     W = { ...W, n: n0 }; drawUI();
     return { worst, who, n };
   }
   const api = {
-    get wallet() { return W; }, get ball() { return B && { ph: B.ph, t: B.t, k: B.k, code: B.code, cell: B.cell, pos: bp.toArray() }; },
+    get wallet() { return W; }, get ball() { return B && { ph: B.ph, t: B.t, k: B.k, code: B.code, cell: B.cell, pos: bp.toArray(), zone: B.s && B.s.zone, lt: B.lt, sp: B.sp }; },
+    // 1 こまにかかった時間（ms の平均。js：物理と動き、gl：描く命令）。reset で 0 から
+    perf: (reset) => { const o = { frames: perf.n, js: perf.js / Math.max(1, perf.n), gl: perf.gl / Math.max(1, perf.n) }; if (reset) { perf.n = 0; perf.js = 0; perf.gl = 0; } return o; },
     get gate() { return R.gateAt(T); }, fire, ballHits, sweep, pause,
     setBet: (b) => { W = R.setBet(W, b); drawUI(); }, setN: (n) => { W = { ...W, n }; drawUI(); },
     force: (seq) => { forceSeq = seq ? [...seq] : null; },
     // 早送り：ボールが ph になるまで（さらに t 秒）。門が下がるまで：openGate()
-    seek: (ph, t = 0) => { for (let i = 0; i < 20000 && B && B.ph !== ph; i++) { T += 1 / 60; drawMachine(); ballTick(1 / 60); } for (let i = 0; i < t * 60 && B; i++) { T += 1 / 60; drawMachine(); ballTick(1 / 60); } CAM.f = B ? 1 : 0; CAM.k = B ? (B.ph === 'rise' ? k01(B) : B.k) : 0; applyCam(); },
-    openGate: () => { for (let i = 0; i < 600 && !R.gateAt(T).open; i++) T += 1 / 60; T += 0.2; drawMachine(); },
+    seek: (ph, t = 0) => { for (let i = 0; i < 20000 && B && B.ph !== ph; i++) advance(1 / 60); for (let i = 0; i < t * 60 && B; i++) advance(1 / 60); CAM.f = B ? 1 : 0; CAM.k = B ? (B.ph === 'rise' ? k01(B) : B.k) : 0; applyCam(); },
+    openGate: () => { for (let i = 0; i < 2000 && !R.gateAt(T).open; i++) advance(1 / 60); advance(0.2); },
+    shutGate: () => { for (let i = 0; i < 2000 && R.gateAt(T).lift < 0.99; i++) advance(1 / 60); },
   };
   window.MEDAL = api;
   return api;

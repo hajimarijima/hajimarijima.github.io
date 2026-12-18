@@ -5,49 +5,57 @@
 //   ・1 段目：ほとんど OUT。向かい合わせに UP が 2 つ。UP の門は上がったり下がったりする。門が下がっている時に打つと UP に入りやすい。
 //     OUT なら賭けたメダルはなくなって終わり。UP なら塔の中を上がって 2 段目へ。
 //   ・2 段目：×1・×2・×?（1〜10 倍）・UP。3 段目：×3・×6・×?・HOLD（もう 1 回）・UP。最上段（ドームの中の皿）：×6・×12・×15・JP。
-//   ・倍率は賭けた枚数にかける。払い戻しは、適当に打つと賭けた分の約 85%、門が下がった時に打つと約 93%（rtp で計算・テストで確かめる）。
+//   ・倍率は賭けた枚数にかける。ボールは物理で転がり、止まったポケットが結果。払い戻しは賭けた分の 85〜95%（物理で多く打ってテストで確かめる）。
 //   島コインとはつながない（12/17 本人：まだ決めていない）。この遊び専用の「メダル」を端末（localStorage）に持つ。
 //   ・はじめて遊ぶ時に START 枚。毎日 0 時（日本時間）に DAILY 枚より少なければ DAILY 枚まで足す。0 枚ならその日はおしまい。MAX 枚まで。
 export const MEDAL = { start: 50, daily: 50, max: 99999 };
 export const BET_MIN = 1, BET_MAX = 10;
 
-// 段ごとのポケットの並び（輪の上の順。i 番目は角度 i×360°/n）と、輪が 1 周する秒
+// 段ごとのポケットの並び（輪の上の順）・幅（1 周を 1 として）と、輪が 1 周する秒。
+//   ボールは物理で転がって、止まったポケットが結果（js/medal/physics.js）。入る割合はほぼ幅の割合（テストで多く打って確かめる）
 export const STAGES = [
   { name: '1段目', spin: 10, pockets: ['up', 'out', 'out2', 'out', 'out2', 'out', 'out2', 'out', 'up', 'out2', 'out', 'out2', 'out', 'out2', 'out', 'out2'] },
   { name: '2段目', spin: 8, pockets: ['x1', 'x2', 'xq', 'x1', 'x2', 'up', 'x1', 'x2', 'xq', 'x1', 'x2', 'up'] },
-  { name: '3段目', spin: 7, pockets: ['x3', 'x6', 'hold', 'xq', 'up', 'x3', 'x6', 'hold', 'xq', 'up'] },
+  { name: '3段目', spin: 7, pockets: ['x3', 'x6', 'hold', 'xq', 'up', 'x3', 'x6', 'xq', 'up'] },
   { name: '最上段', spin: 6, pockets: ['x6', 'x12', 'x6', 'x15', 'x6', 'x12', 'x15', 'jp'] },
 ];
-export const LABEL = { out: 'OUT', out2: 'OUT', up: 'UP', x1: '×1', x2: '×2', x3: '×3', x6: '×6', x12: '×12', x15: '×15', xq: '×?', hold: 'HOLD', jp: 'JP' };
-export const MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 };
-export const XQ_MAX = 10; // ×? は 1〜10 倍のどれか（同じ割合）
-
-// 1 段目の UP の門：下がっている → 上がる → 上がっている → 下がる（秒）。lift が 0.5 より下なら「下がっている」
-export const GATE = { low: 1.0, move: 0.4, high: 1.8 };
-export const gatePeriod = GATE.low + GATE.high + GATE.move * 2;
-const ease = (u) => u * u * (3 - 2 * u);
-export function gateAt(t) {
-  const P = gatePeriod, ph = ((t % P) + P) % P;
-  let lift;
-  if (ph < GATE.low) lift = 0;
-  else if (ph < GATE.low + GATE.move) lift = ease((ph - GATE.low) / GATE.move);
-  else if (ph < GATE.low + GATE.move + GATE.high) lift = 1;
-  else lift = 1 - ease((ph - GATE.low - GATE.move - GATE.high) / GATE.move);
-  return { lift, open: lift < 0.5 };
-}
-export const openShare = (GATE.low + GATE.move) / gatePeriod; // 門が下がっている時間の割合
-// 1 段目で UP に入る割合：門が下がっている時に打つ／上がっている時に打つ（動画の検証：下がった瞬間 14/36・上がった瞬間 5/18 ほど）
-export const P_UP_OPEN = 0.29, P_UP_SHUT = 0.25;
-export const randomRate = openShare * P_UP_OPEN + (1 - openShare) * P_UP_SHUT;
-export const shot = (open, rng = Math.random) => rng() < (open ? P_UP_OPEN : P_UP_SHUT);
-
-// 2 段目より上：どこに入るかの割合
+// 1 段目の UP の幅（2 つ）。のこりを OUT で分ける
+export const UP_W = 0.15;
+// 2 段目より上：どこに入るかの割合（ポケットの幅はこれを同じ種類の数で分ける）
 export const ODDS = [
   null,
   { x1: 0.33, x2: 0.3, xq: 0.17, up: 0.2 },
   { x3: 0.35, x6: 0.2, xq: 0.15, hold: 0.1, up: 0.2 },
   { x6: 0.4, x12: 0.3, x15: 0.2, jp: 0.1 },
 ];
+for (const [k, S] of STAGES.entries()) {
+  const n = {}; for (const c of S.pockets) n[c] = (n[c] || 0) + 1;
+  const nOut = S.pockets.length - (n.up || 0);
+  S.w = S.pockets.map((c) => (k === 0 ? (c === 'up' ? UP_W : (1 - UP_W * 2) / nOut) : ODDS[k][c] / n[c]));
+}
+export const LABEL = { out: 'OUT', out2: 'OUT', up: 'UP', x1: '×1', x2: '×2', x3: '×3', x6: '×6', x12: '×12', x15: '×15', xq: '×?', hold: 'HOLD', jp: 'JP' };
+export const MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 };
+export const XQ_MAX = 10; // ×? は 1〜10 倍のどれか（同じ割合）
+
+// 1 段目の UP の門：下がっている → 上がる → 上がっている → 下がる（秒）。lift 1 で上がって UP の口をふさぐ。lift が 0.5 より下なら「下がっている」
+//   下がっている長さは毎回ちがう（決まった 16 回の並びをくり返す）。打つ時に門を見て合わせても、着く時の門は読めない（ねらい打ちで払い戻しが上がらない）
+export const GATE = { low: 3.8, move: 0.25, high: 0.1 };
+export const GATE_LOWS = Array.from({ length: 16 }, (_, i) => 2.4 + 2.8 * (((i * 7 + 3) * 37) % 16) / 15);
+const cyc = (lo) => lo + GATE.high + GATE.move * 2;
+export const gatePeriod = GATE_LOWS.reduce((a, lo) => a + cyc(lo), 0); // 16 回でひとまわり
+const ease = (u) => u * u * (3 - 2 * u);
+export function gateAt(t) {
+  let ph = ((t % gatePeriod) + gatePeriod) % gatePeriod, lo = GATE_LOWS[0];
+  for (const l of GATE_LOWS) { lo = l; if (ph < cyc(l)) break; ph -= cyc(l); }
+  let lift;
+  if (ph < lo) lift = 0;
+  else if (ph < lo + GATE.move) lift = ease((ph - lo) / GATE.move);
+  else if (ph < lo + GATE.move + GATE.high) lift = 1;
+  else lift = Math.max(0, 1 - ease((ph - lo - GATE.move - GATE.high) / GATE.move));
+  return { lift, open: lift < 0.5 };
+}
+export const openShare = GATE_LOWS.reduce((a, lo) => a + lo + GATE.move, 0) / gatePeriod; // 門が下がっている時間の割合
+
 export function draw(k, rng = Math.random) {
   let r = rng(), last = null;
   for (const [c, p] of Object.entries(ODDS[k])) { last = c; if (r < p) return c; r -= p; }
@@ -69,9 +77,8 @@ export function stageEV(k) {
   }
   return ev / (1 - hold); // HOLD はもう 1 回
 }
-// 払い戻しの割合（賭けた分に対して）。pUp：1 段目で UP に入る割合
+// 払い戻しの割合（賭けた分に対して）。pUp：1 段目で UP に入る割合（物理で多く打って測る。tests/medal_tests.js）
 export const rtp = (pUp) => pUp * stageEV(1);
-export const rtpRandom = rtp(randomRate), rtpTimed = rtp(P_UP_OPEN);
 
 const DAY = 86400000;
 export const dayJst = (now) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
