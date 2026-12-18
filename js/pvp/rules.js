@@ -39,7 +39,7 @@ export const MOVES = {
   uair: M({ name: '空中の上', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { f: 0.15, y: 2.05, r: 0.75 } }),
   dair: M({ name: '空中の下', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { f: 0.1, y: -0.05, r: 0.65 } }),
   jup: M({ name: '突き上げ', dmg: 4, base: 3.4, grow: 0.05, ang: 82, t0: 0.05, t1: 0.12, t2: 0.26, box: { f: 0.4, y: 1.95, r: 0.72 } }), // 弱＋上：速い対空
-  jlow: M({ name: '足払い', dmg: 4, base: 3.2, grow: 0.05, ang: 62, t0: 0.06, t1: 0.12, t2: 0.28, low: true, box: { f: 0.85, y: 0.25, r: 0.58 } }), // 弱＋下：足もとを払って転ばせる
+  jlow: M({ name: '足払い', dmg: 4, base: 4.4, grow: 0.05, ang: 48, t0: 0.06, t1: 0.12, t2: 0.28, low: true, box: { f: 0.85, y: 0.25, r: 0.58 } }), // 弱＋下：足もとを払って転ばせる
   rise: M({ name: '上昇', dmg: 5, base: 4, grow: 0.05, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, box: { f: 0.3, y: 1.6, r: 0.75 } }),
   // 職業のスキル（冒険の職業に合わせる）
   sk_sword: M({ name: '突進斬り', dmg: 9, base: 4.5, grow: 0.14, ang: 35, t0: 0.1, t1: 0.32, t2: 0.55, lunge: 13, box: { f: 0.95, y: 1.1, r: 0.68 }, cd: 0.9 }),
