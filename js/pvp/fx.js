@@ -115,9 +115,11 @@ export function makeFx(scene, cam) {
     const m = new THREE.Mesh(box, add(color)); m.scale.set(9, 0.32, 0.32); m.quaternion.setFromUnitVectors(new V3(1, 0, 0), dir); m.position.copy(to).addScaledVector(dir, -4.5); put(m, { life: 0.9, thin: true });
   };
   // 魔法陣：足元に寝かせて回しながら広げる。消えるまで life 秒
-  const sigil = (x, y, z, job, size = 3.2, life = 0.8) => {
-    const m = new THREE.Mesh(plane, nrm(0xffffff, sigilTex(job))); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.04, z); m.scale.setScalar(0.2); m.renderOrder = 2;
-    put(m, { life, sig: size, rot: 2.6 });
+  //   at() があれば毎こま技を出す人の足の真下（今いる地面）へ付いていく（走る・跳ぶ時もずれない）
+  const sigil = (x, y, z, job, size = 3.2, life = 0.8, at = null) => {
+    const m = new THREE.Mesh(plane, nrm(0xffffff, sigilTex(job))); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.06, z); m.scale.setScalar(0.2); m.renderOrder = 2;
+    m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2; // 地面とちらつかない
+    put(m, { life, sig: size, rot: 2.6, at });
     const c = jobFx(job).main; flash(x, y + 0.2, z, c, size * 0.9, 0.3); // 足元がぱっと光る
     // 立ちのぼる光の粒
     for (let i = room(8); i > 0; i--) { const s = sprite(c, glowTex); const a = Math.random() * Math.PI * 2, r = Math.random() * size * 0.4; s.position.set(x + Math.cos(a) * r, y + 0.1, z + Math.sin(a) * r); s.scale.setScalar(0.25); put(s, { vy: 2.5 + Math.random() * 2, life: 0.6, fade: true }); }
@@ -166,6 +168,7 @@ export function makeFx(scene, cam) {
         AX.set(p.vx, p.vy, p.vz).normalize(); AZ.copy(cam.position).sub(m.position).normalize(); AY.crossVectors(AZ, AX).normalize(); AZ.crossVectors(AX, AY);
         m.quaternion.setFromRotationMatrix(MB.makeBasis(AX, AY, AZ));
       }
+      if (p.at) { const q = p.at(); if (q) m.position.set(q.x, q.y + 0.06, q.z); }
       if (p.sig) { const e = Math.min(1, p.t / 0.15); m.scale.setScalar(p.sig * (1 - (1 - e) ** 3)); m.rotation.z += p.rot * dt; m.material.opacity = k < 0.7 ? 1 : (1 - k) / 0.3; }
       if (p.wgrow) m.scale.setScalar(p.wgrow * (0.65 + 0.35 * k));
     }

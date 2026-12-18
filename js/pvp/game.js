@@ -492,7 +492,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       for (const e of S.ev) {
         if (e.t === 'hit') hitFx(e);
         else if (e.t === 'block') { fx.spark(e.x, e.y, e.z, 0x9fd8ff, 0.25, null); fx.burst(e.x, e.y, e.z, 5, 0xcfeaff, 5, 0.1, 0.25); V[e.who].gflash = 0.18; sfx('clang', 0.55); sfx('guard', 0.35); }
-        else if (e.t === 'move' && e.mv.startsWith('sk_')) { const f = S[e.who]; fx.sigil(f.x, groundY(f), f.z, f.job, e.mv === 'sk_cleric' ? 3.6 : 3.0, R.MOVES[e.mv].t2 + 0.35); sfx('chime', 0.35); if (e.mv === 'sk_cleric') { fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); } }
+        else if (e.t === 'move' && e.mv.startsWith('sk_')) { const f = S[e.who]; fx.sigil(f.x, groundY(f), f.z, f.job, e.mv === 'sk_cleric' ? 3.6 : 3.0, R.MOVES[e.mv].t2 + 0.35, () => (f.dead > 0 ? null : { x: f.x, y: groundY(f), z: f.z })); sfx('chime', 0.35); if (e.mv === 'sk_cleric') { fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); } }
         else if (e.t === 'break') { big('ガードがこわれた！'); sfx('guard'); }
         else if (e.t === 'shoot') { sfx(e.kind === 'arrow' ? 'bow' : e.kind === 'fire' ? 'fire' : 'cast', 0.6); const f = S[e.who]; if (e.kind === 'arrow' && f.mv === 'sk_bow') fx.rain(f.x, f.z, f.yaw, jobFx('bow').main); }
         else if (e.t === 'jump2') { const f = S[e.who]; fx.burst(f.x, f.y, f.z, 6, 0xffffff, 2.5, 0.14, 0.3); }
