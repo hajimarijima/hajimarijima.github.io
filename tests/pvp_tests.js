@@ -193,6 +193,8 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
     assert.ok(/LOCK_KEY = 'town\.pvp\.lock'/.test(g) && /localStorage\.setItem\(LOCK_KEY/.test(g) && /e\.code === 'KeyQ'/.test(g) && /id="pvlock"/.test(g) && /lock: lockOn/.test(g) && /\['Q', '相手を見る'\]/.test(o), 'いつも相手を見る：Q とボタンで切り替え・覚えておく・キーの一覧に出す');
     assert.ok(/\.pv-lock\.on\{[^}]*box-shadow/.test(g), '入の時は光る');
+    assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
+    assert.ok(/\.pv-b\[data-k="skill"\]::after\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g), 'スキルの残り時間の輪');
     assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /camAt\.yaw/.test(g), '3D：足場は決まりと同じ形・操作はカメラの向きから・カメラは回りこむ');
     assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')), 'カメラは揺らさない');
     for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');

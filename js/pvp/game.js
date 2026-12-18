@@ -18,6 +18,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const svg = (n, s = 20, c = 'currentColor') => { const I = LIC[n]; return I ? `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I.d}</svg>` : ''; };
 const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
 const V3 = THREE.Vector3;
+// スマホの丸ボタン（k・絵・字）。並びは CSS（.pv-b[data-k]）で扇の形に置く
+const PADB = [['guard', 'shield', 'ガード'], ['skill', 'zap', 'スキル'], ['jump', 'arrow-big-up', 'ジャンプ'], ['strong', 'swords', '強'], ['atk', 'sword', '弱']];
 const LOCK_KEY = 'town.pvp.lock'; // いつも相手を見る（入・切）
 
 function addStyle() {
@@ -84,18 +86,24 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-keys{flex:none;margin:6px 0 0;height:30px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:13px;font-weight:800;color:#e2d8f6;white-space:nowrap;overflow:hidden}
 .pv-keys span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .pv-keys kbd{display:inline-block;min-width:22px;padding:3px 6px;border-radius:6px;background:#2a2040;border:1px solid #5a4680;border-bottom-width:3px;font:inherit;font-size:12px;color:#fff;text-align:center}
-.pv-pad{flex:none;height:min(30dvh,224px);display:grid;grid-template-columns:40% 1fr;gap:10px;padding-top:8px}
-.pv-stick{position:relative;border-radius:22px;background:#1c1529;border:2px solid #3a2e52;touch-action:none}
-.pv-stick::before{content:"";position:absolute;left:50%;top:50%;width:72%;aspect-ratio:1;max-height:88%;transform:translate(-50%,-50%);border-radius:50%;background:#2a2040;border:2px solid #4a3a66}
-.pv-knob{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;max-height:44%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(180deg,#8a7ab8,#5a4680);border:2px solid #c8b8f0;box-shadow:0 3px 0 #1a1028;pointer-events:none}
-.pv-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:8px}
-.pv-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:18px;color:#fff;font-weight:900;font-size:17px;line-height:1;font-family:inherit;white-space:nowrap;touch-action:none;box-shadow:inset 0 2px 0 #fff4,0 4px 0 var(--sd)}
-.pv-b.on{transform:translateY(2px);filter:brightness(1.2);box-shadow:inset 0 2px 0 #fff4,0 2px 0 var(--sd)}
-.pv-b[data-k="atk"]{grid-column:2/4;grid-row:2;background:linear-gradient(180deg,#ff8a5a,#d8502a);--sd:#7a2410;font-size:20px}
-.pv-b[data-k="strong"]{background:linear-gradient(180deg,#ff6a7a,#c02a4a);--sd:#6a1020}
-.pv-b[data-k="skill"]{background:linear-gradient(180deg,#ffd04a,#e09a10);--sd:#7a4a00;color:#3a2000}
-.pv-b[data-k="guard"]{background:linear-gradient(180deg,#5aa8ff,#2a6ad8);--sd:#10306a}
-.pv-b[data-k="jump"]{grid-column:1;grid-row:2;background:linear-gradient(180deg,#6ad890,#2a9a5a);--sd:#0a4a24}
+/* スマホの操作：舞台の上に重ねる。左下＝指を置いた所に出るスティック・右下＝丸いボタンを扇の形に */
+.pv-pad{position:absolute;inset:0;z-index:3;pointer-events:none}
+.pv-stick{position:absolute;left:0;bottom:0;width:calc(100% - 238px);min-width:110px;height:48%;pointer-events:auto;touch-action:none}
+.pv-base{position:absolute;left:18px;bottom:22px;width:108px;height:108px;border-radius:50%;background:radial-gradient(circle,#ffffff14 0 55%,#ffffff26 56% 100%);border:2px solid #ffffff40;box-shadow:0 0 0 1px #0004;transition:opacity .2s;opacity:.75;pointer-events:none}
+.pv-stick.on .pv-base{opacity:1;transition:none}
+.pv-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#c8c0e0a8 60%,#8a80a8a0);border:2px solid #ffffffb0;box-shadow:0 3px 8px #0006;pointer-events:none}
+.pv-btns{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:10px;width:236px;height:208px;pointer-events:none}
+.pv-b{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;width:60px;height:60px;border-radius:50%;border:2px solid #ffffff55;background:radial-gradient(circle at 50% 35%,#3a3050d8,#140e20d0);color:#fff;font-family:inherit;font-weight:900;font-size:11px;line-height:1;white-space:nowrap;touch-action:none;pointer-events:auto;box-shadow:0 3px 8px #0007;transition:transform .06s}
+.pv-b svg{flex:none}
+.pv-b.on{transform:scale(.92);background:radial-gradient(circle at 50% 35%,#6a5a96e8,#2a2040e0);border-color:#fff;box-shadow:0 0 14px #ffe8a0,0 1px 3px #0007}
+.pv-b[data-k="atk"]{right:12px;bottom:12px;width:82px;height:82px;font-size:13px;border-color:#ffb08a99}
+.pv-b[data-k="strong"]{right:104px;bottom:6px;border-color:#ff8a9a99}
+.pv-b[data-k="skill"]{right:98px;bottom:84px;border-color:#ffd84a99}
+.pv-b[data-k="jump"]{right:16px;bottom:104px;border-color:#8ae0a899}
+.pv-b[data-k="guard"]{right:170px;bottom:148px;width:52px;height:52px;border-color:#8ac0ff99}
+.pv-b[data-k="skill"]::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd84a calc(var(--cd,0) * 360deg),#0000 0);-webkit-mask:radial-gradient(circle closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(circle closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none}
+.pv-b[data-k="skill"].cd::after{opacity:1}
+.pv-b[data-k="skill"].cd{color:#ffffff90}
 .pv-res{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#0a0612b0;animation:pvfade .35s ease-out}
 @keyframes pvfade{from{opacity:0}to{opacity:1}}
 .pv-rbox{width:min(92%,420px);padding:18px 16px 16px;border-radius:20px;background:linear-gradient(170deg,#2e2246,#1a1428);border:3px solid #5a4680;text-align:center;box-shadow:0 6px 0 #0a0612}
@@ -109,6 +117,7 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-rbtn .sel{background:#3a2e52;color:#f6efff;box-shadow:0 4px 0 #120c1c}
 .pv-soon{margin:40px 12px;text-align:center;font-size:16px;font-weight:800;white-space:nowrap}
 .pv-soon a{color:#ffd27a}
+@media (max-height:720px) and (max-width:759px){.pv-body{gap:5px;padding:4px 0}.pv-h{margin:0 2px}.pv-me{padding:4px 10px}.pv-me img{width:42px;height:48px}.pv-npc{padding:5px 6px 6px;gap:0}.pv-npc img{width:40px;height:44px}.pv-rules{padding:6px 10px;gap:2px}} /* 小さいスマホ：えらぶ画面を 1 画面に入れる */
 @media (min-width:760px){.pv-npcs{grid-template-columns:repeat(4,minmax(0,1fr))}.pv-body{justify-content:center;gap:14px}.pv-npc img{width:96px;height:112px}.pv-me img{width:96px;height:112px}.pv-npc{padding:12px 8px 14px}.pv-card{padding:6px 14px 8px}.pv-cn b{font-size:15px}.pv-pct{font-size:34px}}
 @media (max-width:420px){.pv-npc img{width:76px;height:88px}.pv-me img{width:84px;height:98px}.pv-rules p{font-size:12px}}
 `;
@@ -318,16 +327,13 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-pct" id="pvp${s}">0<small>%</small></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
     root.innerHTML = `<section class="pv-app pv-bt">
       <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span><button type="button" class="pv-lock" id="pvlock" aria-pressed="false"><i></i><span>相手を見る</span></button><span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
-      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div></div>
-      ${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><span class="pv-knob" id="pvknob"></span></div><div class="pv-btns">
-        <button type="button" class="pv-b" data-k="guard">ガード</button><button type="button" class="pv-b" data-k="strong">強</button><button type="button" class="pv-b" data-k="skill">スキル</button>
-        <button type="button" class="pv-b" data-k="jump">ジャンプ</button><button type="button" class="pv-b" data-k="atk">弱</button></div></div>`
-    : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
+      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, ic, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}">${svg(ic, k === 'atk' ? 30 : 22)}<span>${t}</span></button>`).join('')}</div></div>` : ''}</div>
+      ${pad ? '' : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
     </section>`;
     const host = root.querySelector('#pvst');
     // 入力：自分（キーボード＋スマホのボタン）・相手（NPC。人どうしの時はここが通信の入力になる）
     const keys = keyInput(window);
-    const mineIn = pad ? mixInput(keys, padInput(root.querySelector('#pvstick'), root.querySelector('#pvknob'), [...root.querySelectorAll('.pv-b')])) : keys;
+    const mineIn = pad ? mixInput(keys, padInput(root.querySelector('#pvstick'), root.querySelector('#pvknob'), [...root.querySelectorAll('.pv-b')], root.querySelector('#pvbase'))) : keys;
     const opp = makeOpponent(npc, a.lv);
     // いつも相手を見る（入・切）。Q かボタンで切り替え。選んだ状態は覚えておく
     let lockOn = localStorage.getItem(LOCK_KEY) === '1';
@@ -375,7 +381,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       let d = need / (tan * Math.min(1, cam.aspect)) * (lockCam ? 0.85 : 1); d = Math.max(12, Math.min(d, 48));
       // 先に、見る所（まん中）と向きをゆっくり動かす
       const k = camAt.init ? 1 - Math.exp(-dt * 4) : 1, ky = camAt.init ? 1 - Math.exp(-dt * 0.8) : 1, first = !camAt.init; camAt.init = true;
-      camAt.x += (cx - camAt.x) * k; camAt.y += (cy + 0.9 - camAt.y) * k; camAt.z += (cz - camAt.z) * k;
+      camAt.x += (cx - camAt.x) * k; camAt.y += (cy + 0.9 - (pad ? 1.4 : 0) - camAt.y) * k; // スマホは操作の分だけ、キャラを少し上に映す camAt.z += (cz - camAt.z) * k;
       camAt.yaw = wrap(camAt.yaw + wrap(yaw - camAt.yaw) * ky);
       // 今のまん中・向きで、ふたりとも画面のふちから内側に入るまで引く（細い画面・ななめに並んだ時・走っている時も切れない）
       if (live.length) {
@@ -383,7 +389,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         for (let i = 0; i < 10 && d < 48; i++) {
           const hh = Math.cos(PITCH) * d;
           probe.position.set(camAt.x + Math.sin(camAt.yaw) * hh, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(camAt.yaw) * hh); probe.lookAt(camAt.x, camAt.y, camAt.z); probe.updateMatrixWorld();
-          const out = live.some((p) => [0.2, 1.9].some((up) => { tv.set(p.x, p.y + up, p.z).project(probe); return Math.abs(tv.x) > 0.62 || tv.y > 0.6 || tv.y < -0.8; })); // 体の幅と走る分の余白を見て 0.62
+          const out = live.some((p) => [0.2, 1.9].some((up) => { tv.set(p.x, p.y + up, p.z).project(probe); return Math.abs(tv.x) > 0.62 || tv.y > 0.6 || tv.y < (pad ? -0.3 : -0.8); })); // 体の幅と走る分の余白を見て 0.62
           if (!out) break; d = Math.min(48, d * 1.1);
         }
       }
@@ -403,12 +409,14 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       }
     }
     const big = (text, cls = '') => { const el = document.createElement('div'); el.className = 'pv-big ' + cls; el.textContent = text; host.append(el); setTimeout(() => el.remove(), 1150); };
+    const skB = root.querySelector('.pv-b[data-k="skill"]');
     const hud = () => {
       for (const s of ['a', 'b']) {
         const f = S[s], p = Math.floor(f.pct), el = root.querySelector('#pvp' + s);
         el.firstChild.nodeValue = String(p); el.style.color = p < 40 ? '#ffffff' : p < 80 ? '#ffe27a' : p < 120 ? '#ffaa5a' : '#ff6a5a';
         root.querySelectorAll(`#pvs${s} i`).forEach((x, i) => x.classList.toggle('on', i < f.stocks));
       }
+      if (skB) { const f = S.a, full = (R.MOVES[R.skillOf(f.job)] || {}).cd || 1, k = Math.max(0, f.cd || 0) / full; skB.classList.toggle('cd', k > 0.01); skB.style.setProperty('--cd', (1 - k).toFixed(3)); } // スキルの残り時間（外の輪がたまる）
       const c = root.querySelector('#pvclock'); c.textContent = clock(S.time); c.classList.toggle('low', S.time <= 30);
     };
     function events() {
@@ -437,6 +445,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; t += dt;
+      if (api.freeze) acc = 0; // 確かめ用：撮る間だけ止める
       while (acc >= R.DT) {
         acc -= R.DT;
         const ia = { ...toWorld(api.force || mineIn.read(S, 'a')), lock: lockOn }, ib = api.still ? {} : opp.read(S, 'b'); // force・still は確かめ用
@@ -459,7 +468,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         sfx(win ? 'win' : 'death', 0.8);
         const res = document.createElement('div'); res.className = 'pv-res';
         res.innerHTML = `<div class="pv-rbox"><p class="pv-rt ${draw ? 'draw' : win ? 'win' : 'lose'}">${draw ? '引き分け' : win ? '勝ち！' : '負け…'}</p><p class="pv-rs">${esc(S.b.name)}と ${clock(S.t)}・場外にした ${S.a.kos}・落ちた ${S.a.falls}</p><div class="pv-rbtn"><button type="button" class="again">もう一度</button><button type="button" class="sel">あいてをえらぶ</button></div></div>`;
-        root.querySelector('.pv-bt').append(res);
+        root.querySelector('.pv-bt').append(res); const pd = root.querySelector('.pv-pad'); if (pd) pd.remove(); // 結果の間は操作を消す（ボタンと重ねない）
         res.querySelector('.again').addEventListener('click', () => battle());
         res.querySelector('.sel').addEventListener('click', () => select());
       }, 1300);

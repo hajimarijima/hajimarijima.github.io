@@ -24,20 +24,29 @@ export function keyInput(target = window) {
   };
 }
 
-// スマホ：左のスティック（pad.stick）と右のボタン（data-k を持つ要素）。いくつ指で押してもよい（指ごとに追う）
-export function padInput(stick, knob, buttons) {
+// スマホ：左のスティック（pad.stick の中を押した所に base が出る＝フローティング）と右のボタン（data-k を持つ要素）。いくつ指で押してもよい（指ごとに追う）
+export function padInput(stick, knob, buttons, base = null) {
   const st = { mx: 0, my: 0 }, held = new Set();
-  let sid = null, c = null;
-  const R = () => stick.clientWidth * 0.36;
+  let sid = null, c = null, home = null;
+  const R = () => (base || stick).clientWidth * 0.4;
   const move = (e) => {
     const dx = e.clientX - c.x, dy = e.clientY - c.y, d = Math.hypot(dx, dy), r = R(), k = d > r ? r / d : 1;
     st.mx = Math.max(-1, Math.min(1, dx / r)); st.my = Math.max(-1, Math.min(1, -dy / r));
-    if (Math.abs(st.mx) < 0.25) st.mx = 0; if (Math.abs(st.my) < 0.35) st.my = 0;
+    if (Math.hypot(st.mx, st.my) < 0.22) st.mx = st.my = 0;
     knob.style.transform = `translate(calc(-50% + ${dx * k}px), calc(-50% + ${dy * k}px))`;
   };
-  const sdown = (e) => { if (sid !== null) return; sid = e.pointerId; stick.setPointerCapture(e.pointerId); const b = stick.getBoundingClientRect(); c = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; move(e); e.preventDefault(); };
+  const sdown = (e) => {
+    if (sid !== null) return; sid = e.pointerId; stick.setPointerCapture(e.pointerId);
+    if (base) { // 指を置いた所に台を出す（はみ出さないように少し内側へ）
+      const sb = stick.getBoundingClientRect(), w = base.offsetWidth, x = Math.max(w / 2, Math.min(sb.width - w / 2, e.clientX - sb.left)), y = Math.max(w / 2, Math.min(sb.height - w / 2, e.clientY - sb.top));
+      if (!home) home = { l: base.style.left, b: base.style.bottom };
+      base.style.left = `${x - w / 2}px`; base.style.bottom = `${sb.height - y - w / 2}px`; stick.classList.add('on');
+      c = { x: sb.left + x, y: sb.top + y };
+    } else { const b = stick.getBoundingClientRect(); c = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }
+    move(e); e.preventDefault();
+  };
   const smove = (e) => { if (e.pointerId === sid) move(e); };
-  const sup = (e) => { if (e.pointerId !== sid) return; sid = null; st.mx = st.my = 0; knob.style.transform = 'translate(-50%,-50%)'; };
+  const sup = (e) => { if (e.pointerId !== sid) return; sid = null; st.mx = st.my = 0; knob.style.transform = 'translate(-50%,-50%)'; if (base && home) { base.style.left = home.l; base.style.bottom = home.b; stick.classList.remove('on'); } };
   stick.addEventListener('pointerdown', sdown); stick.addEventListener('pointermove', smove); stick.addEventListener('pointerup', sup); stick.addEventListener('pointercancel', sup);
   const offs = [];
   for (const b of buttons) {
