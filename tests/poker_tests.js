@@ -240,7 +240,9 @@ module.exports = function pokerTests({ t, at, ROOT }) {
       assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名 ' + f);
       const s = read('js/poker/' + f); assert.ok(!/マイクラ|マインクラフト|カジノ|casino|WSOP|PokerStars/i.test(s), f + '：使わない名前');
     }
-    assert.ok(/height:100dvh/.test(read('js/poker/game.js')), 'スマホは高さいっぱい');
+    const g = read('js/poker/game.js');
+    assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
+    assert.ok(/name: npcName\(\), human: false/.test(g) && /const seatName = \(p\) => \(p\.human \? nameOf\(p\.v\) : p\.name\)/.test(g) && !/esc\(p\.name\)/.test(g), '12/19：NPC の名札は作った名前（見た目を借りた村人の名前は出さない）。本人の名前は参加している人（human）だけ');
     assert.ok(!/poker/.test(read('tools/webhook/worker.mjs')), '受け口は変えない（チップは端末だけ）');
   });
 };

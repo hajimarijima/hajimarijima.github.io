@@ -121,7 +121,12 @@ export async function openPoker(root, opts = {}) {
   if (pool.length < 7) for (let k = pool.length; k < 7; k++) pool.push({ key: 'npc' + k, name: ['ミナ', 'ソラ', 'ハル', 'リク', 'ユイ', 'カイ', 'ナギ'][k], skin: k }); // 村人の一覧が読めない時の見本
   const used = new Set();
   const pick = () => { const free = pool.filter((v) => !used.has(v.key)); const v = free[Math.floor(rng() * free.length)] || pool[0]; used.add(v.key); return v; };
+  // 名札：本当に参加している人（human）だけ本人の名前（12/19 本人「参加してるなら」）。NPC は作った短い名前にして、見た目を借りた村人の名前とは組み合わせない
   const nameOf = (v) => String((v && (v.display || v.name)) || '村人');
+  const NPC_NAMES = ['ミナ', 'ソラ', 'ハル', 'リク', 'ユイ', 'カイ', 'ナギ', 'ルカ', 'モモ', 'タク', 'サキ', 'レン', 'ヒナ', 'コウ', 'アオ', 'メイ'];
+  const npcName = () => { const inUse = new Set(T ? T.seats.map((p) => p.name) : []); const free = NPC_NAMES.filter((n) => !inUse.has(n) && !usedNames.has(n)); const n = free[Math.floor(rng() * free.length)] || 'むらびと'; usedNames.add(n); return n; };
+  const usedNames = new Set();
+  const seatName = (p) => (p.human ? nameOf(p.v) : p.name); // あとで人どうしの対戦にした時は human: true の席だけ本人の名前
   const dealerV = pick();
   S.setDealer(dealerV);
 
@@ -129,10 +134,10 @@ export async function openPoker(root, opts = {}) {
   let nOpp = [3, 4, 5].includes(lsGet(OPP_KEY)) ? lsGet(OPP_KEY) : 4;
   let myChips = Number.isInteger(lsGet(CHIPS_KEY)) && lsGet(CHIPS_KEY) > 0 ? lsGet(CHIPS_KEY) : START;
   let T = null, styleK = Math.floor(rng() * 5);
-  const npc = () => { const v = pick(); return { id: v.key, v, name: nameOf(v), chips: START, npc: true, style: AI.styleFor(styleK++) }; };
+  const npc = () => { const v = pick(); return { id: v.key, v, name: npcName(), human: false, chips: START, npc: true, style: AI.styleFor(styleK++) }; };
   function buildTable() {
     for (const m of meta) if (m.plate) m.plate.remove();
-    meta.length = 0; used.clear(); used.add(dealerV.key);
+    meta.length = 0; used.clear(); used.add(dealerV.key); usedNames.clear();
     const seats = [{ id: 'me', name: 'あなた', chips: myChips, npc: false }];
     for (let k = 0; k < nOpp; k++) seats.push(npc());
     T = R.newTable({ seats, sb: SB, bb: BB, rng });
@@ -157,7 +162,7 @@ export async function openPoker(root, opts = {}) {
   function paintPlate(i) {
     const m = meta[i], d = disp[i], p = T.seats[i]; if (!m || !m.plate) return;
     const right = d.cards ? `<span class="mc"></span>` : '';
-    m.plate.innerHTML = `<span class="pt"><span class="nm">${esc(p.name)}</span><span class="ch">${d.st ? `<span class="st ${d.stc}">${esc(d.st)}</span>` : `${fmt(d.chips)}`}</span></span>${right}`;
+    m.plate.innerHTML = `<span class="pt"><span class="nm">${esc(seatName(p))}</span><span class="ch">${d.st ? `<span class="st ${d.stc}">${esc(d.st)}</span>` : `${fmt(d.chips)}`}</span></span>${right}`;
     if (d.cards) { const mc = m.plate.querySelector('.mc'); for (const c of d.cards) mc.append(cardCanvas(c, 44, 62)); }
     m.w = m.plate.offsetWidth; m.h = m.plate.offsetHeight;
   }
@@ -208,7 +213,7 @@ export async function openPoker(root, opts = {}) {
   let evI = 0;
   const STN = { flop: 'フロップ', turn: 'ターン', river: 'リバー' };
   async function playEvent(e) {
-    const nm = (i) => (i === 0 ? 'あなた' : T.seats[i].name);
+    const nm = (i) => (i === 0 ? 'あなた' : seatName(T.seats[i]));
     if (e.t === 'button') { await S.moveButton(e.i); return; }
     if (e.t === 'blind') {
       const d = disp[e.i]; d.chips -= e.amt; d.bet += e.amt;
@@ -282,7 +287,7 @@ export async function openPoker(root, opts = {}) {
       const got = e.won[0] - T.seats[0].total;
       if (me && ws.length === 1) { say(`<b>あなたの勝ち！</b>${esc(hand)} ＋${fmt(e.won[0])}`); play(got >= BB * 20 ? 'big' : 'win'); }
       else if (me) say(`<b>引き分け</b>${esc(hand)} ＋${fmt(e.won[0])}`);
-      else { say(`${esc(ws.map((w) => T.seats[w].name).join('・'))}の勝ち${esc(hand)}`); if (!disp[0].folded) play('lose'); }
+      else { say(`${esc(ws.map((w) => seatName(T.seats[w])).join('・'))}の勝ち${esc(hand)}`); if (!disp[0].folded) play('lose'); }
       for (let i = 0; i < disp.length; i++) disp[i].chips = T.seats[i].chips; // 念のため本当の数にそろえる
       paintMe();
     }
@@ -362,7 +367,7 @@ export async function openPoker(root, opts = {}) {
     if (!started) { started = true; restoreInfo(); bot.classList.remove('idle'); }
     // 前のゲームで チップがなくなった村人は席を立ち、別の村人が座る
     let changed = false;
-    for (let i = 1; i < T.seats.length; i++) if (T.seats[i].chips <= 0) { used.delete(T.seats[i].id); const n = npc(); Object.assign(T.seats[i], { id: n.id, v: n.v, name: n.name, chips: START, style: n.style, out: false }); changed = true; }
+    for (let i = 1; i < T.seats.length; i++) if (T.seats[i].chips <= 0) { used.delete(T.seats[i].id); usedNames.delete(T.seats[i].name); const n = npc(); Object.assign(T.seats[i], { id: n.id, v: n.v, name: n.name, human: false, chips: START, style: n.style, out: false }); changed = true; }
     S.clearHand();
     if (changed) seatView();
     for (let i = 0; i < meta.length; i++) if (meta[i].plate) meta[i].plate.classList.remove('win', 'turn');
