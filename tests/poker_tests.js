@@ -235,7 +235,7 @@ module.exports = function pokerTests({ t, at, ROOT }) {
     const h = read('poker.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/poker\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /noindex/.test(h));
     const a = read('js/poker/app.js');
-    assert.ok(/W\.me\.staff/.test(a) && /showLocked/.test(a) && !/config\./.test(a), 'ページも staff だけ（ほかの人は「準備中」）');
+    assert.ok(/ok = !!\(W && W\.me && W\.me\.staff && W\.villager\)/.test(a) && /showLocked/.test(a) && !/pokerCup/.test(a), 'ページも staff だけ（ほかの人は「準備中」）。大会の on ではページを開けない');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'poker'))) {
       assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名 ' + f);
       const s = read('js/poker/' + f); assert.ok(!/マイクラ|マインクラフト|カジノ|casino|WSOP|PokerStars/i.test(s), f + '：使わない名前');
@@ -243,6 +243,135 @@ module.exports = function pokerTests({ t, at, ROOT }) {
     const g = read('js/poker/game.js');
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
     assert.ok(/name: npcName\(\), human: false/.test(g) && /const seatName = \(p\) => \(p\.human \? nameOf\(p\.v\) : p\.name\)/.test(g) && !/esc\(p\.name\)/.test(g), '12/19：NPC の名札は作った名前（見た目を借りた村人の名前は出さない）。本人の名前は参加している人（human）だけ');
-    assert.ok(!/poker/.test(read('tools/webhook/worker.mjs')), '受け口は変えない（チップは端末だけ）');
+    const w = read('tools/webhook/worker.mjs');
+    assert.ok(!/t === 'poker'/.test(w), 'ふだんのチップは端末だけ（受け口に送らない）');
+    const wp = w.slice(w.indexOf("if (t === 'pkcup') {"), w.indexOf("if (body.act === 'hi') return view({ pkcup"));
+    assert.ok(wp.length > 0 && wp.includes("const P = pkcCfg(cfg && cfg.pokerCup);") && wp.includes("if (!P.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);"), '大会の受け口も on が false の間は staff だけ');
+    assert.strictEqual(JSON.parse(read('data/config.json')).pokerCup.on, false, '大会はまだみんなに出さない');
+    // 12/19 本人「レイズとかオールインとかのボタン欲しい」「ブラインドとかの時間とか今何歩とか」
+    assert.ok(/data-a="fold">フォールド<\/button>.*data-a="raise".*class="allin" data-a="allin"/.test(g), '自分の番はフォールド・チェック/コール・レイズ・オールインを並べる');
+    assert.ok(/data-a="allinGo"/.test(g), 'オールインは確かめを 1 回はさむ');
+    assert.ok(/class="pk-hud"/.test(g) && /ハンド目/.test(g) && /ブラインド <b>/.test(g) && / BB`/.test(g) && /次 \$\{fmt/.test(g), '上の帯：ブラインド・何ハンド目・何 BB・次のブラインドまで');
+  });
+
+  t('ポーカーの大会：ブラインドが時間で上がる・順位・島コインの分け方（画面と受け口が同じ数）', async () => {
+    const C0 = await imp('js/poker/cup.js'), W = await imp('tools/webhook/worker.mjs');
+    const cfg = JSON.parse(read('data/config.json')).pokerCup;
+    assert.deepStrictEqual(C0.CUP_DEF, W.PKC_DEF, '決まりの数は画面と受け口で同じ');
+    const C = C0.cupCfg(cfg);
+    assert.deepStrictEqual(C, { ...W.pkcCfg(cfg) }, 'config の読み方も同じ');
+    assert.deepStrictEqual(C0.cupCfg({ fee: -5, blinds: [[20, 10]], split: [80, 40], solo: [300], npc: 9 }), C0.cupCfg({}), '変な値は使わない（集まった分より多く配らない）');
+    assert.deepStrictEqual(W.pkcCfg({ fee: -5, blinds: [[20, 10]], split: [80, 40], solo: [300], npc: 9 }), W.pkcCfg({}));
+    // ブラインド：levelSec ごとに次の段・最後の段で止まる
+    const L = C.levelSec * 1000;
+    assert.deepStrictEqual(C0.blindsAt(C, 0), { sb: 10, bb: 20 });
+    assert.deepStrictEqual(C0.blindsAt(C, L - 1), { sb: 10, bb: 20 });
+    assert.deepStrictEqual(C0.blindsAt(C, L), { sb: 15, bb: 30 }, '5 分で上がる');
+    assert.deepStrictEqual(C0.blindsAt(C, 3 * L + 5), { sb: 50, bb: 100 });
+    assert.deepStrictEqual(C0.blindsAt(C, 999 * L), { sb: 1000, bb: 2000 }, '最後の段で止まる');
+    assert.strictEqual(C0.nextIn(C, 0), L); assert.strictEqual(C0.nextIn(C, L + 1000), L - 1000); assert.strictEqual(C0.nextIn(C, 999 * L), -1);
+    for (let k = 1; k < C.blinds.length; k++) assert.ok(C.blinds[k][1] > C.blinds[k - 1][1], '段ごとに上がる');
+    assert.strictEqual(C0.fmtClock(192000), '3:12');
+    // 同じゲームで抜けた人：前のチップが少ない人が下
+    const o = C0.bustOrder([{ i: 2, before: 300 }, { i: 4, before: 100 }, { i: 1, before: 300 }]);
+    assert.deepStrictEqual(o.map((x) => x.i), [4, 1, 2]);
+    // 人が 1 人（NPC だけが相手）：1 位でも参加料の 120％、平均は参加料より少ない
+    const N = C.npc + 1, pays = []; for (let r = 1; r <= N; r++) pays.push(C0.soloPay(C, r));
+    assert.deepStrictEqual(pays, [120, 100, 70, 40, 20, 0]);
+    assert.ok(pays.reduce((s, x) => s + x, 0) / N < C.fee, '平均すると参加料より少ない（もうけ放題にしない）');
+    assert.ok(Math.max(...pays) - C.fee <= C.fee * 0.2, '1 回の大会で増えるのは参加料の 2 割まで');
+    for (let r = 1; r <= N; r++) assert.strictEqual(W.pkcSolo(C, r), C0.soloPay(C, r));
+    // 人が 2 人以上：集まった参加料を split で（端数は 1 位・集まった分より多くは配らない）
+    for (const h of [2, 3, 5, 7]) { const p = C0.poolPay({ ...C, fee: 33 }, h); assert.deepStrictEqual(p, W.pkcPool({ ...C, fee: 33 }, h)); assert.ok(p.reduce((s, x) => s + x, 0) <= 33 * h, '配りすぎない ' + h); assert.ok(p.every((x, k) => k === 0 || x <= p[k - 1])); }
+    assert.deepStrictEqual(C0.poolPay(C, 3), [150, 90, 60]);
+    // ありえる順位：N − 順位 人が抜けるのに 1 人 minBustSec 秒
+    assert.strictEqual(C0.plausibleRank(C, 1, 6, 10e3), 6, '10 秒で 1 位はありえない');
+    assert.strictEqual(C0.plausibleRank(C, 1, 6, 5 * C.minBustSec * 1000), 1);
+    assert.strictEqual(C0.plausibleRank(C, 1, 6, 2 * C.minBustSec * 1000), 4, 'その時間で届く順位まで');
+    assert.strictEqual(C0.plausibleRank(C, 6, 6, 1000), 6);
+    for (const bad of [0, 7, 1.5, '1', null]) assert.strictEqual(C0.plausibleRank(C, bad, 6, 3600e3), 6, '変な順位は最下位 ' + bad);
+    assert.strictEqual(C0.plausibleRank(C, 1, 6, (C.maxMin + 1) * 60e3), 6, '時間を過ぎたら最下位');
+    for (const [r, n, e] of [[1, 6, 10e3], [2, 6, 90e3], [3, 4, 3600e3], [1, 6, 99 * 60e3]]) assert.strictEqual(W.pkcRank(C, r, n, e), C0.plausibleRank(C, r, n, e));
+  });
+
+  t('ポーカーの大会：NPC だけで最後まで打つと、順位が 1〜N に 1 つずつ決まる（ブラインドが上がって終わる）', async () => {
+    const R = await imp('js/poker/rules.js'), A = await imp('js/poker/ai.js'), C0 = await imp('js/poker/cup.js');
+    const C = C0.cupCfg({}), rng = seeded(77);
+    const T = R.newTable({ seats: [0, 1, 2, 3, 4, 5].map((k) => ({ id: 'n' + k, chips: C.startChips, style: A.styleFor(k) })), rng });
+    const rank = new Map(); let t = 0, h = 0;
+    for (; h < 500 && T.seats.filter((p) => p.chips > 0).length > 1; h++) {
+      ({ sb: T.sb, bb: T.bb } = C0.blindsAt(C, t));
+      const bef = T.seats.map((p) => p.chips);
+      assert.ok(R.startHand(T));
+      for (let g = 0; T.street !== 'done' && g < 300; g++) R.act(T, A.decide(T, rng, { iters: 8 }));
+      t += 30e3;
+      assert.strictEqual(T.seats.reduce((s, p) => s + p.chips, 0), 6 * C.startChips, 'チップは増えも減りもしない');
+      const bust = []; T.seats.forEach((p, i) => { if (p.chips <= 0 && !rank.has(i)) bust.push({ i, before: bef[i] }); });
+      const al = T.seats.filter((p) => p.chips > 0).length;
+      C0.bustOrder(bust).forEach((x, k) => rank.set(x.i, al + bust.length - k));
+    }
+    T.seats.forEach((p, i) => { if (!rank.has(i)) rank.set(i, 1); });
+    assert.ok(h < 500, '終わる ' + h);
+    assert.deepStrictEqual([...rank.values()].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6], '順位が 1 つずつ');
+  });
+
+  at('ポーカーの大会：受け口が参加料を引き、順位で島コインを足す（1 つの大会に 1 回・ありえない順位はしぼる・1 日の回数・staff 以外は断る）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const config = JSON.parse(read('data/config.json'));
+    const store = new Map(); let puts = [];
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts.push(k); store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const cfg = { ...config, coin: { ...(config.coin || {}), on: true }, pokerCup: { ...config.pokerCup, on: false } };
+    const life = { bob: { level: 3, slots: 8, coin: 1000, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] }, cat: { level: 3, slots: 8, coin: 50, inv: [] } };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); return new Response('{}', { status: 404 }); };
+    try {
+      const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', META_APP_SECRET: 's'.repeat(16) };
+      store.set('staff:bob', JSON.stringify({ v: 'bob' })); store.set('staff:cat', JSON.stringify({ v: 'cat' }));
+      const t0 = Date.parse('2026-12-19T03:00:00Z');
+      const tb = await W.issueMe(env, 'bob', t0), ta = await W.issueMe(env, 'amy', t0), tc = await W.issueMe(env, 'cat', t0);
+      let now = Date.parse('2026-12-19T04:00:00Z');
+      const call = (tok, body) => W.playApi(new Request('https://w.example/play/coin', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env, now).then(async (r) => ({ status: r.status, j: await r.json() }));
+      assert.strictEqual((await call(ta, { t: 'pkcup', act: 'hi' })).status, 403, 'staff でない人は断る');
+      assert.strictEqual((await call(ta, { t: 'pkcup', act: 'join' })).status, 403);
+      puts = []; let r = await call(tb, { t: 'pkcup', act: 'hi' });
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.pkcup.ready, 1); assert.strictEqual(r.j.pkcup.fee, 100); assert.strictEqual(r.j.coin, 1000); assert.strictEqual(r.j.pkcup.cur, null);
+      assert.ok(!puts.some((k) => k.startsWith('pkc:')), '読むだけの時は書かない');
+      // 参加：参加料を引いて、大会の id を残す
+      puts = []; r = await call(tb, { t: 'pkcup', act: 'join' });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.j)); assert.strictEqual(r.j.coin, 900); assert.strictEqual(r.j.pkcup.paid, 100); assert.strictEqual(r.j.pkcup.cur.N, 6);
+      const id = r.j.pkcup.cur.id; assert.ok(typeof id === 'string' && id.length >= 8);
+      assert.ok(puts.filter((k) => k.startsWith('pkc:')).length === 1&& puts.length <= 3, '書き込みは少なく ' + puts.join(','));
+      // 開き直し：同じ大会の続き（二重に払わない）
+      now += 60e3; r = await call(tb, { t: 'pkcup', act: 'join' });
+      assert.strictEqual(r.j.pkcup.again, 1); assert.strictEqual(r.j.pkcup.cur.id, id); assert.strictEqual(r.j.coin, 900);
+      // 知らない id には払わない
+      assert.strictEqual((await call(tb, { t: 'pkcup', act: 'end', id: 'nope', rank: 1 })).status, 400);
+      // 2 分で「1 位」は ありえない：その時間で届く順位までにしぼる（40 秒に 1 人 → 3 人抜けて 3 位）
+      now += 60e3; r = await call(tb, { t: 'pkcup', act: 'end', id, rank: 1, got: 9999, coin: 9999 });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.j)); assert.strictEqual(r.j.pkcup.last.rank, 3); assert.strictEqual(r.j.pkcup.last.asked, 1); assert.strictEqual(r.j.pkcup.last.got, 70); assert.strictEqual(r.j.coin, 970, '画面が送った got・coin は使わない');
+      // 同じ大会は 1 回だけ
+      assert.strictEqual((await call(tb, { t: 'pkcup', act: 'end', id, rank: 1 })).status, 400, '2 回は払わない'); assert.strictEqual((await call(tb, { t: 'pkcup', act: 'hi' })).j.coin, 970);
+      // 時間をかけた 1 位：120
+      r = await call(tb, { t: 'pkcup', act: 'join' }); const id2 = r.j.pkcup.cur.id; assert.strictEqual(r.j.coin, 870);
+      now += 20 * 60e3; r = await call(tb, { t: 'pkcup', act: 'end', id: id2, rank: 1 }); assert.strictEqual(r.j.pkcup.last.rank, 1); assert.strictEqual(r.j.coin, 990);
+      // 最下位は 0（書くのは pkc: だけ）
+      r = await call(tb, { t: 'pkcup', act: 'join' }); const id3 = r.j.pkcup.cur.id; now += 60e3;
+      puts = []; r = await call(tb, { t: 'pkcup', act: 'end', id: id3, rank: 6 }); assert.strictEqual(r.j.pkcup.last.got, 0); assert.strictEqual(r.j.coin, 890); assert.deepStrictEqual(puts.filter((k) => !k.startsWith('pkc:')), [], '0 枚の時は島コインの記録を書かない');
+      // 時間を過ぎた大会は最下位（島コインなし）
+      r = await call(tb, { t: 'pkcup', act: 'join' }); const id4 = r.j.pkcup.cur.id; now += (cfg.pokerCup.maxMin + 1) * 60e3;
+      r = await call(tb, { t: 'pkcup', act: 'end', id: id4, rank: 1 }); assert.strictEqual(r.j.pkcup.last.rank, 6); assert.strictEqual(r.j.pkcup.last.got, 0);
+      // 1 日 perDay 回まで（その日 JST）
+      now = Date.parse('2026-12-19T10:00:00Z');
+      r = await call(tb, { t: 'pkcup', act: 'join' }); assert.strictEqual(r.status, 200, '5 回目'); now += 600e3; await call(tb, { t: 'pkcup', act: 'end', id: r.j.pkcup.cur.id, rank: 2 });
+      assert.strictEqual((await call(tb, { t: 'pkcup', act: 'join' })).status, 429, '6 回目は断る');
+      now = Date.parse('2026-12-20T01:00:00Z'); assert.strictEqual((await call(tb, { t: 'pkcup', act: 'join' })).status, 200, '次の日はまた参加できる');
+      // 島コインが足りない
+      r = await call(tc, { t: 'pkcup', act: 'join' }); assert.strictEqual(r.status, 400); assert.ok(/足りない/.test(r.j.error)); assert.strictEqual((await call(tc, { t: 'pkcup', act: 'hi' })).j.pkcup.cur, null);
+      assert.strictEqual((await call(tb, { t: 'pkcup', act: 'zzz' })).status, 400);
+      // on にすればみんな
+      cfg.pokerCup.on = true; W._resetSiteConfig();
+      assert.strictEqual((await call(ta, { t: 'pkcup', act: 'hi' })).status, 200);
+    } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetSiteFiles(); }
   });
 };

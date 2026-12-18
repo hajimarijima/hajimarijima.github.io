@@ -5,6 +5,7 @@
 //   チップは遊び用で、この端末（localStorage 'poker.chips'）だけ。なくなったら「チップを配り直す」で 1000 に。島コインは使わない。
 import * as R from './rules.js';
 import * as AI from './ai.js';
+import * as CUP from './cup.js';
 import { createTable, drawCardFace, SLOT_ANG, SLOT_ANG_P } from './table3d.js';
 import { load } from '../common.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
@@ -44,7 +45,7 @@ html,body{margin:0;height:100%;background:#2a2320;overscroll-behavior:none}
 .pk-plate .mc{display:flex;gap:2px}
 .pk-plate .mc canvas{width:22px;height:31px;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .pk-bot{display:flex;flex-direction:column;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:2px solid #c88a4a}
-.pk-r1,.pk-r2{display:flex;align-items:center;gap:8px;min-width:0}
+.pk-r1,.pk-r2{display:flex;align-items:center;gap:8px;min-width:0;width:100%;max-width:820px;margin:0 auto}
 .pk-r1{height:58px}
 .pk-my{flex:none;display:flex;gap:4px}
 .pk-my canvas{width:40px;height:56px;border-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,.3);background:#2a6a5a}
@@ -62,9 +63,32 @@ html,body{margin:0;height:100%;background:#2a2320;overscroll-behavior:none}
 .pk-seg button{height:36px;min-width:58px;border:2px solid #e3b077;border-radius:10px;background:#fff;color:#7a4a1e;font:900 14px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .pk-seg button.on{background:#1f5a3a;border-color:#1f5a3a;color:#fff}
 .pk-r2{height:50px}
-.pk-r2 button{flex:1;min-width:0;height:50px;border-radius:14px;border:3px solid #b8540e;background:#fff;color:#7a2a08;font:900 min(16px,4.2vw) system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;padding:0 6px;box-shadow:0 3px 0 #a8480c}
+.pk-r2 button{flex:1;min-width:0;height:50px;border-radius:14px;border:3px solid #b8540e;background:#fff;color:#7a2a08;font:900 min(15px,3.7vw) system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;padding:0 4px;box-shadow:0 3px 0 #a8480c}
 .pk-r2 button.go{background:radial-gradient(circle at 40% 30%,#fff3a0,#ffc838 50%,#f08a1a);border-color:#b8540e}
-.pk-r2 button.green{background:linear-gradient(#3aa86a,#1f7a4a);border-color:#155a36;color:#fff;box-shadow:0 3px 0 #0f4a2a}
+.pk-r2 button.green{flex:1.35;background:linear-gradient(#3aa86a,#1f7a4a);border-color:#155a36;color:#fff;box-shadow:0 3px 0 #0f4a2a}
+.pk-r2 button.allin{flex:1.15;margin-left:8px;background:linear-gradient(#9a4ad8,#6a1ea8);border-color:#4a0e80;color:#fff;box-shadow:0 3px 0 #3a0a66}
+.pk-r2 button.cupb{background:linear-gradient(#2a6a9a,#1a4a7a);border-color:#0f3a60;color:#fff;box-shadow:0 3px 0 #0a2a48}
+.pk-hud{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px 14px;padding:4px 8px;background:#1f3a2a;color:#eaf6ee;font-weight:800;font-size:min(13px,3.4vw);line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums;border-bottom:2px solid #0f2a1a}
+.pk-hud .g{display:flex;gap:10px;align-items:center;min-width:0}
+.pk-hud .lv{padding:0 7px;border-radius:8px;background:#ffd23a;color:#3a2a08;font-weight:900}
+.pk-hud b{color:#ffe27a}
+.pk-hud .nx{color:#bfe0cc}
+.pk-hud:not(.cup) .lf,.pk-hud:not(.cup) .nx,.pk-hud:not(.cup) .lv{display:none}
+@media (max-width:700px){.pk-hud.cup .g{flex-basis:100%;justify-content:center}}
+.pk-ov{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;background:rgba(20,32,24,.55)}
+.pk-card{width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:12px 14px;border-radius:16px;background:#fff8ea;border:3px solid #c88a4a;display:flex;flex-direction:column;gap:7px}
+.pk-card h2{margin:0;font-size:18px;font-weight:900;color:#1f6a40;white-space:nowrap;text-align:center}
+.pk-card h3{margin:2px 0 0;font-size:13px;font-weight:900;color:#8a5a2a;white-space:nowrap}
+.pk-kv{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:14px;white-space:nowrap}
+.pk-kv b{color:#1f5a3a;font-variant-numeric:tabular-nums}
+.pk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pk-grid span{display:flex;justify-content:space-between;gap:6px;padding:3px 8px;border-radius:8px;background:#fff;border:1px solid #e3c89a;font-weight:800;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pk-grid span i{font-style:normal;color:#8a6a4a}
+.pk-grid span.me{background:#ffe9a8;border-color:#e8a010}
+@media (min-width:700px){.pk-grid.bl{grid-template-columns:repeat(4,1fr)}}
+.pk-note{font-size:12px;color:#8a6a4a;font-weight:700;white-space:nowrap;overflow:hidden;text-align:center}
+.pk-big{text-align:center;font-size:40px;line-height:46px;font-weight:900;color:#c2400e;white-space:nowrap}
+.pk-big small{font-size:16px;color:#8a6a4a;margin-left:6px}
 .pk-r2 button:disabled{filter:grayscale(.8);opacity:.5;cursor:default;box-shadow:none}
 .pk-wait{position:fixed;inset:0;display:grid;place-items:center;background:#fff6e6;font:800 16px system-ui,sans-serif;color:#7a4a1e}
 .pk-wait div{display:flex;flex-direction:column;align-items:center;gap:14px;white-space:nowrap}
@@ -94,12 +118,14 @@ export async function openPoker(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const shot = opts.shot || '';
   const rng = shot ? seeded(4242) : Math.random;
+  const backend = opts.backend || (opts.local ? localBackend(shot) : null); // 大会の受け口（手元は見本）
   root.innerHTML = `<div class="pk-app">
   <div class="pk-top"><a class="pk-back" href="play.html">${BACK}<span>もどる</span></a><b class="pk-title">テキサスポーカー</b><button type="button" class="pk-snd" aria-label="音"></button><span class="pk-cnt" aria-label="自分のチップ"><i></i><span>0</span></span></div>
+  <div class="pk-hud"><div class="g g1"><span class="lv"></span><span class="bl"></span><span class="nx"></span></div><div class="g g2"><span class="hn"></span><span class="lf"></span><span class="bb"></span></div></div>
   <div class="pk-stage"><div class="pk-labels"></div><div class="pk-say" role="status" aria-live="polite"></div></div>
   <div class="pk-bot">
     <div class="pk-r1"><div class="pk-my"></div><div class="pk-info"><b></b><span></span></div><span class="pk-pot"><small>ポット</small><span>0</span></span>
-      <div class="pk-adj"><button type="button" class="pm" data-adj="-1" aria-label="少なく">−</button><span class="pk-amt">0</span><button type="button" class="pm" data-adj="1" aria-label="多く">＋</button><button type="button" data-adj="pot">ポット</button><button type="button" data-adj="all">全部</button></div></div>
+      <div class="pk-adj"><button type="button" class="pm" data-adj="-1" aria-label="少なく">−</button><span class="pk-amt">0</span><button type="button" class="pm" data-adj="1" aria-label="多く">＋</button><button type="button" data-adj="half">半分</button><button type="button" data-adj="pot">ポット</button></div></div>
     <div class="pk-r2"></div>
   </div></div>`;
   const $ = (s) => root.querySelector(s);
@@ -134,13 +160,16 @@ export async function openPoker(root, opts = {}) {
   let nOpp = [3, 4, 5].includes(lsGet(OPP_KEY)) ? lsGet(OPP_KEY) : 4;
   let myChips = Number.isInteger(lsGet(CHIPS_KEY)) && lsGet(CHIPS_KEY) > 0 ? lsGet(CHIPS_KEY) : START;
   let T = null, styleK = Math.floor(rng() * 5);
-  const npc = () => { const v = pick(); return { id: v.key, v, name: npcName(), human: false, chips: START, npc: true, style: AI.styleFor(styleK++) }; };
-  function buildTable() {
+  const npc = (ch = START) => { const v = pick(); return { id: v.key, v, name: npcName(), human: false, chips: ch, npc: true, style: AI.styleFor(styleK++) }; };
+  // 大会（12/19）：mode が 'cup' の間は、みんな同じチップから・ブラインドは時間で上がる・チップがなくなった NPC は入れかえない
+  let mode = 'play', cup = null, handNo = 0, before = [];
+  function buildTable(chips0) {
     for (const m of meta) if (m.plate) m.plate.remove();
     meta.length = 0; used.clear(); used.add(dealerV.key); usedNames.clear();
-    const seats = [{ id: 'me', name: 'あなた', chips: myChips, npc: false }];
-    for (let k = 0; k < nOpp; k++) seats.push(npc());
+    const seats = [{ id: 'me', name: 'あなた', chips: chips0 || myChips, npc: false }];
+    for (let k = 0; k < nOpp; k++) seats.push(npc(chips0 || START));
     T = R.newTable({ seats, sb: SB, bb: BB, rng });
+    handNo = 0;
     T.button = Math.floor(rng() * seats.length) - 1;
     seatView();
   }
@@ -170,7 +199,29 @@ export async function openPoker(root, opts = {}) {
   function paintMe() {
     cntEl.textContent = fmt(disp[0] ? disp[0].chips : myChips);
     let pot = 0; for (const d of disp) pot += d.bet; potEl.textContent = fmt(potShown + pot);
+    paintHud();
   }
+  // 上の帯（12/19 本人「ブラインドとかの時間とか今何歩とか」）：ブラインド・何ハンド目・自分のチップが何 BB か。大会は 段（Lv）・次のブラインドまでの時間・残りの人数と今の順位も
+  const hud = root.querySelector('.pk-hud'), H$ = (c) => hud.querySelector('.' + c);
+  function paintHud() {
+    if (!T) return;
+    hud.classList.toggle('cup', mode === 'cup');
+    let sb = T.sb, bb = T.bb;
+    if (mode === 'cup' && cup) {
+      const ms = Date.now() - cup.t0, lv = CUP.levelAt(cup.C, ms), nx = CUP.nextIn(cup.C, ms);
+      ({ sb, bb } = CUP.blindsAt(cup.C, ms));
+      H$('lv').textContent = `Lv ${lv + 1}`;
+      H$('nx').innerHTML = nx < 0 ? '最後の段' : `次 ${fmt(cup.C.blinds[lv + 1][0])}/${fmt(cup.C.blinds[lv + 1][1])} まで <b>${CUP.fmtClock(nx)}</b>`;
+      const alive = T.seats.map((p, i) => i).filter((i) => !cup.rank.has(i)), mine = before[0] || 0;
+      H$('lf').innerHTML = cup.rank.has(0) ? `${cup.rank.get(0)} 位で終わり` : `残り <b>${alive.length}</b>/${T.seats.length} 人・いま <b>${1 + alive.filter((i) => i > 0 && (before[i] || 0) > mine).length}</b> 位`;
+    }
+    H$('bl').innerHTML = `ブラインド <b>${fmt(sb)}/${fmt(bb)}</b>`;
+    H$('hn').innerHTML = `<b>${handNo}</b> ハンド目`;
+    const c = disp[0] ? disp[0].chips : T.seats[0].chips, n = c / bb;
+    H$('bb').innerHTML = `あなた <b>${n >= 10 || n === Math.floor(n) ? fmt(n) : n.toFixed(1)}</b> BB`;
+  }
+  const hudTimer = setInterval(() => { if (mode === 'cup') paintHud(); }, 500);
+  addEventListener('pagehide', () => clearInterval(hudTimer));
   let potShown = 0;
 
   // 名前の札：頭の上。重なる時は押し合ってずらす（画面の外に出さない・上の一言にかけない）
@@ -305,23 +356,25 @@ export async function openPoker(root, opts = {}) {
     const think = (0.6 + rng() * 0.9) * (shot ? 0.5 : 1);
     await S.wait(think);
     let a = AI.decide(T, rng);
-    if (shot === 'show' && a.type !== 'check' && a.type !== 'call') a = R.legalActions(T).canCheck ? { type: 'check' } : { type: 'call' }; // 撮影：みんな最後まで残す（チェックとコールだけ）
+    if ((shot === 'show' || shot === 'cup') && a.type !== 'check' && a.type !== 'call') a = R.legalActions(T).canCheck ? { type: 'check' } : { type: 'call' }; // 撮影：みんな最後まで残す（チェックとコールだけ）
     S.mood(i, 'idle'); setSt(i, '');
     R.act(T, a);
     step();
   }
+  // 自分の番：フォールド・チェック（コール）・レイズ・オールイン をいつも出す（12/19 本人「レイズとかオールインとかのボタン欲しい」）。
+  //   オールインは右はしに少し離した紫のボタン。押すと「全部賭ける」の確かめを 1 回はさむ（まちがえて押しても止められる）
   function yourTurn() {
-    const L = R.legalActions(T);
+    const L = R.legalActions(T), me = T.seats[0];
     say('<b>あなたの番です</b>'); play('turn');
     raising = false; bot.classList.remove('raising');
-    const callTxt = L.canCheck ? 'チェック' : L.toCall >= T.seats[0].chips ? 'オールイン ' + fmt(L.toCall) : 'コール ' + fmt(L.toCall);
-    r2.innerHTML = `<button type="button" data-a="fold">フォールド</button><button type="button" class="green" data-a="${L.canCheck ? 'check' : 'call'}">${callTxt}</button><button type="button" class="go" data-a="raise"${L.canRaise ? '' : ' disabled'}>${L.isBet ? 'ベット' : 'レイズ'}</button>`;
+    const callTxt = L.canCheck ? 'チェック' : 'コール ' + fmt(L.toCall);
+    r2.innerHTML = `<button type="button" data-a="fold">フォールド</button><button type="button" class="green" data-a="${L.canCheck ? 'check' : 'call'}">${callTxt}</button><button type="button" class="go" data-a="raise"${L.canRaise ? '' : ' disabled'}>${L.isBet ? 'ベット' : 'レイズ'}</button><button type="button" class="allin" data-a="allin"${me.chips > 0 ? '' : ' disabled'}>オールイン</button>`;
   }
   function paintRaise() {
     const L = R.legalActions(T);
     amtEl.textContent = fmt(raiseTo);
     const lab = raiseTo >= L.maxTo ? 'オールイン' : `${fmt(raiseTo)} ${L.isBet ? 'ベット' : 'にレイズ'}`;
-    r2.innerHTML = `<button type="button" data-a="cancel">やめる</button><button type="button" class="go" data-a="raiseGo">${lab}</button>`;
+    r2.innerHTML = `<button type="button" data-a="cancel">やめる</button><button type="button" class="${raiseTo >= L.maxTo ? 'allin' : 'go'}" data-a="raiseGo">${lab}</button>`;
   }
   function doAct(a) {
     for (const b of r2.querySelectorAll('button')) b.disabled = true;
@@ -336,20 +389,27 @@ export async function openPoker(root, opts = {}) {
     if (a === 'refill') { T.seats[0].chips = START; T.seats[0].out = false; myChips = START; lsSet(CHIPS_KEY, START); disp[0].chips = START; S.setStack(0, START); paintMe(); startHand(); return; }
     if (a === 'fold' || a === 'check' || a === 'call') { doAct({ type: a }); return; }
     if (a === 'raise') { const L = R.legalActions(T); raiseTo = L.minTo; raising = true; bot.classList.add('raising'); paintRaise(); return; }
+    if (a === 'allin') { r2.innerHTML = `<button type="button" data-a="cancel">やめる</button><button type="button" class="allin" data-a="allinGo">${fmt(T.seats[0].chips)} 全部賭ける</button>`; say('<b>オールイン</b>でいいですか？'); return; }
+    if (a === 'allinGo') { doAct({ type: 'allin' }); return; }
     if (a === 'cancel') { yourTurn(); return; }
-    if (a === 'raiseGo') { const L = R.legalActions(T); doAct(raiseTo >= L.maxTo ? { type: 'allin' } : { type: 'raise', to: raiseTo }); }
+    if (a === 'raiseGo') { const L = R.legalActions(T); doAct(raiseTo >= L.maxTo ? { type: 'allin' } : { type: 'raise', to: raiseTo }); return; }
+    if (a === 'lobby') { showLobby(); return; }
+    if (a === 'join') { joinCup(b); return; }
+    if (a === 'home') { leaveCup(); return; }
   });
   $('.pk-adj').addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || !raising) return;
-    const L = R.legalActions(T), k = b.dataset.adj;
-    if (k === '1') raiseTo += BB; else if (k === '-1') raiseTo -= BB;
-    else if (k === 'pot') raiseTo = T.curBet + R.potTotal(T) + L.need; // ポットと同じだけ上げる
-    else if (k === 'all') raiseTo = L.maxTo;
+    const L = R.legalActions(T), k = b.dataset.adj, pot = R.potTotal(T) + L.need;
+    if (k === '1') raiseTo += T.bb; else if (k === '-1') raiseTo -= T.bb;
+    else if (k === 'half') raiseTo = T.curBet + Math.floor(pot / 2); // ポットの半分だけ上げる
+    else if (k === 'pot') raiseTo = T.curBet + pot; // ポットと同じだけ上げる
     raiseTo = Math.max(L.minTo, Math.min(L.maxTo, raiseTo));
     paintRaise();
   });
   // 相手の人数（始める前だけ）
+  const cupOk = !!backend;
   function idleView(msg) {
+    started = false; closeOv();
     bot.classList.remove('raising'); bot.classList.add('idle');
     myEl.replaceChildren();
     $('.pk-info').innerHTML = `<b>相手の人数</b><span></span>`;
@@ -358,35 +418,163 @@ export async function openPoker(root, opts = {}) {
     seg.innerHTML = [3, 4, 5].map((n) => `<button type="button" data-n="${n}" class="${n === nOpp ? 'on' : ''}">${n} 人</button>`).join('');
     $('.pk-info span').replaceWith(seg);
     seg.onclick = (ev) => { const b = ev.target.closest('[data-n]'); if (!b || +b.dataset.n === nOpp) return; nOpp = +b.dataset.n; lsSet(OPP_KEY, nOpp); for (const x of seg.children) x.classList.toggle('on', +x.dataset.n === nOpp); S.clearHand(); buildTable(); };
-    r2.innerHTML = `<button type="button" class="go" data-a="start">はじめる</button>`;
+    r2.innerHTML = `<button type="button" class="go" data-a="start">はじめる</button>${cupOk ? '<button type="button" class="cupb" data-a="lobby">大会</button>' : ''}`;
     say(msg || `ブラインド ${SB}/${BB}・チップ ${fmt(START)} から`);
+    paintHud();
   }
   function restoreInfo() { $('.pk-info').innerHTML = '<b></b><span></span>'; infoB = $('.pk-info b'); infoS = $('.pk-info span'); }
   let started = false;
   function startHand() {
     if (!started) { started = true; restoreInfo(); bot.classList.remove('idle'); }
-    // 前のゲームで チップがなくなった村人は席を立ち、別の村人が座る
+    // 前のゲームで チップがなくなった村人は席を立ち、別の村人が座る（大会では入れかえない）
     let changed = false;
-    for (let i = 1; i < T.seats.length; i++) if (T.seats[i].chips <= 0) { used.delete(T.seats[i].id); usedNames.delete(T.seats[i].name); const n = npc(); Object.assign(T.seats[i], { id: n.id, v: n.v, name: n.name, human: false, chips: START, style: n.style, out: false }); changed = true; }
+    if (mode === 'play') for (let i = 1; i < T.seats.length; i++) if (T.seats[i].chips <= 0) { used.delete(T.seats[i].id); usedNames.delete(T.seats[i].name); const n = npc(); Object.assign(T.seats[i], { id: n.id, v: n.v, name: n.name, human: false, chips: START, style: n.style, out: false }); changed = true; }
+    if (mode === 'cup') { const b = CUP.blindsAt(cup.C, Date.now() - cup.t0); T.sb = b.sb; T.bb = b.bb; } else { T.sb = SB; T.bb = BB; } // 大会のブラインドは、始めてからの時間で
     S.clearHand();
     if (changed) seatView();
     for (let i = 0; i < meta.length; i++) if (meta[i].plate) meta[i].plate.classList.remove('win', 'turn');
-    for (let i = 0; i < T.seats.length; i++) { S.mood(i, 'idle'); disp[i] = { chips: T.seats[i].chips, bet: 0, st: '', stc: '', cards: null }; if (i > 0) paintPlate(i); S.setStack(i, T.seats[i].chips); }
+    for (let i = 0; i < T.seats.length; i++) { S.mood(i, 'idle'); disp[i] = { chips: T.seats[i].chips, bet: 0, st: '', stc: '', cards: null }; if (i > 0) { paintPlate(i); if (mode === 'cup' && cup.rank.has(i)) { setSt(i, `${cup.rank.get(i)} 位`, 'fold'); meta[i].plate.classList.add('gone'); } } S.setStack(i, T.seats[i].chips); }
     shownBoard = []; potShown = 0; evI = 0;
+    before = T.seats.map((p) => p.chips);
     if (!R.startHand(T)) { idleView('相手がいません'); return; }
-    r2.innerHTML = `<button type="button" disabled>フォールド</button><button type="button" class="green" disabled>チェック</button><button type="button" class="go" disabled>レイズ</button>`;
+    handNo++;
+    r2.innerHTML = `<button type="button" disabled>フォールド</button><button type="button" class="green" disabled>チェック</button><button type="button" class="go" disabled>レイズ</button><button type="button" class="allin" disabled>オールイン</button>`;
     paintMyCards(); paintInfo(); paintMe(); say('ディーラーがカードを配ります');
     step();
   }
   function endHand() {
     for (let k = 1; k < meta.length; k++) if (meta[k].plate) meta[k].plate.classList.remove('turn');
+    if (mode === 'cup') { cupAfterHand(); window.__pk.done++; return; }
     myChips = T.seats[0].chips; lsSet(CHIPS_KEY, myChips > 0 ? myChips : START);
     for (let i = 1; i < T.seats.length; i++) if (T.seats[i].chips <= 0) { setSt(i, '席を立つ', 'fold'); meta[i].plate.classList.add('gone'); }
     if (myChips <= 0) { r2.innerHTML = `<button type="button" class="go" data-a="refill">チップを配り直す（${fmt(START)}）</button>`; paintInfo('チップがなくなりました'); }
     else { r2.innerHTML = `<button type="button" class="go" data-a="next">次のゲーム</button>`; paintInfo(); }
     window.__pk.done++;
   }
+
+  // ---------- 大会（12/19 本人「大会していいよ」。まず管理者だけ） ----------
+  //   参加料と順位の島コインは受け口（/play/coin { t: 'pkcup' }）が決める。画面は順位を知らせるだけ（受け口は、たった時間でありえる順位までしか認めない）
+  let coinNow = opts.cup && Number.isFinite(opts.cup.coin) ? opts.cup.coin : opts.backend ? null : 1000, rulesNow = opts.cup ? CUP.cupCfg(opts.cup) : CUP.cupCfg({}), leftNow = opts.cup && Number.isInteger(opts.cup.left) ? opts.cup.left : rulesNow.perDay;
+  let ov = null;
+  function closeOv() { if (ov) { ov.remove(); ov = null; } }
+  function openOv(html) { closeOv(); ov = document.createElement('div'); ov.className = 'pk-ov'; ov.innerHTML = `<div class="pk-card">${html}</div>`; stage.append(ov); return ov; }
+  function showLobby(err) {
+    const C = rulesNow;
+    started = false; bot.classList.add('idle');
+    myEl.replaceChildren(); $('.pk-info').innerHTML = `<b>ポーカー大会</b><span>参加料 ${fmt(C.fee)} 島コイン</span>`;
+    const pay = C.solo.slice(0, C.npc + 1).map((p, k) => `<span><i>${k + 1} 位</i>${fmt(CUP.soloPay(C, k + 1))}</span>`).join('');
+    const bl = C.blinds.map((b, k) => `<span><i>${k + 1}</i>${fmt(b[0])}/${fmt(b[1])}</span>`).join('');
+    openOv(`<h2>ポーカー大会</h2>
+      <div class="pk-kv"><span>参加料</span><b>${fmt(C.fee)} 島コイン</b></div>
+      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : fmt(coinNow)}</b></div>
+      <div class="pk-kv"><span>チップ（みんな同じ）</span><b>${fmt(C.startChips)}</b></div>
+      <div class="pk-kv"><span>きょう参加できる回数</span><b>あと ${leftNow} 回</b></div>
+      <h3>順位でもらえる島コイン</h3><div class="pk-grid">${pay}</div>
+      <h3>ブラインド（${Math.round(C.levelSec / 60)} 分ごとに上がる）</h3><div class="pk-grid bl">${bl}</div>
+      <div class="pk-note">${err ? esc(err) : `相手は NPC ${C.npc} 人（NPC は島コインを受け取りません）`}</div>`);
+    r2.innerHTML = `<button type="button" data-a="home">もどる</button><button type="button" class="cupb" data-a="join"${leftNow > 0 ? '' : ' disabled'}>参加する（${fmt(C.fee)}）</button>`;
+    say('<b>ポーカー大会</b>');
+  }
+  async function joinCup(btn) {
+    btn.disabled = true;
+    let r = null;
+    try { r = await backend({ t: 'pkcup', act: 'join' }); } catch (e) { showLobby(/足りない/.test(String(e && e.message)) ? '島コインが足りません' : /limit/.test(String(e && e.message)) ? 'きょうはもう参加できません' : '参加できませんでした'); return; }
+    if (!r || !r.pkcup || !r.pkcup.cur) { showLobby('参加できませんでした'); return; }
+    if (Number.isFinite(r.coin)) coinNow = r.coin;
+    rulesNow = CUP.cupCfg(r.pkcup); leftNow = r.pkcup.left;
+    const c = r.pkcup.cur;
+    cup = { C: rulesNow, id: c.id, t0: Date.now() - Math.max(0, c.now - c.at), N: c.N, rank: new Map(), done: false };
+    mode = 'cup'; closeOv();
+    nOpp = Math.max(3, Math.min(5, c.N - 1));
+    S.clearHand(); buildTable(rulesNow.startChips);
+    startHand();
+    say(r.pkcup.again ? '<b>大会のつづき</b>' : '<b>大会スタート！</b>');
+  }
+  function cupAfterHand() {
+    const busted = [];
+    T.seats.forEach((p, i) => { if (p.chips <= 0 && !cup.rank.has(i)) busted.push({ i, before: before[i] }); });
+    const alive = T.seats.filter((p) => p.chips > 0).length;
+    CUP.bustOrder(busted).forEach((b, k) => cup.rank.set(b.i, alive + busted.length - k));
+    for (const b of busted) if (b.i > 0) { setSt(b.i, `${cup.rank.get(b.i)} 位`, 'fold'); meta[b.i].plate.classList.add('gone'); }
+    before = T.seats.map((p) => p.chips);
+    paintHud();
+    if (cup.rank.has(0)) { finishCup(); return; }
+    if (alive <= 1) { cup.rank.set(0, 1); finishCup(); return; }
+    r2.innerHTML = `<button type="button" class="go" data-a="next">次のゲーム</button>`; paintInfo();
+  }
+  // 自分が抜けた後の NPC どうしは、すばやく最後まで打って順位を決める（見せない）
+  async function simRest() {
+    const idx = T.seats.map((p, i) => i).filter((i) => !cup.rank.has(i));
+    if (idx.length === 1) { cup.rank.set(idx[0], 1); return; }
+    const U = R.newTable({ seats: idx.map((i) => ({ id: T.seats[i].id, chips: T.seats[i].chips, npc: true, style: T.seats[i].style })), sb: T.sb, bb: T.bb, rng });
+    U.button = 0; let t = Date.now() - cup.t0;
+    for (let h = 0; h < 400; h++) {
+      if (U.seats.filter((p) => p.chips > 0).length < 2) break;
+      ({ sb: U.sb, bb: U.bb } = CUP.blindsAt(cup.C, t));
+      const bef = U.seats.map((p) => p.chips);
+      if (!R.startHand(U)) break;
+      for (let g = 0; U.street !== 'done' && g < 300; g++) R.act(U, AI.decide(U, rng, { iters: 16 }));
+      t += 30e3;
+      const bust = []; U.seats.forEach((p, k) => { if (p.chips <= 0 && !cup.rank.has(idx[k])) bust.push({ i: idx[k], before: bef[k] }); });
+      const al = U.seats.filter((p) => p.chips > 0).length;
+      CUP.bustOrder(bust).forEach((x, k) => cup.rank.set(x.i, al + bust.length - k));
+      if (h % 6 === 5) await new Promise((r) => setTimeout(r, 0));
+    }
+    const taken = new Set(cup.rank.values()), free = []; for (let r = 1; r <= T.seats.length; r++) if (!taken.has(r)) free.push(r); // 残った人は、空いている順位を上から
+    U.seats.map((p, k) => ({ i: idx[k], c: p.chips })).filter((x) => !cup.rank.has(x.i)).sort((a, b) => b.c - a.c).forEach((x, k) => cup.rank.set(x.i, free[k]));
+  }
+  async function finishCup() {
+    if (cup.done) return; cup.done = true;
+    const asked = cup.rank.get(0);
+    r2.innerHTML = `<button type="button" disabled>集計中…</button>`; say(`<b>${asked} 位</b>で終わりました`);
+    if (asked > 1) await simRest();
+    let r = null;
+    try { r = await backend({ t: 'pkcup', act: 'end', id: cup.id, rank: asked }); } catch (e) { r = null; }
+    const last = r && r.pkcup && r.pkcup.last;
+    if (r && Number.isFinite(r.coin)) coinNow = r.coin;
+    if (r && r.pkcup && Number.isInteger(r.pkcup.left)) leftNow = r.pkcup.left;
+    const rank = last ? last.rank : asked, got = last ? last.got : 0;
+    const rows = T.seats.map((p, i) => ({ i, r: i === 0 ? rank : cup.rank.get(i) || T.seats.length })).sort((a, b) => a.r - b.r || a.i - b.i)
+      .map((x) => `<span class="${x.i === 0 ? 'me' : ''}"><i>${x.r} 位</i>${esc(x.i === 0 ? 'あなた' : seatName(T.seats[x.i]))}</span>`).join('');
+    openOv(`<h2>大会の結果</h2>
+      <div class="pk-big">${rank} 位<small>/ ${T.seats.length} 人</small></div>
+      <div class="pk-kv"><span>もらった島コイン</span><b>${last ? '+' + fmt(got) : '—'}</b></div>
+      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : fmt(coinNow)}</b></div>
+      <div class="pk-kv"><span>遊んだハンド</span><b>${handNo}</b></div>
+      <h3>順位</h3><div class="pk-grid">${rows}</div>
+      <div class="pk-note">${last ? (last.rank !== asked ? '順位は受け口が確かめた所までです' : 'NPC は島コインを受け取りません') : '島コインの集計ができませんでした'}</div>`);
+    r2.innerHTML = `<button type="button" data-a="home">もどる</button><button type="button" class="cupb" data-a="lobby">もう一度</button>`;
+    play(rank === 1 ? 'big' : got > 0 ? 'win' : 'lose');
+  }
+  function leaveCup() {
+    closeOv();
+    if (mode === 'cup') { mode = 'play'; cup = null; nOpp = [3, 4, 5].includes(lsGet(OPP_KEY)) ? lsGet(OPP_KEY) : 4; S.clearHand(); buildTable(); }
+    idleView();
+  }
+
   buildTable();
   idleView();
-  window.__pk = { get T() { return T; }, done: 0, S, start: () => startHand() };
+  window.__pk = { get T() { return T; }, done: 0, S, start: () => startHand(), get mode() { return mode; }, get cup() { return cup; }, quit: () => { if (mode === 'cup' && !cup.done) { cup.rank.set(0, T.seats.filter((p, i) => !cup.rank.has(i)).length); finishCup(); } } };
+  if (shot === 'cup') showLobby();
+}
+
+// 手元の確かめ（localhost）の見本の受け口：島コイン 1000 から。数の決め方は受け口と同じ（js/poker/cup.js）
+function localBackend(shot) {
+  const C = CUP.cupCfg({}); let coin = 1000, cur = null, n = 0;
+  const rules = () => ({ fee: C.fee, startChips: C.startChips, levelSec: C.levelSec, npc: C.npc, blinds: C.blinds, split: C.split, solo: C.solo, perDay: C.perDay, left: C.perDay - n });
+  return async (b) => {
+    if (b.act === 'join') {
+      if (cur) return { coin, pkcup: { ...rules(), cur: { ...cur, now: Date.now() }, again: 1 } };
+      if (n >= C.perDay) throw new Error('limit'); if (coin < C.fee) throw new Error('島コインが足りない');
+      coin -= C.fee; n++; cur = { id: 'local' + n, at: Date.now(), N: C.npc + 1 };
+      return { coin, pkcup: { ...rules(), cur: { ...cur, now: Date.now() }, paid: C.fee } };
+    }
+    if (b.act === 'end') {
+      if (!cur || b.id !== cur.id) throw new Error('bad id');
+      const rank = shot ? b.rank : CUP.plausibleRank(C, b.rank, cur.N, Date.now() - cur.at), got = CUP.soloPay(C, rank);
+      coin += got; const last = { id: cur.id, rank, asked: b.rank, got, N: cur.N }; cur = null;
+      return { coin, pkcup: { ...rules(), last } };
+    }
+    return { coin, pkcup: { ready: 1, ...rules(), cur: null } };
+  };
 }

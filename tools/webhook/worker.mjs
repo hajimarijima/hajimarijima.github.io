@@ -2420,7 +2420,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション', login: 'ログインボーナス' };
+export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション', login: 'ログインボーナス', pkcup: 'ポーカーの大会' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -3248,6 +3248,7 @@ export const PARK_PRICE = 50; // 遊園地の入園（島コイン。js/towneven
 export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイン。js/dailycoin.js の画面と同じ数）
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
 //                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' } | { t: 'mtower', act: 'buy', n }（メダルの塔：上の MT。結果はここで引く）
+//                     | { t: 'pkcup', act: 'hi'|'join'|'end' }（ポーカーの大会：下の PKC。参加料と順位の島コインはここで決める）
 // ---------- メダルの塔（medal.html。12/18 本人：メダルを島コインに。結果はここで決める） ----------
 //   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）をメダルから引き（12/19 から。下の MT_BUY）、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
 //   js/medal/rules.js の DRAW と同じ割合でここで引いて、払い戻しもここで足す。画面は返った結果どおりにボールを導くだけ（画面の報告は使わない）。
@@ -3286,6 +3287,44 @@ export function mtDrawBall(rnd) {
   }
   const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * MT_XQ) : 0;
   return { path, q, jr, mult: last === 'xq' ? q : last === 'jp' ? MT_JPR[jr] : MT_MULT[last] || 0 };
+}
+// ---------- ポーカーの大会（poker.html。12/19 本人「大会では参加島コインがあって、後で順位で配布がいいかな。時間ごとにチップ要求増えるように」） ----------
+//   POST /play/coin { t: 'pkcup', act: 'hi' }（読むだけ）| { act: 'join' }（参加料 fee を引いて、大会の id と始めた時刻を残す）| { act: 'end', id, rank }（順位で島コインを足す）
+//   決まりと数は js/poker/cup.js の CUP_DEF と同じ（config.pokerCup で上書き）。on が false の間は管理者（staff）だけ。
+//   ごまかし対策：払うのは受け口が残した大会（id）だけ・1 つの大会に 1 回だけ。順位はたった時間でありえる所まで（pkcRank：N − 順位 人が抜けるには 1 人 minBustSec 秒）。
+//   maxMin 分を過ぎた大会は最下位。参加は 1 日 perDay 回。相手が NPC だけ（人が 1 人）の時は solo（参加料の ％。1 位でも 120％）なので、ごまかしても 1 回 +20 枚まで。
+//   書くのは pkc:<村人>（期限なし。D1）を参加・終わりで 1 回ずつと、島コインのその日の記録（pd）を払う・受け取る時に 1 回ずつ
+export const PKC_DEF = {
+  on: false, fee: 100, startChips: 1500, levelSec: 300, npc: 5, perDay: 5, minBustSec: 40, maxMin: 180,
+  blinds: [[10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200], [150, 300], [200, 400], [300, 600], [500, 1000], [700, 1400], [1000, 2000]],
+  split: [50, 30, 20], solo: [120, 100, 70, 40, 20, 0],
+};
+const pkcInt = (v, d, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+export function pkcCfg(c) {
+  const o = c && typeof c === 'object' ? c : {}, D = PKC_DEF;
+  const bl = Array.isArray(o.blinds) && o.blinds.length && o.blinds.every((b) => Array.isArray(b) && Number.isInteger(b[0]) && Number.isInteger(b[1]) && b[0] > 0 && b[1] >= b[0]) ? o.blinds.map((b) => [b[0], b[1]]) : D.blinds.map((b) => b.slice());
+  const pc = (a, d) => (Array.isArray(a) && a.length && a.every((x) => Number.isInteger(x) && x >= 0 && x <= 200) ? a.slice() : d.slice());
+  let split = pc(o.split, D.split); if (split.reduce((s, x) => s + x, 0) > 100) split = D.split.slice();
+  let solo = pc(o.solo, D.solo); if (Math.max(...solo) > 150) solo = D.solo.slice();
+  return {
+    on: o.on === true, fee: pkcInt(o.fee, D.fee, 1, 10000), startChips: pkcInt(o.startChips, D.startChips, 100, 100000), levelSec: pkcInt(o.levelSec, D.levelSec, 30, 3600),
+    npc: pkcInt(o.npc, D.npc, 3, 5), perDay: pkcInt(o.perDay, D.perDay, 1, 50), minBustSec: pkcInt(o.minBustSec, D.minBustSec, 0, 600), maxMin: pkcInt(o.maxMin, D.maxMin, 10, 1440),
+    blinds: bl, split, solo,
+  };
+}
+export const pkcSolo = (P, rank) => Math.floor((P.fee * (P.solo[rank - 1] || 0)) / 100);
+export function pkcPool(P, humans) {
+  const pool = P.fee * humans, out = [];
+  for (let k = 0; k < humans; k++) out.push(Math.floor((pool * (P.split[k] || 0)) / 100));
+  const paid = out.reduce((s, x) => s + x, 0), want = Math.floor((pool * P.split.slice(0, humans).reduce((s, x) => s + x, 0)) / 100);
+  if (humans > 0) out[0] += Math.max(0, want - paid);
+  return out;
+}
+export function pkcRank(P, rank, N, elapsedMs) {
+  if (!Number.isInteger(rank) || rank < 1 || rank > N) return N;
+  if (elapsedMs > P.maxMin * 60e3) return N;
+  const outMax = P.minBustSec > 0 ? Math.floor(elapsedMs / 1000 / P.minBustSec) : N;
+  return Math.max(rank, N - outMax, 1);
 }
 async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
   const C = coinCfg(cfg);
@@ -3421,6 +3460,36 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const r = mtDrawBall(wsRnd(env)), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
     w.m += win - bet; w.n += 1; w.at = nowMs; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
     return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, mult: r.mult, win } });
+  }
+  if (t === 'pkcup') { // ポーカーの大会（上の PKC）
+    const P = pkcCfg(cfg && cfg.pokerCup);
+    if (!P.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const ck = 'pkc:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, ck, null), w = { d: d0, n: 0, cur: null, last: null, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
+    if (w.d !== d0) { w.d = d0; w.n = 0; } // 参加の数はその日（JST）ごと
+    const rules = () => ({ fee: P.fee, startChips: P.startChips, levelSec: P.levelSec, npc: P.npc, blinds: P.blinds, split: P.split, solo: P.solo, perDay: P.perDay, left: Math.max(0, P.perDay - w.n) });
+    const live = () => w.cur && nowMs - w.cur.at <= P.maxMin * 60e3;
+    const curOut = () => (live() ? { id: w.cur.id, at: w.cur.at, N: w.cur.N, now: nowMs } : null);
+    const forfeit = () => { if (w.cur && !live()) { w.last = { id: w.cur.id, rank: w.cur.N, asked: 0, got: 0, N: w.cur.N, at: nowMs }; w.cur = null; return true; } return false; }; // 時間を過ぎて終えなかった大会は最下位（島コインなし）
+    if (body.act === 'hi') return view({ pkcup: { ready: 1, ...rules(), cur: curOut(), last: w.last } }); // 読むだけ（書かない）
+    if (body.act === 'join') {
+      if (live()) return view({ pkcup: { ...rules(), cur: curOut(), again: 1 } }); // 途中で開き直した：同じ大会の続き（二重に払わない）
+      forfeit();
+      if (w.n >= P.perDay) return res({ error: 'limit' }, 429);
+      if (!(await pay(P.fee, 'pkcup'))) return res({ error: '島コインが足りない' }, 400);
+      await save(); // 島コインを引いてから、大会の記録を書く
+      w.n += 1; w.cur = { id: rid(), at: nowMs, N: P.npc + 1, h: 1 }; await kv.put(ck, JSON.stringify(w));
+      return view({ pkcup: { ...rules(), cur: curOut(), paid: P.fee } });
+    }
+    if (body.act === 'end') {
+      if (!w.cur || typeof body.id !== 'string' || body.id !== w.cur.id) return res({ error: 'bad id' }, 400); // 知らない大会・もう終えた大会には払わない
+      if (forfeit()) { await kv.put(ck, JSON.stringify(w)); return view({ pkcup: { ...rules(), last: w.last } }); }
+      const rank = pkcRank(P, body.rank, w.cur.N, nowMs - w.cur.at), want = w.cur.h > 1 ? pkcPool(P, w.cur.h)[rank - 1] || 0 : pkcSolo(P, rank); // 人が 2 人以上の大会はまだない（h は人の数）
+      const op = want > 0 ? dayCoin(day, want, 'pkcup', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }) : null; // 参加料から出す分なので 1 日の上限に数えない
+      if (op) await save();
+      w.last = { id: w.cur.id, rank, asked: Number.isInteger(body.rank) ? body.rank : 0, got: op ? op.n : 0, N: w.cur.N, at: nowMs }; w.cur = null; await kv.put(ck, JSON.stringify(w));
+      return view({ pkcup: { ...rules(), last: w.last } });
+    }
+    return res({ error: 'bad op' }, 400);
   }
   return res({ error: 'bad op' }, 400);
 }
