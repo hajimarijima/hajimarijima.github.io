@@ -184,7 +184,7 @@ function pixTex(w, h, draw) { const c = document.createElement('canvas'); c.widt
 function noise(g, w, h, cols, seed = 1) { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(x, y, 1, 1); } }
 function buildWorld(scene) {
   const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256; const sg = sky.getContext('2d');
-  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a8ad8'); gr.addColorStop(0.55, '#9cc8f0'); gr.addColorStop(1, '#f6d8b8'); sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
+  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5a8ad8'); gr.addColorStop(0.55, '#9cc8f0'); gr.addColorStop(1, '#e4f2ff'); sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
   const st = new THREE.CanvasTexture(sky); st.colorSpace = THREE.SRGBColorSpace; scene.background = st;
   scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x6a5a48, 1.6));
   const sun = new THREE.DirectionalLight(0xfff2dc, 1.6); sun.position.set(6, 14, 10); scene.add(sun);
@@ -195,10 +195,6 @@ function buildWorld(scene) {
   const slabT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#c8c4b4', '#bab6a6', '#d4d0c0', '#b0ac9c'], 17); g.fillStyle = '#58b046'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2); g.fillStyle = '#9a968a'; g.fillRect(0, 8, w, 1); g.fillRect(8, 0, 1, h); });
   const darkT = pixTex(4, 4, (g, w, h) => noise(g, w, h, ['#3a3430', '#2e2a26', '#443c36'], 19));
   const planks = []; // 浮いた足場（キャラの手前に来たら すける）
-  // まわりは海（島の下の方に広がる。波の明るい点）
-  const seaT = pixTex(32, 32, (g, w, h) => { noise(g, w, h, ['#2f7fc8', '#2a74bc', '#3688d0', '#2b78c2'], 13); g.fillStyle = '#9fd4f4'; for (let i = 0; i < 14; i++) g.fillRect((i * 13) % w, (i * 7) % h, 3, 1); });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: (() => { const c = seaT.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(60, 60); c.needsUpdate = true; return c; })() }));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = -1.6; scene.add(sea);
   const rep = (t, a, b) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(a, b); c.needsUpdate = true; return c; };
   const lam = (t) => new THREE.MeshLambertMaterial({ map: t });
   // 足場は rules.js の SURF と同じ形・同じ場所（見た目と当たりがずれない）
@@ -219,19 +215,24 @@ function buildWorld(scene) {
       for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35 + (i % 2) * 0.25, 0.1), root); v.position.set(sf.x0 + W * (0.15 + i * 0.23), sf.y0 - 0.17 - (i % 2) * 0.12, sf.z1 - 0.06); scene.add(v); }
     }
   }
-  // 囲い（場外なし）：左右は木の柵・奥は岩の壁・手前は低い柵（キャラの足を隠さない）。当たりは rules.js の WALL（どの高さでも出られない）
+  // 囲い（場外なし）：低くて目立たない木の柵（左右・奥）と、手前はごく低い石のふち（体や顔を隠さない）。当たりは rules.js の WALL（どの高さでも出られない）
   const post = lam(rep(woodT, 1, 1)), rail = lam(rep(woodT, 2, 1)), rock = lam(rep(stoneT, 1, 1)), Wl = R.WALL;
   const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
-  for (const sx of [-1, 1]) { // 左右の柵
+  for (const sx of [-1, 1]) { // 左右の低い柵
     const x = sx * (Wl.x + 0.12);
-    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 2) box(0.24, Wl.h + 0.15, 0.24, x, (Wl.h + 0.15) / 2, z, post);
-    for (const y of [0.5, Wl.h - 0.12]) box(0.12, 0.16, Wl.z * 2, x, y, 0, rail);
+    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 3) box(0.2, Wl.h + 0.1, 0.2, x, (Wl.h + 0.1) / 2, z, post);
+    box(0.1, 0.12, Wl.z * 2, x, Wl.h - 0.06, 0, rail);
   }
-  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 0.45 + (i % 3) * 0.15, 0.5, x + 0.55, (0.45 + (i % 3) * 0.15) / 2, -Wl.z - 0.25, rock); // 奥は低い岩のへり（正面から見て、浮いた足場の下にすき間が見える高さ）
-  box(Wl.x * 2 + 0.5, 0.2, 0.3, 0, 0.1, Wl.z + 0.2, rock); // 手前は低い石のふちだけ（体や顔を隠さない）
+  for (let x = -Wl.x; x <= Wl.x + 1e-6; x += Wl.x / 3) box(0.2, Wl.h + 0.1, 0.2, x, (Wl.h + 0.1) / 2, -Wl.z - 0.12, post); // 奥の低い柵
+  box(Wl.x * 2, 0.12, 0.1, 0, Wl.h - 0.06, -Wl.z - 0.12, rail);
+  box(Wl.x * 2 + 0.4, 0.16, 0.24, 0, 0.08, Wl.z + 0.14, rock); // 手前はごく低い石のふちだけ
   // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
   const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(pixTex(16, 16, (g, w, h) => noise(g, w, h, ['#7a6a5a', '#6a5a4c', '#857464', '#5e5044'], 9)));
-  [[0.86, 1.4, 0.88, 0], [0.62, 1.3, 0.7, 0.4], [0.36, 1.2, 0.5, -0.6], [0.14, 1.1, 0.3, 0.3]].reduce((y, [w, h, d, x]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * d), rm); r.position.set(x, y - h / 2, 0); scene.add(r); return y - h; }, m.y0);
+  // 下は岩が逆三角にすぼまる（空に浮いた島）。少しずつずらして、でこぼこに
+  [[0.9, 1.4, 0, 0], [0.74, 1.4, 0.3, -0.2], [0.56, 1.4, -0.4, 0.3], [0.38, 1.3, 0.3, 0.2], [0.22, 1.2, -0.2, -0.3], [0.1, 1.1, 0.1, 0.1]].reduce((y, [w, h, x, z]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * w), rm); r.position.set(x, y - h / 2, z); scene.add(r); return y - h; }, m.y0);
+  // 島の下と遠くに雲（海は見せない。空に浮いている）
+  const cw = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa8b8, transparent: true, opacity: 0.95 });
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, r = 16 + (i % 4) * 6, s = 1.4 + (i % 3) * 0.6, c = new THREE.Group(); [[0, 0, 5, 1.4, 3], [-2, 0.5, 3, 1.6, 2.4], [1.8, 0.7, 3.2, 1.8, 2.6]].forEach(([x, y, w, h, d]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), cw); b.position.set(x * s, y * s, 0); c.add(b); }); c.position.set(Math.cos(a) * r, -9 - (i % 3) * 3, Math.sin(a) * r - 6); scene.add(c); }
   // 遠くの雲と島（ゆっくり流れる）
   const far = new THREE.Group(); scene.add(far);
   // 雲：白い箱を 3〜4 個重ねたもこもこ（遠くの空に）
@@ -435,8 +436,8 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     for (const s of ['a', 'b']) V[s].yaw = S[s].yaw;
     api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
-    // カメラ：舞台を真正面から、ほぼ水平（見下ろし 12 度くらい）で見る。向き・角度・距離は固定。左右・上下は自分に付いていく（奥行きは動かない）。自分はまん中より少し下に映る
-    const PITCH = 0.22, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
+    // カメラ：舞台を真正面から、見下ろし 30 度くらいで見る（正方形の舞台の奥と手前がわかる）。向き・角度・距離は固定。自分に付いていく。自分はまん中より少し下に映る
+    const PITCH = 0.52, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
     const tv = new V3();
@@ -446,7 +447,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       const d = cam.aspect < 1 ? (R.BODY.h * 6) / (2 * tan) : Math.max(14, Math.min(60, 8.5 / (tan * cam.aspect)));
       const lift = (cam.aspect < 1 ? 0.02 : 0.16) * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る（スマホは足もとが下から 4 割の所＝操作ボタンの上）
       const k = camAt.init ? 1 - Math.exp(-dt * 14) : 1; camAt.init = true;
-      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z = 0; camAt.d = d; camAt.yaw = yaw;
+      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z += (me.z - camAt.z) * k; camAt.d = d; camAt.yaw = yaw;
       const h = Math.cos(PITCH) * d;
       cam.position.set(camAt.x + Math.sin(yaw) * h, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(yaw) * h); cam.lookAt(camAt.x, camAt.y, camAt.z);
     }

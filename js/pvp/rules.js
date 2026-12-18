@@ -19,14 +19,14 @@ export const HP = 70;     // 体力（ハート 1 つぶん）
 export const TIME = 180; // 秒
 // 足場（x 横・z 奥行き・y 高さ）。solid は上から乗れて、横と下からは入れない。うすい板（solid でない）は下から通りぬけて上に乗れる
 export const SURF = [
-  { id: 'island', x0: -8, x1: 8, z0: -2.2, z1: 2.2, y0: -2.2, y1: 0, solid: true },     // 広い主舞台（横に長く、奥行きはせまい＝正面から見る舞台）
-  { id: 'platL', x0: -6, x1: -2.6, z0: -1.2, z1: 1.2, y0: 1.75, y1: 2.2, solid: false },  // 左の低い足場（1 回のジャンプで乗れる）
-  { id: 'platR', x0: 2.6, x1: 6, z0: -1.2, z1: 1.2, y0: 1.75, y1: 2.2, solid: false },    // 右の低い足場
-  { id: 'platC', x0: -1.8, x1: 1.8, z0: -1.2, z1: 1.2, y0: 3.35, y1: 3.8, solid: false }, // まん中の高い足場（低い足場から上がる）
+  { id: 'island', x0: -7, x1: 7, z0: -7, z1: 7, y0: -2.2, y1: 0, solid: true },         // 広い主舞台：上から見て正方形の、空に浮いた島（12/19 本人「正方形がいいな。上から見て」）
+  { id: 'platL', x0: -5.5, x1: -2.5, z0: -1.5, z1: 1.5, y0: 1.75, y1: 2.2, solid: false },  // 左の低い足場（1 回のジャンプで乗れる）
+  { id: 'platR', x0: 2.5, x1: 5.5, z0: -1.5, z1: 1.5, y0: 1.75, y1: 2.2, solid: false },    // 右の低い足場
+  { id: 'platC', x0: -1.5, x1: 1.5, z0: -1.5, z1: 1.5, y0: 3.35, y1: 3.8, solid: false }, // まん中の高い足場（低い足場から上がる）
 ];
 // 囲い：主舞台のふちの柵・岩の壁（内側の面）。体はこの内側から出ない（どの高さでも）。上は天井 CEIL で止まる
-export const WALL = { x: 7.6, z: 1.55, h: 1.3, ceil: 9 }; // 奥と手前に動ける幅は体 2〜3 つ分（12/19 本人「戦場のような感じ」）
-export const STAGE = { main: SURF[0], spawn: { a: [-3.5, 0], b: [3.5, 0] } };
+export const WALL = { x: 6.7, z: 6.7, h: 0.5, ceil: 9 }; // 正方形の主舞台いっぱいに動ける。囲いは低く目立たない（体を隠さない）
+export const STAGE = { main: SURF[0], spawn: { a: [-4, 2.5], b: [4, 2.5] } };
 export const BODY = { w: 0.42, h: 1.8 }; // 体の円柱（半径・背の高さ）
 export const PHYS = { grav: 40, fall: 16, ffall: 23, run: 7, air: 6, jump: 14, jump2: 12.5, accel: 60, airAccel: 32, fric: 38, drag: 2.4 };
 export const SHIELD = { max: 50, regen: 9, drain: 14, stun: 1.8 };
