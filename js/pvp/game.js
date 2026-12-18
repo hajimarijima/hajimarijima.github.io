@@ -4,7 +4,7 @@
 //   見た目：自分のキャラ（スキン・装備・王冠）と村人。歩く時は進む向きを向く。止まっている時は相手を向く（少しカメラ側へ）。
 //   足場には上からだけ乗る・横と下からは入れない（rules.js）ので、めり込まない。
 //   技：ため→振り→残心の体の動き（js/pvp/pose.js）・武器の軌跡・当たった火花・ヒットストップ・ダメージの数字。スキルは足元の魔法陣から出す（js/pvp/fx.js）。
-//   カメラは自分のキャラに固定（いつも画面の同じ位置・正面から・同じ距離）。舞台の方が流れて見える。強い技が当たった時だけ、ほんの一瞬（0.2 秒）小さくはねる。
+//   カメラは自分のキャラの少し後ろ・上から（向きは回さない・同じ距離・位置だけ付いていく）。舞台は stage.js の「戦場」。強い技が当たった時だけ、ほんの一瞬（0.2 秒）小さくはねる。
 //   相手が画面の外にいる時は、画面のふちに相手のいる向きの矢印を出す。場外はない（ふちに柵・岩の壁。体力 0 でダウン）。
 import * as THREE from 'three';
 import * as R from './rules.js';
@@ -17,6 +17,7 @@ import { LIC } from '../dungeon/lic.js';
 import { JOB } from '../jobs/data.js';
 import { makeFx, makeTrail, makeGuardLight, jobFx } from './fx.js';
 import { styleOf, attackKey, applyKey, clearKey } from './pose.js';
+import { buildWorld } from './stage.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const svg = (n, s = 20, c = 'currentColor') => { const I = LIC[n]; return I ? `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I.d}</svg>` : ''; };
@@ -179,76 +180,7 @@ const touchy = () => (window.matchMedia && matchMedia('(pointer:coarse)').matche
 const clock = (s) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const HEART = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.5 1.2 4.3 2.4h2c.8-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>';
 
-// ---------- 3D：空と浮かぶ島の足場 ----------
-function pixTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; }
-function noise(g, w, h, cols, seed = 1) { let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(x, y, 1, 1); } }
-function buildWorld(scene) {
-  const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256; const sg = sky.getContext('2d');
-  const gr = sg.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#3e5aa8'); gr.addColorStop(0.5, '#8a8cc8'); gr.addColorStop(0.78, '#e6a88c'); gr.addColorStop(1, '#f6cf9a'); // 夕方寄りの空（白い石の舞台が空に溶けない） sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
-  const st = new THREE.CanvasTexture(sky); st.colorSpace = THREE.SRGBColorSpace; scene.background = st;
-  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x6a5a48, 1.6));
-  const sun = new THREE.DirectionalLight(0xffe6c8, 1.5); sun.position.set(6, 14, 10); scene.add(sun);
-  // 白っぽい石（12/19 本人「灰色とかさあんじゃん？シロっぽくとかさ」）：大きめの石板を敷き並べた床（目地・色むら）・側面・裏
-  const floorT = pixTex(32, 32, (g, w, h) => { noise(g, w, h, ['#e4e2dc', '#d8d6d0', '#eceae4', '#d0cec8', '#dcdad4'], 23); for (const [x, y, c] of [[0, 0, '#d2d0c8'], [16, 0, '#e8e6e0'], [0, 16, '#e6e4de'], [16, 16, '#cecbc4']]) { g.globalAlpha = 0.35; g.fillStyle = c; g.fillRect(x, y, 16, 16); } g.globalAlpha = 1; g.fillStyle = '#a8a6a0'; g.fillRect(0, 0, w, 1); g.fillRect(0, 16, w, 1); g.fillRect(0, 0, 1, h); g.fillRect(16, 0, 1, h); g.fillStyle = '#bcbab4'; g.fillRect(0, 17, w, 1); g.fillRect(17, 0, 1, h); });
-  const wallT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#c4c2bc', '#b8b6b0', '#ccc9c2', '#b0aea8'], 29); g.fillStyle = '#96948e'; g.fillRect(0, 0, w, 1); g.fillRect(0, 8, w, 1); g.fillRect(5, 0, 1, 8); g.fillRect(12, 8, 1, 8); });
-  const rimT = pixTex(8, 8, (g, w, h) => { noise(g, w, h, ['#8a8882', '#7e7c76', '#94928c'], 31); g.fillStyle = '#6a6862'; g.fillRect(0, h - 1, w, 1); });
-  const darkT = pixTex(4, 4, (g, w, h) => noise(g, w, h, ['#3a3430', '#2e2a26', '#443c36'], 19));
-  const planks = []; // 浮いた足場（キャラの手前に来たら すける）
-  const rep = (t, a, b) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(a, b); c.needsUpdate = true; return c; };
-  const lam = (t) => new THREE.MeshLambertMaterial({ map: t });
-  // 足場は rules.js の SURF と同じ形・同じ場所（見た目と当たりがずれない）
-  for (const sf of R.SURF) {
-    const W = sf.x1 - sf.x0, D = sf.z1 - sf.z0, H = sf.y1 - sf.y0;
-    let mats;
-    if (sf.id === 'island') { const sx = lam(rep(wallT, W / 1.5, H / 1.5)), sz = lam(rep(wallT, D / 1.5, H / 1.5)); mats = [sz, sz, lam(rep(floorT, W / 4, D / 4)), sx, sx, sx]; } // 主舞台：白っぽい石板の床
-    else { const sx = lam(rep(rimT, W * 2, 1)), sz = lam(rep(rimT, D * 2, 1)); mats = [sz, sz, lam(rep(floorT, W / 3, D / 3)), lam(rep(darkT, W, D)), sx, sx]; } // 浮いた足場 3 枚：同じ白い石の板。ふちは濃い灰色・裏は暗い（厚みと影が見える）
-    if (!sf.solid) for (const x of new Set(mats)) x.transparent = true;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mats); b.position.set((sf.x0 + sf.x1) / 2, (sf.y0 + sf.y1) / 2, (sf.z0 + sf.z1) / 2); scene.add(b);
-    if (!sf.solid) {
-      planks.push(b);
-      // 浮いていることが分かるように：真下の地面に影・板の下にたれる根（当たりはない）
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x2a2830, transparent: true, opacity: 0.3, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.set(b.position.x, 0.015, b.position.z); scene.add(sh);
-      const glow = new THREE.MeshBasicMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.7 }); // 裏にひかえめな水色の光の線（浮いている印）
-      const ln = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, 0.04, 0.06), glow); ln.position.set(b.position.x, sf.y0 - 0.02, sf.z1 - 0.2); scene.add(ln);
-    }
-  }
-  // 囲い（場外なし）：低くて目立たない木の柵（左右・奥）と、手前はごく低い石のふち（体や顔を隠さない）。当たりは rules.js の WALL（どの高さでも出られない）
-  const post = lam(rep(wallT, 0.3, 0.6)), rail = lam(rep(wallT, 4, 0.2)), rock = lam(rep(rimT, 8, 1)), Wl = R.WALL; // 柵は白っぽい石の低い柱と横木
-  { // 主舞台のふちの濃い灰色の縁取り（床と同じ高さの細い帯。足が埋まらない）
-    const m0 = R.SURF[0], rim = lam(rep(rimT, 10, 1));
-    for (const [w, d, x, z] of [[m0.x1 - m0.x0, 0.32, 0, m0.z1 - 0.16], [m0.x1 - m0.x0, 0.32, 0, m0.z0 + 0.16], [0.32, m0.z1 - m0.z0, m0.x0 + 0.16, 0], [0.32, m0.z1 - m0.z0, m0.x1 - 0.16, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.06, d + 0.02), rim); b.position.set(x, -0.025, z); scene.add(b); }
-  }
-  const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
-  for (const sx of [-1, 1]) { // 左右の低い柵
-    const x = sx * (Wl.x + 0.12);
-    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 3) box(0.2, Wl.h + 0.1, 0.2, x, (Wl.h + 0.1) / 2, z, post);
-    box(0.1, 0.12, Wl.z * 2, x, Wl.h - 0.06, 0, rail);
-  }
-  for (let x = -Wl.x; x <= Wl.x + 1e-6; x += Wl.x / 3) box(0.2, Wl.h + 0.1, 0.2, x, (Wl.h + 0.1) / 2, -Wl.z - 0.12, post); // 奥の低い柵
-  box(Wl.x * 2, 0.12, 0.1, 0, Wl.h - 0.06, -Wl.z - 0.12, rail);
-  box(Wl.x * 2 + 0.4, 0.16, 0.24, 0, 0.08, Wl.z + 0.14, rock); // 手前はごく低い石のふちだけ
-  // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
-  const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(rep(wallT, 3, 1)); // 下の岩も白っぽい石
-  // 下は岩が逆三角にすぼまる（空に浮いた島）。少しずつずらして、でこぼこに
-  const gl = new THREE.MeshBasicMaterial({ color: 0x8fe0ff, transparent: true, opacity: 0.55 });
-  [[0.9, 1.4, 0, 0], [0.74, 1.4, 0.3, -0.2], [0.56, 1.4, -0.4, 0.3], [0.38, 1.3, 0.3, 0.2], [0.22, 1.2, -0.2, -0.3], [0.1, 1.1, 0.1, 0.1]].reduce((y, [w, h, x, z], i) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * w), rm); r.position.set(x, y - h / 2, z); scene.add(r); if (i % 2 === 0) { const l = new THREE.Mesh(new THREE.BoxGeometry(W * w + 0.04, 0.05, D * w + 0.04), gl); l.position.set(x, y - h * 0.55, z); scene.add(l); } return y - h; }, m.y0); // ひかえめな水色の線
-  // 島の下と遠くに雲（海は見せない。空に浮いている）
-  const cw = new THREE.MeshLambertMaterial({ color: 0xffeee4, emissive: 0x8a7a8a, transparent: true, opacity: 0.95 });
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, r = 16 + (i % 4) * 6, s = 1.4 + (i % 3) * 0.6, c = new THREE.Group(); [[0, 0, 5, 1.4, 3], [-2, 0.5, 3, 1.6, 2.4], [1.8, 0.7, 3.2, 1.8, 2.6]].forEach(([x, y, w, h, d]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, d * s), cw); b.position.set(x * s, y * s, 0); c.add(b); }); c.position.set(Math.cos(a) * r, -9 - (i % 3) * 3, Math.sin(a) * r - 6); scene.add(c); }
-  // 遠くの雲と島（ゆっくり流れる）
-  const far = new THREE.Group(); scene.add(far);
-  // 雲：白い箱を 3〜4 個重ねたもこもこ（遠くの空に）
-  const cm = new THREE.MeshBasicMaterial({ color: 0xffe8dc, transparent: true, opacity: 0.92 }), cs = new THREE.MeshBasicMaterial({ color: 0xf0d0c8, transparent: true, opacity: 0.92 });
-  for (let i = 0; i < 9; i++) {
-    const c = new THREE.Group(), s = 1 + (i % 3) * 0.35;
-    [[0, 0, 4, 1.2], [-1.4, 0.6, 2.2, 1.4], [0.9, 0.8, 2.4, 1.6], [2.2, 0.2, 1.8, 1]].forEach(([x, y, w, h], k) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * s, h * s, 1.6 * s), k ? cm : cs); b.position.set(x * s, y * s, 0); c.add(b); });
-    c.position.set(-44 + i * 11 + (i % 2) * 3, 4 + ((i * 5) % 9), -30 - (i % 3) * 5); far.add(c);
-  }
-  const im = new THREE.MeshLambertMaterial({ color: 0x6a9a7a });
-  for (const [x, y, s] of [[-24, -3, 3], [22, 1, 2.2], [8, -7, 1.6]]) { const g = new THREE.Mesh(new THREE.BoxGeometry(s * 2.2, s * 0.6, s * 1.6), im); g.position.set(x, y, -36); far.add(g); const b = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.9, s * 0.9), new THREE.MeshLambertMaterial({ color: 0x7a6a5a })); b.position.set(x, y - s * 0.7, -36); far.add(b); }
-  return { far, planks };
-}
+// ---------- 3D：舞台は stage.js ----------
 
 // キャラ（自分の見た目・装備・王冠をそのまま）
 function buildFighter(scene, look) {
@@ -279,16 +211,6 @@ function weaponPts(V) {
   return { h: WH.copy(V.hiltL).applyMatrix4(T.matrixWorld), t: WT.copy(V.tipL).applyMatrix4(T.matrixWorld) };
 }
 
-// 見せる向き：いつも手前（カメラ）を向いて見せる。背中は見せない（12/19 本人「画面常に正面向くようにして欲しい」）
-//   止まる・構え＝正面。走る・技・打たれた＝左右へ、体を手前にひねった 3/4 の向き（顔が見える）。倒れた時だけ真横（体が左右にのびる）
-const TWIST = 0.6;
-function showYaw(f) {
-  const s = Math.sin(f.yaw);
-  if (f.down > 0 && f.ground) return f.yaw;
-  const side = f.st === 'run' || f.st === 'atk' || f.st === 'hit' || f.st === 'tumble' || f.st === 'jump' || f.st === 'fall' || f.st === 'dodge' || f.down > 0;
-  if (!side || Math.abs(s) < 0.3) return 0;
-  return Math.sign(s) * (Math.PI / 2 - TWIST);
-}
 // 1 コマの形（rules の状態 → 体の動き）
 function poseFighter(V, f, t, dt, foe) {
   const { obj, P, lean, root } = V;
@@ -299,7 +221,7 @@ function poseFighter(V, f, t, dt, foe) {
   const spin = (f.st === 'tumble' || f.down > 0) && !f.ground && Math.hypot(foe.x - f.x, foe.y - f.y, foe.z - f.z) > 1.8; // 大きく飛ばされている間だけ、体のまん中を軸にうしろへ回る（相手から離れてから）
   root.position.set(f.x, f.y + (spin ? 0.9 : 0), f.z);
   // 向き：rules の yaw（走る＝進む方向・止まる／技＝相手の方）へなめらかに
-  const vy = showYaw(f); let d = vy - V.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); V.yaw += d * Math.min(1, dt * 16); root.rotation.y = V.yaw;
+  let d = f.yaw - V.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); V.yaw += d * Math.min(1, dt * 16); root.rotation.y = V.yaw;
   lean.rotation.set(spin ? -(V.spin = (V.spin || 0) + dt * 10) : (V.spin = 0), 0, 0); lean.position.set(0, spin ? -1 : 0, 0);
   if (lying) { V.lie = Math.min(1, (V.lie || 0) + dt * 7); lean.rotation.x = -Math.PI / 2 * V.lie; lean.position.y = 0.2 * V.lie; } else V.lie = 0;
   obj.userData.block = 0;
@@ -439,18 +361,19 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     for (const s of ['a', 'b']) V[s].yaw = S[s].yaw;
     api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
-    // カメラ：舞台を真正面から、見下ろし 30 度くらいで見る（正方形の舞台の奥と手前がわかる）。向き・角度・距離は固定。自分に付いていく。自分はまん中より少し下に映る
-    const PITCH = 0.52, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
+    // カメラ：自分のキャラの少し後ろ・少し上から（12/19 本人「後ろから見た感じにしとってほしくて」）。向きはいつも同じ（舞台の奥の方を向く。回さない）。
+    //   位置だけ自分に付いていく（寄り引きしない）。上＝奥（前）・右＝右。前へ進むと背中が見える
+    const PITCH = 0.36, AHEAD = 2.2, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
     const tv = new V3();
     function camera(dt) {
       const me = S.a, yaw = 0, tan = Math.tan((cam.fov * Math.PI) / 360);
-      // 距離は画面の形だけで決まる（寄り引きしない）。PC＝まわりが横に広く見える。スマホ＝体の高さが画面の 1/6 くらい（相手が外なら矢印）
+      // 距離は画面の形だけで決まる（寄り引きしない）。スマホ＝体の高さが画面の 1/6 くらい。PC＝まわりが横に広く見える
       const d = cam.aspect < 1 ? (R.BODY.h * 6) / (2 * tan) : Math.max(14, Math.min(60, 8.5 / (tan * cam.aspect)));
-      const lift = (cam.aspect < 1 ? 0.02 : 0.16) * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る（スマホは足もとが下から 4 割の所＝操作ボタンの上）
-      const k = camAt.init ? 1 - Math.exp(-dt * 14) : 1; camAt.init = true;
-      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z += (me.z - camAt.z) * k; camAt.d = d; camAt.yaw = yaw;
+      const lift = 0.12 * d * tan; // 見る所を自分より上に＝自分は少し下に映る（スマホは操作ボタンの上）
+      const k = camAt.init ? 1 - Math.exp(-dt * 12) : 1; camAt.init = true;
+      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + lift - camAt.y) * k; camAt.z += (me.z - AHEAD - camAt.z) * k; camAt.d = d; camAt.yaw = yaw; // 見る所は自分の少し前（奥）
       const h = Math.cos(PITCH) * d;
       cam.position.set(camAt.x + Math.sin(yaw) * h, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(yaw) * h); cam.lookAt(camAt.x, camAt.y, camAt.z);
     }
@@ -575,7 +498,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       }
       projs(); fx.tick(hitStop > 0 ? 0 : fdt); camera(dt); hud(); seeThrough(dt);
       if (kick.t < 0.2) { kick.t += dt; const k = kick.a * Math.exp(-kick.t * 20) * Math.sin(kick.t * 75); cam.position.y += k; cam.position.x += k * 0.4; } // 強く当たった時だけ、ほんの一瞬はねる
-      world.far.position.x = Math.sin(t * 0.05) * 4;
+      world.tick(t, fdt);
       arrow(); ren.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);

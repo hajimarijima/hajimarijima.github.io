@@ -99,9 +99,11 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     const U = match(R); U.a.x = 0; U.a.z = 0; U.a.y = R.STAGE.main.y0 - R.BODY.h - 0.1; U.a.ground = false; U.a.on = -1; U.a.vy = 20;
     run(R, U, 6);
     assert.ok(U.a.y + R.BODY.h <= R.STAGE.main.y0 + 1e-6, '下から足場に入らない');
-    // 主舞台＋浮いた足場 3 枚（左右に低く 2 枚・まん中が高い）。どれも下からすり抜けて乗れる
-    const pl = R.SURF.filter((x) => !x.solid); assert.strictEqual(pl.length, 3);
-    const [l, c, rr] = [...pl].sort((p, q) => p.x0 - q.x0); assert.ok(l.y1 === rr.y1 && c.y1 > l.y1 + 1 && l.x1 < c.x0 && c.x1 < rr.x0 && Math.abs(l.x0 + rr.x1) < 1e-9, '戦いやすい足場の形');
+    // 戦場：正方形の地面＋地面に立つ高い所（城壁の段・荷車・やぐら・土のう）。浮いた足場はない（やぐらの床は 4 本の柱の上）
+    const F = R.SURF[0]; assert.ok(F.id === 'field' && F.x1 - F.x0 === F.z1 - F.z0 && F.y1 === 0, '正方形の地面');
+    const id = (k) => R.SURF.find((x) => x.id === k);
+    assert.ok(id('rampart').solid && id('cart').solid && id('sandbag').solid && !id('tower').solid, '城壁の段・荷車・土のう・やぐら');
+    for (const s of R.SURF.slice(1)) { const held = s.y0 === 0 || R.SURF.filter((q) => q.id.startsWith('post') && q.y1 === s.y0 && q.x0 >= s.x0 - 1e-9 && q.x1 <= s.x1 + 1e-9 && q.z0 >= s.z0 - 1e-9 && q.z1 <= s.z1 + 1e-9).length === 4; assert.ok(held, s.id + '：地面か柱に立っている'); assert.ok(s.x0 >= -R.WALL.x - 1e-9 && s.x1 <= R.WALL.x + 1e-9 && s.z0 >= -R.WALL.z - 1e-9 && s.z1 <= R.WALL.z + 1e-9, s.id + '：囲いの中'); }
   });
   const SURF_ID = (R, f) => (R.SURF[f.on] || {}).id;
 
@@ -139,14 +141,17 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     run(R, S, 1, { jump: true }); run(R, S, 1); assert.ok(S.a.vy > 10 && S.a.jumps === 0, '2 段目');
     run(R, S, 10); run(R, S, 1, { jump: true }); run(R, S, 1); assert.ok(S.a.vy < 10, '3 段目はない');
     assert.ok(y1 > 1);
-    // 浮いた足場：下から通りぬけて上に乗る（低い足場は 1 回のジャンプ・まん中は低い足場から）
-    const pl = R.SURF.find((x) => x.id === 'platR'), pc = R.SURF.find((x) => x.id === 'platC');
-    S = match(R); put(R, S, 4.3, 0, -4, 3);
-    run(R, S, 1, { jump: true }); run(R, S, 60);
-    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platR' && Math.abs(S.a.y - pl.y1) < 1e-6, '低い足場に乗る');
-    S.a.x = 2.9; run(R, S, 1, { jump: true, mx: -1 }); run(R, S, 10, { mx: -1 }); run(R, S, 60);
-    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platC' && Math.abs(S.a.y - pc.y1) < 1e-6, 'まん中の高い足場に乗る');
-    run(R, S, 80, { mx: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'island', '左右のふちから歩いて降りる');
+    // 高い所：荷車へはジャンプで乗る（横からはめり込まない）・やぐらの床は下から 2 段ジャンプで通りぬけて乗る・城壁の段は低い段から上がる
+    const cart = R.SURF.find((x) => x.id === 'cart'), tw = R.SURF.find((x) => x.id === 'tower'), rp = R.SURF.find((x) => x.id === 'rampart');
+    S = match(R); put(R, S, 4.6, 2.2, -4, 4); run(R, S, 40, { mz: -1 });
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'field' && S.a.z >= cart.z1 + R.BODY.w - 1e-6, '荷車の横からは入らない');
+    run(R, S, 1, { jump: true, mz: -1 }); run(R, S, 12, { mz: -1 }); run(R, S, 60);
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'cart' && Math.abs(S.a.y - cart.y1) < 1e-6, '荷車に乗る');
+    S = match(R); put(R, S, 0, -3.2, 4, 4); run(R, S, 1, { jump: true }); run(R, S, 14); run(R, S, 1, { jump: true }); run(R, S, 90);
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'tower' && Math.abs(S.a.y - tw.y1) < 1e-6, 'やぐらの床に下から乗る');
+    run(R, S, 60, { mz: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'field', 'やぐらから歩いて降りる');
+    S = match(R); put(R, S, -5.9, -2.6, 4, 4); run(R, S, 1, { jump: true, mz: -1 }); run(R, S, 40, { mz: -1 }); run(R, S, 1, { jump: true, mz: -1 }); run(R, S, 12, { mz: -1 }); run(R, S, 60);
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'rampart' && Math.abs(S.a.y - rp.y1) < 1e-6, '城壁の段を上がる');
     // 2 段ジャンプのあとのスキル＝上昇。着地まで 1 回
     S = match(R); S.a.x = 0; S.a.y = 2; S.a.ground = false; S.a.on = -1; S.a.jumps = 0;
     run(R, S, 1, { skill: true }); assert.ok(S.a.vy > 12 && S.a.helpless, '上昇');
@@ -169,11 +174,12 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     let w3 = 0; for (let i = 0; i < 8; i++) if (duel(1, 3, i) === 'b') w3++;
     assert.ok(w3 >= 6, `つよい（3）は よわい（1）に勝つ：${w3}/8`);
     assert.ok(zUse > 1.2, '奥・手前にも動く（回りこむ）');
-    assert.ok(plat > 0, '浮いた足場にも乗る');
+    assert.ok(plat > 0, '高い所にも乗る');
     // 相手が足場の上：ジャンプで乗りに行く
     { const T = R.newMatch(R.makeFighter({ job: 'sword' }), R.makeFighter({ job: 'knight' })); T.start = 0; const N = O.npcInput(3, 'up');
-      Object.assign(T.a, { x: -4.3, z: 0, y: 2.2, ground: true, on: R.SURF.findIndex((x) => x.id === 'platL') }); Object.assign(T.b, { x: -1, z: 1.5 }); let up = false;
-      for (let k = 0; k < 600 && !up; k++) { Object.assign(T.a, { x: -4.3, z: 0, y: 2.2, vx: 0, vy: 0, vz: 0 }); R.step(T, { a: {}, b: N.read(T, 'b') }); up = T.b.ground && T.b.on > 0; }
+      const ci = R.SURF.findIndex((x) => x.id === 'cart'), c = R.SURF[ci];
+      Object.assign(T.a, { x: 4.6, z: -0.3, y: c.y1, ground: true, on: ci }); Object.assign(T.b, { x: 1, z: 2 }); let up = false;
+      for (let k = 0; k < 600 && !up; k++) { Object.assign(T.a, { x: 4.6, z: -0.3, y: c.y1, vx: 0, vy: 0, vz: 0 }); R.step(T, { a: {}, b: N.read(T, 'b') }); up = T.b.ground && T.b.on > 0; }
       assert.ok(up, 'NPC が足場に乗る'); }
     // 自分の装備・紋章が効く（冒険の kit と同じ形）
     const base = R.makeFighter({ job: 'sword', lv: 20 });
@@ -203,7 +209,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/makeTrail/.test(g) && /hitStop = Math\.max\(hitStop/.test(g) && /fx\.stars\(/.test(g) && /fx\.wind\(/.test(g) && /pv-dmg/.test(g) && /emissive/.test(g), '軌跡・ヒットストップ・星・風の線・ダメージの数字・白く光る');
     assert.ok(/FX_MAX = \d+/.test(x) && /room\(/.test(x), '粒の数に上限（重くしない）');
     assert.ok(!/pvp/i.test(read('tools/webhook/worker.mjs')), '受け口は変えない');
-    for (const f of ['pvp.html', 'js/pvp/app.js', 'js/pvp/game.js', 'js/pvp/rules.js', 'js/pvp/opponent.js', 'js/pvp/fx.js', 'js/pvp/pose.js']) assert.ok(!/マイクラ|マインクラフト|スマブラ|スマッシュ|大乱闘/.test(read(f)), f + '：使わない言葉');
+    for (const f of ['pvp.html', 'js/pvp/app.js', 'js/pvp/game.js', 'js/pvp/rules.js', 'js/pvp/opponent.js', 'js/pvp/fx.js', 'js/pvp/pose.js', 'js/pvp/stage.js']) assert.ok(!/マイクラ|マインクラフト|スマブラ|スマッシュ|大乱闘/.test(read(f)), f + '：使わない言葉');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'pvp'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名 ' + f);
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
     assert.ok(/LOCK_KEY = 'town\.pvp\.lock'/.test(g) && /localStorage\.setItem\(LOCK_KEY/.test(g) && /e\.code === 'KeyQ'/.test(g) && /id="pvlock"/.test(g) && /lock: lockOn/.test(g) && /\['Q', '相手を見る'\]/.test(o), 'いつも相手を見る：Q とボタンで切り替え・覚えておく・キーの一覧に出す');
@@ -211,10 +217,13 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
     assert.ok(/\.pv-cdm\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g) && /classList\.add\('ready'\)/.test(g), 'スキルの待ち時間（時計回りに晴れる・使えるとキラッ）');
     assert.ok(/\.pv-b::before\{[^}]*radial-gradient/.test(g) && /\.pv-b::after\{[^}]*linear-gradient/.test(g) && /\.pv-b\.on\{[^}]*translateY/.test(g) && /pv-rip/.test(g) && /navigator\.vibrate/.test(g), 'ボタンは縁・ツヤ・影。押すと沈んで光の輪');
-    assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /const me = S\.a, yaw = 0/.test(g) && !/lockOn &&[^\n]*yaw/.test(g), '3D：足場は決まりと同じ形・操作は画面のまま・カメラはいつも正面（回りこまない・相手を見るでも変えない）');
+    const stg = read('js/pvp/stage.js');
+    assert.ok(/R\.SURF/.test(stg) && /import \{ buildWorld \} from '\.\/stage\.js'/.test(g) && /toWorld\(/.test(g) && /const me = S\.a, yaw = 0/.test(g) && !/lockOn &&[^\n]*yaw/.test(g), '3D：足場は決まりと同じ形・操作は画面のまま・カメラの向きは回さない（相手を見るでも変えない）');
+    assert.ok(/camAt\.z \+= \(me\.z - AHEAD - camAt\.z\)/.test(g) && !/showYaw/.test(g) && /let d = f\.yaw - V\.yaw/.test(g), 'カメラは自分の少し後ろ・上から（前へ進むと背中が見える）。体は進む向きを向く（12/19 本人「後ろから見た感じにしとってほしくて」）');
+    assert.ok(/stone|石垣/.test(stg) && /バリケード/.test(stg) && /土のう/.test(stg) && /槍/.test(stg) && /軍旗/.test(stg) && /とりで/.test(stg) && /煙/.test(stg), '舞台は「ザ・戦場」（石垣・バリケード・土のう・槍と矢・軍旗・とりで・煙）（12/19 本人）');
     assert.ok(/camAt\.x \+= \(me\.x - camAt\.x\)/.test(g) && !/sep \/ 2|probe/.test(g), 'カメラは自分に固定（寄り引きしない・相手で動かない）（12/19 本人「キャラこていがいいかも」）');
     assert.ok(/id="pvarw"/.test(g) && /function arrow\(\)/.test(g), '相手が画面の外：ふちに矢印');
-    assert.ok(/R\.WALL/.test(g) && /e\.t === 'wall'/.test(g) && /e\.t === 'down'/.test(g) && !/場外！/.test(g) && /class="pv-hp"/.test(g), '囲い・壁の火花・ダウン・体力のゲージ（場外なし 12/19 本人）');
+    assert.ok(/R\.WALL/.test(stg) && /e\.t === 'wall'/.test(g) && /e\.t === 'down'/.test(g) && !/場外！/.test(g) && /class="pv-hp"/.test(g), '囲い・壁の火花・ダウン・体力のゲージ（場外なし 12/19 本人）');
     assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')) && /if \(kick\.t < 0\.2\)/.test(g), 'カメラは強く当たった時だけ 0.2 秒小さくはねる（乱数で揺らさない）');
     for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
   });

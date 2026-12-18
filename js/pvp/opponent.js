@@ -3,7 +3,7 @@
 //   人の操作（キー・スティック）は画面の向き（mx 右・my 奥）で返し、game.js がカメラの向きから世界の向き（mx・mz）に直す。NPC と通信は世界の向きで返す。
 //   今は 自分＝keyInput（キーボード）か padInput（スマホのスティックとボタン）、相手＝npcInput（村人の NPC）。
 //   人どうしの対戦にする時：相手の入力を通信で受け取る netInput を、この形（read・dispose）で書いて game.js の makeOpponent から返すだけ。
-import { MOVES, makeRng, skillOf, LIM } from './rules.js';
+import { MOVES, makeRng, skillOf, LIM, SURF } from './rules.js';
 
 const NONE = () => ({ mx: 0, my: 0, mz: 0, jump: false, atk: false, strong: false, skill: false, guard: false });
 const NPC0 = () => ({ ...NONE(), lock: true }); // NPC はいつも相手を見る
@@ -97,6 +97,16 @@ export function npcInput(rank = 2, seed = 'npc') {
     }
     // 飛んでくる玉
     for (const p of S.proj) if (p.from === foe.side && Math.hypot(me.x - p.x, me.z - p.z) < 3.5 && rng() < L.guard + L.dodge) { if (me.ground && rng() < 0.5) { o.jump = true; o.mx = -uz * side; o.mz = ux * side; return { o, t: 0.15, tap: true }; } o.guard = true; return { o, t: 0.3 }; }
+    // 相手が高い所（荷車・城壁の段・やぐら）：いちばん近いふちへ寄ってジャンプ。上に出たら横の入力をはなして乗る
+    if (foe.ground && foe.on > 0 && me.on !== foe.on && (dy > 0.6 || (!me.ground && me.vy > -2)) && rng() < 0.5 + L.aggro * 0.5) {
+      const s = SURF[foe.on], tx = Math.max(s.x0 + 0.6, Math.min(s.x1 - 0.6, me.x)), tz = Math.max(s.z0 + 0.6, Math.min(s.z1 - 0.6, me.z)), hd = Math.hypot(tx - me.x, tz - me.z);
+      const over = me.x > s.x0 + 0.15 && me.x < s.x1 - 0.15 && me.z > s.z0 + 0.15 && me.z < s.z1 - 0.15;
+      if (!me.ground && me.y > s.y1 + 0.05 && over) return { o, t: 0.03 };
+      if (hd > 0.05) [o.mx, o.mz] = unit(tx - me.x, tz - me.z);
+      if (me.ground && hd < 2.2) o.jump = true;
+      if (!me.ground && me.vy < 1 && me.jumps > 0 && me.y < s.y1 + 0.3) o.jump = true;
+      return { o, t: 0.03, tap: o.jump };
+    }
     if (rng() > L.aggro) { if (rng() < 0.5) { o.mx = -uz * side * 0.7; o.mz = ux * side * 0.7; } return { o, t: 0.25 }; } // ようすを見る（横へ回る）
     const mv = MOVES[skillOf(me.job)];
     if (mv.proj && dist > 2.8 && dist < 9 && Math.abs(dy) < 1.2 && me.cd <= 0 && rng() < L.aim) { o.skill = true; return { o, t: 0.1, tap: true }; }
