@@ -1,8 +1,10 @@
 // 対戦（pvp.html・ためし。管理者だけ）の決まり：リアルタイムの 3D 乱闘アクション。DOM を使わない（tests/pvp_tests.js からも読む）。
-//   横から見た足場の上で 1 対 1。動く・2 段ジャンプ・しゃがむ・よける・弱い攻撃（連打）・強い攻撃（方向で変わる）・空中の攻撃・職業のスキル・ガード。
-//   当たるとダメージの % がたまり、たまるほど遠くへ飛ぶ。場外（ふっとびライン）に出たらストック −1。ストック 3・時間 3 分。
-//   1 コマは 1/60 秒（step）。入力は { mx, my, jump, atk, strong, skill, guard }（押している間 true。押した瞬間は前のコマとの差で見る）。
-//   入力を作る所（人の操作・NPC・あとで通信）は js/pvp/opponent.js。決まりは どちらの入力でも同じに動く。
+//   立体の島の上で 1 対 1。360 度どの方向へも走る・2 段ジャンプ・よける・弱い攻撃（連打）・強い攻撃・空中の技・職業のスキル・上昇・ガード。
+//   技はいつも相手の方へ出す。当たり判定は 3D（技の玉と体の円柱）。吹っ飛びも 3D（相手から見た向き＋上への角度）。
+//   当たると % がたまり、たまるほど遠くへ飛ぶ。場外（ふっとびの線）に出たらストック −1。ストック 3・時間 3 分。
+//   1 コマは 1/60 秒（step）。入力は { mx, mz, jump, atk, strong, skill, guard, lock }（mx・mz は世界の向きの -1〜1。押している間 true。押した瞬間は前のコマとの差）。
+//   lock（いつも相手を見る）：入＝走る時も相手を向いたまま横・うしろへ動く。切＝進む向きを向いて走り、技は近くの相手へ少し向き直ってから出す。
+//   入力を作る所（人の操作・NPC・あとで通信）は js/pvp/opponent.js。決まりは どの入力でも同じに動く。
 //   強さは冒険と同じ数（js/dungeon/rules.js の makeFighter＝役職・役職 Lv）＋紋章・冒険の装備・ストーン（js/dungeon/kit.js の applyKit）から、
 //   技の強さ（pow）・重さ（weight）・走る速さ（spdMul）に直す（差は小さめ。腕前で勝てるように）。
 import * as G from '../dungeon/rules.js';
@@ -12,54 +14,57 @@ import { JOB, JOB_KEYS } from '../jobs/data.js';
 export const DT = 1 / 60;
 export const STOCKS = 3;
 export const TIME = 180; // 秒
-// 足場：まん中の大きな足場（下と横からは入れない）と、上の 2 つのうすい足場（下から通りぬけ・↓で下りる）
-export const STAGE = {
-  main: { x0: -7, x1: 7, y: 0, bottom: -2.2 },
-  plats: [{ x0: -5.2, x1: -2.2, y: 3.1 }, { x0: 2.2, x1: 5.2, y: 3.1 }],
-  blast: { x: 16, top: 13, bottom: -8 }, // ここより外は場外
-  spawn: { a: -3.5, b: 3.5, y: 0 },
-};
-export const BODY = { w: 0.42, h: 1.8, crouch: 1.05 }; // 体の当たり（半分の幅・背の高さ・しゃがんだ高さ）
+// 足場（x 横・z 奥行き・y 高さ）。solid は上から乗れて、横と下からは入れない。うすい板（solid でない）は下から通りぬけて上に乗れる
+export const SURF = [
+  { id: 'island', x0: -8, x1: 8, z0: -5, z1: 5, y0: -2.2, y1: 0, solid: true },     // 広い島
+  { id: 'step', x0: -2.6, x1: 2.6, z0: -4.4, z1: -2.2, y0: 0, y1: 1.0, solid: true }, // 奥の段（ジャンプで上がる）
+  { id: 'plat1', x0: -6.2, x1: -3, z0: -1.4, z1: 1.4, y0: 2.9, y1: 3.2, solid: false }, // 上の板
+  { id: 'plat2', x0: 3, x1: 6.2, z0: -1.4, z1: 1.4, y0: 2.9, y1: 3.2, solid: false },
+];
+export const STAGE = { main: SURF[0], blast: { x: 17, z: 14, top: 14, bottom: -8 }, spawn: { a: [-3.5, 1.5], b: [3.5, 1.5] } };
+export const BODY = { w: 0.42, h: 1.8 }; // 体の円柱（半径・背の高さ）
 export const PHYS = { grav: 40, fall: 16, ffall: 23, run: 7, air: 6, jump: 14, jump2: 12.5, accel: 60, airAccel: 32, fric: 38, drag: 2.4 };
 export const SHIELD = { max: 50, regen: 9, drain: 14, stun: 1.8 };
 
-// 技：t0 出始め・t1 当たりの終わり・t2 動ける・dmg ダメージ %・base/grow 吹っ飛び（基本・% でふえる分）・ang 飛ぶ角度（前が 0°・上が 90°）
-//   box：当たりの丸（x 前へ・y 上へ・r 半径）。both：前とうしろの両方。lunge：前へ出る速さ。vy：上へ出る速さ。proj：飛び道具。armor：出始めはひるまない
-const M = (o) => ({ t0: 0.05, t1: 0.1, t2: 0.25, dmg: 3, base: 2, grow: 0.03, ang: 45, box: { x: 0.8, y: 1.1, r: 0.55 }, ...o });
+// 技：t0 出始め・t1 当たりの終わり・t2 動ける・dmg ダメージ %・base/grow 吹っ飛び（基本・% でふえる分）・ang 飛ぶ角度（水平が 0°・上が 90°）
+//   box：当たりの玉（f 前へ・y 上へ・r 半径）。lunge：前へ出る速さ。vy：上へ出る速さ。proj：飛び道具。armor：出始めはひるまない。spin：まわりぜんぶ
+const M = (o) => ({ t0: 0.05, t1: 0.1, t2: 0.25, dmg: 3, base: 2, grow: 0.03, ang: 45, box: { f: 0.8, y: 1.1, r: 0.55 }, ...o });
 export const MOVES = {
-  jab: M({ name: '弱', dmg: 3, base: 1.6, grow: 0.015, ang: 70, t0: 0.04, t1: 0.09, t2: 0.2, box: { x: 0.8, y: 1.2, r: 0.55 } }),
-  jab3: M({ name: '弱（しめ）', dmg: 5, base: 4.2, grow: 0.07, ang: 40, t0: 0.07, t1: 0.13, t2: 0.36, box: { x: 0.9, y: 1.15, r: 0.62 } }),
-  fs: M({ name: '横の強', dmg: 13, base: 5.5, grow: 0.19, ang: 38, t0: 0.22, t1: 0.3, t2: 0.62, lunge: 3, box: { x: 1.1, y: 1.1, r: 0.72 } }),
-  us: M({ name: '上の強', dmg: 12, base: 6, grow: 0.17, ang: 86, t0: 0.16, t1: 0.28, t2: 0.56, box: { x: 0.25, y: 2.15, r: 0.8 } }),
-  ds: M({ name: '下の強', dmg: 10, base: 5, grow: 0.15, ang: 20, t0: 0.14, t1: 0.22, t2: 0.5, both: true, box: { x: 0.95, y: 0.35, r: 0.6 } }),
-  fair: M({ name: '空中', dmg: 8, base: 3.5, grow: 0.11, ang: 40, t0: 0.08, t1: 0.2, t2: 0.38, air: true, box: { x: 0.9, y: 1.0, r: 0.68 } }),
-  uair: M({ name: '空中の上', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { x: 0.15, y: 2.05, r: 0.72 } }),
-  dair: M({ name: '空中の下', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { x: 0.1, y: -0.05, r: 0.62 } }),
-  rise: M({ name: '上昇', dmg: 5, base: 4, grow: 0.05, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, box: { x: 0.3, y: 1.6, r: 0.72 } }),
+  jab: M({ name: '弱', dmg: 3, base: 1.6, grow: 0.015, ang: 60, t0: 0.04, t1: 0.09, t2: 0.2, box: { f: 0.8, y: 1.2, r: 0.55 } }),
+  jab3: M({ name: '弱（しめ）', dmg: 5, base: 4.2, grow: 0.07, ang: 40, t0: 0.07, t1: 0.13, t2: 0.36, box: { f: 0.9, y: 1.15, r: 0.62 } }),
+  fs: M({ name: '前の強', dmg: 13, base: 5.5, grow: 0.19, ang: 36, t0: 0.22, t1: 0.3, t2: 0.62, lunge: 3, box: { f: 1.1, y: 1.1, r: 0.72 } }),
+  us: M({ name: '上の強', dmg: 12, base: 6, grow: 0.17, ang: 86, t0: 0.16, t1: 0.28, t2: 0.56, box: { f: 0.25, y: 2.15, r: 0.85 } }),
+  ds: M({ name: 'まわし斬り', dmg: 10, base: 5, grow: 0.15, ang: 22, t0: 0.16, t1: 0.26, t2: 0.55, spin: true, box: { f: 0, y: 0.6, r: 1.45 } }),
+  fair: M({ name: '空中', dmg: 8, base: 3.5, grow: 0.11, ang: 40, t0: 0.08, t1: 0.2, t2: 0.38, air: true, box: { f: 0.9, y: 1.0, r: 0.7 } }),
+  uair: M({ name: '空中の上', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { f: 0.15, y: 2.05, r: 0.75 } }),
+  dair: M({ name: '空中の下', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { f: 0.1, y: -0.05, r: 0.65 } }),
+  rise: M({ name: '上昇', dmg: 5, base: 4, grow: 0.05, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, box: { f: 0.3, y: 1.6, r: 0.75 } }),
   // 職業のスキル（冒険の職業に合わせる）
-  sk_sword: M({ name: '突進斬り', dmg: 9, base: 4.5, grow: 0.14, ang: 35, t0: 0.1, t1: 0.32, t2: 0.55, lunge: 13, box: { x: 0.95, y: 1.1, r: 0.66 }, cd: 0.9 }),
-  sk_knight: M({ name: '盾うち', dmg: 11, base: 6.2, grow: 0.15, ang: 30, t0: 0.16, t1: 0.3, t2: 0.62, lunge: 8, armor: true, box: { x: 0.85, y: 1.1, r: 0.7 }, cd: 1.1 }),
-  sk_bow: M({ name: '矢', dmg: 5, base: 2.6, grow: 0.06, ang: 22, t0: 0.12, t1: 0.13, t2: 0.36, proj: { v: 19, r: 0.3, life: 0.8, kind: 'arrow' }, cd: 0.45 }),
-  sk_mage: M({ name: '火の玉', dmg: 9, base: 4, grow: 0.12, ang: 40, t0: 0.18, t1: 0.19, t2: 0.5, proj: { v: 10, r: 0.45, life: 1.4, kind: 'fire' }, cd: 1.0 }),
-  sk_hex: M({ name: '呪いの玉', dmg: 7, base: 3, grow: 0.1, ang: 30, t0: 0.16, t1: 0.17, t2: 0.46, proj: { v: 7.5, r: 0.5, life: 1.8, kind: 'hex' }, cd: 1.0 }),
-  sk_cleric: M({ name: '光の一撃', dmg: 12, base: 5, grow: 0.17, ang: 45, t0: 0.26, t1: 0.36, t2: 0.66, heal: 4, box: { x: 1.0, y: 1.3, r: 0.95 }, cd: 1.0 }),
+  sk_sword: M({ name: '突進斬り', dmg: 9, base: 4.5, grow: 0.14, ang: 35, t0: 0.1, t1: 0.32, t2: 0.55, lunge: 13, box: { f: 0.95, y: 1.1, r: 0.68 }, cd: 0.9 }),
+  sk_knight: M({ name: '盾うち', dmg: 11, base: 6.2, grow: 0.15, ang: 30, t0: 0.16, t1: 0.3, t2: 0.62, lunge: 8, armor: true, box: { f: 0.85, y: 1.1, r: 0.72 }, cd: 1.1 }),
+  sk_bow: M({ name: '矢', dmg: 5, base: 2.6, grow: 0.06, ang: 22, t0: 0.12, t1: 0.13, t2: 0.36, proj: { v: 19, r: 0.32, life: 0.8, kind: 'arrow' }, cd: 0.45 }),
+  sk_mage: M({ name: '火の玉', dmg: 9, base: 4, grow: 0.12, ang: 40, t0: 0.18, t1: 0.19, t2: 0.5, proj: { v: 10, r: 0.48, life: 1.4, kind: 'fire' }, cd: 1.0 }),
+  sk_hex: M({ name: '呪いの玉', dmg: 7, base: 3, grow: 0.1, ang: 30, t0: 0.16, t1: 0.17, t2: 0.46, proj: { v: 7.5, r: 0.52, life: 1.8, kind: 'hex' }, cd: 1.0 }),
+  sk_cleric: M({ name: '光の一撃', dmg: 12, base: 5, grow: 0.17, ang: 45, t0: 0.26, t1: 0.36, t2: 0.66, heal: 4, box: { f: 1.0, y: 1.3, r: 0.95 }, cd: 1.0 }),
 };
 export const SKILL_OF = { sword: 'sk_sword', knight: 'sk_knight', bow: 'sk_bow', mage: 'sk_mage', hex: 'sk_hex', cleric: 'sk_cleric' };
 export const skillOf = (job) => SKILL_OF[job] || 'sk_sword';
 
 export const makeRng = G.makeRng;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const yawTo = (f, g) => Math.atan2(g.x - f.x, g.z - f.z); // 前＝(sin yaw, cos yaw)
+export const fwd = (yaw) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
 
 // 戦う形。kit：{ emb, embStar, forge, wear, arm, play }（冒険の myKit と同じ形。無くてもよい）
 export function makeFighter({ side = 'a', name = '', job = 'sword', lv = 10, kit = null, look = null } = {}) {
   const key = JOB_KEYS.includes(job) ? job : 'sword', L = Math.max(1, Math.min(K.LV_MAX, lv | 0 || 1));
   const f = G.makeFighter({ key, lv: L, eq: [] }, 'a', 0);
   if (kit) K.applyKit(f, [f], kit);
-  const atk = Math.max(f.patk, f.matk) * (f.atkMul || 1), def = (f.pdef + f.mdef) / 2, spd = f.spd * (f.spdMul || 1);
+  const atk = Math.max(f.patk, f.matk) * (f.atkMul || 1), spd = f.spd * (f.spdMul || 1);
   const b = G.makeFighter({ key, lv: L, eq: [] }, 'a', 0), atk0 = Math.max(b.patk, b.matk), spd0 = b.spd; // 装備なしと比べる（Lv では変えない：同じ Lv どうしで腕前の勝負）
   return {
     side, name: String(name || JOB[key].name), job: key, lv: L, look: look || { kind: 'villager', skin: JOB[key].skin, gear: key },
-    maxHp: f.maxHp, atk, def, spd, sh: Math.max(0, Math.round(f.sh || 0)),
+    maxHp: f.maxHp, atk, spd, sh: Math.max(0, Math.round(f.sh || 0)),
     pow: clamp(1 + (atk / Math.max(1, atk0) - 1) * 0.5, 0.85, 1.3),                                  // 技の強さ（装備で上がる）
     weight: clamp(1 + (key === 'knight' ? 0.12 : key === 'bow' || key === 'mage' ? -0.05 : 0) + (f.maxHp / Math.max(1, b.maxHp) - 1) * 0.3 + (f.sh ? 0.04 : 0), 0.85, 1.3), // 重いほど飛びにくい
     spdMul: clamp(1 + (spd / Math.max(1, spd0) - 1) * 0.5, 0.9, 1.2),
@@ -73,156 +78,171 @@ export const hitstun = (kb) => Math.min(1.4, kb * 0.034);
 
 // 試合を作る
 export function newMatch(a, b, { stocks = STOCKS, time = TIME } = {}) {
-  const mk = (f, side) => ({
-    ...f, side, x: STAGE.spawn[side], y: STAGE.spawn.y, vx: 0, vy: 0, face: side === 'a' ? 1 : -1, ground: true, plat: -1,
-    jumps: 1, pct: 0, stocks, kos: 0, falls: 0, st: 'idle', t: 0, mv: null, hitDone: false, jabN: 0, jabT: 0, stun: 0, lag: 0,
-    shield: SHIELD.max, inv: 0, dead: 0, helpless: false, drop: 0, cd: 0, prev: {}, crouch: false, spark: 0,
-  });
+  const mk = (f, side) => {
+    const [x, z] = STAGE.spawn[side];
+    return {
+      ...f, side, x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: side === 'a' ? Math.PI / 2 : -Math.PI / 2, ground: true, on: 0,
+      jumps: 1, pct: 0, stocks, kos: 0, falls: 0, st: 'idle', t: 0, mv: null, hitDone: false, jabN: 0, jabT: 0, stun: 0, lag: 0,
+      shield: SHIELD.max, inv: 0, dead: 0, helpless: false, cd: 0, prev: {}, lastHit: -9,
+    };
+  };
   return { a: mk(a, 'a'), b: mk(b, 'b'), time, t: 0, over: false, winner: null, proj: [], ev: [], frame: 0, start: 1.2 };
 }
 export const other = (s) => (s === 'a' ? 'b' : 'a');
 
-// 体の当たり（四角）
-export function hurtBox(f) { const h = f.crouch ? BODY.crouch : BODY.h; return { x0: f.x - BODY.w, x1: f.x + BODY.w, y0: f.y, y1: f.y + h }; }
-// 技の当たり（丸）。both は うしろにも
-export function hitCircles(f, mv) {
-  const out = [{ x: f.x + mv.box.x * f.face, y: f.y + mv.box.y, r: mv.box.r }];
-  if (mv.both) out.push({ x: f.x - mv.box.x * f.face, y: f.y + mv.box.y, r: mv.box.r });
-  return out;
+const inXZ = (s, x, z, pad = 0) => x >= s.x0 - pad && x <= s.x1 + pad && z >= s.z0 - pad && z <= s.z1 + pad;
+// 足の下にある足場（いちばん高い所）。無ければ null
+export function groundUnder(x, z, y = 99) { let best = null; for (const s of SURF) if (inXZ(s, x, z) && s.y1 <= y + 1e-6 && (!best || s.y1 > best.y1)) best = s; return best; }
+export const offStage = (f) => !groundUnder(f.x, f.z, f.y + 0.05) || f.y < -0.4;
+export const isOut = (f) => Math.abs(f.x) > STAGE.blast.x || Math.abs(f.z) > STAGE.blast.z || f.y < STAGE.blast.bottom || f.y > STAGE.blast.top;
+
+// 当たり：技の玉と体の円柱
+export function hitSpheres(f, mv) { const d = fwd(f.yaw); return [{ x: f.x + d.x * mv.box.f, y: f.y + mv.box.y, z: f.z + d.z * mv.box.f, r: mv.box.r }]; }
+export function sphereHitsBody(c, f) {
+  const d = Math.hypot(c.x - f.x, c.z - f.z), hx = Math.max(0, d - BODY.w), hy = c.y - clamp(c.y, f.y, f.y + BODY.h);
+  return hx * hx + hy * hy <= c.r * c.r;
 }
-export function circleHitsBox(c, b) { const nx = clamp(c.x, b.x0, b.x1), ny = clamp(c.y, b.y0, b.y1); return (c.x - nx) ** 2 + (c.y - ny) ** 2 <= c.r * c.r; }
 
 const pressed = (f, inp, k) => !!inp[k] && !f.prev[k];
-const onMainX = (x) => x >= STAGE.main.x0 && x <= STAGE.main.x1;
-export const offStage = (f) => f.y < STAGE.main.y - 0.4 || f.x < STAGE.main.x0 - 0.2 || f.x > STAGE.main.x1 + 0.2;
-export const isOut = (f) => f.x < -STAGE.blast.x || f.x > STAGE.blast.x || f.y < STAGE.blast.bottom || f.y > STAGE.blast.top;
 
-function startMove(S, f, key) {
+export const TURN = { near: 6, max: 1.2 }; // ロック切の時：この距離までの相手へ、この角度（ラジアン）まで向き直る
+function startMove(S, f, key, foe, lock = true) {
   const mv = MOVES[key];
+  if (foe && !foe.dead) { // 技は相手の方へ（ロック切の時は、近くの相手へ少しだけ向き直る）
+    const want = yawTo(f, foe);
+    if (lock) f.yaw = want;
+    else if (Math.hypot(foe.x - f.x, foe.z - f.z) < TURN.near) { const d = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += Math.max(-TURN.max, Math.min(TURN.max, d)); }
+  }
   f.st = 'atk'; f.mv = key; f.t = 0; f.hitDone = false;
-  if (mv.rise) { f.vy = mv.vy; f.ground = false; f.helpless = true; f.vx = f.face * 2; }
+  if (mv.rise) { f.vy = mv.vy; f.ground = false; f.on = -1; f.helpless = true; const d = fwd(f.yaw); f.vx = d.x * 2.5; f.vz = d.z * 2.5; }
   if (mv.cd) f.cd = mv.cd;
   S.ev.push({ t: 'move', who: f.side, mv: key });
 }
-function land(f) { f.ground = true; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
+function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
+const toward = (f, vx, vz, want, rate) => { const dx = want.x - vx, dz = want.z - vz, d = Math.hypot(dx, dz), m = Math.min(d, rate); return d > 1e-9 ? [vx + (dx / d) * m, vz + (dz / d) * m] : [vx, vz]; };
 
 // 1 人ぶんの入力を動きにする
 function control(S, f, inp, foe) {
-  const mx = clamp(+inp.mx || 0, -1, 1), my = clamp(+inp.my || 0, -1, 1);
-  f.crouch = false;
+  let mx = clamp(+inp.mx || 0, -1, 1), mz = clamp(+inp.mz || 0, -1, 1);
+  const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+  const moving = ml > 0.2, lock = !!inp.lock && foe && !foe.dead;
+  const faceMove = () => { f.yaw = lock ? yawTo(f, foe) : Math.atan2(mx, mz); }; // ロック入＝相手を向いたまま動く
   if (f.lag > 0) { f.lag -= DT; return; }
   if (f.st === 'hit' || f.st === 'tumble') { f.stun -= DT; if (f.stun <= 0) { f.st = f.ground ? 'idle' : 'fall'; } else return; }
   if (f.st === 'broken') { f.stun -= DT; if (f.stun <= 0) { f.st = 'idle'; f.shield = SHIELD.max * 0.4; } return; }
-  if (f.st === 'dodge') { f.t += DT; if (f.t >= 0.36) { f.st = f.ground ? 'idle' : 'fall'; f.vx = 0; } return; }
+  if (f.st === 'dodge') { f.t += DT; if (f.t >= 0.36) { f.st = f.ground ? 'idle' : 'fall'; f.vx = f.vz = 0; } return; }
   if (f.st === 'atk') {
     const mv = MOVES[f.mv]; f.t += DT;
-    if (mv.lunge && f.t >= mv.t0 * 0.6 && f.t <= mv.t1) f.vx = f.face * mv.lunge * (f.ground || mv.air ? 1 : 0.7);
-    if (mv.proj && !f.hitDone && f.t >= mv.t0) { f.hitDone = true; S.proj.push({ from: f.side, mv: f.mv, x: f.x + f.face * 0.7, y: f.y + 1.15, vx: f.face * mv.proj.v, r: mv.proj.r, life: mv.proj.life, kind: mv.proj.kind, pow: f.pow }); S.ev.push({ t: 'shoot', who: f.side, kind: mv.proj.kind }); }
-    if (!f.ground && !mv.rise) f.vx += mx * PHYS.airAccel * 0.5 * DT; // 空中の技の間も少しだけ動かせる
+    if (mv.lunge && f.t >= mv.t0 * 0.6 && f.t <= mv.t1) { const d = fwd(f.yaw), k = mv.lunge * (f.ground || mv.air ? 1 : 0.7); f.vx = d.x * k; f.vz = d.z * k; }
+    else if (f.ground && !mv.lunge) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
+    if (mv.proj && !f.hitDone && f.t >= mv.t0) {
+      f.hitDone = true; if (foe && !foe.dead) f.yaw = yawTo(f, foe);
+      const d = fwd(f.yaw), aimY = foe && !foe.dead ? clamp((foe.y + 1.0 - (f.y + 1.15)) / Math.max(1, Math.hypot(foe.x - f.x, foe.z - f.z)), -0.5, 0.5) : 0;
+      S.proj.push({ from: f.side, mv: f.mv, x: f.x + d.x * 0.7, y: f.y + 1.15, z: f.z + d.z * 0.7, vx: d.x * mv.proj.v, vy: aimY * mv.proj.v, vz: d.z * mv.proj.v, r: mv.proj.r, life: mv.proj.life, kind: mv.proj.kind });
+      S.ev.push({ t: 'shoot', who: f.side, kind: mv.proj.kind });
+    }
+    if (!f.ground && !mv.rise && moving) { f.vx += mx * PHYS.airAccel * 0.5 * DT; f.vz += mz * PHYS.airAccel * 0.5 * DT; }
     if (f.t >= mv.t2) { f.st = f.ground ? 'idle' : 'fall'; f.mv = null; }
     return;
   }
-  // ガード（地上）・よける
+  // ガード（地上）・よける（ガード＋方向）
   if (inp.guard && f.ground) {
-    if (Math.abs(mx) > 0.5 && (pressed(f, inp, 'guard') || Math.sign(mx) !== Math.sign(f.prev.mx || 0) && Math.abs(f.prev.mx || 0) < 0.5)) { f.st = 'dodge'; f.t = 0; f.inv = 0.3; f.vx = Math.sign(mx) * 7.5; S.ev.push({ t: 'dodge', who: f.side }); return; }
-    if (f.shield > 0) { f.st = 'guard'; f.vx = Math.sign(f.vx) * Math.max(0, Math.abs(f.vx) - PHYS.fric * DT); f.shield = Math.max(0, f.shield - SHIELD.drain * DT); return; }
+    const was = Math.hypot(f.prev.mx || 0, f.prev.mz || 0) > 0.5;
+    if (moving && ml > 0.5 && (pressed(f, inp, 'guard') || !was)) { f.st = 'dodge'; f.t = 0; f.inv = 0.3; f.vx = (mx / ml) * 7.5; f.vz = (mz / ml) * 7.5; S.ev.push({ t: 'dodge', who: f.side }); return; }
+    if (f.shield > 0) { f.st = 'guard'; const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } f.shield = Math.max(0, f.shield - SHIELD.drain * DT); if (foe && !foe.dead) f.yaw = yawTo(f, foe); return; }
   }
-  if (inp.guard && !f.ground && pressed(f, inp, 'guard') && !f.helpless) { f.st = 'dodge'; f.t = 0; f.inv = 0.3; f.vx = mx * 4; f.vy = Math.max(f.vy, 0) + my * 3; S.ev.push({ t: 'dodge', who: f.side }); return; }
+  if (inp.guard && !f.ground && pressed(f, inp, 'guard') && !f.helpless) { f.st = 'dodge'; f.t = 0; f.inv = 0.3; f.vx = mx * 4; f.vz = mz * 4; f.vy = Math.max(f.vy, 0); S.ev.push({ t: 'dodge', who: f.side }); return; }
   if (f.st === 'guard') f.st = 'idle';
-  // 技
-  const dir = my > 0.5 ? 'up' : my < -0.5 ? 'down' : Math.abs(mx) > 0.4 ? 'side' : 'n';
+  // 技（いつも相手の方へ）
+  const dy = foe && !foe.dead ? foe.y - f.y : 0, near = foe && !foe.dead ? Math.hypot(foe.x - f.x, foe.z - f.z) : 99;
   if (pressed(f, inp, 'skill') && !f.helpless) {
-    if (dir === 'up') { if (Math.abs(mx) > 0.1) f.face = Math.sign(mx); return startMove(S, f, 'rise'); } // 上＋スキル：上へ飛び上がる（ふちへ戻る）。使ったら着地まで技とジャンプは使えない
-    if (f.cd <= 0) { if (Math.abs(mx) > 0.4) f.face = Math.sign(mx); return startMove(S, f, skillOf(f.job)); }
+    if (!f.ground && f.jumps <= 0) { if (moving) f.yaw = Math.atan2(mx, mz); f.st = 'atk'; f.mv = null; return startMove(S, f, 'rise', null); } // 空中で 2 段ジャンプのあと：上へ飛び上がる（ふちへ戻る）。着地まで 1 回
+    if (f.cd <= 0) return startMove(S, f, skillOf(f.job), foe, lock);
   }
   if ((pressed(f, inp, 'strong') || pressed(f, inp, 'atk')) && !f.helpless) {
     const strong = pressed(f, inp, 'strong');
-    if (!f.ground) return startMove(S, f, dir === 'up' ? 'uair' : dir === 'down' ? 'dair' : 'fair');
-    if (strong) { if (dir === 'side') f.face = Math.sign(mx); return startMove(S, f, dir === 'up' ? 'us' : dir === 'down' ? 'ds' : 'fs'); }
+    if (!f.ground) return startMove(S, f, dy > 1.2 && near < 2.5 ? 'uair' : dy < -1.2 && near < 2.5 ? 'dair' : 'fair', foe, lock);
+    if (strong) return startMove(S, f, dy > 1.2 && near < 2.5 ? 'us' : moving ? 'fs' : 'ds', foe, lock); // 上にいる相手＝上の強・走りながら＝前の強・止まって＝まわし斬り
     f.jabN = f.jabT > 0 ? f.jabN + 1 : 1; f.jabT = 0.45;
-    return startMove(S, f, f.jabN >= 3 ? 'jab3' : 'jab');
+    return startMove(S, f, f.jabN >= 3 ? 'jab3' : 'jab', foe, lock);
   }
   // ジャンプ（2 段まで）
   if (pressed(f, inp, 'jump') && !f.helpless) {
-    if (f.ground) { f.vy = PHYS.jump; f.ground = false; f.st = 'jump'; S.ev.push({ t: 'jump', who: f.side }); return; }
-    if (f.jumps > 0) { f.jumps--; f.vy = PHYS.jump2; f.vx = mx * PHYS.air * f.spdMul; f.st = 'jump'; S.ev.push({ t: 'jump2', who: f.side }); return; }
+    if (f.ground) { f.vy = PHYS.jump; f.ground = false; f.on = -1; f.st = 'jump'; S.ev.push({ t: 'jump', who: f.side }); return; }
+    if (f.jumps > 0) { f.jumps--; f.vy = PHYS.jump2; f.vx = mx * PHYS.air * f.spdMul; f.vz = mz * PHYS.air * f.spdMul; if (moving) faceMove(); f.st = 'jump'; S.ev.push({ t: 'jump2', who: f.side }); return; }
   }
-  // 動く・しゃがむ・下りる
+  // 動く：進む方向を向いて走る。止まると相手を向く
   if (f.ground) {
-    if (my < -0.5 && Math.abs(mx) < 0.5) {
-      if (f.plat >= 0 && !((f.prev.my || 0) < -0.5)) { f.drop = 0.25; f.ground = false; f.plat = -1; f.y -= 0.05; f.st = 'fall'; return; }
-      f.crouch = true; f.st = 'crouch';
-      f.vx = Math.sign(f.vx) * Math.max(0, Math.abs(f.vx) - PHYS.fric * DT);
-      return;
-    }
-    const want = mx * PHYS.run * f.spdMul;
-    if (Math.abs(mx) > 0.2) { f.face = Math.sign(mx); f.vx += clamp(want - f.vx, -PHYS.accel * DT, PHYS.accel * DT); f.st = 'run'; }
-    else { f.vx = Math.sign(f.vx) * Math.max(0, Math.abs(f.vx) - PHYS.fric * DT); f.st = 'idle'; if (foe && !foe.dead) f.face = foe.x >= f.x ? 1 : -1; } // 止まっている時は相手を向く
+    const want = { x: mx * PHYS.run * f.spdMul, z: mz * PHYS.run * f.spdMul };
+    if (moving) { [f.vx, f.vz] = toward(f, f.vx, f.vz, want, PHYS.accel * DT); faceMove(); f.st = 'run'; }
+    else { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } f.st = 'idle'; if (foe && !foe.dead) f.yaw = yawTo(f, foe); }
   } else {
-    const want = mx * PHYS.air * f.spdMul;
-    if (Math.abs(mx) > 0.2) f.vx += clamp(want - f.vx, -PHYS.airAccel * DT, PHYS.airAccel * DT);
+    if (moving) { [f.vx, f.vz] = toward(f, f.vx, f.vz, { x: mx * PHYS.air * f.spdMul, z: mz * PHYS.air * f.spdMul }, PHYS.airAccel * DT); faceMove(); }
+    else [f.vx, f.vz] = toward(f, f.vx, f.vz, { x: 0, z: 0 }, PHYS.airAccel * 0.35 * DT); // はなすと空中でも少しずつ止まる
     if (f.st !== 'jump' || f.vy < 0) f.st = 'fall';
-    f.ffall = my < -0.5 && f.vy < 2;
   }
 }
 
-// 動かす（重さ・足場・押し合い）
+// 動かす（重さ・足場・押し合い）。足場は上から乗る・横と下からは入れない（めり込まない）
 function physics(f) {
   const tumbling = f.st === 'hit' || f.st === 'tumble';
   if (!f.ground) {
     f.vy -= PHYS.grav * DT * (tumbling ? 0.8 : 1);
-    const cap = tumbling ? 30 : f.ffall ? PHYS.ffall : PHYS.fall;
+    const cap = tumbling ? 30 : PHYS.fall;
     if (f.vy < -cap) f.vy = -cap;
   }
-  if (tumbling) f.vx *= Math.exp(-PHYS.drag * DT);
-  else if (!f.ground && Math.abs(f.vx) > PHYS.air * 1.6 && !(f.st === 'atk' && MOVES[f.mv] && MOVES[f.mv].lunge)) f.vx *= Math.exp(-4 * DT);
-  const px = f.x, py = f.y;
-  f.x += f.vx * DT; f.y += f.vy * DT;
-  if (f.drop > 0) f.drop -= DT;
-  const m = STAGE.main;
+  const lunging = f.st === 'atk' && MOVES[f.mv] && MOVES[f.mv].lunge;
+  if (tumbling) { const k = Math.exp(-PHYS.drag * DT); f.vx *= k; f.vz *= k; }
+  else if (!f.ground && Math.hypot(f.vx, f.vz) > PHYS.air * 1.6 && !lunging) { const k = Math.exp(-4 * DT); f.vx *= k; f.vz *= k; }
+  const px = f.x, py = f.y, pz = f.z;
+  f.x += f.vx * DT; f.y += f.vy * DT; f.z += f.vz * DT;
   if (f.ground) {
-    // 足場の上を歩く。ふちから出たら落ちる（自分で落ちるのも場外）
-    const p = f.plat >= 0 ? STAGE.plats[f.plat] : m;
-    if (f.x < p.x0 || f.x > p.x1) { f.ground = false; f.plat = -1; if (f.st === 'run' || f.st === 'idle') f.st = 'fall'; }
-    else f.y = p.y;
-  } else {
-    // まん中の足場：上から着地・横と下からは入れない（めり込まない）
-    if (f.vy <= 0 && py >= m.y - 1e-6 && f.y < m.y && onMainX(f.x)) { f.y = m.y; f.plat = -1; land(f); }
-    else if (f.y < m.y && f.y + BODY.h > m.bottom && f.x + BODY.w > m.x0 && f.x - BODY.w < m.x1) {
-      if (py + BODY.h <= m.bottom + 1e-6 && f.vy > 0) { f.y = m.bottom - BODY.h; f.vy = 0; }
-      else if (px <= m.x0 - BODY.w + 1e-6 || f.x < 0) { f.x = m.x0 - BODY.w; if (f.vx > 0) f.vx = 0; }
-      else { f.x = m.x1 + BODY.w; if (f.vx < 0) f.vx = 0; }
-    }
-    // うすい足場：落ちてくる時だけ乗る（↓で下りた直後は通る）
-    if (!f.ground && f.vy <= 0 && f.drop <= 0) STAGE.plats.forEach((p, i) => { if (!f.ground && py >= p.y - 1e-6 && f.y < p.y && f.x >= p.x0 && f.x <= p.x1) { f.y = p.y; f.plat = i; land(f); } });
+    const s = SURF[f.on];
+    if (!s || !inXZ(s, f.x, f.z)) { f.ground = false; f.on = -1; if (f.st === 'run' || f.st === 'idle') f.st = 'fall'; }
+    else f.y = s.y1;
   }
+  for (let i = 0; i < SURF.length; i++) {
+    const s = SURF[i];
+    if (!s.solid) continue;
+    if (!(inXZ(s, f.x, f.z, BODY.w) && f.y < s.y1 - 1e-6 && f.y + BODY.h > s.y0)) continue;
+    if (!f.ground && f.vy <= 0 && py >= s.y1 - 1e-6 && inXZ(s, f.x, f.z)) { f.y = s.y1; land(f, i); continue; }
+    if (py + BODY.h <= s.y0 + 1e-6 && f.vy > 0) { f.y = s.y0 - BODY.h; f.vy = 0; continue; }
+    // 横から：近い面の外へ押し出す（すり抜けない）
+    const ox = Math.min(f.x - (s.x0 - BODY.w), (s.x1 + BODY.w) - f.x), oz = Math.min(f.z - (s.z0 - BODY.w), (s.z1 + BODY.w) - f.z);
+    if (ox < oz) { f.x = f.x - (s.x0 - BODY.w) < (s.x1 + BODY.w) - f.x ? s.x0 - BODY.w : s.x1 + BODY.w; f.vx = 0; }
+    else { f.z = f.z - (s.z0 - BODY.w) < (s.z1 + BODY.w) - f.z ? s.z0 - BODY.w : s.z1 + BODY.w; f.vz = 0; }
+    if (f.ground && f.on !== i) { /* 横の壁に当たっただけ：立っている足場はそのまま */ }
+  }
+  // うすい板：落ちてくる時だけ乗る
+  if (!f.ground && f.vy <= 0) for (let i = 0; i < SURF.length; i++) { const s = SURF[i]; if (!s.solid && !f.ground && py >= s.y1 - 1e-6 && f.y < s.y1 && inXZ(s, f.x, f.z)) { f.y = s.y1; land(f, i); } }
+  void px; void pz;
 }
 
 // 当てる
-function strike(S, u, v, mv, dirX, pos) {
+function strike(S, u, v, mv, dir, pos) {
   if (v.inv > 0 || v.dead) return false;
-  const pow = u.pow || 1, dmg = Math.round(mv.dmg * pow * 10) / 10;
+  const dmg = Math.round(mv.dmg * (u.pow || 1) * 10) / 10;
   if (v.st === 'guard') { // ガード中はどちらから来ても受ける（盾が減る・少し押される）
-    v.shield -= dmg * 1.3; v.vx = dirX * Math.min(6, 2 + dmg * 0.3); u.lag = Math.max(u.lag, 0.05);
-    S.ev.push({ t: 'block', who: v.side, by: u.side, x: pos.x, y: pos.y });
-    if (v.shield <= 0) { v.shield = 0; v.st = 'broken'; v.stun = SHIELD.stun; v.vy = 9; v.ground = false; S.ev.push({ t: 'break', who: v.side }); }
+    v.shield -= dmg * 1.3; const p = Math.min(6, 2 + dmg * 0.3); v.vx = dir.x * p; v.vz = dir.z * p; u.lag = Math.max(u.lag, 0.05);
+    S.ev.push({ t: 'block', who: v.side, by: u.side, x: pos.x, y: pos.y, z: pos.z });
+    if (v.shield <= 0) { v.shield = 0; v.st = 'broken'; v.stun = SHIELD.stun; v.vy = 9; v.ground = false; v.on = -1; S.ev.push({ t: 'break', who: v.side }); }
     return true;
   }
-  v.pct = Math.min(999, v.pct + dmg);
+  v.pct = Math.min(999, v.pct + dmg); v.lastHit = S.t;
   if (mv.heal && u.pct > 0) u.pct = Math.max(0, u.pct - mv.heal);
   const armored = v.st === 'atk' && MOVES[v.mv] && MOVES[v.mv].armor && v.t < MOVES[v.mv].t1 && mv.dmg < 10;
-  if (armored) { S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb: 0, x: pos.x, y: pos.y, armor: true, mv: mv.name }); return true; }
+  if (armored) { S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb: 0, x: pos.x, y: pos.y, z: pos.z, armor: true, mv: mv.name }); return true; }
   const kb = knockback(mv, v.pct, v.weight), a = (mv.ang * Math.PI) / 180;
-  v.vx = Math.cos(a) * kb * Math.sign(dirX || 1); v.vy = Math.sin(a) * kb;
+  v.vx = Math.cos(a) * kb * dir.x; v.vz = Math.cos(a) * kb * dir.z; v.vy = Math.sin(a) * kb;
   if (v.ground && v.vy < 0) v.vy = -v.vy * 0.6; // 地上で下へ打たれたら少しはねる
-  if (v.vy > 0.5) { v.ground = false; v.plat = -1; }
-  v.st = kb > 9 ? 'tumble' : 'hit'; v.stun = hitstun(kb); v.mv = null; v.crouch = false; v.helpless = false;
-  v.face = -Math.sign(dirX || 1); // 打たれた方を向く
+  if (v.vy > 0.5) { v.ground = false; v.on = -1; }
+  v.st = kb > 9 ? 'tumble' : 'hit'; v.stun = hitstun(kb); v.mv = null; v.helpless = false;
+  v.yaw = Math.atan2(-dir.x, -dir.z); // 打たれた方を向く
   const stop = Math.min(0.14, 0.04 + dmg * 0.006); u.lag = Math.max(u.lag, stop * 0.6); v.lag = Math.max(v.lag, stop);
-  v.lastHit = S.t;
-  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, mv: mv.name, big: kb > 14 });
+  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, big: kb > 14, dx: dir.x, dz: dir.z });
   return true;
 }
+const dirFrom = (u, v) => { const dx = v.x - u.x, dz = v.z - u.z, d = Math.hypot(dx, dz); if (d < 0.05) return fwd(u.yaw); return { x: dx / d, z: dz / d }; };
 
 function hits(S) {
   for (const s of ['a', 'b']) {
@@ -230,15 +250,14 @@ function hits(S) {
     if (u.st !== 'atk' || u.hitDone || u.dead) continue;
     const mv = MOVES[u.mv];
     if (mv.proj || u.t < mv.t0 || u.t > mv.t1) continue;
-    const hb = hurtBox(v);
-    for (const c of hitCircles(u, mv)) if (circleHitsBox(c, hb)) { if (strike(S, u, v, mv, c.x >= u.x ? 1 : -1, c)) { u.hitDone = true; break; } }
+    for (const c of hitSpheres(u, mv)) if (sphereHitsBody(c, v)) { if (strike(S, u, v, mv, mv.spin ? dirFrom(u, v) : fwd(u.yaw), c)) { u.hitDone = true; break; } }
   }
   // 飛び道具
   for (const p of S.proj) {
-    p.x += p.vx * DT; p.life -= DT;
-    const v = S[other(p.from)], u = S[p.from];
-    if (p.life > 0 && !v.dead && circleHitsBox(p, hurtBox(v))) { strike(S, u, v, MOVES[p.mv], Math.sign(p.vx), p); p.life = 0; }
-    if (p.x < -STAGE.blast.x || p.x > STAGE.blast.x) p.life = 0;
+    p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT; p.life -= DT;
+    const v = S[other(p.from)], u = S[p.from], sp = Math.hypot(p.vx, p.vz) || 1;
+    if (p.life > 0 && !v.dead && sphereHitsBody(p, v)) { strike(S, u, v, MOVES[p.mv], { x: p.vx / sp, z: p.vz / sp }, p); p.life = 0; }
+    for (const s of SURF) if (s.solid && inXZ(s, p.x, p.z) && p.y < s.y1 && p.y > s.y0) p.life = 0; // 足場に当たったら消える
   }
   S.proj = S.proj.filter((p) => p.life > 0);
 }
@@ -263,8 +282,9 @@ export function step(S, inputs = {}) {
   for (const s of ['a', 'b']) {
     const f = S[s];
     if (!f.dead && isOut(f)) {
-      f.stocks--; f.falls++; S[other(s)].kos++; f.dead = f.stocks > 0 ? 1.3 : 99; f.pct = 0; f.vx = f.vy = 0; f.st = 'out'; f.mv = null;
-      S.ev.push({ t: 'ko', who: s, self: !(f.lastHit >= 0 && S.t - f.lastHit < 3), x: clamp(f.x, -STAGE.blast.x, STAGE.blast.x), y: clamp(f.y, STAGE.blast.bottom, STAGE.blast.top), left: f.stocks });
+      f.stocks--; f.falls++; S[other(s)].kos++;
+      S.ev.push({ t: 'ko', who: s, self: !(S.t - f.lastHit < 3), x: f.x, y: f.y, z: f.z, left: f.stocks });
+      f.dead = f.stocks > 0 ? 1.3 : 99; f.pct = 0; f.vx = f.vy = f.vz = 0; f.st = 'out'; f.mv = null;
     }
   }
   const w = winnerOf(S);
@@ -272,16 +292,16 @@ export function step(S, inputs = {}) {
   return S;
 }
 function respawn(f) {
-  f.dead = 0; f.x = 0; f.y = 6; f.vx = 0; f.vy = 0; f.ground = false; f.plat = -1; f.st = 'fall'; f.inv = 2; f.jumps = 1; f.helpless = false; f.pct = 0; f.shield = SHIELD.max; f.mv = null; f.lag = 0;
+  Object.assign(f, { dead: 0, x: 0, y: 6, z: 1.5, vx: 0, vy: 0, vz: 0, ground: false, on: -1, st: 'fall', inv: 2, jumps: 1, helpless: false, pct: 0, shield: SHIELD.max, mv: null, lag: 0 });
 }
-// ふたりが重ならないよう、横に押し合う（すり抜けない）
+// ふたりが重ならないよう、まわりへ押し合う（すり抜けない）
 function push(a, b) {
   if (a.dead || b.dead) return;
-  const dx = b.x - a.x, need = BODY.w * 2 * 1.2; // 体の幅＋腕の分（見た目でも重ならない）
-  if (Math.abs(dx) < need && a.y < b.y + BODY.h * 0.8 && b.y < a.y + BODY.h * 0.8) {
-    const s = dx === 0 ? (a.side === 'a' ? 1 : -1) : Math.sign(dx), o = (need - Math.abs(dx)) / 2;
-    const fixX = (f, d) => { const nx = f.x + d; if (f.ground && f.plat < 0 && !onMainX(nx)) return; f.x = nx; };
-    fixX(a, -s * o); fixX(b, s * o);
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = BODY.w * 2 * 1.4; // 体の幅＋腕の分（見た目でも重ならない）
+  if (d < need && a.y < b.y + BODY.h * 0.8 && b.y < a.y + BODY.h * 0.8) {
+    const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, o = (need - d) / 2;
+    const fix = (f, sx, sz) => { const x = f.x + sx * o, z = f.z + sz * o; if (f.ground && SURF[f.on] && !inXZ(SURF[f.on], x, z)) return; f.x = x; f.z = z; };
+    fix(a, -nx, -nz); fix(b, nx, nz);
   }
 }
 export function winnerOf(S) {
