@@ -80,27 +80,6 @@ img.dc{image-rendering:pixelated}
 .md-buy.go{animation:mdgo .7s ease-in-out infinite alternate}
 .md-buy .l{display:none}
 @media (min-width:600px){.md-buy .s{display:none}.md-buy .l{display:inline}}
-.md-gbtn{position:absolute;right:8px;bottom:8px;height:56px;padding:0 16px;border:3px solid #7a2aa8;border-radius:16px;background:linear-gradient(#f4d8ff,#c88af0);color:#4a1270;font:900 16px system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 0 #5a1a88;touch-action:manipulation}
-.md-gbtn:disabled{filter:grayscale(.7);opacity:.55;cursor:default;box-shadow:none}
-.md-gp{position:absolute;inset:0;display:none;place-items:center;background:rgba(30,20,10,.55)}
-.md-gp.on{display:grid}
-.md-gp-in{width:min(340px,calc(100% - 20px));box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px;border-radius:20px;background:#fff6e6;border:3px solid #e8a04a;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-.md-gp-t{text-align:center;font-weight:900;font-size:18px;color:#7a2aa8;white-space:nowrap}
-.md-gp-m{text-align:center;font-weight:800;font-size:13px;color:#7a4a1e;white-space:nowrap;overflow:hidden}
-.md-gp-row{display:flex;gap:8px}
-.md-gp-row button{flex:1;min-width:0;height:56px;padding:0 6px;border:2px solid #7a2aa8;border-radius:14px;background:linear-gradient(#f4d8ff,#c88af0);color:#4a1270;font:900 14px system-ui,sans-serif;white-space:nowrap;overflow:hidden;cursor:pointer;touch-action:manipulation}
-.md-gp-row button:disabled{filter:grayscale(.7);opacity:.5;cursor:default}
-.md-gp-x{height:48px;border:2px solid #e3b077;border-radius:14px;background:#fff;color:#7a4a1e;font:900 15px system-ui,sans-serif;cursor:pointer}
-.md-gp-got{display:none;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:16px;background:#fff;border:3px solid #ccc}
-.md-gp-got.on{display:flex;animation:mdgot .5s cubic-bezier(.3,1.6,.5,1) both}
-.md-gp-got img{width:96px;height:96px;object-fit:contain;image-rendering:pixelated}
-.md-gp-got b{font-size:16px;white-space:nowrap}
-.md-gp-got small{font-weight:800;font-size:12px;color:#7a4a1e;white-space:nowrap}
-.md-gp-got .rk{font-weight:900;font-size:13px;padding:1px 10px;border-radius:9px;color:#fff;background:#8a8a8a;white-space:nowrap}
-.md-gp-got.r-R{border-color:#3a8ae8}.md-gp-got.r-R .rk{background:#3a8ae8}
-.md-gp-got.r-SR{border-color:#a040e0;box-shadow:0 0 18px rgba(160,64,224,.6)}.md-gp-got.r-SR .rk{background:#a040e0}
-.md-gp-got.r-SSR{border-color:#e8b020;box-shadow:0 0 26px rgba(255,200,40,.9)}.md-gp-got.r-SSR .rk{background:#e8a010}
-@keyframes mdgot{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}
 .md-cnt.pop{animation:mdpop .35s ease-out}
 @keyframes mdpop{0%{transform:scale(1.18)}100%{transform:none}}
 .md-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
@@ -137,10 +116,10 @@ img.dc{image-rendering:pixelated}
 .md-wait div{display:flex;flex-direction:column;align-items:center;gap:14px;white-space:nowrap}
 
 /* ---- 12/19 本人「ボタンのデザインダサすぎる！」：金・真ちゅう・赤のつやのある質感（金の縁・上のツヤ・下の厚み・押すと沈んで光る） ---- */
-.md-arw,.md-buy,.md-gbtn,.md-gp-row button,.md-gp-x{position:relative;overflow:hidden;border:3px solid transparent;transition:transform .08s,box-shadow .08s,filter .12s;-webkit-tap-highlight-color:transparent}
-.md-arw::before,.md-buy::before,.md-gbtn::before,.md-gp-row button::before,.md-gp-x::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:10px 10px 40% 40%/10px 10px 14px 14px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
-.md-arw:active:not(:disabled),.md-buy:active:not(:disabled),.md-gbtn:active:not(:disabled),.md-gp-row button:active:not(:disabled),.md-gp-x:active{transform:translateY(4px);filter:brightness(1.18) saturate(1.1)}
-.md-arw:disabled,.md-buy:disabled,.md-gbtn:disabled,.md-gp-row button:disabled{filter:saturate(.25) brightness(.92);opacity:.6;transform:translateY(3px);box-shadow:0 2px 0 rgba(90,50,10,.5)!important;animation:none}
+.md-arw,.md-buy{position:relative;overflow:hidden;border:3px solid transparent;transition:transform .08s,box-shadow .08s,filter .12s;-webkit-tap-highlight-color:transparent}
+.md-arw::before,.md-buy::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:10px 10px 40% 40%/10px 10px 14px 14px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
+.md-arw:active:not(:disabled),.md-buy:active:not(:disabled){transform:translateY(4px);filter:brightness(1.18) saturate(1.1)}
+.md-arw:disabled,.md-buy:disabled{filter:saturate(.25) brightness(.92);opacity:.6;transform:translateY(3px);box-shadow:0 2px 0 rgba(90,50,10,.5)!important;animation:none}
 /* 赤い漆の ▼▲ */
 .md-arw{width:54px;height:56px;border-radius:16px;color:#fff;font:900 22px system-ui,sans-serif;text-shadow:0 2px 0 #6a0a06,0 0 6px rgba(255,200,160,.6);
   background:radial-gradient(120% 80% at 50% 18%,#ff8a6a,#e8301c 48%,#a8140e 100%) padding-box,linear-gradient(#fff2b0,#e8b030 40%,#a06a10 75%,#ffe48a) border-box;
@@ -151,12 +130,12 @@ img.dc{image-rendering:pixelated}
   background:radial-gradient(90% 70% at 50% 30%,#4a3218,#1a0e04 80%) padding-box,linear-gradient(#fff2b0,#d8a028 45%,#8a5a08 80%,#f0c860) border-box;
   box-shadow:inset 0 3px 8px rgba(0,0,0,.7),0 3px 0 #6a4206}
 /* 金のボタン（メダルを買う・とじる） */
-.md-buy,.md-gp-x{border-radius:16px;color:#5a2a04;font-weight:900;text-shadow:0 1px 0 rgba(255,255,255,.75);
+.md-buy{border-radius:16px;color:#5a2a04;font-weight:900;text-shadow:0 1px 0 rgba(255,255,255,.75);
   background:linear-gradient(#fff8d0,#ffd84a 42%,#f0a818 70%,#ffc838) padding-box,linear-gradient(#8a5206,#d89a20 50%,#6a3a02) border-box;
   box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(80,40,0,.35),inset 0 -4px 6px rgba(160,80,0,.35)}
 .md-buy{display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
 .md-buy svg,.md-buy img.dc{flex:none;width:22px;height:22px;filter:drop-shadow(0 1px 0 rgba(90,40,0,.5))}
-.md-buy:active:not(:disabled),.md-gp-x:active{box-shadow:0 1px 0 #7a4404,0 0 18px rgba(255,210,60,.95),inset 0 -2px 4px rgba(160,80,0,.35)}
+.md-buy:active:not(:disabled){box-shadow:0 1px 0 #7a4404,0 0 18px rgba(255,210,60,.95),inset 0 -2px 4px rgba(160,80,0,.35)}
 .md-buy.go{animation:mdglowG 1s ease-in-out infinite alternate}
 @keyframes mdglowG{0%{box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(80,40,0,.35),inset 0 -4px 6px rgba(160,80,0,.35)}100%{box-shadow:0 5px 0 #7a4404,0 0 22px 4px rgba(255,214,60,.95),inset 0 -4px 6px rgba(160,80,0,.35)}}
 /* ボール発射：真ちゅうの台座に乗った、赤く光る大きな丸い押しボタン */
@@ -169,70 +148,15 @@ img.dc{image-rendering:pixelated}
 .md-fire.go{animation:mdglowR 1.1s ease-in-out infinite alternate}
 @keyframes mdglowR{0%{box-shadow:0 6px 0 #4a2802,0 10px 16px rgba(60,20,0,.45),inset 0 -8px 14px rgba(60,0,0,.55),inset 0 6px 10px rgba(255,210,190,.35)}100%{box-shadow:0 6px 0 #4a2802,0 0 26px 8px rgba(255,90,40,.75),inset 0 -8px 14px rgba(60,0,0,.55),inset 0 6px 10px rgba(255,210,190,.35)}}
 /* メダルでガチャ：カプセルの絵の付いた、赤と金のボタン。引ける時はときどきキラッ */
-.md-gbtn{position:absolute;display:flex;align-items:center;gap:8px;height:58px;padding:0 16px 0 10px;border-radius:18px;color:#fff;font:900 16px system-ui,sans-serif;text-shadow:0 2px 0 #5a0a04,0 0 8px rgba(255,200,160,.6);
-  background:radial-gradient(120% 90% at 30% 15%,#ff8a5a,#e0281a 45%,#8a0c08 100%) padding-box,linear-gradient(#fff4b8,#f0b830 40%,#9a6208 75%,#ffe07a) border-box;
-  box-shadow:0 5px 0 #4a0a04,0 9px 14px rgba(40,10,0,.45),inset 0 -4px 8px rgba(80,0,0,.5)}
-.md-gbtn svg{flex:none;width:36px;height:36px;filter:drop-shadow(0 2px 1px rgba(60,0,0,.6))}
-.md-gbtn::after{content:"";position:absolute;top:-20%;bottom:-20%;width:34%;left:-50%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);pointer-events:none;animation:mdshine 3.2s ease-in-out infinite}
-.md-gbtn:disabled::after{display:none}
-@media (max-width:384px){.md-row{gap:4px}.md-lab{width:30px}.md-arw{width:48px}.md-bet{min-width:54px}}
+/* 12/19 本人「ボタン大きいのに、betの文字が小さい」：BET・枚・買うボタンの字を大きく */
+.md-lab,.md-unit{width:auto;font-size:21px;font-weight:900;color:#7a3a0a;letter-spacing:.02em;text-shadow:0 1px 0 #fff}
+.md-buy{font-size:min(19px,5vw)}
+@media (max-width:440px){.md-row{gap:4px}.md-arw{width:44px}.md-bet{min-width:54px}.md-lab,.md-unit{font-size:20px}.md-buy{padding:0 6px;gap:4px}}
 @keyframes mdshine{0%,68%{left:-50%}86%,100%{left:130%}}
-.md-gbtn:active:not(:disabled){box-shadow:0 1px 0 #4a0a04,0 0 20px 4px rgba(255,110,60,.9),inset 0 -2px 4px rgba(80,0,0,.5)}
 /* ガチャの窓：金の縁の特別な箱 */
-.md-gp{background:radial-gradient(circle at 50% 45%,rgba(60,30,0,.45),rgba(20,10,0,.78))}
-.md-gp-in{position:relative;border:5px solid transparent;border-radius:24px;padding:12px 14px 14px;
-  background:linear-gradient(#fffaf0,#fff0d4 60%,#ffe4b8) padding-box,linear-gradient(135deg,#fff4b8,#d89a20 25%,#fff0a0 50%,#b07810 75%,#ffe48a) border-box;
-  box-shadow:0 0 0 2px #6a3a02,0 14px 34px rgba(0,0,0,.55),inset 0 0 0 2px rgba(216,154,32,.45)}
-.md-gp-t{margin:-12px -14px 0;padding:8px 0 9px;border-radius:18px 18px 10px 10px;color:#fff3b0;font-size:19px;letter-spacing:.06em;text-shadow:0 2px 0 #5a0a04,0 0 8px rgba(255,200,80,.8);
-  background:linear-gradient(#ff6a4a,#d0201a 55%,#8a0c08);box-shadow:inset 0 -3px 0 rgba(255,200,80,.6),inset 0 2px 0 rgba(255,255,255,.35)}
-.md-gp-in{isolation:isolate}
-.md-gp-t,.md-gp-m,.md-gp-row,.md-gp-x,.md-gp-got{z-index:1}
-.md-gp-t,.md-gp-m,.md-gp-row{position:relative}
-.md-gp-cap{z-index:0}
-.md-gp-m{font-size:14px;color:#6a3a08}
-.md-gp-m b{color:#c2400e}
-.md-gp-row{gap:10px}
-.md-gp-row button{display:flex;align-items:center;justify-content:center;gap:5px;height:60px;padding:0 6px;border-radius:16px;color:#fff;font:900 14px system-ui,sans-serif;text-shadow:0 2px 0 #5a0a04;
-  background:radial-gradient(120% 90% at 30% 15%,#ff8a5a,#e0281a 45%,#8a0c08 100%) padding-box,linear-gradient(#fff4b8,#f0b830 40%,#9a6208 75%,#ffe07a) border-box;
-  box-shadow:0 5px 0 #4a0a04,0 8px 12px rgba(40,10,0,.35),inset 0 -4px 8px rgba(80,0,0,.5)}
-.md-gp-row button svg{flex:none;width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(60,0,0,.6))}
-.md-gp-row button em{display:flex;align-items:center;gap:2px;font-style:normal;padding:1px 6px 1px 2px;border-radius:10px;background:rgba(40,8,0,.45);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);color:#ffe46a}
-.md-gp-row button em svg{width:16px;height:16px}
-.md-gp-row button:active:not(:disabled){box-shadow:0 1px 0 #4a0a04,0 0 18px 4px rgba(255,110,60,.85),inset 0 -2px 4px rgba(80,0,0,.5)}
-.md-gp-x{height:48px;font-size:15px}
 /* 結果の札：段の色が光る縁 */
-.md-gp-got{position:relative;border:4px solid #b8b8b8;border-radius:18px;background:radial-gradient(circle at 50% 40%,#ffffff,#fff6e6 70%);overflow:hidden;box-shadow:0 0 12px rgba(160,160,160,.6)}
-.md-gp-got>*{position:relative}
-.md-gp-got img{width:100px;height:100px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
-.md-gp-got .rk{box-shadow:0 2px 0 rgba(0,0,0,.25)}
-.md-gp-got.r-R{border-color:#3a8ae8;box-shadow:0 0 16px 2px rgba(58,138,232,.7);animation:mdpulse 1.4s ease-in-out infinite alternate;--gl:rgba(58,138,232,.8)}
-.md-gp-got.r-SR{border-color:#b050f0;box-shadow:0 0 22px 4px rgba(176,80,240,.8);animation:mdpulse 1.1s ease-in-out infinite alternate;--gl:rgba(176,80,240,.95)}
-.md-gp-got.r-SSR{border-color:#ffc820;box-shadow:0 0 30px 8px rgba(255,200,40,.95);animation:mdpulse .9s ease-in-out infinite alternate;--gl:rgba(255,210,60,1)}
-.md-gp-got.r-SSR .rk{background:linear-gradient(#ffe070,#e89a10);color:#5a2a00}
-@keyframes mdpulse{0%{box-shadow:0 0 10px 1px var(--gl,#aaa)}100%{box-shadow:0 0 30px 8px var(--gl,#aaa)}}
-.md-gp-got.on.r-SR::before,.md-gp-got.on.r-SSR::before{content:"";position:absolute;left:50%;top:44%;width:340px;height:340px;margin:-170px 0 0 -170px;background:repeating-conic-gradient(from 0deg,var(--gl) 0 7deg,transparent 7deg 22deg);opacity:.32;border-radius:50%;animation:mdspin 6s linear infinite;pointer-events:none}
-@keyframes mdspin{to{transform:rotate(360deg)}}
 /* カプセルが揺れて開く（1〜2 秒。押すと飛ばせる） */
-.md-gp-cap{display:none;position:relative;height:170px;align-items:center;justify-content:center;cursor:pointer}
-.md-gp-cap.on{display:flex}
-.md-gp-cap .ray{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;opacity:0;background:radial-gradient(circle,rgba(255,250,210,1) 0,rgba(255,230,120,.85) 18%,rgba(255,200,60,0) 60%),repeating-conic-gradient(from 0deg,rgba(255,230,140,.9) 0 6deg,transparent 6deg 20deg);transform:scale(.3)}
-.md-gp-cap.open .ray{animation:mdburst .55s ease-out forwards}
-.md-gp-cap.open.hi .ray{animation:mdburst .7s ease-out forwards,mdspin 3s linear infinite;filter:brightness(1.25) saturate(1.3)}
-@keyframes mdburst{0%{opacity:0;transform:scale(.3)}40%{opacity:1}100%{opacity:.85;transform:scale(1.15)}}
-.md-gp-cap .cap{position:relative;width:96px;height:132px}
-.md-gp-cap.shake .cap{animation:mdshake .18s ease-in-out infinite alternate}
-@keyframes mdshake{0%{transform:rotate(-12deg) translateY(0)}100%{transform:rotate(12deg) translateY(-3px)}}
-.md-gp-cap .cap i{position:absolute;left:0;width:96px;height:66px;transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .45s}
-.md-gp-cap .cap .t{top:0;border-radius:48px 48px 6px 6px;background:radial-gradient(60% 70% at 35% 30%,rgba(255,240,250,.95),rgba(255,140,200,.88) 45%,rgba(200,40,130,.92));box-shadow:inset 0 -2px 0 rgba(90,10,60,.55),0 0 0 2px #7a1450}
-.md-gp-cap .cap .t::before{content:"★";position:absolute;left:0;right:0;top:16px;text-align:center;font:900 28px/1 system-ui,sans-serif;color:#fff6c0;text-shadow:0 0 8px rgba(255,240,160,.95)}
-.md-gp-cap .cap .t::after{content:"";position:absolute;left:16px;top:12px;width:12px;height:34px;border-radius:50%;background:rgba(255,255,255,.7);transform:rotate(18deg)}
-.md-gp-cap .cap .b{bottom:0;border-radius:6px 6px 48px 48px;background:radial-gradient(70% 80% at 40% 20%,#fff6c0,#ffd23a 40%,#d08a10 80%,#8a5206);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 0 0 2px #6a3a02}
-.md-gp-cap.open .cap .t{transform:translate(-22px,-52px) rotate(-34deg);opacity:0}
-.md-gp-cap.open .cap .b{transform:translate(20px,40px) rotate(24deg);opacity:0}
 `;
-const IC_CAP = '<svg viewBox="0 0 36 36" aria-hidden="true"><g transform="rotate(-20 18 18)"><path d="M9 18v-6a9 9 0 0 1 18 0v6z" fill="#ff8ac8" stroke="#5a1004" stroke-width="2"/><path d="M9 18v6a9 9 0 0 0 18 0v-6z" fill="#ffd23a" stroke="#5a1004" stroke-width="2"/><path d="M18 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" fill="#fff6c0"/><ellipse cx="12.6" cy="11" rx="1.6" ry="3" fill="#fff" opacity=".8"/><path d="M11.5 22.5a7 7 0 0 0 4 4" stroke="#fff6c0" stroke-width="1.6" fill="none" stroke-linecap="round"/></g><path d="M31 5l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z" fill="#fff3a0"/></svg>';
-const IC_SHIRT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z" fill="#fff6e0" stroke="#5a1004" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 13h5.6" stroke="#ffb02a" stroke-width="2" stroke-linecap="round"/></svg>';
-const IC_SOFA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" fill="#ffd0a0" stroke="#5a1004" stroke-width="1.6"/><path d="M3 11a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3z" fill="#fff6e0" stroke="#5a1004" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 17v2M19 17v2" stroke="#5a1004" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const IC_MEDAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="#c8d0da" stroke="#5a6470" stroke-width="1.4"/><circle cx="10" cy="10" r="5.6" fill="#eef2f6" stroke="#8a94a0" stroke-width="1.2"/><ellipse cx="7.6" cy="6.6" rx="2.4" ry="1.3" fill="#fff" opacity=".85"/></svg>';
 const COIN_URI = "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E"; // 島コインの絵はガチャのドット絵（js/play/coinpanel.js の MS_COIN_SVG と同じ。12/19 本人「統一して」）
 const IC_COIN = `<img class="dc" src="${COIN_URI}" alt="">`;
@@ -249,7 +173,7 @@ export function openMedal(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
   <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
-  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div><button type="button" class="md-gbtn">${IC_CAP}<span>メダルでガチャ</span></button><div class="md-gp"><div class="md-gp-in"><b class="md-gp-t">メダルでガチャ</b><div class="md-gp-cap" aria-hidden="true"><div class="ray"></div><div class="cap"><i class="t"></i><i class="b"></i></div></div><div class="md-gp-got"></div><div class="md-gp-m"></div><div class="md-gp-row"><button type="button" data-k="look"></button><button type="button" data-k="room"></button></div><button type="button" class="md-gp-x">とじる</button></div></div></div>
+  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>
     <div class="md-row"><button type="button" class="md-buy">${IC_COIN}<span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
@@ -686,7 +610,7 @@ export function openMedal(root, opts = {}) {
     arws[0].disabled = busy || W.bet <= R.BET_MIN; arws[1].disabled = busy || W.bet >= Math.min(betMax, Math.max(R.BET_MIN, W.n));
     fireBtn.disabled = busy || W.n < W.bet; fireBtn.classList.toggle('go', !fireBtn.disabled);
     getEl.textContent = `${lastGet} 枚`;
-    buyBtn.disabled = busy || buying || W.c < BUY.coin; gbtn.disabled = busy; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < W.bet); drawCnt();
+    buyBtn.disabled = busy || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < W.bet); drawCnt();
   };
   // メダルを買う：島コイン BUY.coin 枚 → メダル BUY.medal 枚（受け口が数える。見本は手元で数える）
   let buying = false;
@@ -701,37 +625,6 @@ export function openMedal(root, opts = {}) {
     return true;
   }
   buyBtn.onclick = () => buy();
-  // メダルでガチャ（12/19 本人）：引く・段と品を決める・持ち物に入れるのは受け口（{ t: 'mtower', act: 'gacha', kind }）。見本は手元で引く
-  const GPR = { look: 30, room: 30, dupBack: 2, ...((opts.info && opts.info.gacha) || {}) }, RANKN = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
-  const gbtn = $('.md-gbtn'), gp = $('.md-gp'), gpGot = $('.md-gp-got'), gpM = $('.md-gp-m'), gpB = [...root.querySelectorAll('.md-gp-row button')];
-  let gBusy = false;
-  const gDraw = (msg) => { for (const b of gpB) { b.innerHTML = `${b.dataset.k === 'room' ? IC_SOFA : IC_SHIRT}<span>${b.dataset.k === 'room' ? 'インテリア' : '着せ替え'}</span><em>${IC_MEDAL}${GPR[b.dataset.k]}</em>`; b.disabled = gBusy || W.n < GPR[b.dataset.k]; } if (msg != null) gpM.innerHTML = msg; };
-  const gShow = (g) => { const src = 'img/gacha/' + String(g.id).replace(':', '_') + '.png'; gpGot.className = 'md-gp-got'; void gpGot.offsetWidth; gpGot.className = `md-gp-got on r-${g.rank}`; gpGot.innerHTML = `<span class="rk">${RANKN[g.rank] || g.rank}</span><img src="${src}" alt=""><b>${g.name}</b><small>${g.dup ? `持っている・メダル ${g.back} 枚もどった` : g.kind === 'room' ? 'お部屋に置ける' : 'NEW'}</small>`; sfx(g.rank === 'SSR' ? 'arc-jackpot' : g.rank === 'SR' ? 'arc-reach' : 'arc-stop', { vol: 0.7 }); };
-  const furnGive = (id) => { try { const k = 'town.roomOwn2', fid = String(id).replace(/^F:/, ''), o = JSON.parse(localStorage.getItem(k) || 'null') || {}; o[fid] = (o[fid] || 0) + 1; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* 本当の持ち物は受け口 */ } };
-  const capEl = $('.md-gp-cap'); let capSkip = null;
-  const capWait = (ms) => new Promise((ok) => { const t = setTimeout(() => { capSkip = null; ok(); }, ms); capSkip = () => { clearTimeout(t); capSkip = null; ok(); }; });
-  capEl.onclick = () => { if (capSkip) capSkip(); };
-  function capStart() { gpGot.className = 'md-gp-got'; capEl.className = 'md-gp-cap on shake'; }
-  async function capOpen(g) { // 揺れ（少なくとも 0.7 秒）→ 開いて光る（0.6 秒）。レア以上は光を強く
-    await capWait(700); const hi = g.rank !== 'N';
-    capEl.className = `md-gp-cap on open${hi ? ' hi' : ''}`; sfx(hi ? 'arc-reach' : 'arc-insert', { vol: 0.6 });
-    await capWait(hi ? 750 : 550); capEl.className = 'md-gp-cap';
-  }
-  async function gacha(kind) {
-    if (gBusy || B || pending || W.n < GPR[kind]) return false;
-    sfxUnlock(); gBusy = true; gDraw('カプセルが…'); sfx('arc-spin', { vol: 0.6 }); capStart();
-    try {
-      let g;
-      if (live) { const j = await opts.backend({ t: 'mtower', act: 'gacha', kind }); if (!j || !j.mtower || !j.mtower.got) throw new Error('bad'); g = j.mtower.got; W = { ...W, n: j.mtower.medals, c: Number.isFinite(j.coin) ? j.coin : W.c }; }
-      else { const cat = await fetch('data/gacha.json').then((r) => r.json()), rw = kind === 'room' ? { N: 66, R: 28, SR: 5, SSR: 1 } : { N: 70, R: 25, SR: 4.2, SSR: 0.8 }; let r = Math.random() * 100, rk = 'N'; for (const k in rw) { r -= rw[k]; if (r < 0) { rk = k; break; } } const l = cat[kind].filter((x) => x[2] === rk), x = (l.length ? l : cat[kind])[Math.floor(Math.random() * (l.length || cat[kind].length))]; g = { kind, id: x[0], name: x[1], rank: x[2], dup: false, back: 0 }; W = { ...W, n: W.n - GPR[kind] }; }
-      if (g.kind === 'room' && !g.dup) furnGive(g.id);
-      await capOpen(g); gBusy = false; gShow(g); gDraw(`<b>${RANKN[g.rank] || g.rank}</b> が出た!`);
-    } catch (e) { capEl.className = 'md-gp-cap'; gBusy = false; gDraw(e && /足りない/.test(String(e.code)) ? 'メダルが足りません' : 'うまく引けませんでした'); }
-    drawUI(); return true;
-  }
-  gbtn.onclick = () => { if (B || pending) return; gpGot.className = 'md-gp-got'; capEl.className = 'md-gp-cap on'; gp.classList.add('on'); gDraw(`メダル ${W.n} 枚・1 回 ${GPR.look} 枚`); };
-  $('.md-gp-x').onclick = () => gp.classList.remove('on');
-  for (const b of gpB) b.onclick = () => gacha(b.dataset.k);
   const setBet = (b) => { W = { ...W, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.min(Math.floor(b) || 1, Math.max(R.BET_MIN, W.n)))) }; saveDirty = true; };
   for (const b of arws) b.onclick = () => { if (B || pending) return; setBet(W.bet + +b.dataset.d); sfx('arc-tick', { vol: 0.4 }); drawUI(); };
   fireBtn.onclick = () => fire();
@@ -854,7 +747,7 @@ export function openMedal(root, opts = {}) {
     get wallet() { return W; }, get ball() { return B && { ph: B.ph, t: B.t, k: B.k, code: B.code, cell: B.cell, pos: bp.toArray(), zone: B.s && B.s.zone, lt: B.lt, sp: B.sp }; },
     // 1 こまにかかった時間（ms の平均。js：物理と動き、gl：描く命令）。reset で 0 から
     perf: (reset) => { const o = { frames: perf.n, js: perf.js / Math.max(1, perf.n), gl: perf.gl / Math.max(1, perf.n) }; if (reset) { perf.n = 0; perf.js = 0; perf.gl = 0; } return o; },
-    get gate() { return R.gateAt(T); }, fire, buy, gacha, openGacha: () => gbtn.onclick(), ballHits, sweep, pause,
+    get gate() { return R.gateAt(T); }, fire, buy, ballHits, sweep, pause,
     setBet: (b) => { setBet(b); drawUI(); }, setN: (n) => { if (!live) { W = { ...W, n }; drawUI(); } },
     force: (seq, jr = null) => { forceSeq = seq ? [...seq] : null; forceJr = jr; },
     get roulette() { return { on: RL.on, done: RL.done, jr: RL.jr, rot: wheel.rotation.y, front: ((Math.round(-wheel.rotation.y / SEG) % NJ) + NJ) % NJ }; },
