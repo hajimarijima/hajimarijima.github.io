@@ -25,15 +25,16 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.strictEqual(R.gain(w0, 7).n, 57); assert.strictEqual(R.untilRefill(J('2026-12-17T23:00:00')), 3600000);
   });
 
-  at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT と UP 2 つ・倍率）と、ポケットの幅', async () => {
+  at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT・×1・×2 と UP 2 つ・倍率）と、ポケットの幅は全部同じ', async () => {
     const R = await imp('js/medal/rules.js');
     assert.strictEqual(R.STAGES.length, 4, '4 段');
-    const p0 = R.STAGES[0].pockets; assert.strictEqual(p0.filter((c) => c === 'up').length, 2); assert.ok(p0.every((c) => c === 'up' || c === 'out' || c === 'out2'));
+    const p0 = R.STAGES[0].pockets; assert.strictEqual(p0.filter((c) => c === 'up').length, 2); assert.ok(p0.every((c) => ['up', 'out', 'out2', 'x1', 'x2'].includes(c))); assert.ok(p0.includes('x1') && p0.includes('x2'), '1 段目に等倍と ×2（12/18）');
     assert.strictEqual(p0.indexOf('up', 1) - p0.indexOf('up'), p0.length / 2, 'UP は向かい合わせ');
     const kinds = (k) => [...new Set(R.STAGES[k].pockets)].sort().join(',');
     assert.strictEqual(kinds(1), 'up,x1,x2,xq'); assert.strictEqual(kinds(2), 'hold,up,x3,x6,xq'); assert.strictEqual(kinds(3), 'jp,x12,x15,x6');
     for (let k = 0; k < 4; k++) assert.ok(Math.abs(R.STAGES[k].w.reduce((a, b) => a + b, 0) - 1) < 1e-9, '幅の合計は 1 周');
-    for (let k = 1; k < 4; k++) { assert.ok(Math.abs(Object.values(R.ODDS[k]).reduce((a, b) => a + b, 0) - 1) < 1e-9); for (const c of Object.keys(R.ODDS[k])) assert.ok(R.STAGES[k].pockets.includes(c), c + ' のポケットがある'); }
+    for (let k = 0; k < 4; k++) assert.ok(R.STAGES[k].w.every((w) => Math.abs(w - R.STAGES[k].w[0]) < 1e-12), `${k + 1} 段目：ポケットの幅は全部同じ（12/18）`);
+    for (let k = 0; k < 4; k++) { assert.ok(Math.abs(Object.values(R.ODDS[k]).reduce((a, b) => a + b, 0) - 1) < 1e-9); for (const c of Object.keys(R.ODDS[k])) assert.ok(R.STAGES[k].pockets.includes(c), c + ' のポケットがある'); }
     assert.ok(!('shot' in R) && !('P_UP_OPEN' in R), '結果をくじで決めない（物理で止まったポケットが結果）');
     assert.strictEqual(R.pay('x6', 4), 24); assert.strictEqual(R.pay('xq', 4, 7), 28); assert.strictEqual(R.pay('jp', 2), 120); assert.strictEqual(R.pay('out', 9), 0);
     const g = R.gateAt(0.1); assert.ok(g.open && g.lift === 0, '門は下がった所から');
@@ -60,9 +61,10 @@ module.exports = function medalTests({ t, at, ROOT }) {
     const ev3 = 6 * g(f[3], 'x6') + 12 * g(f[3], 'x12') + 15 * g(f[3], 'x15') + R.MULT.jp * g(f[3], 'jp');
     const ev2 = (3 * g(f[2], 'x3') + 6 * g(f[2], 'x6') + ((R.XQ_MAX + 1) / 2) * g(f[2], 'xq') + g(f[2], 'up') * ev3) / (1 - g(f[2], 'hold'));
     const ev1 = g(f[1], 'x1') + 2 * g(f[1], 'x2') + ((R.XQ_MAX + 1) / 2) * g(f[1], 'xq') + g(f[1], 'up') * ev2;
-    const pUp = g(f[0], 'up'), rtp = pUp * ev1;
-    assert.ok(pUp < 2 * R.UP_W, '門が上がると UP に入れない時がある ' + pUp);
-    assert.ok(rtp >= 0.85 && rtp <= 0.95, `払い戻し ${rtp.toFixed(3)}（UP ${pUp.toFixed(3)}・2 段目から先の見込み ${ev1.toFixed(2)}）`);
+    const pUp = g(f[0], 'up'), rtp = pUp * ev1 + g(f[0], 'x1') + 2 * g(f[0], 'x2');
+    assert.ok(pUp < R.ODDS[0].up, '門が上がると UP に入れない時がある ' + pUp);
+    assert.ok(rtp >= 0.85 && rtp <= 0.95, `払い戻し ${rtp.toFixed(3)}（UP ${pUp.toFixed(3)}・×1 ${g(f[0], 'x1').toFixed(3)}・×2 ${g(f[0], 'x2').toFixed(3)}・2 段目から先の見込み ${ev1.toFixed(2)}）`);
+    assert.ok(Math.abs(R.rtp(f[0]) - rtp) < 0.05, 'rules の見込みと物理の測りがほぼ同じ');
     // すり抜け：いちばん速く打っても、どの段も止まる（1 こまで動くのは、ボールの半径とうすい板の半分より小さい）
     assert.ok(P.VMAX * P.H < P.BR - P.DIV_T / 2);
     for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) { const r = P.simulate(k, 7 + i * 1.3, P.VMAX, 60, true); assert.ok(r.cell >= 0 && r.deep < 0.0005, `${k + 1} 段目を速く打つ ${JSON.stringify(r)}`); }

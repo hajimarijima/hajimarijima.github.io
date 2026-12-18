@@ -2,8 +2,8 @@
 //   12/17 本人が見せてくれた動画の機械の仕組み（押し出しの台はない。メダルを賭けてボールを打つ）：
 //   ・手元で BET（1〜10 枚）を決めて「ボール発射」。賭けたメダルは打った時に減る。
 //   ・塔のまわりに 4 段の回る輪。どの段も、ボールは手前の弓形のといを左右に転がり、勢いが落ちた所で目の前を通るポケットに入る。
-//   ・1 段目：ほとんど OUT。向かい合わせに UP が 2 つ。UP の門は上がったり下がったりする。門が下がっている時に打つと UP に入りやすい。
-//     OUT なら賭けたメダルはなくなって終わり。UP なら塔の中を上がって 2 段目へ。
+//   ・1 段目：OUT と ×1・×2（12/18 本人：OUT ばかりで遅い）。向かい合わせに UP が 2 つ。UP の門は上がったり下がったりする。門が下がっている時に打つと UP に入りやすい。
+//     OUT なら賭けたメダルはなくなって終わり。×1・×2 は払って終わり。UP なら塔の中を上がって 2 段目へ。
 //   ・2 段目：×1・×2・×?（1〜10 倍）・UP。3 段目：×3・×6・×?・HOLD（もう 1 回）・UP。最上段（ドームの中の皿）：×6・×12・×15・JP。
 //   ・倍率は賭けた枚数にかける。ボールは物理で転がり、止まったポケットが結果。払い戻しは賭けた分の 85〜95%（物理で多く打ってテストで確かめる）。
 //   島コインとはつながない（12/17 本人：まだ決めていない）。この遊び専用の「メダル」を端末（localStorage）に持つ。
@@ -13,25 +13,20 @@ export const BET_MIN = 1, BET_MAX = 10;
 
 // 段ごとのポケットの並び（輪の上の順）・幅（1 周を 1 として）と、輪が 1 周する秒。
 //   ボールは物理で転がって、止まったポケットが結果（js/medal/physics.js）。入る割合はほぼ幅の割合（テストで多く打って確かめる）
+//   ポケットの幅は、どの段も全部同じ（12/18 本人：幅の広いポケットは作らない）。入りやすさはポケットの数で決める
 export const STAGES = [
-  { name: '1段目', spin: 10, pockets: ['up', 'out', 'out2', 'out', 'out2', 'out', 'out2', 'out', 'up', 'out2', 'out', 'out2', 'out', 'out2', 'out', 'out2'] },
+  { name: '1段目', spin: 10, pockets: ['up', 'out', 'x1', 'out2', 'x2', 'out', 'x1', 'up', 'out2', 'x1', 'out', 'x2', 'out2', 'out'] },
   { name: '2段目', spin: 8, pockets: ['x1', 'x2', 'xq', 'x1', 'x2', 'up', 'x1', 'x2', 'xq', 'x1', 'x2', 'up'] },
   { name: '3段目', spin: 7, pockets: ['x3', 'x6', 'hold', 'xq', 'up', 'x3', 'x6', 'xq', 'up'] },
   { name: '最上段', spin: 6, pockets: ['x6', 'x12', 'x6', 'x15', 'x6', 'x12', 'x15', 'jp'] },
 ];
-// 1 段目の UP の幅（2 つ）。のこりを OUT で分ける
-export const UP_W = 0.15;
-// 2 段目より上：どこに入るかの割合（ポケットの幅はこれを同じ種類の数で分ける）
-export const ODDS = [
-  null,
-  { x1: 0.33, x2: 0.3, xq: 0.17, up: 0.2 },
-  { x3: 0.35, x6: 0.2, xq: 0.15, hold: 0.1, up: 0.2 },
-  { x6: 0.4, x12: 0.3, x15: 0.2, jp: 0.1 },
-];
+// どこに入るかの割合（幅が同じなので、ポケットの数の割合）。1 段目の UP は門が上がっていると入れないので、物理で測る
+export const ODDS = [];
 for (const [k, S] of STAGES.entries()) {
-  const n = {}; for (const c of S.pockets) n[c] = (n[c] || 0) + 1;
-  const nOut = S.pockets.length - (n.up || 0);
-  S.w = S.pockets.map((c) => (k === 0 ? (c === 'up' ? UP_W : (1 - UP_W * 2) / nOut) : ODDS[k][c] / n[c]));
+  const N = S.pockets.length, o = {};
+  S.w = S.pockets.map(() => 1 / N);
+  for (const c of S.pockets) { const q = c === 'out2' ? 'out' : c; o[q] = (o[q] || 0) + 1 / N; }
+  ODDS[k] = o;
 }
 export const LABEL = { out: 'OUT', out2: 'OUT', up: 'UP', x1: '×1', x2: '×2', x3: '×3', x6: '×6', x12: '×12', x15: '×15', xq: '×?', hold: 'HOLD', jp: 'JP' };
 export const MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 };
@@ -70,6 +65,7 @@ export function stageEV(k) {
   if (k >= STAGES.length) return 0;
   const o = ODDS[k]; let ev = 0, hold = 0;
   for (const [c, p] of Object.entries(o)) {
+    if (c === 'out') continue;
     if (c === 'up') ev += p * stageEV(k + 1);
     else if (c === 'hold') hold += p;
     else if (c === 'xq') ev += p * (XQ_MAX + 1) / 2;
@@ -77,8 +73,8 @@ export function stageEV(k) {
   }
   return ev / (1 - hold); // HOLD はもう 1 回
 }
-// 払い戻しの割合（賭けた分に対して）。pUp：1 段目で UP に入る割合（物理で多く打って測る。tests/medal_tests.js）
-export const rtp = (pUp) => pUp * stageEV(1);
+// 払い戻しの割合（賭けた分に対して）。f0：1 段目で入った割合 { up, x1, x2 }（物理で多く打って測る。tests/medal_tests.js）
+export const rtp = (f0) => (f0.up || 0) * stageEV(1) + (f0.x1 || 0) * MULT.x1 + (f0.x2 || 0) * MULT.x2;
 
 const DAY = 86400000;
 export const dayJst = (now) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
