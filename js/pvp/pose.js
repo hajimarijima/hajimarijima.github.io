@@ -20,6 +20,10 @@ export const STYLE = {
   up: [K({ bY: -0.35, bX: 0.32, ax: -0.25, ay: -0.5, tx: PI - 0.4, lx: 0.4, st: -0.04, legs: 0.5, hx: 0.2 }), K({ bY: 0.1, bX: -0.2, ax: -2.9, ay: 0.1, tx: PI, lx: -0.4, st: 0.05, legs: 0.3, hx: -0.45 }), K({ bY: 0.12, bX: -0.24, ax: -3.05, ay: 0.12, tx: PI, lx: -0.45, st: 0.05, legs: 0.3, hx: -0.5 })],
   // まわし斬り：腕を横へ出して、体ごと 1 回転
   spin: [K({ bY: -0.5, bX: 0.2, ax: -1.45, ay: -1.25, tx: PI - 0.1, lx: -0.6, legs: 0.6, ry: 0.3 }), K({ bY: 0.2, bX: 0.2, ax: -1.5, ay: -1.2, tx: PI - 0.1, lx: -0.6, legs: 0.6, ry: -PI * 2 + 0.6 }), K({ bY: 0.25, bX: 0.18, ax: -1.4, ay: -1.1, tx: PI - 0.2, lx: -0.5, legs: 0.6, ry: -PI * 2 })],
+  // 突き上げ（弱＋上）：腰だめから、真上へ短く突く
+  poke: [K({ bX: 0.25, ax: -0.7, ay: -0.2, tx: PI - 0.2, lx: 0.3, legs: 0.4, hx: 0.1 }), K({ bX: -0.15, ax: -2.85, ay: 0.05, tx: PI, lx: -0.3, legs: 0.35, hx: -0.4 }), K({ bX: -0.18, ax: -2.95, ay: 0.05, tx: PI, lx: -0.35, legs: 0.35, hx: -0.45 })],
+  // 足払い（弱＋下）：深く前かがみになって、足もとを横に払う
+  sweep: [K({ bY: -0.6, bX: 0.55, ax: -0.35, ay: -1.2, tx: PI - 0.15, lx: -0.4, legs: 1, hx: 0.45 }), K({ bY: 0.35, bX: 0.62, ax: -0.3, ay: 0.4, tx: PI - 0.05, lx: 0.3, legs: 1.1, hx: 0.5 }), K({ bY: 0.55, bX: 0.6, ax: -0.3, ay: 0.95, tx: PI - 0.1, lx: 0.4, legs: 1.1, hx: 0.5 })],
   // 空中の下：真下へ突き下ろす
   down: [K({ bX: -0.2, ax: -2.7, ay: 0.1, tx: PI / 2 + 0.4, lx: -1, hx: 0.3 }), K({ bX: 0.35, ax: -0.15, ay: 0.05, tx: PI, lx: 0.3, hx: 0.6 }), K({ bX: 0.35, ax: -0.1, tx: PI, lx: 0.3, hx: 0.6 })],
   // 突進斬り（剣士のスキル）：大きく右へ引き、走り抜けながら横一文字
@@ -34,6 +38,8 @@ export function styleOf(f) {
   const m = f.mv;
   if (m === 'jab') return f.jabN % 2 === 0 ? 'h2' : 'h1';
   if (m === 'jab3') return 'thrust';
+  if (m === 'jup') return 'poke';
+  if (m === 'jlow') return 'sweep';
   if (m === 'fs' || m === 'fair') return m === 'fs' ? 'heavy' : 'h1';
   if (m === 'us' || m === 'uair' || m === 'rise') return 'up';
   if (m === 'ds') return 'spin';

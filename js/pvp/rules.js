@@ -38,6 +38,8 @@ export const MOVES = {
   fair: M({ name: '空中', dmg: 8, base: 3.5, grow: 0.11, ang: 40, t0: 0.08, t1: 0.2, t2: 0.38, air: true, box: { f: 0.9, y: 1.0, r: 0.7 } }),
   uair: M({ name: '空中の上', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { f: 0.15, y: 2.05, r: 0.75 } }),
   dair: M({ name: '空中の下', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { f: 0.1, y: -0.05, r: 0.65 } }),
+  jup: M({ name: '突き上げ', dmg: 4, base: 3.4, grow: 0.05, ang: 82, t0: 0.05, t1: 0.12, t2: 0.26, box: { f: 0.4, y: 1.95, r: 0.72 } }), // 弱＋上：速い対空
+  jlow: M({ name: '足払い', dmg: 4, base: 3.2, grow: 0.05, ang: 62, t0: 0.06, t1: 0.12, t2: 0.28, low: true, box: { f: 0.85, y: 0.25, r: 0.58 } }), // 弱＋下：足もとを払って転ばせる
   rise: M({ name: '上昇', dmg: 5, base: 4, grow: 0.05, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, box: { f: 0.3, y: 1.6, r: 0.75 } }),
   // 職業のスキル（冒険の職業に合わせる）
   sk_sword: M({ name: '突進斬り', dmg: 9, base: 4.5, grow: 0.14, ang: 35, t0: 0.1, t1: 0.32, t2: 0.55, lunge: 13, box: { f: 0.95, y: 1.1, r: 0.68 }, cd: 0.9 }),
@@ -104,6 +106,15 @@ export function sphereHitsBody(c, f) {
 }
 
 const pressed = (f, inp, k) => !!inp[k] && !f.prev[k];
+// スティックの向き（画面の向き。カメラは正面なので 上＝奥（-z）・下＝手前（+z）・横＝左右）。少しだけ倒した時は「倒していない」
+export const DIR_DEAD = 0.5;
+export function stickDir(mx, mz) { if (Math.hypot(mx || 0, mz || 0) < DIR_DEAD) return null; return Math.abs(mx) >= Math.abs(mz) ? 'side' : mz < 0 ? 'up' : 'down'; }
+// 押したボタン・向き・空中かで技を決める。向きなし＝前と同じ自動（上の相手＝上・走りながら＝前・止まって＝まわし斬り）
+export function pickMove(kind, dir, air, auto) {
+  if (air) return dir === 'side' ? 'fair' : dir === 'up' ? 'uair' : dir === 'down' ? 'dair' : auto.air;
+  if (kind === 'strong') return dir === 'side' ? 'fs' : dir === 'up' ? 'us' : dir === 'down' ? 'ds' : auto.strong;
+  return dir === 'up' ? 'jup' : dir === 'down' ? 'jlow' : 'jab';
+}
 
 export const TURN = { near: 6, max: 1.2 }; // ロック切の時：この距離までの相手へ、この角度（ラジアン）まで向き直る
 function startMove(S, f, key, foe, lock = true) {
@@ -160,11 +171,14 @@ function control(S, f, inp, foe) {
     if (f.cd <= 0) return startMove(S, f, skillOf(f.job), foe, lock);
   }
   if ((pressed(f, inp, 'strong') || pressed(f, inp, 'atk')) && !f.helpless) {
-    const strong = pressed(f, inp, 'strong');
-    if (!f.ground) return startMove(S, f, dy > 1.2 && near < 2.5 ? 'uair' : dy < -1.2 && near < 2.5 ? 'dair' : 'fair', foe, lock);
-    if (strong) return startMove(S, f, dy > 1.2 && near < 2.5 ? 'us' : moving ? 'fs' : 'ds', foe, lock); // 上にいる相手＝上の強・走りながら＝前の強・止まって＝まわし斬り
-    f.jabN = f.jabT > 0 ? f.jabN + 1 : 1; f.jabT = 0.45;
-    return startMove(S, f, f.jabN >= 3 ? 'jab3' : 'jab', foe, lock);
+    const strong = pressed(f, inp, 'strong'), dir = stickDir(mx, mz);
+    const auto = { air: dy > 1.2 && near < 2.5 ? 'uair' : dy < -1.2 && near < 2.5 ? 'dair' : 'fair', strong: dy > 1.2 && near < 2.5 ? 'us' : moving ? 'fs' : 'ds' };
+    let key = pickMove(strong ? 'strong' : 'atk', dir, !f.ground, auto);
+    if (key === 'jab') { f.jabN = f.jabT > 0 ? f.jabN + 1 : 1; f.jabT = 0.45; if (f.jabN >= 3) key = 'jab3'; } else if (f.ground) f.jabT = 0;
+    if (!dir) return startMove(S, f, key, foe, lock);
+    // 倒した向きへ出す。横はその横へ（ロック入＝相手の方・切＝近い相手へ少し向き直る）。上＝奥へ・下＝手前へ
+    if (dir === 'side') { f.yaw = mx > 0 ? Math.PI / 2 : -Math.PI / 2; return startMove(S, f, key, foe, lock); }
+    f.yaw = dir === 'up' ? Math.PI : 0; return startMove(S, f, key, null);
   }
   // ジャンプ（2 段まで）
   if (pressed(f, inp, 'jump') && !f.helpless) {
@@ -276,6 +290,7 @@ export function step(S, inputs = {}) {
     control(S, f, inp, S[other(s)]);
     f.prev = { ...inp };
   }
+  brake(S.a, S.b); brake(S.b, S.a); // 技で前へ出る時は相手の手前で止まる（体が重ならない）
   for (const s of ['a', 'b']) { const f = S[s]; if (!f.dead && !(f.lag > 0)) physics(f); } // 当たった瞬間は少し止まる（ヒットストップ）
   push(S.a, S.b);
   hits(S);
@@ -294,10 +309,20 @@ export function step(S, inputs = {}) {
 function respawn(f) {
   Object.assign(f, { dead: 0, x: 0, y: 6, z: 1.5, vx: 0, vy: 0, vz: 0, ground: false, on: -1, st: 'fall', inv: 2, jumps: 1, helpless: false, pct: 0, shield: SHIELD.max, mv: null, lag: 0 });
 }
+// 技（突進・連続技）で前へ出る時、相手の手前 GAP で止まる。相手へ向かう分の速さだけ削る（横へはそのまま）
+export const GAP = BODY.w * 2 * 1.55;
+function brake(f, o) {
+  if (f.st !== 'atk' || f.dead || o.dead) return;
+  if (!(f.y < o.y + BODY.h * 0.8 && o.y < f.y + BODY.h * 0.8)) return;
+  const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d < 1e-6) return;
+  const nx = dx / d, nz = dz / d, vo = o.vx * nx + o.vz * nz; // 相手が離れていく速さも足してよい
+  const vn = f.vx * nx + f.vz * nz, allow = Math.max(0, (d - GAP) / DT + Math.max(0, vo));
+  if (vn > allow) { const cut = vn - allow; f.vx -= nx * cut; f.vz -= nz * cut; }
+}
 // ふたりが重ならないよう、まわりへ押し合う（すり抜けない）
 function push(a, b) {
   if (a.dead || b.dead) return;
-  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = BODY.w * 2 * 1.4; // 体の幅＋腕の分（見た目でも重ならない）
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = GAP; // 体の幅＋腕の分（見た目でも重ならない・技で前へ出た時と同じ間）
   if (d < need && a.y < b.y + BODY.h * 0.8 && b.y < a.y + BODY.h * 0.8) {
     const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, o = (need - d) / 2;
     const fix = (f, sx, sz) => { const x = f.x + sx * o, z = f.z + sz * o; if (f.ground && SURF[f.on] && !inXZ(SURF[f.on], x, z)) return; f.x = x; f.z = z; };

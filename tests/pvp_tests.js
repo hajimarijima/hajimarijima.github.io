@@ -45,6 +45,17 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     const S0 = match(R); put(R, S0, 0, 0, 0, 1.1); S0.a.yaw = Math.PI / 2;
     const [c] = R.hitSpheres(S0.a, R.MOVES.jab); assert.ok(!R.sphereHitsBody(c, S0.b) && R.sphereHitsBody(c, { x: 1.1, y: 0, z: 0 }), '向いている方だけ');
     assert.ok(R.sphereHitsBody(R.hitSpheres(S0.a, R.MOVES.ds)[0], S0.b), 'まわし斬りは まわりぜんぶ');
+    // スティックの向きで技が変わる（上＝奥・下＝手前・横＝左右）。少しだけ倒した時は自動
+    const pick = (inp, air = false) => { const S = match(R); put(R, S, 0, 0, 3, 3); if (air) { S.a.y = 2; S.a.ground = false; S.a.on = -1; } run(R, S, 1, inp); return S.a.mv; };
+    const table = [[{ strong: true, mx: 1 }, 'fs'], [{ strong: true, mx: -1 }, 'fs'], [{ strong: true, mz: -1 }, 'us'], [{ strong: true, mz: 1 }, 'ds'], [{ strong: true }, 'ds'], [{ strong: true, mx: 0.3 }, 'fs'],
+      [{ atk: true, mx: 1 }, 'jab'], [{ atk: true }, 'jab'], [{ atk: true, mz: -1 }, 'jup'], [{ atk: true, mz: 1 }, 'jlow'], [{ atk: true, mz: -0.4 }, 'jab'], [{ atk: true, mx: 0.8, mz: -0.5 }, 'jab'], [{ atk: true, mx: 0.5, mz: -0.8 }, 'jup']];
+    for (const [inp, want] of table) assert.strictEqual(pick(inp), want, JSON.stringify(inp));
+    for (const [inp, want] of [[{ atk: true, mx: 1 }, 'fair'], [{ strong: true, mz: -1 }, 'uair'], [{ atk: true, mz: 1 }, 'dair'], [{ strong: true }, 'fair']]) assert.strictEqual(pick(inp, true), want, '空中 ' + JSON.stringify(inp));
+    assert.ok(R.stickDir(0.45, 0) === null && R.stickDir(0.6, 0) === 'side' && R.stickDir(0, -0.6) === 'up' && R.stickDir(0, 0.6) === 'down', '遊びの範囲');
+    { const S = match(R); put(R, S, 0, 0, 3, 3); run(R, S, 1, { atk: true, mz: -1 }); assert.ok(Math.abs(Math.cos(S.a.yaw) + 1) < 1e-6, '上＝奥へ出す'); run(R, S, 30); run(R, S, 1, { atk: true, mz: 1 }); assert.ok(Math.abs(Math.cos(S.a.yaw) - 1) < 1e-6, '下＝手前へ出す'); }
+    // 突き上げは上の相手に・足払いは低く当たって浮かせる
+    { const S = match(R); put(R, S, 0, 0, 0, -0.7); S.b.y = 1.2; S.b.ground = false; S.b.vy = 0; run(R, S, 1, { atk: true, mz: -1 }); run(R, S, 10); assert.ok(S.b.pct > 0 && S.b.vy > 0, '突き上げが上の相手に当たる'); }
+    { const S = match(R); put(R, S, 0, 0, 0, 1.2); run(R, S, 1, { atk: true, mz: 1 }); run(R, S, 10); assert.ok(S.b.pct > 0 && !S.b.ground, '足払いで浮かせる'); }
     // 上にいる相手には上の強
     const U = match(R); put(R, U, 0, 0, 0.3, 0); U.b.y = 1.5; U.b.ground = false; U.b.vy = 0;
     run(R, U, 1, { strong: true }); assert.strictEqual(U.a.mv, 'us');
@@ -88,7 +99,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(T.a.ground && SURF_ID(R, T.a) === 'step' && Math.abs(T.a.y - st.y1) < 1e-6, 'ジャンプで段に上がる');
     // 強い技で、% が高い相手を場外へ（奥へも）
     const K = match(R); put(R, K, 5, -2, 5, -3.3); K.b.pct = 180;
-    run(R, K, 1, { strong: true, mz: -1 }); run(R, K, 240);
+    run(R, K, 1, { strong: true, mz: -0.4 }); run(R, K, 240); // 少しだけ倒す＝自動（走りながら＝前の強）
     assert.ok(K.b.stocks === R.STOCKS - 1, '% が高いと強い技で場外（奥へ）');
   });
   const SURF_ID = (R, f) => (R.SURF[f.on] || {}).id;
@@ -112,6 +123,12 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     S = match(R); put(R, S, 0, 2, 4, 2);
     run(R, S, 20, { mz: -1, lock: true }); { const w = R.yawTo(S.a, S.b); assert.ok(S.a.z < 1 && Math.abs(Math.atan2(Math.sin(S.a.yaw - w), Math.cos(S.a.yaw - w))) < 0.06, 'ロック入：横へ動いても相手を向く'); }
     run(R, S, 10, { mz: 1 }); assert.ok(Math.abs(Math.cos(S.a.yaw) - 1) < 0.02, 'ロック切：進む向きを向く');
+    // 突進・連続技で前へ出ても、相手の手前で止まる（体が重ならない）
+    for (const mv of [['skill'], ['atk', 'atk', 'atk'], ['strong']]) {
+      S = match(R); S.a.job = 'sword'; put(R, S, -3, 0, 0.2, 0); let minD = 9;
+      for (const k of mv) { run(R, S, 1, { [k]: true, mx: 1 }); for (let i = 0; i < 30; i++) { R.step(S, { a: { mx: 1 }, b: {} }); minD = Math.min(minD, Math.hypot(S.a.x - S.b.x, S.a.z - S.b.z)); } }
+      assert.ok(minD >= R.GAP - 0.05, mv.join('+') + '：相手の手前で止まる ' + minD.toFixed(2));
+    }
     S = match(R); put(R, S, 0, 0, 1.1, 0); S.a.yaw = Math.PI / 2 + 0.8; run(R, S, 1, { atk: true }); assert.ok(Math.abs(S.a.yaw - Math.PI / 2) < 1e-6, 'ロック切：近くなら相手へ向き直る（小さい角度）');
     S = match(R); put(R, S, 0, 0, 1.1, 0); S.a.yaw = -Math.PI / 2; run(R, S, 1, { atk: true }); assert.ok(Math.abs(S.a.yaw - (-Math.PI / 2 + R.TURN.max)) < 1e-6 || Math.abs(S.a.yaw - (-Math.PI / 2 - R.TURN.max)) < 1e-6, 'ロック切：うしろの相手へは少しだけ');
     S = match(R); put(R, S, 0, 0, 1.1, 0); S.a.yaw = -Math.PI / 2; run(R, S, 1, { atk: true, lock: true }); assert.ok(Math.abs(S.a.yaw - Math.PI / 2) < 1e-6, 'ロック入：技は相手の方へ');

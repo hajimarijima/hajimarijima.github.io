@@ -116,12 +116,13 @@ export function npcInput(rank = 2, seed = 'npc') {
     if (mv.proj && dist > 2.8 && dist < 9 && Math.abs(dy) < 1.2 && me.cd <= 0 && rng() < L.aim) { o.skill = true; return { o, t: 0.1, tap: true }; }
     // 近い：技を出す
     if (dist < 1.6 && Math.abs(dy) < 1.3) {
-      if (foe.pct > 85 && rng() < L.kill && safe(me, 'fs', ux, uz)) { o.strong = true; o.mx = ux; o.mz = uz; return { o, t: 0.1, tap: true }; }
+      if (foe.pct > 85 && rng() < L.kill && safe(me, 'fs', ux, uz)) { o.strong = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; } // 少しだけ倒す＝自動で前の強（相手の方へ）
+      if (uz > 0.75 && rng() < 0.15) { o.atk = true; o.mz = 1; return { o, t: 0.1, tap: true }; } // 相手が手前＝下＋弱の足払い
       if (rng() < 0.25 && me.cd <= 0 && !mv.proj && safe(me, skillOf(me.job), ux, uz)) { o.skill = true; return { o, t: 0.1, tap: true }; }
       if (rng() < 0.25) { o.strong = true; return { o, t: 0.1, tap: true }; } // 止まって＝まわし斬り
       o.atk = true; return { o, t: 0.06, tap: true };
     }
-    if (dist < 1.6 && dy > 1.2) { if (me.ground && rng() < 0.6) o.strong = true; else o.jump = true; return { o, t: 0.1, tap: true }; }
+    if (dist < 1.6 && dy > 1.2) { if (me.ground && rng() < 0.3) { o.atk = true; o.mz = -1; } else if (me.ground && rng() < 0.6) o.strong = true; else o.jump = true; return { o, t: 0.1, tap: true }; } // 上の相手：上＋弱の突き上げ・上の強
     if (!me.ground && dist < 1.8 && Math.abs(dy) < 1.6) { o.atk = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; }
     // 近づく。ときどき横へ回りこむ
     if (rng() < L.circle) side = rng() < 0.5 ? 1 : -1;

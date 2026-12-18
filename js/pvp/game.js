@@ -267,7 +267,7 @@ function poseFighter(V, f, t, dt, foe) {
   else if (f.st === 'atk' && mv) {
     const p = f.t < mv.t0 ? 0.5 * (f.t / mv.t0) : f.t < mv.t1 ? 0.5 + 0.25 * ((f.t - mv.t0) / Math.max(0.01, mv.t1 - mv.t0)) : 0.75 + 0.25 * Math.min(1, (f.t - mv.t1) / Math.max(0.01, mv.t2 - mv.t1));
     const sty = styleOf(f);
-    if (sty) { animate(obj, 'idle', t); const a = attackKey(f, mv, sty); applyKey(V, a.k, f.ground); V.phase = a.phase; if (f.mv === 'rise') lean.rotation.y = Math.min(1, p) * Math.PI * 2; }
+    if (sty) { animate(obj, 'idle', t); const a = attackKey(f, mv, sty); applyKey(V, a.k, f.ground); V.phase = a.phase; if (foe && !(foe.dead > 0) && Math.hypot(foe.x - f.x, foe.z - f.z) < R.GAP + 0.35) lean.position.z = 0; /* 相手が近い時は踏み込みの見た目も出さない（体が重ならない） */ if (f.mv === 'rise') lean.rotation.y = Math.min(1, p) * Math.PI * 2; }
     else if (mv.proj) { animate(obj, 'idle', t); holdPose(obj, 'aim', Math.min(1, f.t / mv.t0)); if (P.larm && f.job !== 'bow') P.larm.rotation.set(-1.2 * Math.min(1, f.t / mv.t0), 0, -0.2); }
     else { animate(obj, 'strike', t, Math.min(0.999, p)); }
     if (!f.ground && f.mv !== 'rise') { P.rleg.rotation.x = -0.7; P.lleg.rotation.x = 0.3; }
