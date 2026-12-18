@@ -173,6 +173,15 @@ export function makeFx(scene, cam) {
   };
   // 地面を走る輪（地割れ・呪いの輪・いやしの陣）
   const ringFx = (x, y, z, color, size = 3) => { if (!room(1)) return; const m = new THREE.Mesh(plane, add(color, glowTex, 0.9)); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.08, z); put(m, { life: 0.45, grow: size, fade: true }); };
+  // ため：まわりから光の粒が体へ集まる。kind＝spark（すじ）・orb（丸い光）・swirl（うずを巻く）。職業で変える
+  const gather = (x, y, z, color, kind = 'orb', r = 1.5) => {
+    for (let i = room(kind === 'spark' ? 2 : 3); i > 0; i--) {
+      const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.3) * Math.PI * 0.6, d = new V3(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), rr = r * (0.8 + Math.random() * 0.4), T = 0.28;
+      const px = x + d.x * rr, py = y + d.y * rr, pz = z + d.z * rr;
+      if (kind === 'spark') { const s = new THREE.Mesh(plane, nrm(i % 2 ? 0xffffff : color, streakTex)); s.position.set(px, py, pz); s.scale.set(0.5, 0.07, 1); put(s, { vx: -d.x * rr / T, vy: -d.y * rr / T, vz: -d.z * rr / T, life: T, aim: true }); }
+      else { const s = sprite(i % 3 ? color : 0xffffff, glowTex); s.position.set(px, py, pz); s.scale.setScalar(kind === 'swirl' ? 0.32 : 0.28); const tx = -Math.sin(a), tz = Math.cos(a), sw = kind === 'swirl' ? 5 : 0; put(s, { vx: -d.x * rr / T + tx * sw, vy: -d.y * rr / T, vz: -d.z * rr / T + tz * sw, life: T }); }
+    }
+  };
   const tick = (dt) => {
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i]; p.t += dt; const k = p.t / p.life;
@@ -195,7 +204,7 @@ export function makeFx(scene, cam) {
       if (p.wgrow) m.scale.setScalar(p.wgrow * (0.65 + 0.35 * k));
     }
   };
-  return { burst, flash, spark, stars, wind, streak, sigil, wave, rain, blast, pillar, bolt, spikes, ringFx, tick, count: () => list.length };
+  return { burst, flash, spark, stars, wind, streak, sigil, wave, rain, blast, pillar, bolt, spikes, ringFx, gather, tick, count: () => list.length };
 }
 
 // 武器の軌跡：手元と刃先の 2 点を毎コマ足して、帯にする。刃先は白く濃く、手元と古い所ほどすける

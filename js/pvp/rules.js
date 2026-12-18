@@ -150,6 +150,10 @@ export function moveList(job) {
   const n = (k) => MOVES[jobMove(job, k)].name, s = SKILLS[job] || SKILLS.sword;
   return { atk: { side: n('jab'), up: n('jup'), down: n('jlow') }, strong: { side: n('fs'), up: n('us'), down: n('ds') }, skill: { n: MOVES[s.n].name, side: MOVES[s.side].name, up: MOVES[s.up].name, down: MOVES[s.down].name }, air: { side: n('fair'), up: n('uair'), down: n('dair') } };
 }
+// 強のため（12/19 本人「強攻撃はためってありますか？しっかり。何なら追加して」）：地上の強（横・上・下）は押している間ためる。
+//   最大 1 秒（そこから 2 秒までは持っていられる）。はなすと出る。ためた分だけ ダメージ ×最大 1.6・吹っ飛び ×最大 1.5・飛び道具は速く遠くまで
+export const CHARGE = { max: 1.0, hold: 2.0, dmg: 0.6, kb: 0.5, far: 0.6 };
+const CHARGE_SLOTS = new Set(['fs', 'us', 'ds']);
 export const SKILL_OF = Object.fromEntries(Object.entries(SKILLS).map(([k, v]) => [k, v.n])); // そのまま出すスキル
 export const skillOf = (job) => SKILL_OF[job] || 'sk_sword';
 
@@ -225,7 +229,7 @@ function startMove(S, f, key, foe, lock = true) {
     if (lock) f.yaw = want;
     else if (Math.hypot(foe.x - f.x, foe.z - f.z) < TURN.near) { const d = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw)); f.yaw += Math.max(-TURN.max, Math.min(TURN.max, d)); }
   }
-  f.st = 'atk'; f.mv = key; f.t = 0; f.hitDone = false;
+  f.st = 'atk'; f.mv = key; f.t = 0; f.hitDone = false; f.chg = 0; f.charging = false;
   if (mv.rise) { f.vy = mv.vy; f.ground = false; f.on = -1; f.helpless = true; const d = fwd(f.yaw); f.vx = d.x * 2.5; f.vz = d.z * 2.5; }
   if (mv.hop) { const d = fwd(f.yaw); f.vx = -d.x * mv.hop.back; f.vz = -d.z * mv.hop.back; f.vy = mv.hop.vy; f.ground = false; f.on = -1; }
   if (mv.selfHeal && f.hp < HP) { f.hp = Math.min(HP, f.hp + mv.selfHeal); f.pct = (HP - f.hp) * 1.6; S.ev.push({ t: 'heal', who: f.side, n: mv.selfHeal }); }
@@ -237,7 +241,8 @@ function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false
 function shoot(S, f, mv, foe) {
   const P = mv.proj, live = foe && !foe.dead;
   if (live && P.up === undefined && !P.trap) f.yaw = yawTo(f, foe);
-  const base = { from: f.side, mv: f.mv, r: P.r, life: P.life, kind: P.kind, big: !!P.big };
+  const c = f.chg || 0, far = 1 + CHARGE.far * c, sp = 1 + CHARGE.far * 0.4 * c; // ためた矢・火の玉は速く遠くまで
+  const base = { from: f.side, mv: f.mv, r: P.r * (1 + 0.25 * c), life: P.life * far, kind: P.kind, big: !!P.big || c > 0.5, chg: c };
   if (P.rain) { // 相手の上（相手がいなければ前）から降らせる。少しずつずらして並べる
     const c = live ? foe : { x: f.x + fwd(f.yaw).x * 4, z: f.z + fwd(f.yaw).z * 4, y: f.y }, sd = fwd(f.yaw + Math.PI / 2);
     for (let i = 0; i < P.rain; i++) { const o = (i - (P.rain - 1) / 2) * 0.7, back = ((i * 7) % 3 - 1) * 0.6; S.proj.push({ ...base, x: c.x + sd.x * o + fwd(f.yaw).x * back, y: c.y + 6 + i * 0.9, z: c.z + sd.z * o + fwd(f.yaw).z * back, vx: 0, vy: -P.v, vz: 0 }); }
@@ -247,7 +252,7 @@ function shoot(S, f, mv, foe) {
   } else {
     const n = P.n || 1, aimY = P.up !== undefined ? 0 : live ? clamp((foe.y + 1.0 - (f.y + 1.15)) / Math.max(1, Math.hypot(foe.x - f.x, foe.z - f.z)), -0.5, 0.5) : 0;
     const up = ((P.up || 0) * Math.PI) / 180, h = Math.cos(up), vy = P.up !== undefined ? Math.sin(up) : aimY;
-    for (let i = 0; i < n; i++) { const d = fwd(f.yaw + (((i - (n - 1) / 2) * (P.spread || 0)) * Math.PI) / 180); S.proj.push({ ...base, x: f.x + d.x * 0.7, y: f.y + 1.15, z: f.z + d.z * 0.7, vx: d.x * P.v * h, vy: vy * P.v, vz: d.z * P.v * h }); }
+    for (let i = 0; i < n; i++) { const d = fwd(f.yaw + (((i - (n - 1) / 2) * (P.spread || 0)) * Math.PI) / 180), v = P.v * sp; S.proj.push({ ...base, x: f.x + d.x * 0.7, y: f.y + 1.15, z: f.z + d.z * 0.7, vx: d.x * v * h, vy: vy * v, vz: d.z * v * h }); }
   }
   S.ev.push({ t: 'shoot', who: f.side, kind: P.kind, mv: f.mv });
 }
@@ -270,7 +275,19 @@ function control(S, f, inp, foe) {
   if (f.st === 'broken') { f.stun -= DT; if (f.stun <= 0) { f.st = 'idle'; f.shield = SHIELD.max * 0.4; } return; }
   if (f.st === 'dodge') { f.t += DT; if (f.t >= 0.36) { f.st = f.ground ? 'idle' : 'fall'; f.vx = f.vz = 0; } return; }
   if (f.st === 'atk') {
-    const mv = MOVES[f.mv]; f.t += DT;
+    const mv = MOVES[f.mv];
+    if (f.charging) { // ため：押している間は振りかぶったまま（前へは出ない）。はなすか 2 秒で出る
+      if (inp.strong && f.chgT < CHARGE.hold) {
+        const was = f.chgT; f.chgT += DT; f.chg = Math.min(1, f.chgT / CHARGE.max);
+        if (was < CHARGE.max && f.chgT >= CHARGE.max) S.ev.push({ t: 'full', who: f.side });
+        f.t = Math.min(f.t + DT, mv.t0 * 0.55);
+        if (lock) f.yaw = yawTo(f, foe);
+        if (f.ground) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
+        return;
+      }
+      f.charging = false; S.ev.push({ t: 'release', who: f.side, chg: f.chg });
+    }
+    f.t += DT;
     if (mv.lunge && f.t >= mv.t0 * 0.6 && f.t <= mv.t1) { const d = fwd(f.yaw), k = mv.lunge * (f.ground || mv.air ? 1 : 0.7); f.vx = d.x * k; f.vz = d.z * k; }
     else if (f.ground && !mv.lunge) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
     if (mv.proj && !f.hitDone && f.t >= mv.t0) { f.hitDone = true; shoot(S, f, mv, foe); }
@@ -298,11 +315,13 @@ function control(S, f, inp, foe) {
     const auto = { air: dy > 1.2 && near < 2.5 ? 'uair' : dy < -1.2 && near < 2.5 ? 'dair' : 'fair', strong: dy > 1.2 && near < 2.5 ? 'us' : moving ? 'fs' : 'ds' };
     let key = pickMove(strong ? 'strong' : 'atk', dir, !f.ground, auto);
     if (key === 'jab') { f.jabN = f.jabT > 0 ? f.jabN + 1 : 1; f.jabT = 0.45; if (f.jabN >= 3) key = 'jab3'; } else if (f.ground) f.jabT = 0;
+    const chg = strong && f.ground && CHARGE_SLOTS.has(key); // 地上の強はためられる
     key = jobMove(f.job, key); // 職業ごとの技へ
-    if (!dir) return startMove(S, f, key, foe, lock);
+    const begin = (o, lk) => { startMove(S, f, key, o, lk); if (chg) { f.charging = true; f.chgT = 0; S.ev.push({ t: 'charge', who: f.side }); } };
+    if (!dir) return begin(foe, lock);
     // 倒した向きへ出す。横はその横へ（ロック入＝相手の方・切＝近い相手へ少し向き直る）。上＝奥へ・下＝手前へ
-    if (dir === 'side') { f.yaw = mx > 0 ? Math.PI / 2 : -Math.PI / 2; return startMove(S, f, key, foe, lock); }
-    f.yaw = dir === 'up' ? Math.PI : 0; return startMove(S, f, key, null);
+    if (dir === 'side') { f.yaw = mx > 0 ? Math.PI / 2 : -Math.PI / 2; return begin(foe, lock); }
+    f.yaw = dir === 'up' ? Math.PI : 0; return begin(null);
   }
   // ジャンプ（2 段まで）
   if (pressed(f, inp, 'jump') && !f.helpless) {
@@ -367,9 +386,9 @@ function walls(f) {
 }
 
 // 当てる
-function strike(S, u, v, mv, dir, pos) {
+function strike(S, u, v, mv, dir, pos, chg = 0) {
   if (v.inv > 0 || v.dead || v.down > 0) return false;
-  const dmg = Math.round(mv.dmg * (u.pow || 1) * 10) / 10;
+  const dmg = Math.round(mv.dmg * (u.pow || 1) * (1 + CHARGE.dmg * chg) * 10) / 10;
   if (v.st === 'guard') { // ガード中はどちらから来ても受ける（盾が減る・少し押される）
     v.shield -= dmg * 1.3; const p = Math.min(6, 2 + dmg * 0.3); v.vx = dir.x * p; v.vz = dir.z * p; u.lag = Math.max(u.lag, 0.05);
     S.ev.push({ t: 'block', who: v.side, by: u.side, x: pos.x, y: pos.y, z: pos.z });
@@ -381,7 +400,7 @@ function strike(S, u, v, mv, dir, pos) {
   const downed = v.hp <= 0; // 体力 0：ダウン（今の一撃では大きく飛ぶ）
   const armored = !downed && v.st === 'atk' && MOVES[v.mv] && MOVES[v.mv].armor && v.t < MOVES[v.mv].t1 && mv.dmg < 10;
   if (armored) { S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb: 0, x: pos.x, y: pos.y, z: pos.z, armor: true, mv: mv.name }); return true; }
-  const kb = knockback(mv, v.pct, v.weight), a = (mv.ang * Math.PI) / 180;
+  const kb = knockback(mv, v.pct, v.weight) * (1 + CHARGE.kb * chg), a = (mv.ang * Math.PI) / 180;
   v.vx = Math.cos(a) * kb * dir.x; v.vz = Math.cos(a) * kb * dir.z; v.vy = Math.sin(a) * kb;
   if (v.ground && v.vy < 0) v.vy = -v.vy * 0.6; // 地上で下へ打たれたら少しはねる
   if (v.vy > 0.5) { v.ground = false; v.on = -1; }
@@ -389,7 +408,7 @@ function strike(S, u, v, mv, dir, pos) {
   if (downed) { v.stocks--; v.falls++; u.kos++; v.down = v.stocks > 0 ? 1.6 : 99; v.st = 'down'; v.stun = 0; S.ev.push({ t: 'down', who: v.side, left: v.stocks }); }
   v.yaw = Math.atan2(-dir.x, -dir.z); // 打たれた方を向く
   const stop = Math.min(0.14, 0.04 + dmg * 0.006); u.lag = Math.max(u.lag, stop * 0.6); v.lag = Math.max(v.lag, stop);
-  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, sk: !!mv.skill, big: kb > 14, dx: dir.x, dz: dir.z });
+  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, sk: !!mv.skill, chg, big: kb > 14 || chg > 0.9, dx: dir.x, dz: dir.z });
   return true;
 }
 const dirFrom = (u, v) => { const dx = v.x - u.x, dz = v.z - u.z, d = Math.hypot(dx, dz); if (d < 0.05) return fwd(u.yaw); return { x: dx / d, z: dz / d }; };
@@ -400,13 +419,13 @@ function hits(S) {
     if (u.st !== 'atk' || u.hitDone || u.dead) continue;
     const mv = MOVES[u.mv];
     if (mv.proj || u.t < mv.t0 || u.t > mv.t1) continue;
-    for (const c of hitSpheres(u, mv)) if (sphereHitsBody(c, v)) { if (strike(S, u, v, mv, mv.spin ? dirFrom(u, v) : fwd(u.yaw), c)) { u.hitDone = true; break; } }
+    for (const c of hitSpheres(u, mv)) if (sphereHitsBody(c, v)) { if (strike(S, u, v, mv, mv.spin ? dirFrom(u, v) : fwd(u.yaw), c, u.chg || 0)) { u.hitDone = true; break; } }
   }
   // 飛び道具
   for (const p of S.proj) {
     p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT; p.life -= DT;
     const v = S[other(p.from)], u = S[p.from], sp = Math.hypot(p.vx, p.vz) || 1;
-    if (p.life > 0 && !v.dead && sphereHitsBody(p, v)) { strike(S, u, v, MOVES[p.mv], { x: p.vx / sp, z: p.vz / sp }, p); p.life = 0; }
+    if (p.life > 0 && !v.dead && sphereHitsBody(p, v)) { strike(S, u, v, MOVES[p.mv], { x: p.vx / sp, z: p.vz / sp }, p, p.chg || 0); p.life = 0; }
     for (const s of SURF) if (s.solid && inXZ(s, p.x, p.z) && p.y < s.y1 && p.y > s.y0) p.life = 0; // 足場に当たったら消える
   }
   S.proj = S.proj.filter((p) => p.life > 0);

@@ -45,6 +45,7 @@ const LOCK_KEY = 'town.pvp.lock'; // いつも相手を見る（入・切）
 const JOB_KEY = 'town.pvp.job', NJOB_KEY = 'town.pvp.npcjob'; // えらんだ職業（自分・相手）
 const slotOf = (k) => (k || '').replace(/^[bmhkc]_/, ''); // 職業ごとの技 → もとの技（b_fs → fs）
 const HEAVY = new Set(['fs', 'us', 'ds', 'dair', 'jab3']);
+const GATHER = { sword: 'spark', knight: 'spark', bow: 'spark', mage: 'orb', hex: 'swirl', cleric: 'orb' }; // ための粒の形（職業ごと）
 
 function addStyle() {
   if (document.getElementById('pv-css')) return;
@@ -108,6 +109,9 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-njobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pv-nj{height:34px;padding:0 2px;border-radius:12px;border:2px solid #4a3a66;background:#241a36;color:#e6dcff;font:inherit;font-size:13px;font-weight:900;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0a0612}
 .pv-nj.on{border-color:#ffc84a;color:#fff4c0;background:#4a3618}
+.pv-chg{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(var(--c1) calc(var(--chg,0)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 58%,#000 59%);mask:radial-gradient(circle,transparent 58%,#000 59%);filter:drop-shadow(0 0 4px var(--glow));transition:opacity .1s}
+.pv-b.chg .pv-chg{opacity:1}
+.pv-b.full .pv-chg{background:conic-gradient(#fff 360deg,transparent 0);box-shadow:0 0 14px #fff,0 0 22px var(--glow)}
 .pv-rules{margin:0;padding:8px 10px;border-radius:14px;background:#1c1529;border:1px solid #3a2e52;display:flex;flex-direction:column;gap:4px}
 .pv-rules p{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#e2d8f6;white-space:nowrap;overflow:hidden}
 .pv-rules p b{flex:none;width:4.6em;color:#fff}
@@ -291,6 +295,13 @@ function poseFighter(V, f, t, dt, foe) {
   if (V.bub.visible) { const s = 0.75 + 0.45 * (f.shield / R.SHIELD.max); V.bub.scale.set(s, s * 1.1, s); V.bub.position.set(f.x, f.y + 0.95, f.z); V.bub.rotation.y = V.yaw + Math.PI / 2; V.bub.material.opacity = Math.min(1, 0.55 + V.gflash * 4); V.gflash = Math.max(0, V.gflash - dt); }
   // 打たれた瞬間は体が白く光る
   if (V.flash > 0 || V.lit) { V.flash = Math.max(0, V.flash - dt); const k = V.flash > 0 ? 0.6 : 0; for (const m of V.mats) if (m.emissive) m.emissive.setRGB(k, k, k); V.lit = k > 0; }
+  // ため：体が職業の色で光る（ためるほど強く・脈打つ）。満タンは白く光る。少しふるえる
+  if (f.charging && f.st === 'atk') {
+    const c = jobFx(f.job).main, full = f.chg >= 1, k = full ? 0.07 + 0.04 * Math.sin(t * 30) : 0.05 * f.chg; // 立体感が消えないよう うっすら
+    const r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
+    for (const m of V.mats) if (m.emissive) m.emissive.setRGB(r * k, g * k, b * k); V.lit = true;
+    root.position.x += Math.sin(t * 70) * 0.012 * f.chg;
+  }
   // 武器の軌跡：振っている間だけ、手元と刃先を足していく（速い所は間を埋める）
   const swinging = f.st === 'atk' && mv && V.phase && (V.phase === 'swing' || (V.phase === 'hold' && f.t < mv.t1 + 0.05)) && f.t >= mv.t0 - 0.02;
   const fxc = mv && mv.skill ? jobFx(f.job).main : HEAVY.has(slotOf(f.mv)) ? 0xffd870 : 0xd8ecff;
@@ -369,6 +380,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
           <div class="pv-rules">
             <p>${svg('heart', 16, '#ff7a8a')}<b>ハート 3</b>時間 3 分・体力 0 で 1 つへる</p>
             <p>${svg('swords', 16, '#ffb070')}<b>体力</b>へるほど遠くへ飛ぶ・場外はない</p>
+            <p>${svg('zap', 16, '#ffd84a')}<b>ため</b>強を長押し（最大 1 秒）で強く遠くへ</p>
             <p>${svg('zap', 16, '#ffd84a')}<b>操作</b>${touchy() ? '左のスティックの向き＋ボタンで技が変わる' : 'W A S D の向き＋J K L で技が変わる'}</p>
           </div>
         </section>
@@ -394,7 +406,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-hp"><b id="pvl${s}"></b><i id="pvp${s}"></i></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
     root.innerHTML = `<section class="pv-app pv-bt">
       <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span><button type="button" class="pv-lock" id="pvlock" aria-pressed="false"><i></i><span>相手を見る</span></button><span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
-      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div><svg class="pv-arw" id="pvarw" viewBox="0 0 34 34" aria-hidden="true"><path d="M31 17 8 4.5 12.5 17 8 29.5Z" fill="#ff6a5a" stroke="#2a0806" stroke-width="2.4" stroke-linejoin="round"/></svg>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
+      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div><svg class="pv-arw" id="pvarw" viewBox="0 0 34 34" aria-hidden="true"><path d="M31 17 8 4.5 12.5 17 8 29.5Z" fill="#ff6a5a" stroke="#2a0806" stroke-width="2.4" stroke-linejoin="round"/></svg>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : k === 'strong' ? '<i class="pv-chg"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
       ${pad ? '' : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
     </section>`;
     const host = root.querySelector('#pvst');
@@ -461,7 +473,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       }
     }
     const big = (text, cls = '') => { const el = document.createElement('div'); el.className = 'pv-big ' + cls; el.textContent = text; host.append(el); setTimeout(() => el.remove(), 1150); };
-    const skB = root.querySelector('.pv-b[data-k="skill"]');
+    const skB = root.querySelector('.pv-b[data-k="skill"]'), stB = root.querySelector('.pv-b[data-k="strong"]');
     const hud = () => {
       for (const s of ['a', 'b']) {
         const f = S[s], k = Math.max(0, f.hp) / R.HP, el = root.querySelector('#pvp' + s); // 体力のゲージ（へった分は白く残ってから縮む）
@@ -473,6 +485,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         if (skB.classList.contains('cd') && !wait) { skB.classList.remove('ready'); void skB.offsetWidth; skB.classList.add('ready'); }
         skB.classList.toggle('cd', wait); skB.style.setProperty('--cd', (1 - k).toFixed(3));
       }
+      if (stB) { const f = S.a, on = !!(f.charging && f.st === 'atk'); stB.classList.toggle('chg', on); stB.classList.toggle('full', on && f.chg >= 1); stB.style.setProperty('--chg', on ? f.chg.toFixed(3) : '0'); } // 強のボタン：ためた分だけ輪がのびる・満タンで白く光る
       const c = root.querySelector('#pvclock'); c.textContent = clock(S.time); c.classList.toggle('low', S.time <= 30);
     };
     const groundY = (f) => { const g = R.groundUnder(f.x, f.z, f.y + 0.01); return g ? g.y1 : f.y; };
@@ -532,6 +545,9 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         else if (e.t === 'break') { big('ガードがこわれた！'); sfx('guard'); }
         else if (e.t === 'shoot') sfx(e.kind === 'arrow' || e.kind === 'trap' ? 'bow' : e.kind === 'fire' ? 'fire' : e.kind === 'slash' ? 'swish' : 'cast', 0.6);
         else if (e.t === 'heal') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 10, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.45); }
+        else if (e.t === 'charge') { const f = S[e.who]; sfx('wind', 0.3); V[e.who].chgT = 0; fx.flash(f.x, f.y + 1, f.z, jobFx(f.job).main, 1.2, 0.2); }
+        else if (e.t === 'full') { const f = S[e.who], c = jobFx(f.job).main; fx.flash(f.x, f.y + 1.1, f.z, 0xffffff, 3, 0.22); fx.flash(f.x, f.y + 1.1, f.z, c, 3.6, 0.35); fx.stars(f.x, f.y + 1.4, f.z, 6, 0xfff2a0); sfx('chime', 0.8); }
+        else if (e.t === 'release') { const f = S[e.who]; if (e.chg > 0.3) { const c = jobFx(f.job).main, fw = R.fwd(f.yaw); fx.flash(f.x + fw.x * 0.6, f.y + 1.1, f.z + fw.z * 0.6, c, 1.6 + 2 * e.chg, 0.25); fx.burst(f.x, f.y + 1, f.z, Math.round(4 + 8 * e.chg), c, 5, 0.14, 0.3); sfx('wind', 0.35 + 0.4 * e.chg); } if (e.chg >= 1) sfx('crit', 0.5); }
         else if (e.t === 'jump2') { const f = S[e.who]; fx.burst(f.x, f.y, f.z, 6, 0xffffff, 2.5, 0.14, 0.3); }
         else if (e.t === 'move' && e.mv === 'sk_cleric') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); }
         else if (e.t === 'down') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 20, 0xffe27a, 8, 0.22, 0.55); fx.stars(f.x, f.y + 1.2, f.z, 8); big('ダウン！', 'ko'); sfx('death', 0.7); }
@@ -574,6 +590,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         const o = S[s === 'a' ? 'b' : 'a'];
         if (f.st === 'tumble' && !(f.dead > 0) && sp > 9 && hitStop <= 0 && Math.hypot(f.x - o.x, f.z - o.z) > 2) { V[s].windT -= fdt; if (V[s].windT <= 0) { V[s].windT = 0.035; fx.wind(f.x, f.y, f.z, f.vx, f.vy, f.vz); } }
       }
+      for (const s of ['a', 'b']) { const f = S[s], v = V[s]; if (!(f.charging && f.st === 'atk') || fdt <= 0) continue; v.chgT = (v.chgT || 0) - fdt; if (v.chgT <= 0) { v.chgT = f.chg >= 1 ? 0.05 : 0.07; fx.gather(f.x, f.y + 1.05, f.z, jobFx(f.job).main, GATHER[f.job] || 'orb', 1.3 + 0.4 * (1 - f.chg)); if (f.chg >= 1 && Math.random() < 0.35) fx.flash(f.x + (Math.random() - 0.5) * 0.8, f.y + 0.6 + Math.random() * 1.2, f.z + (Math.random() - 0.5) * 0.8, 0xffffff, 0.8, 0.12); } } // ため：光の粒が集まる。満タンはキラキラ
       projs(); fx.tick(hitStop > 0 ? 0 : fdt); camera(dt); hud(); seeThrough(dt);
       if (kick.t < 0.2) { kick.t += dt; const k = kick.a * Math.exp(-kick.t * 20) * Math.sin(kick.t * 75); cam.position.y += k; cam.position.x += k * 0.4; } // 強く当たった時だけ、ほんの一瞬はねる
       world.tick(t, fdt);

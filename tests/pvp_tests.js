@@ -191,6 +191,24 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.strictEqual(R.npcFighter(R.NPCS[0], 10, 'mage').job, 'mage'); assert.strictEqual(R.npcFighter(R.NPCS[0], 10, 'auto').job, R.NPCS[0].job);
   });
 
+  at('対戦：強のため（長押しの間ためる・はなすと出る・ためるほど強く遠く・満タンの合図・最大 1 秒）', async () => {
+    const R = await imp('js/pvp/rules.js');
+    const hit = (hold) => { const S = match(R); put(R, S, 0, 0, 1.1, 0); run(R, S, 1, { strong: true }); const ev = []; for (let i = 0; i < hold; i++) { R.step(S, { a: { strong: true }, b: {} }); ev.push(...S.ev); S.ev.length = 0; if (i === Math.floor(hold / 2)) { assert.ok(S.a.charging && S.b.pct === 0, 'ためている間は出ない'); } } run(R, S, 40); return { S, ev }; };
+    const tap = hit(0), half = hit(30), full = hit(70);
+    assert.ok(tap.S.b.pct > 0 && half.S.b.pct > tap.S.b.pct && full.S.b.pct > tap.S.b.pct * 1.45, `ためるほど強い ${tap.S.b.pct.toFixed(1)} / ${half.S.b.pct.toFixed(1)} / ${full.S.b.pct.toFixed(1)}`);
+    assert.ok(full.ev.filter((e) => e.t === 'full').length === 1 && !half.ev.some((e) => e.t === 'full'), '満タン（1 秒）の合図は 1 回');
+    { const S = match(R); put(R, S, 0, 0, 1.1, 0); run(R, S, 1, { strong: true }); run(R, S, 200, { strong: true }); assert.ok(!S.a.charging && S.b.pct > 0, '2 秒持つと出る'); }
+    { const S = match(R); put(R, S, 0, 0, 1.1, 0); S.a.y = 2; S.a.ground = false; S.a.on = -1; run(R, S, 1, { strong: true }); assert.ok(!S.a.charging, '空中の強はためない'); }
+    // 弓の強い矢：ためると遠くまで
+    const reach = (hold) => { const S = R.newMatch(R.makeFighter({ job: 'bow' }), R.makeFighter({ job: 'sword' })); S.start = 0; put(R, S, -6, 2.5, 6, 6.2); S.a.yaw = Math.PI / 2; run(R, S, 1, { strong: true, mx: 1 }); run(R, S, hold, { strong: true, mx: 1 }); let far = 0; for (let i = 0; i < 30 && !far; i++) { R.step(S, {}); for (const p of S.proj) far = Math.hypot(p.vx, p.vy, p.vz) * p.life; } return far; }; // 届く長さ＝速さ×残りの時間（囲いの壁で止まる前の力）
+    { const r0 = reach(0), r1 = reach(65); assert.ok(r0 > 0 && r1 > r0 * 1.8, `矢はためると遠くまで ${r0.toFixed(1)} → ${r1.toFixed(1)}`); }
+    // 画面：体が光る・粒が集まる・満タンの合図・スマホの強のボタンに輪
+    const g = read('js/pvp/game.js'), x = read('js/pvp/fx.js');
+    assert.ok(/f\.charging && f\.st === 'atk'[^\n]*\n[^\n]*emissive|emissive[\s\S]{0,400}f\.charging/.test(g) || /if \(f\.charging && f\.st === 'atk'\) \{/.test(g), 'ためている間 体が光る');
+    assert.ok(/fx\.gather\(/.test(g) && /const gather = /.test(x) && /e\.t === 'full'/.test(g) && /class=\\?"pv-chg/.test(g) && /\.pv-b\.full \.pv-chg/.test(g), '粒が集まる・満タンの合図・強のボタンの輪');
+    assert.ok(/K', '強（長押しでため）'/.test(read('js/pvp/opponent.js')), 'キーの一覧に長押し');
+  });
+
   at('対戦：NPC 3D（つよいほど勝つ・奥行きも使う・足場に乗り降りする・囲いの中）・自分の装備が効く', async () => {
     const R = await imp('js/pvp/rules.js'), O = await imp('js/pvp/opponent.js');
     let zUse = 0, plat = 0;

@@ -9,7 +9,7 @@ const NONE = () => ({ mx: 0, my: 0, mz: 0, jump: false, atk: false, strong: fals
 const NPC0 = () => ({ ...NONE(), lock: true }); // NPC はいつも相手を見る
 
 // キーボード：W A S D／矢印で 360 度動く・スペースでジャンプ・J 弱・K 強（走りながら＝前の強・止まって＝まわし斬り）・L スキル（2 段ジャンプのあと＝上昇）・Shift か U でガード（＋方向でよける）
-export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強'], ['L', 'スキル'], ['Shift', 'ガード'], ['Q', '相手を見る'], ['向き', '＋技で技が変わる']];
+export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強（長押しでため）'], ['L', 'スキル'], ['Shift', 'ガード'], ['Q', '相手を見る'], ['向き', '＋技で技が変わる']];
 export function keyInput(target = window) {
   const down = new Set();
   const map = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Space: 'jump', KeyI: 'jump', KeyJ: 'atk', KeyZ: 'atk', KeyK: 'strong', KeyX: 'strong', KeyL: 'skill', KeyC: 'skill', ShiftLeft: 'guard', ShiftRight: 'guard', KeyU: 'guard' };
@@ -123,7 +123,7 @@ export function npcInput(rank = 2, seed = 'npc') {
       if (foe.hp < 25 && rng() < L.kill && safe(me, 'fs', ux, uz)) { o.strong = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; } // 少しだけ倒す＝自動で前の強（相手の方へ）
       if (uz > 0.75 && rng() < 0.15) { o.atk = true; o.mz = 1; return { o, t: 0.1, tap: true }; } // 相手が手前＝下＋弱の足払い
       if (rng() < 0.25 && me.cd <= 0 && !mv.proj && safe(me, skillOf(me.job), ux, uz)) { o.skill = true; return { o, t: 0.1, tap: true }; }
-      if (rng() < 0.25) { o.strong = true; return { o, t: 0.1, tap: true }; } // 止まって＝まわし斬り
+      if (rng() < 0.25) { o.strong = true; return rng() < L.kill * 0.4 ? { o, t: 0.35 + rng() * 0.5 } : { o, t: 0.1, tap: true }; } // 止まって＝まわし斬り（ときどき ためてから）
       o.atk = true; return { o, t: 0.06, tap: true };
     }
     if (dist < 1.6 && dy > 1.2) { if (me.ground && rng() < 0.3) { o.atk = true; o.mz = -1; } else if (me.ground && rng() < 0.6) o.strong = true; else o.jump = true; return { o, t: 0.1, tap: true }; } // 上の相手：上＋弱の突き上げ・上の強
