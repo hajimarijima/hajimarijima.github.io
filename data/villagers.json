@@ -4557,5 +4557,23 @@
   "hidden": false,
   "display": "rin_rin2423",
   "joinedAt": "23:09"
+ },
+ {
+  "key": "32ec539272",
+  "igId": "802f2adb496e9d40",
+  "name": "haneppi3",
+  "userHash": "fbe6843b102bb1e4",
+  "skin": 69,
+  "joined": "2026-12-19",
+  "joinedDay": 13,
+  "source": "comment",
+  "birthday": "07-03",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "haneppi3",
+  "via": "dm",
+  "joinedAt": "08:51"
  }
 ]
