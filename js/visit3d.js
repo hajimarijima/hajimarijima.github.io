@@ -67,7 +67,7 @@ const hideBanner = (ms = 0) => setTimeout(() => { if (banner) banner.hidden = tr
 
 async function startMyVisit(hostKey) {
   const TW = T(), W = await whoami();
-  if (!W.villager) { showBanner('遊びに行くには、自分の村人とつながってください。', `<a class="btn sub" href="me.html">${icon('circle-user', { size: 16 })}<span>自分の村人</span></a>`); return; }
+  if (!W.villager) { showBanner('遊びに行くには、自分の村人とつながってください。', `<a class="btn sub" href="me">${icon('circle-user', { size: 16 })}<span>自分の村人</span></a>`); return; }
   const me = W.villager, host = TW.villagers.find((v) => v.key === hostKey);
   const b = host && homeB(hostKey);
   if (!host || !b || !isHouse(b, TW.config)) { showBanner('その人の家が見つかりませんでした。'); hideBanner(5000); return; }

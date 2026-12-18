@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script>(function(){try{var m=location.pathname.match(/^(.*\/)(?:index|([^/]+))\.html$/);if(m)history.replaceState(history.state,'',m[1]+(m[2]||'')+location.search+location.hash)}catch(e){}})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>はじまり島</title>
 <!-- 手紙・掲示板のページはなくした（町の地図の左下のチャット欄 js/boardfeed.js があるため）。前のリンクから来た人は町の画面へ -->
@@ -9,9 +10,9 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
-<script>location.replace('index.html' + (/[?&]demo-me=1/.test(location.search) ? '?demo-me=1' : ''));</script>
+<script>location.replace('./' + (/[?&]demo-me=1/.test(location.search) ? '?demo-me=1' : ''));</script>
 </head>
 <body>
-<main class="wrap"><p class="muted"><a href="index.html">町の画面へ</a></p></main>
+<main class="wrap"><p class="muted"><a href="./">町の画面へ</a></p></main>
 </body>
 </html>

@@ -32,7 +32,7 @@ async function main() {
   // 管理者用の村人（staff）は公開の村人の一覧にいないので、本人の端末だけ /me から足した一覧で探す（前は見つからず、一覧の最初の人のページが出ていた）
   let v = D.active.find((x) => x.key === key) || D.villagers.find((x) => x.key === key);
   if (!v && key) v = (await loadAllVillagers().catch(() => [])).find((x) => x.key === key) || null;
-  if (!v && key) { document.getElementById('main').innerHTML = '<h1>村人</h1><p>この村人は見つかりませんでした（引っこした人かもしれません）。</p><p class="muted"><a href="people.html">村人の一覧を見る</a></p>'; return; }
+  if (!v && key) { document.getElementById('main').innerHTML = '<h1>村人</h1><p>この村人は見つかりませんでした（引っこした人かもしれません）。</p><p class="muted"><a href="people">村人の一覧を見る</a></p>'; return; }
   if (!v) v = D.active[0];
   if (!v) { document.getElementById('main').innerHTML = '<h1>村人</h1>' + emptyNote(D.config) + '<p class="muted"><a href="./">町を見る</a></p>'; return; }
   const L = D.life[v.key] || { gathered: { wood: 0, stone: 0, food: 0 }, built: [], diary: [] };
@@ -47,7 +47,7 @@ async function main() {
   if (tl.length) {
     const box = document.createElement('div'); box.className = 'titles badges';
     box.innerHTML = tl.map((b) => `<figure class="badge"${b.desc ? ` title="${esc(b.desc)}"` : ''}>${badgeIcon(b, 48)}<figcaption><b>${esc(b.name)}</b>${b.desc ? `<small>${esc(b.desc)}</small>` : ''}</figcaption></figure>`).join('') +
-      '<a class="bdgall" href="badges.html">バッジをぜんぶ見る</a>';
+      '<a class="bdgall" href="badges">バッジをぜんぶ見る</a>';
     nameEl.after(box);
   }
   // トレードの申し込み（指名つきの募集。data/market.json）：「〇〇さんからトレードの申し込み」。押すと遊ぶの「トレード」へ
@@ -56,7 +56,7 @@ async function main() {
     if (!asks.length) return;
     const nm = (k) => (D.villagers.find((x) => x.key === k) || { display: '村人' }).display;
     const box = document.createElement('div'); box.className = 'trask';
-    box.innerHTML = asks.slice(0, 3).map((p) => `<a href="play.html?tab=trade">${esc(nm(p.by))}さんからトレードの申し込み</a>`).join('');
+    box.innerHTML = asks.slice(0, 3).map((p) => `<a href="play?tab=trade">${esc(nm(p.by))}さんからトレードの申し込み</a>`).join('');
     (nameEl.parentNode.querySelector('.titles') || nameEl).after(box);
   }).catch(() => {});
   // 招待リンクは本人にだけ出す（ほかの人のページでは見出しごと隠したまま）
@@ -299,7 +299,7 @@ function buildForm(form, fields0, vals, onSave, locked = new Set(), { lookUsed =
 
 function renderProfile(v, config, ctx) {
   renderProfileView(v, config);
-  { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた ID で「<a href="login.html">ID でログイン</a>」すると、「自分の村人」のページでできます。</p>'; }
+  { const ab = document.getElementById('authbox'); if (ab) ab.innerHTML = '<p class="muted">自分の村人の設定は、DM で届いた ID で「<a href="login">ID でログイン</a>」すると、「自分の村人」のページでできます。</p>'; }
   const word = config.profileWord || 'プロフ';
   const sm = document.getElementById('pmbti'), mo = document.getElementById('pmonth'), da = document.getElementById('pday');
   sm.innerHTML = '<option value="">えらぶ</option>' + MBTI.map((m) => `<option>${m}</option>`).join('');

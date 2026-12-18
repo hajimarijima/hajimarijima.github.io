@@ -192,7 +192,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
   t('対戦：管理者だけ（遊ぶのタイル・ページの関所）・入力を作る所は分けてある（人どうしに替えられる）・受け口は使わない・スキルは魔法陣・決まりの言葉', () => {
     const m = read('js/play/main.js');
     assert.ok(/const pvpOn = !guest && bagStaff;/.test(m), 'タイルは管理者（bagStaff）だけ');
-    assert.ok(/\.\.\.\(pvpOn \? \['pvp'\] : \[\]\)/.test(m) && /pvp: \['swords', '対戦'\]/.test(m) && /if \(k === 'pvp'\) \{ location\.assign\('pvp\.html'\); return; \}/.test(m));
+    assert.ok(/\.\.\.\(pvpOn \? \['pvp'\] : \[\]\)/.test(m) && /pvp: \['swords', '対戦'\]/.test(m) && /if \(k === 'pvp'\) \{ location\.assign\('pvp'\); return; \}/.test(m));
     const h = read('pvp.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/pvp\/app\.js/.test(h) && /viewport-fit=cover/.test(h));
     const a = read('js/pvp/app.js'), r = read('js/pvp/rules.js'), g = read('js/pvp/game.js'), o = read('js/pvp/opponent.js'), x = read('js/pvp/fx.js'), ps = read('js/pvp/pose.js');

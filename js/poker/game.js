@@ -103,7 +103,7 @@ const SFX = { deal: ['arc-tick', 0.45], flip: ['arc-piko', 0.3], chip: ['arc-ins
 
 export function showLocked(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  root.innerHTML = `<div class="pk-wait"><div><span>ポーカーは準備中です</span><a class="pk-back" href="play.html">${BACK}<span>遊ぶへ</span></a></div></div>`;
+  root.innerHTML = `<div class="pk-wait"><div><span>ポーカーは準備中です</span><a class="pk-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
 // 小さなカードの絵（DOM）。c が null なら裏
@@ -123,7 +123,7 @@ export async function openPoker(root, opts = {}) {
   const rng = shot ? seeded(4242) : Math.random;
   const backend = opts.backend || (opts.local ? localBackend(shot) : null); // 大会の受け口（手元は見本）
   root.innerHTML = `<div class="pk-app">
-  <div class="pk-top"><a class="pk-back" href="play.html">${BACK}<span>もどる</span></a><b class="pk-title">テキサスポーカー</b><button type="button" class="pk-snd" aria-label="音"></button><span class="pk-cnt" aria-label="自分のチップ"><i></i><span>0</span></span></div>
+  <div class="pk-top"><a class="pk-back" href="play">${BACK}<span>もどる</span></a><b class="pk-title">テキサスポーカー</b><button type="button" class="pk-snd" aria-label="音"></button><span class="pk-cnt" aria-label="自分のチップ"><i></i><span>0</span></span></div>
   <div class="pk-hud"><div class="g g1"><span class="lv"></span><span class="bl"></span><span class="nx"></span></div><div class="g g2"><span class="hn"></span><span class="lf"></span><span class="bb"></span></div></div>
   <div class="pk-stage"><div class="pk-labels"></div><div class="pk-say" role="status" aria-live="polite"></div></div>
   <div class="pk-bot">

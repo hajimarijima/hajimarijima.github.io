@@ -231,7 +231,7 @@ module.exports = function pokerTests({ t, at, ROOT }) {
   t('ポーカー：管理者だけ（遊ぶのタイル・ページの入口）・高さいっぱい・使わない名前', () => {
     const m = read('js/play/main.js');
     assert.ok(/const pokerOn = !guest && bagStaff;/.test(m), 'タイルは管理者（bagStaff）だけ');
-    assert.ok(/\.\.\.\(pokerOn \? \['poker'\] : \[\]\)/.test(m) && /poker: \['spade', 'ポーカー'\]/.test(m) && /if \(k === 'poker'\) \{ location\.assign\('poker\.html'\); return; \}/.test(m));
+    assert.ok(/\.\.\.\(pokerOn \? \['poker'\] : \[\]\)/.test(m) && /poker: \['spade', 'ポーカー'\]/.test(m) && /if \(k === 'poker'\) \{ location\.assign\('poker'\); return; \}/.test(m));
     const h = read('poker.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/poker\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /noindex/.test(h));
     const a = read('js/poker/app.js');

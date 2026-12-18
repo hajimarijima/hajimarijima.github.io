@@ -36,17 +36,17 @@ export async function mountInv(config0) {
   if (v) {
     const life = await load('life').catch(() => ({}));
     L = (life && life[v.key]) || {};
-    who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
+    who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me')}">自分の村人</a></div>`;
     who.querySelector('.pw-face').append(faceEl(v, 40));
     store = makeStore(W, L);
     // 性別・MBTI を選ぶ欄（mountGender）は出さない（本人の希望 12/7）。前に選んだ値は上の pickedGender で見た目に入れたまま
   } else if (!W.expired && getToken(config) && apiBase(config) && !isDemo()) {
     // 受け口にはつながったが、島の村人の一覧（data/villagers.json）にまだいない時（始め直したばかりの島など）：名前の行は「自分の村人」だけ、持ち物は受け口から見る
-    who.innerHTML = `<div class="pwho"><span class="pw-t"></span><a class="pw-me" href="me.html">自分の村人</a></div>`;
+    who.innerHTML = `<div class="pwho"><span class="pw-t"></span><a class="pw-me" href="me">自分の村人</a></div>`;
     store = makeStore({ mode: 'live', config, me: {} }, {});
   } else {
     // ログインの印はあるが、村人が見つからない・印が使えなくなった時
-    who.innerHTML = `<div class="pguest card"><p><b>${esc(W.error || '自分の村人を読みこめませんでした。')}</b></p><div class="pg-btns"><a class="btn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a></div></div>`;
+    who.innerHTML = `<div class="pguest card"><p><b>${esc(W.error || '自分の村人を読みこめませんでした。')}</b></p><div class="pg-btns"><a class="btn" href="login">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a></div></div>`;
     return;
   }
   const bag = makeBag({ root: bagEl, store, config, L, guest: false, mode: W.mode === 'demo' ? 'demo' : 'live', viewOnly: true });

@@ -169,7 +169,7 @@ function viewLocked() {
   C.root.innerHTML = `<section class="dg-panel dgc dgc-lock">
     <div class="dgc-top"><b>${C.ic('cx:lantern', 22)}<span>冒険</span></b><small>村人 Lv${A0.need} から</small></div>
     <div class="dgc-lkv">${CIRCLE}<span class="dgc-lkico">${lic('lock', 'c8902a', 40)}</span><b>冒険は村人 Lv${A0.need} から遊べます</b><p>いまは Lv${A0.lv}${A0.xpRest != null ? `・あと ${A0.xpRest} 経験値` : ''}</p>${A0.xpRest != null ? `<span class="dgc-lkbar"><i style="width:${A0.xpPct}%"></i></span>` : ''}<small>Lv${A0.need} になったら、クラスと紋章をえらべる</small></div>
-    <a class="dg-btn dgc-lkback" href="play.html">遊ぶにもどる</a>
+    <a class="dg-btn dgc-lkback" href="play">遊ぶにもどる</a>
   </section>`;
   done();
 }
@@ -230,7 +230,7 @@ export function viewPrep(t) {
     <div class="dgc-top"><button type="button" class="dgc-back" id="dgcback">${C.icon('arrow-left', { size: 18 })}<span>もどる</span></button><small>じゅんび・${JOB[k].name} Lv${myLv(k)}</small></div>
     ${heroHtml(k)}
     ${likeLine()}
-    <p class="dgc-gohome"><small>ホームで</small><a href="play.html?tab=gear">${lic('shield', 'c8a040', 16)}<span>装備・ストーン</span></a><a href="play.html?tab=craft">${lic('hammer', 'c87a3a', 16)}<span>クラフト</span></a></p>
+    <p class="dgc-gohome"><small>ホームで</small><a href="play?tab=gear">${lic('shield', 'c8a040', 16)}<span>装備・ストーン</span></a><a href="play?tab=craft">${lic('hammer', 'c87a3a', 16)}<span>クラフト</span></a></p>
     <div class="dgc-tabs dgc-tabs2e" role="tablist">${[['sk', '技'], ['emb', '紋章']].map(([x, n]) => `<button type="button" data-t="${x}" class="${tab === x ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="dgc-body" id="dgcbody"></div>
   </section>`;
@@ -502,7 +502,7 @@ function viewRaid(seen) {
     </div>
   </section>`;
   $('#dgcback').addEventListener('click', viewModes);
-  const go = $('#dgcraid'); if (go && !go.disabled) go.addEventListener('click', () => location.assign('raid_test.html?from=dungeon'));
+  const go = $('#dgcraid'); if (go && !go.disabled) go.addEventListener('click', () => location.assign('raid_test?from=dungeon'));
   done();
 }
 

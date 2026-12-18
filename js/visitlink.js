@@ -5,7 +5,7 @@ import { noteText } from './visits.js';
 
 // 町の画面へ（?visit=相手）。見本は demo-k で自分の村人を渡す（?k= は町の画面では使わない）
 export function visitHref(W, host) {
-  const base = 'index.html?intro=0&visit=' + encodeURIComponent(host);
+  const base = './?intro=0&visit=' + encodeURIComponent(host);
   return W && W.mode === 'demo' ? base + '&demo-me=1&demo-k=' + encodeURIComponent(W.villager.key) : base;
 }
 export const visitBtn = (W, host, name) => `<a class="btn vgo" href="${visitHref(W, host)}">${icon('footprints', { size: 18 })}<span>${esc(name ? name + 'さんの家へ' : '')}遊びに行く</span></a>`;

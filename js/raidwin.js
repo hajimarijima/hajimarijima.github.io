@@ -18,7 +18,7 @@ export function raidNote(adv, { openOnly = false } = {}) {
 .topcard .raidnote{margin:8px 0 0}@keyframes raidspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.raidnote.open svg{animation:none}}`;
     document.head.append(st);
   }
-  const C = raidTime(adv), el = document.createElement('a'); el.className = 'raidnote'; el.href = 'raid_test.html'; el.setAttribute('role', 'status');
+  const C = raidTime(adv), el = document.createElement('a'); el.className = 'raidnote'; el.href = 'raid_test'; el.setAttribute('role', 'status');
   const CIRCLE = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="46" stroke-width="4"/><circle r="36" stroke-width="5" stroke-dasharray="3 4 7 4"/><path d="M0-30L26 15H-26Z M0 30L-26-15H26Z" stroke-width="3.5"/></g></svg>'; // 魔法陣
   const draw = () => { const w = raidWin(C); el.classList.toggle('open', w.open); el.hidden = openOnly && !w.open; el.innerHTML = CIRCLE + (w.open ? `<b>敵が攻めてきた！</b><i>${C.to} まで</i>` : `<b>レイド</b><i>つぎは ${C.from} から</i>`); };
   draw(); setInterval(draw, 60e3);

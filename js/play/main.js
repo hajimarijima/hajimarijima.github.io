@@ -45,10 +45,10 @@ async function main() {
   const who = $('whobox');
   if (guest) {
     who.innerHTML = `<div class="pguest card"><p><b>DM で「${esc(config.joinWord || '住みたい')}」と送ると、ログイン用の ID が届きます。</b>ID でログインすると、自分の村人で遊べます。今は見本の村人が釣りをしているのを見られます。</p>` +
-      `<div class="pg-btns"><a class="btn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="play.html?demo-me=1">見本で遊ぶ</a></div>` +
+      `<div class="pg-btns"><a class="btn" href="login">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="play?demo-me=1">見本で遊ぶ</a></div>` +
       (W.error ? `<p class="err">${esc(W.error)}</p>` : '') + '</div>';
   } else {
-    who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}${config.mayorVote && config.mayorVote.winner && config.mayorVote.winner === v.key ? '<span class="pw-mayor" style="margin-left:6px;padding:1px 7px;border-radius:999px;background:#c8902a;color:#fff;font-size:12px;white-space:nowrap">村長</span>' : ''}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本（保存しません）</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me.html')}">自分の村人</a></div>`;
+    who.innerHTML = `<div class="pwho"><span class="pw-face"></span><span class="pw-t"><b>${esc(atName(v))}${config.mayorVote && config.mayorVote.winner && config.mayorVote.winner === v.key ? '<span class="pw-mayor" style="margin-left:6px;padding:1px 7px;border-radius:999px;background:#c8902a;color:#fff;font-size:12px;white-space:nowrap">村長</span>' : ''}</b><small>Lv${L.level || 1}${W.mode === 'demo' ? '・<span class="demo">見本（保存しません）</span>' : ''}</small></span><a class="pw-me" href="${withDemo('me')}">自分の村人</a></div>`;
     who.querySelector('.pw-face').append(faceEl(v, 40));
     // 性別・MBTI を選ぶ欄（mountGender）は出さない（本人の希望 12/7）。前に選んだ値は上の pickedGender で見た目に入れたまま、ほかの画面もそのまま読む
   }
@@ -744,7 +744,7 @@ async function main() {
       if (!document.getElementById('pjobinv-css')) { const st = document.createElement('style'); st.id = 'pjobinv-css'; st.textContent = '.pjobinv{display:flex;gap:6px;align-items:stretch;margin:0 0 12px}.pjobinv .pji-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #e8b020;border-radius:14px;background:linear-gradient(150deg,#fff3cc,#fffaf0 65%);font:inherit;color:#3a2e22;text-align:left;cursor:pointer;box-shadow:0 3px 0 #ecd9a6;animation:pjiin .45s ease-out}.pjobinv .pji-go>svg:first-child{flex:none;color:#c8902a}.pjobinv .pji-go>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.pjobinv b{font-size:min(15px,3.6vw);white-space:nowrap}.pjobinv small{font-size:min(12px,3vw);font-weight:700;color:#8a7a66;white-space:nowrap}.pjobinv .pji-go>svg:last-child{flex:none;color:#c8902a}.pjobinv .pji-x{flex:none;width:44px;border:2px solid #e6d8c0;border-radius:14px;background:#fffaf0;display:grid;place-items:center;cursor:pointer;color:#8a7a66}@media (max-width:420px){.pjobinv .pji-go>svg:last-child{display:none}.pjobinv .pji-go{gap:8px;padding:9px 10px}}@keyframes pjiin{0%{transform:translateY(-6px);opacity:0}100%{transform:none;opacity:1}}'; document.head.append(st); }
       const jb = document.createElement('div'); jb.className = 'pjobinv'; jb.setAttribute('role', 'status');
       jb.innerHTML = `<button type="button" class="pji-go">${icon('swords', { size: 26 })}<span><b>クラスがえらべるようになりました！</b><small>6 つのクラスから 1 つえらぼう</small></span>${icon('chevron-right', { size: 20 })}</button>`;
-      jb.querySelector('.pji-go').onclick = () => location.assign('dungeon.html?prep=job'); // 役職はダンジョンの「じゅんび」にまとめた（12/11）
+      jb.querySelector('.pji-go').onclick = () => location.assign('dungeon?prep=job'); // 役職はダンジョンの「じゅんび」にまとめた（12/11）
       hub.prepend(jb);
     }
   } catch (e) { /* 知らせは出なくてもよい */ }
@@ -783,7 +783,7 @@ async function main() {
   let gearUi = null, forgeUi = null;
   const mayEl = document.createElement('section'); mayEl.className = 'card pmayor'; mayEl.id = 'mayor'; mayEl.hidden = true; gearEl.after(mayEl); let mayUi = null; // 村長の投票
   const PANEL = { mission: misEl, gacha: gacEl, tools: toolEl, room: roomEl, wear: wearEl, ...(gearNew ? { gear: gearEl } : {}), ...(mayorOn ? { mayor: mayEl } : {}) };
-  const FRAME = { gacha: 'gacha_coin.html?mode=gacha&coin=1', room: 'interior.html', wear: 'gacha_coin.html?mode=wear' };
+  const FRAME = { gacha: 'gacha_coin?mode=gacha&coin=1', room: 'interior', wear: 'gacha_coin?mode=wear' };
   // おしゃれ（tidyOn の時だけ）：上に等分のタブ（ガチャ・着せ替え・インテリア）、下にそれぞれの画面。開いた画面の枠は残しておく（切りかえで読み直さない）
   let oshEl = null;
   if (tidyOn) {
@@ -821,10 +821,10 @@ async function main() {
   function openTile(k) {
     if (!okTabs.includes(k)) return;
     // 役職・レイドの入口は冒険（ダンジョン）へまとめた（12/11）
-    if (k === 'medal') { location.assign('medal.html'); return; } // メダル落とし（ためし）は別のページ
-    if (k === 'pvp') { location.assign('pvp.html'); return; } // 対戦（ためし・管理者だけ）も別のページ
-    if (k === 'poker') { location.assign('poker.html'); return; } // テキサスポーカー（ためし・管理者だけ）も別のページ
-    if (k === 'dungeon') { if (!advLock) location.assign('dungeon.html'); return; } // 鍵つき（村人 Lv が足りない）の間は開かない // ダンジョン（ためし）も別のページ
+    if (k === 'medal') { location.assign('medal'); return; } // メダル落とし（ためし）は別のページ
+    if (k === 'pvp') { location.assign('pvp'); return; } // 対戦（ためし・管理者だけ）も別のページ
+    if (k === 'poker') { location.assign('poker'); return; } // テキサスポーカー（ためし・管理者だけ）も別のページ
+    if (k === 'dungeon') { if (!advLock) location.assign('dungeon'); return; } // 鍵つき（村人 Lv が足りない）の間は開かない // ダンジョン（ためし）も別のページ
     hub.hidden = true; back.hidden = false;
     for (const el of [stage, info, bagEl, boxEl, caveEl, tradeEl, farmEl, arcEl, tnEl, misEl, gacEl, toolEl, roomEl, wearEl, oshEl, gearEl, forgeEl, advWearEl, mayEl]) if (el) el.hidden = true;
     if (PANEL[k]) {
@@ -843,7 +843,7 @@ async function main() {
   hub.addEventListener('click', (e) => {
     const tile = e.target.closest('.phub-tile');
     if (!tile) return;
-    if (guest && Object.hasOwn(COIN_TILES, tile.dataset.go)) location.assign('login.html');
+    if (guest && Object.hasOwn(COIN_TILES, tile.dataset.go)) location.assign('login');
     else openTile(tile.dataset.go);
   });
   back.addEventListener('click', showHub);

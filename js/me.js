@@ -27,9 +27,9 @@ async function run() {
       `<ol class="me-steps"><li>DM で「${esc(word)}」と送る</li><li>返事の最後の行に ID が届く</li><li>ID を上に入れて遊ぶ</li></ol>` +
       (W.error && !W.expired ? `<p class="err">${esc(W.error)}</p>` : '') +
       (W.off ? '<p class="muted"><span class="demo">準備中</span> 受け口を準備しています。もうしばらく待ってね。</p>' : '') +
-      `<div class="me-btns"><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="me.html?demo-me=1">見本を見る</a></div>` +
+      `<div class="me-btns"><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="me?demo-me=1">見本を見る</a></div>` +
       '<p class="muted">一度入れると端末が覚えます。<br>別のスマホでも同じ ID で入れます。<br>ID は人に教えないでね。</p></section>';
-    bindLoginForm(main, config, () => location.replace('me.html'));
+    bindLoginForm(main, config, () => location.replace('me'));
     return;
   }
   const v = W.villager;
@@ -49,7 +49,7 @@ async function run() {
     (cls ? `<div class="me-row"><span class="me-k">クラス</span>${classChip(cls)}</div>` : '') +
     `<div class="me-row"><span class="me-k">持ち物</span>${slotsHtml(L, config)}</div>` +
     (fish ? `<div class="me-row"><span class="me-k">釣り</span><span>${esc(fish.replace('いちばんの大物：', ''))}</span></div>` : '') +
-    `<div class="me-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
+    `<div class="me-btns"><a class="btn" href="${withDemo('play')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
     '</div></section>' +
     `<h2 class="me-h">${icon('circle-user', { size: 20 })}<span>見た目を変える</span></h2><section class="card mecard lookedit" id="melook"></section>` +
     `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
@@ -109,7 +109,7 @@ async function run() {
     const m = main.querySelector('#outmsg');
     if (demo) { m.textContent = '見本なので、何も消していません。'; return; }
     if (!confirm('この端末から出ますか？（もう一度遊ぶには、DM のリンクを開き直します）')) return;
-    forget(); location.replace('me.html');
+    forget(); location.replace('me');
   };
   viewer(document.getElementById('meview'), v, L, config);
   // 見た目を変える（js/lookedit.js）。今の値：web で保存した見た目（島に入る前でも）→ 島の村人の見た目

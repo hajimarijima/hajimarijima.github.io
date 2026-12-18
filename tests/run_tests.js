@@ -58,7 +58,7 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   assert.ok(/tidyOn \? \{ oshare: \['shirt', 'おしゃれ'\] \} : \{ gacha: \['capsule', 'ガチャ'\], room: \['armchair', 'インテリア'\], wear: \['shirt', '着せ替え'\] \}/.test(m) && /class="posh-tabs" role="tablist"/.test(m), '整理：ガチャ・着せ替え・インテリアは「おしゃれ」の中のタブ（ほかの人は 3 つのタイル）');
   assert.ok(!/raid: \['crown'/.test(m) && !/k === 'raid'/.test(m), 'レイドのタイルはない（冒険のモードから入る）');
   const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8'), tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
-  assert.ok(/export async function tidyOn\(cfg\)/.test(cm) && /m\.body && m\.body\.staff/.test(cm.slice(cm.indexOf('export async function tidyOn'))) && /a\[href="history\.html"\]/.test(cm), '整理：管理者だけメニューから年表を外す');
+  assert.ok(/export async function tidyOn\(cfg\)/.test(cm) && /m\.body && m\.body\.staff/.test(cm.slice(cm.indexOf('export async function tidyOn'))) && /a\[href="history"\]/.test(cm), '整理：管理者だけメニューから年表を外す');
   assert.ok(!/\['vote\.html', '投票'\]/.test(cm), 'メニューに投票はない');
   assert.ok(/querySelectorAll\('\.btag:not\(\.basetag\)'\)/.test(tw) && /it\.el\.style\.visibility = ok \? '' : 'hidden'/.test(tw), '建物の札どうしが重なる時は上へずらし、ずらしきれない時は隠す（全員）');
   assert.ok(/class="chip nc-pop"/.test(tw) && /tidyHowtoHtml\(config\)/.test(tw) && !/nowband/.test(tw), '整理：島のいまの住民は管理者だけ隠す・せつめいを短く');
@@ -3028,7 +3028,7 @@ at('インスタのアカウント：config.json の account の 1 か所から�
   assert.strictEqual(AN.moveDue(md, { ...stOld, seen: '2026-12-05', now: now + 86400e3 }), true, '次の日にまた出す');
   assert.strictEqual(AN.moveDue(withName(''), { ...stOld, now }), false, '名前が空なら出さない');
   const mh = AN.moveHtml(md, before);
-  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('新しい島が') && mh.includes('とじる') && mh.includes('login.html'));
+  assert.ok(mh.includes('href="https://www.instagram.com/new_acct.1/"') && mh.includes('新しい島が') && mh.includes('とじる') && mh.includes('href="login"'));
   assert.ok(mh.includes('12月11日（金）をすぎると、') && mh.includes('今のログインでは入れなくなります。'), '期限の前：いつまで使えるか');
   const ma = AN.moveHtml(md, after);
   assert.ok(ma.includes('12月11日（金）でおしまいです。') && !ma.includes('をすぎると'), '期限の後の文');
@@ -3061,7 +3061,7 @@ at('インスタのアカウント：config.json の account の 1 か所から�
   assert.strictEqual(JN.joinDue(cfg, { ...stNone, now, sheetSeen: false }), false, 'はじめての人は住み方の案内のシートだけ');
   assert.strictEqual(JN.joinDue(withName(''), { ...stNone, ...base }), false, 'アカウント名が空なら出さない');
   const jh = JN.joinHtml(cfg);
-  assert.ok(jh.includes('島に住もう！') && jh.includes('href="https://www.instagram.com/minade_island/"') && jh.includes('@minade_island') && jh.includes('『住みたい』') && jh.includes('href="login.html"') && jh.includes('ID でログイン') && jh.includes('とじる'), '見出し・フォローと DM・ID でログイン・とじる');
+  assert.ok(jh.includes('島に住もう！') && jh.includes('href="https://www.instagram.com/minade_island/"') && jh.includes('@minade_island') && jh.includes('『住みたい』') && jh.includes('href="login"') && jh.includes('ID でログイン') && jh.includes('とじる'), '見出し・フォローと DM・ID でログイン・とじる');
   for (const p of jh.match(/<p class="an-(text|due)">.*?<\/p>/g)) for (const part of p.replace(/^<p[^>]*>|<\/p>$/g, '').replace(/<br>.*$/, '').split(/(?=<span class="an-nw">)/)) assert.ok(/^<span class="an-nw">/.test(part), 'かたまりごとに折り返さない：' + part);
   assert.ok(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('src="js/joinnotice.js"'), '町の画面で読みこむ');
   assert.ok(/document\.querySelector\('script\[src\$="js\/accountnotice\.js"\]'\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'accountnotice.js'), 'utf8')), '引っ越しの案内は遊ぶだけ（呼びかけから借りても出さない）');
@@ -4768,9 +4768,9 @@ at('DM の返事の文：どの種類も 100 通り以上・同じ人と直近�
   // サイト：ID でログインの欄（login.html）。メニューの「自分の村人」・遊ぶ・村人のページから行ける。前の専用のリンク（?me=）も残す
   const lh = fs.readFileSync(path.join(ROOT, 'login.html'), 'utf8'), lj = fs.readFileSync(path.join(ROOT, 'js', 'login.js'), 'utf8');
   assert.ok(/js\/login\.js/.test(lh) && /loginFormHtml\(\)/.test(lj) && /bindLoginForm\(/.test(lj));
-  assert.ok(/a\.setAttribute\('href', 'login\.html'\)/.test(ms), 'つながっていない時の「自分の村人」は login.html へ');
+  assert.ok(/a\.setAttribute\('href', 'login'\)/.test(ms), 'つながっていない時の「自分の村人」は login.html へ');
   assert.ok(/q\.get\('me'\)/.test(ms) && !/saveOldToken\(tok\)/.test(ms) && /ID でログインしてね/.test(ms), '?me= のリンクではログインせず、ID でログインする案内を出す');
-  assert.ok(/href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /href="login\.html"/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')) && /loginFormHtml\(\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
+  assert.ok(/href="login"/.test(fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')) && /href="login"/.test(fs.readFileSync(path.join(ROOT, 'js', 'villager.js'), 'utf8')) && /loginFormHtml\(\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8')));
   assert.ok(/'\/login\/id'/.test(ws));
   // サイトの loginWithId：形がちがうと送らない・429 は待ってね・合えば印を返す（ここでは送るところだけ見る）
   const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
@@ -4926,8 +4926,8 @@ at('自分の村人：DM のリンク（印）・/me・遊びの回数・宝箱�
     // 専用のリンクが作れた時：リンクは 1 つ（専用のリンクだけ）
     const t3 = await W.replyText(env, { text: 'ようこそ → {me} {me}', villager: 'carol', house: H }, Date.now());
     // OG_PAGES：入口をランダムに（i/0〜9.html）。ない時は今までどおり /?
-    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0.999), 'https://isle.example/i/9.html?v=carol&me=' + 'T'.repeat(32));
-    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0), 'https://isle.example/i/0.html?v=carol&me=' + 'T'.repeat(32));
+    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0.999), 'https://isle.example/i/9?v=carol&me=' + 'T'.repeat(32));
+    assert.strictEqual(W.meUrl({ ...env, OG_PAGES: '10' }, 'T'.repeat(32), 'carol', () => 0), 'https://isle.example/i/0?v=carol&me=' + 'T'.repeat(32));
     assert.strictEqual(W.meUrl(env, 'T'.repeat(32), 'carol'), 'https://isle.example/?v=carol&me=' + 'T'.repeat(32));
     assert.strictEqual(n(t3, 'https://'), 1); assert.ok(/→ https:\/\/isle\.example\/\?v=carol&me=[A-Za-z0-9]{32} $/.test(t3)); assert.ok(!t3.includes('{me}'));
     // KV が失敗した時：家のリンク 1 つにして送る
@@ -5405,6 +5405,7 @@ require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口
 require('./pvp_tests.js')({ t, at, ROOT }); // 対戦（ためし・管理者だけ）：ダメージ・読み合い・勝ち負け・NPC の強さ・装備・入口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
+require('./cleanurl_tests.js')({ t, ROOT }); // アドレスに .html を出さない：リンクは .html なし・404 なし・古い .html も開ける・sw のオフライン
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
 t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {
   const P = require('../js/pages.js'), cfg = liveCfg();
@@ -5435,7 +5436,7 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   assert.ok(/HUB_TILES = \[\['bag', 'backpack', '持ち物'\]\];/.test(hubSrc), 'タイルは持ち物だけ');
   for (const w of ['釣り', '宝探し', 'おてつだい', 'マーケット', 'ミッション', 'たたかい', 'レイド', 'ガチャ', '着せ替え', '模様替え']) assert.ok(!hubSrc.includes(`'${w}'`), 'ほかのタイルは出さない ' + w);
   assert.ok(hubSrc.includes('ほかの遊びは、') && hubSrc.includes('乞うご期待！'), '下に小さく「ほかの遊びは、乞うご期待！」');
-  assert.ok(/class="pw-me" href="\$\{withDemo\('me\.html'\)\}">自分の村人/.test(inv), '名前の行と「自分の村人」は今の作り');
+  assert.ok(/class="pw-me" href="\$\{withDemo\('me'\)\}">自分の村人/.test(inv), '名前の行と「自分の村人」は今の作り');
   // 遊ぶの画面に性別・MBTI を選ぶ欄は出さない（本人の希望 12/7）。前に選んだ性別を見た目に入れるのは残す
   for (const [nm, src] of [['invonly', inv], ['main', fs.readFileSync(path.join(ROOT, 'js', 'play', 'main.js'), 'utf8')]]) {
     const code = src.replace(/\/\/.*$/gm, '');
@@ -5484,7 +5485,7 @@ t('しまっておくページ：投票・ランキング・バッジはメニ�
   }
   // ログインの呼びかけ：ID でログイン（login.html）と、DM の案内（インスタが開く）。かたまりごとに折り返さない
   const lp = P.loginPromptHtml(cfg);
-  assert.ok(lp.includes('href="login.html"') && lp.includes('ID でログイン') && lp.includes('持ち物を見られます'), 'ログインへの呼びかけ');
+  assert.ok(lp.includes('href="login"') && lp.includes('ID でログイン') && lp.includes('持ち物を見られます'), 'ログインへの呼びかけ');
   assert.ok(lp.includes('href="https://www.instagram.com/minade_island/"') && lp.includes('@minade_island') && lp.includes('『住みたい』'), 'DM の案内（押すとインスタ）');
   for (const p of lp.match(/<p class="pg-(lt|dm)">.*?<\/p>/g)) for (const part of p.replace(/^<p[^>]*>|<\/p>$/g, '').split(/(?=<span class="pg-nw">)/)) assert.ok(/^<span class="pg-nw">/.test(part), 'かたまりごとに折り返さない：' + part);
   assert.ok(!P.loginPromptHtml({ ...cfg, account: '' }).includes('instagram.com'), 'アカウントが空なら DM の案内は出さない');
@@ -5701,7 +5702,7 @@ at('テニス（テスト）：球の物理・ねらい・得点・コンピュ�
   { const tj = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8'), ad = fs.readFileSync(path.join(ROOT, 'js', 'arcadedoor.js'), 'utf8'); assert.ok(!/tnOn/.test(tj) && /goTennis\(townSay\)/.test(tj) && /goTennis\(say\) \{[\s\S]{0,120}!W\.villager\) \{ if \(say\) say\('ログインすると遊べる'\)/.test(ad), '町のコートはだれでも押せる（ログインしていない人には一言）'); }
   assert.ok(!/config\.tennis/.test(m), '設定だけでみんなに出さない');
   const th = fs.readFileSync(path.join(ROOT, 'tennis_test.html'), 'utf8');
-  assert.ok(/W\.me && W\.me\.staff/.test(th) && /play\.html\?tab=tennis/.test(th), 'テニス単体ページは管理者と手元だけ（みんなは遊ぶから）');
+  assert.ok(/W\.me && W\.me\.staff/.test(th) && /play\?tab=tennis/.test(th), 'テニス単体ページは管理者と手元だけ（みんなは遊ぶから）');
   assert.ok(!/"tennis"/.test(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8')), '本番の config にはまだ入れない');
 });
 

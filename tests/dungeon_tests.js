@@ -191,11 +191,11 @@ module.exports = function dungeonTests({ at, ROOT }) {
     const main = rd('js/play/main.js');
     assert.ok(main.includes("...(advOn ? ['dungeon'] : [])") && main.includes('advOn = staffTry || !!advCfg.on;'), 'タイルは config.adventure.on でみんなに。false の間は管理者だけ（staffTry）');
     { const cf = JSON.parse(rd('data/config.json')).adventure; assert.ok(cf && typeof cf.on === 'boolean' && typeof cf.raid === 'boolean' && cf.classLv >= 1, '冒険の旗。レイドは別の旗'); }
-    assert.ok(main.includes("dungeon: ['door-open', '冒険']") && main.includes("if (k === 'dungeon') { if (!advLock) location.assign('dungeon.html'); return; }"));
+    assert.ok(main.includes("dungeon: ['door-open', '冒険']") && main.includes("if (k === 'dungeon') { if (!advLock) location.assign('dungeon'); return; }"));
     assert.ok(!/TEST_TILES|dungeon/.test(rd('js/play/invonly.js')), '持ち物だけの入り口には出さない');
     const app = rd('js/dungeon/app.js');
     assert.ok(app.includes('localhost|127\\.0\\.0\\.1') && /W\.me\.staff \|\| \(W\.villager && W\.config && W\.config\.adventure && W\.config\.adventure\.on\)/.test(app) && /if \(!OK\)/.test(app), '管理者か手元でないと準備中');
-    assert.ok(/<p class="dg-soon1">冒険は準備中です <a href="play\.html">遊ぶへ<\/a><\/p>/.test(app) && /\.dg-soon1 \{[^}]*white-space: nowrap/.test(rd('css/dungeon.css')), '準備中は 1 行と「遊ぶへ」');
+    assert.ok(/<p class="dg-soon1">冒険は準備中です <a href="play">遊ぶへ<\/a><\/p>/.test(app) && /\.dg-soon1 \{[^}]*white-space: nowrap/.test(rd('css/dungeon.css')), '準備中は 1 行と「遊ぶへ」');
     assert.ok(!/get\('test'\)/.test(app), '?test=1 では開かない');
     assert.ok(!/viewMap|dg-map|dg-node/.test(app + rd('css/dungeon.css')), '地図の画面は片付けた');
     const code = ['rules', 'app', 'sprites', 'cavebg', 'stage3d', 'gear', 'pix'].map((f) => rd('js/dungeon/' + f + '.js')).join('\n').replace(/\/\/.*$/gm, '');
@@ -424,8 +424,8 @@ module.exports = function dungeonTests({ at, ROOT }) {
   at('ダンジョン：役職の入口はダンジョンへまとめた（遊ぶのタイル・知らせ・job_test.html）', async () => {
     const pm = rd('js/play/main.js'), jt = rd('job_test.html');
     assert.ok(!pm.includes("'jobs', 'raid'") && !pm.includes("jobs: ['swords'"), '遊ぶに「役職」のタイルはない');
-    assert.ok(pm.includes("location.assign('dungeon.html?prep=job')") && !pm.includes("location.assign('job_test.html"), '知らせはダンジョンのじゅんびへ');
-    assert.ok(/location\.replace\('dungeon\.html\?from=job'\)/.test(jt.slice(0, 1500)), 'job_test.html はダンジョンへ案内');
+    assert.ok(pm.includes("location.assign('dungeon?prep=job')") && !pm.includes("location.assign('job_test"), '知らせはダンジョンのじゅんびへ');
+    assert.ok(/location\.replace\('dungeon\?from=job'\)/.test(jt.slice(0, 1500)), 'job_test.html はダンジョンへ案内');
   });
 
   at('ダンジョン：受け口の記録（POST /play/dungeon）は 10 階ごとのまとめ 1 回・ありえない階やドロップは 400', async () => {
@@ -530,14 +530,14 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(cl.includes('<i>いつ</i>') && cl.includes('<i>効果</i>'), '紋章のカード');
     assert.ok(cl.includes("'持っていません'") && cl.includes('owned(w) ? w : null'), '持っていない装備');
     { const gh = rd('js/play/gearhub.js'), mn = rd('js/play/main.js'), wk = rd('js/workshop.js'), wo = rd('tools/webhook/worker.mjs');
-      assert.ok(cl.includes("[['sk', '技'], ['emb', '紋章']]") && !cl.includes("['gear', '装備']") && !cl.includes("['stone', 'ストーン']") && cl.includes('href="play.html?tab=gear"') && cl.includes('href="play.html?tab=craft"'), '冒険の準備は 技・紋章 だけ。装備・ストーン・クラフトはホームへ案内');
+      assert.ok(cl.includes("[['sk', '技'], ['emb', '紋章']]") && !cl.includes("['gear', '装備']") && !cl.includes("['stone', 'ストーン']") && cl.includes('href="play?tab=gear"') && cl.includes('href="play?tab=craft"'), '冒険の準備は 技・紋章 だけ。装備・ストーン・クラフトはホームへ案内');
       assert.ok(gh.includes("bag.act('socket'") && gh.includes('dgc-shb') && gh.includes('<b>ストーンのかけら</b>') && gh.includes("[['wear', 'shirt', '着る'], ['stone', 'gem', 'ストーン'], ['tool', 'pickaxe', '道具']]") && gh.includes('repeat(3,minmax(0,1fr))') && gh.includes('export function forgeSection'), 'ホームの装備＝着る・ストーン・道具（等分のタブ）・クラフトに冒険の装備');
       assert.ok(mn.includes('const gearNew = staffTry || !!(config.gearhub && config.gearhub.on)') && mn.includes('toolsOn && !gearNew') && mn.includes("'craft', 'gear' /*"), '管理者だけ（config.gearhub.on で皆へ）・道具のタイルは装備の中へ');
       assert.ok(wk.includes('if (op.spend != null)') && wo.includes('if (op.spend != null)') && wo.includes('spend: D.cost') && !/stone: 10/.test(rd('js/dungeon/kit.js')), 'ストーンのかけら 10 個でストーン（受け口が引く）・装備作りにはかけらを使わない');
       const K9 = await import(require('url').pathToFileURL(path.join(ROOT, 'js/dungeon/kit.js')).href), f0 = G.makeFighter({ key: 'sword', lv: 10, eq: [], up: {}, hp: null }, 'a', 0), f1 = G.makeFighter({ key: 'sword', lv: 10, eq: [], up: {}, hp: null }, 'a', 0);
       K9.applyKit(f1, [f1], { play: { atk: 10, hp: 20, crit: 5 } });
       assert.ok((f1.atkMul || 1) > (f0.atkMul || 1) && f1.maxHp > f0.maxHp && (f1.critAdd || 0) > 0 && cl.includes("play: ls().get('town.dg.playgear', null)"), 'ホームの防具にはめたストーンが冒険で効く'); }
-    assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['gift', 'ごほうび・セット']]") && cl.includes('このボスのセット') && cl.includes("KEY_BOSS = ['r_eye', 'r_angel']") && cl.includes("location.assign('raid_test.html?from=dungeon')") && cl.includes("'town.raid'") && cl.includes('<span>冒険</span>'), 'ボスのモード＝大ボス 4 体と鍵のボス（魔眼・天翼）・ごほうび・セット。レイドのモード＝時間制のレイド（raid_test.html）。見出しは「冒険」');
+    assert.ok(cl.includes("[['pick', 'ボスをえらぶ'], ['gift', 'ごほうび・セット']]") && cl.includes('このボスのセット') && cl.includes("KEY_BOSS = ['r_eye', 'r_angel']") && cl.includes("location.assign('raid_test?from=dungeon')") && cl.includes("'town.raid'") && cl.includes('<span>冒険</span>'), 'ボスのモード＝大ボス 4 体と鍵のボス（魔眼・天翼）・ごほうび・セット。レイドのモード＝時間制のレイド（raid_test.html）。見出しは「冒険」');
     assert.ok(cl.includes('BOSS_PER_DAY = 2') && cl.includes('Date.now() + 9 * 3600e3') && cl.includes("import('../play/chestfx.js')"), '大ボスは 1 日 2 体まで（日本時間）・倒すと 3D の宝箱');
     { const r1 = F.newClimb('bl', { key: 'sword', lv: 10, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 10 }], { mode: 'boss', floor: 25 }), r5 = F.newClimb('bl', { key: 'sword', lv: 50, who: 'a' }, [{ id: 'b', key: 'cleric', lv: 50 }], { mode: 'boss', floor: 25 });
       assert.ok(F.foesOf(r5)[0].lv > F.foesOf(r1)[0].lv && F.foesOf(r1)[0].lv < 20, 'ボスの強さは 4 人の Lv に合わせる'); assert.strictEqual(F.bossLv(r1), F.bossLv(r1), '倒しても変わらない'); }
@@ -568,7 +568,7 @@ module.exports = function dungeonTests({ at, ROOT }) {
     assert.ok(cl.includes('viewEmbPick') && cl.includes('if (needEmb()) return viewEmbPick();') && cl.includes('if (top > 0) for (const k of K.randEmbKeys)'), 'はじめの 3 枚のカード・前から遊んでいる人の紋章は残す');
     { const pm = rd('js/play/main.js'), wk = rd('tools/webhook/worker.mjs');
       assert.ok(cl.includes('const advLocked = () => !A0.staff && A0.lv < A0.need;') && cl.includes('if (advLocked()) return viewLocked();') && cl.includes('const needClass = () => !hasJob() && !advLocked();') && cl.indexOf('if (advLocked())') < cl.indexOf('if (needClass())') && cl.indexOf('if (needClass())') < cl.indexOf('if (needEmb())') && !cl.includes('いまは剣士'), '冒険は村人 Lv5 から：鍵 → クラス → はじめの紋章 の順。剣士で遊ぶ形はなし');
-      assert.ok(pm.includes('村人 Lv${advNeed} から') && pm.includes("if (!advLock) location.assign('dungeon.html')") && wk.includes("return res({ error: 'lv', need }, 403)"), '遊ぶのタイルは鍵つき・受け口も Lv5 未満を受け付けない'); }
+      assert.ok(pm.includes('村人 Lv${advNeed} から') && pm.includes("if (!advLock) location.assign('dungeon')") && wk.includes("return res({ error: 'lv', need }, 403)"), '遊ぶのタイルは鍵つき・受け口も Lv5 未満を受け付けない'); }
     assert.ok(cl.includes("'強い敵・大ボスの宝箱から出る'") && cl.includes('embMigrate') && cl.includes('else bag.stone = (bag.stone || 0) + 3;') && cl.includes('(LOCAL || (W.me && W.me.staff))'), '画面の文・前に持っていた物は残す・持っている物が出たらかけら 3 つ・管理者と手元だけ');
   });
   at('冒険のランキング（art:dg）：最高の階の高い順・同じ階は先に着いた人が上・上がった時だけ書く・上位に入らない人は書かない・管理者は st・rank.html の「冒険」', async () => {

@@ -30,7 +30,7 @@ export function joinHtml(config, oldLink = false) {
     `<h2 class="an-title" id="an-title"><span class="an-nw">島に住もう！</span></h2>` +
     `<a class="an-acct" href="${esc(igProfileUrl(config))}" target="_blank" rel="noopener">${icon('instagram', { size: 22 })}<span>@${esc(u)}</span></a>` +
     `<p class="an-text"><span class="an-nw">をフォローして、</span><span class="an-nw">DM で『${esc(word)}』と送ってね。</span></p>` +
-    `<p class="an-due"><span class="an-nw">ID が届いたら、</span><span class="an-nw">ログインして遊べます。</span><br><a class="an-login" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a></p>` +
+    `<p class="an-due"><span class="an-nw">ID が届いたら、</span><span class="an-nw">ログインして遊べます。</span><br><a class="an-login" href="login">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a></p>` +
     `<button type="button" class="an-close" id="an-close">とじる</button>`;
 }
 

@@ -627,7 +627,7 @@ async function main() {
       const tp = o.userData.tankPos.clone().applyMatrix4(o.matrixWorld), e = muItems[MUC.center];
       const nm = (it) => ((config.items || {})[it] || {}).name || it, san = (x) => (x.name === 'admin' ? 'admin' : x.name + 'さん');
       const last = Object.entries(muItems).sort((p, q) => (q[1].day || 0) - (p[1].day || 0))[0];
-      const t2 = document.createElement('a'); t2.className = 'btag mutag'; t2.href = 'museum.html'; t2.style.pointerEvents = 'auto';
+      const t2 = document.createElement('a'); t2.className = 'btag mutag'; t2.href = 'museum'; t2.style.pointerEvents = 'auto';
       t2.textContent = e ? `水そう：${nm(MUC.center)}（${san(e)}）` : last ? `${nm(last[0])}（${san(last[1])}が寄贈）` : '水そう：まだ空っぽ';
       t2.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); openMuseum(b); }); // 水そうの名札も、押すと博物館の画面（そこから寄贈・展示のページへ）
       const l2 = new CSS2DObject(t2); l2.position.copy(tp); scene.add(l2); btags.push(l2);
@@ -871,7 +871,7 @@ async function main() {
       const need = MUC.unlockVillagers || 150, have = (muSt && muSt.have) || active.length, BL = (config.buildings[MUC.build] || {}).look || {};
       const g = makeBuildSite({ w: 8.4, d: 6.6, h: BL.h ? BL.h - 1 : 3.6, wall: '#efe6d2', prog: 0.3 + 0.4 * Math.min(1, have / need), title: `${(config.buildings[MUC.build] || {}).name || '博物館'} 建設中（村人 ${need} 人で完成）`, sub: `${have} / ${need} 人`, signProg: have / need });
       g.position.set(site.x, 0, site.z); g.rotation.y = site.rot ?? Math.atan2(-(site.x - CTR.x), -(site.z - CTR.z)); scene.add(g);
-      const tag = document.createElement('a'); tag.className = 'btag mutag'; tag.href = 'museum.html'; tag.style.pointerEvents = 'auto';
+      const tag = document.createElement('a'); tag.className = 'btag mutag'; tag.href = 'museum'; tag.style.pointerEvents = 'auto';
       tag.textContent = `博物館 建設中 ${have}/${need}`;
       const lo = new CSS2DObject(tag); lo.position.set(site.x, 6.4, site.z); scene.add(lo); btags.push(lo);
       window.TOWN.museumSite = g; // 確かめ用
@@ -887,7 +887,7 @@ async function main() {
   // 拠点の場所の投票中：A/B/C の候補に旗と札（名前と今の票）。札はいつも出す（ほかの札と重なれば上へずらす）
   if (baseVote) for (const o of baseVote.options) {
     const m = makeMarker(o.key); m.position.set(o.x, 0, o.z); m.scale.setScalar(1.35); scene.add(m); markers.push(m);
-    const tag = document.createElement('a'); tag.className = 'btag basetag bt-' + o.key; tag.href = 'vote.html'; tag.style.pointerEvents = 'auto';
+    const tag = document.createElement('a'); tag.className = 'btag basetag bt-' + o.key; tag.href = 'vote'; tag.style.pointerEvents = 'auto';
     tag.innerHTML = `<b>${esc(o.key)}</b> ${esc(o.name)}<span class="bt-n">${(baseVote.votes || {})[o.key] || 0}票</span>`;
     const lo = new CSS2DObject(tag); lo.position.set(o.x, 5.2, o.z); scene.add(lo); btags.push(lo);
   }
@@ -3323,7 +3323,7 @@ function showLightIsland() {
   document.documentElement.classList.add('no3d');
   st.innerHTML = '<div class="lite2d" role="region" aria-label="島の絵"><img src="img/island_lite.jpg" alt="はじまり島" decoding="async">' +
     '<div class="l2-box"><b>かんたん表示</b><span>3D が重い端末なので、絵で表示しています</span>' +
-    '<div class="l2-btns"><button type="button" class="btn l2-3d">3D で見る</button><a class="btn l2-play" href="play.html">遊ぶ</a></div></div></div>';
+    '<div class="l2-btns"><button type="button" class="btn l2-3d">3D で見る</button><a class="btn l2-play" href="play">遊ぶ</a></div></div></div>';
   st.querySelector('.l2-3d').onclick = () => retry3d();
 }
 
@@ -3373,5 +3373,5 @@ main().catch((e) => {
   const st = document.getElementById('stage');
   if (!/WebGL/i.test((e && e.message) || '') || !st) return showError(e);
   console.error(e);
-  st.innerHTML = '<div class="nogl" role="alert"><b>島を表示できませんでした</b><span>Safari か Chrome で</span><span>開き直してみてね</span><a class="btn" href="play.html">遊ぶはこちら</a></div>';
+  st.innerHTML = '<div class="nogl" role="alert"><b>島を表示できませんでした</b><span>Safari か Chrome で</span><span>開き直してみてね</span><a class="btn" href="play">遊ぶはこちら</a></div>';
 });

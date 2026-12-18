@@ -8,9 +8,9 @@ export const releaseTiles = {
 };
 
 const frames = {
-  gacha: 'gacha_coin.html?mode=gacha',
-  room: 'interior.html',
-  wear: 'gacha_coin.html?mode=wear',
+  gacha: 'gacha_coin?mode=gacha',
+  room: 'interior',
+  wear: 'gacha_coin?mode=wear',
 };
 
 export function mountCoinRelease({ back, config, W, villager, store, who }) {

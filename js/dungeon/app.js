@@ -91,7 +91,7 @@ function render() {
   if (stage) { stage.dispose(); stage = null; }
   document.body.classList.remove('dg-inbattle');
   if (OK) bgm(run && run.phase === 'clear' ? 'win' : 'title'); // 曲：選ぶ画面はタイトルの曲、踏破は勝ちの曲
-  if (!OK) { root.innerHTML = '<section class="dg-panel dg-soon"><p class="dg-soon1">冒険は準備中です <a href="play.html">遊ぶへ</a></p></section>'; return; }
+  if (!OK) { root.innerHTML = '<section class="dg-panel dg-soon"><p class="dg-soon1">冒険は準備中です <a href="play">遊ぶへ</a></p></section>'; return; }
   if (!run || CL.atHome()) { CL.viewModes(); scrollTo(0, 0); return; } // はじめの画面（続きがあっても、読みこんだ時はここから。「つづきから」で戻る）
   if (run.mode) { CL.view(run); scrollTo(0, 0); return; } // 通常・ボス（js/dungeon/climb.js）
   const V = { prebattle: viewPre, reward: viewReward, rest: viewRest, restup: viewReward, over: viewEnd, clear: viewEnd }[run.phase] || viewPre;

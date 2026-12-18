@@ -131,7 +131,7 @@ export function makeMayor({ root, config, W, villagers }) {
       else if (e.target.closest('.del')) savePledge(ed.dataset.c, '');
       return;
     }
-    if (e.target.closest('.mvt-go')) { if (S && S.guest) { location.assign('login.html'); return; } if (pick && !busy) vote(pick); }
+    if (e.target.closest('.mvt-go')) { if (S && S.guest) { location.assign('login'); return; } if (pick && !busy) vote(pick); }
   });
   root.addEventListener('keydown', (e) => { const ed = e.target.closest && e.target.closest('.mvt-ed'); if (ed && e.key === 'Enter' && !e.isComposing && !busy) { e.preventDefault(); savePledge(ed.dataset.c, e.target.value); } });
   async function savePledge(c, raw) {

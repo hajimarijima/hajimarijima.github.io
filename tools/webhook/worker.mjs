@@ -907,7 +907,7 @@ export function newMeToken() { return Array.from(crypto.getRandomValues(new Uint
 const siteOf = (env) => (env.SITE_ORIGIN || DEFAULT_SITE).replace(/\/+$/, '');
 // 専用のリンク。?v=村人 も付けて、開くとその人の家にカメラが寄ってカードが開く（js/town.js の ?v=）。印は js/mine.js が覚えて URL から消す
 // OG_PAGES（任意。例 "10"）：リンクの絵がちがう入口（サイトの i/0.html〜i/9.html）から 1 つをランダムにえらぶ。開くとすぐ島へ（?me= はそのまま）
-const ogPage = (env, rnd = Math.random) => { const n = Math.floor(Number(env && env.OG_PAGES) || 0); return n > 0 ? 'i/' + Math.min(n - 1, Math.floor(rnd() * n)) + '.html' : ''; };
+const ogPage = (env, rnd = Math.random) => { const n = Math.floor(Number(env && env.OG_PAGES) || 0); return n > 0 ? 'i/' + Math.min(n - 1, Math.floor(rnd() * n)) : ''; }; // .html は付けない（12/19 本人：アドレスに .html を出さない。Pages は i/3 で i/3.html を返す）
 export const meUrl = (env, tok, villager, rnd) => siteOf(env) + '/' + ogPage(env, rnd) + '?' + (validKey(villager) ? 'v=' + encodeURIComponent(villager) + '&' : '') + 'me=' + tok;
 // 返事の文に専用のリンクを入れる（{me} があればそこ（2 つ目からは消す）、なければ最後の行に足す）
 export function meText(text, url) {

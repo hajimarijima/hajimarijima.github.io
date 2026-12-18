@@ -36,7 +36,7 @@
     document.head.appendChild(st);
     var box = document.createElement('main');
     box.className = 'lw';
-    box.innerHTML = '<p>ログインすると遊べます</p><a href="login.html"' + (window.top !== window ? ' target="_top"' : '') + '>ログイン</a>';
+    box.innerHTML = '<p>ログインすると遊べます</p><a href="login"' + (window.top !== window ? ' target="_top"' : '') + '>ログイン</a>';
     document.body.appendChild(box);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();

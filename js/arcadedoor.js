@@ -38,7 +38,7 @@ export async function goTennis(say) {
   const keep = new URLSearchParams(location.search), q = new URLSearchParams();
   for (const k of ['village', 'extras', 'demo-me', 'demo-k', 'tennis']) if (keep.has(k)) q.set(k, keep.get(k));
   q.set('tab', 'tennis');
-  location.href = 'play.html?' + q.toString();
+  location.href = 'play?' + q.toString();
 }
 
 // 押した：ログインしていればゲーセンタブへ。していなければ一言
@@ -48,7 +48,7 @@ export async function goArcade(say) {
   const keep = new URLSearchParams(location.search), q = new URLSearchParams();
   for (const k of ['village', 'extras', 'demo-me', 'demo-k']) if (keep.has(k)) q.set(k, keep.get(k)); // 確かめ用の切りかえは持っていく
   q.set('tab', 'arcade');
-  location.href = 'play.html?' + q.toString();
+  location.href = 'play?' + q.toString();
 }
 
 // ゲーセンからもどった時だけ true（印は 1 回で消す）

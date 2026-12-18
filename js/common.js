@@ -115,7 +115,7 @@ export function nav(current) {
   const el = document.createElement('header');
   el.className = 'site-head';
   // 町のページは「./」で開く（URL の末尾に index.html が付かないように）
-  const link = (h) => (h === 'index.html' ? './' : h);
+  const link = (h) => (h === 'index.html' ? './' : h.replace(/\.html$/, '')); // アドレスに .html を出さない（12/19 本人「なしにして欲しいな」）
   el.innerHTML = '<a class="brand" href="./">はじまり島</a><nav aria-label="ページ"></nav>';
   document.body.prepend(el);
   // しまっておくページ（config.json の pages・js/pages.js）はメニューに出さない。設定を読むまでページの中身は見せない（町の画面はそのまま）
@@ -127,7 +127,7 @@ export function nav(current) {
     tidyOn(cfg).then((t) => {
       if (!t) return;
       root.classList.add('tidy');
-      if (current !== 'history.html') for (const a of document.querySelectorAll('.site-head nav a[href="history.html"], #sitemenu a[href="history.html"]')) (a.closest('li') || a).remove();
+      if (current !== 'history.html') for (const a of document.querySelectorAll('.site-head nav a[href="history"], #sitemenu a[href="history"]')) (a.closest('li') || a).remove();
     }).catch(() => {});
     // 「遊ぶ」はログインした人だけ（ログインしていない人には出さない。直リンクは js/loginwall.js の「ログインすると遊べます」）
     const shown = items.filter(([h]) => !pageHidden(cfg, h) && !(h === 'play.html' && !loggedIn(cfg)));
@@ -249,7 +249,7 @@ export function lookDataUrl(look) {
 const autoLook = (v) => v.look || (v.skinBody ? { body: v.skinBody, seed: v.skin } : null);
 export const skinSrc = (v) => (v && typeof v === 'object' ? (autoLook(v) ? lookDataUrl(autoLook(v)).url : skinUrl(v.skin)) : skinUrl(v));
 export const skinSlim = (v) => !!(v && typeof v === 'object' && autoLook(v) && lookDataUrl(autoLook(v)).slim);
-export const villagerUrl = (v) => 'villager.html?k=' + encodeURIComponent(v.key);
+export const villagerUrl = (v) => 'villager?k=' + encodeURIComponent(v.key);
 export const fmtDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.slice(0, 10).split('-'); return `${y}年${+m}月${+d}日`; };
 export const shortDate = (iso) => { const [, m, d] = iso.slice(0, 10).split('-'); return `${+m}/${+d}`; };
 

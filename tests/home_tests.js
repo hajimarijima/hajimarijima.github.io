@@ -346,7 +346,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const all = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
     assert.ok(!/マイクラ|マインクラフト/.test(all), '作品の名前を入れない');
     { const h = fs.readFileSync(path.join(ROOT, 'home.html'), 'utf8'); assert.ok(/noindex/.test(h) && /css\/home\.css/.test(h)); }
-    { const h = fs.readFileSync(path.join(ROOT, 'mail.html'), 'utf8'); assert.ok(/noindex/.test(h) && /location\.replace\('index\.html'/.test(h) && !/mailpage\.js/.test(h), '手紙のページは町の画面へ送るだけ'); }
+    { const h = fs.readFileSync(path.join(ROOT, 'mail.html'), 'utf8'); assert.ok(/noindex/.test(h) && /location\.replace\('\.\/'/.test(h) && !/mailpage\.js/.test(h), '手紙のページは町の画面へ送るだけ'); }
     const town = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
     assert.ok(/loadHomeDecor\(D\)/.test(town) && /homeDecorSolids\(HD\)/.test(town) && /addHomeDecor\(scene, HD/.test(town), '町の画面は 3 つ呼ぶだけ');
     assert.ok(/decorOn\(D\.config\) \? await loadHomeDecor\(D\) : \{ homes: \[\] \}/.test(town), '家の飾りが休みの間は、町に郵便受けも飾りも出さない');
@@ -374,7 +374,7 @@ module.exports = function homeTests({ t, at, ROOT }) {
     const me = fs.readFileSync(path.join(ROOT, 'js', 'me.js'), 'utf8'), hp = fs.readFileSync(path.join(ROOT, 'js', 'homepage.js'), 'utf8');
     assert.ok(!/import\('\.\/mepost\.js'\)/.test(me) && !/id="mepost"/.test(me), '自分の村人に郵便受けを出さない');
     assert.ok(!/mail\.html/.test(hp), '家を飾るページから手紙へのボタンはない');
-    for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'mail.html' && f !== 'terms.html')) assert.ok(!/href="mail\.html/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' に手紙へのリンクがない');
+    for (const f of fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'mail.html' && f !== 'terms.html')) assert.ok(!/href="mail/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), f + ' に手紙へのリンクがない');
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'config.json'), 'utf8'));
     assert.ok(cfg.decor && cfg.decor.enabled === false, '家の飾りは休み（1 軒 4〜8 人になったため）');
   });

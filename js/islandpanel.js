@@ -240,7 +240,7 @@ export function storyHtml(history, villagers, { maxDays = 14 } = {}) {
     return `<article class="story-day"><h3>${d}日目 <span class="muted">${esc(date)}</span></h3>` +
       hs.map((h) => `<p><span class="li-ic" aria-hidden="true">${ic(iconOf(h))}</span><span class="st-txt">${h.time ? `<span class="muted">${esc(h.time)}</span> ` : ''}${lineHtml({ text: h.text || '', who: h.who || [] }, V)}</span></p>`).join('') + '</article>';
   }).join('');
-  return out + `<p class="more"><a href="history.html">年表をぜんぶ読む</a></p>`;
+  return out + `<p class="more"><a href="history">年表をぜんぶ読む</a></p>`;
 }
 
 // コメントの書き方の例

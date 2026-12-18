@@ -224,11 +224,11 @@ export async function mountBoardFeed(map = document.getElementById('map')) {
   // 送る
   const joinWord = (config && config.joinWord) || '住みたい';
   const notMine = () => popup(`<h2>投稿には村人登録が必要です</h2><p>投稿できるのは、島の村人に登録された方だけです。閲覧はどなたでもできます。</p><p>Instagram の DM で「${esc(joinWord)}」と送ると登録されます。届いた専用リンクを開くと投稿できます。</p>`,
-    [{ label: '閉じる', value: null }, { label: '自分の村人', href: 'me.html' + dq, go: true }]);
+    [{ label: '閉じる', value: null }, { label: '自分の村人', href: 'me' + dq, go: true }]);
   const askAgree = () => popup(`<h2>投稿前のご確認</h2><p>投稿は、島の利用者全員に公開されます。以下のルールをお守りください。</p>` +
     `<ul><li>誹謗中傷・差別的な表現・卑猥な内容・嫌がらせは禁止です。</li><li>URL・電話番号・住所・SNS など、連絡先や個人情報は投稿できません。</li><li>面会の約束、外部への誘導、宣伝・勧誘は禁止です。</li><li>通報が ${B.reportHide} 件に達した投稿は非表示になります。</li><li>ルール違反の投稿は削除し、投稿を制限することがあります。</li><li>投稿は ${B.days} 日後に自動で削除されます。</li></ul>` +
     `<ul class="bfp-num"><li>1 日 ${me.perDay} 件まで</li><li>1 回 ${me.maxLen} 字まで</li><li>連続投稿は ${me.gap} 秒あける</li></ul>` +
-    `<p class="bfp-tos"><a href="tos.html${dq}" target="_blank" rel="noopener">利用規約</a>とルールに同意のうえ、投稿してください。</p>`,
+    `<p class="bfp-tos"><a href="tos${dq}" target="_blank" rel="noopener">利用規約</a>とルールに同意のうえ、投稿してください。</p>`,
     [{ label: 'やめる', value: false }, { label: '同意して送る', value: true, go: true }]);
   let busy = false;
   f.addEventListener('submit', async (e) => {

@@ -102,7 +102,7 @@ export function makeChestPanel({ state, config, life = {}, hour = () => 12 }) {
     if (view === 'chest') {
       // 入れるボタン：つながっている人（と見本）だけ。つながっていない人には遊ぶページへの案内
       const foot = !who ? '' : who.none
-        ? `<a class="btn go" href="play.html">${icon('gamepad-2', { size: 18 })}<span>遊ぶページへ</span></a>`
+        ? `<a class="btn go" href="play">${icon('gamepad-2', { size: 18 })}<span>遊ぶページへ</span></a>`
         : `<button type="button" class="btn go" data-act="put">${icon('package', { size: 18 })}<span>自分の物を入れる</span></button>`;
       el.innerHTML = `<div class="cpn">${head('町のチェスト', '島のみんなで集めた材料')}<div class="cpn-b">${msgP}` +
         (who && who.none ? '<p class="cpn-note">物を入れるのは、遊ぶページで住人としてつないでから</p>' : '') + `${chestBody()}</div>` +

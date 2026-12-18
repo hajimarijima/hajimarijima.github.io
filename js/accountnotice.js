@@ -38,7 +38,7 @@ export function moveHtml(config, now = Date.now()) {
     `<p class="an-due"><span class="an-nw">新しい島に、</span><span class="an-nw"><b>あなたの家</b>が建ちます！</span></p>` +
     whenHtml(config, now) +
     `<button type="button" class="an-close" id="an-close">とじる</button>` +
-    `<a class="an-sub" href="login.html">${icon('log-in', { size: 16 })}<span>ID が届いたら、ID でログイン</span></a>`;
+    `<a class="an-sub" href="login">${icon('log-in', { size: 16 })}<span>ID が届いたら、ID でログイン</span></a>`;
 }
 
 const CSS = `

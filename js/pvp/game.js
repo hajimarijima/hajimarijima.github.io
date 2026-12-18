@@ -164,7 +164,7 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 
 export function showLocked(root) {
   addStyle();
-  root.innerHTML = '<p class="pv-soon">対戦は準備中です <a href="play.html">遊ぶへ</a></p>';
+  root.innerHTML = '<p class="pv-soon">対戦は準備中です <a href="play">遊ぶへ</a></p>';
 }
 
 const rankHtml = (r) => `<span class="pv-rk r${r}">${'★'.repeat(r)}${'☆'.repeat(3 - r)} ${R.RANK[r]}</span>`;
@@ -334,7 +334,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     stop(); api.screen = 'select';
     const f = mine(), sk = R.MOVES[R.skillOf(f.job)].name;
     root.innerHTML = `<section class="pv-app pv-sel">
-      <header class="pv-top"><a class="pv-back" href="play.html">${BACK}<span>遊ぶへ</span></a><h1>対戦</h1><span class="pv-tag">管理者だけ</span><span class="pv-sp"></span></header>
+      <header class="pv-top"><a class="pv-back" href="play">${BACK}<span>遊ぶへ</span></a><h1>対戦</h1><span class="pv-tag">管理者だけ</span><span class="pv-sp"></span></header>
       <div class="pv-body">
         <div class="pv-me"><img id="pvme" alt=""><div class="pv-mx"><b>${esc(f.name)}</b><small>${JOB[f.job].name} Lv${f.lv}・スキル ${esc(sk)}</small><small>技の強さ ${Math.round(f.pow * 100)}・重さ ${Math.round(f.weight * 100)}・速さ ${Math.round(f.spdMul * 100)}</small></div></div>
         <p class="pv-h">あいてをえらぶ</p>

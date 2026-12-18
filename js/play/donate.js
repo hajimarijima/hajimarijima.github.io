@@ -39,7 +39,7 @@ export function makeDonate({ root, store, config, museum, guest, mode, btn = nul
     const M = museum || { items: {} }, pg = museumProgress(config, M);
     let h = head ? `<h2>${icon('landmark', { size: 20 })}<span>博物館に寄贈</span></h2>` +
       `<div class="dn-prog"><span class="cb-t">展示 <b>${pg.n}</b> / ${pg.total}</span><span class="cb-bar"><i style="width:${pg.total ? Math.min(100, (pg.n / pg.total) * 100) : 0}%"></i></span></div>` +
-      `<p class="dn-in"><a class="btn sub" href="museum.html${mode === 'demo' ? '?demo=1' : ''}">博物館を見る</a></p>` : '';
+      `<p class="dn-in"><a class="btn sub" href="museum${mode === 'demo' ? '?demo=1' : ''}">博物館を見る</a></p>` : '';
     if (guest) {
       const jw = esc(config.joinWord || '住みたい');
       root.innerHTML = h + `<p class="dn-left dn-guest">持ち物から選んで寄贈できます（1 日 ${MC.perDay} 点まで）</p>` +

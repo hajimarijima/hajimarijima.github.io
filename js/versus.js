@@ -126,5 +126,5 @@ function cardHtml(b, { now = Date.now(), big = false, link = true } = {}) {
   const cls = 'duel' + (big ? ' duel-big' : '') + (b.mode === 'result' ? ' duel-done' : '');
   const href = b.post && IG.test(b.post) ? b.post : '';
   return href && link ? `<a class="${cls}" href="${escH(href)}" target="_blank" rel="noopener">${inner}</a>`
-    : big || !link ? `<div class="${cls}">${inner}</div>` : `<a class="${cls}" href="vote.html#duel">${inner}</a>`;
+    : big || !link ? `<div class="${cls}">${inner}</div>` : `<a class="${cls}" href="vote#duel">${inner}</a>`;
 }

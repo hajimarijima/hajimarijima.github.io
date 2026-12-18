@@ -34,7 +34,7 @@ export function loginPromptHtml(config) {
   const u = igUser(config), word = (config && config.joinWord) || '住みたい';
   return '<div class="pg-login">' +
     '<p class="pg-lt"><span class="pg-nw">ID でログインすると、</span><span class="pg-nw">自分の持ち物を見られます。</span></p>' +
-    `<a class="btn pg-lbtn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a>` +
+    `<a class="btn pg-lbtn" href="login">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a>` +
     (u ? `<p class="pg-dm"><span class="pg-nw">ID がまだの人は、</span><span class="pg-nw"><a class="pg-acct" href="${escH(igProfileUrl(config))}" target="_blank" rel="noopener">${icon('instagram', { size: 16 })}<span>@${escH(u)}</span></a> に</span><span class="pg-nw">DM で『${escH(word)}』と送ってね。</span><span class="pg-nw">ID が届きます。</span></p>` : '') +
     '</div>';
 }

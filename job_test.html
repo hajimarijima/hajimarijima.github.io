@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8"><script src="js/loginwall.js"></script>
-<script>/* 役職はダンジョンにまとめた（12/11）：?old=1 の時だけ、この前のページを開く */ if (!/[?&]old=1/.test(location.search)) location.replace('dungeon.html?from=job');</script>
+<meta charset="utf-8">
+<script src="js/loginwall.js"></script><script>(function(){try{var m=location.pathname.match(/^(.*\/)(?:index|([^/]+))\.html$/);if(m)history.replaceState(history.state,'',m[1]+(m[2]||'')+location.search+location.hash)}catch(e){}})()</script>
+<script>/* 役職はダンジョンにまとめた（12/11）：?old=1 の時だけ、この前のページを開く */ if (!/[?&]old=1/.test(location.search)) location.replace('dungeon?from=job');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>html { background: #f6efe2; }
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
@@ -678,7 +679,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   setTimeout(window.stUncover, 15000); // 何かで止まっても、ずっと幕のままにしない
 })();</script>
 <div class="wrap">
-  <div class="top"><h1>クラス（ためし）</h1><p>5 つのクラス。スキルは 12 個から 4 つ選べます（クラスLv・秘伝書で覚える）</p><span class="sp"></span><button id="toPlay" type="button" onclick="location.href='play.html'">遊ぶへ</button><button id="snd">🔊 音あり</button></div>
+  <div class="top"><h1>クラス（ためし）</h1><p>5 つのクラス。スキルは 12 個から 4 つ選べます（クラスLv・秘伝書で覚える）</p><span class="sp"></span><button id="toPlay" type="button" onclick="location.href='play'">遊ぶへ</button><button id="snd">🔊 音あり</button></div>
   <div class="main">
     <div class="stage" id="stage">
       <div class="ov" id="ov"><div class="boss"><div class="nm">岩のゴーレム（ボス）　物理に強い・魔法に弱い</div><div class="g"><i id="bossHp"></i></div><span class="bf" id="bossDb"></span></div><div class="gim" id="gim" hidden><small>目と同じ色</small></div></div>
@@ -701,7 +702,7 @@ import { addAngelFx } from './js/angel_fx.js';
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   let ok = local;
   if (!ok) { try { const { whoami } = await import('./js/mine.js'); const W = await whoami(); ok = !!(W && W.me && W.me.staff); } catch (e) { ok = false; } }
-  if (!ok) { document.body.innerHTML = '<p style="font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap;color:#3a2e22">クラスは準備中です <a href="play.html" style="color:#c0662a">遊ぶへ</a></p>'; await new Promise(() => {}); } // ここで止める（下は動かさない）
+  if (!ok) { document.body.innerHTML = '<p style="font:700 16px sans-serif;text-align:center;margin-top:40vh;white-space:nowrap;color:#3a2e22">クラスは準備中です <a href="play" style="color:#c0662a">遊ぶへ</a></p>'; await new Promise(() => {}); } // ここで止める（下は動かさない）
   document.getElementById('gate').remove();
 }
 
@@ -1687,7 +1688,7 @@ async function pickParty() {
   const me = (W && W.villager) || { key: 'sample', display: '見本の村人', skin: 7 };
   if (QS.get('view') === 'skills') { // 自分の村人（me.html）の装備の「スキル」：town.myjob の役職の 4 つを入れかえる（記録は town.jobtest。戦いの準備と同じ所）
     let k = null; try { k = localStorage.getItem('town.myjob'); } catch (e) {} const myJ = JOBS.find((x) => x.key === k);
-    if (!myJ) { const d = document.createElement('div'); d.className = 'prep skv'; d.innerHTML = `<div class="pc0 psk skset skno"><b>まだクラスがありません</b><small>クラスをえらぶと、ここで技を入れかえられます</small><a class="skgo" href="job_test.html?island=1" target="_top">クラスをえらぶ</a></div>`; stage.appendChild(d); await new Promise(() => {}); }
+    if (!myJ) { const d = document.createElement('div'); d.className = 'prep skv'; d.innerHTML = `<div class="pc0 psk skset skno"><b>まだクラスがありません</b><small>クラスをえらぶと、ここで技を入れかえられます</small><a class="skgo" href="job_test?island=1" target="_top">クラスをえらぶ</a></div>`; stage.appendChild(d); await new Promise(() => {}); }
     const T = (() => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); return { JL: o.JL || {}, EQ: o.EQ || {}, HIDEN: !!o.HIDEN, o }; } catch (e) { return { JL: {}, EQ: {}, HIDEN: false, o: {} }; } })();
     T.save = () => { try { const o = JSON.parse(localStorage.getItem('town.jobtest') || '{}'); o.EQ = { ...(o.EQ || {}), [myJ.key]: T.EQ[myJ.key] }; localStorage.setItem('town.jobtest', JSON.stringify(o)); } catch (e) {} }; // 4 つだけ書く（ほかの記録は読み直した物をそのまま）
     await openSkills(myJ, T, true); await new Promise(() => {}); }
@@ -1811,7 +1812,7 @@ async function pickParty() {
     };
     box.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.home) { location.href = 'play.html'; return; }
+      if (b.dataset.home) { location.href = 'play'; return; }
       if (b.dataset.pj) { myJob = b.dataset.pj; pickOn = true; draw(); return; }
       if (b.dataset.codex) { box.hidden = true; openCodex(false).then(() => { box.hidden = false; }); return; }
       if (b.dataset.pjok) { // 役職を決める：この端末に残す。はじめての役職は Lv1（スキルははじめの 3 つ）から

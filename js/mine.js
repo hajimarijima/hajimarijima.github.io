@@ -143,14 +143,14 @@ export async function setupMine() {
     // 町の画面は「島に住もう！」の札（js/joinnotice.js）の上に 1 行で出す（札と重ねない）。ほかのページは小さな札で出す
     if (!demo) { if (document.querySelector('script[src*="joinnotice"]')) { try { sessionStorage.setItem('town.oldLinkMsg', '1'); } catch (e) { showWelcome(null, OLD_LINK_MSG, true); } } else showWelcome(null, OLD_LINK_MSG, true); }
   }
-  for (const a of document.querySelectorAll('a[href="play.html"], a[href="me.html"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
+  for (const a of document.querySelectorAll('a[href="play"], a[href="me"]')) a.setAttribute('href', withDemo(a.getAttribute('href')));
   const W = await whoami();
   decorateMenu(W);
   if (W && W.mode === 'live') startPlayClock(W.config);
   if (fresh) showWelcome(W);
 }
 function decorateMenu(W) {
-  for (const a of document.querySelectorAll('a[href^="me.html"]')) {
+  for (const a of document.querySelectorAll('a[href="me"], a[href^="me?"]')) {
     const span = a.querySelector('span');
     if (W.villager) {
       const old = a.querySelector('svg.ic:not(.sm-go)'); if (old) old.replaceWith(faceEl(W.villager, a.closest('.sm-list') ? 24 : 18));
@@ -158,7 +158,7 @@ function decorateMenu(W) {
       a.setAttribute('aria-label', '自分の村人：' + W.villager.display);
     } else if (!W.off || !getToken(W.config)) {
       // つながっていない：ID でログインするページへ（まだ住んでいない人への DM の案内もそこにある）
-      a.setAttribute('href', 'login.html');
+      a.setAttribute('href', 'login');
       a.title = 'DM で届いた ID でログイン';
     }
   }
@@ -173,8 +173,8 @@ function showWelcome(W, err, toLogin = false) {
     `<button type="button" class="mw-x" data-close aria-label="閉じる">${icon('x', { size: 20 })}</button>` +
     (v ? `<div class="mw-face"></div><h2 id="mw-t">あなたは<br><b class="mw-name">${esc(atName(v))}</b><br>として島にいます</h2>` +
       '<p class="muted">この端末で、自分の村人として遊べます。リンクは人に教えないでね。別のスマホでは、もう一度 DM で「住みたい」と送ると新しいリンクが届きます（前のリンクは使えなくなります）。</p>' +
-      `<div class="mw-btns"><a class="btn" href="${withDemo('play.html')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a><a class="btn sub" href="${withDemo('me.html')}">${icon('circle-user', { size: 18 })}<span>自分の村人</span></a></div>`
-      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です' : '村人とつながりませんでした。'))}</p><div class="mw-btns">${toLogin ? `<a class="btn" href="login.html">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a>` : '<a class="btn" href="./?join=dm">DM の案内を見る</a>'}</div>`) +
+      `<div class="mw-btns"><a class="btn" href="${withDemo('play')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a><a class="btn sub" href="${withDemo('me')}">${icon('circle-user', { size: 18 })}<span>自分の村人</span></a></div>`
+      : `<h2 id="mw-t">リンクを開けませんでした</h2><p>${esc(err || (W && W.error) || (W && W.off ? '受け口の準備中です' : '村人とつながりませんでした。'))}</p><div class="mw-btns">${toLogin ? `<a class="btn" href="login">${icon('log-in', { size: 18 })}<span>ID でログイン</span></a>` : '<a class="btn" href="./?join=dm">DM の案内を見る</a>'}</div>`) +
     '</section>';
   document.body.append(box);
   if (v) box.querySelector('.mw-face').append(faceEl(v, 64));
