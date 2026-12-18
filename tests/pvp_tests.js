@@ -1,5 +1,5 @@
 'use strict';
-// 対戦（pvp.html・ためし・管理者だけ）：リアルタイムの 3D 乱闘。吹っ飛びの計算・当たり判定・場外とストック・時間切れ・技を出す流れ・NPC・自分の装備・入口（管理者だけ）
+// 対戦（pvp.html・ためし・管理者だけ）：リアルタイムの 3D 乱闘。吹っ飛びの計算・当たり判定・囲い（場外なし）と体力・ハート・時間切れ・技を出す流れ・NPC・自分の装備・入口（管理者だけ）
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -22,12 +22,12 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(R.hitstun(R.knockback(mv, 120)) > R.hitstun(R.knockback(mv, 10)), '強く飛ぶほど長くのけぞる');
     // 斜め奥にいる相手を前の強で打つと、その向き（斜め奥）へ飛ぶ。0% より 120% の方がずっと遠い
     const fly = (pct) => {
-      const S = match(R); put(R, S, 0, 1, 0.92, 1 - 0.92); S.b.pct = pct;
+      const S = match(R); put(R, S, 0, 1, 0.92, 1 - 0.92); S.b.hp = R.HP - pct / 1.6; S.b.pct = pct;
       const d = { x: 0.707, z: -0.707 };
       run(R, S, 1, { strong: true, mx: d.x, mz: d.z }); run(R, S, 90);
       return { along: (S.b.x - 0.92) * d.x + (S.b.z - 0.08) * d.z, side: Math.abs((S.b.x - 0.92) * d.z - (S.b.z - 0.08) * d.x) };
     };
-    const near = fly(0), far = fly(120);
+    const near = fly(0), far = fly(80);
     assert.ok(near.along > 0.3 && far.along > near.along * 2.5, `0%: ${near.along.toFixed(2)} / 120%: ${far.along.toFixed(2)}`);
     assert.ok(far.side < far.along * 0.2, '打たれた向き（3D）へまっすぐ飛ぶ');
   });
@@ -73,43 +73,44 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(P.b.pct > 0, '矢が届く');
   });
 
-  at('対戦：場外とストック（前後左右と上下の線・出てくる・最後のストックで負け・自分で落ちる・足場にめり込まない・強い技で場外）', async () => {
+  at('対戦：場外なし（囲いで跳ね返る・どの高さでも出ない）・体力 0 でダウン（ハート −1・起き上がると満タン）・最後のハートで負け・足場にめり込まない', async () => {
     const R = await imp('js/pvp/rules.js');
-    const S = match(R);
-    S.b.x = R.STAGE.blast.x + 1; run(R, S, 1);
-    assert.strictEqual(S.b.stocks, R.STOCKS - 1); assert.ok(S.b.dead > 0 && S.a.kos === 1 && S.b.pct === 0);
-    run(R, S, 100);
-    assert.ok(!(S.b.dead > 0) && S.b.inv > 0 && Math.abs(S.b.x) < 1, '少しあとで上から出てくる（しばらく無敵）');
-    S.b.z = -R.STAGE.blast.z - 1; S.b.ground = false; run(R, S, 1);
-    assert.strictEqual(S.b.stocks, R.STOCKS - 2, '奥の線の外も場外');
-    run(R, S, 100); S.b.y = R.STAGE.blast.bottom - 1; S.b.ground = false; run(R, S, 1);
-    assert.ok(S.over && S.winner === 'a', '最後のストックで負け');
-    // 歩いて手前のふちから落ちると場外まで落ちる
-    const W = match(R); put(R, W, 0, 3, 3, -3);
-    run(R, W, 100, { mz: 1 });
-    assert.strictEqual(W.a.stocks, R.STOCKS - 1, '自分で落ちても場外');
-    // 足場の下からは入れない・奥の段は横から入れない（めり込まない）
+    assert.ok(!R.isOut && !R.STAGE.blast, '場外の線はない');
+    // 囲い：強く飛ばされても内側で跳ね返る
+    const S = match(R); put(R, S, 6, 0, 3, 0); S.a.x = 6; Object.assign(S.a, { vx: 25, vy: 6, ground: false, on: -1, st: 'tumble', stun: 1 });
+    let wall = 0, maxX = 0; for (let i = 0; i < 40; i++) { R.step(S, {}); maxX = Math.max(maxX, S.a.x); wall += S.ev.filter((e) => e.t === 'wall').length; S.ev.length = 0; }
+    assert.ok(maxX <= R.LIM.x + 1e-9 && S.a.vx <= 0 && wall === 1, '壁で跳ね返る（1 回・小さな火花の出来事） ' + maxX.toFixed(2));
+    for (const [vx, vz, vy] of [[-30, 0, 20], [0, 30, 4], [0, -30, 25]]) { const T = match(R); Object.assign(T.a, { vx, vy, vz, ground: false, on: -1, st: 'tumble', stun: 2 }); for (let i = 0; i < 120; i++) { R.step(T, {}); assert.ok(Math.abs(T.a.x) <= R.LIM.x + 1e-9 && Math.abs(T.a.z) <= R.LIM.z + 1e-9 && T.a.y + R.BODY.h <= R.WALL.ceil + 1e-9, '囲いの外へ出ない'); } assert.ok(T.a.y > -0.01, '床の下へも落ちない'); }
+    // 歩いて手前へ：柵の手前で止まる
+    const W = match(R); put(R, W, 0, 3, 3, -3); run(R, W, 100, { mz: 1 });
+    assert.ok(Math.abs(W.a.z - R.LIM.z) < 1e-6 && W.a.ground && W.a.stocks === R.STOCKS, '手前の柵で止まる（落ちない）');
+    // 体力 0：ダウン（ハート −1）→ 起き上がると満タン・少し無敵
+    const D = match(R); put(R, D, 0, 0, 1.1, 0); D.b.hp = 2;
+    run(R, D, 1, { atk: true }); run(R, D, 3);
+    assert.ok(D.b.down > 0 && D.b.stocks === R.STOCKS - 1 && D.a.kos === 1 && D.b.hp === 0, 'ダウン');
+    run(R, D, 1, { atk: true }); run(R, D, 10); assert.strictEqual(D.b.stocks, R.STOCKS - 1, '倒れている間は当たらない');
+    run(R, D, 150); assert.ok(!(D.b.down > 0) && D.b.hp === R.HP && D.b.inv > 0 && D.b.st === 'idle', '起き上がると満タン');
+    // 倒れた体（頭はうしろ）も相手と重ならない
+    { const E = match(R); put(R, E, 0, 0, 1.1, 0); E.b.hp = 1; run(R, E, 1, { atk: true, mx: 1 }); let minD = 9; for (let i = 0; i < 90; i++) { R.step(E, { a: { mx: 1 }, b: {} }); if (E.b.down > 0 && E.b.ground) { const d = R.fwd(E.b.yaw); minD = Math.min(minD, Math.hypot(E.a.x - (E.b.x - d.x * 0.8), E.a.z - (E.b.z - d.z * 0.8))); } } assert.ok(minD >= R.GAP + 0.3, '倒れた体と重ならない ' + minD.toFixed(2)); }
+    // 最後のハートで負け
+    const L = match(R); put(R, L, 0, 0, 1.1, 0); L.b.stocks = 1; L.b.hp = 1; run(R, L, 1, { atk: true }); run(R, L, 5);
+    assert.ok(L.over && L.winner === 'a', '最後のハートで負け');
+    // 足場の下からは入れない（めり込まない）
     const U = match(R); U.a.x = 0; U.a.z = 0; U.a.y = R.STAGE.main.y0 - R.BODY.h - 0.1; U.a.ground = false; U.a.on = -1; U.a.vy = 20;
     run(R, U, 6);
     assert.ok(U.a.y + R.BODY.h <= R.STAGE.main.y0 + 1e-6, '下から足場に入らない');
-    const st = R.SURF.find((x) => x.id === 'step'), T = match(R); put(R, T, 0, 0, 6, 3);
-    run(R, T, 60, { mz: -1 });
-    assert.ok(T.a.z >= st.z1 + R.BODY.w - 1e-6 && T.a.y === 0, '段に横から入らない');
-    run(R, T, 1, { jump: true, mz: -1 }); run(R, T, 14, { mz: -1 }); run(R, T, 60);
-    assert.ok(T.a.ground && SURF_ID(R, T.a) === 'step' && Math.abs(T.a.y - st.y1) < 1e-6, 'ジャンプで段に上がる');
-    // 強い技で、% が高い相手を場外へ（奥へも）
-    const K = match(R); put(R, K, 5, -2, 5, -3.3); K.b.pct = 180;
-    run(R, K, 1, { strong: true, mz: -0.4 }); run(R, K, 240); // 少しだけ倒す＝自動（走りながら＝前の強）
-    assert.ok(K.b.stocks === R.STOCKS - 1, '% が高いと強い技で場外（奥へ）');
+    // 主舞台＋浮いた足場 3 枚（左右に低く 2 枚・まん中が高い）。どれも下からすり抜けて乗れる
+    const pl = R.SURF.filter((x) => !x.solid); assert.strictEqual(pl.length, 3);
+    const [l, c, rr] = [...pl].sort((p, q) => p.x0 - q.x0); assert.ok(l.y1 === rr.y1 && c.y1 > l.y1 + 1 && l.x1 < c.x0 && c.x1 < rr.x0 && Math.abs(l.x0 + rr.x1) < 1e-9, '戦いやすい足場の形');
   });
   const SURF_ID = (R, f) => (R.SURF[f.on] || {}).id;
 
   at('対戦：時間切れ・動き（360 度走る・進む向きを向く・止まると相手を向く・2 段ジャンプ・うすい板・上昇）', async () => {
     const R = await imp('js/pvp/rules.js');
-    let S = match(R); S.time = 0.01; S.a.stocks = 2; run(R, S, 2);
-    assert.ok(S.over && S.winner === 'b');
-    S = match(R); S.time = 0.01; S.a.pct = 30; S.b.pct = 60; run(R, S, 2);
-    assert.strictEqual(S.winner, 'a');
+    let S = match(R); S.time = 0.01; S.a.stocks = 2; S.a.hp = R.HP; S.b.hp = 5; run(R, S, 2);
+    assert.ok(S.over && S.winner === 'b', '時間切れ：ハートが多い方');
+    S = match(R); S.time = 0.01; S.a.hp = 50; S.b.hp = 20; run(R, S, 2);
+    assert.strictEqual(S.winner, 'a', '時間切れ：同じハートなら体力が多い方');
     S = match(R); S.time = 0.01; run(R, S, 2);
     assert.strictEqual(S.winner, 'draw');
     // 360 度：斜め奥へ走ると、そちらへ進み、そちらを向く
@@ -138,11 +139,14 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     run(R, S, 1, { jump: true }); run(R, S, 1); assert.ok(S.a.vy > 10 && S.a.jumps === 0, '2 段目');
     run(R, S, 10); run(R, S, 1, { jump: true }); run(R, S, 1); assert.ok(S.a.vy < 10, '3 段目はない');
     assert.ok(y1 > 1);
-    // うすい板：下から通りぬけて上に乗る
-    const pl = R.SURF.find((x) => x.id === 'plat2');
-    S = match(R); put(R, S, 4.6, 0, -4, 3);
-    run(R, S, 1, { jump: true }); run(R, S, 18); run(R, S, 1, { jump: true }); run(R, S, 90);
-    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'plat2' && Math.abs(S.a.y - pl.y1) < 1e-6, 'うすい板に乗る');
+    // 浮いた足場：下から通りぬけて上に乗る（低い足場は 1 回のジャンプ・まん中は低い足場から）
+    const pl = R.SURF.find((x) => x.id === 'platR'), pc = R.SURF.find((x) => x.id === 'platC');
+    S = match(R); put(R, S, 4.3, 0, -4, 3);
+    run(R, S, 1, { jump: true }); run(R, S, 60);
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platR' && Math.abs(S.a.y - pl.y1) < 1e-6, '低い足場に乗る');
+    S.a.x = 2.9; run(R, S, 1, { jump: true, mx: -1 }); run(R, S, 10, { mx: -1 }); run(R, S, 60);
+    assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platC' && Math.abs(S.a.y - pc.y1) < 1e-6, 'まん中の高い足場に乗る');
+    run(R, S, 30, { mz: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'island', 'ふちから歩いて降りる');
     // 2 段ジャンプのあとのスキル＝上昇。着地まで 1 回
     S = match(R); S.a.x = 0; S.a.y = 2; S.a.ground = false; S.a.on = -1; S.a.jumps = 0;
     run(R, S, 1, { skill: true }); assert.ok(S.a.vy > 12 && S.a.helpless, '上昇');
@@ -151,13 +155,13 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     run(R, S, 120); assert.ok(S.a.ground && !S.a.helpless, '着地でもどる');
   });
 
-  at('対戦：NPC 3D（つよいほど勝つ・ふちで止まる・場外から戻る・奥行きも使う）・自分の装備が効く', async () => {
+  at('対戦：NPC 3D（つよいほど勝つ・奥行きも使う・足場に乗り降りする・囲いの中）・自分の装備が効く', async () => {
     const R = await imp('js/pvp/rules.js'), O = await imp('js/pvp/opponent.js');
-    let zUse = 0;
+    let zUse = 0, plat = 0;
     const duel = (ra, rb, seed) => {
       const S = R.newMatch(R.makeFighter({ job: 'sword', lv: 20 }), R.makeFighter({ job: 'sword', lv: 20 }));
       const A = O.npcInput(ra, 'ta' + seed), B = O.npcInput(rb, 'tb' + seed);
-      let n = 0, z0 = 9, z1 = -9; while (!S.over && n++ < 60 * 200) { R.step(S, { a: A.read(S, 'a'), b: B.read(S, 'b') }); S.ev.length = 0; if (!S.b.dead) { z0 = Math.min(z0, S.b.z); z1 = Math.max(z1, S.b.z); } }
+      let n = 0, z0 = 9, z1 = -9; while (!S.over && n++ < 60 * 200) { R.step(S, { a: A.read(S, 'a'), b: B.read(S, 'b') }); S.ev.length = 0; z0 = Math.min(z0, S.b.z); z1 = Math.max(z1, S.b.z); if (S.b.on > 0) plat++; }
       assert.ok(S.over, '試合は終わる');
       zUse = Math.max(zUse, z1 - z0);
       return S.winner;
@@ -165,21 +169,12 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     let w3 = 0; for (let i = 0; i < 8; i++) if (duel(1, 3, i) === 'b') w3++;
     assert.ok(w3 >= 6, `つよい（3）は よわい（1）に勝つ：${w3}/8`);
     assert.ok(zUse > 3, '奥・手前にも動く（回りこむ）');
-    // ふちで止まる：相手が手前のふちの外にいても、自分は落ちない
-    const S = R.newMatch(R.makeFighter({ job: 'sword' }), R.makeFighter({ job: 'sword' })); S.start = 0;
-    const B = O.npcInput(3, 'edge'); S.b.x = 0; S.b.z = 3;
-    for (let i = 0; i < 150; i++) { Object.assign(S.a, { x: 0, z: 6.2, y: 0, vy: 0, ground: false }); R.step(S, { a: {}, b: B.read(S, 'b') }); }
-    assert.strictEqual(S.b.stocks, R.STOCKS, 'ふちから落ちない');
-    // 場外から戻る（横・奥・手前）
-    let back = 0;
-    const spots = [[9.5, 0], [-9.8, 1], [0, 6.8], [2, -7], [9, 6], [-9, -6.3]];
-    spots.forEach(([x, z], i) => {
-      const T = R.newMatch(R.makeFighter({ job: 'sword' }), R.makeFighter({ job: 'knight' })); T.start = 0;
-      const N = O.npcInput(3, 'rec' + i); Object.assign(T.b, { x, z, y: 0.5, ground: false, on: -1, jumps: 1 }); T.a.x = -2; T.a.z = 0;
-      for (let k = 0; k < 240; k++) R.step(T, { a: {}, b: N.read(T, 'b') });
-      if (T.b.stocks === R.STOCKS) back++;
-    });
-    assert.ok(back >= 5, `場外から戻る ${back}/6`);
+    assert.ok(plat > 0, '浮いた足場にも乗る');
+    // 相手が足場の上：ジャンプで乗りに行く
+    { const T = R.newMatch(R.makeFighter({ job: 'sword' }), R.makeFighter({ job: 'knight' })); T.start = 0; const N = O.npcInput(3, 'up');
+      Object.assign(T.a, { x: -4.3, z: 0, y: 2.2, ground: true, on: R.SURF.findIndex((x) => x.id === 'platL') }); Object.assign(T.b, { x: -1, z: 1.5 }); let up = false;
+      for (let k = 0; k < 600 && !up; k++) { Object.assign(T.a, { x: -4.3, z: 0, y: 2.2, vx: 0, vy: 0, vz: 0 }); R.step(T, { a: {}, b: N.read(T, 'b') }); up = T.b.ground && T.b.on > 0; }
+      assert.ok(up, 'NPC が足場に乗る'); }
     // 自分の装備・紋章が効く（冒険の kit と同じ形）
     const base = R.makeFighter({ job: 'sword', lv: 20 });
     const armed = R.makeFighter({ job: 'sword', lv: 20, kit: { emb: 'aegis', forge: { boss_w: 3, b75_l: 2 }, play: { hp: 10 } } });
@@ -216,7 +211,10 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
     assert.ok(/\.pv-cdm\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g) && /classList\.add\('ready'\)/.test(g), 'スキルの待ち時間（時計回りに晴れる・使えるとキラッ）');
     assert.ok(/\.pv-b::before\{[^}]*radial-gradient/.test(g) && /\.pv-b::after\{[^}]*linear-gradient/.test(g) && /\.pv-b\.on\{[^}]*translateY/.test(g) && /pv-rip/.test(g) && /navigator\.vibrate/.test(g), 'ボタンは縁・ツヤ・影。押すと沈んで光の輪');
-    assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /const yaw = 0;/.test(g) && !/lockOn &&[^\n]*yaw/.test(g), '3D：足場は決まりと同じ形・操作は画面のまま・カメラはいつも正面（回りこまない・相手を見るでも変えない）');
+    assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /const me = S\.a, yaw = 0/.test(g) && !/lockOn &&[^\n]*yaw/.test(g), '3D：足場は決まりと同じ形・操作は画面のまま・カメラはいつも正面（回りこまない・相手を見るでも変えない）');
+    assert.ok(/camAt\.x \+= \(me\.x - camAt\.x\)/.test(g) && !/sep \/ 2|probe/.test(g), 'カメラは自分に固定（寄り引きしない・相手で動かない）（12/19 本人「キャラこていがいいかも」）');
+    assert.ok(/id="pvarw"/.test(g) && /function arrow\(\)/.test(g), '相手が画面の外：ふちに矢印');
+    assert.ok(/R\.WALL/.test(g) && /e\.t === 'wall'/.test(g) && /e\.t === 'down'/.test(g) && !/場外！/.test(g) && /class="pv-hp"/.test(g), '囲い・壁の火花・ダウン・体力のゲージ（場外なし 12/19 本人）');
     assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')) && /if \(kick\.t < 0\.2\)/.test(g), 'カメラは強く当たった時だけ 0.2 秒小さくはねる（乱数で揺らさない）');
     for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
   });

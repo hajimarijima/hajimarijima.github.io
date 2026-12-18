@@ -4,7 +4,8 @@
 //   見た目：自分のキャラ（スキン・装備・王冠）と村人。歩く時は進む向きを向く。止まっている時は相手を向く（少しカメラ側へ）。
 //   足場には上からだけ乗る・横と下からは入れない（rules.js）ので、めり込まない。
 //   技：ため→振り→残心の体の動き（js/pvp/pose.js）・武器の軌跡・当たった火花・ヒットストップ・ダメージの数字。スキルは足元の魔法陣から出す（js/pvp/fx.js）。
-//   カメラはふたりを両方入れて、なめらかに追う。強い技が当たった時だけ、ほんの一瞬（0.2 秒）小さくはねる。
+//   カメラは自分のキャラに固定（いつも画面の同じ位置・正面から・同じ距離）。舞台の方が流れて見える。強い技が当たった時だけ、ほんの一瞬（0.2 秒）小さくはねる。
+//   相手が画面の外にいる時は、画面のふちに相手のいる向きの矢印を出す。場外はない（ふちに柵・岩の壁。体力 0 でダウン）。
 import * as THREE from 'three';
 import * as R from './rules.js';
 import { npcInput, keyInput, padInput, mixInput, KEYS } from './opponent.js';
@@ -86,17 +87,23 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-stage{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#8fc0e8;border:2px solid #2e2442}
 .pv-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pv-hud{position:absolute;left:8px;right:8px;top:8px;z-index:2;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.pv-card{min-width:0;max-width:48%;display:flex;flex-direction:column;gap:1px;padding:5px 10px 6px;border-radius:14px;background:#140e20d8;border:2px solid #5a4680}
+.pv-card{min-width:0;max-width:48%;width:200px;display:flex;flex-direction:column;gap:1px;padding:5px 10px 6px;border-radius:14px;background:#140e20d8;border:2px solid #5a4680}
 .pv-card.b{align-items:flex-end;text-align:right;border-color:#a05050}
 .pv-card.a{border-color:#4a7ad0}
 .pv-cn{margin:0;display:flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;white-space:nowrap}
 .pv-card.b .pv-cn{flex-direction:row-reverse}
 .pv-cn b{font-size:13px;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pv-cn span{flex:none;font-size:11px;color:#cbbfe8;font-weight:800}
-.pv-cp{margin:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pv-cp{margin:3px 0 1px;display:flex;align-items:center;gap:6px;width:100%;white-space:nowrap}
 .pv-card.b .pv-cp{flex-direction:row-reverse}
-.pv-pct{font-size:28px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #000}
-.pv-pct small{font-size:16px;margin-left:1px}
+.pv-hp{position:relative;flex:1;min-width:70px;width:130px;height:14px;border-radius:8px;background:#0a0612;border:2px solid #f2e2a8c0;box-shadow:inset 0 2px 3px #000a;overflow:hidden}
+.pv-hp i{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:6px;background:linear-gradient(180deg,#b8ffa8,#3ac85a 55%,#1a8a3a);transition:width .15s}
+.pv-hp i.mid{background:linear-gradient(180deg,#fff0a0,#f0c030 55%,#b08010)}
+.pv-hp i.low{background:linear-gradient(180deg,#ffb0a0,#f04a3a 55%,#a01a10)}
+.pv-hp b{position:absolute;left:0;top:0;bottom:0;background:#ffffffb0;transition:width .6s ease-in .25s;border-radius:6px}
+.pv-card.b .pv-hp i,.pv-card.b .pv-hp b{left:auto;right:0}
+.pv-arw{position:absolute;z-index:2;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:none;filter:drop-shadow(0 2px 2px #000a)}
+.pv-arw.on{display:block}
 .pv-st{display:flex;gap:2px;color:#ff7a8a}
 .pv-st i{display:block;width:14px;height:14px;opacity:.25}.pv-st i.on{opacity:1}
 .pv-big{position:absolute;left:50%;top:42%;z-index:3;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:44px;font-weight:900;color:#fff;text-shadow:0 3px 0 #000,0 0 14px #000;animation:pvbig 1.1s ease-out forwards}
@@ -156,7 +163,7 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-soon{margin:40px 12px;text-align:center;font-size:16px;font-weight:800;white-space:nowrap}
 .pv-soon a{color:#ffd27a}
 @media (max-height:720px) and (max-width:759px){.pv-body{gap:5px;padding:4px 0}.pv-h{margin:0 2px}.pv-me{padding:4px 10px}.pv-me img{width:42px;height:48px}.pv-npc{padding:5px 6px 6px;gap:0}.pv-npc img{width:40px;height:44px}.pv-rules{padding:6px 10px;gap:2px}} /* 小さいスマホ：えらぶ画面を 1 画面に入れる */
-@media (min-width:760px){.pv-npcs{grid-template-columns:repeat(4,minmax(0,1fr))}.pv-body{justify-content:center;gap:14px}.pv-npc img{width:96px;height:112px}.pv-me img{width:96px;height:112px}.pv-npc{padding:12px 8px 14px}.pv-card{padding:6px 14px 8px}.pv-cn b{font-size:15px}.pv-pct{font-size:34px}}
+@media (min-width:760px){.pv-npcs{grid-template-columns:repeat(4,minmax(0,1fr))}.pv-body{justify-content:center;gap:14px}.pv-npc img{width:96px;height:112px}.pv-me img{width:96px;height:112px}.pv-npc{padding:12px 8px 14px}.pv-card{padding:6px 14px 8px}.pv-cn b{font-size:15px}.pv-card{width:260px}.pv-hp{height:16px}}
 @media (max-width:420px){.pv-npc img{width:76px;height:88px}.pv-me img{width:84px;height:98px}.pv-rules p{font-size:12px}}
 `;
   document.head.append(st);
@@ -185,7 +192,11 @@ function buildWorld(scene) {
   const sideT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#8a6242', '#7a563a', '#94704c', '#6e4c32'], 5); g.fillStyle = '#5cb84a'; g.fillRect(0, 0, w, 3); g.fillStyle = '#4ea83e'; for (let x = 0; x < w; x += 2) g.fillRect(x, 3, 1, 1 + (x % 3)); });
   const stoneT = pixTex(16, 16, (g, w, h) => { noise(g, w, h, ['#9a9a94', '#8a8a84', '#a8a8a0', '#7e7e78'], 7); g.fillStyle = '#6e6e68'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); });
   const woodT = pixTex(16, 4, (g, w, h) => { noise(g, w, h, ['#b88a52', '#a87a44', '#c4965e'], 11); g.fillStyle = '#7a5430'; g.fillRect(0, h - 1, w, 1); });
-  const planks = []; // 上の板（キャラの手前に来たら すける）
+  const planks = []; // 浮いた足場（キャラの手前に来たら すける）
+  // まわりは海（島の下の方に広がる。波の明るい点）
+  const seaT = pixTex(32, 32, (g, w, h) => { noise(g, w, h, ['#2f7fc8', '#2a74bc', '#3688d0', '#2b78c2'], 13); g.fillStyle = '#9fd4f4'; for (let i = 0; i < 14; i++) g.fillRect((i * 13) % w, (i * 7) % h, 3, 1); });
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: (() => { const c = seaT.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(60, 60); c.needsUpdate = true; return c; })() }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -1.6; scene.add(sea);
   const rep = (t, a, b) => { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(a, b); c.needsUpdate = true; return c; };
   const lam = (t) => new THREE.MeshLambertMaterial({ map: t });
   // 足場は rules.js の SURF と同じ形・同じ場所（見た目と当たりがずれない）
@@ -193,11 +204,30 @@ function buildWorld(scene) {
     const W = sf.x1 - sf.x0, D = sf.z1 - sf.z0, H = sf.y1 - sf.y0;
     let mats;
     if (sf.id === 'island') { const sx = lam(rep(sideT, W, 1)), sz = lam(rep(sideT, D, 1)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; }
-    else if (sf.id === 'step') { const sx = lam(rep(stoneT, W, 1)), sz = lam(rep(stoneT, D, 1)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; }
-    else { const w = lam(rep(woodT, W, 1)); mats = [w, w, lam(rep(woodT, W, D * 2)), w, w, w]; for (const x of new Set(mats)) x.transparent = true; }
+    else if (sf.id === 'platC') { const w = lam(rep(woodT, W, 1)); mats = [w, w, lam(rep(woodT, W, D * 2)), w, w, w]; } // まん中の高い足場：木の板
+    else { const sx = lam(rep(stoneT, W, 0.5)), sz = lam(rep(stoneT, D, 0.5)); mats = [sz, sz, lam(rep(grassT, W, D)), sx, sx, sx]; } // 左右の低い足場：草をのせた石の板
+    if (!sf.solid) for (const x of new Set(mats)) x.transparent = true;
     const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mats); b.position.set((sf.x0 + sf.x1) / 2, (sf.y0 + sf.y1) / 2, (sf.z0 + sf.z1) / 2); scene.add(b);
-    if (!sf.solid) planks.push(b);
+    if (!sf.solid) {
+      planks.push(b);
+      // 浮いていることが分かるように：真下の地面に影・板の下にたれる根（当たりはない）
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.92, D * 0.85), new THREE.MeshBasicMaterial({ color: 0x0a2a10, transparent: true, opacity: 0.22, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.position.set(b.position.x, 0.015, b.position.z); scene.add(sh);
+      const root = new THREE.MeshLambertMaterial({ color: sf.id === 'platC' ? 0x7a5430 : 0x4e8a3a });
+      for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35 + (i % 2) * 0.25, 0.1), root); v.position.set(sf.x0 + W * (0.15 + i * 0.23), sf.y0 - 0.17 - (i % 2) * 0.12, sf.z1 - 0.06); scene.add(v); }
+    }
   }
+  // 囲い（場外なし）：左右は木の柵・奥は岩の壁・手前は低い柵（キャラの足を隠さない）。当たりは rules.js の WALL（どの高さでも出られない）
+  const post = lam(rep(woodT, 1, 1)), rail = lam(rep(woodT, 2, 1)), rock = lam(rep(stoneT, 1, 1)), Wl = R.WALL;
+  const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
+  for (const sx of [-1, 1]) { // 左右の柵
+    const x = sx * (Wl.x + 0.12);
+    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 4) box(0.24, Wl.h + 0.15, 0.24, x, (Wl.h + 0.15) / 2, z, post);
+    for (const y of [0.5, Wl.h - 0.12]) box(0.12, 0.16, Wl.z * 2, x, y, 0, rail);
+  }
+  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 1.6 + (i % 3) * 0.35, 0.5, x + 0.55, (1.6 + (i % 3) * 0.35) / 2, -Wl.z - 0.25, rock); // 奥の岩の壁（でこぼこ）
+  for (let x = -Wl.x; x <= Wl.x + 1e-6; x += Wl.x / 5) box(0.2, 0.72, 0.2, x, 0.36, Wl.z + 0.12, post); // 手前の低い柵
+  box(Wl.x * 2, 0.14, 0.12, 0, 0.62, Wl.z + 0.12, rail);
   // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
   const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(pixTex(16, 16, (g, w, h) => noise(g, w, h, ['#7a6a5a', '#6a5a4c', '#857464', '#5e5044'], 9)));
   [[0.86, 1.4, 0.88, 0], [0.62, 1.3, 0.7, 0.4], [0.36, 1.2, 0.5, -0.6], [0.14, 1.1, 0.3, 0.3]].reduce((y, [w, h, d, x]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * d), rm); r.position.set(x, y - h / 2, 0); scene.add(r); return y - h; }, m.y0);
@@ -250,11 +280,13 @@ function poseFighter(V, f, t, dt, foe) {
   root.visible = !(f.dead > 0);
   V.sh.visible = root.visible;
   if (!root.visible) { V.bub.visible = false; return; }
-  const spin = f.st === 'tumble' && !f.ground && Math.hypot(foe.x - f.x, foe.y - f.y, foe.z - f.z) > 1.8; // 大きく飛ばされている間だけ、体のまん中を軸にうしろへ回る（相手から離れてから）
+  const lying = f.down > 0 && f.ground; // ダウン：あおむけに倒れている（頭は相手と反対のうしろへ。相手の体と重ならない）
+  const spin = (f.st === 'tumble' || f.down > 0) && !f.ground && Math.hypot(foe.x - f.x, foe.y - f.y, foe.z - f.z) > 1.8; // 大きく飛ばされている間だけ、体のまん中を軸にうしろへ回る（相手から離れてから）
   root.position.set(f.x, f.y + (spin ? 0.9 : 0), f.z);
   // 向き：rules の yaw（走る＝進む方向・止まる／技＝相手の方）へなめらかに
   let d = f.yaw - V.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); V.yaw += d * Math.min(1, dt * 16); root.rotation.y = V.yaw;
   lean.rotation.set(spin ? -(V.spin = (V.spin || 0) + dt * 10) : (V.spin = 0), 0, 0); lean.position.set(0, spin ? -1 : 0, 0);
+  if (lying) { V.lie = Math.min(1, (V.lie || 0) + dt * 7); lean.rotation.x = -Math.PI / 2 * V.lie; lean.position.y = 0.2 * V.lie; } else V.lie = 0;
   obj.userData.block = 0;
   const mv = f.mv && R.MOVES[f.mv];
   clearKey(V); V.phase = null;
@@ -271,7 +303,10 @@ function poseFighter(V, f, t, dt, foe) {
     else if (mv.proj) { animate(obj, 'idle', t); holdPose(obj, 'aim', Math.min(1, f.t / mv.t0)); if (P.larm && f.job !== 'bow') P.larm.rotation.set(-1.2 * Math.min(1, f.t / mv.t0), 0, -0.2); }
     else { animate(obj, 'strike', t, Math.min(0.999, p)); }
     if (!f.ground && f.mv !== 'rise') { P.rleg.rotation.x = -0.7; P.lleg.rotation.x = 0.3; }
-  } else if (f.st === 'hit' || f.st === 'tumble') {
+  } else if (lying) { // 倒れている：腕は横へ・足はのばす
+    animate(obj, 'idle', t); P.rarm.rotation.set(-0.2, 0, 1.1); P.larm.rotation.set(-0.2, 0, -1.1); P.rleg.rotation.x = 0.05; P.lleg.rotation.x = -0.05; P.head.rotation.x = 0;
+    if (P.tool) P.tool.rotation.x = Math.PI / 2;
+  } else if (f.st === 'hit' || f.st === 'tumble' || f.down > 0) {
     // 打たれた：両腕を横へひらいて頭をうしろへ。武器は腕にそって下向き（剣を上へ立てない：細い刃が線に見えるため）
     animate(obj, 'idle', t); P.rarm.rotation.set(-0.5, 0, 0.9); P.larm.rotation.set(-0.5, 0, -0.9); P.head.rotation.x = -0.3;
     if (P.tool) P.tool.rotation.x = Math.PI / 2 + 0.6;
@@ -340,8 +375,8 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         <p class="pv-h">あいてをえらぶ</p>
         <div class="pv-npcs">${R.NPCS.map((n, i) => { const o = R.npcFighter(n, f.lv); return `<button type="button" class="pv-npc${i === pick ? ' on' : ''}" data-i="${i}"><img data-n="${i}" alt=""><b>${esc(n.name)}</b>${rankHtml(n.rank)}<small>${JOB[n.job].name} Lv${o.lv}</small></button>`; }).join('')}</div>
         <div class="pv-rules">
-          <p>${svg('heart', 16, '#ff7a8a')}<b>ストック 3</b>時間 3 分・場外に出たら 1 つへる</p>
-          <p>${svg('swords', 16, '#ffb070')}<b>% がたまる</b>たまるほど遠くへ飛ぶ</p>
+          <p>${svg('heart', 16, '#ff7a8a')}<b>ハート 3</b>時間 3 分・体力 0 で 1 つへる</p>
+          <p>${svg('swords', 16, '#ffb070')}<b>体力</b>へるほど遠くへ飛ぶ・場外はない</p>
           <p>${svg('zap', 16, '#ffd84a')}<b>操作</b>${touchy() ? '左のスティックで動く・右のボタンで技' : 'W A S D 移動・スペース ジャンプ・J K L 技'}</p>
         </div>
       </div>
@@ -358,10 +393,10 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const npc = R.NPCS[pick], a = mine(), b = R.npcFighter(npc, a.lv);
     const S = R.newMatch(a, b); api.S = S; api.screen = 'battle';
     const pad = touchy();
-    const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-pct" id="pvp${s}">0<small>%</small></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
+    const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-hp"><b id="pvl${s}"></b><i id="pvp${s}"></i></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
     root.innerHTML = `<section class="pv-app pv-bt">
       <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span><button type="button" class="pv-lock" id="pvlock" aria-pressed="false"><i></i><span>相手を見る</span></button><span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
-      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
+      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div><svg class="pv-arw" id="pvarw" viewBox="0 0 34 34" aria-hidden="true"><path d="M31 17 8 4.5 12.5 17 8 29.5Z" fill="#ff6a5a" stroke="#2a0806" stroke-width="2.4" stroke-linejoin="round"/></svg>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
       ${pad ? '' : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
     </section>`;
     const host = root.querySelector('#pvst');
@@ -389,43 +424,30 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     for (const s of ['a', 'b']) V[s].yaw = S[s].yaw;
     api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
-    // カメラ：ふたりを両方収めて斜め上から。ふたりを結ぶ線が横に見える向きへ、ゆっくり回りこむ。寄る・引くもゆっくり。揺らさない
+    // カメラ：自分のキャラに固定。いつも正面から・同じ見下ろし角度・同じ距離（寄り引きしない）。自分はまん中より少し下に映る。動くと舞台が流れて見える
     const PITCH = 0.62, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
-    const probe = new THREE.PerspectiveCamera(30, 1, 0.5, 200), tv = new V3();
+    const tv = new V3();
     function camera(dt) {
-      const live = ['a', 'b'].map((s) => S[s]).filter((f) => !(f.dead > 0)).map((f) => ({ x: Math.max(-14, Math.min(14, f.x)), y: Math.max(-4, Math.min(11, f.y)), z: Math.max(-11, Math.min(11, f.z)) }));
-      const ps = live.length ? live : [{ x: 0, y: 0, z: 0 }];
-      let cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length;
-      const cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
-      if (ps.length === 2 && !(S.a.dead > 0)) { // 離れすぎて 2 人が入らない時は、自分を優先（細い画面は左右に入る幅が小さい）
-        const L = cam.aspect < 1 ? 9 : 22, m = ps[0], o = ps[1];
-        cx = m.x + Math.max(-L, Math.min(L, o.x - m.x)) / 2; cz = m.z + Math.max(-14, Math.min(14, o.z - m.z)) / 2;
-      }
-      // 向きはいつも舞台の正面（手前）から。回りこまない（「相手を見る」もキャラの向きだけ）。動くのは平行移動と寄り引きだけ
-      const yaw = 0;
-      const sep = ps.length === 2 ? Math.hypot(ps[1].x - ps[0].x, ps[1].z - ps[0].z, (ps[1].y - ps[0].y) * 1.4) : 0;
-      const narrow = cam.aspect < 1, tan = Math.tan((cam.fov * Math.PI) / 360);
-      const need = Math.max(narrow ? 3.2 : 4.6, sep / 2 + (narrow ? 1.8 : 2.6));
-      let d = need / (tan * Math.min(1, cam.aspect)); d = Math.max(12, Math.min(d, 48));
-      // 先に、見る所（まん中）と向きをゆっくり動かす
-      const k = camAt.init ? 1 - Math.exp(-dt * 4) : 1, first = !camAt.init; camAt.init = true;
-      camAt.x += (cx - camAt.x) * k; camAt.y += (cy + 0.9 - (pad ? 1.4 : 0) - camAt.y) * k; camAt.z += (cz - camAt.z) * k; // スマホは操作の分だけ、キャラを少し上に映す
-      camAt.yaw = yaw;
-      // 今のまん中・向きで、ふたりとも画面のふちから内側に入るまで引く（細い画面・ななめに並んだ時・走っている時も切れない）
-      if (live.length) {
-        probe.fov = cam.fov; probe.aspect = cam.aspect; probe.updateProjectionMatrix();
-        for (let i = 0; i < 10 && d < 48; i++) {
-          const hh = Math.cos(PITCH) * d;
-          probe.position.set(camAt.x + Math.sin(camAt.yaw) * hh, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(camAt.yaw) * hh); probe.lookAt(camAt.x, camAt.y, camAt.z); probe.updateMatrixWorld();
-          const out = live.some((p) => [0.2, 1.9].some((up) => { tv.set(p.x, p.y + up, p.z).project(probe); return Math.abs(tv.x) > 0.62 || tv.y > 0.6 || tv.y < (pad ? -0.3 : -0.8); })); // 体の幅と走る分の余白を見て 0.62
-          if (!out) break; d = Math.min(48, d * 1.1);
-        }
-      }
-      camAt.d += (d - camAt.d) * (first ? 1 : 1 - Math.exp(-dt * (d > camAt.d ? 5 : 1.5))); // 引く時は早め・寄る時はゆっくり
-      const h = Math.cos(PITCH) * camAt.d;
-      cam.position.set(camAt.x + Math.sin(camAt.yaw) * h, camAt.y + Math.sin(PITCH) * camAt.d, camAt.z + Math.cos(camAt.yaw) * h); cam.lookAt(camAt.x, camAt.y, camAt.z);
+      const me = S.a, yaw = 0, tan = Math.tan((cam.fov * Math.PI) / 360);
+      const half = cam.aspect < 1 ? 4.2 : 8.5; // 自分のまわりに見える横の幅（相手がだいたい入る）。画面の大きさだけで決まる
+      const d = Math.max(14, Math.min(60, half / (tan * cam.aspect))), lift = 0.16 * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る
+      const k = camAt.init ? 1 - Math.exp(-dt * 14) : 1; camAt.init = true;
+      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z += (me.z - camAt.z) * k; camAt.d = d; camAt.yaw = yaw;
+      const h = Math.cos(PITCH) * d;
+      cam.position.set(camAt.x + Math.sin(yaw) * h, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(yaw) * h); cam.lookAt(camAt.x, camAt.y, camAt.z);
+    }
+    // 相手が画面の外：画面のふちに、相手のいる向きの矢印（相手の名札の色）
+    const arw = root.querySelector('#pvarw'), hudEl = root.querySelector('.pv-hud');
+    function arrow() {
+      const o = S.b; cam.updateMatrixWorld(); tv.set(o.x, o.y + 0.9, o.z).project(cam);
+      const inside = tv.z < 1 && Math.abs(tv.x) < 0.97 && Math.abs(tv.y) < 0.97;
+      arw.classList.toggle('on', !inside); if (inside) return;
+      const w = host.clientWidth, h = host.clientHeight; let vx = tv.x, vy = -tv.y; if (tv.z > 1) { vx = -vx; vy = -vy; }
+      const top = hudEl.offsetHeight + 34, bot = h - (pad ? 236 : 26), cx = w / 2, cy = (top + bot) / 2, ang = Math.atan2(vy, vx);
+      const sx = Math.abs(vx) > 1e-6 ? (w / 2 - 24) / Math.abs(vx * w / 2) : 1e9, sy = Math.abs(vy) > 1e-6 ? ((bot - top) / 2) / Math.abs(vy * h / 2) : 1e9, sc = Math.min(sx, sy);
+      arw.style.left = `${cx + vx * (w / 2) * sc}px`; arw.style.top = `${cy + vy * (h / 2) * sc}px`; arw.style.transform = `rotate(${ang}rad)`;
     }
     // 人の操作（画面の右・奥）→ 世界の向き（カメラの向きから）
     const toWorld = (inp) => { const r = { ...inp }, c = Math.cos(camAt.yaw), sn = Math.sin(camAt.yaw), mx = +inp.mx || 0, my = +inp.my || 0; r.mx = mx * c - my * sn; r.mz = -mx * sn - my * c; delete r.my; return r; };
@@ -442,8 +464,8 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const skB = root.querySelector('.pv-b[data-k="skill"]');
     const hud = () => {
       for (const s of ['a', 'b']) {
-        const f = S[s], p = Math.floor(f.pct), el = root.querySelector('#pvp' + s);
-        el.firstChild.nodeValue = String(p); el.style.color = p < 40 ? '#ffffff' : p < 80 ? '#ffe27a' : p < 120 ? '#ffaa5a' : '#ff6a5a';
+        const f = S[s], k = Math.max(0, f.hp) / R.HP, el = root.querySelector('#pvp' + s); // 体力のゲージ（へった分は白く残ってから縮む）
+        el.style.width = `${(k * 100).toFixed(1)}%`; el.className = k > 0.5 ? '' : k > 0.25 ? 'mid' : 'low'; root.querySelector('#pvl' + s).style.width = `${(k * 100).toFixed(1)}%`;
         root.querySelectorAll(`#pvs${s} i`).forEach((x, i) => x.classList.toggle('on', i < f.stocks));
       }
       if (skB) { // スキルの待ち時間：暗い幕が時計回りに晴れる。使えるようになった瞬間にキラッ
@@ -464,7 +486,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     }
     function hitFx(e) {
       const v = S[e.who], u = S[e.by], skill = !!(u && e.mv === R.MOVES[R.skillOf(u.job)].name), strong = !!(e.big || e.dmg >= 9);
-      const p = Math.min(1, v.pct / 150) * 0.7 + (strong ? 0.3 : 0); // % が上がるほど大きく
+      const p = Math.min(1, v.pct / 110) * 0.7 + (strong ? 0.3 : 0); // 体力がへるほど大きく
       if (e.armor) { fx.spark(e.x, e.y, e.z, 0xffe0a0, 0.2); sfx('clang', 0.5); return; }
       fx.spark(e.x, e.y, e.z, skill ? jobFx(u.job).main : strong ? 0xffc04a : 0xfff2c8, p, e.dx !== undefined ? { x: e.dx, z: e.dz } : null);
       V[e.who].flash = strong ? 0.12 : 0.08;
@@ -497,7 +519,8 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         else if (e.t === 'shoot') { sfx(e.kind === 'arrow' ? 'bow' : e.kind === 'fire' ? 'fire' : 'cast', 0.6); const f = S[e.who]; if (e.kind === 'arrow' && f.mv === 'sk_bow') fx.rain(f.x, f.z, f.yaw, jobFx('bow').main); }
         else if (e.t === 'jump2') { const f = S[e.who]; fx.burst(f.x, f.y, f.z, 6, 0xffffff, 2.5, 0.14, 0.3); }
         else if (e.t === 'move' && e.mv === 'sk_cleric') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); }
-        else if (e.t === 'ko') { fx.streak(e.x, e.y, e.z, e.who === 'a' ? 0x8fc0ff : 0xffa08a); fx.burst(Math.max(-15, Math.min(15, e.x)), Math.max(-6, Math.min(12, e.y)), Math.max(-12, Math.min(12, e.z)), 22, 0xffe27a, 10, 0.25, 0.6); big('場外！', 'ko'); sfx('death', 0.8); }
+        else if (e.t === 'down') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 20, 0xffe27a, 8, 0.22, 0.55); fx.stars(f.x, f.y + 1.2, f.z, 8); big('ダウン！', 'ko'); sfx('death', 0.7); }
+        else if (e.t === 'wall') { fx.spark(e.x, e.y, e.z, 0xfff2c8, Math.min(0.5, e.sp / 40), { x: e.ax === 'x' ? -e.s : 0, z: e.ax === 'z' ? -e.s : 0 }); fx.burst(e.x, e.y, e.z, 6, 0xd8c8a0, 3, 0.1, 0.3); sfx('clang', 0.3); } // 囲いに当たった：小さな火花と音
         else if (e.t === 'end') finish();
       }
       S.ev.length = 0;
@@ -537,7 +560,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       projs(); fx.tick(hitStop > 0 ? 0 : fdt); camera(dt); hud(); seeThrough(dt);
       if (kick.t < 0.2) { kick.t += dt; const k = kick.a * Math.exp(-kick.t * 20) * Math.sin(kick.t * 75); cam.position.y += k; cam.position.x += k * 0.4; } // 強く当たった時だけ、ほんの一瞬はねる
       world.far.position.x = Math.sin(t * 0.05) * 4;
-      ren.render(scene, cam);
+      arrow(); ren.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);
     function finish() {
@@ -548,7 +571,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         api.screen = 'result';
         sfx(win ? 'win' : 'death', 0.8);
         const res = document.createElement('div'); res.className = 'pv-res';
-        res.innerHTML = `<div class="pv-rbox"><p class="pv-rt ${draw ? 'draw' : win ? 'win' : 'lose'}">${draw ? '引き分け' : win ? '勝ち！' : '負け…'}</p><p class="pv-rs">${esc(S.b.name)}と ${clock(S.t)}・場外にした ${S.a.kos}・落ちた ${S.a.falls}</p><div class="pv-rbtn"><button type="button" class="again">もう一度</button><button type="button" class="sel">あいてをえらぶ</button></div></div>`;
+        res.innerHTML = `<div class="pv-rbox"><p class="pv-rt ${draw ? 'draw' : win ? 'win' : 'lose'}">${draw ? '引き分け' : win ? '勝ち！' : '負け…'}</p><p class="pv-rs">${esc(S.b.name)}と ${clock(S.t)}・ダウンさせた ${S.a.kos}・ダウン ${S.a.falls}</p><div class="pv-rbtn"><button type="button" class="again">もう一度</button><button type="button" class="sel">あいてをえらぶ</button></div></div>`;
         root.querySelector('.pv-bt').append(res); const pd = root.querySelector('.pv-pad'); if (pd) pd.remove(); // 結果の間は操作を消す（ボタンと重ねない）
         res.querySelector('.again').addEventListener('click', () => battle());
         res.querySelector('.sel').addEventListener('click', () => select());

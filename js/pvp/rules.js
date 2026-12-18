@@ -1,7 +1,9 @@
 // 対戦（pvp.html・ためし。管理者だけ）の決まり：リアルタイムの 3D 乱闘アクション。DOM を使わない（tests/pvp_tests.js からも読む）。
 //   立体の島の上で 1 対 1。360 度どの方向へも走る・2 段ジャンプ・よける・弱い攻撃（連打）・強い攻撃・空中の技・職業のスキル・上昇・ガード。
 //   技はいつも相手の方へ出す。当たり判定は 3D（技の玉と体の円柱）。吹っ飛びも 3D（相手から見た向き＋上への角度）。
-//   当たると % がたまり、たまるほど遠くへ飛ぶ。場外（ふっとびの線）に出たらストック −1。ストック 3・時間 3 分。
+//   場外はない（12/19 本人）：舞台のふちに囲い（柵・岩の壁）があり、飛ばされても囲いに当たって跳ね返る。
+//   当たると体力（HP）がへる。へった分が多いほど遠くへ飛ぶ。体力 0＝ダウン（ハート −1・倒れて起き上がると満タン）。ハート 3・時間 3 分。
+//   舞台は「広い主舞台＋下からすり抜けて乗れる浮いた足場 3 枚（左右に低く 2 枚・まん中の高い所に 1 枚）」（12/19 本人「戦場ぽい感じ」）。
 //   1 コマは 1/60 秒（step）。入力は { mx, mz, jump, atk, strong, skill, guard, lock }（mx・mz は世界の向きの -1〜1。押している間 true。押した瞬間は前のコマとの差）。
 //   lock（いつも相手を見る）：入＝走る時も相手を向いたまま横・うしろへ動く。切＝進む向きを向いて走り、技は近くの相手へ少し向き直ってから出す。
 //   入力を作る所（人の操作・NPC・あとで通信）は js/pvp/opponent.js。決まりは どの入力でも同じに動く。
@@ -12,16 +14,19 @@ import * as K from '../dungeon/kit.js';
 import { JOB, JOB_KEYS } from '../jobs/data.js';
 
 export const DT = 1 / 60;
-export const STOCKS = 3;
+export const STOCKS = 3; // ハートの数
+export const HP = 70;     // 体力（ハート 1 つぶん）
 export const TIME = 180; // 秒
 // 足場（x 横・z 奥行き・y 高さ）。solid は上から乗れて、横と下からは入れない。うすい板（solid でない）は下から通りぬけて上に乗れる
 export const SURF = [
-  { id: 'island', x0: -8, x1: 8, z0: -5, z1: 5, y0: -2.2, y1: 0, solid: true },     // 広い島
-  { id: 'step', x0: -2.6, x1: 2.6, z0: -4.4, z1: -2.2, y0: 0, y1: 1.0, solid: true }, // 奥の段（ジャンプで上がる）
-  { id: 'plat1', x0: -6.2, x1: -3, z0: -1.4, z1: 1.4, y0: 2.9, y1: 3.2, solid: false }, // 上の板
-  { id: 'plat2', x0: 3, x1: 6.2, z0: -1.4, z1: 1.4, y0: 2.9, y1: 3.2, solid: false },
+  { id: 'island', x0: -8, x1: 8, z0: -5, z1: 5, y0: -2.2, y1: 0, solid: true },         // 広い主舞台
+  { id: 'platL', x0: -6, x1: -2.6, z0: -1.5, z1: 1.5, y0: 1.95, y1: 2.2, solid: false },  // 左の低い足場（1 回のジャンプで乗れる）
+  { id: 'platR', x0: 2.6, x1: 6, z0: -1.5, z1: 1.5, y0: 1.95, y1: 2.2, solid: false },    // 右の低い足場
+  { id: 'platC', x0: -1.8, x1: 1.8, z0: -1.5, z1: 1.5, y0: 3.95, y1: 4.2, solid: false }, // まん中の高い足場（低い足場から上がる）
 ];
-export const STAGE = { main: SURF[0], blast: { x: 17, z: 14, top: 14, bottom: -8 }, spawn: { a: [-3.5, 1.5], b: [3.5, 1.5] } };
+// 囲い：主舞台のふちの柵・岩の壁（内側の面）。体はこの内側から出ない（どの高さでも）。上は天井 CEIL で止まる
+export const WALL = { x: 7.6, z: 4.6, h: 1.3, ceil: 9 };
+export const STAGE = { main: SURF[0], spawn: { a: [-3.5, 2.4], b: [3.5, 2.4] } };
 export const BODY = { w: 0.42, h: 1.8 }; // 体の円柱（半径・背の高さ）
 export const PHYS = { grav: 40, fall: 16, ffall: 23, run: 7, air: 6, jump: 14, jump2: 12.5, accel: 60, airAccel: 32, fric: 38, drag: 2.4 };
 export const SHIELD = { max: 50, regen: 9, drain: 14, stun: 1.8 };
@@ -74,7 +79,7 @@ export function makeFighter({ side = 'a', name = '', job = 'sword', lv = 10, kit
 }
 export const power = (f) => Math.round(100 * f.pow * f.weight * f.spdMul);
 
-// 吹っ飛びの速さ：基本 ＋ たまった % × ふえ方 ÷ 重さ。たまるほど遠くへ
+// 吹っ飛びの速さ：基本 ＋ へった体力（pct＝このハートで受けたダメージ×1.6）× ふえ方 ÷ 重さ。へるほど遠くへ
 export const knockback = (mv, pct, weight = 1) => (mv.base * 1.2 + pct * mv.grow * 0.9) / Math.max(0.5, weight);
 export const hitstun = (kb) => Math.min(1.4, kb * 0.034);
 
@@ -84,7 +89,7 @@ export function newMatch(a, b, { stocks = STOCKS, time = TIME } = {}) {
     const [x, z] = STAGE.spawn[side];
     return {
       ...f, side, x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: side === 'a' ? Math.PI / 2 : -Math.PI / 2, ground: true, on: 0,
-      jumps: 1, pct: 0, stocks, kos: 0, falls: 0, st: 'idle', t: 0, mv: null, hitDone: false, jabN: 0, jabT: 0, stun: 0, lag: 0,
+      jumps: 1, pct: 0, hp: HP, down: 0, stocks, kos: 0, falls: 0, st: 'idle', t: 0, mv: null, hitDone: false, jabN: 0, jabT: 0, stun: 0, lag: 0,
       shield: SHIELD.max, inv: 0, dead: 0, helpless: false, cd: 0, prev: {}, lastHit: -9,
     };
   };
@@ -96,7 +101,7 @@ const inXZ = (s, x, z, pad = 0) => x >= s.x0 - pad && x <= s.x1 + pad && z >= s.
 // 足の下にある足場（いちばん高い所）。無ければ null
 export function groundUnder(x, z, y = 99) { let best = null; for (const s of SURF) if (inXZ(s, x, z) && s.y1 <= y + 1e-6 && (!best || s.y1 > best.y1)) best = s; return best; }
 export const offStage = (f) => !groundUnder(f.x, f.z, f.y + 0.05) || f.y < -0.4;
-export const isOut = (f) => Math.abs(f.x) > STAGE.blast.x || Math.abs(f.z) > STAGE.blast.z || f.y < STAGE.blast.bottom || f.y > STAGE.blast.top;
+export const LIM = { x: WALL.x - BODY.w, z: WALL.z - BODY.w }; // 体のまん中が動ける範囲
 
 // 当たり：技の玉と体の円柱
 export function hitSpheres(f, mv) { const d = fwd(f.yaw); return [{ x: f.x + d.x * mv.box.f, y: f.y + mv.box.y, z: f.z + d.z * mv.box.f, r: mv.box.r }]; }
@@ -129,7 +134,7 @@ function startMove(S, f, key, foe, lock = true) {
   if (mv.cd) f.cd = mv.cd;
   S.ev.push({ t: 'move', who: f.side, mv: key });
 }
-function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
+function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.down > 0) { f.st = 'down'; return; } if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
 const toward = (f, vx, vz, want, rate) => { const dx = want.x - vx, dz = want.z - vz, d = Math.hypot(dx, dz), m = Math.min(d, rate); return d > 1e-9 ? [vx + (dx / d) * m, vz + (dz / d) * m] : [vx, vz]; };
 
 // 1 人ぶんの入力を動きにする
@@ -139,6 +144,12 @@ function control(S, f, inp, foe) {
   const moving = ml > 0.2, lock = !!inp.lock && foe && !foe.dead;
   const faceMove = () => { f.yaw = lock ? yawTo(f, foe) : Math.atan2(mx, mz); }; // ロック入＝相手を向いたまま動く
   if (f.lag > 0) { f.lag -= DT; return; }
+  if (f.down > 0) { // ダウン：倒れている（地面ではすべって止まる）。起き上がると体力が満タン・少しのあいだ無敵
+    f.down -= DT; f.inv = Math.max(f.inv, 0.1);
+    if (f.ground) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * 0.5 * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
+    if (f.down <= 0) { if (!f.ground) { f.down = DT; return; } f.down = 0; f.hp = HP; f.pct = 0; f.inv = 1.2; f.st = 'idle'; f.stun = 0; S.ev.push({ t: 'rise', who: f.side }); }
+    return;
+  }
   if (f.st === 'hit' || f.st === 'tumble') { f.stun -= DT; if (f.stun <= 0) { f.st = f.ground ? 'idle' : 'fall'; } else return; }
   if (f.st === 'broken') { f.stun -= DT; if (f.stun <= 0) { f.st = 'idle'; f.shield = SHIELD.max * 0.4; } return; }
   if (f.st === 'dodge') { f.t += DT; if (f.t >= 0.36) { f.st = f.ground ? 'idle' : 'fall'; f.vx = f.vz = 0; } return; }
@@ -199,7 +210,7 @@ function control(S, f, inp, foe) {
 
 // 動かす（重さ・足場・押し合い）。足場は上から乗る・横と下からは入れない（めり込まない）
 function physics(f) {
-  const tumbling = f.st === 'hit' || f.st === 'tumble';
+  const tumbling = f.st === 'hit' || f.st === 'tumble' || f.down > 0;
   if (!f.ground) {
     f.vy -= PHYS.grav * DT * (tumbling ? 0.8 : 1);
     const cap = tumbling ? 30 : PHYS.fall;
@@ -230,11 +241,21 @@ function physics(f) {
   // うすい板：落ちてくる時だけ乗る
   if (!f.ground && f.vy <= 0) for (let i = 0; i < SURF.length; i++) { const s = SURF[i]; if (!s.solid && !f.ground && py >= s.y1 - 1e-6 && f.y < s.y1 && inXZ(s, f.x, f.z)) { f.y = s.y1; land(f, i); } }
   void px; void pz;
+  return walls(f);
+}
+// 囲い：内側から出ない。速く当たったら跳ね返る（その時は出来事を返す）。天井も同じ
+function walls(f) {
+  let hit = null;
+  const bounce = (ax, lim) => { const v = ax === 'x' ? f.vx : f.vz, out = Math.sign(f[ax]); f[ax] = out * lim; const sp = Math.abs(v); if (v * out > 0) { const back = sp > 6 ? -v * 0.55 : 0; if (ax === 'x') f.vx = back; else f.vz = back; if (sp > 6) hit = { ax, s: out, sp }; } };
+  if (Math.abs(f.x) > LIM.x) bounce('x', LIM.x);
+  if (Math.abs(f.z) > LIM.z) bounce('z', LIM.z);
+  if (f.y + BODY.h > WALL.ceil) { f.y = WALL.ceil - BODY.h; if (f.vy > 0) f.vy = -f.vy * 0.4; }
+  return hit;
 }
 
 // 当てる
 function strike(S, u, v, mv, dir, pos) {
-  if (v.inv > 0 || v.dead) return false;
+  if (v.inv > 0 || v.dead || v.down > 0) return false;
   const dmg = Math.round(mv.dmg * (u.pow || 1) * 10) / 10;
   if (v.st === 'guard') { // ガード中はどちらから来ても受ける（盾が減る・少し押される）
     v.shield -= dmg * 1.3; const p = Math.min(6, 2 + dmg * 0.3); v.vx = dir.x * p; v.vz = dir.z * p; u.lag = Math.max(u.lag, 0.05);
@@ -242,15 +263,17 @@ function strike(S, u, v, mv, dir, pos) {
     if (v.shield <= 0) { v.shield = 0; v.st = 'broken'; v.stun = SHIELD.stun; v.vy = 9; v.ground = false; v.on = -1; S.ev.push({ t: 'break', who: v.side }); }
     return true;
   }
-  v.pct = Math.min(999, v.pct + dmg); v.lastHit = S.t;
-  if (mv.heal && u.pct > 0) u.pct = Math.max(0, u.pct - mv.heal);
-  const armored = v.st === 'atk' && MOVES[v.mv] && MOVES[v.mv].armor && v.t < MOVES[v.mv].t1 && mv.dmg < 10;
+  v.hp = Math.max(0, v.hp - dmg); v.pct = (HP - v.hp) * 1.6; v.lastHit = S.t;
+  if (mv.heal && u.hp < HP && !(u.down > 0)) { u.hp = Math.min(HP, u.hp + mv.heal); u.pct = (HP - u.hp) * 1.6; }
+  const downed = v.hp <= 0; // 体力 0：ダウン（今の一撃では大きく飛ぶ）
+  const armored = !downed && v.st === 'atk' && MOVES[v.mv] && MOVES[v.mv].armor && v.t < MOVES[v.mv].t1 && mv.dmg < 10;
   if (armored) { S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb: 0, x: pos.x, y: pos.y, z: pos.z, armor: true, mv: mv.name }); return true; }
   const kb = knockback(mv, v.pct, v.weight), a = (mv.ang * Math.PI) / 180;
   v.vx = Math.cos(a) * kb * dir.x; v.vz = Math.cos(a) * kb * dir.z; v.vy = Math.sin(a) * kb;
   if (v.ground && v.vy < 0) v.vy = -v.vy * 0.6; // 地上で下へ打たれたら少しはねる
   if (v.vy > 0.5) { v.ground = false; v.on = -1; }
   v.st = kb > 9 ? 'tumble' : 'hit'; v.stun = hitstun(kb); v.mv = null; v.helpless = false;
+  if (downed) { v.stocks--; v.falls++; u.kos++; v.down = v.stocks > 0 ? 1.6 : 99; v.st = 'down'; v.stun = 0; S.ev.push({ t: 'down', who: v.side, left: v.stocks }); }
   v.yaw = Math.atan2(-dir.x, -dir.z); // 打たれた方を向く
   const stop = Math.min(0.14, 0.04 + dmg * 0.006); u.lag = Math.max(u.lag, stop * 0.6); v.lag = Math.max(v.lag, stop);
   S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, big: kb > 14, dx: dir.x, dz: dir.z });
@@ -286,28 +309,16 @@ export function step(S, inputs = {}) {
     const f = S[s], inp = inputs[s] || {};
     if (f.inv > 0) f.inv -= DT; if (f.cd > 0) f.cd -= DT; if (f.jabT > 0) f.jabT -= DT;
     if (f.st !== 'guard' && f.st !== 'broken') f.shield = Math.min(SHIELD.max, f.shield + SHIELD.regen * DT);
-    if (f.dead > 0) { f.dead -= DT; if (f.dead <= 0) respawn(f); f.prev = { ...inp }; continue; }
     control(S, f, inp, S[other(s)]);
     f.prev = { ...inp };
   }
   brake(S.a, S.b); brake(S.b, S.a); // 技で前へ出る時は相手の手前で止まる（体が重ならない）
-  for (const s of ['a', 'b']) { const f = S[s]; if (!f.dead && !(f.lag > 0)) physics(f); } // 当たった瞬間は少し止まる（ヒットストップ）
+  for (const s of ['a', 'b']) { const f = S[s]; if (!f.dead && !(f.lag > 0)) { const w = physics(f); if (w) S.ev.push({ t: 'wall', who: s, x: w.ax === 'x' ? w.s * WALL.x : f.x, y: f.y + 0.9, z: w.ax === 'z' ? w.s * WALL.z : f.z, ax: w.ax, s: w.s, sp: w.sp }); } } // 当たった瞬間は少し止まる（ヒットストップ）
   push(S.a, S.b);
   hits(S);
-  for (const s of ['a', 'b']) {
-    const f = S[s];
-    if (!f.dead && isOut(f)) {
-      f.stocks--; f.falls++; S[other(s)].kos++;
-      S.ev.push({ t: 'ko', who: s, self: !(S.t - f.lastHit < 3), x: f.x, y: f.y, z: f.z, left: f.stocks });
-      f.dead = f.stocks > 0 ? 1.3 : 99; f.pct = 0; f.vx = f.vy = f.vz = 0; f.st = 'out'; f.mv = null;
-    }
-  }
   const w = winnerOf(S);
   if (w) { S.over = true; S.winner = w; S.ev.push({ t: 'end', winner: w }); }
   return S;
-}
-function respawn(f) {
-  Object.assign(f, { dead: 0, x: 0, y: 6, z: 1.5, vx: 0, vy: 0, vz: 0, ground: false, on: -1, st: 'fall', inv: 2, jumps: 1, helpless: false, pct: 0, shield: SHIELD.max, mv: null, lag: 0 });
 }
 // 技（突進・連続技）で前へ出る時、相手の手前 GAP で止まる。相手へ向かう分の速さだけ削る（横へはそのまま）
 export const GAP = BODY.w * 2 * 1.55;
@@ -320,12 +331,14 @@ function brake(f, o) {
   if (vn > allow) { const cut = vn - allow; f.vx -= nx * cut; f.vz -= nz * cut; }
 }
 // ふたりが重ならないよう、まわりへ押し合う（すり抜けない）
+// 倒れている体は、足から頭の方（うしろ）へ長い。体のまん中を少しうしろに見て押し合う
+const mid = (f) => { if (!(f.down > 0 && f.ground)) return { x: f.x, z: f.z, r: 0 }; const d = fwd(f.yaw); return { x: f.x - d.x * 0.8, z: f.z - d.z * 0.8, r: 0.35 }; };
 function push(a, b) {
   if (a.dead || b.dead) return;
-  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = GAP; // 体の幅＋腕の分（見た目でも重ならない・技で前へ出た時と同じ間）
+  const ma = mid(a), mb = mid(b), dx = mb.x - ma.x, dz = mb.z - ma.z, d = Math.hypot(dx, dz), need = GAP + ma.r + mb.r; // 体の幅＋腕の分（見た目でも重ならない・技で前へ出た時と同じ間）
   if (d < need && a.y < b.y + BODY.h * 0.8 && b.y < a.y + BODY.h * 0.8) {
     const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, o = (need - d) / 2;
-    const fix = (f, sx, sz) => { const x = f.x + sx * o, z = f.z + sz * o; if (f.ground && SURF[f.on] && !inXZ(SURF[f.on], x, z)) return; f.x = x; f.z = z; };
+    const fix = (f, sx, sz) => { const x = f.x + sx * o, z = f.z + sz * o; if (f.ground && SURF[f.on] && !inXZ(SURF[f.on], x, z)) return; f.x = clamp(x, -LIM.x, LIM.x); f.z = clamp(z, -LIM.z, LIM.z); };
     fix(a, -nx, -nz); fix(b, nx, nz);
   }
 }
@@ -334,16 +347,16 @@ export function winnerOf(S) {
   if (da && db) return 'draw';
   if (da) return 'b';
   if (db) return 'a';
-  if (S.time <= 0) {
+  if (S.time <= 0) { // 時間切れ：ハートが多い方・同じなら体力が多い方
     if (S.a.stocks !== S.b.stocks) return S.a.stocks > S.b.stocks ? 'a' : 'b';
-    if (Math.abs(S.a.pct - S.b.pct) < 0.05) return 'draw';
-    return S.a.pct < S.b.pct ? 'a' : 'b';
+    if (Math.abs(S.a.hp - S.b.hp) < 0.05) return 'draw';
+    return S.a.hp > S.b.hp ? 'a' : 'b';
   }
   return null;
 }
 
 // 相手の村人（NPC）。見た目は島の村人のスキン（作った呼び名。実在の人の名前は使わない）
-//   rank：強さ 3 段階（よみの速さ・ガード・ふちから戻る・決め技のねらい）。lvAdd：自分の Lv からの差
+//   rank：強さ 3 段階（よみの速さ・ガード・壁ぎわの動き・決め技のねらい）。lvAdd：自分の Lv からの差
 export const NPCS = [
   { id: 'momo', name: 'けいこ相手のモモ', job: 'cleric', skin: 88, rank: 1, lvAdd: -4 },
   { id: 'sora', name: '浜の剣士ソラ', job: 'sword', skin: 12, rank: 2, lvAdd: 0 },

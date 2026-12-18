@@ -3,7 +3,7 @@
 //   人の操作（キー・スティック）は画面の向き（mx 右・my 奥）で返し、game.js がカメラの向きから世界の向き（mx・mz）に直す。NPC と通信は世界の向きで返す。
 //   今は 自分＝keyInput（キーボード）か padInput（スマホのスティックとボタン）、相手＝npcInput（村人の NPC）。
 //   人どうしの対戦にする時：相手の入力を通信で受け取る netInput を、この形（read・dispose）で書いて game.js の makeOpponent から返すだけ。
-import { STAGE, SURF, MOVES, makeRng, skillOf, offStage, groundUnder } from './rules.js';
+import { MOVES, makeRng, skillOf, LIM } from './rules.js';
 
 const NONE = () => ({ mx: 0, my: 0, mz: 0, jump: false, atk: false, strong: false, skill: false, guard: false });
 const NPC0 = () => ({ ...NONE(), lock: true }); // NPC はいつも相手を見る
@@ -70,8 +70,9 @@ export function mixInput(...xs) {
   };
 }
 
-// 村人の NPC。rank 1〜3：考える間（よみの速さ）・ガードとよけ・決め技をねらう・回りこむ・ふちから戻るのがうまい
-//   3D で近づく・回りこむ・技を出す・よける・場外から戻る。足場から自分で落ちないよう、ふちの手前では止まる。返す向きは世界の向き（mx・mz）
+// 村人の NPC。rank 1〜3：考える間（よみの速さ）・ガードとよけ・決め技をねらう・回りこむ・壁ぎわの動きがうまい
+//   3D で近づく・回りこむ・技を出す・よける。場外はない（囲いがある）ので、壁ぎわに追い詰める・壁から離れる。
+//   浮いた足場へはジャンプで乗る（相手が上にいる時）。相手が下にいる時は足場のふちから歩いて降りる。返す向きは世界の向き（mx・mz）
 const LV = {
   1: { think: 0.34, guard: 0.08, dodge: 0.03, kill: 0.15, aggro: 0.45, aim: 0.5, jumpIn: 0.15, circle: 0.1 },
   2: { think: 0.2, guard: 0.28, dodge: 0.12, kill: 0.5, aggro: 0.7, aim: 0.75, jumpIn: 0.3, circle: 0.3 },
@@ -80,30 +81,15 @@ const LV = {
 export function npcInput(rank = 2, seed = 'npc') {
   const L = LV[rank] || LV[2], rng = makeRng('pvp-npc:' + seed);
   let hold = NPC0(), wait = 0.5, tap = null, side = rng() < 0.5 ? 1 : -1;
-  const m = STAGE.main;
   const unit = (x, z) => { const d = Math.hypot(x, z) || 1; return [x / d, z / d]; };
-  // 前へ出る技で足場から落ちないか
-  const safe = (me, key, ux, uz) => { const mv = MOVES[key]; if (!mv.lunge) return true; if (!me.ground) return false; const go = mv.lunge * Math.max(0, mv.t1 - mv.t0 * 0.6) + 0.7; return !!groundUnder(me.x + ux * go, me.z + uz * go, me.y + 0.05); };
-  // ふちの手前で止まる（考える間とは別に毎コマ見る）。よけ・空中もふちの外へは向かわない。場外から戻る時は見ない
-  const edge = (me, o) => {
-    if (offStage(me) || !(o.mx || o.mz)) return o;
-    const far = o.guard && me.ground ? 3 : me.ground ? 0.8 : 1.6, land = (k) => !!groundUnder(me.x + o.mx * k, me.z + o.mz * k, me.y + 0.05);
-    if (!land(far) || (o.guard && !land(1.5)) || (o.jump && !land(2.4))) {
-      if (me.ground && SURF[me.on] && !SURF[me.on].solid && !o.guard) return o; // うすい板からは下へ降りてよい
-      o.mx = 0; o.mz = 0;
-    }
-    return o;
-  };
+  const safe = () => true; // 場外がないので、前へ出る技はいつ出してもよい
+  const wallNear = (f, k = 1.2) => LIM.x - Math.abs(f.x) < k || LIM.z - Math.abs(f.z) < k; // 壁ぎわか
   function decide(me, foe, S) {
     const o = NPC0(), dx = foe.x - me.x, dz = foe.z - me.z, dy = foe.y - me.y, dist = Math.hypot(dx, dz), [ux, uz] = unit(dx, dz);
-    // 場外から戻る：島のまん中へ。下にいたらジャンプ → 上昇。島の下にいる時は先に外へ（下からは入れない）
-    if (offStage(me)) {
-      const under = me.y < m.y1 - 0.2 && me.x > m.x0 - 0.5 && me.x < m.x1 + 0.5 && me.z > m.z0 - 0.5 && me.z < m.z1 + 0.5;
-      const [cx, cz] = unit(-me.x, 1.5 - me.z); [o.mx, o.mz] = under ? unit(me.x || 1, me.z) : [cx, cz];
-      if (me.vy < 2 && me.y < m.y1 + 1.5) { if (me.jumps > 0) o.jump = true; else if (!me.helpless && me.y < m.y1 + 0.5 && !under) o.skill = true; }
-      return { o, t: 0.05, tap: true };
-    }
-    if (foe.dead) { [o.mx, o.mz] = Math.hypot(me.x, me.z - 1.5) > 2 ? unit(-me.x, 1.5 - me.z) : [0, 0]; return { o, t: 0.3 }; }
+    // 相手が倒れている（ダウン）：少し離れて待つ
+    if (foe.dead || foe.down > 0) { if (dist < 3.5) [o.mx, o.mz] = unit(-dx - me.x * 0.3, -dz - me.z * 0.3); return { o, t: 0.25 }; }
+    // 自分が壁ぎわで追い詰められている：壁にそって横へぬける（強いほどよくする）
+    if (me.ground && wallNear(me) && dist < 2.6 && rng() < L.circle + 0.2) { const [cx, cz] = unit(-me.x, -me.z), sx = -uz * side, sz = ux * side; [o.mx, o.mz] = unit(cx + sx * 1.5, cz + sz * 1.5); if (rng() < 0.3) o.jump = true; return { o, t: 0.25, tap: o.jump }; }
     // 守る：相手が近くで技を出していたら ガードかよける（よけは横へ）
     if (foe.st === 'atk' && dist < 2.6 && Math.abs(dy) < 2 && me.ground) {
       if (rng() < L.dodge) { o.guard = true; o.mx = -uz * side; o.mz = ux * side; return { o, t: 0.2, tap: true }; }
@@ -116,7 +102,7 @@ export function npcInput(rank = 2, seed = 'npc') {
     if (mv.proj && dist > 2.8 && dist < 9 && Math.abs(dy) < 1.2 && me.cd <= 0 && rng() < L.aim) { o.skill = true; return { o, t: 0.1, tap: true }; }
     // 近い：技を出す
     if (dist < 1.6 && Math.abs(dy) < 1.3) {
-      if (foe.pct > 85 && rng() < L.kill && safe(me, 'fs', ux, uz)) { o.strong = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; } // 少しだけ倒す＝自動で前の強（相手の方へ）
+      if (foe.hp < 25 && rng() < L.kill && safe(me, 'fs', ux, uz)) { o.strong = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; } // 少しだけ倒す＝自動で前の強（相手の方へ）
       if (uz > 0.75 && rng() < 0.15) { o.atk = true; o.mz = 1; return { o, t: 0.1, tap: true }; } // 相手が手前＝下＋弱の足払い
       if (rng() < 0.25 && me.cd <= 0 && !mv.proj && safe(me, skillOf(me.job), ux, uz)) { o.skill = true; return { o, t: 0.1, tap: true }; }
       if (rng() < 0.25) { o.strong = true; return { o, t: 0.1, tap: true }; } // 止まって＝まわし斬り
@@ -124,11 +110,14 @@ export function npcInput(rank = 2, seed = 'npc') {
     }
     if (dist < 1.6 && dy > 1.2) { if (me.ground && rng() < 0.3) { o.atk = true; o.mz = -1; } else if (me.ground && rng() < 0.6) o.strong = true; else o.jump = true; return { o, t: 0.1, tap: true }; } // 上の相手：上＋弱の突き上げ・上の強
     if (!me.ground && dist < 1.8 && Math.abs(dy) < 1.6) { o.atk = true; o.mx = ux * 0.4; o.mz = uz * 0.4; return { o, t: 0.1, tap: true }; }
-    // 近づく。ときどき横へ回りこむ
+    // 近づく。ときどき横へ回りこむ。相手が壁ぎわなら、まん中側から寄って壁へ追い詰める
     if (rng() < L.circle) side = rng() < 0.5 ? 1 : -1;
     const k = dist > 3 && rng() < L.circle ? 0.6 : 0;
     [o.mx, o.mz] = unit(ux - uz * side * k, uz + ux * side * k);
+    if (wallNear(foe, 2) && dist > 1.8) { const [cx, cz] = unit(-foe.x, -foe.z); [o.mx, o.mz] = unit(foe.x + cx * 1.6 - me.x, foe.z + cz * 1.6 - me.z); }
+    if (dy < -1.2 && me.ground && me.on > 0) [o.mx, o.mz] = unit(dx || 0.01, dz + 3 * Math.sign(me.z - 0.01 || 1)); // 足場の上で相手が下：ふちから歩いて降りる
     if (me.ground && (dy > 0.6 || rng() < L.jumpIn * 0.4) && dist < 6) o.jump = true;
+    if (!me.ground && me.vy < 1 && me.jumps > 0 && dy > 0.6 && dist < 4) o.jump = true; // 足場に届かない時は 2 段目
     if (!mv.proj && dist > 3 && dist < 5.5 && me.cd <= 0 && rng() < L.aim * 0.3 && me.job === 'sword' && safe(me, 'sk_sword', ux, uz)) { o.skill = true; return { o, t: 0.1, tap: true }; }
     return { o, t: 0.12 + rng() * 0.1, tap: o.jump };
   }
@@ -137,15 +126,15 @@ export function npcInput(rank = 2, seed = 'npc') {
     rank,
     read(S, side) {
       const me = S[side], foe = S[side === 'a' ? 'b' : 'a'];
-      if (me.dead) return NPC0();
+      if (me.dead || me.down > 0) return NPC0();
       wait -= 1 / 60;
       if (tap) { const t = tap; tap = null; return t; } // 押した次のコマははなす（押した瞬間を作る）
-      if (wait <= 0 || (offStage(me) && wait > 0.06)) {
-        const d = decide(me, foe, S); wait = d.t + L.think * (0.6 + rng() * 0.8) * (offStage(me) ? 0.2 : 1);
-        if (d.tap) { const press = edge(me, { ...d.o }); hold = { ...NPC0(), mx: d.o.mx, mz: d.o.mz }; tap = { ...hold }; return press; }
+      if (wait <= 0) {
+        const d = decide(me, foe, S); wait = d.t + L.think * (0.6 + rng() * 0.8);
+        if (d.tap) { const press = { ...d.o }; hold = { ...NPC0(), mx: d.o.mx, mz: d.o.mz }; tap = { ...hold }; return press; }
         hold = d.o;
       }
-      return edge(me, { ...hold });
+      return { ...hold };
     },
     dispose() {},
   };
