@@ -20,12 +20,12 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(R.knockback(mv, 80, 1.2) < R.knockback(mv, 80, 1), '重いほど飛びにくい');
     assert.ok(R.knockback(R.MOVES.jab, 80) < R.knockback(mv, 80), '弱い攻撃は飛ばしにくい');
     assert.ok(R.hitstun(R.knockback(mv, 120)) > R.hitstun(R.knockback(mv, 10)), '強く飛ぶほど長くのけぞる');
-    // 斜め奥にいる相手を前の強で打つと、その向き（斜め奥）へ飛ぶ。0% より 120% の方がずっと遠い
+    // 少し奥にいる相手を前の強で打つと、その向きへ飛ぶ。体力が少ないほどずっと遠い（舞台は横に長く、奥行きはせまい）
     const fly = (pct) => {
-      const S = match(R); put(R, S, 0, 1, 0.92, 1 - 0.92); S.b.hp = R.HP - pct / 1.6; S.b.pct = pct;
-      const d = { x: 0.707, z: -0.707 };
+      const d = { x: 0.97, z: -0.243 }, bx = -5 + 0.92 * d.x, bz = 0.4 + 0.92 * d.z;
+      const S = match(R); put(R, S, -5, 0.4, bx, bz); S.b.hp = R.HP - pct / 1.6; S.b.pct = pct;
       run(R, S, 1, { strong: true, mx: d.x, mz: d.z }); run(R, S, 90);
-      return { along: (S.b.x - 0.92) * d.x + (S.b.z - 0.08) * d.z, side: Math.abs((S.b.x - 0.92) * d.z - (S.b.z - 0.08) * d.x) };
+      return { along: (S.b.x - bx) * d.x + (S.b.z - bz) * d.z, side: Math.abs((S.b.x - bx) * d.z - (S.b.z - bz) * d.x) };
     };
     const near = fly(0), far = fly(80);
     assert.ok(near.along > 0.3 && far.along > near.along * 2.5, `0%: ${near.along.toFixed(2)} / 120%: ${far.along.toFixed(2)}`);
@@ -40,7 +40,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     const hitAt = (bx, bz, a = { atk: true }) => { const S = match(R); put(R, S, 0, 0, bx, bz); run(R, S, 1, a); run(R, S, 15); return S; };
     assert.ok(hitAt(1.1, 0).b.pct > 0 && hitAt(0, -1.1).b.pct > 0 && hitAt(-0.78, 0.78).b.pct > 0, 'どの向きでも、近いと（相手の方へ出して）当たる');
     assert.strictEqual(hitAt(2.4, 0).b.pct, 0, '届かないと当たらない');
-    assert.strictEqual(hitAt(0, 2.4).b.pct, 0, '奥へも届かないと当たらない');
+    { const S = match(R); put(R, S, 0, -1.1, 0, 1.1); run(R, S, 1, { atk: true }); run(R, S, 15); assert.strictEqual(S.b.pct, 0, '奥へも届かないと当たらない'); }
     // 角度：前を向いて出した玉は、横やうしろの相手には当たらない
     const S0 = match(R); put(R, S0, 0, 0, 0, 1.1); S0.a.yaw = Math.PI / 2;
     const [c] = R.hitSpheres(S0.a, R.MOVES.jab); assert.ok(!R.sphereHitsBody(c, S0.b) && R.sphereHitsBody(c, { x: 1.1, y: 0, z: 0 }), '向いている方だけ');
@@ -114,15 +114,15 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     S = match(R); S.time = 0.01; run(R, S, 2);
     assert.strictEqual(S.winner, 'draw');
     // 360 度：斜め奥へ走ると、そちらへ進み、そちらを向く
-    S = match(R); put(R, S, 0, 2, 5, 2);
-    const d = { x: -0.6, z: -0.8 }; run(R, S, 30, { mx: d.x, mz: d.z });
-    const mx = S.a.x, mz = S.a.z - 2, ml = Math.hypot(mx, mz);
+    S = match(R); put(R, S, 0, 1.1, 5, 1.1);
+    const d = { x: -0.94, z: -0.34 }; run(R, S, 30, { mx: d.x, mz: d.z });
+    const mx = S.a.x, mz = S.a.z - 1.1, ml = Math.hypot(mx, mz);
     assert.ok(ml > 2 && Math.abs(mx / ml - d.x) < 0.05 && Math.abs(mz / ml - d.z) < 0.05, '走った向きへ進む');
     assert.ok(Math.abs(Math.sin(S.a.yaw) - d.x) < 0.02 && Math.abs(Math.cos(S.a.yaw) - d.z) < 0.02, '進む向きを向く');
     run(R, S, 20); const fy = R.yawTo(S.a, S.b); assert.ok(Math.abs(Math.atan2(Math.sin(S.a.yaw - fy), Math.cos(S.a.yaw - fy))) < 0.01, '止まると相手を向く');
     // いつも相手を見る（lock）：入＝横へ走っても相手を向いたまま。切＝技は近くの相手へ少しだけ向き直る
-    S = match(R); put(R, S, 0, 2, 4, 2);
-    run(R, S, 20, { mz: -1, lock: true }); { const w = R.yawTo(S.a, S.b); assert.ok(S.a.z < 1 && Math.abs(Math.atan2(Math.sin(S.a.yaw - w), Math.cos(S.a.yaw - w))) < 0.06, 'ロック入：横へ動いても相手を向く'); }
+    S = match(R); put(R, S, 0, 1, 4, 1);
+    run(R, S, 20, { mz: -1, lock: true }); { const w = R.yawTo(S.a, S.b); assert.ok(S.a.z < 0 && Math.abs(Math.atan2(Math.sin(S.a.yaw - w), Math.cos(S.a.yaw - w))) < 0.06, 'ロック入：横へ動いても相手を向く'); }
     run(R, S, 10, { mz: 1 }); assert.ok(Math.abs(Math.cos(S.a.yaw) - 1) < 0.02, 'ロック切：進む向きを向く');
     // 突進・連続技で前へ出ても、相手の手前で止まる（体が重ならない）
     for (const mv of [['skill'], ['atk', 'atk', 'atk'], ['strong']]) {
@@ -146,7 +146,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platR' && Math.abs(S.a.y - pl.y1) < 1e-6, '低い足場に乗る');
     S.a.x = 2.9; run(R, S, 1, { jump: true, mx: -1 }); run(R, S, 10, { mx: -1 }); run(R, S, 60);
     assert.ok(S.a.ground && SURF_ID(R, S.a) === 'platC' && Math.abs(S.a.y - pc.y1) < 1e-6, 'まん中の高い足場に乗る');
-    run(R, S, 30, { mz: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'island', 'ふちから歩いて降りる');
+    run(R, S, 80, { mx: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'island', '左右のふちから歩いて降りる');
     // 2 段ジャンプのあとのスキル＝上昇。着地まで 1 回
     S = match(R); S.a.x = 0; S.a.y = 2; S.a.ground = false; S.a.on = -1; S.a.jumps = 0;
     run(R, S, 1, { skill: true }); assert.ok(S.a.vy > 12 && S.a.helpless, '上昇');
@@ -168,7 +168,7 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     };
     let w3 = 0; for (let i = 0; i < 8; i++) if (duel(1, 3, i) === 'b') w3++;
     assert.ok(w3 >= 6, `つよい（3）は よわい（1）に勝つ：${w3}/8`);
-    assert.ok(zUse > 3, '奥・手前にも動く（回りこむ）');
+    assert.ok(zUse > 1.2, '奥・手前にも動く（回りこむ）');
     assert.ok(plat > 0, '浮いた足場にも乗る');
     // 相手が足場の上：ジャンプで乗りに行く
     { const T = R.newMatch(R.makeFighter({ job: 'sword' }), R.makeFighter({ job: 'knight' })); T.start = 0; const N = O.npcInput(3, 'up');

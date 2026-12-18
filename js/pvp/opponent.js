@@ -115,7 +115,7 @@ export function npcInput(rank = 2, seed = 'npc') {
     const k = dist > 3 && rng() < L.circle ? 0.6 : 0;
     [o.mx, o.mz] = unit(ux - uz * side * k, uz + ux * side * k);
     if (wallNear(foe, 2) && dist > 1.8) { const [cx, cz] = unit(-foe.x, -foe.z); [o.mx, o.mz] = unit(foe.x + cx * 1.6 - me.x, foe.z + cz * 1.6 - me.z); }
-    if (dy < -1.2 && me.ground && me.on > 0) [o.mx, o.mz] = unit(dx || 0.01, dz + 3 * Math.sign(me.z - 0.01 || 1)); // 足場の上で相手が下：ふちから歩いて降りる
+    if (dy < -1.2 && me.ground && me.on > 0) [o.mx, o.mz] = [Math.sign(dx) || 1, 0]; // 足場の上で相手が下：左右のふちから歩いて降りる
     if (me.ground && (dy > 0.6 || rng() < L.jumpIn * 0.4) && dist < 6) o.jump = true;
     if (!me.ground && me.vy < 1 && me.jumps > 0 && dy > 0.6 && dist < 4) o.jump = true; // 足場に届かない時は 2 段目
     if (!mv.proj && dist > 3 && dist < 5.5 && me.cd <= 0 && rng() < L.aim * 0.3 && me.job === 'sword' && safe(me, 'sk_sword', ux, uz)) { o.skill = true; return { o, t: 0.1, tap: true }; }

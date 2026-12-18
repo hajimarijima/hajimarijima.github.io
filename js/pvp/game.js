@@ -224,12 +224,11 @@ function buildWorld(scene) {
   const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
   for (const sx of [-1, 1]) { // 左右の柵
     const x = sx * (Wl.x + 0.12);
-    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 4) box(0.24, Wl.h + 0.15, 0.24, x, (Wl.h + 0.15) / 2, z, post);
+    for (let z = -Wl.z; z <= Wl.z + 1e-6; z += Wl.z / 2) box(0.24, Wl.h + 0.15, 0.24, x, (Wl.h + 0.15) / 2, z, post);
     for (const y of [0.5, Wl.h - 0.12]) box(0.12, 0.16, Wl.z * 2, x, y, 0, rail);
   }
-  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 1.0 + (i % 3) * 0.25, 0.5, x + 0.55, (1.0 + (i % 3) * 0.25) / 2, -Wl.z - 0.25, rock); // 奥の岩の壁（でこぼこ。低めにして浮いた足場と重ねて見せない）
-  for (let x = -Wl.x; x <= Wl.x + 1e-6; x += Wl.x / 5) box(0.2, 0.72, 0.2, x, 0.36, Wl.z + 0.12, post); // 手前の低い柵
-  box(Wl.x * 2, 0.14, 0.12, 0, 0.62, Wl.z + 0.12, rail);
+  for (let x = -Wl.x - 0.25, i = 0; x < Wl.x + 0.25; x += 1.1, i++) box(Math.min(1.1, Wl.x + 0.4 - x), 0.45 + (i % 3) * 0.15, 0.5, x + 0.55, (0.45 + (i % 3) * 0.15) / 2, -Wl.z - 0.25, rock); // 奥は低い岩のへり（正面から見て、浮いた足場の下にすき間が見える高さ）
+  box(Wl.x * 2 + 0.5, 0.2, 0.3, 0, 0.1, Wl.z + 0.2, rock); // 手前は低い石のふちだけ（体や顔を隠さない）
   // 島の下の岩（だんだん細く）・島のふちの草むらと木（足場の外なので当たりはない）
   const m = R.SURF[0], W = m.x1 - m.x0, D = m.z1 - m.z0, rm = lam(pixTex(16, 16, (g, w, h) => noise(g, w, h, ['#7a6a5a', '#6a5a4c', '#857464', '#5e5044'], 9)));
   [[0.86, 1.4, 0.88, 0], [0.62, 1.3, 0.7, 0.4], [0.36, 1.2, 0.5, -0.6], [0.14, 1.1, 0.3, 0.3]].reduce((y, [w, h, d, x]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(W * w, h, D * d), rm); r.position.set(x, y - h / 2, 0); scene.add(r); return y - h; }, m.y0);
@@ -276,6 +275,16 @@ function weaponPts(V) {
   return { h: WH.copy(V.hiltL).applyMatrix4(T.matrixWorld), t: WT.copy(V.tipL).applyMatrix4(T.matrixWorld) };
 }
 
+// 見せる向き：いつも手前（カメラ）を向いて見せる。背中は見せない（12/19 本人「画面常に正面向くようにして欲しい」）
+//   止まる・構え＝正面。走る・技・打たれた＝左右へ、体を手前にひねった 3/4 の向き（顔が見える）。倒れた時だけ真横（体が左右にのびる）
+const TWIST = 0.6;
+function showYaw(f) {
+  const s = Math.sin(f.yaw);
+  if (f.down > 0 && f.ground) return f.yaw;
+  const side = f.st === 'run' || f.st === 'atk' || f.st === 'hit' || f.st === 'tumble' || f.st === 'jump' || f.st === 'fall' || f.st === 'dodge' || f.down > 0;
+  if (!side || Math.abs(s) < 0.3) return 0;
+  return Math.sign(s) * (Math.PI / 2 - TWIST);
+}
 // 1 コマの形（rules の状態 → 体の動き）
 function poseFighter(V, f, t, dt, foe) {
   const { obj, P, lean, root } = V;
@@ -286,7 +295,7 @@ function poseFighter(V, f, t, dt, foe) {
   const spin = (f.st === 'tumble' || f.down > 0) && !f.ground && Math.hypot(foe.x - f.x, foe.y - f.y, foe.z - f.z) > 1.8; // 大きく飛ばされている間だけ、体のまん中を軸にうしろへ回る（相手から離れてから）
   root.position.set(f.x, f.y + (spin ? 0.9 : 0), f.z);
   // 向き：rules の yaw（走る＝進む方向・止まる／技＝相手の方）へなめらかに
-  let d = f.yaw - V.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); V.yaw += d * Math.min(1, dt * 16); root.rotation.y = V.yaw;
+  const vy = showYaw(f); let d = vy - V.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); V.yaw += d * Math.min(1, dt * 16); root.rotation.y = V.yaw;
   lean.rotation.set(spin ? -(V.spin = (V.spin || 0) + dt * 10) : (V.spin = 0), 0, 0); lean.position.set(0, spin ? -1 : 0, 0);
   if (lying) { V.lie = Math.min(1, (V.lie || 0) + dt * 7); lean.rotation.x = -Math.PI / 2 * V.lie; lean.position.y = 0.2 * V.lie; } else V.lie = 0;
   obj.userData.block = 0;
@@ -426,8 +435,8 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     for (const s of ['a', 'b']) V[s].yaw = S[s].yaw;
     api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
-    // カメラ：自分のキャラに固定。いつも正面から・同じ見下ろし角度・同じ距離（寄り引きしない）。自分はまん中より少し下に映る。動くと舞台が流れて見える
-    const PITCH = 0.5, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
+    // カメラ：舞台を真正面から、ほぼ水平（見下ろし 12 度くらい）で見る。向き・角度・距離は固定。左右・上下は自分に付いていく（奥行きは動かない）。自分はまん中より少し下に映る
+    const PITCH = 0.22, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
     const tv = new V3();
@@ -437,7 +446,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
       const d = cam.aspect < 1 ? (R.BODY.h * 6) / (2 * tan) : Math.max(14, Math.min(60, 8.5 / (tan * cam.aspect)));
       const lift = (cam.aspect < 1 ? 0.02 : 0.16) * d * tan; // lift：見る所を自分より上に置く＝自分は少し下に映る（スマホは足もとが下から 4 割の所＝操作ボタンの上）
       const k = camAt.init ? 1 - Math.exp(-dt * 14) : 1; camAt.init = true;
-      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z += (me.z - camAt.z) * k; camAt.d = d; camAt.yaw = yaw;
+      camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y + 0.9 + lift - camAt.y) * k; camAt.z = 0; camAt.d = d; camAt.yaw = yaw;
       const h = Math.cos(PITCH) * d;
       cam.position.set(camAt.x + Math.sin(yaw) * h, camAt.y + Math.sin(PITCH) * d, camAt.z + Math.cos(yaw) * h); cam.lookAt(camAt.x, camAt.y, camAt.z);
     }
