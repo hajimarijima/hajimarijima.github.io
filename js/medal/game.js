@@ -134,7 +134,106 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 @keyframes mdnum{0%{transform:scale(1)}50%{transform:scale(1.35)}100%{transform:scale(1.15)}}
 .md-wait{position:fixed;inset:0;display:grid;place-items:center;background:#fff6e6;font:800 16px system-ui,sans-serif;color:#7a4a1e}
 .md-wait div{display:flex;flex-direction:column;align-items:center;gap:14px;white-space:nowrap}
+
+/* ---- 12/19 本人「ボタンのデザインダサすぎる！」：金・真ちゅう・赤のつやのある質感（金の縁・上のツヤ・下の厚み・押すと沈んで光る） ---- */
+.md-arw,.md-buy,.md-gbtn,.md-gp-row button,.md-gp-x{position:relative;overflow:hidden;border:3px solid transparent;transition:transform .08s,box-shadow .08s,filter .12s;-webkit-tap-highlight-color:transparent}
+.md-arw::before,.md-buy::before,.md-gbtn::before,.md-gp-row button::before,.md-gp-x::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:10px 10px 40% 40%/10px 10px 14px 14px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
+.md-arw:active:not(:disabled),.md-buy:active:not(:disabled),.md-gbtn:active:not(:disabled),.md-gp-row button:active:not(:disabled),.md-gp-x:active{transform:translateY(4px);filter:brightness(1.18) saturate(1.1)}
+.md-arw:disabled,.md-buy:disabled,.md-gbtn:disabled,.md-gp-row button:disabled{filter:saturate(.25) brightness(.92);opacity:.6;transform:translateY(3px);box-shadow:0 2px 0 rgba(90,50,10,.5)!important;animation:none}
+/* 赤い漆の ▼▲ */
+.md-arw{width:54px;height:56px;border-radius:16px;color:#fff;font:900 22px system-ui,sans-serif;text-shadow:0 2px 0 #6a0a06,0 0 6px rgba(255,200,160,.6);
+  background:radial-gradient(120% 80% at 50% 18%,#ff8a6a,#e8301c 48%,#a8140e 100%) padding-box,linear-gradient(#fff2b0,#e8b030 40%,#a06a10 75%,#ffe48a) border-box;
+  box-shadow:0 5px 0 #5a1206,0 8px 10px rgba(60,20,0,.35),inset 0 -4px 6px rgba(90,0,0,.45)}
+.md-arw:active:not(:disabled){box-shadow:0 1px 0 #5a1206,0 0 16px rgba(255,120,60,.85),inset 0 -2px 4px rgba(90,0,0,.45)}
+/* BET の数：真ちゅうの枠の黒い窓に、光る数字 */
+.md-bet{min-width:60px;height:56px;border-radius:14px;border:3px solid transparent;color:#ffe46a;font-size:26px;text-shadow:0 0 8px rgba(255,200,40,.9),0 0 2px #fff6c0;
+  background:radial-gradient(90% 70% at 50% 30%,#4a3218,#1a0e04 80%) padding-box,linear-gradient(#fff2b0,#d8a028 45%,#8a5a08 80%,#f0c860) border-box;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.7),0 3px 0 #6a4206}
+/* 金のボタン（メダルを買う・とじる） */
+.md-buy,.md-gp-x{border-radius:16px;color:#5a2a04;font-weight:900;text-shadow:0 1px 0 rgba(255,255,255,.75);
+  background:linear-gradient(#fff8d0,#ffd84a 42%,#f0a818 70%,#ffc838) padding-box,linear-gradient(#8a5206,#d89a20 50%,#6a3a02) border-box;
+  box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(80,40,0,.35),inset 0 -4px 6px rgba(160,80,0,.35)}
+.md-buy{display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+.md-buy svg{flex:none;width:22px;height:22px;filter:drop-shadow(0 1px 0 rgba(90,40,0,.5))}
+.md-buy:active:not(:disabled),.md-gp-x:active{box-shadow:0 1px 0 #7a4404,0 0 18px rgba(255,210,60,.95),inset 0 -2px 4px rgba(160,80,0,.35)}
+.md-buy.go{animation:mdglowG 1s ease-in-out infinite alternate}
+@keyframes mdglowG{0%{box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(80,40,0,.35),inset 0 -4px 6px rgba(160,80,0,.35)}100%{box-shadow:0 5px 0 #7a4404,0 0 22px 4px rgba(255,214,60,.95),inset 0 -4px 6px rgba(160,80,0,.35)}}
+/* ボール発射：真ちゅうの台座に乗った、赤く光る大きな丸い押しボタン */
+.md-fire{position:relative;width:122px;height:122px;border:none;border-radius:50%;color:#fff;font:900 19px system-ui,sans-serif;letter-spacing:.02em;text-shadow:0 2px 0 #6a0604,0 0 10px rgba(255,220,180,.8);
+  background:radial-gradient(circle at 50% 50%,transparent 49px,#7a4a08 50px,#ffe68a 53px,#d89a20 56px,#8a5206 59px,#5a3002 61px),radial-gradient(circle at 42% 30%,#ffd0c0 0,#ff5a3a 22%,#e0200e 52%,#9a0c06 78%,#5a0402 100%);
+  box-shadow:0 6px 0 #4a2802,0 10px 16px rgba(60,20,0,.45),inset 0 -8px 14px rgba(60,0,0,.55),inset 0 6px 10px rgba(255,210,190,.35);transition:transform .08s,box-shadow .1s,filter .12s;-webkit-tap-highlight-color:transparent}
+.md-fire::before{content:"";position:absolute;left:24%;right:24%;top:13%;height:26%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,0));pointer-events:none}
+.md-fire:active:not(:disabled){transform:translateY(5px) scale(.98);box-shadow:0 1px 0 #4a2802,0 0 26px 6px rgba(255,90,40,.9),inset 0 -5px 10px rgba(60,0,0,.55);filter:brightness(1.15)}
+.md-fire:disabled{filter:saturate(.2) brightness(.95);opacity:.62;box-shadow:0 2px 0 #4a2802,inset 0 -6px 12px rgba(0,0,0,.35)}
+.md-fire.go{animation:mdglowR 1.1s ease-in-out infinite alternate}
+@keyframes mdglowR{0%{box-shadow:0 6px 0 #4a2802,0 10px 16px rgba(60,20,0,.45),inset 0 -8px 14px rgba(60,0,0,.55),inset 0 6px 10px rgba(255,210,190,.35)}100%{box-shadow:0 6px 0 #4a2802,0 0 26px 8px rgba(255,90,40,.75),inset 0 -8px 14px rgba(60,0,0,.55),inset 0 6px 10px rgba(255,210,190,.35)}}
+/* メダルでガチャ：カプセルの絵の付いた、赤と金のボタン。引ける時はときどきキラッ */
+.md-gbtn{position:absolute;display:flex;align-items:center;gap:8px;height:58px;padding:0 16px 0 10px;border-radius:18px;color:#fff;font:900 16px system-ui,sans-serif;text-shadow:0 2px 0 #5a0a04,0 0 8px rgba(255,200,160,.6);
+  background:radial-gradient(120% 90% at 30% 15%,#ff8a5a,#e0281a 45%,#8a0c08 100%) padding-box,linear-gradient(#fff4b8,#f0b830 40%,#9a6208 75%,#ffe07a) border-box;
+  box-shadow:0 5px 0 #4a0a04,0 9px 14px rgba(40,10,0,.45),inset 0 -4px 8px rgba(80,0,0,.5)}
+.md-gbtn svg{flex:none;width:36px;height:36px;filter:drop-shadow(0 2px 1px rgba(60,0,0,.6))}
+.md-gbtn::after{content:"";position:absolute;top:-20%;bottom:-20%;width:34%;left:-50%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);pointer-events:none;animation:mdshine 3.2s ease-in-out infinite}
+.md-gbtn:disabled::after{display:none}
+@media (max-width:384px){.md-row{gap:4px}.md-lab{width:30px}.md-arw{width:48px}.md-bet{min-width:54px}}
+@keyframes mdshine{0%,68%{left:-50%}86%,100%{left:130%}}
+.md-gbtn:active:not(:disabled){box-shadow:0 1px 0 #4a0a04,0 0 20px 4px rgba(255,110,60,.9),inset 0 -2px 4px rgba(80,0,0,.5)}
+/* ガチャの窓：金の縁の特別な箱 */
+.md-gp{background:radial-gradient(circle at 50% 45%,rgba(60,30,0,.45),rgba(20,10,0,.78))}
+.md-gp-in{position:relative;border:5px solid transparent;border-radius:24px;padding:12px 14px 14px;
+  background:linear-gradient(#fffaf0,#fff0d4 60%,#ffe4b8) padding-box,linear-gradient(135deg,#fff4b8,#d89a20 25%,#fff0a0 50%,#b07810 75%,#ffe48a) border-box;
+  box-shadow:0 0 0 2px #6a3a02,0 14px 34px rgba(0,0,0,.55),inset 0 0 0 2px rgba(216,154,32,.45)}
+.md-gp-t{margin:-12px -14px 0;padding:8px 0 9px;border-radius:18px 18px 10px 10px;color:#fff3b0;font-size:19px;letter-spacing:.06em;text-shadow:0 2px 0 #5a0a04,0 0 8px rgba(255,200,80,.8);
+  background:linear-gradient(#ff6a4a,#d0201a 55%,#8a0c08);box-shadow:inset 0 -3px 0 rgba(255,200,80,.6),inset 0 2px 0 rgba(255,255,255,.35)}
+.md-gp-in{isolation:isolate}
+.md-gp-t,.md-gp-m,.md-gp-row,.md-gp-x,.md-gp-got{z-index:1}
+.md-gp-t,.md-gp-m,.md-gp-row{position:relative}
+.md-gp-cap{z-index:0}
+.md-gp-m{font-size:14px;color:#6a3a08}
+.md-gp-m b{color:#c2400e}
+.md-gp-row{gap:10px}
+.md-gp-row button{display:flex;align-items:center;justify-content:center;gap:5px;height:60px;padding:0 6px;border-radius:16px;color:#fff;font:900 14px system-ui,sans-serif;text-shadow:0 2px 0 #5a0a04;
+  background:radial-gradient(120% 90% at 30% 15%,#ff8a5a,#e0281a 45%,#8a0c08 100%) padding-box,linear-gradient(#fff4b8,#f0b830 40%,#9a6208 75%,#ffe07a) border-box;
+  box-shadow:0 5px 0 #4a0a04,0 8px 12px rgba(40,10,0,.35),inset 0 -4px 8px rgba(80,0,0,.5)}
+.md-gp-row button svg{flex:none;width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(60,0,0,.6))}
+.md-gp-row button em{display:flex;align-items:center;gap:2px;font-style:normal;padding:1px 6px 1px 2px;border-radius:10px;background:rgba(40,8,0,.45);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);color:#ffe46a}
+.md-gp-row button em svg{width:16px;height:16px}
+.md-gp-row button:active:not(:disabled){box-shadow:0 1px 0 #4a0a04,0 0 18px 4px rgba(255,110,60,.85),inset 0 -2px 4px rgba(80,0,0,.5)}
+.md-gp-x{height:48px;font-size:15px}
+/* 結果の札：段の色が光る縁 */
+.md-gp-got{position:relative;border:4px solid #b8b8b8;border-radius:18px;background:radial-gradient(circle at 50% 40%,#ffffff,#fff6e6 70%);overflow:hidden;box-shadow:0 0 12px rgba(160,160,160,.6)}
+.md-gp-got>*{position:relative}
+.md-gp-got img{width:100px;height:100px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
+.md-gp-got .rk{box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.md-gp-got.r-R{border-color:#3a8ae8;box-shadow:0 0 16px 2px rgba(58,138,232,.7);animation:mdpulse 1.4s ease-in-out infinite alternate;--gl:rgba(58,138,232,.8)}
+.md-gp-got.r-SR{border-color:#b050f0;box-shadow:0 0 22px 4px rgba(176,80,240,.8);animation:mdpulse 1.1s ease-in-out infinite alternate;--gl:rgba(176,80,240,.95)}
+.md-gp-got.r-SSR{border-color:#ffc820;box-shadow:0 0 30px 8px rgba(255,200,40,.95);animation:mdpulse .9s ease-in-out infinite alternate;--gl:rgba(255,210,60,1)}
+.md-gp-got.r-SSR .rk{background:linear-gradient(#ffe070,#e89a10);color:#5a2a00}
+@keyframes mdpulse{0%{box-shadow:0 0 10px 1px var(--gl,#aaa)}100%{box-shadow:0 0 30px 8px var(--gl,#aaa)}}
+.md-gp-got.on.r-SR::before,.md-gp-got.on.r-SSR::before{content:"";position:absolute;left:50%;top:44%;width:340px;height:340px;margin:-170px 0 0 -170px;background:repeating-conic-gradient(from 0deg,var(--gl) 0 7deg,transparent 7deg 22deg);opacity:.32;border-radius:50%;animation:mdspin 6s linear infinite;pointer-events:none}
+@keyframes mdspin{to{transform:rotate(360deg)}}
+/* カプセルが揺れて開く（1〜2 秒。押すと飛ばせる） */
+.md-gp-cap{display:none;position:relative;height:170px;align-items:center;justify-content:center;cursor:pointer}
+.md-gp-cap.on{display:flex}
+.md-gp-cap .ray{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;opacity:0;background:radial-gradient(circle,rgba(255,250,210,1) 0,rgba(255,230,120,.85) 18%,rgba(255,200,60,0) 60%),repeating-conic-gradient(from 0deg,rgba(255,230,140,.9) 0 6deg,transparent 6deg 20deg);transform:scale(.3)}
+.md-gp-cap.open .ray{animation:mdburst .55s ease-out forwards}
+.md-gp-cap.open.hi .ray{animation:mdburst .7s ease-out forwards,mdspin 3s linear infinite;filter:brightness(1.25) saturate(1.3)}
+@keyframes mdburst{0%{opacity:0;transform:scale(.3)}40%{opacity:1}100%{opacity:.85;transform:scale(1.15)}}
+.md-gp-cap .cap{position:relative;width:96px;height:132px}
+.md-gp-cap.shake .cap{animation:mdshake .18s ease-in-out infinite alternate}
+@keyframes mdshake{0%{transform:rotate(-12deg) translateY(0)}100%{transform:rotate(12deg) translateY(-3px)}}
+.md-gp-cap .cap i{position:absolute;left:0;width:96px;height:66px;transition:transform .45s cubic-bezier(.3,1.4,.5,1),opacity .45s}
+.md-gp-cap .cap .t{top:0;border-radius:48px 48px 6px 6px;background:radial-gradient(60% 70% at 35% 30%,rgba(255,240,250,.95),rgba(255,140,200,.88) 45%,rgba(200,40,130,.92));box-shadow:inset 0 -2px 0 rgba(90,10,60,.55),0 0 0 2px #7a1450}
+.md-gp-cap .cap .t::before{content:"★";position:absolute;left:0;right:0;top:16px;text-align:center;font:900 28px/1 system-ui,sans-serif;color:#fff6c0;text-shadow:0 0 8px rgba(255,240,160,.95)}
+.md-gp-cap .cap .t::after{content:"";position:absolute;left:16px;top:12px;width:12px;height:34px;border-radius:50%;background:rgba(255,255,255,.7);transform:rotate(18deg)}
+.md-gp-cap .cap .b{bottom:0;border-radius:6px 6px 48px 48px;background:radial-gradient(70% 80% at 40% 20%,#fff6c0,#ffd23a 40%,#d08a10 80%,#8a5206);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 0 0 2px #6a3a02}
+.md-gp-cap.open .cap .t{transform:translate(-22px,-52px) rotate(-34deg);opacity:0}
+.md-gp-cap.open .cap .b{transform:translate(20px,40px) rotate(24deg);opacity:0}
 `;
+const IC_CAP = '<svg viewBox="0 0 36 36" aria-hidden="true"><g transform="rotate(-20 18 18)"><path d="M9 18v-6a9 9 0 0 1 18 0v6z" fill="#ff8ac8" stroke="#5a1004" stroke-width="2"/><path d="M9 18v6a9 9 0 0 0 18 0v-6z" fill="#ffd23a" stroke="#5a1004" stroke-width="2"/><path d="M18 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" fill="#fff6c0"/><ellipse cx="12.6" cy="11" rx="1.6" ry="3" fill="#fff" opacity=".8"/><path d="M11.5 22.5a7 7 0 0 0 4 4" stroke="#fff6c0" stroke-width="1.6" fill="none" stroke-linecap="round"/></g><path d="M31 5l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z" fill="#fff3a0"/></svg>';
+const IC_SHIRT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z" fill="#fff6e0" stroke="#5a1004" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 13h5.6" stroke="#ffb02a" stroke-width="2" stroke-linecap="round"/></svg>';
+const IC_SOFA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3" fill="#ffd0a0" stroke="#5a1004" stroke-width="1.6"/><path d="M3 11a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3z" fill="#fff6e0" stroke="#5a1004" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 17v2M19 17v2" stroke="#5a1004" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const IC_MEDAL = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="#c8d0da" stroke="#5a6470" stroke-width="1.4"/><circle cx="10" cy="10" r="5.6" fill="#eef2f6" stroke="#8a94a0" stroke-width="1.2"/><ellipse cx="7.6" cy="6.6" rx="2.4" ry="1.3" fill="#fff" opacity=".85"/></svg>';
+const IC_COIN = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="#f2c440" stroke="#8a5a08" stroke-width="1.4"/><circle cx="10" cy="10" r="5.6" fill="#ffe27a" stroke="#b8861c" stroke-width="1.2"/><ellipse cx="7.6" cy="6.6" rx="2.4" ry="1.3" fill="#fff" opacity=".8"/></svg>';
 const SPK = (on) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/>${on ? '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>' : '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'}</svg>`;
 const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
 
@@ -148,10 +247,10 @@ export function openMedal(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
   <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン"><i></i>島コイン <span>0</span></span></div></div>
-  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div><button type="button" class="md-gbtn">メダルでガチャ</button><div class="md-gp"><div class="md-gp-in"><b class="md-gp-t">メダルでガチャ</b><div class="md-gp-got"></div><div class="md-gp-m"></div><div class="md-gp-row"><button type="button" data-k="look"></button><button type="button" data-k="room"></button></div><button type="button" class="md-gp-x">とじる</button></div></div></div>
+  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div><button type="button" class="md-gbtn">${IC_CAP}<span>メダルでガチャ</span></button><div class="md-gp"><div class="md-gp-in"><b class="md-gp-t">メダルでガチャ</b><div class="md-gp-cap" aria-hidden="true"><div class="ray"></div><div class="cap"><i class="t"></i><i class="b"></i></div></div><div class="md-gp-got"></div><div class="md-gp-m"></div><div class="md-gp-row"><button type="button" data-k="look"></button><button type="button" data-k="room"></button></div><button type="button" class="md-gp-x">とじる</button></div></div></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>
-    <div class="md-row"><button type="button" class="md-buy"><span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
+    <div class="md-row"><button type="button" class="md-buy">${IC_COIN}<span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
   </div><button type="button" class="md-fire">ボール発射</button></div></div>`;
   const $ = (s) => root.querySelector(s);
   const stageEl = $('.md-stage'), cntEl = $('.md-cnt'), cntN = $('.md-cnt span'), sayEl = $('.md-say'), sndBtn = $('.md-snd'), fireBtn = $('.md-fire'), betEl = $('.md-bet'), getEl = $('.md-get'), buyBtn = $('.md-buy'), icN = $('.md-ic span');
@@ -604,22 +703,31 @@ export function openMedal(root, opts = {}) {
   const GPR = { look: 30, room: 30, dupBack: 2, ...((opts.info && opts.info.gacha) || {}) }, RANKN = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
   const gbtn = $('.md-gbtn'), gp = $('.md-gp'), gpGot = $('.md-gp-got'), gpM = $('.md-gp-m'), gpB = [...root.querySelectorAll('.md-gp-row button')];
   let gBusy = false;
-  const gDraw = (msg) => { for (const b of gpB) { b.textContent = `${b.dataset.k === 'room' ? 'インテリア' : '着せ替え'} ${GPR[b.dataset.k]}枚`; b.disabled = gBusy || W.n < GPR[b.dataset.k]; } if (msg != null) gpM.innerHTML = msg; };
+  const gDraw = (msg) => { for (const b of gpB) { b.innerHTML = `${b.dataset.k === 'room' ? IC_SOFA : IC_SHIRT}<span>${b.dataset.k === 'room' ? 'インテリア' : '着せ替え'}</span><em>${IC_MEDAL}${GPR[b.dataset.k]}</em>`; b.disabled = gBusy || W.n < GPR[b.dataset.k]; } if (msg != null) gpM.innerHTML = msg; };
   const gShow = (g) => { const src = 'img/gacha/' + String(g.id).replace(':', '_') + '.png'; gpGot.className = 'md-gp-got'; void gpGot.offsetWidth; gpGot.className = `md-gp-got on r-${g.rank}`; gpGot.innerHTML = `<span class="rk">${RANKN[g.rank] || g.rank}</span><img src="${src}" alt=""><b>${g.name}</b><small>${g.dup ? `持っている・メダル ${g.back} 枚もどった` : g.kind === 'room' ? 'お部屋に置ける' : 'NEW'}</small>`; sfx(g.rank === 'SSR' ? 'arc-jackpot' : g.rank === 'SR' ? 'arc-reach' : 'arc-stop', { vol: 0.7 }); };
   const furnGive = (id) => { try { const k = 'town.roomOwn2', fid = String(id).replace(/^F:/, ''), o = JSON.parse(localStorage.getItem(k) || 'null') || {}; o[fid] = (o[fid] || 0) + 1; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* 本当の持ち物は受け口 */ } };
+  const capEl = $('.md-gp-cap'); let capSkip = null;
+  const capWait = (ms) => new Promise((ok) => { const t = setTimeout(() => { capSkip = null; ok(); }, ms); capSkip = () => { clearTimeout(t); capSkip = null; ok(); }; });
+  capEl.onclick = () => { if (capSkip) capSkip(); };
+  function capStart() { gpGot.className = 'md-gp-got'; capEl.className = 'md-gp-cap on shake'; }
+  async function capOpen(g) { // 揺れ（少なくとも 0.7 秒）→ 開いて光る（0.6 秒）。レア以上は光を強く
+    await capWait(700); const hi = g.rank !== 'N';
+    capEl.className = `md-gp-cap on open${hi ? ' hi' : ''}`; sfx(hi ? 'arc-reach' : 'arc-insert', { vol: 0.6 });
+    await capWait(hi ? 750 : 550); capEl.className = 'md-gp-cap';
+  }
   async function gacha(kind) {
     if (gBusy || B || pending || W.n < GPR[kind]) return false;
-    sfxUnlock(); gBusy = true; gDraw('ガチャを回しています…'); sfx('arc-spin', { vol: 0.6 });
+    sfxUnlock(); gBusy = true; gDraw('カプセルが…'); sfx('arc-spin', { vol: 0.6 }); capStart();
     try {
       let g;
       if (live) { const j = await opts.backend({ t: 'mtower', act: 'gacha', kind }); if (!j || !j.mtower || !j.mtower.got) throw new Error('bad'); g = j.mtower.got; W = { ...W, n: j.mtower.medals, c: Number.isFinite(j.coin) ? j.coin : W.c }; }
       else { const cat = await fetch('data/gacha.json').then((r) => r.json()), rw = kind === 'room' ? { N: 66, R: 28, SR: 5, SSR: 1 } : { N: 70, R: 25, SR: 4.2, SSR: 0.8 }; let r = Math.random() * 100, rk = 'N'; for (const k in rw) { r -= rw[k]; if (r < 0) { rk = k; break; } } const l = cat[kind].filter((x) => x[2] === rk), x = (l.length ? l : cat[kind])[Math.floor(Math.random() * (l.length || cat[kind].length))]; g = { kind, id: x[0], name: x[1], rank: x[2], dup: false, back: 0 }; W = { ...W, n: W.n - GPR[kind] }; }
       if (g.kind === 'room' && !g.dup) furnGive(g.id);
-      gBusy = false; gShow(g); gDraw(`<b>${RANKN[g.rank] || g.rank}</b> が出た!`);
-    } catch (e) { gBusy = false; gDraw(e && /足りない/.test(String(e.code)) ? 'メダルが足りません' : 'うまく引けませんでした'); }
+      await capOpen(g); gBusy = false; gShow(g); gDraw(`<b>${RANKN[g.rank] || g.rank}</b> が出た!`);
+    } catch (e) { capEl.className = 'md-gp-cap'; gBusy = false; gDraw(e && /足りない/.test(String(e.code)) ? 'メダルが足りません' : 'うまく引けませんでした'); }
     drawUI(); return true;
   }
-  gbtn.onclick = () => { if (B || pending) return; gpGot.className = 'md-gp-got'; gp.classList.add('on'); gDraw(`メダル ${W.n} 枚・1 回 ${GPR.look} 枚`); };
+  gbtn.onclick = () => { if (B || pending) return; gpGot.className = 'md-gp-got'; capEl.className = 'md-gp-cap on'; gp.classList.add('on'); gDraw(`メダル ${W.n} 枚・1 回 ${GPR.look} 枚`); };
   $('.md-gp-x').onclick = () => gp.classList.remove('on');
   for (const b of gpB) b.onclick = () => gacha(b.dataset.k);
   const setBet = (b) => { W = { ...W, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.min(Math.floor(b) || 1, Math.max(R.BET_MIN, W.n)))) }; saveDirty = true; };
