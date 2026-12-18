@@ -17,8 +17,9 @@ module.exports = function medalTests({ t, at, ROOT }) {
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts.push(k); store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const cfg = { ...config, coin: { ...(config.coin || {}), on: true }, medalPusher: { on: false } };
     const life = { bob: { level: 3, slots: 8, coin: 1000, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] }, cat: { level: 3, slots: 8, coin: 50, inv: [] } };
+    const gcat = { look: ['N', 'R', 'SR', 'SSR'].map((k) => ['L001', '麦わら帽子', k, 'hat']), room: ['N', 'R', 'SR', 'SSR'].map((k) => ['F:bed', 'ベッド', k, 'back']) }; // 着せ替えは 1 つだけ（2 回目は持っている物）
     const realFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); return new Response('{}', { status: 404 }); };
+    globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); if (u.endsWith('/data/gacha.json')) return new Response(JSON.stringify(gcat), { status: 200 }); return new Response('{}', { status: 404 }); };
     try {
       let seed = 7; const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', META_APP_SECRET: 's'.repeat(16), _rnd: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } };
       store.set('staff:bob', JSON.stringify({ v: 'bob' }));
@@ -59,6 +60,24 @@ module.exports = function medalTests({ t, at, ROOT }) {
       // 日をまたいでもメダルは残る（その日の回数だけ 0 から）
       now += 86400e3; W._resetSiteFiles(); r = await call(tb, { t: 'mtower', act: 'hi' });
       assert.strictEqual(r.j.mtower.medals, kept, '次の日もメダルは同じ'); assert.strictEqual(r.j.mtower.left, W.MT.perDay, '回数は日ごと');
+      // メダルでガチャ（12/19 本人）：値段は島コインの ÷ 10（config.medalPusher.gacha で変えられる）。引く・段と品・持ち物はここで決める
+      assert.deepStrictEqual(W.mtGachaPrice({}), { look: 30, room: 30, dupBack: 2 }, '島コイン 300 枚 → メダル 30 枚・もどすのは 20 → 2');
+      assert.deepStrictEqual(W.mtGachaPrice({ medalPusher: { gacha: { look: 5, room: 7, dupBack: 0 } } }), { look: 5, room: 7, dupBack: 0 });
+      assert.deepStrictEqual(W.mtGachaPrice(JSON.parse(read('data/config.json'))), { look: 30, room: 30, dupBack: 2 }, 'config の値段');
+      const mset = (m) => { const o = JSON.parse(store.get('mt:bob')); o.m = m; store.set('mt:bob', JSON.stringify(o)); };
+      mset(25); r = await call(tb, { t: 'mtower', act: 'gacha', kind: 'look' }); assert.strictEqual(r.status, 400); assert.ok(/メダルが足りない/.test(r.j.error)); assert.strictEqual(JSON.parse(store.get('mt:bob')).m, 25, '足りない時は減らない');
+      assert.strictEqual((await call(tb, { t: 'mtower', act: 'gacha', kind: 'hat' })).status, 400);
+      mset(100); const c0 = (await call(tb, { t: 'mtower', act: 'hi' })).j.coin;
+      puts = []; r = await call(tb, { t: 'mtower', act: 'gacha', kind: 'look', rank: 'SSR', id: 'X9', dup: true }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      let gg = r.j.mtower.got; assert.strictEqual(gg.id, 'L001', '品は受け口が決める（送った物は使わない）'); assert.ok(['N', 'R', 'SR', 'SSR'].includes(gg.rank)); assert.strictEqual(gg.dup, false); assert.strictEqual(gg.paid, 30);
+      assert.strictEqual(r.j.mtower.medals, 70, 'メダル 30 枚を引く'); assert.strictEqual(r.j.coin, c0, '島コインは変わらない');
+      assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:') || k.startsWith('mt:')).sort(), ['mt:bob', puts.find((k) => k.startsWith('pd:'))].sort(), '書くのは mt: と、持ち物を入れるその日の記録だけ ' + puts.join(','));
+      assert.ok(r.j.own.looks.includes('L001') || JSON.parse(store.get(puts.find((k) => k.startsWith('pd:')))).gains.some((g) => g.t === 'own' && g.item === 'L001'), '持ち物に入る（島コインのガチャと同じ入れ方）');
+      puts = []; r = await call(tb, { t: 'mtower', act: 'gacha', kind: 'look' }); gg = r.j.mtower.got;
+      assert.strictEqual(gg.dup, true, '持っている着せ替え'); assert.strictEqual(gg.back, 2); assert.strictEqual(r.j.mtower.medals, 70 - 30 + 2, '持っている時はメダルを少しもどす');
+      assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:') || k.startsWith('mt:')), ['mt:bob'], '持っている時はメダルだけ書く');
+      r = await call(tb, { t: 'mtower', act: 'gacha', kind: 'room' }); assert.strictEqual(r.j.mtower.got.id, 'F:bed'); assert.strictEqual(r.j.mtower.got.dup, false, '家具は何個でも'); assert.strictEqual(r.j.mtower.medals, 42 - 30);
+      assert.strictEqual((await call(ta, { t: 'mtower', act: 'gacha', kind: 'look' })).status, 403, '管理者だけ');
       // config.medalPusher.on ならみんな
       cfg.medalPusher.on = true; W._resetSiteConfig(); W._resetSiteFiles(); now += 2000;
       assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 200);
@@ -169,7 +188,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/P\.ringBoxes\(k\)/.test(g) && /P\.troughBoxes\(k\)/.test(g) && /P\.gateBoxes\(g, 0\)/.test(g) && /tr\.h\(/.test(g), '絵は当たりの形（physics.js）と同じ数から作る');
     assert.ok(/P\.stepBall\(s, T\)/.test(g) && /P\.makeBall\(/.test(g) && !/R\.draw\(|R\.shot\(/.test(g), 'ボールは物理で動く（受け口の結果になる強さで打つ）');
     assert.ok(/t: 'mtower', bet/.test(g) && !/localStorage\.setItem\([^)]*coin/i.test(g) && !/medal\.wallet/.test(g), '島コインは受け口が数える（端末の財布はない）');
-    assert.ok(/act: 'buy'/.test(g) && /md-buy/.test(g) && /medals/.test(read('js/medal/app.js')), '12/19：メダルを買うボタンと、メダルの数'); assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
+    assert.ok(/act: 'gacha', kind/.test(g) && /md-gbtn/.test(g) && /img\/gacha\//.test(g), '12/19：メダルでガチャ（結果は受け口）'); assert.ok(/act: 'buy'/.test(g) && /md-buy/.test(g) && /medals/.test(read('js/medal/app.js')), '12/19：メダルを買うボタンと、メダルの数'); assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
     assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールと絵のめり込みを早送りで確かめる仕組み');

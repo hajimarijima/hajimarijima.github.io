@@ -79,6 +79,27 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 .md-buy.go{animation:mdgo .7s ease-in-out infinite alternate}
 .md-buy .l{display:none}
 @media (min-width:600px){.md-buy .s{display:none}.md-buy .l{display:inline}}
+.md-gbtn{position:absolute;right:8px;bottom:8px;height:56px;padding:0 16px;border:3px solid #7a2aa8;border-radius:16px;background:linear-gradient(#f4d8ff,#c88af0);color:#4a1270;font:900 16px system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 0 #5a1a88;touch-action:manipulation}
+.md-gbtn:disabled{filter:grayscale(.7);opacity:.55;cursor:default;box-shadow:none}
+.md-gp{position:absolute;inset:0;display:none;place-items:center;background:rgba(30,20,10,.55)}
+.md-gp.on{display:grid}
+.md-gp-in{width:min(340px,calc(100% - 20px));box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px;border-radius:20px;background:#fff6e6;border:3px solid #e8a04a;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.md-gp-t{text-align:center;font-weight:900;font-size:18px;color:#7a2aa8;white-space:nowrap}
+.md-gp-m{text-align:center;font-weight:800;font-size:13px;color:#7a4a1e;white-space:nowrap;overflow:hidden}
+.md-gp-row{display:flex;gap:8px}
+.md-gp-row button{flex:1;min-width:0;height:56px;padding:0 6px;border:2px solid #7a2aa8;border-radius:14px;background:linear-gradient(#f4d8ff,#c88af0);color:#4a1270;font:900 14px system-ui,sans-serif;white-space:nowrap;overflow:hidden;cursor:pointer;touch-action:manipulation}
+.md-gp-row button:disabled{filter:grayscale(.7);opacity:.5;cursor:default}
+.md-gp-x{height:48px;border:2px solid #e3b077;border-radius:14px;background:#fff;color:#7a4a1e;font:900 15px system-ui,sans-serif;cursor:pointer}
+.md-gp-got{display:none;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:16px;background:#fff;border:3px solid #ccc}
+.md-gp-got.on{display:flex;animation:mdgot .5s cubic-bezier(.3,1.6,.5,1) both}
+.md-gp-got img{width:96px;height:96px;object-fit:contain;image-rendering:pixelated}
+.md-gp-got b{font-size:16px;white-space:nowrap}
+.md-gp-got small{font-weight:800;font-size:12px;color:#7a4a1e;white-space:nowrap}
+.md-gp-got .rk{font-weight:900;font-size:13px;padding:1px 10px;border-radius:9px;color:#fff;background:#8a8a8a;white-space:nowrap}
+.md-gp-got.r-R{border-color:#3a8ae8}.md-gp-got.r-R .rk{background:#3a8ae8}
+.md-gp-got.r-SR{border-color:#a040e0;box-shadow:0 0 18px rgba(160,64,224,.6)}.md-gp-got.r-SR .rk{background:#a040e0}
+.md-gp-got.r-SSR{border-color:#e8b020;box-shadow:0 0 26px rgba(255,200,40,.9)}.md-gp-got.r-SSR .rk{background:#e8a010}
+@keyframes mdgot{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}
 .md-cnt.pop{animation:mdpop .35s ease-out}
 @keyframes mdpop{0%{transform:scale(1.18)}100%{transform:none}}
 .md-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
@@ -127,7 +148,7 @@ export function openMedal(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
   <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン"><i></i>島コイン <span>0</span></span></div></div>
-  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div></div>
+  <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div><button type="button" class="md-gbtn">メダルでガチャ</button><div class="md-gp"><div class="md-gp-in"><b class="md-gp-t">メダルでガチャ</b><div class="md-gp-got"></div><div class="md-gp-m"></div><div class="md-gp-row"><button type="button" data-k="look"></button><button type="button" data-k="room"></button></div><button type="button" class="md-gp-x">とじる</button></div></div></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>
     <div class="md-row"><button type="button" class="md-buy"><span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
@@ -564,7 +585,7 @@ export function openMedal(root, opts = {}) {
     arws[0].disabled = busy || W.bet <= R.BET_MIN; arws[1].disabled = busy || W.bet >= Math.min(betMax, Math.max(R.BET_MIN, W.n));
     fireBtn.disabled = busy || W.n < W.bet; fireBtn.classList.toggle('go', !fireBtn.disabled);
     getEl.textContent = `${lastGet} 枚`;
-    buyBtn.disabled = busy || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < W.bet); drawCnt();
+    buyBtn.disabled = busy || buying || W.c < BUY.coin; gbtn.disabled = busy; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < W.bet); drawCnt();
   };
   // メダルを買う：島コイン BUY.coin 枚 → メダル BUY.medal 枚（受け口が数える。見本は手元で数える）
   let buying = false;
@@ -579,6 +600,28 @@ export function openMedal(root, opts = {}) {
     return true;
   }
   buyBtn.onclick = () => buy();
+  // メダルでガチャ（12/19 本人）：引く・段と品を決める・持ち物に入れるのは受け口（{ t: 'mtower', act: 'gacha', kind }）。見本は手元で引く
+  const GPR = { look: 30, room: 30, dupBack: 2, ...((opts.info && opts.info.gacha) || {}) }, RANKN = { N: 'コモン', R: 'レア', SR: 'エピック', SSR: 'レジェンド' };
+  const gbtn = $('.md-gbtn'), gp = $('.md-gp'), gpGot = $('.md-gp-got'), gpM = $('.md-gp-m'), gpB = [...root.querySelectorAll('.md-gp-row button')];
+  let gBusy = false;
+  const gDraw = (msg) => { for (const b of gpB) { b.textContent = `${b.dataset.k === 'room' ? 'インテリア' : '着せ替え'} ${GPR[b.dataset.k]}枚`; b.disabled = gBusy || W.n < GPR[b.dataset.k]; } if (msg != null) gpM.innerHTML = msg; };
+  const gShow = (g) => { const src = 'img/gacha/' + String(g.id).replace(':', '_') + '.png'; gpGot.className = 'md-gp-got'; void gpGot.offsetWidth; gpGot.className = `md-gp-got on r-${g.rank}`; gpGot.innerHTML = `<span class="rk">${RANKN[g.rank] || g.rank}</span><img src="${src}" alt=""><b>${g.name}</b><small>${g.dup ? `持っている・メダル ${g.back} 枚もどった` : g.kind === 'room' ? 'お部屋に置ける' : 'NEW'}</small>`; sfx(g.rank === 'SSR' ? 'arc-jackpot' : g.rank === 'SR' ? 'arc-reach' : 'arc-stop', { vol: 0.7 }); };
+  const furnGive = (id) => { try { const k = 'town.roomOwn2', fid = String(id).replace(/^F:/, ''), o = JSON.parse(localStorage.getItem(k) || 'null') || {}; o[fid] = (o[fid] || 0) + 1; localStorage.setItem(k, JSON.stringify(o)); } catch (e) { /* 本当の持ち物は受け口 */ } };
+  async function gacha(kind) {
+    if (gBusy || B || pending || W.n < GPR[kind]) return false;
+    sfxUnlock(); gBusy = true; gDraw('ガチャを回しています…'); sfx('arc-spin', { vol: 0.6 });
+    try {
+      let g;
+      if (live) { const j = await opts.backend({ t: 'mtower', act: 'gacha', kind }); if (!j || !j.mtower || !j.mtower.got) throw new Error('bad'); g = j.mtower.got; W = { ...W, n: j.mtower.medals, c: Number.isFinite(j.coin) ? j.coin : W.c }; }
+      else { const cat = await fetch('data/gacha.json').then((r) => r.json()), rw = kind === 'room' ? { N: 66, R: 28, SR: 5, SSR: 1 } : { N: 70, R: 25, SR: 4.2, SSR: 0.8 }; let r = Math.random() * 100, rk = 'N'; for (const k in rw) { r -= rw[k]; if (r < 0) { rk = k; break; } } const l = cat[kind].filter((x) => x[2] === rk), x = (l.length ? l : cat[kind])[Math.floor(Math.random() * (l.length || cat[kind].length))]; g = { kind, id: x[0], name: x[1], rank: x[2], dup: false, back: 0 }; W = { ...W, n: W.n - GPR[kind] }; }
+      if (g.kind === 'room' && !g.dup) furnGive(g.id);
+      gBusy = false; gShow(g); gDraw(`<b>${RANKN[g.rank] || g.rank}</b> が出た!`);
+    } catch (e) { gBusy = false; gDraw(e && /足りない/.test(String(e.code)) ? 'メダルが足りません' : 'うまく引けませんでした'); }
+    drawUI(); return true;
+  }
+  gbtn.onclick = () => { if (B || pending) return; gpGot.className = 'md-gp-got'; gp.classList.add('on'); gDraw(`メダル ${W.n} 枚・1 回 ${GPR.look} 枚`); };
+  $('.md-gp-x').onclick = () => gp.classList.remove('on');
+  for (const b of gpB) b.onclick = () => gacha(b.dataset.k);
   const setBet = (b) => { W = { ...W, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.min(Math.floor(b) || 1, Math.max(R.BET_MIN, W.n)))) }; saveDirty = true; };
   for (const b of arws) b.onclick = () => { if (B || pending) return; setBet(W.bet + +b.dataset.d); sfx('arc-tick', { vol: 0.4 }); drawUI(); };
   fireBtn.onclick = () => fire();
@@ -701,7 +744,7 @@ export function openMedal(root, opts = {}) {
     get wallet() { return W; }, get ball() { return B && { ph: B.ph, t: B.t, k: B.k, code: B.code, cell: B.cell, pos: bp.toArray(), zone: B.s && B.s.zone, lt: B.lt, sp: B.sp }; },
     // 1 こまにかかった時間（ms の平均。js：物理と動き、gl：描く命令）。reset で 0 から
     perf: (reset) => { const o = { frames: perf.n, js: perf.js / Math.max(1, perf.n), gl: perf.gl / Math.max(1, perf.n) }; if (reset) { perf.n = 0; perf.js = 0; perf.gl = 0; } return o; },
-    get gate() { return R.gateAt(T); }, fire, buy, ballHits, sweep, pause,
+    get gate() { return R.gateAt(T); }, fire, buy, gacha, openGacha: () => gbtn.onclick(), ballHits, sweep, pause,
     setBet: (b) => { setBet(b); drawUI(); }, setN: (n) => { if (!live) { W = { ...W, n }; drawUI(); } },
     force: (seq, jr = null) => { forceSeq = seq ? [...seq] : null; forceJr = jr; },
     get roulette() { return { on: RL.on, done: RL.done, jr: RL.jr, rot: wheel.rotation.y, front: ((Math.round(-wheel.rotation.y / SEG) % NJ) + NJ) % NJ }; },

@@ -3258,6 +3258,12 @@ export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイ�
 //   打つ時は BET をメダルから引き、払い戻しもメダルに足す。書くのは mt: を 1 球 1 回だけ（pd は書かない）。メダルを島コインに戻すことはしない（まだ本人に聞いていない）
 export const MT = { betMax: 10, perDay: 500, gapMs: 1200 };
 export const MT_BUY = { coin: 100, medal: 10, max: 10 };
+// メダルでガチャ（12/19 本人「ガチャとか引けるようにするのはいいと思います」。メダルは島コインに戻さない）：{ act: 'gacha', kind: 'look'|'room' }。
+//   中身・段の確率・持ち物への入れ方は島コインのガチャ（t: 'gacha'）と同じ。値段は島コインの値段 ÷ 10（メダル 10 枚 ＝ 島コイン 100 枚）。config.medalPusher.gacha { look, room, dupBack } で変えられる
+export function mtGachaPrice(config) {
+  const C = coinCfg(config), g = (config && config.medalPusher && config.medalPusher.gacha) || {}, ok = (x, min) => Number.isInteger(x) && x >= min && x <= 100000;
+  return { look: ok(g.look, 1) ? g.look : Math.ceil(C.price.gachaLook / 10), room: ok(g.room, 1) ? g.room : Math.ceil(C.price.gachaRoom / 10), dupBack: ok(g.dupBack, 0) ? g.dupBack : Math.round(C.gacha.dupBack / 10) };
+}
 export const MT_POCKETS = [
   ['up', 'out', 'x1', 'out2', 'x2', 'out', 'x1', 'up', 'out2', 'x1', 'out', 'x2', 'out2', 'out'],
   ['x1', 'x2', 'xq', 'x1', 'x2', 'up', 'x1', 'x2', 'xq', 'x1', 'x2', 'up'],
@@ -3384,7 +3390,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
     if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
     if (w.d !== d0) { w.d = d0; w.n = 0; } // 打った数はその日（JST）ごと。メダルはそのまま
-    const info = () => ({ betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - w.n), medals: w.m, buy: MT_BUY });
+    const GP = mtGachaPrice(cfg), info = () => ({ betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - w.n), medals: w.m, buy: MT_BUY, gacha: GP });
     if (body.act === 'hi') return view({ mtower: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（戻すことはしない）
       const n = body.n == null ? 1 : body.n;
@@ -3392,6 +3398,20 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
       if (!(await pay(MT_BUY.coin * n, 'medal'))) return res({ error: '島コインが足りない' }, 400);
       await save(); w.m += MT_BUY.medal * n; await kv.put(mk, JSON.stringify(w)); // 島コインを引いてから、メダルを足す
       return view({ mtower: { ...info(), bought: MT_BUY.medal * n } });
+    }
+    if (body.act === 'gacha') { // メダルでガチャ：引く・段と品を決める・持ち物に入れるのは全部ここ
+      const kind = body.kind === 'room' ? 'room' : body.kind === 'look' ? 'look' : null;
+      if (!kind) return res({ error: 'bad op' }, 400);
+      if (w.m < GP[kind]) return res({ error: 'メダルが足りない', mtower: info() }, 400);
+      const cat = await siteFile(env, 'gacha', nowMs);
+      if (!cat || !Array.isArray(cat[kind]) || !cat[kind].length) return res({ error: 'ガチャの準備中です' }, 503);
+      const rnd = wsRnd(env), rank = coinGachaRank(cfg, rnd, kind), it = coinGachaPick(cfg, cat, kind, rank, rnd) || coinGachaPick(cfg, cat, kind, 'N', rnd);
+      if (!it) return res({ error: 'ガチャの準備中です' }, 503);
+      const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, [...P.ops, ...(day.gains || []).filter((g) => g && !P.ops.some((o) => o.id === g.id))]).L;
+      const dup = kind === 'look' && (Array.isArray(L.looks) ? L.looks : []).includes(it.id); // 家具は何個でも持てる
+      w.m += (dup ? GP.dupBack : 0) - GP[kind]; await kv.put(mk, JSON.stringify(w)); // メダルを引く（持っている着せ替えならメダルを少しもどす）
+      if (!dup) { (day.gains = day.gains || []).push({ id: rid(), t: 'own', kind, item: it.id, name: it.name, at: new Date(nowMs).toISOString() }); await save(); } // 持ち物へ（島コインのガチャと同じ入れ方）
+      return view({ mtower: { ...info(), gacha: GP, got: { kind, ...it, dup, back: dup ? GP.dupBack : 0, paid: GP[kind] } } });
     }
     const bet = body.bet;
     if (!Number.isInteger(bet) || bet < 1 || bet > MT.betMax) return res({ error: 'bad op' }, 400);
