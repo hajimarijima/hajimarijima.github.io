@@ -188,6 +188,9 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/P\.ringBoxes\(k\)/.test(g) && /P\.troughBoxes\(k\)/.test(g) && /P\.gateBoxes\(g, 0\)/.test(g) && /tr\.h\(/.test(g), '絵は当たりの形（physics.js）と同じ数から作る');
     assert.ok(/P\.stepBall\(s, T\)/.test(g) && /P\.makeBall\(/.test(g) && !/R\.draw\(|R\.shot\(/.test(g), 'ボールは物理で動く（受け口の結果になる強さで打つ）');
     assert.ok(/t: 'mtower', bet/.test(g) && !/localStorage\.setItem\([^)]*coin/i.test(g) && !/medal\.wallet/.test(g), '島コインは受け口が数える（端末の財布はない）');
+    { const gc = read('gacha_coin.html'), cp = read('js/play/coinpanel.js'), dot = cp.match(/const MS_COIN_SVG = "([^"]+)"/)[1];
+      assert.ok(/t: 'mtower', act: 'gacha', kind: GK/.test(gc) && /id="paysel" hidden/.test(gc) && /t: 'mtower', act: 'hi'/.test(gc), '12/19：ガチャ画面でもメダルで引ける（管理者だけ。受け口が通った時だけ出す）');
+      assert.ok(g.includes(encodeURIComponent(dot)) && !/md-ic i\{/.test(g), '12/19：塔の島コインの絵はガチャのドット絵と同じ'); }
     assert.ok(/act: 'gacha', kind/.test(g) && /md-gbtn/.test(g) && /img\/gacha\//.test(g), '12/19：メダルでガチャ（結果は受け口）'); assert.ok(/act: 'buy'/.test(g) && /md-buy/.test(g) && /medals/.test(read('js/medal/app.js')), '12/19：メダルを買うボタンと、メダルの数'); assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
     assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');

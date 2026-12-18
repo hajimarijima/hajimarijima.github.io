@@ -59,6 +59,15 @@
   .wallet { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 10px; white-space: nowrap; }
   .coin { width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; image-rendering: pixelated; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); flex: none; }
   .wallet b { font-size: 22px; }
+  /* メダルで引く（12/19 本人「ガチャのところにメダルでできるようにして欲しい」。メダルの塔と同じく管理者だけ。ほかの人には出ない） */
+  .medal { display: inline-block; width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2020%2020'%3E%3Ccircle%20cx%3D'10'%20cy%3D'10'%20r%3D'8.6'%20fill%3D'%23c8d0da'%20stroke%3D'%235a6470'%20stroke-width%3D'1.4'%2F%3E%3Ccircle%20cx%3D'10'%20cy%3D'10'%20r%3D'5.6'%20fill%3D'%23eef2f6'%20stroke%3D'%238a94a0'%20stroke-width%3D'1.2'%2F%3E%3Cpath%20d%3D'M10%206.6l1%202.1%202.3.3-1.7%201.6.4%202.3-2-1.1-2%201.1.4-2.3-1.7-1.6%202.3-.3z'%20fill%3D'%239aa6b4'%2F%3E%3Cellipse%20cx%3D'7.6'%20cy%3D'6.6'%20rx%3D'2.4'%20ry%3D'1.3'%20fill%3D'%23fff'%20opacity%3D'.85'%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); flex: none; }
+  .price .medal, .btns .medal, .paysel .medal, .paysel .coin { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 2px 0 1px; vertical-align: -.22em; }
+  .wallet .mw { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+  .wallet .mw[hidden], .paysel[hidden] { display: none; }
+  .paysel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .paysel button { padding: 9px 4px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; font-size: 14px; font-weight: 800; color: var(--ink); white-space: nowrap; cursor: pointer; }
+  .paysel button.on[data-p="coin"] { background: linear-gradient(#ffe27a, #f0b830); border-color: #a86a10; color: #5a3200; }
+  .paysel button.on[data-p="medal"] { background: linear-gradient(#f4f6f8, #b8c2ce); border-color: #5a6470; color: #2a323c; }
   .price .coin, .btns .coin { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 2px 0 1px; vertical-align: -.22em; } /* 値段は島コインの絵＋数（12/8 本人：1 回 300） */
   .machine { position: relative; border-radius: 22px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
   .scene { position: relative; height: 300px; overflow: hidden; }
@@ -227,7 +236,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   <div class="cols">
     <section class="left">
       <div class="gkind" id="gkind"><button data-k="look">着せ替えガチャ</button><button data-k="room">インテリアガチャ</button></div>
-      <div class="wallet"><span class="coin"></span><b id="coins">0</b></div>
+      <div class="wallet"><span class="coin"></span><b id="coins">0</b><span class="mw" id="mw" hidden><span class="medal"></span><b id="medals">0</b></span></div>
+      <div class="paysel" id="paysel" hidden><button data-p="coin" class="on"><span class="coin"></span>島コインで引く</button><button data-p="medal"><span class="medal"></span>メダルで引く</button></div>
       <div class="machine">
         <div class="scene" id="mainScene"></div>
         <button class="skip" id="skip" style="display:none">とばす</button>
@@ -1429,23 +1439,29 @@ $('skip').onclick = () => reveal(pending);
 //   段と中身は受け口が決める（data/gacha.json と同じ id：着せ替え L001…・スキン S0…・インテリア F:fid）。ここは演出と持ち物の写しだけ
 const COIN = release.client;
 if (COIN) {
-  const price = () => (COIN.S && COIN.S.price ? (GK === 'room' ? COIN.S.price.gachaRoom : COIN.S.price.gachaLook) : PRICE1);
-  const yen = (n) => n.toLocaleString('ja-JP'), CI = '<span class="coin"></span>';
-  const label = () => { const p = price(); document.querySelector('.panel .price').innerHTML = `${GK === 'room' ? 'インテリア' : '着せ替え'}は 1 回 ${CI}${yen(p)}`; $('b-one').innerHTML = `1 回 ${CI}${yen(p)}`; $('b-ten').innerHTML = `10 回 ${CI}${yen(p * 10)}`; };
-  const sync = () => { syncOwned(COIN.S); label(); if (!pending || !$('over').classList.contains('on')) { $('coins').textContent = yen(S.coins); $('b-one').disabled = S.coins < price(); $('b-ten').disabled = S.coins < price() * 10; } };
+  // メダルで引く（管理者だけ）：受け口の { t: 'mtower', act: 'hi' } が通った時だけ「島コインで引く／メダルで引く」を出す。引くのは { t: 'mtower', act: 'gacha', kind }（中身・確率・持ち物はふつうのガチャと同じ）
+  let PAY = 'coin', MT = null;
+  const coinPrice = () => (COIN.S && COIN.S.price ? (GK === 'room' ? COIN.S.price.gachaRoom : COIN.S.price.gachaLook) : PRICE1);
+  const price = () => (PAY === 'medal' && MT ? MT.gacha[GK === 'room' ? 'room' : 'look'] : coinPrice());
+  const have = () => (PAY === 'medal' && MT ? MT.medals : S.coins);
+  const yen = (n) => n.toLocaleString('ja-JP'), CI0 = '<span class="coin"></span>', MI = '<span class="medal"></span>';
+  const label = () => { const p = price(), CI = PAY === 'medal' ? MI : CI0; document.querySelector('.panel .price').innerHTML = `${GK === 'room' ? 'インテリア' : '着せ替え'}は 1 回 ${CI}${yen(p)}`; $('b-one').innerHTML = `1 回 ${CI}${yen(p)}`; $('b-ten').innerHTML = `10 回 ${CI}${yen(p * 10)}`; };
+  const sync = () => { syncOwned(COIN.S); label(); if (!pending || !$('over').classList.contains('on')) { $('coins').textContent = yen(S.coins); if (MT) $('medals').textContent = yen(MT.medals); $('b-one').disabled = have() < price(); $('b-ten').disabled = have() < price() * 10; } };
   const find = (g) => (g.kind === 'room' ? FITEMS : String(g.id).startsWith('S') ? SKITEMS : ITEMS).find((p) => p.id === g.id);
   let drawing = false;
   const draw = async (n) => {
-    if (drawing || S.coins < price() * n) return;
+    if (drawing || have() < price() * n) return;
     drawing = true; SFX.prime(); $('b-one').disabled = $('b-ten').disabled = true;
     const rs = [];
-    try { for (let i = 0; i < n; i++) { const r = await COIN.call({ t: 'gacha', kind: GK }); const p = find(r.gacha); if (p) rs.push(p); } }
+    try { for (let i = 0; i < n; i++) { let g; if (PAY === 'medal' && MT) { const r = await COIN.call({ t: 'mtower', act: 'gacha', kind: GK }); MT = { ...MT, medals: r.mtower.medals }; g = r.mtower.got; } else g = (await COIN.call({ t: 'gacha', kind: GK })).gacha; const p = find(g); if (p) rs.push(p); } }
     catch (e) { document.querySelector('.panel .price').textContent = String(e.message || e).slice(0, 20); }
     drawing = false; sync(); if (!rs.length) return; play(rs);
   };
   $('b-one').onclick = () => draw(1); $('b-ten').onclick = () => draw(10);
   const rt = renderTop; renderTop = function () { rt(); sync(); };
   sync();
+  for (const b of document.querySelectorAll('#paysel button')) b.onclick = () => { if (drawing) return; PAY = b.dataset.p; for (const x of document.querySelectorAll('#paysel button')) x.classList.toggle('on', x === b); sync(); };
+  COIN.call({ t: 'mtower', act: 'hi' }).then((r) => { const m = r && r.mtower; if (!m || !Number.isFinite(m.medals) || !m.gacha) return; MT = m; $('paysel').hidden = false; $('mw').hidden = false; sync(); }).catch(() => { /* 管理者でない・受け口が古い：今のまま（島コインだけ） */ });
 }
 
 // ───────── 音（Web Audio） ─────────
