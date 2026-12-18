@@ -4490,5 +4490,23 @@
   "display": "junno0509",
   "via": "dm",
   "joinedAt": "22:23"
+ },
+ {
+  "key": "26acfe8fc4",
+  "igId": "25f5075bb3f9dd97",
+  "name": "ayu.y0305",
+  "userHash": "d82a1f3da204d6ad",
+  "skin": 154,
+  "joined": "2026-12-18",
+  "joinedDay": 12,
+  "source": "comment",
+  "birthday": "03-05",
+  "profile": {
+   "food": "魚"
+  },
+  "hidden": false,
+  "display": "ayu.y0305",
+  "via": "dm",
+  "joinedAt": "21:51"
  }
 ]
