@@ -5402,6 +5402,7 @@ require('./tnleague_tests.js')({ at, ROOT }); // テニス大会：ランダム�
 require('./medal_tests.js')({ t, at, ROOT }); // メダル落とし（ためし・管理者だけ）：財布・ボールの行き先・入口・塔の寸法
 require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口
+require('./pvp_tests.js')({ t, at, ROOT }); // 対戦（ためし・管理者だけ）：ダメージ・読み合い・勝ち負け・NPC の強さ・装備・入口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
 t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {

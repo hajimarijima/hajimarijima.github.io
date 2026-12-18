@@ -10,11 +10,11 @@
 //   「自分の前の端＋相手の体の端＋すき間」で止まり、ちがう行ならまん中のすき間の手前から斬撃を飛ばす。間の人は通り抜けない。
 //   HP の札は立ち位置ごとに固定。ボスは 2 倍の大きさで、入場・地ならし・ためる大技（予告の印）・大きく崩れる・踏破の札がある。
 import * as THREE from 'three';
-import { makeCharacter, setTool, setShield, animate } from '../character.js';
+import { makeCharacter, setTool, setShield, animate, setArmor } from '../character.js';
 import { makeMob, animateMob, makeArrow, arrowAt } from '../mobs.js';
 import { makeFoe, animateFoe, makeFoeSmoke, smokeAt } from '../nightfoes.js';
 import { floorTile, wallTile, caveScene } from './cavebg.js';
-import { dress, holdPose, thicken } from './gear.js';
+import { dress, holdPose, thicken, GEAR } from './gear.js';
 import { sfx } from './sfx.js';
 import { makeBoss, BOSS_H } from './bossmodels.js'; // 大ボス・レイドのボスの見た目（look.kind 'boss3'）
 import { SKILLS } from './rules.js';
@@ -57,7 +57,8 @@ const ANIM = {
 const HEIGHT = { zombie: 2.15, skeleton: 1.95, spider: 0.95, shroom: 1.75, wolf: 1.45, mud: 2.2 };
 const SWING = { strike: { H: 0.75, dur: 0.5 }, chop: { H: 0.75, dur: 0.62 }, dig: { H: 0.65, dur: 0.55 }, punch: { H: 0.45, dur: 0.6 }, lunge: { H: 0.5, dur: 0.45 } };
 
-export function createStage(host, fighters, { speed = 1 } = {}) {
+// duel：1 対 1（対戦 js/pvp/）。カメラは 1 行だけで合わせ、ふたりの間を広くとる。plain：魔法陣（床・立てた・空の）を出さない（対戦の決まり）
+export function createStage(host, fighters, { speed = 1, duel = false, plain = false } = {}) {
   const R = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   R.outputColorSpace = THREE.SRGBColorSpace;
@@ -100,7 +101,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   //   横から見るので奥の人は手前の人のうしろに重なりやすい：1 行おきに外へ大きくずらし（ジグザグ）、行の間を広くとる
   const narrow = host.clientWidth < 700 || host.clientWidth / Math.max(1, host.clientHeight) < 1;
   if (!narrow) cam.fov = 16; // 横長：遠くから細い画角で（手前の人だけ大きくなりすぎない）
-  const GAP0 = narrow ? 1.1 : 1.5, ROW = narrow ? 5.6 : 6, DX = narrow ? 0 : 1.0, ZX = narrow ? 3.2 : 2.4, CAM_EL = 0.3; // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン） // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン）
+  const GAP0 = duel ? (narrow ? 1.2 : 2.4) : narrow ? 1.1 : 1.5, ROW = narrow ? 5.6 : 6, DX = narrow ? 0 : 1.0, ZX = narrow ? 3.2 : 2.4, CAM_EL = 0.3; // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン） // まん中のすき間の半分・行の間（奥行き）・1 行ごとに外へずらす幅・1 行おきに外へずらす幅（ジグザグ）・見下ろす角度（ラジアン）
   const colX = (i) => GAP0 + hwS + DX * i + (i % 2 ? ZX : 0); // 行 i の立ち位置（まん中からの横の距離）
   const rowZ = (i) => (1.5 - i) * ROW; // 行 0 が手前（カメラ側）
   const built = {}; for (const f of fighters) built[f.id] = build(f);
@@ -129,7 +130,12 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     if (kind === 'villager') {
       obj = makeCharacter(`skins/skin_${String(look.skin).padStart(3, '0')}.png`);
       obj.userData.oneHand = true; obj.userData.balance = 'down';
-      if (look.gear) dress(obj, look.gear); // 役職の服・帽子・武器（js/dungeon/gear.js）
+      if (look.gear) {
+        dress(obj, look.gear); // 役職の服・帽子・武器（js/dungeon/gear.js）
+        const P = obj.userData.parts;
+        if (look.armor && Object.keys(look.armor).length) setArmor(obj, { ...((GEAR[look.gear] || {}).armor || {}), ...look.armor }); // 着ている防具（対戦の自分。sprites.js と同じ）
+        if (look.tint) for (const t of [P.tool, P.bow]) if (t) t.traverse((o) => { if (o.isMesh && o.material && o.material.color) { const c = o.material.color, l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15; if (l > 0.35) { o.material = o.material.clone(); o.material.color.set(look.tint).multiplyScalar(0.6 + l * 0.5); } } }); // 作った武器の色
+      }
       else { if (look.tool) setTool(obj, look.tool); if (look.shield) setShield(obj, true); }
     } else if (kind === 'mob') { obj = makeMob(look.mob); thicken(obj); }
     else if (kind === 'boss3') { obj = makeBoss(look.boss); } // 正面は +z にそろえてある
@@ -437,6 +443,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   const glow = (c, op = 1) => boxMat(c, { opacity: op, depthWrite: false, blending: THREE.AdditiveBlending });
   // 床の魔法陣：ふわっと広がって回り、消える。r は半径（m）
   function magicCircle(at, r, color, dur = 1.2, y = 0.04) {
+    if (plain) return Promise.resolve(); // 対戦（plain）は魔法陣なし
     return fx(dur, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.rotation.x = -Math.PI / 2; m.position.set(at.x, y, at.z); return m; },
       (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.setScalar(r * (0.4 + 0.6 * ease(a))); m.rotation.z = k * 2.2; m.material.opacity = a * b; });
   }
@@ -496,7 +503,7 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     if (!go.length) return;
     const c = go.reduce((s, t) => s.add(t.pos), new V3()).divideScalar(go.length);
     const sky = new V3(c.x - 1.5, 8, c.z - 1);
-    fx(1.4, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color: 0xff7a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; m.position.copy(sky); return m; },
+    if (!plain) fx(1.4, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color: 0xff7a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; m.position.copy(sky); return m; },
       (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.setScalar(2.4 * (0.4 + 0.6 * ease(a))); m.rotation.z = k * 2; m.material.opacity = a * b; });
     await wait(0.35);
     const to = new V3(c.x, 0.4, c.z);
@@ -558,11 +565,13 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
   // ---------- 技の飾り（剣・盾・弓・回復・呪い・強化・敵の技）。どれも魔法陣と、立体の光の粒・箱で作る ----------
   // 立てた魔法陣：yaw の向きに面を向けて開き、回って消える（弓の前・大砲の前）
   function vCircle(at, yaw, r, color, dur = 0.8) {
+    if (plain) return Promise.resolve();
     return fx(dur, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.copy(at); m.rotation.set(0, yaw, 0); return m; },
       (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.7 ? (1 - k) / 0.3 : 1; m.scale.setScalar(r * (0.3 + 0.7 * ease(a))); m.rotation.z = k * 3; m.material.opacity = a * b; });
   }
   // 空の魔法陣：敵（仲間）の上に下向きで開く（矢の雨・癒しの雨）
   function skyCircle(c, r, color, y = 6.5, dur = 1.2) {
+    if (plain) return Promise.resolve();
     return fx(dur, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: circleTex(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; m.position.set(c.x, y, c.z); return m; },
       (m, k) => { const a = Math.min(1, k / 0.2), b = k > 0.75 ? (1 - k) / 0.25 : 1; m.scale.setScalar(r * (0.4 + 0.6 * ease(a))); m.rotation.z = -k * 2; m.material.opacity = a * b; });
   }
@@ -1264,21 +1273,21 @@ export function createStage(host, fighters, { speed = 1 } = {}) {
     const H = Math.max(1.8, ...Object.values(S.units).filter((u) => !u.look.big).map((u) => u.h * u.sc));
     // 見えない 4 対 4 の立ち位置（縦の列で 4 行ずつ）：1 体の時も同じ引いた距離にする
     const slotX = colX;
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * slotX(i), z = rowZ(i); pts.push([new V3(x, H + 0.15, z), 'head'], [new V3(x + s * hwS, 0, z + 0.4), 'foot'], [new V3(x - s * hwS, 0, z + 0.4), 'foot']); }
+    for (const s of [-1, 1]) for (let i = 0; i < (duel ? (narrow ? 1 : 3) : 4); i++) { const x = s * slotX(i), z = rowZ(i); pts.push([new V3(x, H + 0.15, z), 'head'], [new V3(x + s * hwS, 0, z + 0.4), 'foot'], [new V3(x - s * hwS, 0, z + 0.4), 'foot']); }
     for (const u of Object.values(S.units)) { pts.push([new V3(u.home.x, u.h * u.sc + 0.15, u.home.z), 'head']); const hw = (Math.max(u.half, u.front) + 0.2) * u.sc; pts.push([new V3(u.home.x + hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x - hw, 0, u.home.z + 0.4), 'foot'], [new V3(u.home.x + hw, u.h * u.sc, u.home.z), 'foot'], [new V3(u.home.x - hw, u.h * u.sc, u.home.z), 'foot']); } // 倒れる時は奥か手前へ倒れるので、横のはみ出しは体の幅だけ
     const range = () => { let y0 = 9, y1 = -9, xo = 0; for (const [p, k] of pts) { const q = p.clone().project(cam); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); xo = Math.max(xo, Math.abs(q.x) / (k === 'head' ? hudX : 0.96)); } return { y0, y1, xo }; };
     const place = (d) => { cam.position.set(target.x, target.y + Math.sin(EL) * d, target.z + Math.cos(EL) * d); cam.lookAt(target); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); };
     // 頭の上の札の幅：となりの立ち位置との間（画面の点）から決める。狭い画面では札を細く
     const px = (x, z = 0) => new V3(x, H, z).project(cam).x * w / 2;
     const slotPx = () => { // 同じ行の仲間と敵の間（いちばん奥の行がいちばん狭い）。札は行ごとに上下に分かれるので、横はこの間だけ見る
-      let m = Math.abs(px(slotX(3), rowZ(3)) - px(-slotX(3), rowZ(3)));
+      const lr = duel ? 0 : 3; let m = Math.abs(px(slotX(lr), rowZ(lr)) - px(-slotX(lr), rowZ(lr)));
       for (const u of Object.values(S.units)) if (!u.look.big) m = Math.min(m, Math.abs(px(u.home.x, u.home.z) - px(-u.home.x, u.home.z)));
       return m;
     };
     let hudX = 1;
     target.set(0, 0.9, 0.2);
     for (let it = 0; it < 2; it++) {
-    hudX = 1 - (S.hudW / 2 + 6) / (w / 2);
+    hudX = duel ? 0.9 : 1 - (S.hudW / 2 + 6) / (w / 2); // 対戦は頭の上の札がない（上の HP の行だけ）
     target.set(0, 0.9, 0.2);
     for (let pass = 0; pass < 3; pass++) {
       const ok = (d) => { place(d); const r = range(); return r.xo <= 1 && r.y1 - r.y0 <= top - bot; };
