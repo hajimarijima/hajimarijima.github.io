@@ -5,7 +5,7 @@ import { armorLook, gearNames } from './smithing.js';
 import { kitLook } from './workshop.js';
 import { meOnce, load, loadAll, loadAllVillagers, nav, esc, skinUrl, skinSrc, skinSlim, JOB, ACTION, RES, fmtDate, homeName, buildingLabel, showError, KIND, KIND_COLOR, MBTI, LETTER, mdText, villagerUrl, faceCanvas, emptyNote, lookDataUrl, loadImage, drawFigure, gaugeHtml, loadDiary, badgeList, badgeIcon, bestFishText, mealsText, mbtiText } from './common.js';
 import { BODIES, BODY_LABEL } from './skingen.js';
-import { favColor, favEdge, colorName, genderText, classOf, classChip, hitokoto, hobbyText, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
+import { favColor, favEdge, colorName, genderText, classOf, classChip, hitokoto, hobbyText, wantJobText, birthdayShown, foodText, zodiac, birthdayRest, livedDays, moodText, treasureOf, bestFriends } from './cardinfo.js'; // 村人カードと同じプロフィールの値
 import { ownList, slotCell } from './invslots.js';
 import { listOf, inChoices } from './choices.js'; // 好きな食べ物・趣味・ひとことは選ぶだけ（js/choices.json）
 import { badgeCount } from './combat.js';
@@ -82,9 +82,10 @@ async function main() {
     ...(genderText(v) ? [['性別', genderText(v)]] : []),
     ...(hitokoto(v) ? [['ひとこと', `「${hitokoto(v)}」`]] : []),
     // 誕生日・好きな食べ物（「住みたい 誕生日3月14日 りんご」で書いた値。書いていない人は島が決めた値）。プロフィールの欄を出す時はそちらに出る
-    ...(ps && !ps.hidden ? [] : [...(v.birthday ? [['誕生日', `${mdText(v.birthday)}（${zodiac(v.birthday)}・${birthdayRest(v.birthday)}）`]] : []), ...(foodText(v) ? [['好きな食べ物', foodText(v)]] : []), ...(mbtiText(v, D.config) ? [['MBTI', mbtiText(v, D.config).replace('MBTI：', '')]] : [])]),
+    ...(ps && !ps.hidden ? [] : [...(birthdayShown(v) ? [['誕生日', `${mdText(v.birthday)}（${zodiac(v.birthday)}・${birthdayRest(v.birthday)}）`]] : []), ...(foodText(v) ? [['好きな食べ物', foodText(v)]] : []), ...(mbtiText(v, D.config) ? [['MBTI', mbtiText(v, D.config).replace('MBTI：', '')]] : [])]),
     ...(fc ? [['好きな色', `<span class="favchip" style="margin:0"><i style="background:${fc}"></i>${esc(colorName(fc) || '好きな色')}</span>`, true]] : []),
     ...(hobbyText(v) ? [['趣味', hobbyText(v)]] : []),
+    ...(wantJobText(v) ? [['なりたい職業', wantJobText(v)]] : []), // キャラクターを作る（chara.html）で選んだ物
     ...(tr ? [['宝物', `<span class="treasure${tr.legend ? ' legend' : ''}">${tr.legend ? '★' : ''}${esc(tr.name)}</span>`, true]] : []),
     // 仲のよい人：最初の 3 人だけ。残りは「…」で開く
     ...(fr.length ? [['仲のよい人', fr.slice(0, 3).map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join('') + moreHtml(fr.slice(3).map((f) => `<a class="vlink" href="${villagerUrl(f.v)}">${esc(f.v.display)}</a>`).join(''), 'ほかの仲のよい人', 'span'), true]] : []),

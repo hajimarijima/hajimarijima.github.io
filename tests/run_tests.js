@@ -5406,6 +5406,7 @@ require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（�
 require('./pvp_tests.js')({ t, at, ROOT }); // 対戦（ためし・管理者だけ）：ダメージ・読み合い・勝ち負け・NPC の強さ・装備・入口
 require('./tools_tests.js')({ t, at, ROOT, TOWN_DIR }); // 道具のレベル・レア狙いの釣り・島ダッシュ（テスト）
 require('./cleanurl_tests.js')({ t, ROOT }); // アドレスに .html を出さない：リンクは .html なし・404 なし・古い .html も開ける・sw のオフライン
+require('./chara_tests.js')({ t, at, ROOT }); // キャラクターを作る：初めての人だけ・管理者だけ・保存の形を受け口で確かめる・作り直し
 // ---------- 始め直し（新しいアカウント・島だけ） ----------
 t('しまっておくページ：投票・ランキング・バッジはメニューに出さず「乞うご期待！」。遊ぶ（play.html）は本番でもだれでも開ける', () => {
   const P = require('../js/pages.js'), cfg = liveCfg();

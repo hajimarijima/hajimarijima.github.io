@@ -901,6 +901,23 @@ export function cleanLook(o) {
   for (const [k, ok] of Object.entries(LOOK_OK)) if (k in o) { if (!ok.includes(o[k])) return null; out[k] = o[k]; }
   return out;
 }
+// キャラクターを作る（chara.html。js/charamake.js の cleanChara と同じ決まり。テストで同じか確かめる）。
+//   { mbti: 16 タイプ | '?'（わからない）, hobbies: [一覧の趣味 3 つまで], job: 島の職業 | '', msg: 一覧のひとこと（20 字まで）| '', bd: 'MM-DD' | '', bdPub: true/false }。変な形は null
+const CH_MBTI = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
+const CH_JOBS = ['伐採', '採掘', '農業', '漁業', '牧場', '建築', '商い'];
+export function cleanChara(o, C, cfg) {
+  if (!o || typeof o !== 'object' || Array.isArray(o) || Object.keys(o).length > 10) return null;
+  C = C || {};
+  if (o.mbti !== '?' && !CH_MBTI.includes(o.mbti)) return null;
+  const hb = Array.isArray(o.hobbies) ? o.hobbies : [];
+  if (hb.length > 3 || new Set(hb).size !== hb.length || !hb.every((h) => typeof h === 'string' && (C.hobby || []).includes(h))) return null;
+  const pf = ((cfg && cfg.profileFields) || []).find((x) => x && x.id === 'wantJob'), jobs = pf && Array.isArray(pf.options) && pf.options.length ? pf.options : CH_JOBS;
+  if (o.job !== '' && !jobs.includes(o.job)) return null;
+  if (o.msg !== '' && !(typeof o.msg === 'string' && [...o.msg].length <= 20 && (C.message || []).includes(o.msg))) return null; // 自由記入は受けない（一覧から選ぶ。悪口が入らない）
+  if (o.bd !== '' && !validBirthday(o.bd)) return null;
+  if (typeof o.bdPub !== 'boolean') return null;
+  return { mbti: o.mbti, hobbies: hb.slice(), job: o.job, msg: o.msg, bd: o.bd, bdPub: o.bdPub };
+}
 export const validBirthday = (s) => { const m = typeof s === 'string' && /^(\d{2})-(\d{2})$/.exec(s); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= BD_DAYS[+m[1] - 1]; };
 export const jstDate = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 export function newMeToken() { return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => ME_CHARS[b % ME_CHARS.length]).join(''); }
@@ -1244,10 +1261,20 @@ async function playCore(request, env, nowMs = Date.now()) {
     // 好きな食べ物（food：文字だけ 10 文字まで）と MBTI（mbti：16 タイプ）も。変わっていない項目は送らなくてよい
     // 性別（gender：m 男の子・f 女の子・s ひみつ。遊ぶの画面から）も。どれを送っても KV に書くのは 1 回だけ
     // 見た目（look：{ sk, hs, hc, … }。js/skingen.js の LOOK_PARTS と同じ値だけ。{} はもとの見た目に戻す）も
-    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body, hasGender = 'gender' in body, hasLook = 'look' in body;
-    if (!hasOre && !hasBd && !hasFood && !hasMbti && !hasGender && !hasLook) return res({ error: 'nothing to save' }, 400);
+    // キャラクターを作る（chara：js/charamake.js。今は管理者だけ。みんなには config.charaMake.on）。作った時刻 chara.at が「作り終えた」しるし
+    const hasOre = 'oreMode' in body, hasBd = 'birthday' in body, hasFood = 'food' in body, hasMbti = 'mbti' in body, hasGender = 'gender' in body, hasLook = 'look' in body, hasChara = 'chara' in body;
+    if (!hasOre && !hasBd && !hasFood && !hasMbti && !hasGender && !hasLook && !hasChara) return res({ error: 'nothing to save' }, 400);
     const look = hasLook ? cleanLook(body.look) : null;
     if (hasLook && !look) return res({ error: 'bad look' }, 400);
+    let chara = null;
+    if (hasChara) {
+      if (!(cfg && cfg.charaMake && cfg.charaMake.on) && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+      const C = await siteChoices(env, nowMs);
+      if (!C) return res({ error: 'choices' }, 503);
+      chara = cleanChara(body.chara, C, cfg);
+      if (!chara) return res({ error: 'bad chara' }, 400);
+      if (hasBd && !(chara.bdPub && chara.bd === body.birthday)) return res({ error: 'bad birthday' }, 400); // 公開しない誕生日は birthday に入れない（公開のデータに出さない）
+    }
     if (hasGender && !['m', 'f', 's'].includes(body.gender)) return res({ error: 'bad gender' }, 400);
     if (hasOre && !['self', 'storage'].includes(body.oreMode)) return res({ error: 'bad oreMode' }, 400);
     if (hasBd && !validBirthday(body.birthday)) return res({ error: 'bad birthday' }, 400);
@@ -1259,7 +1286,7 @@ async function playCore(request, env, nowMs = Date.now()) {
     if (hasMbti && !(typeof body.mbti === 'string' && /^[EI][NS][TF][JP]$/.test(body.mbti))) return res({ error: 'bad mbti' }, 400);
     const nowIso = new Date(nowMs).toISOString();
     const s0 = await readJ(kv, 'set:' + v, {});
-    if ((!hasOre || s0.oreMode === body.oreMode) && (!hasBd || s0.birthday === body.birthday) && (!hasFood || s0.food === body.food) && (!hasMbti || s0.mbti === body.mbti) && (!hasGender || s0.gender === body.gender) && (!hasLook || JSON.stringify(s0.look || {}) === JSON.stringify(look))) return res({ settings: s0 }); // 同じ値なら書かない
+    if ((!hasOre || s0.oreMode === body.oreMode) && (!hasBd || s0.birthday === body.birthday) && (!hasFood || s0.food === body.food) && (!hasMbti || s0.mbti === body.mbti) && (!hasGender || s0.gender === body.gender) && (!hasLook || JSON.stringify(s0.look || {}) === JSON.stringify(look)) && !hasChara) return res({ settings: s0 }); // 同じ値なら書かない（キャラを作った時はいつも書く：作り終えたしるし）
     const s = { ...s0, at: nowIso };
     if (hasOre) { s.oreMode = body.oreMode; s.oreAt = nowIso; }
     if (hasBd) { s.birthday = body.birthday; s.birthdayAt = nowIso; }
@@ -1267,7 +1294,8 @@ async function playCore(request, env, nowMs = Date.now()) {
     if (hasMbti) { s.mbti = body.mbti; s.mbtiAt = nowIso; }
     if (hasGender) { s.gender = body.gender; s.genderAt = nowIso; }
     if (hasLook) { s.look = look; s.lookAt = nowIso; }
-    await kv.put('set:' + v, JSON.stringify(s));
+    if (hasChara) { s.chara = { ...chara, at: nowIso }; if (!chara.bdPub && s.birthday) { delete s.birthday; delete s.birthdayAt; } } // 誕生日を公開しない時は、前に公開した誕生日も消す
+    await kv.put('set:' + v, JSON.stringify(s)); // 書き込みは保存 1 回につき 1 回だけ
     return res({ settings: s });
   }
   if (path === '/play/ping') {

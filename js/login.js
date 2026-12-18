@@ -3,6 +3,7 @@
 import { nav, esc, load } from './common.js';
 import { icon } from './icons.js';
 import { whoami, atName, loginFormHtml, bindLoginForm, forget, withDemo } from './mine.js';
+import { charaNeeded } from './charamake.js';
 
 nav('me.html');
 const main = document.getElementById('main');
@@ -25,6 +26,7 @@ async function run() {
     '<p class="muted">一度入れると端末が覚えます。<br>ID は人に教えないでね。</p></section>' +
     `<section class="card mecard"><p><b>まだ住んでいない人は</b></p><p class="muted">町のアカウントに DM で「${esc(word)}」と送ると、家が建ち、ID が届きます。</p>` +
     `<div class="me-btns"><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="${withDemo('me?demo-me=1')}">見本を見る</a></div></section>`;
-  bindLoginForm(main, config, () => { location.replace('me'); });
+  // ログインできたら、まだキャラクターを作っていない人（今は管理者だけ。config.charaMake.on）は「キャラクターを作る」へ。ほかの人は今までどおり自分の村人へ
+  bindLoginForm(main, config, async () => { const W2 = await whoami().catch(() => null); location.replace(charaNeeded(W2, config) ? 'chara' : 'me'); });
 }
 run().catch((e) => { main.innerHTML = '<h1>ID でログイン</h1><p class="err">読みこめませんでした：' + esc(e.message) + '</p>'; });

@@ -38,7 +38,15 @@ export const classChip = (c) => (c ? `<span class="clstag" style="--jc:${c.col}"
 export const genderText = (v) => (v && GENDER_LABEL[v.gender]) || '';
 // ひとこと・趣味・好きな食べ物（プロフィールの項目 message・hobby・food）。選ぶ一覧（js/choices.json）にある物だけ出す（前に自由に書かれた文は出さない）
 export const hitokoto = (v) => pick('message', v && v.profile && v.profile.message);
-export const hobbyText = (v) => pick('hobby', v && v.profile && v.profile.hobby);
+export const hobbyText = (v) => { // キャラクターを作る（chara.html）で選んだ「好きなこと」は 3 つまで（profile.hobbies）
+  const hs = v && v.profile && Array.isArray(v.profile.hobbies) ? v.profile.hobbies.map((h) => pick('hobby', h)).filter(Boolean) : [];
+  return hs.length ? hs.join('・') : pick('hobby', v && v.profile && v.profile.hobby);
+};
+// なりたい職業（キャラクターを作る・コメントの「やりたい作業」。config.profileFields の wantJob の一覧）
+export const WANT_JOBS = ['伐採', '採掘', '農業', '漁業', '牧場', '建築', '商い'];
+export const wantJobText = (v) => { const j = v && v.profile && v.profile.wantJob; return WANT_JOBS.includes(j) ? j : ''; };
+// 誕生日を出してよいか（キャラクターを作るで「公開しない」を選んだ人は出さない）
+export const birthdayShown = (v) => !!(v && v.birthday && !v.bdHidden);
 export const foodText = (v) => pick('food', v && v.profile && v.profile.food);
 
 // 星座（誕生日「MM-DD」から）

@@ -59,7 +59,7 @@ function applyOreComments(S, comments, { day = 0, date = '', owners = [] } = {})
 
 // play.json の settings（{ 村人の key: { oreMode: 'self'|'storage', oreAt|at, birthday, birthdayAt|at } }）を村人に入れる
 function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
-  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [], look: [], cls: [] };
+  const out = { ore: [], birthday: [], food: [], mbti: [], gender: [], look: [], cls: [], chara: [] };
   for (const [k, s] of Object.entries(settings || {})) {
     const v = (S.villagers || []).find((x) => x.key === k);
     if (!v || v.left || !s) continue;
@@ -103,6 +103,22 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
       const nw = { body: base.body, seed: base.seed, ...(Object.keys(opt).length ? { opt } : {}) };
       if (JSON.stringify(v.look || null) !== JSON.stringify(nw) && (v.look || nw.opt)) { v.look = nw; out.look.push(v); }
       v.lookAt = new Date(lkT).toISOString();
+    }
+    // キャラクターを作る（chara.html。受け口の settings.chara）：好きなこと（hobbies）・なりたい職業（wantJob）・ひとこと（message）を村人のプロフィールへ。
+    //   一覧（js/choices.json・config.profileFields）にある物だけ。誕生日を公開しない人は bdHidden（村人のページに出さない）
+    const ch = s.chara, chT = ch && Date.parse(ch.at);
+    if (ch && typeof ch === 'object' && Number.isFinite(chT) && !(v.charaAt && Date.parse(v.charaAt) >= chT)) {
+      const PF = require('../js/profile-fields.js');
+      const jobs = ((((S.config || {}).profileFields) || []).find((f) => f && f.id === 'wantJob') || {}).options || ['伐採', '採掘', '農業', '漁業', '牧場', '建築', '商い'];
+      const hb = (Array.isArray(ch.hobbies) ? ch.hobbies : []).filter((h) => PF.inChoices('hobby', h)).slice(0, 3);
+      const p = { ...(v.profile || {}) };
+      if (hb.length) { p.hobby = hb[0]; p.hobbies = hb; } else { delete p.hobbies; }
+      if (jobs.includes(ch.job)) p.wantJob = ch.job; else delete p.wantJob;
+      if (PF.inChoices('message', ch.msg)) p.message = ch.msg;
+      v.profile = p;
+      if (ch.bdPub === false) v.bdHidden = true; else delete v.bdHidden;
+      v.charaAt = new Date(chT).toISOString();
+      out.chara.push(v);
     }
     // 冒険のクラス（受け口の dgr: の job。1 回決めたら変わらない）。村人カードとページに出す
     if (typeof s.cls === 'string' && s.cls && v.cls !== s.cls) { v.cls = s.cls; out.cls.push(v); }

@@ -13,6 +13,7 @@ import { renderReferral } from './referral.js';
 import { listOf, pick } from './choices.js'; // 好きな食べ物は選ぶだけ（js/choices.json）
 import { renderLookEdit } from './lookedit.js';
 import { classOf, classChip } from './cardinfo.js';
+import { charaNeeded, charaAllowed } from './charamake.js';
 
 nav('me.html');
 const main = document.getElementById('main');
@@ -29,9 +30,10 @@ async function run() {
       (W.off ? '<p class="muted"><span class="demo">準備中</span> 受け口を準備しています。もうしばらく待ってね。</p>' : '') +
       `<div class="me-btns"><a class="btn sub" href="./?join=dm">${icon('send', { size: 18 })}<span>DM の案内</span></a><a class="btn sub" href="me?demo-me=1">見本を見る</a></div>` +
       '<p class="muted">一度入れると端末が覚えます。<br>別のスマホでも同じ ID で入れます。<br>ID は人に教えないでね。</p></section>';
-    bindLoginForm(main, config, () => location.replace('me'));
+    bindLoginForm(main, config, async () => { const W2 = await whoami().catch(() => null); location.replace(charaNeeded(W2, config) ? 'chara' : 'me'); });
     return;
   }
+  if (charaNeeded(W, config)) { location.replace('chara'); return; } // まだキャラクターを作っていない（今は管理者だけ。config.charaMake.on）
   const v = W.villager;
   const life = await load('life').catch(() => ({}));
   const L = life[v.key] || {};
@@ -51,6 +53,7 @@ async function run() {
     (fish ? `<div class="me-row"><span class="me-k">釣り</span><span>${esc(fish.replace('いちばんの大物：', ''))}</span></div>` : '') +
     `<div class="me-btns"><a class="btn" href="${withDemo('play')}">${icon('gamepad-2', { size: 18 })}<span>遊ぶ</span></a></div>` +
     '</div></section>' +
+    (charaAllowed(W, config) ? `<section class="card mecard me-chara"><p class="muted">見た目・MBTI・好きなこと・なりたい職業・ひとことを選び直せます。</p><div class="me-btns"><a class="btn" href="chara?redo=1">${icon('circle-user', { size: 18 })}<span>キャラクターを作り直す</span></a></div></section>` : '') + // キャラクターを作る（今は管理者だけ）
     `<h2 class="me-h">${icon('circle-user', { size: 20 })}<span>見た目を変える</span></h2><section class="card mecard lookedit" id="melook"></section>` +
     `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
     // 鉱石の持ち方（自分で持つ／倉庫）の選ぶ欄はなくした。掘った鉱石はいつも自分の持ち物に入る（tools/oremode.js）
