@@ -152,12 +152,43 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     run(R, S, 60, { mz: 1 }); run(R, S, 60); assert.ok(S.a.ground && SURF_ID(R, S.a) === 'field', 'やぐらから歩いて降りる');
     S = match(R); put(R, S, -5.9, -2.6, 4, 4); run(R, S, 1, { jump: true, mz: -1 }); run(R, S, 40, { mz: -1 }); run(R, S, 1, { jump: true, mz: -1 }); run(R, S, 12, { mz: -1 }); run(R, S, 60);
     assert.ok(S.a.ground && SURF_ID(R, S.a) === 'rampart' && Math.abs(S.a.y - rp.y1) < 1e-6, '城壁の段を上がる');
-    // 2 段ジャンプのあとのスキル＝上昇。着地まで 1 回
+    // 上＋スキル＝上へ上がる技（空中でも出る）。着地まで 1 回
     S = match(R); S.a.x = 0; S.a.y = 2; S.a.ground = false; S.a.on = -1; S.a.jumps = 0;
-    run(R, S, 1, { skill: true }); assert.ok(S.a.vy > 12 && S.a.helpless, '上昇');
+    run(R, S, 1, { skill: true, mz: -1 }); assert.ok(S.a.mv === 'sk_sword_u' && S.a.vy > 12 && S.a.helpless, '上昇');
     run(R, S, 40); assert.ok(!S.a.ground && S.a.mv === null, '上昇が終わって落ちている');
-    run(R, S, 1, { skill: true }); assert.ok(S.a.mv !== 'rise' && S.a.helpless, '着地まで 2 回目はない');
+    S.a.cd = 0; run(R, S, 1, { skill: true, mz: -1 }); assert.ok(S.a.mv === null && S.a.helpless, '着地まで 2 回目はない');
     run(R, S, 120); assert.ok(S.a.ground && !S.a.helpless, '着地でもどる');
+  });
+
+  at('対戦：職業ごとの技（弓・魔法は近くで剣を振らない・スキルは向きで 4 つ・待ち時間は技ごと・上のスキルで高い所へ）', async () => {
+    const R = await imp('js/pvp/rules.js');
+    const use = (job, inp, setup) => { const S = R.newMatch(R.makeFighter({ job }), R.makeFighter({ job: 'sword' })); S.start = 0; put(R, S, 0, 0, 3, 0); if (setup) setup(S); run(R, S, 1, inp); return S; };
+    for (const job of Object.keys(R.SKILLS)) {
+      const L = R.moveList(job), names = new Set([L.skill.n, L.skill.side, L.skill.up, L.skill.down]);
+      assert.strictEqual(names.size, 4, job + '：スキルは 4 つちがう');
+      for (const [d, inp] of [['n', {}], ['side', { mx: 1 }], ['up', { mz: -1 }], ['down', { mz: 1 }]]) assert.strictEqual(use(job, { skill: true, ...inp }).a.mv, R.SKILLS[job][d], job + ' スキル ' + d);
+      assert.ok(R.DESC[job] && R.DESC[job].length <= 18, job + '：説明は 1 行');
+      for (const row of Object.values(L)) for (const n of Object.values(row)) assert.ok(n && n.length <= 6, job + '：技の名前は 6 字まで ' + n);
+    }
+    const cds = new Set(Object.values(R.SKILLS.mage).map((k) => R.MOVES[k].cd)); assert.ok(cds.size >= 3, '待ち時間は技ごと');
+    { const S = use('mage', { skill: true }); assert.ok(Math.abs(S.a.cdMax - R.MOVES.sk_mage.cd) < 1e-9, 'ボタンの待ち時間は出した技の長さ'); }
+    // 弓・魔法・呪術：弱・強・上は飛び道具か魔法。近くで剣を振らない
+    for (const job of R.RANGED) for (const slot of ['jab', 'jab3', 'fs', 'us', 'ds', 'jup', 'jlow', 'fair', 'uair', 'dair']) { const mv = R.MOVES[R.jobMove(job, slot)]; assert.ok(mv.proj || mv.style, job + ' ' + slot + ' は剣を振らない'); }
+    // 弓：弱＝速い矢・強＝強い矢（遠くまで）・上＝上へ射つ・矢の雨は相手の上から降る・わなは足もとに置く
+    { const S = use('bow', { atk: true }); run(R, S, 30); assert.ok(S.b.pct > 0, '弱の矢が届く'); }
+    { const S = use('bow', { atk: true, mz: -1 }, (T) => { T.b.x = 0; T.b.z = -2; }); run(R, S, 6); assert.ok(S.proj.some((p) => p.vy > 5), '上へ射つ'); }
+    { const S = use('bow', { skill: true }, (T) => { T.b.x = 4; T.b.z = -2; }); run(R, S, 20); assert.ok(S.proj.length >= 3 && S.proj.every((p) => p.vy < 0 && Math.hypot(p.x - 4, p.z + 2) < 2.2), '矢の雨'); run(R, S, 60); assert.ok(S.b.pct > 0, '矢の雨が当たる'); }
+    { const S = use('bow', { strong: true }); run(R, S, 20); const tr = S.proj.filter((p) => p.kind === 'trap'); assert.ok(tr.length === 1 && tr[0].vx === 0 && tr[0].y < 0.5, 'わなを置く'); }
+    // 魔法使い：上＝雷（前の離れた所）・下＝岩（足もとの前から）
+    { const S = use('mage', { strong: true, mz: -1 }, (T) => { T.b.x = 0; T.b.z = -2.4; }); run(R, S, 40); assert.ok(S.b.pct > 0 && S.b.vy > 0, '雷が離れた相手に当たる'); }
+    { const S = use('mage', { strong: true, mz: 1 }, (T) => { T.b.x = 0; T.b.z = 1.6; }); run(R, S, 40); assert.ok(S.b.pct > 0, '岩が当たる'); }
+    // 上のスキルで高い所へ（やぐらの床に乗れる）
+    { const tw = R.SURF.find((x) => x.id === 'tower'); const S = use('mage', { skill: true, mz: -1 }, (T) => { T.a.x = 0; T.a.z = -3.2; T.b.x = 4; T.b.z = 4; }); run(R, S, 90); assert.ok(S.a.ground && Math.abs(S.a.y - tw.y1) < 1e-6, '上のスキルでやぐらに乗る ' + S.a.y.toFixed(2)); }
+    // 僧侶：いやしの陣で自分の体力がもどる・弓の飛びのきは うしろへ
+    { const S = use('cleric', { skill: true, mz: 1 }, (T) => { T.a.hp = 30; }); assert.ok(S.a.hp > 30, 'いやす'); }
+    { const S = use('bow', { skill: true, mz: 1 }); run(R, S, 5); assert.ok(S.a.x < -0.5 && !S.a.ground, '飛びのく'); }
+    // 相手の職業をえらべる（おまかせ＝その人の職業）
+    assert.strictEqual(R.npcFighter(R.NPCS[0], 10, 'mage').job, 'mage'); assert.strictEqual(R.npcFighter(R.NPCS[0], 10, 'auto').job, R.NPCS[0].job);
   });
 
   at('対戦：NPC 3D（つよいほど勝つ・奥行きも使う・足場に乗り降りする・囲いの中）・自分の装備が効く', async () => {
@@ -225,6 +256,6 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/id="pvarw"/.test(g) && /function arrow\(\)/.test(g), '相手が画面の外：ふちに矢印');
     assert.ok(/R\.WALL/.test(stg) && /e\.t === 'wall'/.test(g) && /e\.t === 'down'/.test(g) && !/場外！/.test(g) && /class="pv-hp"/.test(g), '囲い・壁の火花・ダウン・体力のゲージ（場外なし 12/19 本人）');
     assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')) && /if \(kick\.t < 0\.2\)/.test(g), 'カメラは強く当たった時だけ 0.2 秒小さくはねる（乱数で揺らさない）');
-    for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
+    for (const cls of ['pv-tab', 'pv-job b', 'pv-ih b', 'pv-desc', 'pv-mt td', 'pv-mt th', 'pv-nj', 'pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
   });
 };

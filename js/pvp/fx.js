@@ -151,6 +151,28 @@ export function makeFx(scene, cam) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 7, 20, 1, true), add(color, glowTex, 0.8)); m.position.set(x, y + 3.5, z); put(m, { life: 0.5, fade: true, own: true, sx: 1 });
     flash(x, y + 1, z, 0xffffff, 3.4, 0.3);
   };
+  // 雷（魔法使いの上）：空から地面まで、ぎざぎざの光の線（すじの長さは x。thin で太さだけ細くなる）
+  const bolt = (x, y, z, color = 0xbfe4ff) => {
+    if (!room(10)) return; let px = x, pz = z, py = y + 9;
+    for (let i = 0; i < 7; i++) {
+      const ny = i === 6 ? y : py - 1.3 - Math.random() * 0.3, nx = i === 6 ? x : x + (Math.random() - 0.5) * 1.1, nz = i === 6 ? z : z + (Math.random() - 0.5) * 0.6;
+      const a = new V3(px, py, pz), b = new V3(nx, ny, nz), d = b.clone().sub(a), len = d.length();
+      for (const [c, w] of [[color, 0.16], [0xffffff, 0.06]]) { const m = new THREE.Mesh(box, add(c)); m.scale.set(len + 0.1, w, w); m.quaternion.setFromUnitVectors(new V3(1, 0, 0), d.normalize()); m.position.copy(a).add(b).multiplyScalar(0.5); put(m, { life: 0.28, thin: true }); }
+      px = nx; py = ny; pz = nz;
+    }
+    flash(x, y + 0.3, z, 0xffffff, 1.6, 0.14); flash(x, y + 0.3, z, color, 2.4, 0.3); burst(x, y + 0.2, z, 8, color, 6, 0.12, 0.35, 2);
+  };
+  // 地面から突き出る岩・氷の柱（rad の輪の上に n 本）
+  const spikes = (x, y, z, color, n = 6, rad = 1, h = 1.1) => {
+    for (let i = 0; i < Math.min(n, room(n)); i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, r = rad * (0.4 + Math.random() * 0.6), m = new THREE.Mesh(box, nrm(color)); const hh = h * (0.6 + Math.random() * 0.6);
+      m.scale.set(0.32, hh, 0.32); m.position.set(x + Math.cos(a) * r, y - hh / 2, z + Math.sin(a) * r); m.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 3, (Math.random() - 0.5) * 0.5);
+      put(m, { vy: hh * 5, g: hh * 12, life: 0.55 });
+    }
+    burst(x, y + 0.2, z, 6, color, 4, 0.14, 0.35, 2);
+  };
+  // 地面を走る輪（地割れ・呪いの輪・いやしの陣）
+  const ringFx = (x, y, z, color, size = 3) => { if (!room(1)) return; const m = new THREE.Mesh(plane, add(color, glowTex, 0.9)); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.08, z); put(m, { life: 0.45, grow: size, fade: true }); };
   const tick = (dt) => {
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i]; p.t += dt; const k = p.t / p.life;
@@ -173,7 +195,7 @@ export function makeFx(scene, cam) {
       if (p.wgrow) m.scale.setScalar(p.wgrow * (0.65 + 0.35 * k));
     }
   };
-  return { burst, flash, spark, stars, wind, streak, sigil, wave, rain, blast, pillar, tick, count: () => list.length };
+  return { burst, flash, spark, stars, wind, streak, sigil, wave, rain, blast, pillar, bolt, spikes, ringFx, tick, count: () => list.length };
 }
 
 // 武器の軌跡：手元と刃先の 2 点を毎コマ足して、帯にする。刃先は白く濃く、手元と古い所ほどすける

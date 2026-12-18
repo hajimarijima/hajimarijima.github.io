@@ -3,7 +3,7 @@
 //   キャラは +z を向いている。右腕は -x 側。腕は 'YXZ' の順で回す（x＝前へ上げる・y＝横へ振る）。
 //   値：bY 胴のひねり（＋で左へ）・bX 前かがみ・ax 腕を上げる（−π/2 で前へ水平、−π で真上）・ay 腕を横へ（＋で体の前を左へ）・az 腕を外へ・
 //       tx 武器の向き（π で腕の先へまっすぐ）・lx 左腕・st 踏み込み（前へ）・hx 頭（＋で下を見る）・legs 足の開き・ry 体ごと回る
-const REST = { bY: 0, bX: 0, ax: -0.5, ay: 0, az: 0.1, tx: Math.PI / 2, lx: 0.1, st: 0, hx: 0.05, legs: 0, ry: 0 };
+const REST = { bY: 0, bX: 0, ax: -0.5, ay: 0, az: 0.1, tx: Math.PI / 2, lx: 0.1, st: 0, hx: 0.05, legs: 0, ry: 0, kk: 0 }; // kk：右足を前へけり上げる
 const K = (o) => ({ ...REST, ...o });
 const PI = Math.PI;
 // 技の形：[ため, 当たる, 残心]
@@ -32,10 +32,25 @@ export const STYLE = {
   bash: [K({ bY: 0.45, bX: -0.1, ax: -0.6, lx: -0.6, st: -0.1, legs: 0.5 }), K({ bY: -0.35, bX: 0.35, ax: -0.9, lx: -1.6, st: 0.45, legs: 1 }), K({ bY: -0.35, bX: 0.35, ax: -0.9, lx: -1.6, st: 0.45, legs: 1 })],
   // 光の一撃（僧侶のスキル）：杖を高くかかげて振り下ろす
   smite: [K({ bX: -0.3, ax: -3.05, ay: 0, tx: PI, lx: -2.6, st: -0.05, legs: 0.3, hx: -0.4 }), K({ bX: 0.4, ax: -1.2, ay: 0.1, tx: PI - 0.2, lx: -0.6, st: 0.35, legs: 0.9, hx: 0.3 }), K({ bX: 0.42, ax: -1.0, tx: PI - 0.3, lx: -0.5, st: 0.36, legs: 0.9, hx: 0.3 })],
+  // けり（弓使いの弱＋下）：弓は下げたまま、右足を前へけり出す
+  kick: [K({ bX: -0.12, bY: 0.2, kk: 0.5, lx: -0.3, st: -0.06, hx: 0.05 }), K({ bX: -0.28, bY: -0.1, kk: 1.55, lx: -0.6, st: 0.12, hx: 0.1 }), K({ bX: -0.26, bY: -0.12, kk: 1.45, lx: -0.6, st: 0.12, hx: 0.1 })],
+  // 魔法（雷・黒い柱・大魔法）：つえを高くかかげてから、前へ向ける
+  cast: [K({ bX: -0.18, ax: -2.95, ay: 0.05, tx: PI, lx: -2.5, hx: -0.35, legs: 0.3 }), K({ bX: 0.18, ax: -1.75, ay: 0.05, tx: PI - 0.1, lx: -1.45, st: 0.1, legs: 0.5 }), K({ bX: 0.2, ax: -1.65, ay: 0.05, tx: PI - 0.1, lx: -1.35, st: 0.1, legs: 0.5 })],
+  // 地面の魔法（氷・岩・沼）：つえを振りかぶって、足もとの前の地面をつく
+  castdown: [K({ bX: -0.2, ax: -2.8, tx: PI, lx: -2.2, hx: -0.2, legs: 0.3 }), K({ bX: 0.45, ax: -0.65, tx: PI - 0.2, lx: -0.45, st: 0.08, legs: 0.75, hx: 0.42 }), K({ bX: 0.46, ax: -0.55, tx: PI - 0.25, lx: -0.42, st: 0.08, legs: 0.75, hx: 0.42 })],
+  // 盾かち上げ（騎士の上）：盾を低くかまえて、真上へ突き上げる
+  shieldup: [K({ bX: 0.3, ax: -0.4, lx: -0.5, legs: 0.5, hx: 0.15 }), K({ bX: -0.2, ax: -0.9, lx: -2.95, legs: 0.3, hx: -0.4 }), K({ bX: -0.22, ax: -0.9, lx: -3.05, legs: 0.3, hx: -0.45 })],
+  // 盾たたき・地割れ：両腕を上げて、地面へたたきつける
+  slam: [K({ bX: -0.25, ax: -2.9, tx: PI, lx: -2.9, hx: -0.2, legs: 0.4 }), K({ bX: 0.5, ax: -0.85, tx: PI - 0.3, lx: -0.85, legs: 1, hx: 0.4 }), K({ bX: 0.5, ax: -0.8, tx: PI - 0.3, lx: -0.8, legs: 1, hx: 0.4 })],
+  // 矢の雨：弓を空へ向けて射つ
+  skyshot: [K({ bX: -0.15, ax: -2.2, lx: -2.4, hx: -0.5, legs: 0.3 }), K({ bX: -0.25, ax: -2.6, lx: -2.8, hx: -0.7, legs: 0.35 }), K({ bX: -0.25, ax: -2.6, lx: -2.8, hx: -0.7, legs: 0.35 })],
 };
 // 技 → 形。弱は押した段で変わる（1・2 段目は払う向きが逆、3 段目は突き）
-export function styleOf(f) {
-  const m = f.mv;
+const BASE = /^[bmhkc]_/; // 職業ごとの技（b_ 弓・m_ 魔法・h_ 呪術・k_ 騎士・c_ 僧侶）。形が決まっていない時は剣士の同じ技の形
+export function styleOf(f, mv = null) {
+  if (mv && mv.style) return mv.style;
+  if (mv && mv.proj) return null; // 飛び道具は「ねらう」形（game.js）
+  const m = f.mv && f.mv.replace(BASE, '');
   if (m === 'jab') return f.jabN % 2 === 0 ? 'h2' : 'h1';
   if (m === 'jab3') return 'thrust';
   if (m === 'jup') return 'poke';
@@ -73,6 +88,7 @@ export function applyKey(V, k, ground = true) {
   P.larm.rotation.set(k.lx, 0, -0.15 - Math.max(0, -k.lx) * 0.1);
   P.head.rotation.set(k.hx, -k.bY * 0.6, 0); // 頭は相手の方に残す（胴と逆へ少し）
   if (ground) { P.rleg.rotation.x = -0.25 * k.legs; P.lleg.rotation.x = 0.4 * k.legs; }
+  if (k.kk) P.rleg.rotation.x = -k.kk; // けり：右足を前へ
   lean.position.z = k.st * 0.5; // 踏み込み（小さく：相手の体に入らない）
   lean.rotation.y = k.ry;
   obj.position.y = -k.legs * 0.04; // 足を開いた分だけ腰を落とす

@@ -41,26 +41,116 @@ export const SHIELD = { max: 50, regen: 9, drain: 14, stun: 1.8 };
 //   box：当たりの玉（f 前へ・y 上へ・r 半径）。lunge：前へ出る速さ。vy：上へ出る速さ。proj：飛び道具。armor：出始めはひるまない。spin：まわりぜんぶ
 const M = (o) => ({ t0: 0.05, t1: 0.1, t2: 0.25, dmg: 3, base: 2, grow: 0.03, ang: 45, box: { f: 0.8, y: 1.1, r: 0.55 }, ...o });
 export const MOVES = {
-  jab: M({ name: '弱', dmg: 3, base: 1.6, grow: 0.015, ang: 60, t0: 0.04, t1: 0.09, t2: 0.2, box: { f: 0.8, y: 1.2, r: 0.55 } }),
+  jab: M({ name: '連続斬り', dmg: 3, base: 1.6, grow: 0.015, ang: 60, t0: 0.04, t1: 0.09, t2: 0.2, box: { f: 0.8, y: 1.2, r: 0.55 } }),
   jab3: M({ name: '弱（しめ）', dmg: 5, base: 4.2, grow: 0.07, ang: 40, t0: 0.07, t1: 0.13, t2: 0.36, box: { f: 0.9, y: 1.15, r: 0.62 } }),
-  fs: M({ name: '前の強', dmg: 13, base: 5.5, grow: 0.19, ang: 36, t0: 0.22, t1: 0.3, t2: 0.62, lunge: 3, box: { f: 1.1, y: 1.1, r: 0.72 } }),
-  us: M({ name: '上の強', dmg: 12, base: 6, grow: 0.17, ang: 86, t0: 0.16, t1: 0.28, t2: 0.56, box: { f: 0.25, y: 2.15, r: 0.85 } }),
+  fs: M({ name: '強斬り', dmg: 13, base: 5.5, grow: 0.19, ang: 36, t0: 0.22, t1: 0.3, t2: 0.62, lunge: 3, box: { f: 1.1, y: 1.1, r: 0.72 } }),
+  us: M({ name: '斬り上げ', dmg: 12, base: 6, grow: 0.17, ang: 86, t0: 0.16, t1: 0.28, t2: 0.56, box: { f: 0.25, y: 2.15, r: 0.85 } }),
   ds: M({ name: 'まわし斬り', dmg: 10, base: 5, grow: 0.15, ang: 22, t0: 0.16, t1: 0.26, t2: 0.55, spin: true, box: { f: 0, y: 0.6, r: 1.45 } }),
-  fair: M({ name: '空中', dmg: 8, base: 3.5, grow: 0.11, ang: 40, t0: 0.08, t1: 0.2, t2: 0.38, air: true, box: { f: 0.9, y: 1.0, r: 0.7 } }),
-  uair: M({ name: '空中の上', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { f: 0.15, y: 2.05, r: 0.75 } }),
-  dair: M({ name: '空中の下', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { f: 0.1, y: -0.05, r: 0.65 } }),
+  fair: M({ name: '空中斬り', dmg: 8, base: 3.5, grow: 0.11, ang: 40, t0: 0.08, t1: 0.2, t2: 0.38, air: true, box: { f: 0.9, y: 1.0, r: 0.7 } }),
+  uair: M({ name: '空中斬り上げ', dmg: 7, base: 3.5, grow: 0.1, ang: 84, t0: 0.07, t1: 0.18, t2: 0.34, air: true, box: { f: 0.15, y: 2.05, r: 0.75 } }),
+  dair: M({ name: '空中突き', dmg: 10, base: 3, grow: 0.12, ang: -75, t0: 0.12, t1: 0.22, t2: 0.45, air: true, box: { f: 0.1, y: -0.05, r: 0.65 } }),
   jup: M({ name: '突き上げ', dmg: 4, base: 3.4, grow: 0.05, ang: 82, t0: 0.05, t1: 0.12, t2: 0.26, box: { f: 0.4, y: 1.95, r: 0.72 } }), // 弱＋上：速い対空
   jlow: M({ name: '足払い', dmg: 4, base: 4.4, grow: 0.05, ang: 48, t0: 0.06, t1: 0.12, t2: 0.28, low: true, box: { f: 0.85, y: 0.25, r: 0.58 } }), // 弱＋下：足もとを払って転ばせる
   rise: M({ name: '上昇', dmg: 5, base: 4, grow: 0.05, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, box: { f: 0.3, y: 1.6, r: 0.75 } }),
   // 職業のスキル（冒険の職業に合わせる）
+  // 職業ごとの技（12/19 本人「魔法使いとか弓とかはなんかそれ特有の技を作ってほしい」）。弓・魔法使い・呪術師は近くで剣を振らない
+  //   proj.up：上向きの角度（下向きはマイナス）・proj.n と spread：何本も扇に・proj.rain：相手の上から降らせる・proj.trap：足もとに置くわな
+  //   hop：うしろへ跳ぶ・selfHeal：出した時に自分の体力をいやす・fx：画面の光（雷・岩・氷・地割れ など）・style：体の動き（pose.js）
+  // 弓使い：弱＝速い矢・強＝引きしぼった矢・上＝上へ射つ・下＝けり／わな
+  b_jab: M({ name: '速射', dmg: 3, base: 1.8, grow: 0.02, ang: 25, t0: 0.07, t1: 0.08, t2: 0.22, proj: { v: 24, r: 0.28, life: 0.6, kind: 'arrow' } }),
+  b_jab3: M({ name: '三の矢', dmg: 5, base: 3.4, grow: 0.05, ang: 30, t0: 0.09, t1: 0.1, t2: 0.32, proj: { v: 26, r: 0.3, life: 0.65, kind: 'arrow' } }),
+  b_jup: M({ name: '上撃ち', dmg: 4, base: 3, grow: 0.05, ang: 75, t0: 0.08, t1: 0.09, t2: 0.26, proj: { v: 22, r: 0.3, life: 0.6, kind: 'arrow', up: 55 } }),
+  b_jlow: M({ name: 'けり', dmg: 4, base: 5, grow: 0.05, ang: 28, t0: 0.07, t1: 0.13, t2: 0.3, style: 'kick', box: { f: 0.85, y: 0.6, r: 0.6 } }),
+  b_fs: M({ name: '強い矢', dmg: 11, base: 5, grow: 0.17, ang: 30, t0: 0.3, t1: 0.31, t2: 0.6, proj: { v: 27, r: 0.36, life: 0.9, kind: 'arrow', big: true } }),
+  b_us: M({ name: '真上の矢', dmg: 10, base: 5.5, grow: 0.15, ang: 85, t0: 0.24, t1: 0.25, t2: 0.52, proj: { v: 22, r: 0.36, life: 0.7, kind: 'arrow', up: 72, big: true } }),
+  b_ds: M({ name: 'わな', dmg: 8, base: 6, grow: 0.12, ang: 82, t0: 0.24, t1: 0.25, t2: 0.5, proj: { v: 0, r: 0.5, life: 6, kind: 'trap', trap: 1.3 } }),
+  b_fair: M({ name: '空中の矢', dmg: 5, base: 2.6, grow: 0.06, ang: 25, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 24, r: 0.3, life: 0.6, kind: 'arrow' } }),
+  b_uair: M({ name: '空中上撃ち', dmg: 5, base: 3, grow: 0.07, ang: 80, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 22, r: 0.3, life: 0.6, kind: 'arrow', up: 60 } }),
+  b_dair: M({ name: '下撃ち', dmg: 6, base: 3, grow: 0.08, ang: -60, t0: 0.08, t1: 0.09, t2: 0.32, air: true, proj: { v: 22, r: 0.32, life: 0.6, kind: 'arrow', up: -60 } }),
+  // 魔法使い：弱＝小さな魔法の玉・強＝火の玉・上＝雷・下＝氷／岩
+  m_jab: M({ name: '魔法の玉', dmg: 3, base: 1.8, grow: 0.02, ang: 30, t0: 0.07, t1: 0.08, t2: 0.24, proj: { v: 17, r: 0.32, life: 0.7, kind: 'bolt' } }),
+  m_jab3: M({ name: '大きな玉', dmg: 5, base: 3.4, grow: 0.05, ang: 35, t0: 0.1, t1: 0.11, t2: 0.34, proj: { v: 15, r: 0.42, life: 0.8, kind: 'bolt' } }),
+  m_jup: M({ name: '上へ光', dmg: 4, base: 3, grow: 0.05, ang: 78, t0: 0.08, t1: 0.09, t2: 0.28, proj: { v: 16, r: 0.34, life: 0.6, kind: 'bolt', up: 55 } }),
+  m_jlow: M({ name: '足もと氷', dmg: 4, base: 4.4, grow: 0.05, ang: 55, t0: 0.1, t1: 0.17, t2: 0.34, low: true, style: 'castdown', fx: 'ice', box: { f: 1.1, y: 0.15, r: 0.8 } }),
+  m_fs: M({ name: '火の玉', dmg: 12, base: 5, grow: 0.16, ang: 40, t0: 0.32, t1: 0.33, t2: 0.66, proj: { v: 12, r: 0.56, life: 1.3, kind: 'fire', big: true } }),
+  m_us: M({ name: '落雷', dmg: 12, base: 5.5, grow: 0.16, ang: 82, t0: 0.32, t1: 0.42, t2: 0.7, style: 'cast', fx: 'bolt', box: { f: 2.4, y: 1, r: 1.0 } }),
+  m_ds: M({ name: '岩の突き上げ', dmg: 11, base: 5.5, grow: 0.15, ang: 78, t0: 0.26, t1: 0.36, t2: 0.62, style: 'castdown', fx: 'rock', box: { f: 1.6, y: 0.4, r: 1.0 } }),
+  m_fair: M({ name: '空中の玉', dmg: 5, base: 2.6, grow: 0.06, ang: 30, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 16, r: 0.34, life: 0.6, kind: 'bolt' } }),
+  m_uair: M({ name: '空へ光', dmg: 5, base: 3, grow: 0.07, ang: 80, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 16, r: 0.34, life: 0.6, kind: 'bolt', up: 60 } }),
+  m_dair: M({ name: '下へ光', dmg: 6, base: 3, grow: 0.08, ang: -60, t0: 0.08, t1: 0.09, t2: 0.32, air: true, proj: { v: 16, r: 0.36, life: 0.6, kind: 'bolt', up: -60 } }),
+  // 呪術師：呪いの玉・黒い柱・呪いの輪（離れて戦う）
+  h_jab: M({ name: '呪いの小玉', dmg: 3, base: 1.8, grow: 0.02, ang: 30, t0: 0.08, t1: 0.09, t2: 0.25, proj: { v: 13, r: 0.36, life: 0.8, kind: 'hex' } }),
+  h_jab3: M({ name: '呪いの中玉', dmg: 5, base: 3.4, grow: 0.05, ang: 35, t0: 0.1, t1: 0.11, t2: 0.34, proj: { v: 12, r: 0.44, life: 0.9, kind: 'hex' } }),
+  h_jup: M({ name: '上へ呪い', dmg: 4, base: 3, grow: 0.05, ang: 78, t0: 0.08, t1: 0.09, t2: 0.28, proj: { v: 13, r: 0.36, life: 0.7, kind: 'hex', up: 55 } }),
+  h_jlow: M({ name: '足もとの沼', dmg: 4, base: 4.4, grow: 0.05, ang: 60, t0: 0.1, t1: 0.17, t2: 0.34, low: true, style: 'castdown', fx: 'swamp', box: { f: 1.05, y: 0.15, r: 0.8 } }),
+  h_fs: M({ name: '呪いの玉', dmg: 11, base: 4.6, grow: 0.15, ang: 35, t0: 0.3, t1: 0.31, t2: 0.62, proj: { v: 9, r: 0.56, life: 1.6, kind: 'hex', big: true } }),
+  h_us: M({ name: '黒い柱', dmg: 11, base: 5.4, grow: 0.15, ang: 84, t0: 0.3, t1: 0.4, t2: 0.66, style: 'cast', fx: 'dark', box: { f: 2.0, y: 1, r: 0.95 } }),
+  h_ds: M({ name: '呪いの輪', dmg: 10, base: 5, grow: 0.14, ang: 30, t0: 0.24, t1: 0.34, t2: 0.6, spin: true, style: 'cast', fx: 'darkring', box: { f: 0, y: 0.6, r: 1.5 } }),
+  h_fair: M({ name: '空中の呪い', dmg: 5, base: 2.6, grow: 0.06, ang: 30, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 13, r: 0.38, life: 0.7, kind: 'hex' } }),
+  h_uair: M({ name: '空へ呪い', dmg: 5, base: 3, grow: 0.07, ang: 80, t0: 0.08, t1: 0.09, t2: 0.3, air: true, proj: { v: 13, r: 0.38, life: 0.6, kind: 'hex', up: 60 } }),
+  h_dair: M({ name: '下へ呪い', dmg: 6, base: 3, grow: 0.08, ang: -60, t0: 0.08, t1: 0.09, t2: 0.32, air: true, proj: { v: 13, r: 0.4, life: 0.6, kind: 'hex', up: -60 } }),
+  // 騎士：盾の技
+  k_fs: M({ name: '盾の体当たり', dmg: 12, base: 6, grow: 0.16, ang: 30, t0: 0.22, t1: 0.34, t2: 0.66, lunge: 6, armor: true, style: 'bash', box: { f: 0.9, y: 1.1, r: 0.72 } }),
+  k_us: M({ name: '盾かち上げ', dmg: 11, base: 6, grow: 0.16, ang: 84, t0: 0.18, t1: 0.3, t2: 0.58, style: 'shieldup', box: { f: 0.6, y: 1.7, r: 0.82 } }),
+  k_ds: M({ name: '盾たたき', dmg: 10, base: 5, grow: 0.14, ang: 70, t0: 0.24, t1: 0.32, t2: 0.62, spin: true, style: 'slam', fx: 'quake', box: { f: 0, y: 0.3, r: 1.5 } }),
+  // 僧侶：つえの光
+  c_fs: M({ name: '聖なる一撃', dmg: 13, base: 5.6, grow: 0.17, ang: 38, t0: 0.26, t1: 0.34, t2: 0.64, style: 'smite', fx: 'holy', box: { f: 1.0, y: 1.0, r: 0.8 } }),
+  c_us: M({ name: '光の柱', dmg: 11, base: 6, grow: 0.16, ang: 86, t0: 0.2, t1: 0.32, t2: 0.6, style: 'up', fx: 'pillar', box: { f: 0.3, y: 2.2, r: 0.95 } }),
+  sk_sword_n: M({ name: '剣気', dmg: 8, base: 4, grow: 0.12, ang: 35, t0: 0.18, t1: 0.19, t2: 0.48, style: 'heavy', proj: { v: 16, r: 0.5, life: 0.6, kind: 'slash' }, cd: 1.2 }),
   sk_sword: M({ name: '突進斬り', dmg: 9, base: 4.5, grow: 0.14, ang: 35, t0: 0.1, t1: 0.32, t2: 0.55, lunge: 13, box: { f: 0.95, y: 1.1, r: 0.68 }, cd: 0.9 }),
+  sk_sword_u: M({ name: '昇り斬り', dmg: 8, base: 4.5, grow: 0.08, ang: 82, t0: 0.06, t1: 0.3, t2: 0.5, vy: 17, rise: true, style: 'up', box: { f: 0.35, y: 1.6, r: 0.8 }, cd: 1.0 }),
+  sk_sword_d: M({ name: '回転斬り', dmg: 10, base: 5, grow: 0.14, ang: 30, t0: 0.14, t1: 0.3, t2: 0.56, spin: true, style: 'spin', box: { f: 0, y: 0.9, r: 1.6 }, cd: 1.4 }),
+  sk_knight_n: M({ name: '盾まわし', dmg: 9, base: 5, grow: 0.13, ang: 32, t0: 0.18, t1: 0.32, t2: 0.6, spin: true, armor: true, style: 'spin', box: { f: 0, y: 1.0, r: 1.45 }, cd: 1.4 }),
   sk_knight: M({ name: '盾うち', dmg: 11, base: 6.2, grow: 0.15, ang: 30, t0: 0.16, t1: 0.3, t2: 0.62, lunge: 8, armor: true, box: { f: 0.85, y: 1.1, r: 0.72 }, cd: 1.1 }),
-  sk_bow: M({ name: '矢', dmg: 5, base: 2.6, grow: 0.06, ang: 22, t0: 0.12, t1: 0.13, t2: 0.36, proj: { v: 19, r: 0.32, life: 0.8, kind: 'arrow' }, cd: 0.45 }),
-  sk_mage: M({ name: '火の玉', dmg: 9, base: 4, grow: 0.12, ang: 40, t0: 0.18, t1: 0.19, t2: 0.5, proj: { v: 10, r: 0.48, life: 1.4, kind: 'fire' }, cd: 1.0 }),
-  sk_hex: M({ name: '呪いの玉', dmg: 7, base: 3, grow: 0.1, ang: 30, t0: 0.16, t1: 0.17, t2: 0.46, proj: { v: 7.5, r: 0.52, life: 1.8, kind: 'hex' }, cd: 1.0 }),
+  sk_knight_u: M({ name: '盾ジャンプ', dmg: 7, base: 4.5, grow: 0.08, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 16, rise: true, armor: true, style: 'shieldup', box: { f: 0.4, y: 1.6, r: 0.8 }, cd: 1.3 }),
+  sk_knight_d: M({ name: '地割れ', dmg: 11, base: 5.6, grow: 0.15, ang: 80, t0: 0.34, t1: 0.44, t2: 0.74, spin: true, style: 'slam', fx: 'quake', box: { f: 0, y: 0.3, r: 2.0 }, cd: 2.2 }),
+  sk_bow: M({ name: '矢の雨', dmg: 3, base: 2.2, grow: 0.04, ang: 70, t0: 0.3, t1: 0.31, t2: 0.6, style: 'skyshot', proj: { v: 15, r: 0.36, life: 1.0, kind: 'arrow', rain: 5 }, cd: 2.4 }),
+  sk_bow_s: M({ name: '三本矢', dmg: 5, base: 2.8, grow: 0.07, ang: 25, t0: 0.16, t1: 0.17, t2: 0.42, proj: { v: 22, r: 0.32, life: 0.7, kind: 'arrow', n: 3, spread: 14 }, cd: 1.0 }),
+  sk_bow_u: M({ name: '跳び撃ち', dmg: 6, base: 3.4, grow: 0.08, ang: 40, t0: 0.16, t1: 0.17, t2: 0.5, vy: 15, rise: true, proj: { v: 22, r: 0.32, life: 0.7, kind: 'arrow' }, cd: 1.2 }),
+  sk_bow_d: M({ name: '飛びのき撃ち', dmg: 5, base: 3, grow: 0.07, ang: 28, t0: 0.12, t1: 0.13, t2: 0.42, hop: { back: 9, vy: 7 }, proj: { v: 22, r: 0.32, life: 0.7, kind: 'arrow' }, cd: 0.9 }),
+  sk_mage: M({ name: '大魔法', dmg: 15, base: 6.5, grow: 0.18, ang: 55, t0: 0.55, t1: 0.7, t2: 1.0, spin: true, armor: true, style: 'cast', fx: 'nova', box: { f: 0, y: 1, r: 2.3 }, cd: 3.5 }),
+  sk_mage_s: M({ name: '大きな火の玉', dmg: 13, base: 5.4, grow: 0.16, ang: 40, t0: 0.24, t1: 0.25, t2: 0.56, proj: { v: 10, r: 0.72, life: 1.5, kind: 'fire', big: true }, cd: 1.6 }),
+  sk_mage_u: M({ name: '浮遊', dmg: 5, base: 3, grow: 0.06, ang: 40, t0: 0.18, t1: 0.19, t2: 0.5, vy: 16, rise: true, proj: { v: 16, r: 0.36, life: 0.6, kind: 'bolt' }, cd: 1.2 }),
+  sk_mage_d: M({ name: '氷の柱', dmg: 9, base: 5, grow: 0.13, ang: 85, t0: 0.26, t1: 0.36, t2: 0.62, spin: true, style: 'castdown', fx: 'ice', box: { f: 0, y: 0.4, r: 1.5 }, cd: 1.6 }),
+  sk_hex: M({ name: '大きな呪い玉', dmg: 9, base: 3.6, grow: 0.12, ang: 30, t0: 0.16, t1: 0.17, t2: 0.46, proj: { v: 7.5, r: 0.6, life: 1.8, kind: 'hex', big: true }, cd: 1.2 }),
+  sk_hex_s: M({ name: '吸いとり', dmg: 7, base: 3, grow: 0.08, ang: 30, t0: 0.14, t1: 0.15, t2: 0.42, heal: 5, proj: { v: 14, r: 0.42, life: 0.8, kind: 'hex' }, cd: 1.4 }),
+  sk_hex_u: M({ name: '黒い翼', dmg: 5, base: 4, grow: 0.06, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 16, rise: true, style: 'up', box: { f: 0.3, y: 1.6, r: 0.8 }, cd: 1.2 }),
+  sk_hex_d: M({ name: '呪いの陣', dmg: 12, base: 5.6, grow: 0.15, ang: 70, t0: 0.4, t1: 0.52, t2: 0.78, spin: true, style: 'cast', fx: 'darkring', box: { f: 0, y: 0.5, r: 2.0 }, cd: 2.6 }),
   sk_cleric: M({ name: '光の一撃', dmg: 12, base: 5, grow: 0.17, ang: 45, t0: 0.26, t1: 0.36, t2: 0.66, heal: 4, box: { f: 1.0, y: 1.3, r: 0.95 }, cd: 1.0 }),
+  sk_cleric_s: M({ name: '光の玉', dmg: 8, base: 4, grow: 0.11, ang: 35, t0: 0.16, t1: 0.17, t2: 0.44, proj: { v: 13, r: 0.46, life: 0.9, kind: 'holy' }, cd: 1.2 }),
+  sk_cleric_u: M({ name: '天の翼', dmg: 6, base: 4, grow: 0.06, ang: 80, t0: 0.06, t1: 0.3, t2: 0.5, vy: 16, rise: true, selfHeal: 3, style: 'up', box: { f: 0.3, y: 1.6, r: 0.8 }, cd: 1.2 }),
+  sk_cleric_d: M({ name: 'いやしの陣', dmg: 6, base: 4.4, grow: 0.08, ang: 60, t0: 0.3, t1: 0.4, t2: 0.7, spin: true, selfHeal: 10, style: 'smite', fx: 'holy', box: { f: 0, y: 0.6, r: 1.8 }, cd: 4 }),
 };
-export const SKILL_OF = { sword: 'sk_sword', knight: 'sk_knight', bow: 'sk_bow', mage: 'sk_mage', hex: 'sk_hex', cleric: 'sk_cleric' };
+// 僧侶はつえで打つ（剣士と同じ動き・名前だけちがう）
+Object.assign(MOVES, { c_jab: { ...MOVES.jab, name: 'つえ打ち' }, c_jab3: { ...MOVES.jab3, name: 'つえの突き' }, c_jup: { ...MOVES.jup, name: 'つえ突き上げ' }, c_jlow: { ...MOVES.jlow, name: 'つえ払い' }, c_ds: { ...MOVES.ds, name: 'つえまわし' }, c_fair: { ...MOVES.fair, name: '空中つえ打ち' }, c_uair: { ...MOVES.uair, name: '空中つえ上げ' }, c_dair: { ...MOVES.dair, name: '空中つえ突き' } });
+for (const k in MOVES) if (k.startsWith('sk_')) MOVES[k].skill = true;
+// 職業ごとの技の表（無い所は剣士と同じ）。スキルは そのまま・横・上・下 の 4 つ
+const SET = {
+  sword: {},
+  knight: { fs: 'k_fs', us: 'k_us', ds: 'k_ds' },
+  bow: { jab: 'b_jab', jab3: 'b_jab3', jup: 'b_jup', jlow: 'b_jlow', fs: 'b_fs', us: 'b_us', ds: 'b_ds', fair: 'b_fair', uair: 'b_uair', dair: 'b_dair' },
+  mage: { jab: 'm_jab', jab3: 'm_jab3', jup: 'm_jup', jlow: 'm_jlow', fs: 'm_fs', us: 'm_us', ds: 'm_ds', fair: 'm_fair', uair: 'm_uair', dair: 'm_dair' },
+  hex: { jab: 'h_jab', jab3: 'h_jab3', jup: 'h_jup', jlow: 'h_jlow', fs: 'h_fs', us: 'h_us', ds: 'h_ds', fair: 'h_fair', uair: 'h_uair', dair: 'h_dair' },
+  cleric: { jab: 'c_jab', jab3: 'c_jab3', jup: 'c_jup', jlow: 'c_jlow', fs: 'c_fs', us: 'c_us', ds: 'c_ds', fair: 'c_fair', uair: 'c_uair', dair: 'c_dair' },
+};
+export const SKILLS = {
+  sword: { n: 'sk_sword_n', side: 'sk_sword', up: 'sk_sword_u', down: 'sk_sword_d' },
+  knight: { n: 'sk_knight_n', side: 'sk_knight', up: 'sk_knight_u', down: 'sk_knight_d' },
+  bow: { n: 'sk_bow', side: 'sk_bow_s', up: 'sk_bow_u', down: 'sk_bow_d' },
+  mage: { n: 'sk_mage', side: 'sk_mage_s', up: 'sk_mage_u', down: 'sk_mage_d' },
+  hex: { n: 'sk_hex', side: 'sk_hex_s', up: 'sk_hex_u', down: 'sk_hex_d' },
+  cleric: { n: 'sk_cleric', side: 'sk_cleric_s', up: 'sk_cleric_u', down: 'sk_cleric_d' },
+};
+export const jobMove = (job, slot) => (SET[job] || {})[slot] || slot;
+export const skillMove = (job, dir) => (SKILLS[job] || SKILLS.sword)[dir || 'n'];
+// えらぶ画面の技の一覧（向き：横・上・下・なし）
+export const RANGED = ['bow', 'mage', 'hex'];
+export const DESC = { sword: '近くで速く斬る・突進で一気に寄る', knight: '盾でぶつかる・打たれてもひるみにくい', bow: '離れて矢を射る・近いとけって離す', mage: '火の玉と雷・足もとから氷と岩', hex: '呪いの玉と黒い柱で離れて戦う', cleric: '光の一撃・自分の体力をいやす' };
+export function moveList(job) {
+  const n = (k) => MOVES[jobMove(job, k)].name, s = SKILLS[job] || SKILLS.sword;
+  return { atk: { side: n('jab'), up: n('jup'), down: n('jlow') }, strong: { side: n('fs'), up: n('us'), down: n('ds') }, skill: { n: MOVES[s.n].name, side: MOVES[s.side].name, up: MOVES[s.up].name, down: MOVES[s.down].name }, air: { side: n('fair'), up: n('uair'), down: n('dair') } };
+}
+export const SKILL_OF = Object.fromEntries(Object.entries(SKILLS).map(([k, v]) => [k, v.n])); // そのまま出すスキル
 export const skillOf = (job) => SKILL_OF[job] || 'sk_sword';
 
 export const makeRng = G.makeRng;
@@ -96,7 +186,7 @@ export function newMatch(a, b, { stocks = STOCKS, time = TIME } = {}) {
     return {
       ...f, side, x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: side === 'a' ? Math.PI / 2 : -Math.PI / 2, ground: true, on: 0,
       jumps: 1, pct: 0, hp: HP, down: 0, stocks, kos: 0, falls: 0, st: 'idle', t: 0, mv: null, hitDone: false, jabN: 0, jabT: 0, stun: 0, lag: 0,
-      shield: SHIELD.max, inv: 0, dead: 0, helpless: false, cd: 0, prev: {}, lastHit: -9,
+      shield: SHIELD.max, inv: 0, dead: 0, helpless: false, cd: 0, cdMax: 1, prev: {}, lastHit: -9,
     };
   };
   return { a: mk(a, 'a'), b: mk(b, 'b'), time, t: 0, over: false, winner: null, proj: [], ev: [], frame: 0, start: 1.2 };
@@ -137,10 +227,30 @@ function startMove(S, f, key, foe, lock = true) {
   }
   f.st = 'atk'; f.mv = key; f.t = 0; f.hitDone = false;
   if (mv.rise) { f.vy = mv.vy; f.ground = false; f.on = -1; f.helpless = true; const d = fwd(f.yaw); f.vx = d.x * 2.5; f.vz = d.z * 2.5; }
-  if (mv.cd) f.cd = mv.cd;
+  if (mv.hop) { const d = fwd(f.yaw); f.vx = -d.x * mv.hop.back; f.vz = -d.z * mv.hop.back; f.vy = mv.hop.vy; f.ground = false; f.on = -1; }
+  if (mv.selfHeal && f.hp < HP) { f.hp = Math.min(HP, f.hp + mv.selfHeal); f.pct = (HP - f.hp) * 1.6; S.ev.push({ t: 'heal', who: f.side, n: mv.selfHeal }); }
+  if (mv.cd) { f.cd = mv.cd; f.cdMax = mv.cd; }
   S.ev.push({ t: 'move', who: f.side, mv: key });
 }
 function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.down > 0) { f.st = 'down'; return; } if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
+// 飛び道具を出す（まっすぐ・上や下へ・扇に何本も・相手の上から降らせる・足もとにわなを置く）
+function shoot(S, f, mv, foe) {
+  const P = mv.proj, live = foe && !foe.dead;
+  if (live && P.up === undefined && !P.trap) f.yaw = yawTo(f, foe);
+  const base = { from: f.side, mv: f.mv, r: P.r, life: P.life, kind: P.kind, big: !!P.big };
+  if (P.rain) { // 相手の上（相手がいなければ前）から降らせる。少しずつずらして並べる
+    const c = live ? foe : { x: f.x + fwd(f.yaw).x * 4, z: f.z + fwd(f.yaw).z * 4, y: f.y }, sd = fwd(f.yaw + Math.PI / 2);
+    for (let i = 0; i < P.rain; i++) { const o = (i - (P.rain - 1) / 2) * 0.7, back = ((i * 7) % 3 - 1) * 0.6; S.proj.push({ ...base, x: c.x + sd.x * o + fwd(f.yaw).x * back, y: c.y + 6 + i * 0.9, z: c.z + sd.z * o + fwd(f.yaw).z * back, vx: 0, vy: -P.v, vz: 0 }); }
+  } else if (P.trap) { // わな：足もとの前に置く（1 つだけ。前のは消える）
+    for (const p of S.proj) if (p.from === f.side && p.kind === 'trap') p.life = 0;
+    const d = fwd(f.yaw); S.proj.push({ ...base, x: f.x + d.x * P.trap, y: f.y + 0.15, z: f.z + d.z * P.trap, vx: 0, vy: 0, vz: 0 });
+  } else {
+    const n = P.n || 1, aimY = P.up !== undefined ? 0 : live ? clamp((foe.y + 1.0 - (f.y + 1.15)) / Math.max(1, Math.hypot(foe.x - f.x, foe.z - f.z)), -0.5, 0.5) : 0;
+    const up = ((P.up || 0) * Math.PI) / 180, h = Math.cos(up), vy = P.up !== undefined ? Math.sin(up) : aimY;
+    for (let i = 0; i < n; i++) { const d = fwd(f.yaw + (((i - (n - 1) / 2) * (P.spread || 0)) * Math.PI) / 180); S.proj.push({ ...base, x: f.x + d.x * 0.7, y: f.y + 1.15, z: f.z + d.z * 0.7, vx: d.x * P.v * h, vy: vy * P.v, vz: d.z * P.v * h }); }
+  }
+  S.ev.push({ t: 'shoot', who: f.side, kind: P.kind, mv: f.mv });
+}
 const toward = (f, vx, vz, want, rate) => { const dx = want.x - vx, dz = want.z - vz, d = Math.hypot(dx, dz), m = Math.min(d, rate); return d > 1e-9 ? [vx + (dx / d) * m, vz + (dz / d) * m] : [vx, vz]; };
 
 // 1 人ぶんの入力を動きにする
@@ -163,12 +273,7 @@ function control(S, f, inp, foe) {
     const mv = MOVES[f.mv]; f.t += DT;
     if (mv.lunge && f.t >= mv.t0 * 0.6 && f.t <= mv.t1) { const d = fwd(f.yaw), k = mv.lunge * (f.ground || mv.air ? 1 : 0.7); f.vx = d.x * k; f.vz = d.z * k; }
     else if (f.ground && !mv.lunge) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
-    if (mv.proj && !f.hitDone && f.t >= mv.t0) {
-      f.hitDone = true; if (foe && !foe.dead) f.yaw = yawTo(f, foe);
-      const d = fwd(f.yaw), aimY = foe && !foe.dead ? clamp((foe.y + 1.0 - (f.y + 1.15)) / Math.max(1, Math.hypot(foe.x - f.x, foe.z - f.z)), -0.5, 0.5) : 0;
-      S.proj.push({ from: f.side, mv: f.mv, x: f.x + d.x * 0.7, y: f.y + 1.15, z: f.z + d.z * 0.7, vx: d.x * mv.proj.v, vy: aimY * mv.proj.v, vz: d.z * mv.proj.v, r: mv.proj.r, life: mv.proj.life, kind: mv.proj.kind });
-      S.ev.push({ t: 'shoot', who: f.side, kind: mv.proj.kind });
-    }
+    if (mv.proj && !f.hitDone && f.t >= mv.t0) { f.hitDone = true; shoot(S, f, mv, foe); }
     if (!f.ground && !mv.rise && moving) { f.vx += mx * PHYS.airAccel * 0.5 * DT; f.vz += mz * PHYS.airAccel * 0.5 * DT; }
     if (f.t >= mv.t2) { f.st = f.ground ? 'idle' : 'fall'; f.mv = null; }
     return;
@@ -183,15 +288,17 @@ function control(S, f, inp, foe) {
   if (f.st === 'guard') f.st = 'idle';
   // 技（いつも相手の方へ）
   const dy = foe && !foe.dead ? foe.y - f.y : 0, near = foe && !foe.dead ? Math.hypot(foe.x - f.x, foe.z - f.z) : 99;
-  if (pressed(f, inp, 'skill') && !f.helpless) {
-    if (!f.ground && f.jumps <= 0) { if (moving) f.yaw = Math.atan2(mx, mz); f.st = 'atk'; f.mv = null; return startMove(S, f, 'rise', null); } // 空中で 2 段ジャンプのあと：上へ飛び上がる（ふちへ戻る）。着地まで 1 回
-    if (f.cd <= 0) return startMove(S, f, skillOf(f.job), foe, lock);
+  if (pressed(f, inp, 'skill') && !f.helpless && f.cd <= 0) { // スキルも向きで 4 つ（そのまま・横・上・下）。上は高い所へ上がれる。待ち時間は技ごと
+    const dir = stickDir(mx, mz), key = skillMove(f.job, dir);
+    if (dir === 'side') f.yaw = mx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    return startMove(S, f, key, foe, lock || dir !== 'side');
   }
   if ((pressed(f, inp, 'strong') || pressed(f, inp, 'atk')) && !f.helpless) {
     const strong = pressed(f, inp, 'strong'), dir = stickDir(mx, mz);
     const auto = { air: dy > 1.2 && near < 2.5 ? 'uair' : dy < -1.2 && near < 2.5 ? 'dair' : 'fair', strong: dy > 1.2 && near < 2.5 ? 'us' : moving ? 'fs' : 'ds' };
     let key = pickMove(strong ? 'strong' : 'atk', dir, !f.ground, auto);
     if (key === 'jab') { f.jabN = f.jabT > 0 ? f.jabN + 1 : 1; f.jabT = 0.45; if (f.jabN >= 3) key = 'jab3'; } else if (f.ground) f.jabT = 0;
+    key = jobMove(f.job, key); // 職業ごとの技へ
     if (!dir) return startMove(S, f, key, foe, lock);
     // 倒した向きへ出す。横はその横へ（ロック入＝相手の方・切＝近い相手へ少し向き直る）。上＝奥へ・下＝手前へ
     if (dir === 'side') { f.yaw = mx > 0 ? Math.PI / 2 : -Math.PI / 2; return startMove(S, f, key, foe, lock); }
@@ -282,7 +389,7 @@ function strike(S, u, v, mv, dir, pos) {
   if (downed) { v.stocks--; v.falls++; u.kos++; v.down = v.stocks > 0 ? 1.6 : 99; v.st = 'down'; v.stun = 0; S.ev.push({ t: 'down', who: v.side, left: v.stocks }); }
   v.yaw = Math.atan2(-dir.x, -dir.z); // 打たれた方を向く
   const stop = Math.min(0.14, 0.04 + dmg * 0.006); u.lag = Math.max(u.lag, stop * 0.6); v.lag = Math.max(v.lag, stop);
-  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, big: kb > 14, dx: dir.x, dz: dir.z });
+  S.ev.push({ t: 'hit', who: v.side, by: u.side, dmg, kb, x: pos.x, y: pos.y, z: pos.z, mv: mv.name, sk: !!mv.skill, big: kb > 14, dx: dir.x, dz: dir.z });
   return true;
 }
 const dirFrom = (u, v) => { const dx = v.x - u.x, dz = v.z - u.z, d = Math.hypot(dx, dz); if (d < 0.05) return fwd(u.yaw); return { x: dx / d, z: dz / d }; };
@@ -370,7 +477,8 @@ export const NPCS = [
   { id: 'gai', name: '港の騎士ガイ', job: 'knight', skin: 21, rank: 3, lvAdd: 5 },
 ];
 export const RANK = { 1: 'よわい', 2: 'ふつう', 3: 'つよい' };
-export function npcFighter(n, myLv) {
-  return makeFighter({ side: 'b', name: n.name, job: n.job, lv: Math.max(1, (myLv | 0) + n.lvAdd), look: { kind: 'villager', skin: n.skin, gear: n.job } });
+export function npcFighter(n, myLv, job = null) { // job：えらんだ職業（無い時＝おまかせ＝その人の職業）
+  const j = JOB_KEYS.includes(job) ? job : n.job;
+  return makeFighter({ side: 'b', name: n.name, job: j, lv: Math.max(1, (myLv | 0) + n.lvAdd), look: { kind: 'villager', skin: n.skin, gear: j } });
 }
 export const canPlay = ({ local, staff }) => !!(local || staff); // 管理者（staff）と手元の確かめだけ

@@ -3,13 +3,13 @@
 //   人の操作（キー・スティック）は画面の向き（mx 右・my 奥）で返し、game.js がカメラの向きから世界の向き（mx・mz）に直す。NPC と通信は世界の向きで返す。
 //   今は 自分＝keyInput（キーボード）か padInput（スマホのスティックとボタン）、相手＝npcInput（村人の NPC）。
 //   人どうしの対戦にする時：相手の入力を通信で受け取る netInput を、この形（read・dispose）で書いて game.js の makeOpponent から返すだけ。
-import { MOVES, makeRng, skillOf, LIM, SURF } from './rules.js';
+import { MOVES, makeRng, skillOf, LIM, SURF, RANGED } from './rules.js';
 
 const NONE = () => ({ mx: 0, my: 0, mz: 0, jump: false, atk: false, strong: false, skill: false, guard: false });
 const NPC0 = () => ({ ...NONE(), lock: true }); // NPC はいつも相手を見る
 
 // キーボード：W A S D／矢印で 360 度動く・スペースでジャンプ・J 弱・K 強（走りながら＝前の強・止まって＝まわし斬り）・L スキル（2 段ジャンプのあと＝上昇）・Shift か U でガード（＋方向でよける）
-export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強'], ['L', 'スキル'], ['Shift', 'ガード'], ['Q', '相手を見る']];
+export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強'], ['L', 'スキル'], ['Shift', 'ガード'], ['Q', '相手を見る'], ['向き', '＋技で技が変わる']];
 export function keyInput(target = window) {
   const down = new Set();
   const map = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Space: 'jump', KeyI: 'jump', KeyJ: 'atk', KeyZ: 'atk', KeyK: 'strong', KeyX: 'strong', KeyL: 'skill', KeyC: 'skill', ShiftLeft: 'guard', ShiftRight: 'guard', KeyU: 'guard' };
@@ -106,6 +106,14 @@ export function npcInput(rank = 2, seed = 'npc') {
       if (me.ground && hd < 2.2) o.jump = true;
       if (!me.ground && me.vy < 1 && me.jumps > 0 && me.y < s.y1 + 0.3) o.jump = true;
       return { o, t: 0.03, tap: o.jump };
+    }
+    // 弓・魔法・呪術：近いと けり・足もとの技か、離れる。中くらいの間では 弱（速い玉）と 強（大きい玉）を撃つ
+    if (RANGED.includes(me.job) && me.ground && Math.abs(dy) < 1.3) {
+      if (dist < 2.2 && rng() < 0.6) {
+        if (rng() < 0.5) { o.strong = true; return { o, t: 0.1, tap: true }; } // 止まって強＝下の技（わな・岩・呪いの輪）
+        [o.mx, o.mz] = unit(-ux - uz * side * 0.6, -uz + ux * side * 0.6); if (rng() < 0.4) o.jump = true; return { o, t: 0.3, tap: o.jump };
+      }
+      if (dist < 9 && rng() < L.aim) { if (rng() < 0.35) { o.strong = true; o.mx = ux * 0.3; o.mz = uz * 0.3; } else o.atk = true; return { o, t: 0.1, tap: true }; }
     }
     if (rng() > L.aggro) { if (rng() < 0.5) { o.mx = -uz * side * 0.7; o.mz = ux * side * 0.7; } return { o, t: 0.25 }; } // ようすを見る（横へ回る）
     const mv = MOVES[skillOf(me.job)];
