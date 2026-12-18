@@ -3262,18 +3262,20 @@ export const MT_POCKETS = [
 ];
 export const MT_MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 }, MT_XQ = 10, MT_UP0 = 0.125;
 export const MT_DRAW = MT_POCKETS.map((ps) => { const N = ps.length, o = {}; for (const c of ps) { const q = c === 'out2' ? 'out' : c; o[q] = (o[q] || 0) + 1 / N; } return o; }).map((o, k) => (k ? { ...o } : { ...o, up: MT_UP0, out: o.out + (o.up - MT_UP0) }));
+// JP ルーレット（12/19）：最上段に上がった時に回る。止まる目（jr）もここで引く。目の平均は MT_MULT.jp と同じ（払い戻しは変わらない）
+export const MT_JPR = [30, 60, 40, 100, 30, 50, 120, 40, 80, 50];
 export function mtDrawBall(rnd) {
-  const path = []; let k = 0;
+  const path = []; let k = 0, jr = -1;
   for (let i = 0; i < 40; i++) {
     let r = rnd(), c = null;
     for (const [q, p] of Object.entries(MT_DRAW[k])) { c = q; if (r < p) break; r -= p; }
     path.push(c);
-    if (c === 'up' && k < MT_DRAW.length - 1) { k++; continue; }
+    if (c === 'up' && k < MT_DRAW.length - 1) { k++; if (k === MT_DRAW.length - 1) jr = Math.floor(rnd() * MT_JPR.length); continue; }
     if (c === 'hold') continue;
     break;
   }
   const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * MT_XQ) : 0;
-  return { path, q, mult: last === 'xq' ? q : MT_MULT[last] || 0 };
+  return { path, q, jr, mult: last === 'xq' ? q : last === 'jp' ? MT_JPR[jr] : MT_MULT[last] || 0 };
 }
 async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
   const C = coinCfg(cfg);
@@ -3385,7 +3387,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const r = mtDrawBall(wsRnd(env)), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
     day.mt = (day.mt || 0) + 1; day.mtAt = nowMs;
     if (win > 0) dayCoin(day, win, 'medal', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 払い戻しは 1 日の上限に数えない（賭けた分から出るので）
-    await save(); return view({ mtower: { ...info, left: Math.max(0, MT.perDay - day.mt), bet, path: r.path, q: r.q, mult: r.mult, win } });
+    await save(); return view({ mtower: { ...info, left: Math.max(0, MT.perDay - day.mt), bet, path: r.path, q: r.q, jr: r.jr, mult: r.mult, win } });
   }
   return res({ error: 'bad op' }, 400);
 }

@@ -34,7 +34,8 @@ module.exports = function medalTests({ t, at, ROOT }) {
       // 打つ：BET が減り、払い戻しが増える（結果は受け口が引く）
       r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
       const m = r.j.mtower; assert.ok(Array.isArray(m.path) && m.path.length >= 1); assert.strictEqual(m.win, 5 * m.mult); assert.strictEqual(r.j.coin, 30 - 5 + m.win, '残高 = 前 − BET ＋ 払い戻し');
-      const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, last === 'xq' ? m.q : R.MULT[last] || 0); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
+      const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, last === 'xq' ? m.q : last === 'jp' ? R.JPR[m.jr] : R.MULT[last] || 0); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
+      assert.ok(Number.isInteger(m.jr) && (m.path.filter((c) => c === 'up').length >= 3 ? m.jr >= 0 && m.jr < R.JPR.length : m.jr === -1), 'JP ルーレットの目は最上段まで上がった時だけ ' + JSON.stringify(m));
       // 連打は断る・BET の上限・形
       assert.strictEqual((await call(tb, { t: 'mtower', bet: 1 })).status, 429, '続けて打つのは間をあける');
       now += 2000; assert.strictEqual((await call(tb, { t: 'mtower', bet: 11 })).status, 400, 'BET は 10 まで'); assert.strictEqual((await call(tb, { t: 'mtower', bet: 1.5 })).status, 400);
@@ -46,7 +47,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
       // 画面の報告は使わない：結果や払い戻しを送っても無視
       life.bob.coin = 100; W._resetSiteFiles(); now += 2000;
       const before = (await call(tb, { t: 'mtower', act: 'hi' })).j.coin;
-      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'] }); assert.strictEqual(r.j.coin, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= 60);
+      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'] }); assert.strictEqual(r.j.coin, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= Math.max(...R.JPR));
       // config.medalPusher.on ならみんな
       cfg.medalPusher.on = true; W._resetSiteConfig(); W._resetSiteFiles(); now += 2000;
       assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 200);
@@ -61,9 +62,22 @@ module.exports = function medalTests({ t, at, ROOT }) {
     for (const D of R.DRAW) assert.ok(Math.abs(Object.values(D).reduce((a, b) => a + b, 0) - 1) < 1e-9);
     const rtp = R.drawRtp(); assert.ok(rtp > 0.87 && rtp < 0.93, '見込み ' + rtp.toFixed(3));
     let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    let bet = 0, back = 0; const N = 400000;
-    for (let i = 0; i < N; i++) { const b = W.mtDrawBall(rnd); bet += 1; back += b.mult; assert.ok(b.path.length >= 1); }
+    // JP ルーレット（12/19）：受け口と rules で同じ目・目の平均は JP の倍率（60）と同じ（払い戻しは変わらない）
+    assert.deepStrictEqual(W.MT_JPR, R.JPR, 'JP ルーレットの目が同じ');
+    assert.strictEqual(R.JPR.reduce((a, b) => a + b, 0) / R.JPR.length, R.MULT.jp, '目の平均は MULT.jp');
+    let bet = 0, back = 0, top = 0; const N = 400000, jrN = new Array(R.JPR.length).fill(0);
+    for (let i = 0; i < N; i++) {
+      const b = W.mtDrawBall(rnd); bet += 1; back += b.mult; assert.ok(b.path.length >= 1);
+      const reach = b.path.filter((c) => c === 'up').length >= 3;
+      assert.ok(reach ? b.jr >= 0 && b.jr < R.JPR.length : b.jr === -1, '最上段まで上がった時だけ目を引く');
+      if (reach) { top++; jrN[b.jr]++; }
+      if (b.path[b.path.length - 1] === 'jp') assert.strictEqual(b.mult, R.JPR[b.jr], 'JP は止まった目の倍率');
+    }
+    assert.ok(top > 500, '最上段まで上がる球がある ' + top);
+    for (const n of jrN) assert.ok(Math.abs(n / top - 1 / R.JPR.length) < 0.03, 'どの目も同じ割合 ' + jrN.join(','));
     assert.ok(Math.abs(back / bet - rtp) < 0.03 && back / bet > 0.86 && back / bet < 0.94, `たくさん回した払い戻し ${(back / bet).toFixed(3)}（見込み ${rtp.toFixed(3)}）`);
+    // rules の drawBall も同じ形（画面の見本）
+    const d = R.drawBall(rnd); assert.ok('jr' in d && Number.isInteger(d.jr));
   });
 
   at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT・×1・×2 と UP 2 つ・倍率）と、ポケットの幅は全部同じ', async () => {
@@ -131,9 +145,12 @@ module.exports = function medalTests({ t, at, ROOT }) {
 
   at('メダルの塔：寸法（ポケットは手前が開いた箱で札は屋根の上・かべは輪のふちの内側・ガラスの前は低い・絵は当たりの形と同じ数から・結果は物理）', async () => {
     const P = await imp('js/medal/physics.js'), g = read('js/medal/game.js');
-    assert.ok(P.DIV_H < P.ROLL_UP - 0.008 && P.LIP_H < P.ROLL_UP - 0.008, '箱のかべ・ふちは、といの床より低い');
+    assert.ok(P.LIP_H < P.ROLL_UP - 0.008, '輪のふちは、といの床より低い');
+    assert.ok(P.DIV_H > 2 * P.BR, '12/19：仕切りのかべはボールの直径より高い（入ったボールがとなりへ越えない）');
     assert.ok(P.HOOD_H > P.DIV_H, '奥の屋根はかべより高い（箱に見える）');
-    for (let k = 0; k < 4; k++) { const RB = P.ringBoxes(k), st = P.ST[k]; for (const o of RB.div) { const r = Math.hypot(o.cx, o.cz); assert.ok(r + o.hu < st.R - 0.012 && r - o.hu > st.r, 'かべは輪の内'); } }
+    for (let k = 0; k < 4; k++) { const RB = P.ringBoxes(k), st = P.ST[k]; for (const o of RB.div) { const r = Math.hypot(o.cx, o.cz); assert.ok(r + o.hu < st.R - 0.012 && r - o.hu > st.r, 'かべは輪の内');
+      assert.ok(r + o.hu + P.BR <= P.RT(k) - P.TW, '高いかべも、といの上のボールには当たらない'); } }
+    for (let k = 0; k < 4; k++) { const tr = P.trough(k), w = 2 * tr.win * (tr.Rt - P.TW); assert.ok(w < 0.2 && w > 2 * P.BR + 2 * P.ILIP_R + 0.02, `12/19：入り口（前の窓）はせまい ${w.toFixed(3)}m`); }
     assert.ok(P.CAGE - P.ROD > P.BR, 'かごの中をボールが上がる');
     assert.ok(P.gateTop(0) === P.LIP_H && P.gateTop(1) - P.GATE_PL > 0 && P.gateTop(1) - P.GATE_PL < 2 * P.BR, '門：下がるとふちと同じ高さ・上がると板の下をボールが通れない');
     assert.ok(P.glassTop(P.FRONT) <= 0.1 && P.glassTop(P.FRONT + Math.PI) >= 0.18, 'ガラスは前が低く、うしろが高い');
@@ -145,6 +162,9 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールと絵のめり込みを早送りで確かめる仕組み');
+    assert.ok(/R\.JPR/.test(g) && /function rlStart\(jr\)/.test(g) && /rlStart\(B\.jr\)/.test(g) && /m\.jr/.test(g), '12/19：最上段の上の JP ルーレットは、受け口が決めた目（jr）で止まる');
+    assert.ok(/'arc-spin'/.test(g) && /'arc-stop'/.test(g), 'ルーレットの音');
+    assert.ok(/class="md-lv"/.test(g) && /STAGE_HEX\[k\]/.test(g), '12/19：段ごとの色といまの段の札');
     for (const f of ['js/medal/physics.js']) assert.ok(!/マイクラ|マインクラフト/.test(read(f)), f + '：使わない言葉');
   });
 

@@ -29,10 +29,14 @@ for (const [k, S] of STAGES.entries()) {
 export const LABEL = { out: 'OUT', out2: 'OUT', up: 'UP', x1: '×1', x2: '×2', x3: '×3', x6: '×6', x12: '×12', x15: '×15', xq: '×?', hold: 'HOLD', jp: 'JP' };
 export const MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 };
 export const XQ_MAX = 10; // ×? は 1〜10 倍のどれか（同じ割合）
+// JP ルーレット（12/19 本人：いちばん上の段に上がったら、その上の空いた所にルーレットを付けて回す）。
+//   最上段に上がった時に回り、止まった目がその回の JP の倍率になる（最上段で JP のポケットに入ったら BET×その倍率）。
+//   目は同じ割合で、平均は MULT.jp（60）と同じ。なので払い戻しの割合は前と変わらない（約 90%）。目を引くのも受け口（MT_JPR）
+export const JPR = [30, 60, 40, 100, 30, 50, 120, 40, 80, 50];
 
 // 1 段目の UP の門：下がっている → 上がる → 上がっている → 下がる（秒）。lift 1 で上がって UP の口をふさぐ。lift が 0.5 より下なら「下がっている」
 //   下がっている長さは毎回ちがう（決まった 16 回の並びをくり返す）。打つ時に門を見て合わせても、着く時の門は読めない（ねらい打ちで払い戻しが上がらない）
-export const GATE = { low: 3.8, move: 0.25, high: 0.1 };
+export const GATE = { low: 3.8, move: 0.25, high: 0.5 };
 export const GATE_LOWS = Array.from({ length: 16 }, (_, i) => 2.4 + 2.8 * (((i * 7 + 3) * 37) % 16) / 15);
 const cyc = (lo) => lo + GATE.high + GATE.move * 2;
 export const gatePeriod = GATE_LOWS.reduce((a, lo) => a + cyc(lo), 0); // 16 回でひとまわり
@@ -60,19 +64,20 @@ export const drawQ = (rng = Math.random) => 1 + Math.floor(rng() * XQ_MAX);
 //   受け口にも同じ表（MT_DRAW・mtDrawBall）がある（テストで同じか確かめる）。1 段目の UP は門の分だけ少ない（物理で多く打って測った割合 UP0）。のこりは OUT
 export const UP0 = 0.125;
 export const DRAW = ODDS.map((o, k) => (k ? { ...o } : { ...o, up: UP0, out: o.out + (o.up - UP0) }));
-// 1 球：{ path：段ごとに入ったポケット（例 ['up','hold','x6']）, q：×? の倍率（×? でなければ 0）, mult：BET にかける倍率 }
+// 1 球：{ path：段ごとに入ったポケット（例 ['up','hold','x6']）, q：×? の倍率（×? でなければ 0）,
+//         jr：JP ルーレットの止まる目（JPR の番号。最上段まで上がらなければ -1）, mult：BET にかける倍率 }
 export function drawBall(rnd = Math.random) {
-  const path = []; let k = 0;
+  const path = []; let k = 0, jr = -1;
   for (let i = 0; i < 40; i++) {
     let r = rnd(), c = null;
     for (const [q, p] of Object.entries(DRAW[k])) { c = q; if (r < p) break; r -= p; }
     path.push(c);
-    if (c === 'up' && k < DRAW.length - 1) { k++; continue; }
+    if (c === 'up' && k < DRAW.length - 1) { k++; if (k === DRAW.length - 1) jr = Math.floor(rnd() * JPR.length); continue; }
     if (c === 'hold') continue;
     break;
   }
   const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * XQ_MAX) : 0;
-  return { path, q, mult: last === 'xq' ? q : MULT[last] || 0 };
+  return { path, q, jr, mult: last === 'xq' ? q : last === 'jp' ? JPR[jr] : MULT[last] || 0 };
 }
 // 払い戻しの見込み（DRAW から。賭けた 1 枚あたり）
 export const drawRtp = () => (DRAW[0].up || 0) * stageEV(1) + (DRAW[0].x1 || 0) * MULT.x1 + (DRAW[0].x2 || 0) * MULT.x2;

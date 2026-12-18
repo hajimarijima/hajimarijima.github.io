@@ -16,9 +16,12 @@ export const NS = ST.length;
 export const RT = (k) => ST[k].R + 0.06; // といのまん中の半径
 export const TW = 0.05;                 // といの床の半分の幅
 export const ROLL_UP = 0.06;            // といの床（前のいちばん低い所）の高さ（輪の床から）
-export const DIV_H = 0.045;             // ポケットの箱の横のかべの高さ
+// 12/19 本人：仕切りの壁を高く（×2 に入ったと思ったら UP に移る、をなくす）。ボールの直径（0.08）より高いので、入ったボールは越えられない。
+//   かべの外のはしは DIV_OUT だけ輪のふちより内に止める。といの上のボール（まん中は RT−TW より外）とは、かべがどれだけ高くても当たらない
+export const DIV_H = 0.088;             // ポケットの箱の横のかべの高さ（前は 0.045）
 export const DIV_T = 0.008;             // 横のかべの厚さ
-export const HOOD_H = 0.06;             // 箱の奥の屋根の高さ
+export const DIV_OUT = 0.032;           // かべの外のはしと、輪の外のはしとの間（ここはふちの金の管が止める）
+export const HOOD_H = 0.1;              // 箱の奥の屋根の高さ（かべより高い）
 export const SIGN_H = 0.05;             // 屋根の上に立つ札の高さ
 export const LIP_H = 0.02, LIP_R = 0.008; // 輪の外のふち（金の管）の上のはしの高さ・管の太さ
 export const CAGE = 0.06, ROD = 0.004;  // 塔の中のかご（金の柱 3 本）
@@ -29,6 +32,9 @@ export const VALLEY = 0.045;            // といの谷の深さ（前と ±A �
 export const VTH = 0.45;                // これより速いと遠心力で外におしつけられる（m/s）。内へのかたむきはここから決める
 export const RAIL_R = 0.012, RAIL_OFF = 0.055, RAIL_UP = 0.016; // 外のレール（光る管）：太さ・まん中からの外への距離・床からの高さ
 export const ILIP_R = 0.008, ILIP_UP = 0.012;                    // 内のふち（窓の外）：太さ・床からの高さ
+// 前の窓（ボールがといからポケットへ落ちる入り口）の、まん中からはしまでの長さ（m）。12/19 本人：入り口が広すぎる → せまく。
+//   前は 1 段目で 0.2（窓の幅 40cm・ポケット 1.5 こ分）。今は 0.075（幅 15cm。ボールの直径 8cm＋内のふちのはしの玉 2 つが通る幅）
+export const WIN = 0.075;
 export const BOX = { t: 0.08, w: 0.12, h: 0.12 };               // 発射・出口の箱：といにそった長さ・はば・高さ
 export const CAP_T = 0.02;              // といのはしのせき
 export const GATE_UP = 0.085, GATE_PL = 0.04, GATE_T = 0.006; // 1 段目の UP の門：輪の外のふちの切れ目から出る板。上がった時の上のはし・板の高さ・厚さ（下がると上のはしがふちと同じ高さ）
@@ -63,7 +69,7 @@ export function trough(k) {
   if (TR[k]) return TR[k];
   const Rt = RT(k), th0 = FRONT - END, th1 = FRONT + END, Y = ST[k].Y;
   const C = VALLEY / (Rt * A) ** 2, tilt = (VTH * VTH) / (G * Rt);
-  const win = Math.min(0.2, 0.55 * A * Rt) / Rt;           // 前の窓（内のふちがない所）の半分の角度
+  const win = WIN / Rt;                                     // 前の窓（内のふちがない所）の半分の角度
   const right = k === 0;                                    // 1 段目は右のはしの箱から打つ。2 段目より上は左のはしの箱から出る
   const bw = BOX.t / Rt, cw = CAP_T / Rt;
   const box = right ? { a0: th0, a1: th0 + bw } : { a0: th1 - bw, a1: th1 };
@@ -77,10 +83,13 @@ const RC = [];
 function obb(a, rc, y, hu, hy, ht) { const ux = Math.cos(a), uz = Math.sin(a); return { cx: rc * ux, cy: y, cz: rc * uz, ux, uz, hu, hy, ht }; }
 export function ringBoxes(k) {
   if (RC[k]) return RC[k];
-  const { R: RR, r } = ST[k], L = layout(k), hd = HD(k), out = { div: [], hood: [], sign: [], gate: [] };
+  const { R: RR, r } = ST[k], L = layout(k), hd = HD(k), out = { div: [], divTop: [], hood: [], sign: [], gate: [] };
   for (let i = 0; i < L.N; i++) {
     const a = L.b[i + 1], half = (L.b[i + 1] - L.b[i]) / 2, c = L.c[i];
-    out.div.push(obb(a, (RR - 0.014 + r) / 2, DIV_H / 2, (RR - r - 0.016) / 2, DIV_H / 2, DIV_T / 2));
+    // かべ：箱（高さ DIV_H − 半分の厚さ）＋上のはしは丸い棒（ボールがかべの上に乗って止まらない。乗ってもどちらかへ転がり落ちる）
+    const hB = DIV_H - DIV_T / 2, rc = (RR - DIV_OUT + r + 0.001) / 2, hu = (RR - DIV_OUT - r - 0.001) / 2;
+    out.div.push(obb(a, rc, hB / 2, hu, hB / 2, DIV_T / 2));
+    out.divTop.push({ ux: Math.cos(a), uz: Math.sin(a), r0: rc - hu, r1: rc + hu, y: hB, rad: DIV_T / 2 });
     out.hood.push(obb(c, r + hd / 2, HOOD_H / 2, hd / 2, HOOD_H / 2, r * Math.sin(half) - DIV_T));
     out.sign.push(obb(c, r + hd - 0.006, HOOD_H + SIGN_H / 2, 0.004, SIGN_H / 2, (r + hd) * Math.sin(half) - 0.008));
     if (k === 0 && L.P[i] === 'up') out.gate.push({ c, half, rg: RR - 0.004, gh: half - 0.012 / RR });
@@ -247,6 +256,11 @@ export function collide(s, T, probe = false) {
         if (Math.abs(o.cx - lx) > 0.3 || Math.abs(o.cz - lz) > 0.3) continue;
         if (hitBox(lx, py, lz, o, C)) ringAct(0, name);
       }
+      for (const e of RB.divTop) { // かべの上のはしの丸い棒
+        const d = Math.max(e.r0, Math.min(e.r1, lx * e.ux + lz * e.uz)), qx = e.ux * d, qz = e.uz * d;
+        if (Math.abs(qx - lx) > BR + e.rad || Math.abs(qz - lz) > BR + e.rad) continue;
+        if (hitPoint(lx, py, lz, qx, e.y, qz, e.rad, C)) ringAct(0, 'しきりの上');
+      }
       if (RB.gate.length) {
         const l1 = gateAt(T).lift, l0 = gateAt(T - H).lift, vy = (gateTop(l1) - gateTop(l0)) / H;
         for (const g of RB.gate) for (const o of gateBoxes(g, l1)) if (hitBox(lx, py, lz, o, C)) ringAct(vy, '門');
@@ -276,6 +290,11 @@ export function stepBall(s, T) {
     s.settle = rel < 0.04 ? s.settle + H : 0;
     if (s.settle > 0.3 && s.cell < 0) { const phi = w * T, lx = s.x * Math.cos(phi) - s.z * Math.sin(phi), lz = s.x * Math.sin(phi) + s.z * Math.cos(phi); s.cell = pocketAt(k, Math.atan2(lz, lx)); }
   } else s.settle = 0;
+  // かべや屋根の上に乗ったまま輪といっしょに回る時（0.3 秒）は、台をゆらすつもりで横と少し内へ押す（ポケットへ落とす。外へは押さない：ふちを越えないように）
+  if (s.zone === 'ring' && s.cell < 0 && py > DIV_H + BR * 0.5 && r < st.R) {
+    s.perch = (s.perch || 0) + H;
+    if (s.perch > 0.3) { s.perch = 0; s.pn = (s.pn || 0) + 1; const sg = s.pn % 2 ? 1 : -1, f = 1 / Math.max(r, 1e-6); s.vx += (-s.z * f * sg * 0.2 - s.x * f * 0.05); s.vz += (s.x * f * sg * 0.2 - s.z * f * 0.05); }
+  } else s.perch = 0;
   // 長く止まらない時（しきりの上に乗った等。床の上でない時だけ）は、少しゆらす（横・内へ、向きを変えながら。台をゆらすつもり）
   if (s.t > 12 && s.cell < 0 && py > BR + 0.012 && Math.floor(s.t * 2) !== Math.floor((s.t - H) * 2)) {
     const n = Math.floor(s.t * 2), sg = n % 2 ? 1 : -1, f = 1 / Math.max(r, 1e-6);
