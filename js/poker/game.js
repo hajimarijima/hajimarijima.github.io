@@ -88,6 +88,8 @@ html,body{margin:0;height:100%;background:#2a2320;overscroll-behavior:none}
 @media (min-width:700px){.pk-grid.bl{grid-template-columns:repeat(4,1fr)}}
 .pk-note{font-size:12px;color:#8a6a4a;font-weight:700;white-space:nowrap;overflow:hidden;text-align:center}
 .pk-big{text-align:center;font-size:40px;line-height:46px;font-weight:900;color:#c2400e;white-space:nowrap}
+.pk-coin{width:16px;height:16px;image-rendering:pixelated;vertical-align:-3px;margin-right:3px}
+.pk-r2 .pk-coin{width:18px;height:18px;vertical-align:-4px;margin:0 2px 0 4px}
 .pk-big small{font-size:16px;color:#8a6a4a;margin-left:6px}
 .pk-r2 button:disabled{filter:grayscale(.8);opacity:.5;cursor:default;box-shadow:none}
 .pk-wait{position:fixed;inset:0;display:grid;place-items:center;background:#fff6e6;font:800 16px system-ui,sans-serif;color:#7a4a1e}
@@ -95,6 +97,7 @@ html,body{margin:0;height:100%;background:#2a2320;overscroll-behavior:none}
 @media (max-width:380px){.pk-my canvas{width:36px;height:50px}.pk-adj button{padding:0 6px}.pk-amt{min-width:58px}}
 `;
 const SPK = (on) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/>${on ? '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>' : '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'}</svg>`;
+const COIN = '<img class="pk-coin" src="icons/coin.svg" alt="島コイン">'; // 島コインはガチャのドット絵（12/19 本人：島コインの絵はどの画面でもそろえる）
 const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
 const SFX = { deal: ['arc-tick', 0.45], flip: ['arc-piko', 0.3], chip: ['arc-insert', 0.4], win: ['arc-payout', 0.5], check: ['arc-tick', 0.6], big: ['arc-jackpot', 0.5], lose: ['arc-miss', 0.45], turn: ['arc-small', 0.4] };
 
@@ -461,18 +464,18 @@ export async function openPoker(root, opts = {}) {
   function showLobby(err) {
     const C = rulesNow;
     started = false; bot.classList.add('idle');
-    myEl.replaceChildren(); $('.pk-info').innerHTML = `<b>ポーカー大会</b><span>参加料 ${fmt(C.fee)} 島コイン</span>`;
-    const pay = C.solo.slice(0, C.npc + 1).map((p, k) => `<span><i>${k + 1} 位</i>${fmt(CUP.soloPay(C, k + 1))}</span>`).join('');
+    myEl.replaceChildren(); $('.pk-info').innerHTML = `<b>ポーカー大会</b><span>参加料 ${COIN}${fmt(C.fee)}</span>`;
+    const pay = C.solo.slice(0, C.npc + 1).map((p, k) => `<span><i>${k + 1} 位</i><b>${COIN}${fmt(CUP.soloPay(C, k + 1))}</b></span>`).join('');
     const bl = C.blinds.map((b, k) => `<span><i>${k + 1}</i>${fmt(b[0])}/${fmt(b[1])}</span>`).join('');
     openOv(`<h2>ポーカー大会</h2>
-      <div class="pk-kv"><span>参加料</span><b>${fmt(C.fee)} 島コイン</b></div>
-      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : fmt(coinNow)}</b></div>
+      <div class="pk-kv"><span>参加料</span><b>${COIN}${fmt(C.fee)}</b></div>
+      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : COIN + fmt(coinNow)}</b></div>
       <div class="pk-kv"><span>チップ（みんな同じ）</span><b>${fmt(C.startChips)}</b></div>
       <div class="pk-kv"><span>きょう参加できる回数</span><b>あと ${leftNow} 回</b></div>
       <h3>順位でもらえる島コイン</h3><div class="pk-grid">${pay}</div>
       <h3>ブラインド（${Math.round(C.levelSec / 60)} 分ごとに上がる）</h3><div class="pk-grid bl">${bl}</div>
       <div class="pk-note">${err ? esc(err) : `相手は NPC ${C.npc} 人（NPC は島コインを受け取りません）`}</div>`);
-    r2.innerHTML = `<button type="button" data-a="home">もどる</button><button type="button" class="cupb" data-a="join"${leftNow > 0 ? '' : ' disabled'}>参加する（${fmt(C.fee)}）</button>`;
+    r2.innerHTML = `<button type="button" data-a="home">もどる</button><button type="button" class="cupb" data-a="join"${leftNow > 0 ? '' : ' disabled'}>参加する${COIN}${fmt(C.fee)}</button>`;
     say('<b>ポーカー大会</b>');
   }
   async function joinCup(btn) {
@@ -538,8 +541,8 @@ export async function openPoker(root, opts = {}) {
       .map((x) => `<span class="${x.i === 0 ? 'me' : ''}"><i>${x.r} 位</i>${esc(x.i === 0 ? 'あなた' : seatName(T.seats[x.i]))}</span>`).join('');
     openOv(`<h2>大会の結果</h2>
       <div class="pk-big">${rank} 位<small>/ ${T.seats.length} 人</small></div>
-      <div class="pk-kv"><span>もらった島コイン</span><b>${last ? '+' + fmt(got) : '—'}</b></div>
-      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : fmt(coinNow)}</b></div>
+      <div class="pk-kv"><span>もらった島コイン</span><b>${last ? COIN + '+' + fmt(got) : '—'}</b></div>
+      <div class="pk-kv"><span>持っている島コイン</span><b>${coinNow == null ? '—' : COIN + fmt(coinNow)}</b></div>
       <div class="pk-kv"><span>遊んだハンド</span><b>${handNo}</b></div>
       <h3>順位</h3><div class="pk-grid">${rows}</div>
       <div class="pk-note">${last ? (last.rank !== asked ? '順位は受け口が確かめた所までです' : 'NPC は島コインを受け取りません') : '島コインの集計ができませんでした'}</div>`);
