@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><script src="js/loginwall.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ポーカー | はじまり島</title>
+<meta name="robots" content="noindex">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f5a3a">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<!-- テキサスポーカー（ためし・管理者だけ）。中身は js/poker/game.js（画面）・table3d.js（テーブルと村人）・rules.js（決まり）・ai.js（村人の打ち方）。チップは端末（localStorage）だけ -->
+<main id="pk"></main>
+<script type="module" src="js/poker/app.js"></script>
+</body>
+</html>
