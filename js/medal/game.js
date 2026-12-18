@@ -69,6 +69,16 @@ html,body{margin:0;height:100%;background:#1d2a33;overscroll-behavior:none}
 .md-snd.off{color:#b9a58c}
 .md-cnt{flex:none;display:flex;align-items:center;gap:5px;height:36px;padding:0 12px 0 6px;border-radius:18px;background:#3a2a18;color:#ffe27a;font-weight:900;font-size:min(17px,4.4vw);white-space:nowrap;font-variant-numeric:tabular-nums;box-sizing:border-box}
 .md-cnt i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff3a8,#f2c440 55%,#b8861c);box-shadow:inset 0 0 0 2px #a87414}
+.md-wal{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.md-wal .md-cnt{height:30px}
+.md-cnt i.md{background:radial-gradient(circle at 38% 34%,#ffffff,#d8dde4 50%,#8a94a0);box-shadow:inset 0 0 0 2px #6a7480,inset 0 0 0 5px #c4ccd6}
+.md-ic{display:flex;align-items:center;gap:3px;font-weight:800;font-size:11px;line-height:13px;color:#7a4a1e;white-space:nowrap;font-variant-numeric:tabular-nums}
+.md-ic i{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff3a8,#f2c440 55%,#b8861c)}
+.md-buy{flex:none;height:28px;padding:0 10px;border:2px solid #b8540e;border-radius:10px;background:linear-gradient(#fff3a0,#ffc838);color:#7a2a08;font:900 12px system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-sizing:border-box}
+.md-buy:disabled{filter:grayscale(.7);opacity:.5;cursor:default}
+.md-buy.go{animation:mdgo .7s ease-in-out infinite alternate}
+.md-buy .l{display:none}
+@media (min-width:600px){.md-buy .s{display:none}.md-buy .l{display:inline}}
 .md-cnt.pop{animation:mdpop .35s ease-out}
 @keyframes mdpop{0%{transform:scale(1.18)}100%{transform:none}}
 .md-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none}
@@ -115,32 +125,34 @@ export function openMedal(root, opts = {}) {
   const now = opts.now || (() => Date.now());
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
-  <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><span class="md-cnt" aria-label="持っている島コイン"><i></i><span>0</span></span></div>
+  <div class="md-top"><a class="md-back" href="play.html">${BACK}<span>もどる</span></a><b class="md-title">メダルの塔</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン"><i></i>島コイン <span>0</span></span></div></div>
   <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>
-    <div class="md-row"><span class="md-lab">獲得</span><span class="md-get">0 枚</span></div>
+    <div class="md-row"><span class="md-lab">獲得</span><span class="md-get">0 枚</span><button type="button" class="md-buy"><span class="s">島コイン100でメダル10</span><span class="l">メダルを買う（島コイン 100 でメダル 10 枚）</span></button></div>
   </div><button type="button" class="md-fire">ボール発射</button></div></div>`;
   const $ = (s) => root.querySelector(s);
-  const stageEl = $('.md-stage'), cntEl = $('.md-cnt'), cntN = $('.md-cnt span'), sayEl = $('.md-say'), sndBtn = $('.md-snd'), fireBtn = $('.md-fire'), betEl = $('.md-bet'), getEl = $('.md-get');
+  const stageEl = $('.md-stage'), cntEl = $('.md-cnt'), cntN = $('.md-cnt span'), sayEl = $('.md-say'), sndBtn = $('.md-snd'), fireBtn = $('.md-fire'), betEl = $('.md-bet'), getEl = $('.md-get'), buyBtn = $('.md-buy'), icN = $('.md-ic span');
   const arws = [...root.querySelectorAll('.md-arw')];
   const drawSnd = () => { const on = soundOn(); sndBtn.innerHTML = SPK(on); sndBtn.classList.toggle('off', !on); sndBtn.setAttribute('aria-label', on ? '音を消す' : '音を出す'); };
   sndBtn.onclick = () => { setSound(!soundOn()); drawSnd(); }; drawSnd();
 
-  // ---------- 島コイン（12/18 本人：メダルを島コインに） ----------
+  // ---------- メダル（12/19 本人「島コイン100でメダル10」） ----------
+  //   島コイン 100 枚でメダル 10 枚を買い（{ act: 'buy' }）、メダルで遊ぶ。W.n はメダル、W.c は島コイン。メダルを島コインには戻さない
   //   賭けるのも、もらうのも島コイン。数えるのも 1 球の結果を決めるのも受け口（opts.backend ＝ /play/coin { t: 'mtower', bet }）。
   //   画面は返ってきた結果（path・q・win）どおりにボールを導いて見せるだけ。opts.backend がない時（手元の確かめ）は見本：島コイン 10000 枚・結果は rules で引く
   const live = typeof opts.backend === 'function';
   const betMax = Math.min(R.BET_MAX, (opts.info && opts.info.betMax) || R.BET_MAX);
-  let W = { n: live ? Math.max(0, Math.floor(Number(opts.coin) || 0)) : 10000, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.floor(Number(lsGet(BET_KEY)) || 1))) };
+  const BUY = { coin: 100, medal: 10, ...((opts.info && opts.info.buy) || {}) };
+  let W = { n: live ? Math.max(0, Math.floor(Number(opts.info && opts.info.medals) || 0)) : 100, c: live ? Math.max(0, Math.floor(Number(opts.coin) || 0)) : 10000, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.floor(Number(lsGet(BET_KEY)) || 1))) };
   let pending = false, coinAfter = null;
   const saveW = () => lsSet(BET_KEY, W.bet);
   let shownN = -1;
-  const drawCnt = () => { if (shownN === W.n) return; const up = W.n > shownN && shownN >= 0; shownN = W.n; cntN.textContent = String(W.n); if (up) { cntEl.classList.remove('pop'); void cntEl.offsetWidth; cntEl.classList.add('pop'); } };
-  let sayT = 0;
-  const DEF = () => (W.n < W.bet ? '島コインが<b>足りません</b>' : 'BET を決めて<b>ボール発射</b>');
+  const drawCnt = () => { icN.textContent = String(W.c); if (shownN === W.n) return; const up = W.n > shownN && shownN >= 0; shownN = W.n; cntN.textContent = String(W.n); if (up) { cntEl.classList.remove('pop'); void cntEl.offsetWidth; cntEl.classList.add('pop'); } };
+  let sayT = 0, lastDef = '';
+  const DEF = () => (W.n < W.bet ? (W.c >= BUY.coin ? 'メダルが<b>足りません</b>（下で買えます）' : 'メダルも島コインも<b>足りません</b>') : 'BET を決めて<b>ボール発射</b>');
   const say = (html, sec = 2.4, big = false) => { sayEl.innerHTML = html; sayEl.classList.toggle('big', big); sayT = sec; };
-  say(live ? '<b>島コイン</b>で遊ぶよ' : '見本（手元だけ）', 3);
+  say(live ? '<b>メダル</b>で遊ぶよ' : '見本（手元だけ）', 3);
 
   // ---------- 3D ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.shot });
@@ -433,9 +445,9 @@ export function openMedal(root, opts = {}) {
   }
   function launch() { const sp = pickSpeed(B.k); if (sp === null) return; B.ph = 'roll'; B.t = 0; B.lt = T; B.sp = sp; B.s = P.makeBall(B.k, T, sp); ball.scale.setScalar(1); sfx('arc-tick', { vol: 0.4 }); }
   // 発射：受け口が島コインから BET を引いて結果を返す → その結果どおりに打つ
-  const errText = (e) => (e && e.code === 'limit' ? 'きょうの回数はおしまい' : e && e.code === 'fast' ? '少し待ってから発射してね' : e && /足りない/.test(String(e.code)) ? '島コインが<b>足りません</b>' : e && e.code === 'forbidden' ? 'メダルの塔は準備中です' : 'うまく発射できませんでした');
+  const errText = (e) => (e && e.code === 'limit' ? 'きょうの回数はおしまい' : e && e.code === 'fast' ? '少し待ってから発射してね' : e && /メダルが足りない/.test(String(e.code)) ? 'メダルが<b>足りません</b>' : e && /足りない/.test(String(e.code)) ? '島コインが<b>足りません</b>' : e && e.code === 'forbidden' ? 'メダルの塔は準備中です' : 'うまく発射できませんでした');
   function start(bet, j) {
-    const m = j.mtower; pending = false; coinAfter = Math.max(0, Math.floor(Number(j.coin) || 0));
+    const m = j.mtower; pending = false; coinAfter = Math.max(0, Math.floor(Number(m.medals) || 0)); if (Number.isFinite(j.coin)) W = { ...W, c: j.coin }; // coinAfter：払い戻しを足した後のメダル
     W = { ...W, n: Math.max(0, coinAfter - m.win) }; forceSeq = [...m.path];
     sfx('arc-insert', { vol: 0.6 });
     B = { k: 0, bet, win: m.win, q: m.q, path: m.path, jr: Number.isInteger(m.jr) && m.jr >= 0 && m.jr < R.JPR.length ? m.jr : R.JPR.indexOf(R.MULT.jp) }; ball.visible = true; ready(0); // jr がない（古い受け口）時は ×60 の目
@@ -445,7 +457,7 @@ export function openMedal(root, opts = {}) {
     const seq = forceSeq && forceSeq.length ? [...forceSeq] : null;
     const r = seq ? { path: seq, q: seq[seq.length - 1] === 'xq' ? R.drawQ() : 0, jr: seq.filter((c) => c === 'up').length >= NS - 1 ? (Number.isInteger(forceJr) ? forceJr : Math.floor(Math.random() * R.JPR.length)) : -1 } : R.drawBall();
     const last = r.path[r.path.length - 1], mult = last === 'xq' ? r.q : last === 'jp' ? R.JPR[r.jr] : R.MULT[last] || 0;
-    return { coin: W.n - bet + bet * mult, mtower: { path: r.path, q: r.q, jr: r.jr, mult, win: bet * mult } };
+    return { coin: W.c, mtower: { medals: W.n - bet + bet * mult, path: r.path, q: r.q, jr: r.jr, mult, win: bet * mult } };
   }
   function fire() {
     if (B || pending || W.n < W.bet) return false;
@@ -454,7 +466,7 @@ export function openMedal(root, opts = {}) {
     if (!live) { start(bet, demoBall(bet)); return true; }
     pending = true; drawUI(); say('…', 9);
     opts.backend({ t: 'mtower', bet }).then((j) => { if (j && j.mtower && Array.isArray(j.mtower.path)) start(bet, j); else throw new Error('bad'); })
-      .catch((e) => { pending = false; if (e && e.body && Number.isFinite(e.body.coin)) W = { ...W, n: e.body.coin }; say(errText(e), 3); drawUI(); });
+      .catch((e) => { pending = false; if (e && e.body && e.body.mtower && Number.isFinite(e.body.mtower.medals)) W = { ...W, n: e.body.mtower.medals }; say(errText(e), 3); drawUI(); });
     return true;
   }
   function land() { // ポケットに止まった時
@@ -551,7 +563,21 @@ export function openMedal(root, opts = {}) {
     arws[0].disabled = busy || W.bet <= R.BET_MIN; arws[1].disabled = busy || W.bet >= Math.min(betMax, Math.max(R.BET_MIN, W.n));
     fireBtn.disabled = busy || W.n < W.bet; fireBtn.classList.toggle('go', !fireBtn.disabled);
     getEl.textContent = `${lastGet} 枚`;
+    buyBtn.disabled = busy || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < W.bet); drawCnt();
   };
+  // メダルを買う：島コイン BUY.coin 枚 → メダル BUY.medal 枚（受け口が数える。見本は手元で数える）
+  let buying = false;
+  function buy() {
+    if (B || pending || buying || W.c < BUY.coin) return false;
+    sfxUnlock();
+    const got = (n, c) => { W = { ...W, n, c }; sfx('arc-insert', { vol: 0.6 }); say(`<b>メダル ${BUY.medal} 枚</b>を買った`, 2.4, true); drawUI(); };
+    if (!live) { got(W.n + BUY.medal, W.c - BUY.coin); return true; }
+    buying = true; drawUI();
+    opts.backend({ t: 'mtower', act: 'buy', n: 1 }).then((j) => { buying = false; if (!j || !j.mtower || !Number.isFinite(j.mtower.medals)) throw new Error('bad'); got(j.mtower.medals, Math.max(0, Math.floor(Number(j.coin) || 0))); })
+      .catch((e) => { buying = false; say(e && /足りない/.test(String(e.code)) ? '島コインが<b>足りません</b>' : 'うまく買えませんでした', 3); drawUI(); });
+    return true;
+  }
+  buyBtn.onclick = () => buy();
   const setBet = (b) => { W = { ...W, bet: Math.min(betMax, Math.max(R.BET_MIN, Math.min(Math.floor(b) || 1, Math.max(R.BET_MIN, W.n)))) }; saveDirty = true; };
   for (const b of arws) b.onclick = () => { if (B || pending) return; setBet(W.bet + +b.dataset.d); sfx('arc-tick', { vol: 0.4 }); drawUI(); };
   fireBtn.onclick = () => fire();
@@ -624,7 +650,8 @@ export function openMedal(root, opts = {}) {
     const t0 = performance.now(); advance(dt); camTick(dt); fxTick(dt);
     ballLight.intensity = B && ball.visible ? 1.4 : 0; if (B) ballLight.position.copy(bp).y += 0.06;
     if (jpFlash > 0) jpFlash -= dt;
-    if (sayT > 0) { sayT -= dt; if (sayT <= 0) { sayEl.innerHTML = B ? (B.k ? `${R.STAGES[B.k].name}` : 'ころころ…') : DEF(); sayEl.classList.remove('big'); } }
+    if (sayT <= 0 && !B) { const d = DEF(); if (d !== lastDef) { lastDef = d; sayEl.innerHTML = d; sayEl.classList.remove('big'); } } else lastDef = ''; // 待っている間の案内（メダルが足りない時は買う案内）
+    if (sayT > 0) { sayT -= dt; if (sayT <= 0) { sayEl.innerHTML = B ? 'ころころ…' : DEF(); sayEl.classList.remove('big'); } }
     const fast = jpFlash > 0 || RL.on || RL.flash > 0 || (B && B.ph === 'sit' && B.code !== 'out' && B.code !== 'out2');
     // いまの段：右上の札を光らせ、その段を前から明るく照らす（段が変わる時だけ、カメラといっしょに移る）
     // 段の名前の帯：寄っている時は、いまの段とその下だけ見せる（上の段の帯が大きく入って、どの段か分かりにくくならないように）
@@ -673,7 +700,7 @@ export function openMedal(root, opts = {}) {
     get wallet() { return W; }, get ball() { return B && { ph: B.ph, t: B.t, k: B.k, code: B.code, cell: B.cell, pos: bp.toArray(), zone: B.s && B.s.zone, lt: B.lt, sp: B.sp }; },
     // 1 こまにかかった時間（ms の平均。js：物理と動き、gl：描く命令）。reset で 0 から
     perf: (reset) => { const o = { frames: perf.n, js: perf.js / Math.max(1, perf.n), gl: perf.gl / Math.max(1, perf.n) }; if (reset) { perf.n = 0; perf.js = 0; perf.gl = 0; } return o; },
-    get gate() { return R.gateAt(T); }, fire, ballHits, sweep, pause,
+    get gate() { return R.gateAt(T); }, fire, buy, ballHits, sweep, pause,
     setBet: (b) => { setBet(b); drawUI(); }, setN: (n) => { if (!live) { W = { ...W, n }; drawUI(); } },
     force: (seq, jr = null) => { forceSeq = seq ? [...seq] : null; forceJr = jr; },
     get roulette() { return { on: RL.on, done: RL.done, jr: RL.jr, rot: wheel.rotation.y, front: ((Math.round(-wheel.rotation.y / SEG) % NJ) + NJ) % NJ }; },

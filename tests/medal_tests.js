@@ -9,14 +9,14 @@ module.exports = function medalTests({ t, at, ROOT }) {
   const J = (s) => Date.parse(s + '+09:00'); // 日本時間
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-  at('メダルの塔：島コインで遊ぶ（受け口が BET を引いて結果を引き、払い戻しを足す・足りない時は打てない・staff 以外は断る・連打と 1 日の回数）', async () => {
+  at('メダルの塔：島コイン 100 でメダル 10 を買い、メダルで遊ぶ（受け口が BET を引いて結果を引き、払い戻しをメダルに足す・足りない時・日をまたいでも残る・staff 以外は断る・連打）', async () => {
     const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/medal/rules.js');
     W._resetSiteConfig(); W._resetSiteFiles();
     const config = JSON.parse(read('data/config.json'));
     const store = new Map(); let puts = [];
     const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts.push(k); store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
     const cfg = { ...config, coin: { ...(config.coin || {}), on: true }, medalPusher: { on: false } };
-    const life = { bob: { level: 3, slots: 8, coin: 30, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] }, cat: { level: 3, slots: 8, coin: 3, inv: [] } };
+    const life = { bob: { level: 3, slots: 8, coin: 1000, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] }, cat: { level: 3, slots: 8, coin: 50, inv: [] } };
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); return new Response('{}', { status: 404 }); };
     try {
@@ -28,26 +28,37 @@ module.exports = function medalTests({ t, at, ROOT }) {
       // staff 以外は断る（config.medalPusher.on が false の間）
       assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 403, 'staff でない人は断る');
       assert.strictEqual((await call(ta, { t: 'mtower', bet: 1 })).status, 403);
-      // 開いた時：数を返すだけで書かない
+      // 開いた時：メダルと島コインの数を返すだけで書かない
       puts = []; let r = await call(tb, { t: 'mtower', act: 'hi' });
-      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.coin, 30); assert.strictEqual(r.j.mtower.ready, 1); assert.strictEqual(r.j.mtower.betMax, 10); assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:')), [], '開くだけなら書かない ' + puts.join(','));
-      // 打つ：BET が減り、払い戻しが増える（結果は受け口が引く）
-      r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
-      const m = r.j.mtower; assert.ok(Array.isArray(m.path) && m.path.length >= 1); assert.strictEqual(m.win, 5 * m.mult); assert.strictEqual(r.j.coin, 30 - 5 + m.win, '残高 = 前 − BET ＋ 払い戻し');
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.coin, 1000); assert.strictEqual(r.j.mtower.ready, 1); assert.strictEqual(r.j.mtower.betMax, 10); assert.strictEqual(r.j.mtower.medals, 0);
+      assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:') || k.startsWith('mt:')), [], '開くだけなら書かない ' + puts.join(','));
+      // メダルがない時は打てない（島コインからは引かない）
+      r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 400); assert.ok(/メダルが足りない/.test(r.j.error)); assert.strictEqual((await call(tb, { t: 'mtower', act: 'hi' })).j.coin, 1000);
+      // 買う（12/19 本人「島コイン100でメダル10」）：島コイン 100 → メダル 10。何口か（1〜10）
+      r = await call(tb, { t: 'mtower', act: 'buy', n: 1 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j)); assert.strictEqual(r.j.coin, 900); assert.strictEqual(r.j.mtower.medals, 10); assert.strictEqual(r.j.mtower.bought, 10);
+      r = await call(tb, { t: 'mtower', act: 'buy', n: 2 }); assert.strictEqual(r.j.coin, 700); assert.strictEqual(r.j.mtower.medals, 30);
+      for (const n of [0, 11, 1.5, '2']) assert.strictEqual((await call(tb, { t: 'mtower', act: 'buy', n })).status, 400, '口数は 1〜10 ' + n);
+      assert.strictEqual(W.MT_BUY.coin, 100); assert.strictEqual(W.MT_BUY.medal, 10);
+      // 打つ：BET はメダルから引き、払い戻しもメダルに足す（島コインは変わらない）。書くのは mt: を 1 回だけ
+      puts = []; r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      const m = r.j.mtower; assert.ok(Array.isArray(m.path) && m.path.length >= 1); assert.strictEqual(m.win, 5 * m.mult); assert.strictEqual(m.medals, 30 - 5 + m.win, 'メダル = 前 − BET ＋ 払い戻し'); assert.strictEqual(r.j.coin, 700, '島コインは変わらない');
+      assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:') || k.startsWith('mt:')), ['mt:bob'], '1 球の書き込みは mt: を 1 回だけ ' + puts.join(','));
       const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, last === 'xq' ? m.q : last === 'jp' ? R.JPR[m.jr] : R.MULT[last] || 0); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
       assert.ok(Number.isInteger(m.jr) && (m.path.filter((c) => c === 'up').length >= 3 ? m.jr >= 0 && m.jr < R.JPR.length : m.jr === -1), 'JP ルーレットの目は最上段まで上がった時だけ ' + JSON.stringify(m));
       // 連打は断る・BET の上限・形
       assert.strictEqual((await call(tb, { t: 'mtower', bet: 1 })).status, 429, '続けて打つのは間をあける');
       now += 2000; assert.strictEqual((await call(tb, { t: 'mtower', bet: 11 })).status, 400, 'BET は 10 まで'); assert.strictEqual((await call(tb, { t: 'mtower', bet: 1.5 })).status, 400);
-      // 足りない時は打てない（数は変わらない）
+      // 島コインが足りない時は買えない（数は変わらない）
       store.set('staff:cat', JSON.stringify({ v: 'cat' })); const tc = await W.issueMe(env, 'cat', Date.parse('2026-12-18T03:00:00Z'));
-      r = await call(tc, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 400, '足りない'); assert.ok(/足りない/.test(r.j.error));
-      assert.strictEqual((await call(tc, { t: 'mtower', act: 'hi' })).j.coin, 3, '足りない時は数が変わらない');
-      assert.strictEqual((await call(tc, { t: 'mtower', bet: 3 })).status, 200, 'ちょうどなら打てる');
+      r = await call(tc, { t: 'mtower', act: 'buy', n: 1 }); assert.strictEqual(r.status, 400, '足りない'); assert.ok(/島コインが足りない/.test(r.j.error));
+      r = await call(tc, { t: 'mtower', act: 'hi' }); assert.strictEqual(r.j.coin, 50, '足りない時は数が変わらない'); assert.strictEqual(r.j.mtower.medals, 0);
       // 画面の報告は使わない：結果や払い戻しを送っても無視
-      life.bob.coin = 100; W._resetSiteFiles(); now += 2000;
-      const before = (await call(tb, { t: 'mtower', act: 'hi' })).j.coin;
-      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'] }); assert.strictEqual(r.j.coin, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= Math.max(...R.JPR));
+      now += 2000; const before = (await call(tb, { t: 'mtower', act: 'hi' })).j.mtower.medals;
+      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'], medals: 9999 }); assert.strictEqual(r.j.mtower.medals, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= Math.max(...R.JPR));
+      const kept = r.j.mtower.medals;
+      // 日をまたいでもメダルは残る（その日の回数だけ 0 から）
+      now += 86400e3; W._resetSiteFiles(); r = await call(tb, { t: 'mtower', act: 'hi' });
+      assert.strictEqual(r.j.mtower.medals, kept, '次の日もメダルは同じ'); assert.strictEqual(r.j.mtower.left, W.MT.perDay, '回数は日ごと');
       // config.medalPusher.on ならみんな
       cfg.medalPusher.on = true; W._resetSiteConfig(); W._resetSiteFiles(); now += 2000;
       assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 200);
@@ -158,7 +169,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/P\.ringBoxes\(k\)/.test(g) && /P\.troughBoxes\(k\)/.test(g) && /P\.gateBoxes\(g, 0\)/.test(g) && /tr\.h\(/.test(g), '絵は当たりの形（physics.js）と同じ数から作る');
     assert.ok(/P\.stepBall\(s, T\)/.test(g) && /P\.makeBall\(/.test(g) && !/R\.draw\(|R\.shot\(/.test(g), 'ボールは物理で動く（受け口の結果になる強さで打つ）');
     assert.ok(/t: 'mtower', bet/.test(g) && !/localStorage\.setItem\([^)]*coin/i.test(g) && !/medal\.wallet/.test(g), '島コインは受け口が数える（端末の財布はない）');
-    assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
+    assert.ok(/act: 'buy'/.test(g) && /md-buy/.test(g) && /medals/.test(read('js/medal/app.js')), '12/19：メダルを買うボタンと、メダルの数'); assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
     assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールと絵のめり込みを早送りで確かめる仕組み');

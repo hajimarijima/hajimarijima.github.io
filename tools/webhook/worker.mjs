@@ -3247,13 +3247,17 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 export const PARK_PRICE = 50; // 遊園地の入園（島コイン。js/townevents.js のカードと同じ数）
 export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイン。js/dailycoin.js の画面と同じ数）
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
-//                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' }（メダルの塔：上の MT。結果はここで引く）
+//                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' } | { t: 'mtower', act: 'buy', n }（メダルの塔：上の MT。結果はここで引く）
 // ---------- メダルの塔（medal.html。12/18 本人：メダルを島コインに。結果はここで決める） ----------
-//   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）を島コインから引き、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
+//   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）をメダルから引き（12/19 から。下の MT_BUY）、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
 //   js/medal/rules.js の DRAW と同じ割合でここで引いて、払い戻しもここで足す。画面は返った結果どおりにボールを導くだけ（画面の報告は使わない）。
 //   { t: 'mtower', act: 'hi' }：開いた時に 1 回（島コインの数と、受け口がこの遊びを知っているか）。config.medalPusher.on が false の間は管理者（staff）だけ。
-//   1 日 MT.perDay 回まで・続けて打つのは MT.gapMs あける。書くのはその日の記録（pd）を 1 球 1 回だけ（KV ではなく D1。STORE_MODE）
+//   1 日 MT.perDay 回まで・続けて打つのは MT.gapMs あける。書くのは mt:<村人> を 1 球 1 回だけ（KV ではなく D1。STORE_MODE）
+//   12/19 本人「島コイン100でメダル10」：島コインで直接賭けず、{ act: 'buy', n }（1〜MT_BUY.max 口）で島コイン MT_BUY.coin×n 枚 → メダル MT_BUY.medal×n 枚。
+//   メダルの数は mt:<村人>（期限なし。日をまたいでも消えない）に { m: メダル, d: その日（JST）, n: その日に打った数, at: 最後に打った時刻 }。
+//   打つ時は BET をメダルから引き、払い戻しもメダルに足す。書くのは mt: を 1 球 1 回だけ（pd は書かない）。メダルを島コインに戻すことはしない（まだ本人に聞いていない）
 export const MT = { betMax: 10, perDay: 500, gapMs: 1200 };
+export const MT_BUY = { coin: 100, medal: 10, max: 10 };
 export const MT_POCKETS = [
   ['up', 'out', 'x1', 'out2', 'x2', 'out', 'x1', 'up', 'out2', 'x1', 'out', 'x2', 'out2', 'out'],
   ['x1', 'x2', 'xq', 'x1', 'x2', 'up', 'x1', 'x2', 'xq', 'x1', 'x2', 'up'],
@@ -3377,17 +3381,26 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
   if (t === 'mtower') { // メダルの塔（上の MT）
     const mp = cfg && cfg.medalPusher && cfg.medalPusher.on;
     if (!mp && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
-    const info = { betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - (day.mt || 0)) };
-    if (body.act === 'hi') return view({ mtower: { ready: 1, ...info } }); // 読むだけ（書かない）
+    const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
+    if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
+    if (w.d !== d0) { w.d = d0; w.n = 0; } // 打った数はその日（JST）ごと。メダルはそのまま
+    const info = () => ({ betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - w.n), medals: w.m, buy: MT_BUY });
+    if (body.act === 'hi') return view({ mtower: { ready: 1, ...info() } }); // 読むだけ（書かない）
+    if (body.act === 'buy') { // 島コイン → メダル（戻すことはしない）
+      const n = body.n == null ? 1 : body.n;
+      if (!Number.isInteger(n) || n < 1 || n > MT_BUY.max) return res({ error: 'bad op' }, 400);
+      if (!(await pay(MT_BUY.coin * n, 'medal'))) return res({ error: '島コインが足りない' }, 400);
+      await save(); w.m += MT_BUY.medal * n; await kv.put(mk, JSON.stringify(w)); // 島コインを引いてから、メダルを足す
+      return view({ mtower: { ...info(), bought: MT_BUY.medal * n } });
+    }
     const bet = body.bet;
     if (!Number.isInteger(bet) || bet < 1 || bet > MT.betMax) return res({ error: 'bad op' }, 400);
-    if ((day.mt || 0) >= MT.perDay) return res({ error: 'limit' }, 429);
-    if (day.mtAt && nowMs - day.mtAt < MT.gapMs) return res({ error: 'fast' }, 429); // 連打
-    if (!(await pay(bet, 'medal'))) return res({ error: '島コインが足りない' }, 400);
+    if (w.n >= MT.perDay) return res({ error: 'limit' }, 429);
+    if (w.at && nowMs - w.at < MT.gapMs) return res({ error: 'fast' }, 429); // 連打
+    if (w.m < bet) return res({ error: 'メダルが足りない', mtower: info() }, 400);
     const r = mtDrawBall(wsRnd(env)), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
-    day.mt = (day.mt || 0) + 1; day.mtAt = nowMs;
-    if (win > 0) dayCoin(day, win, 'medal', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 払い戻しは 1 日の上限に数えない（賭けた分から出るので）
-    await save(); return view({ mtower: { ...info, left: Math.max(0, MT.perDay - day.mt), bet, path: r.path, q: r.q, jr: r.jr, mult: r.mult, win } });
+    w.m += win - bet; w.n += 1; w.at = nowMs; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
+    return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, mult: r.mult, win } });
   }
   return res({ error: 'bad op' }, 400);
 }
