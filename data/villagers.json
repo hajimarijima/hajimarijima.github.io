@@ -4508,5 +4508,23 @@
   "display": "ayu.y0305",
   "via": "dm",
   "joinedAt": "21:51"
+ },
+ {
+  "key": "af4954f2e3",
+  "igId": "2daa808d079fc757",
+  "name": "rin_rin2423",
+  "userHash": "68952f0bd39ee1be",
+  "skin": 23,
+  "joined": "2026-12-18",
+  "joinedDay": 12,
+  "source": "comment",
+  "birthday": "04-23",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "skinBody": "female",
+  "hidden": false,
+  "display": "rin_rin2423",
+  "joinedAt": "23:09"
  }
 ]
