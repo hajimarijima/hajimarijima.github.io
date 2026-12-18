@@ -50,7 +50,7 @@ export function padInput(stick, knob, buttons, base = null) {
   stick.addEventListener('pointerdown', sdown); stick.addEventListener('pointermove', smove); stick.addEventListener('pointerup', sup); stick.addEventListener('pointercancel', sup);
   const offs = [];
   for (const b of buttons) {
-    const k = b.dataset.k, on = (e) => { held.add(k); b.classList.add('on'); b.setPointerCapture && b.setPointerCapture(e.pointerId); e.preventDefault(); }, off = () => { held.delete(k); b.classList.remove('on'); };
+    const k = b.dataset.k, on = (e) => { held.add(k); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); }, off = () => { held.delete(k); b.classList.remove('on'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
     offs.push(() => { b.removeEventListener('pointerdown', on); b.removeEventListener('pointerup', off); b.removeEventListener('pointercancel', off); b.removeEventListener('lostpointercapture', off); });
   }

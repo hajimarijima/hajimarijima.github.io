@@ -172,31 +172,35 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(R.NPCS.length >= 3 && R.NPCS.every((n) => R.RANK[n.rank] && n.name && Number.isInteger(n.skin) && R.SKILL_OF[n.job]));
   });
 
-  t('対戦：管理者だけ（遊ぶのタイル・ページの関所）・入力を作る所は分けてある（人どうしに替えられる）・受け口は使わない・魔法陣なし・決まりの言葉', () => {
+  t('対戦：管理者だけ（遊ぶのタイル・ページの関所）・入力を作る所は分けてある（人どうしに替えられる）・受け口は使わない・スキルは魔法陣・決まりの言葉', () => {
     const m = read('js/play/main.js');
     assert.ok(/const pvpOn = !guest && bagStaff;/.test(m), 'タイルは管理者（bagStaff）だけ');
     assert.ok(/\.\.\.\(pvpOn \? \['pvp'\] : \[\]\)/.test(m) && /pvp: \['swords', '対戦'\]/.test(m) && /if \(k === 'pvp'\) \{ location\.assign\('pvp\.html'\); return; \}/.test(m));
     const h = read('pvp.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/pvp\/app\.js/.test(h) && /viewport-fit=cover/.test(h));
-    const a = read('js/pvp/app.js'), r = read('js/pvp/rules.js'), g = read('js/pvp/game.js'), o = read('js/pvp/opponent.js');
+    const a = read('js/pvp/app.js'), r = read('js/pvp/rules.js'), g = read('js/pvp/game.js'), o = read('js/pvp/opponent.js'), x = read('js/pvp/fx.js'), ps = read('js/pvp/pose.js');
     assert.ok(/W\.me\.staff/.test(a) && /canPlay\(\{ local, staff \}\)/.test(a) && /showLocked/.test(a), 'ほかの人は「準備中」');
     assert.ok(/export const canPlay = \(\{ local, staff \}\) => !!\(local \|\| staff\)/.test(r), 'config で皆に開くスイッチはまだない');
     assert.ok(/'admin'/.test(a), '管理者は admin と出す');
     assert.ok(/makeOpponent/.test(g) && /opp\.read\(S, 'b'\)/.test(g) && /export function npcInput/.test(o) && /export function keyInput/.test(o) && /export function padInput/.test(o), '入力は read(S, side) の形（NPC・人・通信を入れ替えられる）');
     assert.ok(!/from '\.\/game|document|window/.test(r), '決まりは画面を使わない');
-    const code = [a, r, g, o].join('\n').replace(/\/\/.*$/gm, '');
+    const code = [a, r, g, o, x, ps].join('\n').replace(/\/\/.*$/gm, '');
     assert.ok(!/fetch\(|apiBase|\/play\/coin|worker/.test(code), '受け口・島コインは使わない');
-    assert.ok(!/circleTex|magicCircle|vCircle|skyCircle|RingGeometry|stage3d/.test(code), '魔法陣・輪の模様は使わない');
+    assert.ok(/e\.mv\.startsWith\('sk_'\)[^\n]*fx\.sigil\(/.test(g) && /function sigilTex/.test(x) && !/stage3d/.test(code), 'スキルは足元の魔法陣から出す（12/19 本人）');
+    assert.ok(/ため[^\n]*振り[^\n]*残心/.test(ps) && /h1:/.test(ps) && /h2:/.test(ps) && /thrust:/.test(ps) && /heavy:/.test(ps) && /f\.jabN % 2/.test(ps), '技の動き：ため・振り・残心。弱は段ごとに振り方が変わる');
+    assert.ok(/makeTrail/.test(g) && /hitStop = Math\.max\(hitStop/.test(g) && /fx\.stars\(/.test(g) && /fx\.wind\(/.test(g) && /pv-dmg/.test(g) && /emissive/.test(g), '軌跡・ヒットストップ・星・風の線・ダメージの数字・白く光る');
+    assert.ok(/FX_MAX = \d+/.test(x) && /room\(/.test(x), '粒の数に上限（重くしない）');
     assert.ok(!/pvp/i.test(read('tools/webhook/worker.mjs')), '受け口は変えない');
-    for (const f of ['pvp.html', 'js/pvp/app.js', 'js/pvp/game.js', 'js/pvp/rules.js', 'js/pvp/opponent.js']) assert.ok(!/マイクラ|マインクラフト|スマブラ|スマッシュ|大乱闘/.test(read(f)), f + '：使わない言葉');
+    for (const f of ['pvp.html', 'js/pvp/app.js', 'js/pvp/game.js', 'js/pvp/rules.js', 'js/pvp/opponent.js', 'js/pvp/fx.js', 'js/pvp/pose.js']) assert.ok(!/マイクラ|マインクラフト|スマブラ|スマッシュ|大乱闘/.test(read(f)), f + '：使わない言葉');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'pvp'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名 ' + f);
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
     assert.ok(/LOCK_KEY = 'town\.pvp\.lock'/.test(g) && /localStorage\.setItem\(LOCK_KEY/.test(g) && /e\.code === 'KeyQ'/.test(g) && /id="pvlock"/.test(g) && /lock: lockOn/.test(g) && /\['Q', '相手を見る'\]/.test(o), 'いつも相手を見る：Q とボタンで切り替え・覚えておく・キーの一覧に出す');
     assert.ok(/\.pv-lock\.on\{[^}]*box-shadow/.test(g), '入の時は光る');
     assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
-    assert.ok(/\.pv-b\[data-k="skill"\]::after\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g), 'スキルの残り時間の輪');
-    assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /camAt\.yaw/.test(g), '3D：足場は決まりと同じ形・操作はカメラの向きから・カメラは回りこむ');
-    assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')), 'カメラは揺らさない');
-    for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
+    assert.ok(/\.pv-cdm\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g) && /classList\.add\('ready'\)/.test(g), 'スキルの待ち時間（時計回りに晴れる・使えるとキラッ）');
+    assert.ok(/\.pv-b::before\{[^}]*radial-gradient/.test(g) && /\.pv-b::after\{[^}]*linear-gradient/.test(g) && /\.pv-b\.on\{[^}]*translateY/.test(g) && /pv-rip/.test(g) && /navigator\.vibrate/.test(g), 'ボタンは縁・ツヤ・影。押すと沈んで光の輪');
+    assert.ok(/R\.SURF/.test(g) && /toWorld\(/.test(g) && /const yaw = 0;/.test(g) && !/lockOn &&[^\n]*yaw/.test(g), '3D：足場は決まりと同じ形・操作は画面のまま・カメラはいつも正面（回りこまない・相手を見るでも変えない）');
+    assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')) && /if \(kick\.t < 0\.2\)/.test(g), 'カメラは強く当たった時だけ 0.2 秒小さくはねる（乱数で揺らさない）');
+    for (const cls of ['pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
   });
 };

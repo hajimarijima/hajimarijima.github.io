@@ -2,8 +2,9 @@
 //   決まりは js/pvp/rules.js（1/60 秒ずつ step）。入力を作る所は js/pvp/opponent.js（自分＝キーボードかスマホのスティックとボタン、相手＝NPC）。
 //   人どうしにする時は、相手の入力（makeOpponent が返す read・dispose）を通信のものに替えるだけ。
 //   見た目：自分のキャラ（スキン・装備・王冠）と村人。歩く時は進む向きを向く。止まっている時は相手を向く（少しカメラ側へ）。
-//   足場には上からだけ乗る・横と下からは入れない（rules.js）ので、めり込まない。技の飾りは光の粒と線だけ（魔法陣・幾何学模様は使わない）。
-//   カメラはふたりを両方入れて、なめらかに追う（ゆらさない）。
+//   足場には上からだけ乗る・横と下からは入れない（rules.js）ので、めり込まない。
+//   技：ため→振り→残心の体の動き（js/pvp/pose.js）・武器の軌跡・当たった火花・ヒットストップ・ダメージの数字。スキルは足元の魔法陣から出す（js/pvp/fx.js）。
+//   カメラはふたりを両方入れて、なめらかに追う。強い技が当たった時だけ、ほんの一瞬（0.2 秒）小さくはねる。
 import * as THREE from 'three';
 import * as R from './rules.js';
 import { npcInput, keyInput, padInput, mixInput, KEYS } from './opponent.js';
@@ -13,13 +14,31 @@ import { spriteOf } from '../dungeon/sprites.js';
 import { sfx, unlockSfx } from '../dungeon/sfx.js';
 import { LIC } from '../dungeon/lic.js';
 import { JOB } from '../jobs/data.js';
+import { makeFx, makeTrail, makeGuardLight, jobFx } from './fx.js';
+import { styleOf, attackKey, applyKey, clearKey } from './pose.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const svg = (n, s = 20, c = 'currentColor') => { const I = LIC[n]; return I ? `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I.d}</svg>` : ''; };
 const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
 const V3 = THREE.Vector3;
 // スマホの丸ボタン（k・絵・字）。並びは CSS（.pv-b[data-k]）で扇の形に置く
-const PADB = [['guard', 'shield', 'ガード'], ['skill', 'zap', 'スキル'], ['jump', 'arrow-big-up', 'ジャンプ'], ['strong', 'swords', '強'], ['atk', 'sword', '弱']];
+// スマホのボタンの絵（太く塗った絵。白＝面、.ac＝ボタンの色の差し色）。スキルは職業ごと
+const SWORD = '<path d="M20 1.4 22.6 4 12 14.6 8.8 15.2 9.4 12Z"/><path d="M5.2 11.4 7.4 9.2 14.8 16.6 12.6 18.8Z"/><path d="M7.6 15 9 16.4 5.4 20 4 18.6Z"/><path d="M3.4 18.2a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z"/>';
+const SHIELD = '<path d="M12 2 20.5 5.2V11c0 5.4-3.6 9.3-8.5 11-4.9-1.7-8.5-5.6-8.5-11V5.2Z"/>';
+const ICON = {
+  atk: SWORD,
+  strong: '<path d="M17.4 1.2 22.8 6.6 12.6 16.8 7.2 11.4Z"/><path d="M4 10.6 6.2 8.4 15.6 17.8 13.4 20Z"/><path d="M7.4 15 9 16.6 5.2 20.4 3.6 18.8Z"/><path d="M2.8 18.8a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z"/><path class="ac" d="M4.6.6 5.8 3.4 8.6 2.6 6.8 4.8 8.8 7 6 6.4 5 9.2 4.4 6.2 1.4 6.4 3.8 4.6 2 2.2 4.8 3.2Z"/>',
+  jump: '<path d="M12 2.2 20.8 11.4H15.6V18H8.4V11.4H3.2Z"/><path d="M7.6 19.6H16.4V22.2H7.6Z"/>',
+  guard: SHIELD + '<path class="ac" d="M12 6 16.6 7.8V11.2c0 3.1-1.9 5.6-4.6 6.8Z"/>',
+  sk_sword: '<path d="M17 5.2 18.8 7 10 15.8 8.2 16.2 8.6 14.4Z"/><path d="M5 12.6 6.4 11.2 12.8 17.6 11.4 19Z"/><path d="M7.2 16 8 16.8 4.8 20 4 19.2Z"/><path class="ac" d="M19.6.6l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/>',
+  sk_knight: SHIELD + '<path class="ac" d="M13.4 5.4 8.2 12.6h3.4L10.4 18.6l5.6-7.8h-3.4Z"/>',
+  sk_bow: '<path d="M5.6 2.2C14 4.8 17.8 12.2 14.6 22l-1.9-.6C15.6 12.8 12.6 6.8 5 4.1Z"/><path d="M5 3.4 6.1 3 14.2 21.4 13.1 21.8Z"/><path d="M2.4 12.3H17.6V13.9H2.4Z"/><path class="ac" d="M17 10.2 22 13.1 17 16Z"/><path d="M1.4 10.4 4.6 12.3H1.4Z"/><path d="M1.4 15.8 4.6 13.9H1.4Z"/>',
+  sk_mage: '<path d="M3.6 20.8 5.2 22.4 14.8 12.8 13.2 11.2Z"/><path class="ac" d="M17.4 1.6c.4 2.4 3.6 3.3 3.6 6.5a3.8 3.8 0 0 1-7.6 0c0-1.7.9-2.5 1.7-3.4.2 1.2.8 1.7 1.5 1.8-.3-1.8.1-3.6.8-4.9Z"/>',
+  sk_hex: '<path d="M12 3a7.6 7.6 0 1 1 0 15.2a7.6 7.6 0 1 1 0-15.2Z"/><path class="ac" d="M14.6 6.4a5 5 0 1 0 0 8.4a4.2 4.2 0 1 1 0-8.4Z"/><path d="M7.4 19.6H16.6L17.6 22.4H6.4Z"/>',
+  sk_cleric: '<path d="M10.9 9.4H13.1V22.4H10.9Z"/><path class="ac" d="M12 .8 13.4 4.4 17 5.8 13.4 7.2 12 10.8 10.6 7.2 7 5.8 10.6 4.4Z"/>',
+};
+const icon = (k, s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="#fff" stroke="#1a0c06" stroke-width="1.9" stroke-linejoin="round" paint-order="stroke">${ICON[k] || ''}</svg>`;
+const PADB = [['guard', 'ガード'], ['skill', 'スキル'], ['jump', 'ジャンプ'], ['strong', '強'], ['atk', '弱']];
 const LOCK_KEY = 'town.pvp.lock'; // いつも相手を見る（入・切）
 
 function addStyle() {
@@ -86,24 +105,43 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-keys{flex:none;margin:6px 0 0;height:30px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:13px;font-weight:800;color:#e2d8f6;white-space:nowrap;overflow:hidden}
 .pv-keys span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .pv-keys kbd{display:inline-block;min-width:22px;padding:3px 6px;border-radius:6px;background:#2a2040;border:1px solid #5a4680;border-bottom-width:3px;font:inherit;font-size:12px;color:#fff;text-align:center}
-/* スマホの操作：舞台の上に重ねる。左下＝指を置いた所に出るスティック・右下＝丸いボタンを扇の形に */
+/* スマホの操作：舞台の上に重ねる。左下＝指を置いた所に出るスティック・右下＝丸いボタンを扇の形に。
+   ボタンは金・銀の縁（上が明るい金属）＋色の面（上が明るい）＋上半分のツヤ＋下の厚み。押すと沈んで光り、光の輪が広がる */
 .pv-pad{position:absolute;inset:0;z-index:3;pointer-events:none}
 .pv-stick{position:absolute;left:0;bottom:0;width:calc(100% - 238px);min-width:110px;height:48%;pointer-events:auto;touch-action:none}
-.pv-base{position:absolute;left:18px;bottom:22px;width:108px;height:108px;border-radius:50%;background:radial-gradient(circle,#ffffff14 0 55%,#ffffff26 56% 100%);border:2px solid #ffffff40;box-shadow:0 0 0 1px #0004;transition:opacity .2s;opacity:.75;pointer-events:none}
+.pv-base{position:absolute;left:18px;bottom:22px;width:108px;height:108px;border-radius:50%;background:radial-gradient(circle,#0c081838 0 50%,#0c08187a 51% 100%);box-shadow:0 0 0 3px #f2e2a8d0,0 0 0 5px #8a6a26c0,inset 0 0 0 2px #ffffff40,inset 0 8px 16px #0008,0 6px 12px #0007;transition:opacity .2s;opacity:.85;pointer-events:none}
+.pv-base::before{content:"";position:absolute;inset:14px;border-radius:50%;border:2px dashed #ffffff30}
 .pv-stick.on .pv-base{opacity:1;transition:none}
-.pv-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#c8c0e0a8 60%,#8a80a8a0);border:2px solid #ffffffb0;box-shadow:0 3px 8px #0006;pointer-events:none}
+.pv-knob{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 36% 28%,#ffffff 0,#fff3c8 14%,#e4b44a 48%,#8a5a16 88%,#5a3a0a 100%);box-shadow:0 0 0 2px #fff2b8,0 0 0 3.5px #6a4410,inset 0 -5px 8px #0005,0 5px 10px #000a;pointer-events:none}
 .pv-btns{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:10px;width:236px;height:208px;pointer-events:none}
-.pv-b{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;width:60px;height:60px;border-radius:50%;border:2px solid #ffffff55;background:radial-gradient(circle at 50% 35%,#3a3050d8,#140e20d0);color:#fff;font-family:inherit;font-weight:900;font-size:11px;line-height:1;white-space:nowrap;touch-action:none;pointer-events:auto;box-shadow:0 3px 8px #0007;transition:transform .06s}
-.pv-b svg{flex:none}
-.pv-b.on{transform:scale(.92);background:radial-gradient(circle at 50% 35%,#6a5a96e8,#2a2040e0);border-color:#fff;box-shadow:0 0 14px #ffe8a0,0 1px 3px #0007}
-.pv-b[data-k="atk"]{right:12px;bottom:12px;width:82px;height:82px;font-size:13px;border-color:#ffb08a99}
-.pv-b[data-k="strong"]{right:104px;bottom:6px;border-color:#ff8a9a99}
-.pv-b[data-k="skill"]{right:98px;bottom:84px;border-color:#ffd84a99}
-.pv-b[data-k="jump"]{right:16px;bottom:104px;border-color:#8ae0a899}
-.pv-b[data-k="guard"]{right:170px;bottom:148px;width:52px;height:52px;border-color:#8ac0ff99}
-.pv-b[data-k="skill"]::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd84a calc(var(--cd,0) * 360deg),#0000 0);-webkit-mask:radial-gradient(circle closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(circle closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none}
-.pv-b[data-k="skill"].cd::after{opacity:1}
-.pv-b[data-k="skill"].cd{color:#ffffff90}
+.pv-b{--c1:#ffb070;--c2:#f0602a;--c3:#7a1a08;--r1:#fff4c4;--r2:#e2b04a;--r3:#7a5214;--glow:#ffc080;position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;width:60px;height:60px;border:0;border-radius:50%;background:linear-gradient(160deg,var(--r1) 0%,var(--r2) 32%,var(--r3) 62%,var(--r2) 88%,var(--r1) 100%);color:#fff;font-family:inherit;font-weight:900;font-size:10px;line-height:1;white-space:nowrap;touch-action:none;pointer-events:auto;box-shadow:0 4px 0 #1a0c06c0,0 7px 12px #0009;transition:transform .07s,box-shadow .07s,filter .07s;-webkit-tap-highlight-color:transparent}
+.pv-b::before{content:"";position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 50% 30%,var(--c1) 0%,var(--c2) 52%,var(--c3) 100%);box-shadow:inset 0 -7px 10px #0007,inset 0 2px 2px #ffffff80;transition:filter .07s}
+.pv-b::after{content:"";position:absolute;left:16%;right:16%;top:7%;height:40%;border-radius:50% 50% 46% 46%/62% 62% 38% 38%;background:linear-gradient(180deg,#ffffffb8,#ffffff14);pointer-events:none}
+.pv-b svg{position:relative;z-index:1;flex:none;filter:drop-shadow(0 2px 0 #0007)}
+.pv-b span{position:relative;z-index:1;margin-top:1px;color:#fff;text-shadow:1px 0 0 #1a0c06,-1px 0 0 #1a0c06,0 1px 0 #1a0c06,0 -1px 0 #1a0c06,1px 1px 0 #1a0c06,-1px 1px 0 #1a0c06,0 2px 2px #000a;letter-spacing:.02em}
+.pv-b .ac{fill:var(--c2)}
+.pv-b.on{transform:translateY(3px) scale(.95);box-shadow:0 1px 0 #1a0c06c0,0 0 16px var(--glow),0 0 4px #fff}
+.pv-b.on::before{filter:brightness(1.3) saturate(1.15)}
+.pv-rip{position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--glow);box-shadow:0 0 10px var(--glow);pointer-events:none;z-index:3;animation:pvrip .42s ease-out forwards}
+@keyframes pvrip{from{transform:scale(.92);opacity:1}to{transform:scale(1.6);opacity:0}}
+.pv-b[data-k="atk"]{right:12px;bottom:12px;width:82px;height:82px;font-size:12px}
+.pv-b[data-k="strong"]{--c1:#ff8a9a;--c2:#c8183c;--c3:#460414;--glow:#ff6a8a;right:104px;bottom:6px}
+.pv-b[data-k="skill"]{right:98px;bottom:84px}
+.pv-b[data-k="jump"]{--c1:#a8f4b0;--c2:#2aa84a;--c3:#0a4418;--r1:#ffffff;--r2:#c8d0e0;--r3:#5a6478;--glow:#a8f4b0;right:16px;bottom:104px}
+.pv-b[data-k="guard"]{--c1:#eaf6ff;--c2:#6a92c4;--c3:#1a3052;--r1:#ffffff;--r2:#c8d0e0;--r3:#5a6478;--glow:#cfe8ff;right:170px;bottom:148px;width:54px;height:54px}
+/* スキルの待ち時間：暗い幕が時計回りに晴れていく。使えるようになったらキラッと光る */
+.pv-cdm{position:absolute;inset:4px;z-index:2;border-radius:50%;background:conic-gradient(#0000 calc(var(--cd,1) * 1turn),#08041ac8 0);opacity:0;pointer-events:none}
+.pv-b.cd .pv-cdm{opacity:1}
+.pv-b.cd{filter:saturate(.55)}
+.pv-b.ready{animation:pvready .55s ease-out}
+.pv-b.ready::after{animation:pvsheen .55s ease-out}
+@keyframes pvready{0%{box-shadow:0 4px 0 #1a0c06c0,0 0 0 0 #fff,0 0 26px #fff}60%{box-shadow:0 4px 0 #1a0c06c0,0 0 0 8px #fff0,0 0 18px var(--glow)}100%{box-shadow:0 4px 0 #1a0c06c0,0 7px 12px #0009}}
+@keyframes pvsheen{0%{background:linear-gradient(180deg,#fff,#fff8)}100%{background:linear-gradient(180deg,#ffffffb8,#ffffff14)}}
+/* ダメージの数字：当たった所に少し跳ねて出る */
+.pv-dmg{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;font-weight:900;font-size:22px;line-height:1;color:#fff;text-shadow:2px 0 0 #2a0a00,-2px 0 0 #2a0a00,0 2px 0 #2a0a00,0 -2px 0 #2a0a00,2px 2px 0 #2a0a00,-2px 2px 0 #2a0a00,0 4px 4px #000a;animation:pvdmg .75s ease-out forwards}
+.pv-dmg.big{font-size:30px;color:#ffd84a}
+.pv-dmg.sk{color:#bfe6ff}
+@keyframes pvdmg{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}18%{transform:translate(-50%,calc(-50% - 22px)) scale(1.3);opacity:1}34%{transform:translate(-50%,calc(-50% - 14px)) scale(1)}80%{opacity:1}100%{transform:translate(-50%,calc(-50% - 34px)) scale(.95);opacity:0}}
 .pv-res{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#0a0612b0;animation:pvfade .35s ease-out}
 @keyframes pvfade{from{opacity:0}to{opacity:1}}
 .pv-rbox{width:min(92%,420px);padding:18px 16px 16px;border-radius:20px;background:linear-gradient(170deg,#2e2246,#1a1428);border:3px solid #5a4680;text-align:center;box-shadow:0 6px 0 #0a0612}
@@ -191,9 +229,19 @@ function buildFighter(scene, look) {
   const mats = []; obj.traverse((o) => { if (!o.isMesh) return; o.material = Array.isArray(o.material) ? o.material.map((x) => x.clone()) : o.material.clone(); for (const x of [].concat(o.material)) mats.push(x); });
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; scene.add(sh);
-  const bub = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.28, depthWrite: false }));
-  bub.visible = false; scene.add(bub);
-  return { obj, P, lean, root, mats, sh, bub, yaw: 0, op: 1, seed: Math.random() * 10 };
+  const bub = makeGuardLight(scene), trail = makeTrail(scene);
+  return { obj, P, lean, root, mats, sh, bub, trail, yaw: 0, op: 1, flash: 0, gflash: 0, windT: 0, seed: Math.random() * 10 };
+}
+// 武器の手元と刃先（武器の形からいちばん遠い点を刃先にする）。武器がない時は null
+const WT = new V3(), WH = new V3();
+function weaponPts(V) {
+  const T = V.P.tool; if (!T) return null;
+  if (!V.tipL) {
+    T.updateMatrixWorld(true); const inv = T.matrixWorld.clone().invert(), v = new V3(); let far = null, fd = 0;
+    T.traverse((o) => { if (!o.isMesh || !o.geometry.attributes.position) return; const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); const d = v.length(); if (d > fd) { fd = d; far = v.clone(); } } });
+    if (!far) return null; V.tipL = far; V.hiltL = far.clone().multiplyScalar(0.28);
+  }
+  return { h: WH.copy(V.hiltL).applyMatrix4(T.matrixWorld), t: WT.copy(V.tipL).applyMatrix4(T.matrixWorld) };
 }
 
 // 1 コマの形（rules の状態 → 体の動き）
@@ -209,6 +257,7 @@ function poseFighter(V, f, t, dt, foe) {
   lean.rotation.set(spin ? -(V.spin = (V.spin || 0) + dt * 10) : (V.spin = 0), 0, 0); lean.position.set(0, spin ? -1 : 0, 0);
   obj.userData.block = 0;
   const mv = f.mv && R.MOVES[f.mv];
+  clearKey(V); V.phase = null;
   if (f.st === 'run') { animate(obj, 'walk', t * 1.8); holdPose(obj, 'walk'); }
   else if (f.st === 'crouch' || f.st === 'broken') { animate(obj, 'gather', t); if (f.st === 'broken') P.head.rotation.z = Math.sin(t * 9) * 0.3; }
   else if (f.st === 'guard') {
@@ -217,11 +266,10 @@ function poseFighter(V, f, t, dt, foe) {
   } else if (f.st === 'dodge') { animate(obj, 'gather', t); }
   else if (f.st === 'atk' && mv) {
     const p = f.t < mv.t0 ? 0.5 * (f.t / mv.t0) : f.t < mv.t1 ? 0.5 + 0.25 * ((f.t - mv.t0) / Math.max(0.01, mv.t1 - mv.t0)) : 0.75 + 0.25 * Math.min(1, (f.t - mv.t1) / Math.max(0.01, mv.t2 - mv.t1));
-    if (mv.proj) { animate(obj, 'idle', t); holdPose(obj, 'aim', Math.min(1, f.t / mv.t0)); if (P.larm && f.job !== 'bow') P.larm.rotation.set(-1.2 * Math.min(1, f.t / mv.t0), 0, -0.2); }
-    else if (f.mv === 'us' || f.mv === 'uair' || f.mv === 'rise') { animate(obj, 'idle', t); const k = Math.sin(Math.min(1, p) * Math.PI); P.rarm.rotation.set(-0.6 - 2.5 * k, 0, 0.1); if (P.tool) P.tool.rotation.x = Math.PI / 2 + 1.2 * k; if (f.mv === 'rise') lean.rotation.y = p * Math.PI * 2; }
-    else if (f.mv === 'ds' || f.mv === 'dair') { animate(obj, f.mv === 'ds' ? 'gather' : 'idle', t); const k = Math.sin(Math.min(1, p) * Math.PI); P.rarm.rotation.set(-0.4 - 1.2 * k, 0, 0.2); if (P.tool) P.tool.rotation.x = Math.PI / 2 + 0.9 * k; if (f.mv === 'dair') { P.rleg.rotation.x = 0.5; P.lleg.rotation.x = 0.5; } }
-    else if (f.mv === 'sk_knight') { animate(obj, 'walk', t * 2); obj.userData.block = 1; }
-    else { animate(obj, 'strike', t, Math.min(0.999, p)); if (f.mv === 'jab' || f.mv === 'jab3') lean.position.z = 0; }
+    const sty = styleOf(f);
+    if (sty) { animate(obj, 'idle', t); const a = attackKey(f, mv, sty); applyKey(V, a.k, f.ground); V.phase = a.phase; if (f.mv === 'rise') lean.rotation.y = Math.min(1, p) * Math.PI * 2; }
+    else if (mv.proj) { animate(obj, 'idle', t); holdPose(obj, 'aim', Math.min(1, f.t / mv.t0)); if (P.larm && f.job !== 'bow') P.larm.rotation.set(-1.2 * Math.min(1, f.t / mv.t0), 0, -0.2); }
+    else { animate(obj, 'strike', t, Math.min(0.999, p)); }
     if (!f.ground && f.mv !== 'rise') { P.rleg.rotation.x = -0.7; P.lleg.rotation.x = 0.3; }
   } else if (f.st === 'hit' || f.st === 'tumble') {
     // 打たれた：両腕を横へひらいて頭をうしろへ。武器は腕にそって下向き（剣を上へ立てない：細い刃が線に見えるため）
@@ -236,41 +284,27 @@ function poseFighter(V, f, t, dt, foe) {
   const op = f.st === 'dodge' ? 0.45 : f.inv > 0 ? (Math.sin(t * 30) > 0 ? 0.55 : 1) : 1;
   if (op !== V.op) { V.op = op; for (const m of V.mats) { m.transparent = op < 1; m.opacity = op; } }
   // 盾の泡（ガード）
-  V.bub.visible = f.st === 'guard';
-  if (V.bub.visible) { const s = 0.55 + 0.55 * (f.shield / R.SHIELD.max); V.bub.scale.setScalar(s); V.bub.position.set(f.x, f.y + 0.95, f.z); }
+  V.bub.visible = f.st === 'guard' || V.gflash > 0;
+  if (V.bub.visible) { const s = 0.75 + 0.45 * (f.shield / R.SHIELD.max); V.bub.scale.set(s, s * 1.1, s); V.bub.position.set(f.x, f.y + 0.95, f.z); V.bub.rotation.y = V.yaw + Math.PI / 2; V.bub.material.opacity = Math.min(1, 0.55 + V.gflash * 4); V.gflash = Math.max(0, V.gflash - dt); }
+  // 打たれた瞬間は体が白く光る
+  if (V.flash > 0 || V.lit) { V.flash = Math.max(0, V.flash - dt); const k = V.flash > 0 ? 0.6 : 0; for (const m of V.mats) if (m.emissive) m.emissive.setRGB(k, k, k); V.lit = k > 0; }
+  // 武器の軌跡：振っている間だけ、手元と刃先を足していく（速い所は間を埋める）
+  const swinging = f.st === 'atk' && mv && V.phase && (V.phase === 'swing' || (V.phase === 'hold' && f.t < mv.t1 + 0.05)) && f.t >= mv.t0 - 0.02;
+  const fxc = f.mv && f.mv.startsWith('sk_') ? jobFx(f.job).main : f.mv === 'fs' || f.mv === 'us' || f.mv === 'ds' || f.mv === 'dair' || f.mv === 'jab3' ? 0xffd870 : 0xd8ecff;
+  if (swinging && !V.hold) {
+    root.updateMatrixWorld(true); const w = weaponPts(V);
+    if (w) {
+      const big = fxc !== 0xd8ecff, tip = w.t.clone().sub(w.h).multiplyScalar(big ? 1.3 : 1.08).add(w.h);
+      if (V.lastW) for (const k of [0.33, 0.66]) V.trail.push(V.lastW.h.clone().lerp(w.h, k), V.lastW.t.clone().lerp(tip, k));
+      V.trail.push(w.h, tip); V.lastW = { h: w.h.clone(), t: tip.clone() };
+    }
+  } else if (!swinging) V.lastW = null;
+  V.trail.update(V.hold ? 0 : dt, fxc, fxc === 0xd8ecff ? 0.14 : 0.22);
   // かげ：真下の足場に
   const g = R.groundUnder(f.x, f.z, f.y + 0.01);
   V.sh.visible = !!g; if (g) { const k = Math.max(0.3, 1 - (f.y - g.y1) / 6); V.sh.position.set(f.x, g.y1 + 0.02, f.z); V.sh.scale.setScalar(k); V.sh.material.opacity = 0.3 * k; }
 }
 
-// 光の粒（当たった・場外・回復）。四角い粒が飛び散って消える
-function makeFx(scene) {
-  const list = [];
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const burst = (x, y, z, n, color, sp = 6, size = 0.16, life = 0.35, up = 0) => {
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.5) * Math.PI, v = sp * (0.4 + Math.random() * 0.8);
-      m.position.set(x, y, z); m.scale.setScalar(size * (0.6 + Math.random() * 0.8)); scene.add(m);
-      list.push({ m, vx: Math.cos(a) * Math.cos(b) * v, vy: Math.sin(b) * v + up, vz: Math.sin(a) * Math.cos(b) * v, life, t: 0 });
-    }
-  };
-  const streak = (x, y, z, color) => { // 場外の光の線（島のまん中から、飛んでいった所へ）
-    const to = new V3(x, y, z), from = new V3(0, 1, 0), dir = to.clone().sub(from).normalize();
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.scale.set(9, 0.32, 0.32); m.quaternion.setFromUnitVectors(new V3(1, 0, 0), dir); m.position.copy(to).addScaledVector(dir, -4.5); scene.add(m);
-    list.push({ m, vx: 0, vy: 0, vz: 0, life: 0.9, t: 0, grow: true });
-  };
-  const tick = (dt) => {
-    for (let i = list.length - 1; i >= 0; i--) {
-      const p = list[i]; p.t += dt; const k = p.t / p.life;
-      if (k >= 1) { scene.remove(p.m); p.m.material.dispose(); list.splice(i, 1); continue; }
-      p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.vy -= 9 * dt * (p.grow ? 0 : 1);
-      p.m.material.opacity = 1 - k; if (p.grow) { const w = 0.32 * (1 - k) + 0.05; p.m.scale.y = w; p.m.scale.z = w; } else p.m.rotation.z += dt * 6;
-    }
-  };
-  return { burst, streak, tick };
-}
 // 飛び道具の見た目（矢・火の玉・呪いの玉）
 function projMesh(kind) {
   const g = new THREE.Group();
@@ -327,13 +361,15 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-pct" id="pvp${s}">0<small>%</small></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
     root.innerHTML = `<section class="pv-app pv-bt">
       <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span><button type="button" class="pv-lock" id="pvlock" aria-pressed="false"><i></i><span>相手を見る</span></button><span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
-      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, ic, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}">${svg(ic, k === 'atk' ? 30 : 22)}<span>${t}</span></button>`).join('')}</div></div>` : ''}</div>
+      <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
       ${pad ? '' : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
     </section>`;
     const host = root.querySelector('#pvst');
     // 入力：自分（キーボード＋スマホのボタン）・相手（NPC。人どうしの時はここが通信の入力になる）
     const keys = keyInput(window);
     const mineIn = pad ? mixInput(keys, padInput(root.querySelector('#pvstick'), root.querySelector('#pvknob'), [...root.querySelectorAll('.pv-b')], root.querySelector('#pvbase'))) : keys;
+    // ボタンを押した時：光の輪が広がる・軽く震える
+    root.querySelectorAll('.pv-b').forEach((b) => b.addEventListener('pointerdown', () => { const r = document.createElement('i'); r.className = 'pv-rip'; b.append(r); r.addEventListener('animationend', () => r.remove()); try { navigator.vibrate && navigator.vibrate(b.dataset.k === 'strong' || b.dataset.k === 'skill' ? 18 : 10); } catch {} }));
     const opp = makeOpponent(npc, a.lv);
     // いつも相手を見る（入・切）。Q かボタンで切り替え。選んだ状態は覚えておく
     let lockOn = localStorage.getItem(LOCK_KEY) === '1';
@@ -348,41 +384,35 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.outputColorSpace = THREE.SRGBColorSpace;
     host.prepend(ren.domElement);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
-    const world = buildWorld(scene), fx = makeFx(scene);
+    const world = buildWorld(scene), fx = makeFx(scene, cam);
     const V = { a: buildFighter(scene, a.look), b: buildFighter(scene, b.look) };
     for (const s of ['a', 'b']) V[s].yaw = S[s].yaw;
+    api.V = V; api.toScreen = (x, y, z) => { const v = new V3(x, y, z).project(cam), r = host.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }; // 確かめ用
     const projV = new Map();
     // カメラ：ふたりを両方収めて斜め上から。ふたりを結ぶ線が横に見える向きへ、ゆっくり回りこむ。寄る・引くもゆっくり。揺らさない
     const PITCH = 0.62, camAt = { x: 0, y: 1, z: 0, d: 20, yaw: 0, init: false };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     const ro = new ResizeObserver(fit); ro.observe(host); fit();
-    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const probe = new THREE.PerspectiveCamera(30, 1, 0.5, 200), tv = new V3();
     function camera(dt) {
       const live = ['a', 'b'].map((s) => S[s]).filter((f) => !(f.dead > 0)).map((f) => ({ x: Math.max(-14, Math.min(14, f.x)), y: Math.max(-4, Math.min(11, f.y)), z: Math.max(-11, Math.min(11, f.z)) }));
       const ps = live.length ? live : [{ x: 0, y: 0, z: 0 }];
-      const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
-      let yaw = camAt.yaw;
-      const me = S.a, foe = S.b;
-      if (lockOn && !(me.dead > 0) && !(foe.dead > 0) && Math.hypot(foe.x - me.x, foe.z - me.z) > 0.8) {
-        // ロック入：自分のななめうしろから相手の方を見る（相手がいつも画面の奥に入る）
-        yaw = wrap(Math.atan2(me.x - foe.x, me.z - foe.z) + 0.45);
-      } else if (ps.length === 2) {
-        const dx = ps[1].x - ps[0].x, dz = ps[1].z - ps[0].z;
-        if (Math.hypot(dx, dz) > 1.5) { // 線に直角な 2 つの向きのうち、今に近い方。正面（島の手前）から離れすぎない
-          const p1 = Math.atan2(-dz, dx) , p2 = wrap(p1 + Math.PI), cand = Math.abs(wrap(p1 - camAt.yaw)) < Math.abs(wrap(p2 - camAt.yaw)) ? p1 : p2;
-          yaw = Math.max(-1.0, Math.min(1.0, wrap(cand)));
-        }
+      let cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length;
+      const cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+      if (ps.length === 2 && !(S.a.dead > 0)) { // 離れすぎて 2 人が入らない時は、自分を優先（細い画面は左右に入る幅が小さい）
+        const L = cam.aspect < 1 ? 9 : 22, m = ps[0], o = ps[1];
+        cx = m.x + Math.max(-L, Math.min(L, o.x - m.x)) / 2; cz = m.z + Math.max(-14, Math.min(14, o.z - m.z)) / 2;
       }
-      const lockCam = lockOn && ps.length === 2;
+      // 向きはいつも舞台の正面（手前）から。回りこまない（「相手を見る」もキャラの向きだけ）。動くのは平行移動と寄り引きだけ
+      const yaw = 0;
       const sep = ps.length === 2 ? Math.hypot(ps[1].x - ps[0].x, ps[1].z - ps[0].z, (ps[1].y - ps[0].y) * 1.4) : 0;
       const narrow = cam.aspect < 1, tan = Math.tan((cam.fov * Math.PI) / 360);
       const need = Math.max(narrow ? 3.2 : 4.6, sep / 2 + (narrow ? 1.8 : 2.6));
-      let d = need / (tan * Math.min(1, cam.aspect)) * (lockCam ? 0.85 : 1); d = Math.max(12, Math.min(d, 48));
+      let d = need / (tan * Math.min(1, cam.aspect)); d = Math.max(12, Math.min(d, 48));
       // 先に、見る所（まん中）と向きをゆっくり動かす
-      const k = camAt.init ? 1 - Math.exp(-dt * 4) : 1, ky = camAt.init ? 1 - Math.exp(-dt * 0.8) : 1, first = !camAt.init; camAt.init = true;
-      camAt.x += (cx - camAt.x) * k; camAt.y += (cy + 0.9 - (pad ? 1.4 : 0) - camAt.y) * k; // スマホは操作の分だけ、キャラを少し上に映す camAt.z += (cz - camAt.z) * k;
-      camAt.yaw = wrap(camAt.yaw + wrap(yaw - camAt.yaw) * ky);
+      const k = camAt.init ? 1 - Math.exp(-dt * 4) : 1, first = !camAt.init; camAt.init = true;
+      camAt.x += (cx - camAt.x) * k; camAt.y += (cy + 0.9 - (pad ? 1.4 : 0) - camAt.y) * k; camAt.z += (cz - camAt.z) * k; // スマホは操作の分だけ、キャラを少し上に映す
+      camAt.yaw = yaw;
       // 今のまん中・向きで、ふたりとも画面のふちから内側に入るまで引く（細い画面・ななめに並んだ時・走っている時も切れない）
       if (live.length) {
         probe.fov = cam.fov; probe.aspect = cam.aspect; probe.updateProjectionMatrix();
@@ -416,15 +446,55 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         el.firstChild.nodeValue = String(p); el.style.color = p < 40 ? '#ffffff' : p < 80 ? '#ffe27a' : p < 120 ? '#ffaa5a' : '#ff6a5a';
         root.querySelectorAll(`#pvs${s} i`).forEach((x, i) => x.classList.toggle('on', i < f.stocks));
       }
-      if (skB) { const f = S.a, full = (R.MOVES[R.skillOf(f.job)] || {}).cd || 1, k = Math.max(0, f.cd || 0) / full; skB.classList.toggle('cd', k > 0.01); skB.style.setProperty('--cd', (1 - k).toFixed(3)); } // スキルの残り時間（外の輪がたまる）
+      if (skB) { // スキルの待ち時間：暗い幕が時計回りに晴れる。使えるようになった瞬間にキラッ
+        const f = S.a, full = (R.MOVES[R.skillOf(f.job)] || {}).cd || 1, k = Math.max(0, f.cd || 0) / full, wait = k > 0.01;
+        if (skB.classList.contains('cd') && !wait) { skB.classList.remove('ready'); void skB.offsetWidth; skB.classList.add('ready'); }
+        skB.classList.toggle('cd', wait); skB.style.setProperty('--cd', (1 - k).toFixed(3));
+      }
       const c = root.querySelector('#pvclock'); c.textContent = clock(S.time); c.classList.toggle('low', S.time <= 30);
     };
+    const groundY = (f) => { const g = R.groundUnder(f.x, f.z, f.y + 0.01); return g ? g.y1 : f.y; };
+    let hitStop = 0, kick = { a: 0, t: 9 }; // ヒットストップ（両者が一瞬止まる）・強い時のカメラの小さなはね
+    const pv = new V3();
+    function dmgNum(e, cls) { // ダメージの数字（当たった所の画面の位置に）
+      pv.set(e.x, e.y + 0.6, e.z).project(cam); if (pv.z > 1) return;
+      const el = document.createElement('div'); el.className = 'pv-dmg ' + cls; el.textContent = String(Math.max(1, Math.round(e.dmg)));
+      el.style.left = `${Math.max(24, Math.min(host.clientWidth - 24, (pv.x + 1) / 2 * host.clientWidth))}px`; el.style.top = `${Math.max(90, Math.min(host.clientHeight - 30, (1 - pv.y) / 2 * host.clientHeight))}px`;
+      host.append(el); el.addEventListener('animationend', () => el.remove());
+    }
+    function hitFx(e) {
+      const v = S[e.who], u = S[e.by], skill = !!(u && e.mv === R.MOVES[R.skillOf(u.job)].name), strong = !!(e.big || e.dmg >= 9);
+      const p = Math.min(1, v.pct / 150) * 0.7 + (strong ? 0.3 : 0); // % が上がるほど大きく
+      if (e.armor) { fx.spark(e.x, e.y, e.z, 0xffe0a0, 0.2); sfx('clang', 0.5); return; }
+      fx.spark(e.x, e.y, e.z, skill ? jobFx(u.job).main : strong ? 0xffc04a : 0xfff2c8, p, e.dx !== undefined ? { x: e.dx, z: e.dz } : null);
+      V[e.who].flash = strong ? 0.12 : 0.08;
+      dmgNum(e, strong ? 'big' : skill ? 'sk' : '');
+      if (strong) {
+        fx.stars(e.x, e.y, e.z, 4 + Math.round(p * 5)); hitStop = Math.max(hitStop, 0.06 + 0.06 * p); kick = { a: 0.1 + 0.12 * p, t: 0 };
+        sfx('crit', 0.8); sfx('boom', 0.35 + 0.3 * p);
+      } else { hitStop = Math.max(hitStop, 0.03); sfx('hit', 0.55); }
+      if (skill && u.job === 'cleric') fx.pillar(e.x, groundY(v), e.z, jobFx('cleric').main);
+    }
+    // 振り始め（ため → 振り）の合図：振る音と、スキルの技の光
+    function cues() {
+      for (const s of ['a', 'b']) {
+        const f = S[s], mv = f.st === 'atk' && f.mv && R.MOVES[f.mv];
+        if (!mv || mv.proj || !(f.t >= mv.t0 && f.t - R.DT < mv.t0)) continue;
+        const heavy = f.mv === 'fs' || f.mv === 'us' || f.mv === 'ds' || f.mv === 'dair';
+        sfx('swish', f.mv.startsWith('sk_') ? 1 : heavy ? 0.95 : f.mv === 'jab3' ? 0.7 : 0.45); if (heavy) sfx('wind', 0.3);
+        const fw = R.fwd(f.yaw), c = jobFx(f.job).main;
+        if (f.mv === 'sk_sword') fx.wave(f.x + fw.x * 0.8, f.y + 1.05, f.z + fw.z * 0.8, f.yaw, c, { size: 3, speed: 14, life: 0.38 });
+        else if (f.mv === 'sk_knight') { fx.wave(f.x + fw.x * 0.9, f.y + 1, f.z + fw.z * 0.9, f.yaw, c, { size: 2.4, speed: 9, life: 0.3, tilt: Math.PI / 2 }); fx.burst(f.x + fw.x, f.y + 1, f.z + fw.z, 8, c, 5, 0.14, 0.3); sfx('clang', 0.4); }
+        else if (f.mv === 'sk_cleric') { fx.flash(f.x + fw.x, f.y + 1.6, f.z + fw.z, c, 2.4, 0.25); sfx('holy', 0.5); }
+      }
+    }
     function events() {
       for (const e of S.ev) {
-        if (e.t === 'hit') { fx.burst(e.x, e.y, e.z, e.big ? 16 : 8, e.big ? 0xffe27a : 0xffffff, e.big ? 9 : 6, e.big ? 0.22 : 0.15); sfx(e.big ? 'crit' : 'hit', e.big ? 0.8 : 0.5); }
-        else if (e.t === 'block') { fx.burst(e.x, e.y, e.z, 6, 0x8fd0ff, 4, 0.14); sfx('guard', 0.5); }
+        if (e.t === 'hit') hitFx(e);
+        else if (e.t === 'block') { fx.spark(e.x, e.y, e.z, 0x9fd8ff, 0.25, null); fx.burst(e.x, e.y, e.z, 5, 0xcfeaff, 5, 0.1, 0.25); V[e.who].gflash = 0.18; sfx('clang', 0.55); sfx('guard', 0.35); }
+        else if (e.t === 'move' && e.mv.startsWith('sk_')) { const f = S[e.who]; fx.sigil(f.x, groundY(f), f.z, f.job, e.mv === 'sk_cleric' ? 3.6 : 3.0, R.MOVES[e.mv].t2 + 0.35); sfx('chime', 0.35); if (e.mv === 'sk_cleric') { fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); } }
         else if (e.t === 'break') { big('ガードがこわれた！'); sfx('guard'); }
-        else if (e.t === 'shoot') sfx(e.kind === 'arrow' ? 'bow' : e.kind === 'fire' ? 'fire' : 'cast', 0.6);
+        else if (e.t === 'shoot') { sfx(e.kind === 'arrow' ? 'bow' : e.kind === 'fire' ? 'fire' : 'cast', 0.6); const f = S[e.who]; if (e.kind === 'arrow' && f.mv === 'sk_bow') fx.rain(f.x, f.z, f.yaw, jobFx('bow').main); }
         else if (e.t === 'jump2') { const f = S[e.who]; fx.burst(f.x, f.y, f.z, 6, 0xffffff, 2.5, 0.14, 0.3); }
         else if (e.t === 'move' && e.mv === 'sk_cleric') { const f = S[e.who]; fx.burst(f.x, f.y + 1, f.z, 8, 0xa0ffb0, 2, 0.12, 0.6, 3); sfx('heal', 0.4); }
         else if (e.t === 'ko') { fx.streak(e.x, e.y, e.z, e.who === 'a' ? 0x8fc0ff : 0xffa08a); fx.burst(Math.max(-15, Math.min(15, e.x)), Math.max(-6, Math.min(12, e.y)), Math.max(-12, Math.min(12, e.z)), 22, 0xffe27a, 10, 0.25, 0.6); big('場外！', 'ko'); sfx('death', 0.8); }
@@ -439,22 +509,33 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
         if (!m) { m = projMesh(p.kind); scene.add(m); projV.set(p, m); }
         m.position.set(p.x, p.y, p.z); m.rotation.y = Math.atan2(-p.vz, p.vx); if (p.kind !== 'arrow') m.rotation.x += 0.3;
       }
-      for (const [p, m] of projV) if (!live.has(p)) { scene.remove(m); projV.delete(p); fx.burst(p.x, p.y, p.z, 5, p.kind === 'fire' ? 0xffa040 : p.kind === 'hex' ? 0xc080ff : 0xffffff, 3, 0.12); }
+      for (const [p, m] of projV) if (!live.has(p)) { scene.remove(m); projV.delete(p); if (p.kind === 'arrow') fx.spark(p.x, p.y, p.z, jobFx('bow').main, 0.15); else { fx.blast(p.x, p.y, p.z, p.kind === 'fire' ? 0xff7a2a : 0xb86aff, p.kind === 'fire' ? 2.6 : 2.2); sfx(p.kind === 'fire' ? 'boom' : 'dark', 0.4); } }
     }
     let raf = 0, last = performance.now(), acc = 0, t = 0, done = false, started = false;
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; t += dt;
+      const dt = Math.min(0.1, (now - last) / 1000) * (api.slow || 1); last = now; acc += dt; t += dt; // slow は確かめ用（ゆっくり再生）
       if (api.freeze) acc = 0; // 確かめ用：撮る間だけ止める
+      if (hitStop > 0) { hitStop -= dt; acc = 0; } // ヒットストップ：両者が一瞬止まる
+      V.a.hold = V.b.hold = hitStop > 0 || !!api.freeze;
       while (acc >= R.DT) {
         acc -= R.DT;
-        const ia = { ...toWorld(api.force || mineIn.read(S, 'a')), lock: lockOn }, ib = api.still ? {} : opp.read(S, 'b'); // force・still は確かめ用
+        const ia = { ...toWorld(api.force || mineIn.read(S, 'a')), lock: lockOn }, ib = api.forceB || (api.still ? {} : opp.read(S, 'b')); // force・forceB・still は確かめ用
         R.step(S, { a: ia, b: ib });
         if (!started && S.start <= 0) { started = true; big('はじめ！'); }
-        events();
+        cues(); events();
+        if (hitStop > 0) { acc = 0; break; } // 当たった瞬間は止める
       }
-      for (const s of ['a', 'b']) poseFighter(V[s], S[s], t, dt, S[s === 'a' ? 'b' : 'a']);
-      projs(); fx.tick(dt); camera(dt); hud(); seeThrough(dt);
+      const fdt = api.freeze ? 0 : dt;
+      for (const s of ['a', 'b']) {
+        const f = S[s]; poseFighter(V[s], f, t, fdt, S[s === 'a' ? 'b' : 'a']);
+        if (hitStop > 0 && V[s].flash > 0) V[s].root.position.x += Math.sin(t * 95) * 0.06; // 止まっている間、打たれた方が小さくふるえる
+        const sp = Math.hypot(f.vx, f.vy, f.vz); // 吹っ飛ぶ体の後ろに風の線
+        const o = S[s === 'a' ? 'b' : 'a'];
+        if (f.st === 'tumble' && !(f.dead > 0) && sp > 9 && hitStop <= 0 && Math.hypot(f.x - o.x, f.z - o.z) > 2) { V[s].windT -= fdt; if (V[s].windT <= 0) { V[s].windT = 0.035; fx.wind(f.x, f.y, f.z, f.vx, f.vy, f.vz); } }
+      }
+      projs(); fx.tick(hitStop > 0 ? 0 : fdt); camera(dt); hud(); seeThrough(dt);
+      if (kick.t < 0.2) { kick.t += dt; const k = kick.a * Math.exp(-kick.t * 20) * Math.sin(kick.t * 75); cam.position.y += k; cam.position.x += k * 0.4; } // 強く当たった時だけ、ほんの一瞬はねる
       world.far.position.x = Math.sin(t * 0.05) * 4;
       ren.render(scene, cam);
     };
