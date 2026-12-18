@@ -1,14 +1,12 @@
 // メダルの塔（medal.html・ためし。管理者だけ）の決まり。画面と動きは js/medal/game.js。
 //   12/17 本人が見せてくれた動画の機械の仕組み（押し出しの台はない。メダルを賭けてボールを打つ）：
-//   ・手元で BET（1〜10 枚）を決めて「ボール発射」。賭けたメダルは打った時に減る。
+//   ・手元で BET（1〜10 枚）を決めて「ボール発射」。賭けるのは島コイン（12/18 本人：メダルを島コインに）。受け口が打った時に引く。
 //   ・塔のまわりに 4 段の回る輪。どの段も、ボールは手前の弓形のといを左右に転がり、勢いが落ちた所で目の前を通るポケットに入る。
 //   ・1 段目：OUT と ×1・×2（12/18 本人：OUT ばかりで遅い）。向かい合わせに UP が 2 つ。UP の門は上がったり下がったりする。門が下がっている時に打つと UP に入りやすい。
 //     OUT なら賭けたメダルはなくなって終わり。×1・×2 は払って終わり。UP なら塔の中を上がって 2 段目へ。
 //   ・2 段目：×1・×2・×?（1〜10 倍）・UP。3 段目：×3・×6・×?・HOLD（もう 1 回）・UP。最上段（ドームの中の皿）：×6・×12・×15・JP。
 //   ・倍率は賭けた枚数にかける。ボールは物理で転がり、止まったポケットが結果。払い戻しは賭けた分の 85〜95%（物理で多く打ってテストで確かめる）。
-//   島コインとはつながない（12/17 本人：まだ決めていない）。この遊び専用の「メダル」を端末（localStorage）に持つ。
-//   ・はじめて遊ぶ時に START 枚。毎日 0 時（日本時間）に DAILY 枚より少なければ DAILY 枚まで足す。0 枚ならその日はおしまい。MAX 枚まで。
-export const MEDAL = { start: 50, daily: 50, max: 99999 };
+//   島コインの数・1 球の結果・払い戻しは受け口（tools/webhook/worker.mjs の /play/coin { t: 'mtower' }）だけが決める。端末には BET の数だけ覚える。
 export const BET_MIN = 1, BET_MAX = 10;
 
 // 段ごとのポケットの並び（輪の上の順）・幅（1 周を 1 として）と、輪が 1 周する秒。
@@ -57,6 +55,29 @@ export function draw(k, rng = Math.random) {
   return last;
 }
 export const drawQ = (rng = Math.random) => 1 + Math.floor(rng() * XQ_MAX);
+// ---------- 島コインで遊ぶ（12/18 本人：メダルを島コインに。結果はサーバーが決める） ----------
+// 1 球の結果は受け口（tools/webhook/worker.mjs の /play/coin { t: 'mtower', bet }）が引く。画面は返ってきた結果どおりにボールを導くだけ。
+//   受け口にも同じ表（MT_DRAW・mtDrawBall）がある（テストで同じか確かめる）。1 段目の UP は門の分だけ少ない（物理で多く打って測った割合 UP0）。のこりは OUT
+export const UP0 = 0.125;
+export const DRAW = ODDS.map((o, k) => (k ? { ...o } : { ...o, up: UP0, out: o.out + (o.up - UP0) }));
+// 1 球：{ path：段ごとに入ったポケット（例 ['up','hold','x6']）, q：×? の倍率（×? でなければ 0）, mult：BET にかける倍率 }
+export function drawBall(rnd = Math.random) {
+  const path = []; let k = 0;
+  for (let i = 0; i < 40; i++) {
+    let r = rnd(), c = null;
+    for (const [q, p] of Object.entries(DRAW[k])) { c = q; if (r < p) break; r -= p; }
+    path.push(c);
+    if (c === 'up' && k < DRAW.length - 1) { k++; continue; }
+    if (c === 'hold') continue;
+    break;
+  }
+  const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * XQ_MAX) : 0;
+  return { path, q, mult: last === 'xq' ? q : MULT[last] || 0 };
+}
+// 払い戻しの見込み（DRAW から。賭けた 1 枚あたり）
+export const drawRtp = () => (DRAW[0].up || 0) * stageEV(1) + (DRAW[0].x1 || 0) * MULT.x1 + (DRAW[0].x2 || 0) * MULT.x2;
+export const BET_LIMIT = { perDay: 500, gapMs: 1200 }; // 1 日に打てる回数・続けて打てる間（受け口の MT と同じ）
+
 // 入ったポケットで払う枚数（×? は q 倍）
 export const pay = (code, bet, q = 1) => (code === 'xq' ? bet * q : (MULT[code] || 0) * bet);
 
@@ -75,27 +96,6 @@ export function stageEV(k) {
 }
 // 払い戻しの割合（賭けた分に対して）。f0：1 段目で入った割合 { up, x1, x2 }（物理で多く打って測る。tests/medal_tests.js）
 export const rtp = (f0) => (f0.up || 0) * stageEV(1) + (f0.x1 || 0) * MULT.x1 + (f0.x2 || 0) * MULT.x2;
-
-const DAY = 86400000;
-export const dayJst = (now) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
-const int = (n, d) => (Number.isFinite(n) ? Math.floor(n) : d);
-// 保存してある財布を読み、その日の補充をした財布を返す。gift はこの読みこみで足した枚数（画面の知らせ用）
-export function wallet(raw, now) {
-  const d = dayJst(now);
-  const ok = raw && typeof raw === 'object' && Number.isFinite(raw.n) && raw.n >= 0;
-  if (!ok) return { n: MEDAL.start, day: d, best: MEDAL.start, bet: 1, gift: MEDAL.start, first: true };
-  let n = Math.min(MEDAL.max, int(raw.n, 0)), gift = 0;
-  if (raw.day !== d) { gift = Math.max(0, MEDAL.daily - n); n += gift; }
-  const bet = Math.min(BET_MAX, Math.max(BET_MIN, int(raw.bet, 1)));
-  return { n, day: d, best: Math.max(n, int(raw.best, 0)), bet, gift, first: false };
-}
-export const pack = (w) => ({ n: w.n, day: w.day, best: w.best, bet: w.bet });
-// BET を決める（持っている枚数より多くはできない。0 枚なら 1 のまま）
-export const setBet = (w, b) => ({ ...w, bet: Math.min(BET_MAX, Math.max(BET_MIN, Math.min(int(b, 1), Math.max(BET_MIN, w.n)))) });
-// 打つ：BET 枚へる。足りなければ null
-export function bet(w) { if (!w || w.n < w.bet || w.bet < BET_MIN) return null; return { ...w, n: w.n - w.bet }; }
-export function gain(w, k) { const n = Math.min(MEDAL.max, w.n + Math.max(0, k | 0)); return { ...w, n, best: Math.max(w.best || 0, n) }; }
-export const untilRefill = (now) => DAY - ((now + 9 * 3600000) % DAY);
 
 // 見せてよい人：管理者（staff）・手元の確かめ（localhost）・config.medalPusher.on の時のログインした村人
 export function canPlay({ local, staff, villager, cfgOn }) { return !!(local || staff || (villager && cfgOn)); }

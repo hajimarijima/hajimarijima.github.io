@@ -3247,6 +3247,34 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 export const PARK_PRICE = 50; // 遊園地の入園（島コイン。js/townevents.js のカードと同じ数）
 export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイン。js/dailycoin.js の画面と同じ数）
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
+//                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' }（メダルの塔：上の MT。結果はここで引く）
+// ---------- メダルの塔（medal.html。12/18 本人：メダルを島コインに。結果はここで決める） ----------
+//   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）を島コインから引き、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
+//   js/medal/rules.js の DRAW と同じ割合でここで引いて、払い戻しもここで足す。画面は返った結果どおりにボールを導くだけ（画面の報告は使わない）。
+//   { t: 'mtower', act: 'hi' }：開いた時に 1 回（島コインの数と、受け口がこの遊びを知っているか）。config.medalPusher.on が false の間は管理者（staff）だけ。
+//   1 日 MT.perDay 回まで・続けて打つのは MT.gapMs あける。書くのはその日の記録（pd）を 1 球 1 回だけ（KV ではなく D1。STORE_MODE）
+export const MT = { betMax: 10, perDay: 500, gapMs: 1200 };
+export const MT_POCKETS = [
+  ['up', 'out', 'x1', 'out2', 'x2', 'out', 'x1', 'up', 'out2', 'x1', 'out', 'x2', 'out2', 'out'],
+  ['x1', 'x2', 'xq', 'x1', 'x2', 'up', 'x1', 'x2', 'xq', 'x1', 'x2', 'up'],
+  ['x3', 'x6', 'hold', 'xq', 'up', 'x3', 'x6', 'xq', 'up'],
+  ['x6', 'x12', 'x6', 'x15', 'x6', 'x12', 'x15', 'jp'],
+];
+export const MT_MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 }, MT_XQ = 10, MT_UP0 = 0.125;
+export const MT_DRAW = MT_POCKETS.map((ps) => { const N = ps.length, o = {}; for (const c of ps) { const q = c === 'out2' ? 'out' : c; o[q] = (o[q] || 0) + 1 / N; } return o; }).map((o, k) => (k ? { ...o } : { ...o, up: MT_UP0, out: o.out + (o.up - MT_UP0) }));
+export function mtDrawBall(rnd) {
+  const path = []; let k = 0;
+  for (let i = 0; i < 40; i++) {
+    let r = rnd(), c = null;
+    for (const [q, p] of Object.entries(MT_DRAW[k])) { c = q; if (r < p) break; r -= p; }
+    path.push(c);
+    if (c === 'up' && k < MT_DRAW.length - 1) { k++; continue; }
+    if (c === 'hold') continue;
+    break;
+  }
+  const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * MT_XQ) : 0;
+  return { path, q, mult: last === 'xq' ? q : MT_MULT[last] || 0 };
+}
 async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) {
   const C = coinCfg(cfg);
   if (!C.on) return res({ error: '島コインはまだ準備中です' }, 403);
@@ -3343,6 +3371,21 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     day.work = null; day.workMin = (day.workMin || 0) + p.min;
     const op = p.wage + p.bonus > 0 ? dayCoin(day, p.wage + p.bonus, 'work', nowMs, cfg) : null;
     await save(); return view({ work: { ...p, got: op ? op.n : 0 } });
+  }
+  if (t === 'mtower') { // メダルの塔（上の MT）
+    const mp = cfg && cfg.medalPusher && cfg.medalPusher.on;
+    if (!mp && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const info = { betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - (day.mt || 0)) };
+    if (body.act === 'hi') return view({ mtower: { ready: 1, ...info } }); // 読むだけ（書かない）
+    const bet = body.bet;
+    if (!Number.isInteger(bet) || bet < 1 || bet > MT.betMax) return res({ error: 'bad op' }, 400);
+    if ((day.mt || 0) >= MT.perDay) return res({ error: 'limit' }, 429);
+    if (day.mtAt && nowMs - day.mtAt < MT.gapMs) return res({ error: 'fast' }, 429); // 連打
+    if (!(await pay(bet, 'medal'))) return res({ error: '島コインが足りない' }, 400);
+    const r = mtDrawBall(wsRnd(env)), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
+    day.mt = (day.mt || 0) + 1; day.mtAt = nowMs;
+    if (win > 0) dayCoin(day, win, 'medal', nowMs, { ...cfg, coin: { ...C, dayMax: Infinity } }); // 払い戻しは 1 日の上限に数えない（賭けた分から出るので）
+    await save(); return view({ mtower: { ...info, left: Math.max(0, MT.perDay - day.mt), bet, path: r.path, q: r.q, mult: r.mult, win } });
   }
   return res({ error: 'bad op' }, 400);
 }

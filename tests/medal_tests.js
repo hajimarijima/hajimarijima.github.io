@@ -9,20 +9,61 @@ module.exports = function medalTests({ t, at, ROOT }) {
   const J = (s) => Date.parse(s + '+09:00'); // 日本時間
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-  at('メダルの塔：はじめ 50 枚・毎日 0 時（日本時間）に 50 枚まで補充（多い人には足さない）・BET は 1〜10 で持っている枚数まで・打つと BET 枚へる', async () => {
-    const R = await imp('js/medal/rules.js');
-    const w0 = R.wallet(null, J('2026-12-17T10:00:00'));
-    assert.strictEqual(w0.n, 50); assert.strictEqual(w0.first, true); assert.strictEqual(w0.bet, 1);
-    const same = R.wallet({ ...R.pack(w0), n: 3 }, J('2026-12-17T23:59:00'));
-    assert.strictEqual(same.n, 3, '同じ日は足さない'); assert.strictEqual(same.gift, 0);
-    const next = R.wallet({ ...R.pack(w0), n: 3 }, J('2026-12-18T00:00:30'));
-    assert.strictEqual(next.n, 50, '次の日の 0 時に 50 枚まで'); assert.strictEqual(next.gift, 47);
-    assert.strictEqual(R.wallet({ ...R.pack(w0), n: 320, day: '2026-12-16' }, J('2026-12-17T08:00:00')).n, 320, '多い人には足さない');
-    assert.strictEqual(R.wallet({ n: 10 ** 9, day: '2026-12-17' }, J('2026-12-17T08:00:00')).n, R.MEDAL.max, '上限');
-    assert.strictEqual(R.wallet({ n: -5 }, J('2026-12-17T08:00:00')).n, 50, 'こわれた記録ははじめから');
-    assert.strictEqual(R.setBet(w0, 99).bet, 10); assert.strictEqual(R.setBet(w0, 0).bet, 1); assert.strictEqual(R.setBet({ ...w0, n: 4 }, 9).bet, 4, '持っている枚数まで');
-    const w5 = R.setBet(w0, 5); assert.strictEqual(R.bet(w5).n, 45); assert.strictEqual(R.bet({ ...w5, n: 4 }), null, '足りなければ打てない');
-    assert.strictEqual(R.gain(w0, 7).n, 57); assert.strictEqual(R.untilRefill(J('2026-12-17T23:00:00')), 3600000);
+  at('メダルの塔：島コインで遊ぶ（受け口が BET を引いて結果を引き、払い戻しを足す・足りない時は打てない・staff 以外は断る・連打と 1 日の回数）', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/medal/rules.js');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const config = JSON.parse(read('data/config.json'));
+    const store = new Map(); let puts = [];
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { puts.push(k); store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const cfg = { ...config, coin: { ...(config.coin || {}), on: true }, medalPusher: { on: false } };
+    const life = { bob: { level: 3, slots: 8, coin: 30, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] }, cat: { level: 3, slots: 8, coin: 3, inv: [] } };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); return new Response('{}', { status: 404 }); };
+    try {
+      let seed = 7; const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', META_APP_SECRET: 's'.repeat(16), _rnd: () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } };
+      store.set('staff:bob', JSON.stringify({ v: 'bob' }));
+      const tb = await W.issueMe(env, 'bob', Date.parse('2026-12-18T03:00:00Z')), ta = await W.issueMe(env, 'amy', Date.parse('2026-12-18T03:00:00Z'));
+      let now = Date.parse('2026-12-18T04:00:00Z');
+      const call = (tok, body) => W.playApi(new Request('https://w.example/play/coin', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env, now).then(async (r) => ({ status: r.status, j: await r.json() }));
+      // staff 以外は断る（config.medalPusher.on が false の間）
+      assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 403, 'staff でない人は断る');
+      assert.strictEqual((await call(ta, { t: 'mtower', bet: 1 })).status, 403);
+      // 開いた時：数を返すだけで書かない
+      puts = []; let r = await call(tb, { t: 'mtower', act: 'hi' });
+      assert.strictEqual(r.status, 200); assert.strictEqual(r.j.coin, 30); assert.strictEqual(r.j.mtower.ready, 1); assert.strictEqual(r.j.mtower.betMax, 10); assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:')), [], '開くだけなら書かない ' + puts.join(','));
+      // 打つ：BET が減り、払い戻しが増える（結果は受け口が引く）
+      r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      const m = r.j.mtower; assert.ok(Array.isArray(m.path) && m.path.length >= 1); assert.strictEqual(m.win, 5 * m.mult); assert.strictEqual(r.j.coin, 30 - 5 + m.win, '残高 = 前 − BET ＋ 払い戻し');
+      const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, last === 'xq' ? m.q : R.MULT[last] || 0); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
+      // 連打は断る・BET の上限・形
+      assert.strictEqual((await call(tb, { t: 'mtower', bet: 1 })).status, 429, '続けて打つのは間をあける');
+      now += 2000; assert.strictEqual((await call(tb, { t: 'mtower', bet: 11 })).status, 400, 'BET は 10 まで'); assert.strictEqual((await call(tb, { t: 'mtower', bet: 1.5 })).status, 400);
+      // 足りない時は打てない（数は変わらない）
+      store.set('staff:cat', JSON.stringify({ v: 'cat' })); const tc = await W.issueMe(env, 'cat', Date.parse('2026-12-18T03:00:00Z'));
+      r = await call(tc, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 400, '足りない'); assert.ok(/足りない/.test(r.j.error));
+      assert.strictEqual((await call(tc, { t: 'mtower', act: 'hi' })).j.coin, 3, '足りない時は数が変わらない');
+      assert.strictEqual((await call(tc, { t: 'mtower', bet: 3 })).status, 200, 'ちょうどなら打てる');
+      // 画面の報告は使わない：結果や払い戻しを送っても無視
+      life.bob.coin = 100; W._resetSiteFiles(); now += 2000;
+      const before = (await call(tb, { t: 'mtower', act: 'hi' })).j.coin;
+      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'] }); assert.strictEqual(r.j.coin, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= 60);
+      // config.medalPusher.on ならみんな
+      cfg.medalPusher.on = true; W._resetSiteConfig(); W._resetSiteFiles(); now += 2000;
+      assert.strictEqual((await call(ta, { t: 'mtower', act: 'hi' })).status, 200);
+    } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); W._resetSiteFiles(); }
+  });
+
+  at('メダルの塔：受け口の抽選は rules と同じ表・たくさん回すと払い戻しは約 90%', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/medal/rules.js');
+    assert.deepStrictEqual(W.MT_POCKETS, R.STAGES.map((S) => S.pockets), 'ポケットの並びが同じ');
+    assert.deepStrictEqual(W.MT_DRAW, R.DRAW, '割合が同じ'); assert.deepStrictEqual(W.MT_MULT, R.MULT); assert.strictEqual(W.MT_XQ, R.XQ_MAX); assert.strictEqual(W.MT_UP0, R.UP0);
+    assert.strictEqual(W.MT.betMax, R.BET_MAX); assert.strictEqual(W.MT.perDay, R.BET_LIMIT.perDay); assert.strictEqual(W.MT.gapMs, R.BET_LIMIT.gapMs);
+    for (const D of R.DRAW) assert.ok(Math.abs(Object.values(D).reduce((a, b) => a + b, 0) - 1) < 1e-9);
+    const rtp = R.drawRtp(); assert.ok(rtp > 0.87 && rtp < 0.93, '見込み ' + rtp.toFixed(3));
+    let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let bet = 0, back = 0; const N = 400000;
+    for (let i = 0; i < N; i++) { const b = W.mtDrawBall(rnd); bet += 1; back += b.mult; assert.ok(b.path.length >= 1); }
+    assert.ok(Math.abs(back / bet - rtp) < 0.03 && back / bet > 0.86 && back / bet < 0.94, `たくさん回した払い戻し ${(back / bet).toFixed(3)}（見込み ${rtp.toFixed(3)}）`);
   });
 
   at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT・×1・×2 と UP 2 つ・倍率）と、ポケットの幅は全部同じ', async () => {
@@ -35,7 +76,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
     for (let k = 0; k < 4; k++) assert.ok(Math.abs(R.STAGES[k].w.reduce((a, b) => a + b, 0) - 1) < 1e-9, '幅の合計は 1 周');
     for (let k = 0; k < 4; k++) assert.ok(R.STAGES[k].w.every((w) => Math.abs(w - R.STAGES[k].w[0]) < 1e-12), `${k + 1} 段目：ポケットの幅は全部同じ（12/18）`);
     for (let k = 0; k < 4; k++) { assert.ok(Math.abs(Object.values(R.ODDS[k]).reduce((a, b) => a + b, 0) - 1) < 1e-9); for (const c of Object.keys(R.ODDS[k])) assert.ok(R.STAGES[k].pockets.includes(c), c + ' のポケットがある'); }
-    assert.ok(!('shot' in R) && !('P_UP_OPEN' in R), '結果をくじで決めない（物理で止まったポケットが結果）');
+    assert.ok(!('shot' in R) && !('P_UP_OPEN' in R) && !('wallet' in R), '端末の財布はない（島コインは受け口）');
     assert.strictEqual(R.pay('x6', 4), 24); assert.strictEqual(R.pay('xq', 4, 7), 28); assert.strictEqual(R.pay('jp', 2), 120); assert.strictEqual(R.pay('out', 9), 0);
     const g = R.gateAt(0.1); assert.ok(g.open && g.lift === 0, '門は下がった所から');
   });
@@ -98,7 +139,9 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(P.glassTop(P.FRONT) <= 0.1 && P.glassTop(P.FRONT + Math.PI) >= 0.18, 'ガラスは前が低く、うしろが高い');
     for (let k = 0; k < 3; k++) assert.ok(P.GLASS_R(k) > P.RT(k) + P.RAIL_OFF + P.RAIL_R + 0.01, 'ガラスはレールの外');
     assert.ok(/P\.ringBoxes\(k\)/.test(g) && /P\.troughBoxes\(k\)/.test(g) && /P\.gateBoxes\(g, 0\)/.test(g) && /tr\.h\(/.test(g), '絵は当たりの形（physics.js）と同じ数から作る');
-    assert.ok(/P\.stepBall\(s, T\)/.test(g) && /P\.makeBall\(/.test(g) && !/R\.draw\(|R\.shot\(/.test(g), 'ボールは物理で動き、止まったポケットが結果');
+    assert.ok(/P\.stepBall\(s, T\)/.test(g) && /P\.makeBall\(/.test(g) && !/R\.draw\(|R\.shot\(/.test(g), 'ボールは物理で動く（受け口の結果になる強さで打つ）');
+    assert.ok(/t: 'mtower', bet/.test(g) && !/localStorage\.setItem\([^)]*coin/i.test(g) && !/medal\.wallet/.test(g), '島コインは受け口が数える（端末の財布はない）');
+    assert.ok(/t: 'mtower', act: 'hi'/.test(read('js/medal/app.js')) && /showLocked/.test(read('js/medal/app.js')), '受け口が古い時は「準備中」');
     assert.ok(!/CHUTE_TOP|ARM_Y|THR\b/.test(g), 'といの外へ出る坂・腕はない（出口は箱の穴）');
     assert.ok(!/pusher|PPER|medalFaceTex/.test(g), '押し出しの台はない');
     assert.ok(/sweep/.test(g) && /ballHits/.test(g), 'ボールと絵のめり込みを早送りで確かめる仕組み');
