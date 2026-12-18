@@ -522,12 +522,12 @@ export function openMedal(root, opts = {}) {
     };
     const V = (x, y, z) => new THREE.Vector3(x, y, z), R0 = GLASS_R(0) + 0.03;
     // 全体：1 段目の前から JP の札まで（上から 4 段とも見える）。下の台は上の方だけ（塔を大きく）
-    fitTo(V(0, 0.6, 0), 0.22, [V(-R0, -0.1, 0), V(R0, -0.1, 0), V(0, -0.1, R0), V(0, -0.3, R0), V(-0.3, JPY + 0.1, 0), V(0.3, JPY + 0.1, 0)], 1.84, 1.68, CAMS.all, 0.1);
+    fitTo(V(0, 0.6, 0), 0.08, [V(-R0, -0.1, 0), V(R0, -0.1, 0), V(0, -0.1, R0), V(0, -0.3, R0), V(-0.3, JPY + 0.1, 0), V(0.3, JPY + 0.1, 0)], 1.84, 1.68, CAMS.all, 0.1);
     // 段ごと：その段に寄る。少し上から見下ろして、手前のといとポケットの床の字が大きく見えるように（JP の札は入れない）
     //   横は、といの左右のはし（ボールが転がる所）まで。縦長のスマホでも段が画面の横いっぱいになる
     //   カメラはボールを追わない（12/18 本人：酔う）。段ごとに固定の位置で、その段のといの左右のはしまで入る
     for (let k = 0; k < NS; k++) { const s = ST[k], Rt = RT(k), Rg = k < NS - 1 ? GLASS_R(k) : Rt + 0.06, Rx = Rt * Math.sin(P.END) + 0.07, Zx = Rt * Math.cos(P.END);
-      fitTo(V(0, s.Y, 0), 0.55, [V(-Rx, s.Y + ROLL_UP, Zx), V(Rx, s.Y + ROLL_UP, Zx), V(0, s.Y - 0.03, Rg + 0.02), V(0, s.Y + HOOD_H + SIGN_H + 0.02, -s.r - 0.06)], 1.9, 1.75, CAMS.st[k], 'low'); }
+      fitTo(V(0, s.Y, 0), 0.32, [V(-Rx, s.Y + ROLL_UP, Zx), V(Rx, s.Y + ROLL_UP, Zx), V(0, s.Y - 0.03, Rg + 0.02), V(0, s.Y + HOOD_H + SIGN_H + 0.02, -s.r - 0.06)], 1.9, 1.75, CAMS.st[k], 'low'); }
     applyCam();
   }
   const CAM = { f: 0, k: 0, from: 0, to: 0, t: 1 }, cp1 = new THREE.Vector3(), cq1 = new THREE.Quaternion();
