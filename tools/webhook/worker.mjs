@@ -3336,28 +3336,34 @@ export function mtDrawBall(rnd, bo) {
 //   { act: 'hi' }：読むだけ。{ act: 'buy', n }：メダルの塔と同じ（島コイン MT_BUY.coin×n → メダル MT_BUY.medal×n）。
 //   メダルは塔と同じ mt:<村人> の m。スロットの数は同じ所の s に { d: その日, n: その日に回した数, at: 最後に回した時刻, bg: ボーナスの残り, bk: 'big'|'reg', rp: リプレイ（次の 1 回がただ）の枚数 }。
 //   書くのは mt: を 1 回 1 回だけ。config.slot.on が false の間は管理者（staff）だけ。数（p・pb・pay・games・perDay・gapMs）は config.slot で上書き（js/slot/rules.js の slotCfg と同じ）。
-//   SLOT_DEF・slotCfg・slotSpin は js/slot/rules.js の DEF・slotCfg・spin と同じ（テストで確かめる）。払い戻しは平均 96.4%
+//   SLOT_DEF・slotCfg・slotSpin は js/slot/rules.js の DEF・slotCfg・spin と同じ（テストで確かめる）。払い戻しは確変も入れて平均 96.7%
+//   確変（島ラッシュ）：BIG の時に引いて s.kr に残し（画面には返さない）、BIG が終わった回に bt（win＝継続・lose＝終了）と確変の残り ru を返す
 export const SLOT_DEF = {
   on: false, perDay: 1000, gapMs: 1500,
-  p: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 218, reg: 164 },
+  p: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 185, reg: 145 },
   pb: { rpl: 10486, bud: 22938, bel: 1966 },
+  pr: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 1311, reg: 655 },
   pay: { bud: 5, che: 2, bel: 8, sui: 10, big: 15, reg: 10 },
   games: { big: 20, reg: 8 },
+  rush: { p: 32768, games: 30 },
 };
 const SLOT_FLAGS = ['rpl', 'bud', 'che', 'bel', 'sui', 'big', 'reg'], slOk = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
 export function slotCfg(c) {
   const o = c && typeof c === 'object' ? c : {}, D = SLOT_DEF, tab = (src, def) => { const r = {}; let sum = 0; for (const k of SLOT_FLAGS) { const x = src && src[k]; r[k] = slOk(x, 0, 65536) ? x : def[k] || 0; sum += r[k]; } return sum <= 65536 ? r : { ...def }; };
   const pay = {}; for (const k of Object.keys(D.pay)) pay[k] = o.pay && slOk(o.pay[k], 0, 100) ? o.pay[k] : D.pay[k];
-  return { on: !!o.on, perDay: slOk(o.perDay, 1, 100000) ? o.perDay : D.perDay, gapMs: slOk(o.gapMs, 0, 60000) ? o.gapMs : D.gapMs, p: tab(o.p, D.p), pb: tab(o.pb, D.pb), pay,
-    games: { big: o.games && slOk(o.games.big, 0, 200) ? o.games.big : D.games.big, reg: o.games && slOk(o.games.reg, 0, 200) ? o.games.reg : D.games.reg } };
+  return { on: !!o.on, perDay: slOk(o.perDay, 1, 100000) ? o.perDay : D.perDay, gapMs: slOk(o.gapMs, 0, 60000) ? o.gapMs : D.gapMs, p: tab(o.p, D.p), pb: tab(o.pb, D.pb), pr: tab(o.pr, D.pr), pay,
+    games: { big: o.games && slOk(o.games.big, 0, 200) ? o.games.big : D.games.big, reg: o.games && slOk(o.games.reg, 0, 200) ? o.games.reg : D.games.reg },
+    rush: { p: o.rush && slOk(o.rush.p, 0, 65536) ? o.rush.p : D.rush.p, games: o.rush && slOk(o.rush.games, 0, 500) ? o.rush.games : D.rush.games } };
 }
 export function slotSpin(S, st, bet, rnd) {
-  const s = { bg: 0, bk: '', rp: 0, ...(st || {}) }, free = s.rp > 0, b = free ? s.rp : bet, inB = s.bg > 0, tab = inB ? S.pb : S.p;
+  const s = { bg: 0, bk: '', rp: 0, ru: 0, kr: 0, ...(st || {}) }, free = s.rp > 0, b = free ? s.rp : bet, inB = s.bg > 0, inR = !inB && s.ru > 0, tab = inB ? S.pb : inR ? S.pr : S.p;
   let r = Math.floor(rnd() * 65536), flag = 'none'; for (const k of SLOT_FLAGS) { const n = tab[k] || 0; if (r < n) { flag = k; break; } r -= n; }
   const sub = flag === 'big' ? (rnd() < 0.5 ? 'r' : 'b') : '', win = (S.pay[flag] || 0) * b;
-  let bg = inB ? s.bg - 1 : 0, bk = bg > 0 ? s.bk : '';
-  if (flag === 'big' || flag === 'reg') { bg = S.games[flag]; bk = flag; }
-  return { flag, sub, bet: b, free, cost: free ? 0 : b, win, st: { bg, bk, rp: flag === 'rpl' ? b : 0 } };
+  let bg = inB ? s.bg - 1 : 0, bk = bg > 0 ? s.bk : '', ru = inR ? s.ru - 1 : s.ru, kr = s.kr ? 1 : 0, bt = '';
+  if (flag === 'big' || flag === 'reg') { bg = S.games[flag]; bk = flag; ru = 0; kr = flag === 'big' && rnd() < S.rush.p / 65536 ? 1 : 0; } // 確変はここで引く（BIG が終わるまで画面に返さない）
+  else if (inB && bg === 0) { if (s.bk === 'big') { bt = kr ? 'win' : 'lose'; ru = kr ? S.rush.games : 0; } kr = 0; }
+  else if (inR && ru === 0) bt = 'out';
+  return { flag, sub, bet: b, free, cost: free ? 0 : b, win, rush: inR, bt, st: { bg, bk, rp: flag === 'rpl' ? b : 0, ru, kr } };
 }
 // ---------- ポーカーの大会（poker.html。12/19 本人「大会では参加島コインがあって、後で順位で配布がいいかな。時間ごとにチップ要求増えるように」） ----------
 //   POST /play/coin { t: 'pkcup', act: 'hi' }（読むだけ）| { act: 'join' }（参加料 fee を引いて、大会の id と始めた時刻を残す）| { act: 'end', id, rank }（順位で島コインを足す）
@@ -3537,9 +3543,9 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (!S.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
     if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
-    const s = { d: d0, n: 0, at: 0, bg: 0, bk: '', rp: 0, ...(w.s && typeof w.s === 'object' ? w.s : {}) };
+    const s = { d: d0, n: 0, at: 0, bg: 0, bk: '', rp: 0, ru: 0, kr: 0, ...(w.s && typeof w.s === 'object' ? w.s : {}) };
     if (s.d !== d0) { s.d = d0; s.n = 0; } // 回した数はその日（JST）ごと。ボーナスの残り・リプレイはそのまま
-    const info = () => ({ betMax: 3, perDay: S.perDay, left: Math.max(0, S.perDay - s.n), medals: w.m, buy: MT_BUY, bg: s.bg, bk: s.bk, rp: s.rp, pay: S.pay, games: S.games });
+    const info = () => ({ betMax: 3, perDay: S.perDay, left: Math.max(0, S.perDay - s.n), medals: w.m, buy: MT_BUY, bg: s.bg, bk: s.bk, rp: s.rp, ru: s.ru || 0, rushG: S.rush.games, pay: S.pay, games: S.games }); // kr（確変を引いたか）は返さない
     if (body.act === 'hi') return view({ slot: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（塔と同じ）
       const n = body.n == null ? 1 : body.n;
@@ -3555,7 +3561,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (!(s.rp > 0) && w.m < bet) return res({ error: 'メダルが足りない', slot: info() }, 400);
     const r = slotSpin(S, s, bet, wsRnd(env)); // 当たりはここで決める（画面の報告は使わない）
     w.m += r.win - r.cost; Object.assign(s, r.st); s.n += 1; s.at = nowMs; w.s = s; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
-    return view({ slot: { ...info(), flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win } });
+    return view({ slot: { ...info(), flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bt: r.bt } });
   }
   if (t === 'pkcup') { // ポーカーの大会（上の PKC）
     const P = pkcCfg(cfg && cfg.pokerCup);

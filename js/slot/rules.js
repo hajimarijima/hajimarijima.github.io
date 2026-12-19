@@ -21,13 +21,18 @@ export const linesFor = (bet) => (bet >= 3 ? 5 : bet === 2 ? 3 : 1);
 export const BET_MAX = 3;
 
 // 抽選の数（65536 分の いくつ）。p＝ふだん、pb＝ボーナス中（当たりやすい）。pay＝表の数（× かけた枚数）。games＝ボーナスの回数
-//   払い戻しの割合（rtp）は平均 96.4%（12/19 本人の頼み 95〜98%）。config.slot で上書きできる（slotCfg）
+//   払い戻しの割合（rtp）は確変も入れて平均 96.7%（12/19 本人の頼み 95〜98%）。config.slot で上書きできる（slotCfg）
+//   確変（島ラッシュ。12/19 本人「確変ってないんですか？」）：BIG に当たった時、rush.p/65536 で「確変」を引く（画面には BIG が終わるまで見せない）。
+//   BIG が終わった時に、引いていれば確変に入る（継続バトルの勝ち）、引いていなければ終わり（負け）。確変は rush.games 回か、次のボーナスまで。
+//   確変の間は pr の表で引く（ボーナスが当たりやすい）。
 export const DEF = {
   on: false, perDay: 1000, gapMs: 1500,
-  p: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 218, reg: 164 },
+  p: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 185, reg: 145 },
   pb: { rpl: 10486, bud: 22938, bel: 1966 },
+  pr: { rpl: 8978, bud: 4588, che: 1966, bel: 1311, sui: 524, big: 1311, reg: 655 },
   pay: { bud: 5, che: 2, bel: 8, sui: 10, big: 15, reg: 10 },
   games: { big: 20, reg: 8 },
+  rush: { p: 32768, games: 30 },
 };
 const FLAGS = ['rpl', 'bud', 'che', 'bel', 'sui', 'big', 'reg'];
 const okInt = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
@@ -40,8 +45,9 @@ export function slotCfg(c) {
   const pay = {}; for (const k of Object.keys(DEF.pay)) pay[k] = o.pay && okInt(o.pay[k], 0, 100) ? o.pay[k] : DEF.pay[k];
   return {
     on: !!o.on, perDay: okInt(o.perDay, 1, 100000) ? o.perDay : DEF.perDay, gapMs: okInt(o.gapMs, 0, 60000) ? o.gapMs : DEF.gapMs,
-    p: tab(o.p, DEF.p, FLAGS), pb: tab(o.pb, DEF.pb, FLAGS), pay,
+    p: tab(o.p, DEF.p, FLAGS), pb: tab(o.pb, DEF.pb, FLAGS), pr: tab(o.pr, DEF.pr, FLAGS), pay,
     games: { big: o.games && okInt(o.games.big, 0, 200) ? o.games.big : DEF.games.big, reg: o.games && okInt(o.games.reg, 0, 200) ? o.games.reg : DEF.games.reg },
+    rush: { p: o.rush && okInt(o.rush.p, 0, 65536) ? o.rush.p : DEF.rush.p, games: o.rush && okInt(o.rush.games, 0, 500) ? o.rush.games : DEF.rush.games },
   };
 }
 // 1 回の抽選（rnd を 1 回使う）
@@ -50,20 +56,29 @@ export function draw(tab, rnd) {
   for (const k of FLAGS) { const n = tab[k] || 0; if (r < n) return k; r -= n; }
   return 'none';
 }
-// 1 回まわす：st＝{ bg: ボーナスの残り回数, bk: 'big'|'reg'|'', rp: リプレイでただになる枚数 }。受け口の slotSpin と同じ
+// 1 回まわす：st＝{ bg: ボーナスの残り回数, bk: 'big'|'reg'|'', rp: リプレイでただになる枚数, ru: 確変の残り回数, kr: BIG の後に確変に入るか（1/0。画面には出さない） }。受け口の slotSpin と同じ
+//   bt＝この回に見せる結果：'win'（BIG が終わって確変へ＝継続）・'lose'（BIG が終わって終わり）・'out'（確変の回数を使い切った）・''
 export function spin(S, st, bet, rnd) {
-  const s = { bg: 0, bk: '', rp: 0, ...(st || {}) }, free = s.rp > 0, b = free ? s.rp : bet, inB = s.bg > 0;
-  const flag = draw(inB ? S.pb : S.p, rnd), sub = flag === 'big' ? (rnd() < 0.5 ? 'r' : 'b') : '';
+  const s = { bg: 0, bk: '', rp: 0, ru: 0, kr: 0, ...(st || {}) }, free = s.rp > 0, b = free ? s.rp : bet, inB = s.bg > 0, inR = !inB && s.ru > 0;
+  const flag = draw(inB ? S.pb : inR ? S.pr : S.p, rnd), sub = flag === 'big' ? (rnd() < 0.5 ? 'r' : 'b') : '';
   const win = (S.pay[flag] || 0) * b;
-  let bg = inB ? s.bg - 1 : 0, bk = bg > 0 ? s.bk : '';
-  if (flag === 'big' || flag === 'reg') { bg = S.games[flag]; bk = flag; }
-  return { flag, sub, bet: b, free, cost: free ? 0 : b, win, st: { bg, bk, rp: flag === 'rpl' ? b : 0 } };
+  let bg = inB ? s.bg - 1 : 0, bk = bg > 0 ? s.bk : '', ru = inR ? s.ru - 1 : s.ru, kr = s.kr ? 1 : 0, bt = '';
+  if (flag === 'big' || flag === 'reg') { bg = S.games[flag]; bk = flag; ru = 0; kr = flag === 'big' && rnd() < S.rush.p / 65536 ? 1 : 0; }
+  else if (inB && bg === 0) { if (s.bk === 'big') { bt = kr ? 'win' : 'lose'; ru = kr ? S.rush.games : 0; } kr = 0; }
+  else if (inR && ru === 0) bt = 'out';
+  return { flag, sub, bet: b, free, cost: free ? 0 : b, win, rush: inR, bt, st: { bg, bk, rp: flag === 'rpl' ? b : 0, ru, kr } };
 }
-// 払い戻しの割合（式で。リプレイは「かけた分が返る」と数える）
+// 払い戻しの割合（式で。リプレイは「かけた分が返る」と数える）。確変も入れる：
+//   ふつうの 1 回から、ボーナスと（BIG の後の）確変のつながりが終わってふつうに戻るまでを 1 くぎりにして、払い出し ÷ 回数
 export function rtp(S) {
   const p = (t, k) => (t[k] || 0) / 65536, small = (t) => p(t, 'rpl') + ['bud', 'che', 'bel', 'sui', 'big', 'reg'].reduce((a, k) => a + p(t, k) * (S.pay[k] || 0), 0);
-  const rn = small(S.p), rb = small(S.pb), g = p(S.p, 'big') * S.games.big + p(S.p, 'reg') * S.games.reg;
-  return (rn + g * rb) / (1 + g);
+  const vN = small(S.p), vB = small(S.pb), vR = small(S.pr), q = S.rush.p / 65536, G = S.rush.games;
+  const hB = p(S.pr, 'big'), hR = p(S.pr, 'reg'), h = hB + hR, keep = Math.pow(1 - h, G);
+  const n = h > 0 ? (1 - keep) / h : G, PB = h > 0 ? hB / h * (1 - keep) : 0, PR = h > 0 ? hR / h * (1 - keep) : 0; // 確変の回数の平均・確変中に BIG／REG で終わる割合
+  const den = 1 - q * PB; // BIG のあと → 確変 → BIG … のくり返し
+  const xv = den > 0 ? q * (n * vR + PB * S.games.big * vB + PR * S.games.reg * vB) / den : 0, xs = den > 0 ? q * (n + PB * S.games.big + PR * S.games.reg) / den : 0;
+  const bN = p(S.p, 'big'), rN = p(S.p, 'reg');
+  return (vN + bN * (S.games.big * vB + xv) + rN * S.games.reg * vB) / (1 + bN * (S.games.big + xs) + rN * S.games.reg);
 }
 
 // ---------- 見え方（画面と同じ判定） ----------

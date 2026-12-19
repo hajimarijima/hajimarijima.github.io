@@ -415,6 +415,13 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-app.tap .sl-body{animation:slShake .06s steps(2) 3}
 .sl-fx .tx{overflow:visible}.sl-fx .tx::after{display:none}
 .sl-fx .st .t3{--ts:inherit}
+/* 確変（島ラッシュ）の間：台の枠と液晶が赤と金に光る・残りの回数は液晶の下 */
+.sl-cab.rush{box-shadow:0 0 0 3px #ffd23a,0 0 0 6px #c80a06,0 0 26px 6px rgba(255,80,20,.75);animation:slRush 1.1s ease-in-out infinite alternate}
+@keyframes slRush{to{box-shadow:0 0 0 3px #fff27a,0 0 0 6px #ff3a1a,0 0 40px 12px rgba(255,170,40,.85)}}
+.sl-cab.rush .sl-lcd{box-shadow:0 0 0 3px #ffd23a,0 0 0 5px #a80a04,0 0 16px 4px rgba(255,90,20,.8)}
+.sl-cab.rush .sl-lcd::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:linear-gradient(180deg,rgba(255,60,20,.22),transparent 40%,transparent 70%,rgba(255,180,40,.25))}
+.sl-cab.rush .sl-bulb i{animation-duration:.45s}
+.sl-mode.rush{color:#ffe24a;text-shadow:0 0 6px #ff3a0a,0 1px 2px #000;font-weight:900}
 `;
 
 // 液晶の場面の一覧：名前 → 動きの種類（day・chance・ch2・hot・pre・win・fest）。day 以外の絵は、使う時に読みこむ
@@ -438,7 +445,7 @@ const PAYROWS = (pay, games) => [['r7', 'r7', 'r7', `${pay.big} 枚＋ボーナ�
 export function openSlot(root, opts = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const live = typeof opts.backend === 'function', info = opts.info || {};
-  const S = R.slotCfg({ pay: info.pay, games: info.games }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
+  const S = R.slotCfg({ pay: info.pay, games: info.games, rush: { games: info.rushG } }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
   root.innerHTML = `<div class="sl-app">
   <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div><div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
@@ -462,7 +469,7 @@ export function openSlot(root, opts = {}) {
 
   // ---------- 持ち物と状態 ----------
   let W = { n: live ? Math.max(0, Math.floor(Number(info.medals) || 0)) : 100, c: live ? Math.max(0, Math.floor(Number(opts.coin) || 0)) : 10000 };
-  let st0 = { bg: info.bg || 0, bk: info.bk || '', rp: info.rp || 0 }, left = Number.isFinite(info.left) ? info.left : S.perDay;
+  let st0 = { bg: info.bg || 0, bk: info.bk || '', rp: info.rp || 0, ru: info.ru || 0 }, demoKr = 0, forceKr = null, left = Number.isFinite(info.left) ? info.left : S.perDay;
   let bet = 0, lastBet = 3, phase = 'idle', res = null, pending = false, buying = false, forceFlag = null, lastPay = 0;
   // リール：x＝中段の帯の番号（小数。へっていく＝絵は下へ流れる）
   const RL = [0, 1, 2].map((i) => ({ x: [3, 9, 14][i], v: 0, spin: false, tgt: null, stop: null, bounce: 0 }));
@@ -487,10 +494,10 @@ export function openSlot(root, opts = {}) {
   // 画面全体の演出（sc＝絵、h＝熱さの色、tx＝立体の字、face＝村人の顔 -1 はなし、sec＝長さ）
   const fxEl = root.querySelector('.sl-fx'); let fxTm = 0;
   let stairEnd = 0;
-  const fx = (sc, h, tx, face = -1, sec = 1.5, stair = false) => {
-    if (!stair && Date.now() < stairEnd) return; // 階段の字を出している間は、ほかの演出でかぶせない
-    if (stair) stairEnd = Date.now() + sec * 1000;
-    const e = scEl(sc), src = e && (e.dataset.src || 'images/slot/day.webp');
+  const fx = (sc, h, tx, face = -1, sec = 1.5, stair = false, force = false) => {
+    if (!stair && !force && Date.now() < stairEnd) return; // 階段の字・バトルを出している間は、ほかの演出でかぶせない
+    if (stair || force) stairEnd = Math.max(stairEnd, Date.now() + sec * 1000);
+    const e = sc.startsWith('images/') ? null : scEl(sc), src = sc.startsWith('images/') ? sc : e && (e.dataset.src || 'images/slot/day.webp');
     fxEl.classList.remove('on', 'face-on'); void fxEl.offsetWidth;
     fxEl.dataset.h = String(h); fxEl.style.setProperty('--fd', sec + 's');
     fxEl.querySelector('.bg').style.backgroundImage = src ? `url(${src})` : '';
@@ -509,7 +516,23 @@ export function openSlot(root, opts = {}) {
     }
   };
   let stTm = [];
-  const stair = (word, h, sc) => fx(sc, h, word, -1, 2.8, true); // 4 文字の階段（大当確定・島祭突入・入江突入・激熱確定）
+  const stair = (word, h, sc) => fx(sc, h, word, -1, 2.8, true); // 4 文字の階段（大当確定・島祭突入・入江突入・激熱確定・確変突入）
+  // 継続バトル（12/19 本人「パチンコとかにあるミニゲーム的な映像…継続みたいな感じで」）：BIG が終わった時、確変に入るか（受け口が決めた win）を約 7 秒の対決で見せる。
+  //   すもう（カメ）・ヤシの実の投げ合い・カヌー競争のどれか。勝ちのうち 3 割は、いったん負けに見せてからの逆転
+  const BATTLES = ['sumo', 'nut', 'boat'], BT_CAP = { sumo: 'すもう対決!', nut: 'ヤシの実合戦!', boat: 'カヌー競争!' };
+  let btTm = [];
+  const battle = (win, kind) => {
+    for (const t of btTm) clearTimeout(t); btTm = [];
+    const k = kind || BATTLES[Math.floor(Math.random() * BATTLES.length)], img = (p) => `images/slot/bt_${p}_${k}.webp`, rev = win && Math.random() < 0.3;
+    for (const p of ['v', 'w', 'l']) { const im = new Image(); im.src = img(p); } // 先に読みこむ
+    const at = (ms, f) => btTm.push(setTimeout(f, ms));
+    at(0, () => { fx(img('v'), 2, BT_CAP[k], -1, 3.6, false, true); snd('F02_Rush', { vol: 0.6 }); });
+    at(2300, () => { fxEl.querySelector('.tx').innerHTML = `<span class="w">${[...'どっちだ…!?'].map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:min(80px,11vw)"`)).join('')}</span>`; fxEl.dataset.h = '3'; snd('F03_Overheat', { vol: 0.5 }); });
+    if (rev) { at(3700, () => { fx(img('l'), 0, 'あぁ…', -1, 1.3, false, true); snd('B_PowerDown_Bass', { vol: 0.5 }); }); at(5000, () => { fx(img('w'), 4, '逆転!!', -1, 1.2, false, true); snd('F01_LockOn', { vol: 0.7 }); }); }
+    const t2 = rev ? 6200 : 3700;
+    if (win) at(t2, () => { stair('継続!!', 4, img('w')); snd('F05_Jackpot', { vol: 0.6, at: 1.1 }); at(3000, () => { stair('確変突入', 3, 'h_volcano'); say('<b>島ラッシュ突入!</b> ' + (st0.ru || S.rush.games) + ' 回', 3, 'bonus'); }); });
+    else at(t2, () => { fx(img('l'), 0, '終了…', -1, 3, false, true); snd('B_PowerDown_Bass', { vol: 0.6 }); say('ざんねん… また BIG をねらおう', 3); });
+  };
   function planStep() { // 次の段へ（レバーのあと・リールを止めるたび・少し時間がたつたび）
     if (!plan || phase !== 'spin' || planI >= plan.steps - 1) return;
     planI++; const p = plan.seq[planI], last = planI === plan.steps - 1;
@@ -568,8 +591,8 @@ export function openSlot(root, opts = {}) {
     stops.forEach((b, i) => b.classList.toggle('on', phase === 'spin' && !!res && RL[i].stop == null && RL[i].tgt == null));
     buyBtn.disabled = !idle || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < 1 && !free);
     const b = free ? st0.rp : bet; blI.forEach((e, i) => { e.classList.toggle('on', i < b); e.classList.toggle('sel', i === b - 1); /* 選んでいる数は sel でいちばん明るく */ }); lnI.forEach((e) => { const l = +e.dataset.l; e.classList.toggle('on', l >= 0 && l < (b ? R.linesFor(b) : 0)); });
-    modeEl.classList.toggle('bonus', st0.bg > 0); cab.classList.toggle('bonus', st0.bg > 0);
-    modeEl.textContent = st0.bg > 0 ? `${st0.bk === 'big' ? 'BIG' : 'REG'} ボーナス 残り ${st0.bg} 回` : free ? 'REPLAY（ただで回せる）' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
+    modeEl.classList.toggle('bonus', st0.bg > 0); cab.classList.toggle('bonus', st0.bg > 0); const rush = st0.ru > 0 && !(st0.bg > 0); cab.classList.toggle('rush', rush); modeEl.classList.toggle('rush', rush);
+    modeEl.textContent = st0.bg > 0 ? `${st0.bk === 'big' ? 'BIG' : 'REG'} ボーナス 残り ${st0.bg} 回` : rush ? `島ラッシュ 残り ${st0.ru} 回` : free ? 'REPLAY（ただで回せる）' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
     payEl.textContent = String(lastPay);
     $('.sl-un').textContent = cntN.textContent; $('.sl-ul').textContent = String(Math.max(0, left));
     $('.sl-slot').classList.toggle('ok', !bet1.disabled || !betMax.disabled);
@@ -586,8 +609,9 @@ export function openSlot(root, opts = {}) {
 
   // ---------- レバー ----------
   function demoSpin(b) { // 見本（手元だけ）：受け口と同じ spin を手元で
-    const r = R.spin(S, st0, b, Math.random); if (forceFlag) { r.flag = forceFlag; r.sub = forceFlag === 'big' ? 'r' : ''; r.win = (S.pay[forceFlag] || 0) * r.bet; if (forceFlag === 'big' || forceFlag === 'reg') { r.st.bg = S.games[forceFlag]; r.st.bk = forceFlag; } r.st.rp = forceFlag === 'rpl' ? r.bet : 0; forceFlag = null; }
-    return { coin: W.c, slot: { medals: W.n - r.cost + r.win, flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bg: r.st.bg, bk: r.st.bk, rp: r.st.rp, left: left - 1 } };
+    const r = R.spin(S, { ...st0, kr: demoKr }, b, Math.random); if (forceFlag) { r.flag = forceFlag; r.sub = forceFlag === 'big' ? 'r' : ''; r.win = (S.pay[forceFlag] || 0) * r.bet; if (forceFlag === 'big' || forceFlag === 'reg') { r.st.bg = S.games[forceFlag]; r.st.bk = forceFlag; } r.st.rp = forceFlag === 'rpl' ? r.bet : 0; if (forceFlag === 'big') r.st.kr = forceKr == null ? (Math.random() < 0.5 ? 1 : 0) : forceKr; if (forceFlag === 'big' || forceFlag === 'reg') r.st.ru = 0; forceFlag = null; }
+    demoKr = r.st.kr; // 確変を引いたかは手元の見本でも画面に出さない（受け口は返さない）
+    return { coin: W.c, slot: { medals: W.n - r.cost + r.win, flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bg: r.st.bg, bk: r.st.bk, rp: r.st.rp, ru: r.st.ru, bt: r.bt, left: left - 1 } };
   }
   let spinT = 0;
   function pull() {
@@ -602,7 +626,7 @@ export function openSlot(root, opts = {}) {
     for (const L of RL) { L.spin = true; L.tgt = null; L.stop = null; L.v = 0; L.bounce = 0; }
     pending = true; drawUI();
     const got = (j) => {
-      const s = j.slot; pending = false; res = { flag: s.flag, sub: s.sub || '', bet: s.bet, win: s.win, medals: s.medals, bg: s.bg, bk: s.bk, rp: s.rp };
+      const s = j.slot; pending = false; res = { flag: s.flag, sub: s.sub || '', bet: s.bet, win: s.win, medals: s.medals, bg: s.bg, bk: s.bk, rp: s.rp, ru: s.ru || 0, bt: s.bt || '' };
       if (Number.isFinite(j.coin)) W.c = j.coin; if (Number.isFinite(s.left)) left = s.left;
       W.n = Math.max(0, s.medals - s.win); // かけた分を引いた所（払い出しは止まってから見せる）
       if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) { lamp(); stair('大当確定', 4, 'p_gold'); } // レバーで告知した時は「大当確定」
@@ -646,7 +670,7 @@ export function openSlot(root, opts = {}) {
     if (!res.err && !R.fits(stopsNow, res.bet, res.flag, res.sub)) console.error('slot: 見た目と当たりがずれた', res, stopsNow);
     winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop(); clearTimeout(lcdTm); clearTimeout(planTm); const hadPlan = !!plan; plan = null;
     const before = st0.bg;
-    if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
+    if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp, ru: res.ru || 0 }; W.n = res.medals; }
     const f = res.flag;
     if (f === 'big' || f === 'reg') {
       bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').innerHTML = t3(f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'); stair(f === 'big' ? '島祭突入' : '入江突入', 4, 'win'); lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
@@ -654,7 +678,9 @@ export function openSlot(root, opts = {}) {
       say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, 'bonus'); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
     else if (res.win > 0) { snd(f === 'sui' || f === 'bel' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[f]}! ${res.win} 枚ゲット!</b>`, 2.6, res.win >= 20); payAnim(res.win); }
-    if (before > 0 && st0.bg === 0) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);
+    if (before > 0 && st0.bg === 0 && !res.bt) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);
+    if (res.bt === 'win' || res.bt === 'lose') { say('<b>BIG 終わり!</b> 継続バトル!', 2.6); battle(res.bt === 'win'); } // 確変に入るかは受け口が BIG の時に決めた結果
+    else if (res.bt === 'out') setTimeout(() => { fx('day', 0, '終了…', -1, 2.4, false, true); say('島ラッシュ おしまい', 2.6); }, 500);
     if (st0.bg === 0) bonusSc = '';
     if (!(f === 'big' || f === 'reg') && (lcdS !== lcdBase() || hadPlan)) lcdTm = setTimeout(() => { if (phase === 'idle') { lcdHud(null); setLcd(lcdBase()); } }, 900);
     if (st0.bg > 0 && f !== 'big' && f !== 'reg') snd(res.win > 0 ? 'F04_Rainbow' : 'F02_Rush', { vol: 0.5 }); // ボーナス中の演出
@@ -685,7 +711,7 @@ export function openSlot(root, opts = {}) {
     }
     if (phase === 'stopping' && res && res.err && RL.every((L) => !L.spin)) { phase = 'idle'; res = null; drawUI(); }
     const sp = moving ? RL.reduce((a, L) => a + (L.spin ? L.v : 0), 0) / SPEED / 3 : 0; // 回っている音：まわるリールの数で B02（はやい）と B01
-    loopLevels(moving ? (st0.bg > 0 ? { B02_Fast_Loop: 0.6 + 0.4 * sp } : { B01_Slow_Loop: 0.35 + 0.5 * sp, B02_Fast_Loop: 0.25 * sp }) : {});
+    loopLevels(moving ? (st0.bg > 0 ? { B02_Fast_Loop: 0.6 + 0.4 * sp } : st0.ru > 0 ? { B02_Fast_Loop: 0.5 + 0.4 * sp, B03_Rim_Loop: 0.6 } : { B01_Slow_Loop: 0.35 + 0.5 * sp, B02_Fast_Loop: 0.25 * sp }) : {});
     if (winLines.length) winT += dt;
     if (sayT > 0) { sayT -= dt; if (sayT <= 0) sayEl.classList.remove('on'); }
     if (shownN !== W.n) drawUI();
@@ -710,7 +736,7 @@ export function openSlot(root, opts = {}) {
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
-    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), stair: (w, h, sc) => stair(w, h, sc), bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), stair: (w, h, sc) => stair(w, h, sc), battle: (win, k) => battle(win, k), rush: (n) => { st0.ru = n; drawUI(); }, forceKr: (v) => { forceKr = v; }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
   };
 }

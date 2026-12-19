@@ -31,6 +31,30 @@ module.exports = function slotTests({ t, at, ROOT }) {
       let sa = {}, sb = {}; for (let i = 0; i < 20000; i++) { const x = R.spin(S, sa, 3, ra), y = W.slotSpin(SW, sb, 3, rb); assert.deepStrictEqual(y, x, '同じ乱数なら同じ結果'); sa = x.st; sb = y.st; } }
   });
 
+  at('島スロット：確変（島ラッシュ）は BIG の時に引き、BIG が終わった回に継続バトルの結果（win・lose）を返す・引いたか（kr）は画面に返さない', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/slot/rules.js'), S = R.slotCfg({});
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let st = {}, nB = 0, nW = 0, nL = 0, inRush = 0, rushBonus = 0, normal = 0, normalBonus = 0;
+    for (let i = 0; i < 600000; i++) {
+      const a = R.spin(S, st, 3, rnd), was = st;
+      if (a.flag === 'big') { nB++; assert.ok(a.st.kr === 0 || a.st.kr === 1); }
+      if (a.bt === 'win') { nW++; assert.strictEqual(was.kr, 1); assert.strictEqual(a.st.ru, S.rush.games, '勝ちは確変の回数'); assert.strictEqual(was.bk, 'big'); }
+      if (a.bt === 'lose') { nL++; assert.strictEqual(was.kr, 0); assert.strictEqual(a.st.ru, 0); }
+      if (a.bt === 'out') assert.ok(a.rush && a.st.ru === 0 && was.ru === 1, '回数を使い切った');
+      if (a.rush) { inRush++; if (a.flag === 'big' || a.flag === 'reg') { rushBonus++; assert.strictEqual(a.st.ru, 0, 'ボーナスで確変はいったん終わる'); } }
+      else if (!(was.bg > 0)) { normal++; if (a.flag === 'big' || a.flag === 'reg') normalBonus++; }
+      st = a.st;
+    }
+    const q = nW / (nW + nL); assert.ok(q > 0.45 && q < 0.55, '継続はだいたい半分 ' + q);
+    assert.ok(rushBonus / inRush > 4 * (normalBonus / normal), '確変中はボーナスが当たりやすい');
+    const src = read('tools/webhook/worker.mjs'), i0 = src.indexOf("if (t === 'slot')"), blk = src.slice(i0, src.indexOf('\n  }\n', i0));
+    assert.ok(/bt: r\.bt/.test(blk) && /ru: s\.ru/.test(blk), '受け口は bt と確変の残り ru を返す');
+    assert.ok(!/kr: s\.kr|\.\.\.s[,}]|s\.kr/.test(blk.replace(/kr: 0/g, '')), '確変を引いたか（kr）は返さない');
+    const g = read('js/slot/game.js');
+    assert.ok(/bt_\$\{p\}_\$\{k\}\.webp/.test(g) && /確変突入/.test(g) && /継続!!/.test(g) && /終了…/.test(g), '継続バトルの絵と字');
+    for (const k of ['sumo', 'nut', 'boat']) for (const p of ['v', 'w', 'l']) { const f = path.join(ROOT, 'images/slot', `bt_${p}_${k}.webp`); assert.ok(fs.existsSync(f) && fs.statSync(f).size < 200000, f); }
+  });
+
   at('島スロット：止まった見た目は受け口の当たりだけ（はずれはどのラインもそろわない・BIG は色も合う）', async () => {
     const R = await imp('js/slot/rules.js');
     let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
