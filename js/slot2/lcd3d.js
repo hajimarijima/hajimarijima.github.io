@@ -35,7 +35,8 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   const sun = new THREE.DirectionalLight(0xfff0dc, 1.7); sun.position.set(2, 9, 9); scene.add(sun);
   const rim = new THREE.DirectionalLight(0xb8c8ff, 1.5); rim.position.set(0, 6, -10); scene.add(rim);
   const torchL = [];
-  for (const [x, z] of [[-6, -3.5], [0, -3.5], [6, -3.5]]) { const p = new THREE.PointLight(0xffa04a, 22, 9, 1.6); p.position.set(x, 2.6, z); scene.add(p); torchL.push(p); }
+  const TORCH_X = [-10.5, -3.5, 3.5, 10.5], TORCH_SPAN = 28;
+  for (const x of TORCH_X) { const p = new THREE.PointLight(0xffa04a, 22, 9, 1.6); p.position.set(x, 2.6, -3.5); scene.add(p); torchL.push(p); }
   const cam = new THREE.PerspectiveCamera(30, 16 / 7, 0.1, 200);
 
   // 床（石だたみ）と奥の壁（洞窟の絵）。歩く間は模様を左へ流す（村人は右へ進む）
@@ -49,10 +50,25 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   const tun = new THREE.Mesh(new THREE.PlaneGeometry(9, 9 * 180 / 200), new THREE.MeshBasicMaterial({ map: pixTex(caveScene(200, 180, 'cave-wide')) }));
   tun.position.set(2.4, 3.1, -4.95); scene.add(tun);
   // 松明（壁の箱と火）
-  const flames = [];
-  for (const x of [-6, 0, 6]) {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), new THREE.MeshLambertMaterial({ color: 0x6a4a2a })); st.position.set(x, 2.3, -4.85); scene.add(st);
+  const flames = [], sticks = [];
+  for (const x of TORCH_X) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), new THREE.MeshLambertMaterial({ color: 0x6a4a2a })); st.position.set(x, 2.3, -4.85); scene.add(st); sticks.push(st);
     const f = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), new THREE.MeshBasicMaterial({ color: 0xffb040 })); f.position.set(x, 2.75, -4.85); scene.add(f); flames.push(f);
+  }
+  // 編（段階）ごとの洞窟の色・松明の火の色・剣（12/19 本人「段階が上がると景色・装備の見た目が変わる」）
+  const STAGE_LOOK = [
+    { bg: 0x0e0b16, floor: 0xc8c0e0, wall: 0x9a92b0, fire: 0xffb040, light: 0xffa04a, sword: 'sword:stone', cut: 0xcfe8ff },
+    { bg: 0x1a1206, floor: 0xf0d8a0, wall: 0xd8b878, fire: 0xffd060, light: 0xffc060, sword: 'sword:iron', cut: 0x7ad8ff },
+    { bg: 0x1a0806, floor: 0xf0a888, wall: 0xb8c8f0, fire: 0x7ae0ff, light: 0xff6a3a, sword: 'sword:diamond', cut: 0xd08aff },
+    { bg: 0x120618, floor: 0xd0a8f0, wall: 0xa888d0, fire: 0xd07aff, light: 0xb06aff, sword: 'sword:gold', cut: 0xffe27a },
+    { bg: 0x0a1424, floor: 0xe8f4ff, wall: 0xc8e0ff, fire: 0xffffff, light: 0xfff0d0, sword: 'sword:diamond', cut: 0xffffff },
+  ];
+  let SL = STAGE_LOOK[0], rainbowCut = false;
+  function setStage(s) {
+    SL = STAGE_LOOK[Math.max(0, Math.min(4, s | 0))]; rainbowCut = s >= 4;
+    scene.background.setHex(SL.bg); scene.fog.color.setHex(SL.bg); floor.material.color.setHex(SL.floor); wall.material.color.setHex(SL.wall);
+    for (const f of flames) f.material.color.setHex(SL.fire); for (const p of torchL) p.color.setHex(SL.light);
+    setTool(hero, SL.sword);
   }
   const blob = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const shadowOf = (w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.5), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.01; scene.add(m); return m; };
@@ -167,7 +183,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     }
   }
   // 攻撃：dmg（与えたダメージ）・crit（会心）・kill（とどめ）
-  async function attack(dmg, { crit = false, kill = false } = {}) {
+  async function attack(dmg, { crit = false, kill = false, extra = false } = {}) {
     if (!M) return;
     const fromX = H.x, toX = M.x - 1.1 - M.w * 0.25;
     H.mode = 'walk'; H.yaw = Math.PI / 2; // 進む向きを向いて走る
@@ -179,9 +195,11 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     await tween(crit || kill ? 0.08 : 0.1, (k) => { H.k = 0.5 + 0.25 * k; });
     // 当たる：ヒットストップ・光・のけぞり・数字
     stop = crit || kill ? 0.2 : 0.09; shake = crit || kill ? 0.45 : 0.2;
-    slash(M.x - 0.2, M.h * 0.55, crit ? 0xffe27a : kill ? 0xffffff : 0xcfe8ff, crit || kill);
+    const cc = rainbowCut ? new THREE.Color().setHSL((T * 0.7) % 1, 1, 0.7).getHex() : SL.cut;
+    slash(M.x - 0.2, M.h * 0.55, crit ? 0xffe27a : kill ? 0xffffff : cc, crit || kill);
+    if (extra) { slash(M.x + 0.1, M.h * 0.4, cc, true); burst(M.x, M.h * 0.45, 0.6, cc, 10, 5); }
     burst(M.x - 0.2, M.h * 0.55, 0.6, crit ? 0xffd23a : 0xffffff, crit || kill ? 22 : 12, crit || kill ? 6 : 4);
-    if (dmg > 0) pop((crit ? '会心 ' : '') + dmg, M.x, M.h + 0.3, crit ? 'crit' : '');
+    if (dmg > 0) pop((crit ? '会心 ' : extra ? '追撃 ' : '') + dmg, M.x, M.h + 0.3, crit || extra ? 'crit' : '');
     M.flash = 1; M.mode = 'hit'; M.k = 0; H.flash = 0;
     const mx = M.x;
     await tween(0.35, (k) => { H.k = 0.75 + 0.25 * k; if (M) { M.k = k; M.x = mx + 0.5 * bell(k * 0.8); M.lean.rotation.z = 0.35 * bell(k); M.flash = 1 - k; } });
@@ -211,6 +229,17 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     const hx = H.x;
     await tween(0.35, (k) => { M.k = 0.55 + 0.45 * k; M.x = mx - 1.5 + 1.5 * ease(k); H.x = hx - 0.6 * bell(k * 0.7); H.y = 0.35 * bell(k); H.flash = -(1 - k); });
     H.x = hx; H.y = 0; H.flash = 0; M.mode = 'idle'; M.x = mx;
+  }
+  // ガード（防具）：相手の攻撃を受け止める。耐える数はへらない
+  async function guard() {
+    if (!M) return;
+    const mx = M.x; M.mode = 'atk'; M.k = 0;
+    await tween(0.3, (k) => { M.k = k * 0.45; M.x = mx - 0.3 * k; });
+    await tween(0.1, (k) => { M.k = 0.45 + 0.1 * k; M.x = mx - 0.3 - 1.0 * k; });
+    stop = 0.06; shake = 0.15; burst(H.x + 0.6, 1.3, 0.6, 0x9ad8ff, 16, 4); slash(H.x + 0.7, 1.3, 0x9ad8ff, true); pop('ガード!', H.x, 2.5, 'dodge');
+    const hx = H.x; H.flash = 0.5;
+    await tween(0.3, (k) => { M.k = 0.55 + 0.45 * k; M.x = mx - 1.3 + 1.3 * ease(k); H.x = hx - 0.2 * bell(k); H.flash = 0.5 * (1 - k); });
+    H.x = hx; H.flash = 0; M.mode = 'idle'; M.x = mx;
   }
   // 回避（リプレイ）：相手の攻撃を後ろへ跳んでかわす
   async function dodge() {
@@ -257,7 +286,8 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     T += dt;
     for (let i = tw.length - 1; i >= 0; i--) { const w = tw[i], k = clamp((T - w.t0) / w.dur); w.fn(k); if (k >= 1) { tw.splice(i, 1); w.ok(); } }
     // 歩く：床と壁を左へ流す（村人は右へ進む向き）
-    if (walk) { scroll += dt * 1.6; ftex.offset.x = scroll / 2; wtex.offset.x = scroll / 4; tun.position.x = 2.4 - ((scroll * 0.9) % 14) + 7; }
+    if (walk) { scroll += dt * 1.6; ftex.offset.x = scroll / 2; wtex.offset.x = scroll / 6; tun.position.x = 2.4 - ((scroll * 0.6) % 14) + 7; }
+    for (let i = 0; i < TORCH_X.length; i++) { const x = ((TORCH_X[i] - scroll * (4 / 6) + TORCH_SPAN / 2) % TORCH_SPAN + TORCH_SPAN) % TORCH_SPAN - TORCH_SPAN / 2; sticks[i].position.x = x; flames[i].position.x = x; torchL[i].position.x = x; } // 松明は壁と同じ速さで流れる
     // 村人
     const P = hero.userData.parts;
     if (H.mode === 'strike') animate(hero, 'strike', T, Math.min(0.999, H.k));
@@ -285,7 +315,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   }
   requestAnimationFrame(loop);
   return {
-    appear, attack, hurt, dodge, escape, lose, die, reset, shadow, clearShadow, portrait,
+    appear, attack, hurt, guard, dodge, escape, lose, die, reset, shadow, clearShadow, portrait, setStage,
     walking: (on) => { walk = on; if (on) { H.mode = 'walk'; H.yaw = Math.PI / 2; } else { H.mode = 'idle'; H.yaw = Math.PI / 2 - 0.45; } },
     get mon() { return M ? M.key : ''; },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) frame(1 / 60); },

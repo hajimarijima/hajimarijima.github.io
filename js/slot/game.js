@@ -428,6 +428,20 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-fx .st.end .t3,.sl-fx[data-h] .st.end .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow2 .5s ease-out both}
 @keyframes slGlow2{0%{filter:brightness(1.8) drop-shadow(0 0 .12em #000) drop-shadow(0 0 .5em #fff)}100%{filter:drop-shadow(0 .04em .05em #000) drop-shadow(0 0 .12em rgba(0,0,0,.8)) drop-shadow(0 0 .32em var(--gl,#fff))}}
 .sl-fx[data-h="4"] .st .t3,.sl-fx[data-h="4"] .w .t3{animation-name:slTan;animation-iteration-count:1}
+/* 4 文字の突入（12/19 本人「左上・右上・左下・右下とダンダンダンダン。真ん中を奥に、左右を手前に、ちょっと斜め」）：2×2 の田の字。左の列は右へ、右の列は左へ向けて外側を手前に */
+.sl-app .sl-fx .st.q4{--ts:min(29vw,150px);width:calc(var(--ts) * 2.35);height:calc(var(--ts) * 2.45);max-width:96vw;perspective:calc(var(--ts) * 5);transform-style:preserve-3d}
+.sl-app .sl-fx .st.q4 .t3{position:absolute;left:var(--x);top:var(--y);transform:var(--tf);transform-origin:50% 50%;animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both}
+.sl-app .sl-fx .st.q4 .t3:nth-child(1){--x:0px;--y:0px;--tf:rotateY(26deg) rotateZ(-6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(2){--x:calc(var(--ts) * 1.2);--y:calc(var(--ts) * .04);--tf:rotateY(-26deg) rotateZ(6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(3){--x:calc(var(--ts) * .04);--y:calc(var(--ts) * 1.22);--tf:rotateY(26deg) rotateZ(-6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(4){--x:calc(var(--ts) * 1.22);--y:calc(var(--ts) * 1.26);--tf:rotateY(-26deg) rotateZ(6deg)}
+@keyframes slQ4{0%{transform:var(--tf) translateZ(calc(var(--ts) * 2)) scale(1.6);opacity:0}55%{transform:var(--tf) scale(.9);opacity:1}100%{transform:var(--tf) scale(1)}}
+.sl-app .sl-fx .st.q4.end .t3,.sl-app .sl-fx[data-h] .st.q4.end .t3{animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow2 .5s ease-out both}
+.sl-app .sl-fx[data-h="4"] .st.q4 .t3{animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slHue 1.2s linear 1s infinite}
+/* ストップ（12/19 本人「ボタンの周りの枠はいらない。ボタンだけ」）：四角い台座をなくし、丸いボタンだけ */
+.sl-app .sl-stop{border:none;border-radius:50%;background:none;box-shadow:none;overflow:visible}
+.sl-app .sl-stop i{width:min(58px,92%,100%);max-height:100%;width:auto;height:min(58px,100%);aspect-ratio:1}
+.sl-app .sl-stop.on:active{box-shadow:none}
 .sl-fx[data-h="4"] .w .t3{animation:slSlam .38s cubic-bezier(.2,1.4,.4,1) calc(var(--i) * .08s) both}
 .sl-fx[data-h="4"] .t3 i{animation:slHue 1.2s linear 1s infinite}
 .sl-cap{isolation:isolate}
@@ -530,7 +544,7 @@ export function openSlot(root, opts = {}) {
     if (face >= 0) { fxEl.querySelector('.face').src = LCD_FACE(face); fxEl.classList.add('face-on'); }
     const cs = [...(tx || '')], txEl = fxEl.querySelector('.tx'), ts = 'min(104px,' + Math.min(17, 80 / Math.max(4, cs.length)).toFixed(1) + 'vw)'; // 字の数で大きさを決めて、はみ出さない
     const sp = (n) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 70 + (i % 3) * 30; return `<i class="sp" style="--x:${Math.round(Math.cos(a) * r * 1.6)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(i % 4) * 0.05}s"></i>`; }).join(''); // 火花
-    if (stair) txEl.innerHTML = `<span class="st">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
+    if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
     else txEl.innerHTML = tx ? `<span class="w">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:${ts}"`)).join('')}${sp(14)}</span>` : '';
     fxEl.classList.add('on'); const app = root.querySelector('.sl-app'); if (app && h >= 2) { app.classList.remove('shk'); void app.offsetWidth; app.classList.add('shk'); }
     clearTimeout(fxTm); fxTm = setTimeout(() => { fxEl.classList.remove('on', 'face-on'); if (app) app.classList.remove('shk'); }, sec * 1000 + 50);

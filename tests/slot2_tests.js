@@ -14,7 +14,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/slot2/rules.js');
     assert.deepStrictEqual(W.SLOT2_DEF, R.DEF, '受け口の SLOT2_DEF と rules の DEF は同じ');
     assert.deepStrictEqual(W.SLOT2_MON, R.MON, 'モンスターと段も同じ');
-    assert.deepStrictEqual(W.SLOT2_EXCH, R.EXCH, '交換所の品も同じ');
+    assert.deepStrictEqual(W.SLOT2_MAT, R.MAT, '素材（白・青・紫・金・虹）も同じ');
     const cfg = JSON.parse(read('data/config.json'));
     assert.strictEqual(cfg.slot2.on, false, 'みんなにはまだ出さない');
     const S = R.slot2Cfg(cfg.slot2), SW = W.slot2Cfg(cfg.slot2);
@@ -22,7 +22,21 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     const r0 = R.rtp(S); assert.ok(r0.rtp >= 0.95 && r0.rtp <= 0.98, '式の払い戻し ' + r0.rtp);
     assert.ok(r0.win[0] < r0.win[1] && r0.win[1] < r0.win[2], '強い相手ほど続きやすい ' + r0.win);
     assert.ok(S.rw.t[0] < S.rw.t[1] && S.rw.t[1] < S.rw.t[2], '強い相手ほどごほうびが大きい');
-    { const a = lcg(5), b = lcg(5); let sa = {}, sb = {}; for (let i = 0; i < 30000; i++) { const x = R.spin(S, sa, 1 + (i % 3), a), y = W.slot2Spin(SW, sb, 1 + (i % 3), b); assert.deepStrictEqual(y, x, '同じ乱数なら同じ結果'); sa = x.st; sb = y.st; } }
+    { const a = lcg(5), b = lcg(5), gr = lcg(9); let sa = {}, sb = {}, E = R.gearFx(R.GEAR0); for (let i = 0; i < 40000; i++) { if (i % 2000 === 0) { const s = Math.floor(gr() * 5), lv = () => Math.floor(gr() * 5) - 1; const g2 = { s, w: lv(), a: lv(), c: lv() }; E = R.gearFx(g2); assert.deepStrictEqual(W.slot2GearFx(W.slot2NormGear(g2)), E, '装備の効き目も同じ'); } const x = R.spin(S, sa, 1 + (i % 3), a, E), y = W.slot2Spin(SW, sb, 1 + (i % 3), b, E); assert.deepStrictEqual(y, x, '同じ乱数・同じ装備なら同じ結果'); sa = x.st; sb = y.st; } }
+    // 装備：どの編・どの強さでも払い戻しは 95〜98%（強いほどラッシュは来にくいが長く続く。ずっと得はしない）
+    let lastRush = 0;
+    for (let s = 0; s <= 4; s++) for (let lv = -1; lv <= 3; lv++) {
+      const E = R.gearFx({ s, w: lv, a: lv, c: lv }), x = R.rtpGear(S, E), y = W.slot2RtpGear(SW, E);
+      assert.ok(x.rtp >= 0.95 && x.rtp <= 0.98, `編 ${s} +${lv}：式の払い戻し ${x.rtp}`); assert.ok(Math.abs(y.rtp - x.rtp) < 1e-9, '受け口の式も同じ');
+      if (s === 4 && lv === 3) assert.ok(x.cont > lastRush, '強いほどラッシュが続きやすい ' + x.cont); if (s === 0 && lv === -1) lastRush = x.cont;
+    }
+    { const E = R.gearFx({ s: 4, w: 3, a: 3, c: 3 }), rnd = lcg(31); let st = {}, inn = 0, out = 0, ex = 0, bl = 0;
+      for (let i = 0; i < 1000000; i++) { const was = st.md || 'n', x = R.spin(S, st, 3, rnd, E); if (was === 'n') { inn += x.bet; out += x.win + (x.free ? x.bet : 0); } else out += x.win; if (x.ev.extra) ex++; if (x.ev.block) bl++; if (x.ev.kill) assert.ok(R.MAT.includes(Object.keys(x.ev.drop)[0]), '素材は 5 つのどれか'); st = x.st; }
+      const v = out / inn; assert.ok(v >= 0.94 && v <= 0.99, `最強装備で 100 万回：払い戻し ${v.toFixed(4)}`); assert.ok(ex > 0 && bl > 0, '追撃とガードが起こる'); }
+    // 作る・強化の数と、次の編へ
+    assert.deepStrictEqual(R.gearCost(0, -1), { kiba: 2 }); assert.deepStrictEqual(R.gearCost(0, 2), { kiba: 5, uro: 1 }); assert.strictEqual(R.gearCost(0, 3), null);
+    for (let s = 0; s <= 4; s++) for (let lv = -1; lv <= 3; lv++) assert.deepStrictEqual(W.slot2GearCost(s, lv), R.gearCost(s, lv), '強化の数も同じ');
+    assert.ok(R.canNext({ s: 0, w: 3, a: 3, c: 3 }) && !R.canNext({ s: 0, w: 3, a: 2, c: 3 }) && !R.canNext({ s: 4, w: 3, a: 3, c: 3 }), '3 つとも +3 で次の編（最終章で終わり）');
     // たくさん回す（リプレイは「かけた分が返る」と数える）。チャンス・ラッシュはただ
     const rnd = lcg(77); let st = {}, inn = 0, out = 0, rush = 0, kills = 0, pre = 0, hunt = 0;
     for (let i = 0; i < 1500000; i++) {
@@ -88,12 +102,17 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
       assert.deepStrictEqual(c2.j.slot2.mat, { kiba: 2 }); assert.strictEqual(c2.j.slot2.zk.zombie, 1);
       // ラッシュ：はずれは相手の攻撃（耐える数がへる）。1 日の数には数えない
       now += 2000; seq = [0.99]; const r1 = await call(tb, { t: 'slot2', bet: 1 }); assert.strictEqual(r1.j.slot2.ev.atk, 1); assert.strictEqual(r1.j.slot2.st.lf, W.SLOT2_DEF.life[2] - 1);
-      // 交換所：素材を引いて持ち物へ（own）。足りない物は断る
-      const ng = await call(tb, { t: 'slot2', act: 'trade', id: 'x_crown' }); assert.strictEqual(ng.status, 400);
-      const tr = await call(tb, { t: 'slot2', act: 'trade', id: 'x_candle' }); assert.strictEqual(tr.status, 200); assert.deepStrictEqual(tr.j.slot2.mat, { kiba: 0 }); assert.strictEqual(tr.j.slot2.got.item, 'F:candle');
-      const day = [...store.entries()].find(([k, x]) => !k.startsWith('mt:') && /F:candle/.test(x));
-      assert.ok(day && JSON.parse(day[1]).gains.some((x) => x.t === 'own' && x.item === 'F:candle' && x.kind === 'room'), '持ち物へはガチャと同じ own');
-      assert.strictEqual((await call(tb, { t: 'slot2', act: 'trade', id: 'x_nope' })).status, 400);
+      // 装備：狩りの途中は作れない。素材で作る・強化。3 つとも +3 で次の編へ。書くのは 1 回
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'forge', slot: 'w' })).status, 400, '狩りの途中は作れない');
+      { const w = JSON.parse(store.get('mt:bob')); w.s2.st = { md: 'n' }; store.set('mt:bob', JSON.stringify(w)); }
+      puts = []; const fw = await call(tb, { t: 'slot2', act: 'forge', slot: 'w' }); assert.strictEqual(fw.status, 200); assert.deepStrictEqual(puts.filter((k) => k.startsWith('mt:')), ['mt:bob'], '作るのも書くのは 1 回');
+      assert.deepStrictEqual(fw.j.slot2.gear, { s: 0, w: 0, a: -1, c: -1 }); assert.deepStrictEqual(fw.j.slot2.mat, { kiba: 0 }); assert.ok(fw.j.slot2.fx.cw > 0, '武器で追撃が付く');
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'forge', slot: 'a' })).status, 400, '素材が足りない');
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'forge', slot: 'x' })).status, 400);
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'next' })).status, 400, 'まだ次の編へは行けない');
+      { const w = JSON.parse(store.get('mt:bob')); w.s2.gear = { s: 0, w: 3, a: 3, c: 3 }; store.set('mt:bob', JSON.stringify(w)); }
+      const nx = await call(tb, { t: 'slot2', act: 'next' }); assert.strictEqual(nx.status, 200); assert.deepStrictEqual(nx.j.slot2.gear, { s: 1, w: -1, a: -1, c: -1 });
+      { const w = JSON.parse(store.get('mt:bob')); w.s2.gear = { s: 0, w: -1, a: -1, c: -1 }; w.s2.st = { md: 'r', b: 1, rp: 0, mon: 'zombie', t: 0, hp: 9, mh: 9, lf: W.SLOT2_DEF.life[2] - 1, ml: W.SLOT2_DEF.life[2], g: 0, k: 0 }; store.set('mt:bob', JSON.stringify(w)); }
       // 図鑑が全部そろったら称号（受け口で入れる）
       const w = JSON.parse(store.get('mt:bob')); w.s2.zk = Object.fromEntries(W.SLOT2_MON.map(([k]) => [k, 1])); delete w.s2.zk.r_angel; w.s2.st = { md: 'r', b: 1, rp: 0, mon: 'r_angel', hp: 1, mh: 14, lf: 3, ml: 7, g: 0, k: 3 }; store.set('mt:bob', JSON.stringify(w));
       now += 2000; seq = [ar('hone'), 0.9, 0.1, 0.1]; const z = await call(tb, { t: 'slot2', bet: 1 }); assert.strictEqual(z.j.slot2.ev.kill, 'r_angel'); assert.strictEqual(z.j.slot2.ev.zukan, 1); assert.ok(z.j.slot2.ti.includes('t_zukan'));
@@ -114,10 +133,14 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     const h = read('slot2.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot2\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /importmap/.test(h));
     const a = read('js/slot2/app.js'); assert.ok(/W\.me\.staff/.test(a) && /config\.slot2/.test(a) && /showLocked/.test(a) && /t: 'slot2', act: 'hi'/.test(a) && /skinSrc\(v\)/.test(a), '本人の村人の見た目');
     const g = read('js/slot2/game.js'), l = read('js/slot2/lcd3d.js');
-    assert.ok(/t: 'slot2', bet: b/.test(g) && /act: 'buy'/.test(g) && /act: 'trade'/.test(g) && /R\.stopAt\(/.test(g) && !/localStorage/.test(g), '当たり・戦い・素材は受け口');
+    assert.ok(/t: 'slot2', bet: b/.test(g) && /act: 'buy'/.test(g) && /act: 'forge'/.test(g) && /act: 'next'/.test(g) && /R\.stopAt\(/.test(g) && !/localStorage/.test(g), '当たり・戦い・素材は受け口');
     assert.ok(/imageSmoothingEnabled = false/.test(g) && /image-rendering:pixelated/.test(g) && /function bevel/.test(g), '図柄は立体感のあるドット絵');
     assert.ok(/height:100dvh/.test(g) && /white-space:nowrap/.test(g), 'スマホは高さいっぱい・文字は 1 行');
-    for (const w of ['狩猟開始', '討伐成功', '連続狩猟']) assert.ok(g.includes(`'${w}'`), '4 文字の突入：' + w);
+    for (const w of ['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']) assert.ok(g.includes(`'${w}'`), '4 文字の突入：' + w);
+    assert.ok(/class="st q4"/.test(g) && /rotateY/.test(g) && /perspective/.test(g), '4 文字は左上・右上・左下・右下の順、奥行きあり');
+    assert.ok(/<div class="sl-name"><b>島ハンター<\/b><\/div>/.test(g), '看板の左右の飾りはなし');
+    assert.ok(/function wipe\(/.test(g) && /async function chapter\(/.test(g) && /'slash'/.test(g) && /'door'/.test(g), '場面の切りかえと編のカットイン');
+    assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
     const hs = read('js/slot2/huntsnd.js');
     for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }
     assert.ok(/soundOn\(\)/.test(hs) && /huntUnlock\(\)/.test(g), '音を切っている時は鳴らさない・最初のタップで読む');
@@ -128,7 +151,8 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     const want = { 0: ['ゾンビ', 'スケルトン', 'クモ', 'かげオオカミ'], 1: ['洞窟のぬし', '大王スライム', '毒沼の大蛇', '深淵のファラオ'], 2: ['業火の巨人', '氷獄の雪鬼', '七色の魔眼', '天翼の守護者'] };
     for (const [tier, names] of Object.entries(want)) assert.deepStrictEqual(R.MON.filter((x) => x[1] === +tier).map(([k]) => D.ENEMIES[k].name), names, '段ごとのモンスター');
     const gacha = JSON.parse(read('data/gacha.json'));
-    for (const x of R.EXCH) { if (x.kind === 'title') { assert.ok(R.TITLES[x.item]); continue; } const it = gacha[x.kind].find((y) => y[0] === x.item); assert.ok(it && it[1] === x.name, '交換所は今ある品：' + x.name); assert.ok(!/剣|盾|杖|弓|鎧/.test(x.name), '冒険の強さに関係する物は出さない'); }
+    assert.ok(!R.EXCH && !/F:|L:|kind: 'look'|kind: 'room'/.test(read('js/slot2/rules.js')), '着せ替え・インテリアとの交換はなし（装備はこの台の中だけ）'); void gacha;
+    for (let s = 0; s <= 4; s++) { assert.ok(R.CHAPTER[s] && R.STAGE_NAME[s] && R.GEAR_NAME[s].w); assert.ok(D.ENEMIES[R.STAGE_FACE[s]], '編の強敵はダンジョンの物'); }
     for (const f of ['slot2.html', 'js/slot2/app.js', 'js/slot2/game.js', 'js/slot2/rules.js', 'js/slot2/lcd3d.js']) assert.ok(!/モンハン|モンスターハンター|マイクラ|マインクラフト|ジャグラー|北斗|ドラクエ|ポケモン/.test(read(f)), f + '：よその名前は使わない');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'slot2'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名');
   });

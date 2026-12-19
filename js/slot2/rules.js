@@ -36,9 +36,50 @@ export const MON = [
 export const MON_KEYS = MON.map((m) => m[0]);
 export const tierOf = (k) => { const m = MON.find((x) => x[0] === k); return m ? m[1] : 0; };
 export const TIER_NAME = ['弱', '中', '強'];
-// スロット専用の素材（受け口に保存）。弱い相手は牙、中はウロコ、強いのは鉱石を落とす
-export const MAT = ['kiba', 'uro', 'kou'];
-export const MAT_NAME = { kiba: 'けものの牙', uro: 'ぬしのウロコ', kou: 'まぼろし鉱石' };
+// スロット専用の素材（受け口に保存）。色は 白 → 青 → 紫 → 金 → 虹。段階 s で段 t の相手を倒すと MAT[min(4, s + t)] が落ちる
+export const MAT = ['kiba', 'uro', 'kou', 'kin', 'niji'];
+export const MAT_NAME = { kiba: 'けものの牙', uro: 'ぬしのウロコ', kou: 'まぼろし鉱石', kin: '黄金のツノ', niji: 'にじの結晶' };
+export const MAT_COLOR = ['白', '青', '紫', '金', '虹'];
+export const matOf = (s, t) => MAT[Math.min(4, s + t)];
+
+// ---------- 装備と強化・編（12/19 本人「島ハンターの中で使える装備に。どんどん強化して、作り終えたら次の段階へ」「各編用のカットイン」）----------
+//   この台の中だけの装備（冒険・着せ替えとは別）。武器・防具・お守りの 3 つを素材で作り（+0）、+3 まで強化する。
+//   3 つとも +3 になったら次の編（段階）へ（0 洞窟編 → 1 砂の墓所編 → 2 炎と氷編 → 3 魔眼の神殿編 → 4 天空編）。編が進むと、出るモンスター・洞窟の色・素材の色・剣の見た目が変わる。
+//   強さ（tw・ta・tc）＝ 段階 × 4 ＋ 今の装備の段（作っていない時 0、+0 で 1 … +3 で 4）。0〜20。段階を上げても下がらない。
+//   効き目：武器＝当たりのダメージに +1 する「追撃」が tw × 1.5% で出る。防具＝相手の攻撃を「ガード」して耐える数を減らさない（ta × 1.5%）。
+//   お守り＝素材が 2 つ落ちる割合が 30% ＋ tc × 2%（メダルには関係ない）。
+//   払い戻しは装備で変えない：強くなった分（ラッシュが続きやすい）、ふだんのチャンス・直撃・乱入の割合を下げて、式で同じ払い戻しにそろえる（gearP）。
+export const GEAR_SLOTS = ['w', 'a', 'c'];
+export const SLOT_NAME = { w: '武器', a: '防具', c: 'お守り' };
+export const CHAPTER = ['第一章', '第二章', '第三章', '第四章', '最終章'];
+export const STAGE_NAME = ['洞窟編', '砂の墓所編', '炎と氷編', '魔眼の神殿編', '天空編'];
+export const STAGE_FACE = ['wolf', 'b100', 'r_fiend', 'r_eye', 'r_angel']; // 編の強敵（カットインに大きく出す）
+export const STAGE_MAX = 4, GEAR_MAX = 3;
+export const GEAR_NAME = [
+  { w: '骨の剣', a: 'けものの革よろい', c: '牙のお守り' },
+  { w: 'ウロコの剣', a: 'ウロコのよろい', c: '青いお守り' },
+  { w: '鉱石の剣', a: '鉱石のよろい', c: '紫のお守り' },
+  { w: '黄金の剣', a: '黄金のよろい', c: '金のお守り' },
+  { w: 'にじの剣', a: 'にじのよろい', c: '虹のお守り' },
+];
+export const GEAR0 = { s: 0, w: -1, a: -1, c: -1 };
+export function normGear(g) {
+  const o = g && typeof g === 'object' ? g : {}, lv = (x) => (Number.isInteger(x) && x >= -1 && x <= GEAR_MAX ? x : -1);
+  return { s: Number.isInteger(o.s) && o.s >= 0 && o.s <= STAGE_MAX ? o.s : 0, w: lv(o.w), a: lv(o.a), c: lv(o.c) };
+}
+// 次に作る・強化する時の素材（lv は今の段。-1 は作っていない）。+3 にする時は 1 つ上の色も 1 つ（虹の編は虹を 1 つ多く）
+export function gearCost(s, lv) {
+  if (!(lv < GEAR_MAX)) return null;
+  const m = MAT[s], up = MAT[Math.min(4, s + 1)], n = [2, 3, 4, 5][lv + 1];
+  if (lv === GEAR_MAX - 1) return up !== m ? { [m]: n, [up]: 1 } : { [m]: n + 1 };
+  return { [m]: n };
+}
+export const canNext = (g) => { const G = normGear(g); return G.s < STAGE_MAX && GEAR_SLOTS.every((k) => G[k] >= GEAR_MAX); };
+export function gearFx(g) {
+  const G = normGear(g), T = (k) => G.s * 4 + G[k] + 1, tw = T('w'), ta = T('a'), tc = T('c');
+  return { s: G.s, tw, ta, tc, cw: tw * 0.015, ba: ta * 0.015, dp: 0.3 + tc * 0.02 };
+}
+const STAGE_SHIFT = [0, 1, 1, 2, 2]; // 編が進むと、見た目はより強いモンスター（数はその段のまま）
 
 // ---------- 数（65536 分の いくつ）----------
 //   p＝ふだん、pc＝狩りのチャンス、pr＝狩りラッシュ。pay＝表の数（× かけた枚数）。dmg＝そろった役のダメージ（ラッシュの赤7 は会心）
@@ -83,41 +124,47 @@ export function draw(tab, keys, rnd) {
   return 'none';
 }
 const pickTier = (S, rnd) => { const s = S.tw[0] + S.tw[1] + S.tw[2]; let r = rnd() * s; for (let t = 0; t < 3; t++) { if (r < S.tw[t]) return t; r -= S.tw[t]; } return 0; };
-const pickMon = (t, rnd) => { const l = MON.filter((m) => m[1] === t); return l[Math.min(l.length - 1, Math.floor(rnd() * l.length))][0]; };
-// 状態 st：{ md: 'n' ふだん | 'c' チャンス | 'r' ラッシュ, b: 入った時の枚数, rp: リプレイの枚数, mon: 相手, hp・mh: 相手の HP・最大, lf・ml: 村人の耐える数・最大, g: チャンスの残り, k: このラッシュで倒した数 }
-export const ST0 = { md: 'n', b: 0, rp: 0, mon: '', hp: 0, mh: 0, lf: 0, ml: 0, g: 0, k: 0 };
-function fight(S, s, t, rnd) { const mon = pickMon(t, rnd); return { ...s, md: 'r', mon, hp: S.hp[t], mh: S.hp[t], lf: S.life[t], ml: S.life[t], g: 0 }; }
-// 1 回まわす。受け口の slot2Spin と同じ（rnd を使う順も同じ）。
-//   返す ev：start（'c'|'r' 入った）・esc（チャンスで逃げられた）・dmg（与えたダメージ）・atk（相手の攻撃を受けた）・kill（倒した相手）・drop（{ 素材: 数 }）・lose（ラッシュ終わり）・next（次の相手）・rw（倒したごほうび）
-export function spin(S, st, bet, rnd) {
-  const s = { ...ST0, ...(st || {}) }, ev = {};
+const pickMon = (t, rnd, s = 0) => { const tt = Math.min(2, t + (STAGE_SHIFT[s] || 0)), l = MON.filter((m) => m[1] === tt); return l[Math.min(l.length - 1, Math.floor(rnd() * l.length))][0]; };
+// 状態 st：{ md: 'n' ふだん | 'c' チャンス | 'r' ラッシュ, b: 入った時の枚数, rp: リプレイの枚数, mon: 相手, t: 相手の段（数を決める。見た目は編で変わる）, hp・mh: 相手の HP・最大, lf・ml: 村人の耐える数・最大, g: チャンスの残り, k: このラッシュで倒した数 }
+export const ST0 = { md: 'n', b: 0, rp: 0, mon: '', t: -1, hp: 0, mh: 0, lf: 0, ml: 0, g: 0, k: 0 };
+const tierNow = (s) => (s.t >= 0 && s.t <= 2 ? s.t : tierOf(s.mon));
+function fight(S, s, t, rnd, st = 0) { const mon = pickMon(t, rnd, st); return { ...s, md: 'r', mon, t, hp: S.hp[t], mh: S.hp[t], lf: S.life[t], ml: S.life[t], g: 0 }; }
+export const FX0 = { s: 0, cw: 0, ba: 0, dp: 0.3 };
+// 1 回まわす。受け口の slot2Spin と同じ（rnd を使う順も同じ）。E は装備の効き目（gearFx）。
+//   返す ev：start（'c'|'r' 入った）・esc（チャンスで逃げられた）・dmg（与えたダメージ）・extra（武器の追撃 +1）・atk（相手の攻撃を受けた）・block（防具でガード）・
+//   kill（倒した相手）・drop（{ 素材: 数 }）・lose（ラッシュ終わり）・next（次の相手）・rw（倒したごほうび）
+export function spin(S, st, bet, rnd, E = FX0) {
+  const s = { ...ST0, ...(st || {}) }, ev = {}, sg = E.s || 0;
   if (s.md === 'c' || s.md === 'r') {
-    const b = s.b > 0 ? s.b : 1, flag = draw(s.md === 'c' ? S.pc : S.pr, FR, rnd), d = S.dmg[flag] || 0;
+    const b = s.b > 0 ? s.b : 1, flag = draw(s.md === 'c' ? S.pc : S.pr, FR, rnd);
+    let d = S.dmg[flag] || 0;
+    if (d > 0 && E.cw > 0 && rnd() < E.cw) { d += 1; ev.extra = 1; } // 武器の追撃
     let win = (S.pay[flag] || 0) * b, n = { ...s };
     n.hp = Math.max(0, s.hp - d); ev.dmg = d;
     if (s.md === 'c') n.g = s.g - 1;
-    else if (flag === 'none') { n.lf = s.lf - 1; ev.atk = 1; }
+    else if (flag === 'none') { if (E.ba > 0 && rnd() < E.ba) ev.block = 1; else { n.lf = s.lf - 1; ev.atk = 1; } } // 防具のガード
     if (n.hp <= 0) { // とどめ：ごほうびと素材。次の相手へ（チャンスはラッシュへ）
-      const t = s.md === 'c' ? 0 : tierOf(s.mon), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = MAT[t];
-      win += rw; ev.kill = s.mon; ev.rw = rw; ev.drop = { [m]: 1 + (rnd() < 0.3 ? 1 : 0) };
-      n = fight(S, { ...n, k: s.k + 1 }, pickTier(S, rnd), rnd); ev.next = n.mon;
+      const t = s.md === 'c' ? 0 : tierNow(s), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = matOf(sg, t);
+      win += rw; ev.kill = s.mon; ev.rw = rw; ev.drop = { [m]: 1 + (rnd() < E.dp ? 1 : 0) };
+      n = fight(S, { ...n, k: s.k + 1 }, pickTier(S, rnd), rnd, sg); ev.next = n.mon;
       if (s.md === 'c') ev.start = 'r';
     } else if (s.md === 'c' && n.g <= 0) { ev.esc = 1; n = { ...ST0 }; }
     else if (s.md === 'r' && n.lf <= 0) { ev.lose = 1; n = { ...ST0 }; }
     return { flag, sub: '', bet: b, free: true, cost: 0, win, st: n, ev };
   }
-  const free = s.rp > 0, b = free ? s.rp : bet, flag = draw(S.p, FN, rnd);
+  const free = s.rp > 0, b = free ? s.rp : bet, flag = draw(gearP(S, E), FN, rnd);
   const win = (S.pay[flag] || 0) * b;
   let n = { ...ST0, rp: flag === 'rpl' ? b : 0 };
-  if (flag === 'chn') { const mon = pickMon(0, rnd); n = { ...ST0, md: 'c', b, mon, hp: S.chp, mh: S.chp, g: S.cg }; ev.start = 'c'; }
-  else if (flag === 'big') { n = fight(S, { ...ST0, b }, pickTier(S, rnd), rnd); ev.start = 'r'; }
-  else if (flag === 'pre') { n = fight(S, { ...ST0, b }, 2, rnd); ev.start = 'r'; } // ごくまれ：強いモンスターがいきなり出てくる
+  if (flag === 'chn') { const mon = pickMon(0, rnd, sg); n = { ...ST0, md: 'c', b, mon, t: 0, hp: S.chp, mh: S.chp, g: S.cg }; ev.start = 'c'; }
+  else if (flag === 'big') { n = fight(S, { ...ST0, b }, pickTier(S, rnd), rnd, sg); ev.start = 'r'; }
+  else if (flag === 'pre') { n = fight(S, { ...ST0, b }, 2, rnd, sg); ev.start = 'r'; } // ごくまれ：強いモンスターがいきなり出てくる
   return { flag, sub: '', bet: b, free, cost: free ? 0 : b, win, st: n, ev };
 }
 
 // ---------- 払い戻しの割合（式で。リプレイは「かけた分が返る」と数える）----------
-//   戦い 1 つ（相手の HP h・村人の耐える数 l）の中で、もらえる数の見こみ・倒せる割合を、状態ごとに順に計算する
-function fightVal(S, tab, h0, l0, cap) { // cap：チャンスの勝負の回数（null はラッシュ：耐える数で終わる）
+//   戦い 1 つ（相手の HP h・村人の耐える数 l）の中で、もらえる数の見こみ・倒せる割合を、状態ごとに順に計算する。cw＝追撃、ba＝ガード
+function fightVal(S, tab, h0, l0, cap, E) { // cap：チャンスの勝負の回数（null はラッシュ：耐える数で終わる）
+  const cw = E ? E.cw : 0, ba = E ? E.ba : 0;
   const P = {}; let rest = 0; for (const k of FR) { P[k] = (tab[k] || 0) / 65536; rest += P[k]; } P.none = 1 - rest;
   const memo = new Map();
   const V = (h, l) => { // → [もらう見こみ（倒したごほうびは別）, 倒せる割合]
@@ -125,30 +172,43 @@ function fightVal(S, tab, h0, l0, cap) { // cap：チャンスの勝負の回数
     if (l <= 0) return [0, 0];
     const key = h * 1000 + l; if (memo.has(key)) return memo.get(key);
     let e = 0, w = 0, self = 0;
+    const go = (q, h2, l2) => { if (q > 0) { const [e2, w2] = V(h2, l2); e += q * e2; w += q * w2; } };
     for (const f of [...FR, 'none']) {
       const p = P[f], d = S.dmg[f] || 0, pay = S.pay[f] || 0;
       if (!p) continue;
-      const nl = cap != null ? l - 1 : f === 'none' ? l - 1 : l;
-      if (cap == null && d === 0 && f !== 'none') { self += p; e += p * pay; continue; } // リプレイ（回避）はそのまま
-      const [e2, w2] = V(h - d, nl); e += p * (pay + e2); w += p * w2;
+      e += p * pay;
+      if (cap != null) { if (d > 0) { go(p * cw, h - d - 1, l - 1); go(p * (1 - cw), h - d, l - 1); } else go(p, h, l - 1); continue; }
+      if (f === 'none') { self += p * ba; go(p * (1 - ba), h, l - 1); continue; } // ガードした時はそのまま
+      if (d === 0) { self += p; continue; } // リプレイ（回避）はそのまま
+      go(p * cw, h - d - 1, l); go(p * (1 - cw), h - d, l);
     }
     const r = [e / (1 - self), w / (1 - self)]; memo.set(key, r); return r;
   };
   return V(h0, cap != null ? cap : l0);
 }
-export function rtp(S) {
+export function rtp(S, E = FX0) {
   const pn = (k) => (S.p[k] || 0) / 65536;
   // ラッシュ：1 戦ごとに段を引く。倒せば続く（幾何級数）
   const tw = S.tw.map((x) => x / (S.tw[0] + S.tw[1] + S.tw[2]));
-  const F = [0, 1, 2].map((t) => { const [e, w] = fightVal(S, S.pr, S.hp[t], S.life[t], null); return { e, w, v: e + w * S.rw.t[t] }; });
+  const F = [0, 1, 2].map((t) => { const [e, w] = fightVal(S, S.pr, S.hp[t], S.life[t], null, E); return { e, w, v: e + w * S.rw.t[t] }; });
   const A = tw.reduce((a, p, t) => a + p * F[t].v, 0), C = tw.reduce((a, p, t) => a + p * F[t].w, 0);
   const rush = A / (1 - C); // ラッシュに入った時の見こみ（かけた枚数あたり）
-  const [ce, cw] = fightVal(S, S.pc, S.chp, 0, S.cg);
+  const [ce, cw] = fightVal(S, S.pc, S.chp, 0, S.cg, E);
   const chance = ce + cw * (S.rw.c + rush);
   const pre = F[2].v + F[2].w * rush;
   const small = pn('rpl') + ['hone', 'kiba', 'uro', 'kou', 'chn', 'big', 'pre'].reduce((a, k) => a + pn(k) * (S.pay[k] || 0), 0);
-  return { rtp: small + pn('chn') * chance + pn('big') * rush + pn('pre') * pre, rush, chance, pre, cont: C, chanceWin: cw, win: F.map((f) => f.w) };
+  const hunt = pn('chn') * chance + pn('big') * rush + pn('pre') * pre;
+  return { rtp: small + hunt, small, hunt, rush, chance, pre, cont: C, chanceWin: cw, win: F.map((f) => f.w) };
 }
+// 装備に合わせたふだんの表：強くなって狩りの見こみが上がった分だけ、チャンス・直撃・乱入を減らす（払い戻しは装備なしと同じ）
+export function gearP(S, E) {
+  if (!E || (!(E.cw > 0) && !(E.ba > 0))) return S.p;
+  const r0 = rtp(S, FX0), r1 = rtp(S, E), pn = (k) => (S.p[k] || 0) / 65536;
+  const X = pn('chn') * (r1.chance + (S.pay.chn || 0)) + pn('big') * (r1.rush + (S.pay.big || 0)) + pn('pre') * (r1.pre + (S.pay.pre || 0)); // 減らせる所
+  const f = (r0.rtp - (r1.rtp - X)) / X, sc = (k) => Math.max(1, Math.round((S.p[k] || 0) * f));
+  return { ...S.p, chn: sc('chn'), big: sc('big'), pre: sc('pre') };
+}
+export const rtpGear = (S, E) => rtp({ ...S, p: gearP(S, E) }, E);
 
 // ---------- 見え方（画面と同じ判定。js/slot/rules.js と同じ考え方）----------
 const md = (i) => ((i % N) + N) % N;
@@ -177,26 +237,8 @@ function feasible(f, bet, flag) {
   return rec(0);
 }
 
-// ---------- 交換所（素材 → 今ある着せ替え・インテリア・称号）----------
-//   着せ替え・インテリアは島のガチャの中身（data/gacha.json）から選んだ物。新しい装備は作らない。冒険の強さに関係する物は出さない。
-//   称号はこの台の称号（受け口のこの台の記録に入る）。図鑑を全部そろえた時の称号は交換ではなく、そろった時に入る
-export const EXCH = [
-  { id: 'x_bandana', kind: 'look', item: 'L067', name: '赤いバンダナ', cost: { kiba: 4 } },
-  { id: 'x_hhat', kind: 'look', item: 'L139', name: '狩人の帽子', cost: { kiba: 6 } },
-  { id: 'x_hwear', kind: 'look', item: 'L134', name: '狩人の服', cost: { kiba: 8, uro: 2 } },
-  { id: 'x_lantern', kind: 'look', item: 'L104', name: 'ランタン', cost: { uro: 3 } },
-  { id: 'x_cape', kind: 'look', item: 'L083', name: '騎士のマント', cost: { kiba: 4, uro: 6 } },
-  { id: 'x_horn', kind: 'look', item: 'L031', name: '悪魔のツノ', cost: { uro: 5, kou: 1 } },
-  { id: 'x_wing', kind: 'look', item: 'L088', name: '竜の翼', cost: { uro: 6, kou: 4 } },
-  { id: 'x_crown', kind: 'look', item: 'L033', name: '金の王冠', cost: { kou: 6 } },
-  { id: 'x_candle', kind: 'room', item: 'F:candle', name: 'ろうそく', cost: { kiba: 2 } },
-  { id: 'x_crate', kind: 'room', item: 'F:crate', name: '木箱', cost: { kiba: 3 } },
-  { id: 'x_chest', kind: 'room', item: 'F:treasure_chest', name: '宝箱', cost: { kiba: 5, uro: 1 } },
-  { id: 'x_fire', kind: 'room', item: 'F:fireplace', name: 'だんろ', cost: { uro: 4 } },
-  { id: 'x_t1', kind: 'title', item: 't_hunter', name: '島の狩人', cost: { kiba: 10, uro: 4 } },
-  { id: 'x_t2', kind: 'title', item: 't_master', name: '狩りの達人', cost: { uro: 10, kou: 3 } },
-];
-export const TITLES = { t_hunter: '島の狩人', t_master: '狩りの達人', t_zukan: '伝説の狩人' };
+// ---------- 称号（図鑑の 12 体を全部倒した時。この台の記録に入る）・素材が足りるか ----------
+export const TITLES = { t_zukan: '伝説の狩人' };
 export const ZUKAN_TITLE = 't_zukan'; // 図鑑の 12 体を全部倒した時
 export const canPay = (have, cost) => Object.entries(cost).every(([k, n]) => ((have && have[k]) || 0) >= n);
 

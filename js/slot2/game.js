@@ -13,7 +13,8 @@ import { hsfx, huntUnlock } from './huntsnd.js'; // 戦いの音（Codex で作�
 // ---------- ドット絵（16×16。. は透明）。光は左上から：上と左のふちは明るく、下と右のふちは暗く、つやの点を入れる ----------
 const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', b: '#2a6ae8', B: '#143c9a',
   i: '#fff6dc', I: '#e8d4a0', J: '#a8844e', c: '#5ad8e8', C: '#1a86b0', D: '#0c4a6a', p: '#a85ae8', m: '#e4b0ff', P: '#5a1e9a', s: '#8a8a96', S: '#4a4a56', T: '#c4c4cc',
-  g: '#4ac04a', G: '#1e7a2a', h: '#a8f07a' };
+  g: '#4ac04a', G: '#1e7a2a', h: '#a8f07a', o: '#e8a010', O: '#8a5204', n: '#6a3a1a', N: '#3a1e0a',
+  1: '#ff5a5a', 2: '#ffa83a', 3: '#ffe84a', 4: '#5ae86a', 5: '#5ab8ff', 6: '#b07aff' };
 const SEVEN = (a, b) => ['................', '.kkkkkkkkkkkkkk.', `.kww${a.repeat(10)}k.`, `.k${a.repeat(11)}${b}k.`, `.kkkkkkkkk${a}${a}${b}k..`, `........k${a}${a}${b}k...`, `.......k${a}w${b}k....`, `......k${a}${a}${b}k.....`, `......k${a}${a}${b}k.....`, `.....k${a}w${b}k......`, `.....k${a}${a}${b}k......`, `....k${a}${a}${b}k.......`, `....k${a}${a}${b}k.......`, `....k${a}${a}${b}k.......`, '....kkkkk.......', '................'];
 const BAR_L = { B: ['www.', 'w..w', 'www.', 'w..w', 'www.'], A: ['.ww.', 'w..w', 'wwww', 'w..w', 'w..w'], R: ['www.', 'w..w', 'www.', 'w.w.', 'w..w'] };
 const BAR = ['................', '................', '................', 'kkkkkkkkkkkkkkkk', 'kyyyyyyyyyyyyyyk', 'kkkkkkkkkkkkkkkk', ...[0, 1, 2, 3, 4].map((i) => ('k' + BAR_L.B[i] + 'k' + BAR_L.A[i] + 'k' + BAR_L.R[i] + 'k').replace(/\./g, 'k')), 'kkkkkkkkkkkkkkkk', 'kyyyyyyyyyyyyyyk', 'kkkkkkkkkkkkkkkk', '................', '................'];
@@ -39,7 +40,21 @@ const ORE0 = bevel((x, y) => { const rock = y > 11 && y < 15 && Math.abs(x - 8) 
 const ORE = ORE0.map((r, y) => (y >= 12 ? r.replace(/[mpP]/g, (c) => ({ m: 'T', p: 's', P: 'S' })[c]) : r));
 // 薬草：みどりの葉が 3 枚（リプレイ）
 const HERB = bevel((x, y) => { const leaf = (cx, cy, a, l, w) => { const dx = x - cx, dy = y - cy, u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a); return u > 0 && u < l && Math.abs(v) < w * Math.sin((u / l) * Math.PI); }; return leaf(8, 14, -Math.PI / 2, 11.5, 3) || leaf(8, 13, -Math.PI * 0.85, 7.5, 2.6) || leaf(8, 13, -Math.PI * 0.15, 7.5, 2.6) || (Math.abs(x - 8) < 0.6 && y > 11 && y < 15.5); }, ['h', 'g', 'G'], null);
-const PIX = { r7: SEVEN('r', 'R'), b7: SEVEN('b', 'B'), bar: BAR, kiba: FANG, uro: SCALE, hone: BONE, kou: ORE, yaku: HERB };
+// 虹：明暗はそのままに、行ごとに色を変える（明るい所は上の色、暗い所は下の色）
+const rainbow = (rows) => rows.map((r, y) => r.replace(/[^.kw]/g, (ch) => String(1 + Math.min(5, Math.floor(y / 2.7) + (ch === ch.toUpperCase() ? 1 : 0)))));
+// 金のツノ：牙と同じ形を金色に。にじの結晶：鉱石の結晶だけを虹色に
+const HORN = FANG.map((r) => r.replace(/[iIJ]/g, (c) => ({ i: 'y', I: 'o', J: 'O' })[c]));
+const GEM = rainbow(bevel((x, y) => { const c1 = Math.abs(x - 8) < 2.6 - Math.max(0, (4 - y)) * 0.7 && y > 1.5 && y < 14.5; const c2 = Math.abs(x - 4 + (13 - y) * 0.2) < 1.9 && y > 5 && y < 14.5; const c3 = Math.abs(x - 12 - (13 - y) * 0.2) < 1.9 && y > 6 && y < 14.5; return c1 || c2 || c3; }, ['m', 'p', 'P'], (x, y) => x > 6.4 && x < 7.6 && y > 4 && y < 8));
+// 装備の絵（編ごとの色）：剣・よろい・お守り
+const GEAR_PAL = [['w', 'T', 's'], ['c', 'C', 'D'], ['m', 'p', 'P'], ['y', 'o', 'O'], ['m', 'p', 'P']];
+const GEAR_SHAPE = {
+  w: (x, y) => { const u = (x + y) / 2, v = (x - y) / 2; return (u > 1.6 && u < 11.2 && Math.abs(v) < 1.3) || (Math.abs(u - 11.6) < 0.9 && Math.abs(v) < 3.6) || (u >= 12.4 && u < 14.8 && Math.abs(v) < 0.8); },
+  a: (x, y) => { if (y < 2 || y > 14.5) return false; const dx = Math.abs(x - 8); if (y < 5) return dx > 2.2 && dx < 6.8; return dx < 6.2 - Math.max(0, y - 11) * 0.8; },
+  c: (x, y) => ((x - 8) ** 2 + (y - 9.5) ** 2 < 23) || (Math.abs(x - 8) < 0.8 && y > 1.5 && y < 5) || ((x - 8) ** 2 + (y - 3) ** 2 < 4 && (x - 8) ** 2 + (y - 3) ** 2 > 1.2),
+};
+const gearPix = (k, s) => { const rows = bevel(GEAR_SHAPE[k], GEAR_PAL[s], k === 'w' ? (x, y) => Math.abs((x - y) / 2) < 0.4 && (x + y) / 2 > 3 && (x + y) / 2 < 9 : k === 'c' ? (x, y) => (x - 6.6) ** 2 + (y - 8) ** 2 < 1.4 : (x, y) => x > 4 && x < 5.2 && y > 6 && y < 10); return k === 'w' ? rows.map((r, y) => r.replace(/./g, (ch, x) => ((x + y) / 2 >= 12.4 && ch !== '.' && ch !== 'k' ? 'n' : ch))) : rows; };
+const PIX = { r7: SEVEN('r', 'R'), b7: SEVEN('b', 'B'), bar: BAR, kiba: FANG, uro: SCALE, hone: BONE, kou: ORE, yaku: HERB, kin: HORN, niji: GEM };
+for (const k of ['w', 'a', 'c']) for (let s = 0; s < 5; s++) PIX[`g_${k}${s}`] = s === 4 ? rainbow(gearPix(k, s)) : gearPix(k, s);
 const SPR = {};
 function sprite(k) {
   if (SPR[k]) return SPR[k];
@@ -210,15 +225,27 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-box small{font-size:12px;font-weight:700;color:#7a4a1e;line-height:1.5;white-space:nowrap}
 .sl-have{display:flex;justify-content:space-around;padding:6px;border-radius:12px;background:#3a2e52;color:#ffe27a;font:900 14px system-ui;white-space:nowrap}
 .sl-have span{display:flex;align-items:center;gap:4px}.sl-have img{width:22px;height:22px;image-rendering:pixelated}
-.sl-ex{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#fff;border:2px solid #ecd9a6}
-.sl-ex>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.sl-ex>span>b{font-size:14px;color:#3a2a18;white-space:nowrap;overflow:hidden}
-.sl-ex>span>i{display:flex;gap:6px;font-style:normal;font-size:12px;font-weight:800;color:#7a4a1e;white-space:nowrap}
-.sl-ex>span>i img{width:16px;height:16px;image-rendering:pixelated;vertical-align:-3px}
-.sl-ex em{flex:none;font-style:normal;font-size:11px;font-weight:900;color:#fff;padding:1px 6px;border-radius:6px;background:#8a6ad8;white-space:nowrap}
-.sl-ex em.room{background:#3aa06a}.sl-ex em.title{background:#d88a1a}
-.sl-ex button{flex:none;height:36px;padding:0 12px;border:2px solid #a06a10;border-radius:10px;background:linear-gradient(#ffd84a,#f0a818);color:#4a2404;font:900 14px system-ui;white-space:nowrap;cursor:pointer}
-.sl-ex button:disabled{background:#e8e0d0;border-color:#c8b8a0;color:#9a8a74}
+/* 装備（この台の中だけ）：編の帯・素材・3 つの装備・次の編へ */
+.g2-head{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:linear-gradient(90deg,#3a2e52,#5a3a7a);color:#fff;white-space:nowrap;overflow:hidden}
+.g2-head b{font:900 16px/1.2 system-ui;color:#ffe27a;text-shadow:0 1px 0 #000}
+.g2-head span{font:800 12px/1.2 system-ui;color:#e8dcff}
+.g2-head em{margin-left:auto;font:900 11px/1 system-ui;font-style:normal;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.sl-have span.dim{opacity:.4}
+.g2-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#fff;border:2px solid #ecd9a6}
+.g2-row>img{flex:none;width:40px;height:40px;image-rendering:pixelated;border-radius:10px;background:radial-gradient(circle at 50% 40%,#5a4a7a,#1e1832);filter:drop-shadow(0 2px 0 rgba(0,0,0,.25))}
+.g2-row>img.no{filter:grayscale(1) brightness(.6);opacity:.55}
+.g2-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.g2-row>span>b{font-size:14px;color:#3a2a18;white-space:nowrap;overflow:hidden}
+.g2-row>span>b small{margin-left:4px;font-size:12px;color:#c2400e}
+.g2-row>span>i{display:flex;align-items:center;gap:6px;font-style:normal;font-size:12px;font-weight:800;color:#7a4a1e;white-space:nowrap;overflow:hidden}
+.g2-row>span>i img{width:16px;height:16px;image-rendering:pixelated}
+.g2-row>span>i u{text-decoration:none;color:#2a7a3a}
+.g2-row button,.g2-next button{flex:none;height:38px;min-width:64px;padding:0 10px;border:2px solid #a06a10;border-radius:10px;background:linear-gradient(#ffd84a,#f0a818);color:#4a2404;font:900 14px system-ui;white-space:nowrap;cursor:pointer}
+.g2-row button:disabled,.g2-next button:disabled{background:#e8e0d0;border-color:#c8b8a0;color:#9a8a74}
+.g2-lv{display:flex;gap:3px}.g2-lv i{width:12px;height:6px;border-radius:2px;background:#e0d4bc}.g2-lv i.on{background:linear-gradient(#ffe27a,#e8a010)}
+.g2-next{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;background:#3a2e52;color:#ffe9b0;font:800 13px system-ui;white-space:nowrap}
+.g2-next span{flex:1;min-width:0;overflow:hidden}
+.g2-next button.go{animation:slBuy 1s ease-in-out infinite alternate}
 .sl-zk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .sl-zk div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;background:#2a2042;color:#fff;min-width:0}
 .sl-zk div img{width:100%;aspect-ratio:192/224;object-fit:contain}
@@ -282,9 +309,49 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-fx .st.end .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow .5s ease-out both}
 @keyframes slGlow{0%{filter:brightness(2.4) drop-shadow(0 0 .4em #fff) drop-shadow(0 0 .9em var(--gl,#fff))}100%{filter:drop-shadow(0 0 .15em var(--gl,#fff)) drop-shadow(0 0 .4em var(--gl,#fff))}}
 .sl-fx[data-h="4"] .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slHue 1.2s linear 1s infinite}
+/* 4 文字の突入（12/19 本人「左上・右上・左下・右下とダンダンダンダン。真ん中を奥に、左右を手前に、ちょっと斜め」）：2×2 の田の字。左の列は右へ、右の列は左へ向けて外側を手前に */
+.sl-app .sl-fx .st.q4{--ts:min(29vw,150px);width:calc(var(--ts) * 2.35);height:calc(var(--ts) * 2.45);max-width:96vw;perspective:calc(var(--ts) * 5);transform-style:preserve-3d}
+.sl-app .sl-fx .st.q4 .t3{position:absolute;left:var(--x);top:var(--y);transform:var(--tf);transform-origin:50% 50%;animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both}
+.sl-app .sl-fx .st.q4 .t3:nth-child(1){--x:0px;--y:0px;--tf:rotateY(26deg) rotateZ(-6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(2){--x:calc(var(--ts) * 1.2);--y:calc(var(--ts) * .04);--tf:rotateY(-26deg) rotateZ(6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(3){--x:calc(var(--ts) * .04);--y:calc(var(--ts) * 1.22);--tf:rotateY(26deg) rotateZ(-6deg)}
+.sl-app .sl-fx .st.q4 .t3:nth-child(4){--x:calc(var(--ts) * 1.22);--y:calc(var(--ts) * 1.26);--tf:rotateY(-26deg) rotateZ(6deg)}
+@keyframes slQ4{0%{transform:var(--tf) translateZ(calc(var(--ts) * 2)) scale(1.6);opacity:0}55%{transform:var(--tf) scale(.9);opacity:1}100%{transform:var(--tf) scale(1)}}
+.sl-app .sl-fx .st.q4.end .t3,.sl-app .sl-fx[data-h] .st.q4.end .t3{animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow .5s ease-out both}
+.sl-app .sl-fx[data-h="4"] .st.q4 .t3{animation:slQ4 .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slHue 1.2s linear 1s infinite}
+/* ストップ（12/19 本人「ボタンの周りの枠はいらない。ボタンだけ」）：四角い台座をなくし、丸いボタンだけ */
+.sl-app .sl-stop{border:none;border-radius:50%;background:none;box-shadow:none;overflow:visible}
+.sl-app .sl-stop i{width:min(58px,92%,100%);max-height:100%;width:auto;height:min(58px,100%);aspect-ratio:1}
+.sl-app .sl-stop.on:active{box-shadow:none}
 .sl-fx .drop{display:flex;align-items:center;gap:10px;padding:8px 18px;border-radius:16px;background:rgba(10,6,18,.82);box-shadow:0 0 0 2px #ffd23a,0 0 18px #ffb020;color:#fff;font:900 min(22px,5.6vw)/1 system-ui;white-space:nowrap;animation:slSlam .4s cubic-bezier(.2,1.4,.4,1) .9s both}
 .sl-fx .drop img{width:min(40px,10vw);height:min(40px,10vw);image-rendering:pixelated}
 .sl-fx .drop b{color:#ffe27a}
+/* 場面の切りかえ（12/19 本人「背景とか場面が変わる時はカットイン」）：斬る（ななめに割れる）・扉・黒い帯。0.7 秒 */
+.h2-wipe{position:absolute;inset:0;z-index:58;pointer-events:none;display:none;overflow:hidden}
+.h2-wipe.on{display:block}
+.h2-wipe i{position:absolute;inset:0;background:#05030a}
+.h2-wipe.slash i:nth-child(1){clip-path:polygon(0 0,100% 0,0 100%);animation:h2SlA .75s cubic-bezier(.6,0,.3,1) both}
+.h2-wipe.slash i:nth-child(2){clip-path:polygon(100% 0,100% 100%,0 100%);animation:h2SlB .75s cubic-bezier(.6,0,.3,1) both}
+.h2-wipe.slash b{position:absolute;left:-10%;top:50%;width:120%;height:6px;margin-top:-3px;background:linear-gradient(90deg,transparent,#fff,#ffe27a,#fff,transparent);transform:rotate(-58deg);box-shadow:0 0 18px 6px rgba(255,240,180,.9);animation:h2SlL .75s ease-out both}
+@keyframes h2SlA{0%,30%{transform:none}100%{transform:translate(-60%,-60%)}}
+@keyframes h2SlB{0%,30%{transform:none}100%{transform:translate(60%,60%)}}
+@keyframes h2SlL{0%{opacity:0;transform:rotate(-58deg) scaleX(0)}25%{opacity:1;transform:rotate(-58deg) scaleX(1)}45%{opacity:0}}
+.h2-wipe.door i:nth-child(1){right:50%;background:linear-gradient(90deg,#1a1228,#3a2e52 85%,#d8a028 86%,#8a5a08);animation:h2DoorL .8s cubic-bezier(.5,0,.3,1) both}
+.h2-wipe.door i:nth-child(2){left:50%;background:linear-gradient(270deg,#1a1228,#3a2e52 85%,#d8a028 86%,#8a5a08);animation:h2DoorR .8s cubic-bezier(.5,0,.3,1) both}
+@keyframes h2DoorL{0%{transform:translateX(-100%)}35%,55%{transform:none}100%{transform:translateX(-100%)}}
+@keyframes h2DoorR{0%{transform:translateX(100%)}35%,55%{transform:none}100%{transform:translateX(100%)}}
+.h2-wipe.band i:nth-child(1){background:linear-gradient(100deg,transparent 0 20%,#05030a 30% 70%,transparent 80%);animation:h2Band .7s cubic-bezier(.5,0,.5,1) both}
+.h2-wipe.band i:nth-child(2){display:none}
+@keyframes h2Band{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+/* 編のカットイン（12/19 本人「各編用のカットイン」）：編の景色・強敵の顔・立体の字 */
+.h2-ch{position:absolute;inset:0;z-index:61;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;pointer-events:none}
+.h2-ch.on{display:flex;animation:slFx 2.8s ease both}
+.h2-ch .bg{position:absolute;inset:0;z-index:-2;background:#05030a 50% 50%/cover no-repeat;image-rendering:pixelated;opacity:.82;animation:slFxZ 2.8s ease-out both}
+.h2-ch::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 30%,rgba(5,3,10,.75) 75%)}
+.h2-ch .face{width:min(62vw,300px);aspect-ratio:192/224;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 0 18px var(--gl,#fff)) drop-shadow(0 6px 0 rgba(0,0,0,.5));animation:h2Face .7s cubic-bezier(.2,1.4,.4,1) .15s both}
+@keyframes h2Face{0%{transform:translateY(40px) scale(1.5);opacity:0}100%{transform:none;opacity:1}}
+.h2-ch .c1{--ts:min(7vw,34px);animation-delay:.5s}
+.h2-ch .c2{--ts:min(13vw,62px);animation-delay:.75s}
 .sl-app.shk .sl-body{animation:slShake .1s steps(2) 8}.sl-app.tap .sl-body{animation:slShake .06s steps(2) 3}
 @keyframes slShake{50%{transform:translate(2px,-2px)}}
 `;
@@ -306,16 +373,17 @@ export function openSlot2(root, opts = {}) {
     <small>払い出し＝表の数 × かけた枚数</small><small>狩りの間はメダルを使わない（回すのはただ）</small><small>そろった役でダメージ：骨 ${S.dmg.hone}・牙 ${S.dmg.kiba}・ウロコ ${S.dmg.uro}・鉱石 ${S.dmg.kou}</small><small>ラッシュの赤7 は会心 ${S.dmg.big}・薬草は回避</small><small>はずれは相手の攻撃。耐えられないと終わり</small><small>強い相手ほど続きやすく、ごほうびも大きい</small>`;
   root.innerHTML = `<div class="sl-app">
   <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div>
+  <div class="h2-wipe" aria-hidden="true"><i></i><i></i><b></b></div><div class="h2-ch" aria-hidden="true"><i class="bg"></i><img class="face" alt=""><span class="cw1"></span><span class="cw2"></span></div>
   <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島ハンター</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-cab">
-    <div class="sl-head"><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><img src="${sprURL('kiba', 3)}" alt=""><b>島ハンター</b><img src="${sprURL('kou', 3)}" alt=""></div><div class="sl-say" role="status" aria-live="polite"></div></div>
+    <div class="sl-head"><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><b>島ハンター</b></div><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-lcd" aria-hidden="true"><span class="h2-mode"></span><span class="h2-life"></span><div class="h2-foe"><b></b><span class="h2-hp"><i></i></span></div><b class="sl-cap"></b><div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
-      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表・図鑑・交換所">？</button></div>
+      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表・図鑑・装備">？</button></div>
       <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="plate"></span><span class="gro"></span><span class="arm"><span class="rod"></span><span class="knob"></span></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
     </div>
-    <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:14px"></i><i style="left:30px;animation-delay:.12s"></i><i style="left:22px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>${BUY.coin} でメダル ${BUY.medal}</span></button><button type="button" class="sl-mat" aria-label="素材と交換所">${R.MAT.map((k) => `${matImg(k)}<span data-m="${k}">0</span>`).join('')}</button></div>
+    <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:14px"></i><i style="left:30px;animation-delay:.12s"></i><i style="left:22px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>${BUY.coin} でメダル ${BUY.medal}</span></button><button type="button" class="sl-mat" aria-label="素材と装備"></button></div>
   </div></div><aside class="sl-side"></aside></div>
   <div class="sl-pop"></div></div>`;
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
@@ -329,6 +397,9 @@ export function openSlot2(root, opts = {}) {
   let W = { n: live ? Math.max(0, Math.floor(Number(info.medals) || 0)) : 100, c: live ? Math.max(0, Math.floor(Number(opts.coin) || 0)) : 10000 };
   const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
   let st0 = { ...R.ST0, ...obj(info.st) }, mat = { ...obj(info.mat) }, zk = { ...obj(info.zk) }, ti = Array.isArray(info.ti) ? info.ti.slice() : [];
+  let gear = R.normGear(info.gear); const fxG = () => R.gearFx(gear); // 装備（この台の中だけ）
+  const tierNow = () => (st0.md === 'c' ? 0 : st0.t >= 0 ? st0.t : R.tierOf(st0.mon)); // 数を決める段（見た目は編で変わる）
+  const dmgShow = (d) => Math.round(d * (10 + 5 * fxG().tw)); // ダメージの数字（装備が強いほど大きく見せる）
   let left = Number.isFinite(info.left) ? info.left : S.perDay;
   let bet = 0, lastBet = 3, phase = 'idle', res = null, pending = false, buying = false, busy = false, forceFlag = null, lastPay = 0;
   const hunting = () => st0.md === 'c' || st0.md === 'r';
@@ -338,20 +409,22 @@ export function openSlot2(root, opts = {}) {
 
   // ---------- 液晶（立体） ----------
   let stage = null, face = '';
-  const stageP = import('./lcd3d.js').then((m) => { stage = m.createHuntStage(lcdEl, { skin: opts.skin || 'skins/skin_012.png', slim: !!opts.slim, chibi: !!opts.chibi }); if (hunting() && st0.mon) stage.appear(st0.mon, ENE(st0.mon).look, R.tierOf(st0.mon), 'drop'); setTimeout(() => { try { face = stage.portrait(); } catch (e) { /* 顔はなくてもよい */ } }, 1500); return stage; }).catch((e) => { console.error('slot2: 液晶', e); return null; });
+  const stageP = import('./lcd3d.js').then((m) => { stage = m.createHuntStage(lcdEl, { skin: opts.skin || 'skins/skin_012.png', slim: !!opts.slim, chibi: !!opts.chibi }); stage.setStage(gear.s); if (hunting() && st0.mon) stage.appear(st0.mon, ENE(st0.mon).look, R.tierOf(st0.mon), 'drop'); setTimeout(() => { try { face = stage.portrait(); } catch (e) { /* 顔はなくてもよい */ } }, 1500); return stage; }).catch((e) => { console.error('slot2: 液晶', e); return null; });
   const lcdHud = () => {
     const h = hunting();
     hMode.classList.toggle('on', h); hMode.classList.toggle('r', st0.md === 'r');
     hMode.textContent = st0.md === 'c' ? `狩りのチャンス 残り ${st0.g} 回` : st0.md === 'r' ? `狩りラッシュ ${st0.k + 1} 体目` : '';
     hLife.classList.toggle('on', st0.md === 'r'); hLife.innerHTML = st0.md === 'r' ? Array.from({ length: st0.ml }, (_, i) => `<i class="${i < st0.lf ? '' : 'off'}"></i>`).join('') : '';
     hFoe.classList.toggle('on', h && !!st0.mon);
-    if (h && st0.mon) { const t = st0.md === 'c' ? 0 : R.tierOf(st0.mon); hFoe.querySelector('b').innerHTML = `<em class="t${t}">${R.TIER_NAME[t]}</em>${ENE(st0.mon).name}`; hFoe.querySelector('.h2-hp i').style.width = Math.max(0, st0.hp / Math.max(1, st0.mh) * 100) + '%'; }
+    if (h && st0.mon) { const t = tierNow(); hFoe.querySelector('b').innerHTML = `<em class="t${t}">${R.TIER_NAME[t]}</em>${ENE(st0.mon).name}`; hFoe.querySelector('.h2-hp i').style.width = Math.max(0, st0.hp / Math.max(1, st0.mh) * 100) + '%'; }
   };
   const heat = (h, cap) => { if (h == null) { delete lcdEl.dataset.h; $('.sl-cap').innerHTML = ''; return; } lcdEl.dataset.h = String(h); $('.sl-cap').innerHTML = cap ? t3(cap) : ''; };
 
   // ---------- 画面いっぱいの演出（1 台目と同じ作り：半透明・パチンコ風の字・4 文字の階段） ----------
   const fxEl = $('.sl-fx'); let fxTm = 0, stairEnd = 0, stTm = [];
   const caveBg = import('../dungeon/cavebg.js').then((m) => m.caveScene(200, 180, 'cave-wide')).catch(() => '');
+  const artP = {}; // モンスターの絵（冒険のカードと同じ作り：js/dungeon/sprites.js）
+  const monArt = (k) => (artP[k] = artP[k] || import('../dungeon/sprites.js').then((m) => m.spriteOf(ENE(k).look, 'left')).catch(() => ''));
   async function fx(h, tx, { sec = 1.5, stair = false, faceOn = false, extra = '' } = {}) {
     if (!stair && Date.now() < stairEnd) return;
     if (stair) stairEnd = Date.now() + sec * 1000;
@@ -361,7 +434,7 @@ export function openSlot2(root, opts = {}) {
     if (faceOn && face) { fxEl.querySelector('.face').src = face; fxEl.classList.add('face-on'); }
     const cs = [...(tx || '')], txEl = fxEl.querySelector('.tx'), ts = 'min(100px,' + Math.min(17, 80 / Math.max(4, cs.length)).toFixed(1) + 'vw)';
     const sp = (n) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 70 + (i % 3) * 30; return `<i class="sp" style="--x:${Math.round(Math.cos(a) * r * 1.6)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(i % 4) * 0.05}s"></i>`; }).join('');
-    if (stair) txEl.innerHTML = `<span class="st">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
+    if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
     else txEl.innerHTML = tx ? `<span class="w">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:${ts}"`)).join('')}${sp(14)}</span>` : '';
     for (const e of fxEl.querySelectorAll('.drop')) e.remove();
     if (extra) fxEl.insertAdjacentHTML('beforeend', extra);
@@ -375,7 +448,32 @@ export function openSlot2(root, opts = {}) {
     }
   }
   const stair = (word, h, extra = '') => fx(h, word, { sec: 2.8, stair: true, extra });
-  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  // 場面の切りかえ（12/19 本人「場面が変わる時はカットイン」）：slash（斬って割れる）・door（扉が閉じて開く）・band（黒い帯がはしる）。0.7〜0.8 秒
+  const wipeEl = $('.h2-wipe'); let wipeTm = 0;
+  function wipe(kind = 'band') {
+    wipeEl.className = 'h2-wipe'; void wipeEl.offsetWidth; wipeEl.className = 'h2-wipe on ' + kind;
+    if (kind === 'slash') hsfx('h2_slash', { vol: 0.9 }); else snd(kind === 'door' ? 'C_Shutter_Bass' : 'A_Air_Bass', { vol: 0.7 });
+    clearTimeout(wipeTm); wipeTm = setTimeout(() => { wipeEl.className = 'h2-wipe'; }, 850);
+    return sleep(kind === 'door' ? 380 : 300); // 画面がかくれた所で、次の場面にかえる
+  }
+  // 編のカットイン（12/19 本人「各編用のカットイン」）：次の編へ進んだ時と、その編で初めてラッシュに入った時
+  const chEl = $('.h2-ch'), chSeen = new Set(); let chTm = 0;
+  const CH_FILTER = ['none', 'sepia(.85) saturate(1.8) hue-rotate(-12deg) brightness(1.1)', 'sepia(.7) saturate(3.2) hue-rotate(-28deg) brightness(1.05)', 'hue-rotate(70deg) saturate(1.6)', 'hue-rotate(170deg) saturate(1.4) brightness(1.35)'];
+  const CH_GLOW = ['#9ad8ff', '#ffd27a', '#ff6a3a', '#c07aff', '#ffffff'];
+  async function chapter(s) {
+    chSeen.add(s);
+    const bg = await caveBg, k = R.STAGE_FACE[s];
+    chEl.querySelector('.bg').style.cssText = `background-image:${bg ? `url(${bg})` : 'none'};filter:${CH_FILTER[s]}`;
+    chEl.style.setProperty('--gl', CH_GLOW[s]); chEl.dataset.h = String(s >= 4 ? 4 : 3);
+    const im = chEl.querySelector('.face'); im.removeAttribute('src'); im.style.visibility = 'hidden';
+    monArt(k).then((u) => { if (u) { im.src = u; im.style.visibility = ''; } });
+    chEl.querySelector('.cw1').innerHTML = t3(R.CHAPTER[s]).replace('class="t3"', 'class="t3 c1"');
+    chEl.querySelector('.cw2').innerHTML = t3(R.STAGE_NAME[s]).replace('class="t3"', 'class="t3 c2"');
+    chEl.classList.remove('on'); void chEl.offsetWidth; chEl.classList.add('on');
+    snd('F01_LockOn', { vol: 0.6 }); hsfx('h2_roar', { vol: 0.6, at: 0.3, rate: 0.9 }); snd('F04_Rainbow', { vol: 0.5, at: 0.8 });
+    clearTimeout(chTm); chTm = setTimeout(() => chEl.classList.remove('on'), 2850);
+    await sleep(2700);
+  }  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   // ---------- リールを描く（1 台目と同じ） ----------
   let cw = 0, chh = 0, dpr = 1, winLines = [], winT = 0;
@@ -424,7 +522,8 @@ export function openSlot2(root, opts = {}) {
     modeEl.textContent = st0.md === 'c' ? 'チャンス中：メダルはいらない' : st0.md === 'r' ? `ラッシュ中：倒した数 ${st0.k}` : st0.rp > 0 ? '薬草：ただで回せる' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
     payEl.textContent = String(lastPay);
     $('.sl-slot').classList.toggle('ok', !bet1.disabled || !betMax.disabled);
-    for (const k of R.MAT) matBtn.querySelector(`[data-m="${k}"]`).textContent = String(mat[k] || 0);
+    const mk = [R.MAT[gear.s], R.MAT[Math.min(4, gear.s + 1)]].filter((k, i, a) => a.indexOf(k) === i), mh = `<img src="${sprURL('g_w' + gear.s, 2)}" alt=""><span>装備</span>${mk.map((k) => `${matImg(k)}<span>${mat[k] || 0}</span>`).join('')}`;
+    if (matBtn.dataset.h !== mh) { matBtn.innerHTML = mh; matBtn.dataset.h = mh; } // 右下：装備と、今の編で使う素材の数
     lcdHud();
   };
   function addBet(n) {
@@ -440,8 +539,8 @@ export function openSlot2(root, opts = {}) {
   let demoSt = st0;
   function demoSpin(b) { // 見本（手元だけ）：受け口と同じ spin を手元で。force で当たりを決められる（撮影）
     let rnd = Math.random;
-    if (forceFlag) { const f = forceFlag; forceFlag = null; const tab = st0.md === 'n' ? S.p : st0.md === 'c' ? S.pc : S.pr, keys = st0.md === 'n' ? R.FLAGS_N : R.FLAGS_R; let a = 0; for (const k of keys) { if (k === f) break; a += tab[k] || 0; } const u0 = f === 'none' ? 0.9999 : (a + 0.5) / 65536; let first = true; rnd = () => { if (first) { first = false; return u0; } return Math.random(); }; }
-    const r = R.spin(S, demoSt, b, rnd); demoSt = r.st;
+    if (forceFlag) { const f = forceFlag; forceFlag = null; const tab = st0.md === 'n' ? R.gearP(S, fxG()) : st0.md === 'c' ? S.pc : S.pr, keys = st0.md === 'n' ? R.FLAGS_N : R.FLAGS_R; let a = 0; for (const k of keys) { if (k === f) break; a += tab[k] || 0; } const u0 = f === 'none' ? 0.9999 : (a + 0.5) / 65536; let first = true; rnd = () => { if (first) { first = false; return u0; } return Math.random(); }; }
+    const r = R.spin(S, demoSt, b, rnd, fxG()); demoSt = r.st;
     return { coin: W.c, slot2: { medals: W.n - r.cost + r.win, flag: r.flag, bet: r.bet, free: r.free, win: r.win, ev: r.ev, st: r.st, left: left - (st0.md === 'n' ? 1 : 0), mat: addMat(mat, r.ev.drop), zk: r.ev.kill ? { ...zk, [r.ev.kill]: (zk[r.ev.kill] || 0) + 1 } : zk, ti } };
   }
   const addMat = (m, d) => { const o = { ...m }; for (const [k, n] of Object.entries(d || {})) o[k] = (o[k] || 0) + n; return o; };
@@ -532,7 +631,7 @@ export function openSlot2(root, opts = {}) {
           else if (f === 'big') { stair('連続狩猟', 3); snd('F02_Rush', { at: 1.4 }); }
           else { stair('狩猟開始', 2); snd('F03_Overheat', { at: 1.4 }); }
           payAnim(r.win);
-          if (sg) { sg.clearShadow(); await sleep(1500); st0 = r.st; drawUI(); hsfx('h2_roar', { vol: 0.7, at: 0.3, rate: [1.15, 1, 0.85][t] }); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
+          if (sg) { sg.clearShadow(); await sleep(2600); await wipe(r.st.md === 'r' ? 'slash' : 'band'); if (r.st.md === 'r' && !chSeen.has(gear.s)) await chapter(gear.s); st0 = r.st; drawUI(); hsfx('h2_roar', { vol: 0.7, at: 0.3, rate: [1.15, 1, 0.85][t] }); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
           say(`<b>${ENE(mon).name}</b> があらわれた!`, 2.6, true);
         } else if (sg) { sg.clearShadow(); }
       } else {
@@ -541,7 +640,7 @@ export function openSlot2(root, opts = {}) {
         const mid = { ...prev, hp: Math.max(0, prev.hp - (ev.dmg || 0)), lf: ev.atk ? prev.lf - 1 : prev.lf, g: was === 'c' ? prev.g - 1 : prev.g };
         if (ev.kill) {
           snd('F02_Rush', { vol: 0.5 }); hsfx('h2_slash'); hsfx('h2_finish', { at: 0.3 });
-          if (sg) await sg.attack(ev.dmg, { kill: true, crit });
+          if (sg) await sg.attack(dmgShow(ev.dmg), { kill: true, crit, extra: !!ev.extra, s: gear.s });
           st0 = { ...mid }; gotMat(); drawUI();
           const m = Object.keys(ev.drop || {})[0], n = m ? ev.drop[m] : 0;
           stair('討伐成功', crit ? 4 : 3, m ? `<div class="drop"><img src="${sprURL(m, 3)}" alt="">${R.MAT_NAME[m]}<b>×${n}</b></div>` : '');
@@ -550,18 +649,20 @@ export function openSlot2(root, opts = {}) {
           await sleep(2600);
           if (ev.zukan) { await fx(4, '図鑑完成', { sec: 2.2, faceOn: true }); say(`称号<b>「${R.TITLES[R.ZUKAN_TITLE]}」</b>をもらった!`, 3, true); await sleep(2200); }
           if (ev.start === 'r') { stair('連続狩猟', 3); await sleep(1600); }
+          if (ev.next) await wipe('band'); // 次の相手へ：黒い帯で場面をかえる
           st0 = r.st; drawUI();
           if (ev.next) hsfx('h2_roar', { vol: 0.7, rate: [1.15, 1, 0.85][R.tierOf(ev.next)] }); if (sg && ev.next) await sg.appear(ev.next, ENE(ev.next).look, R.tierOf(ev.next), 'drop');
           if (ev.next) say(`つぎは <b>${ENE(ev.next).name}</b>!`, 2.4, R.tierOf(ev.next) >= 2);
           if (ev.next && R.tierOf(ev.next) >= 2) fx(4, '強敵出現', { sec: 1.6 });
         } else {
-          if (ev.dmg > 0) { snd(crit ? 'F02_Rush' : 'B05_Pin', { vol: 0.4 }); hsfx('h2_slash'); hsfx('h2_hit', { at: 0.28, vol: crit ? 1 : 0.8 }); if (sg) await sg.attack(ev.dmg, { crit }); if (r.win > 0) payAnim(r.win); }
+          if (ev.dmg > 0) { snd(crit ? 'F02_Rush' : 'B05_Pin', { vol: 0.4 }); hsfx('h2_slash'); hsfx('h2_hit', { at: 0.28, vol: crit ? 1 : 0.8 }); if (sg) await sg.attack(dmgShow(ev.dmg), { crit, extra: !!ev.extra, s: gear.s }); if (r.win > 0) payAnim(r.win); }
           else if (f === 'rpl' && was === 'r') { if (sg) await sg.dodge(); }
           else if (sg && was === 'c') { await sg.attack(0); } // チャンスで空ぶり（かわされた）
           if (ev.atk) { hsfx('h2_hurt'); if (sg) await sg.hurt(1); }
+          else if (ev.block) { hsfx('h2_hit', { vol: 0.5, rate: 1.5 }); if (sg) await sg.guard(); } // 防具でガード（耐える数はへらない）
           st0 = { ...mid }; drawUI();
-          if (ev.esc) { if (sg) await sg.escape(); fx(0, '逃げられた', { sec: 1.4 }); say('にげられた… また次の狩りで', 2.6); }
-          else if (ev.lose) { if (sg) await sg.lose(); fx(1, '狩り終了', { sec: 1.8 }); say(`狩り終了：<b>${prev.k} 体</b>倒した`, 3, true); }
+          if (ev.esc) { if (sg) await sg.escape(); fx(0, '逃げられた', { sec: 1.4 }); say('にげられた… また次の狩りで', 2.6); await sleep(1300); await wipe('band'); }
+          else if (ev.lose) { if (sg) await sg.lose(); fx(1, '狩り終了', { sec: 1.8 }); say(`狩り終了：<b>${prev.k} 体</b>倒した`, 3, true); await sleep(1700); await wipe('door'); }
           st0 = r.st;
         }
       }
@@ -607,18 +708,33 @@ export function openSlot2(root, opts = {}) {
       .catch((e) => { buying = false; say(e && /足りない/.test(String(e.code)) ? '島コインが<b>足りません</b>' : 'うまく買えませんでした', 3); drawUI(); });
   };
 
-  // ---------- 表・図鑑・交換所 ----------
-  let tab = 'pay', trading = false;
+  // ---------- 表・図鑑・装備（12/19 本人「着せ替えはやめて、島ハンターの中で使える装備に。どんどん強化して、作り終えたら次の段階へ」）----------
+  let tab = 'pay', forging = false;
   const mons = {}; // 図鑑の絵（ダンジョンのカードと同じ作り：js/dungeon/sprites.js）
   const monImg = (k) => mons[k] || '';
-  async function loadMons() { try { const m = await import('../dungeon/sprites.js'); for (const [k] of R.MON) if (!mons[k]) { mons[k] = await m.spriteOf(ENE(k).look, 'left'); refreshPop(); } } catch (e) { /* 絵はなくてもよい */ } }
-  const haveHtml = () => `<div class="sl-have">${R.MAT.map((k) => `<span>${matImg(k)}${mat[k] || 0}</span>`).join('')}</div>`;
+  async function loadMons() { for (const [k] of R.MON) if (!mons[k]) { mons[k] = await monArt(k); if (mons[k]) refreshPop(); } }
+  const haveHtml = () => `<div class="sl-have">${R.MAT.map((k, i) => `<span class="${i > gear.s + 1 && !(mat[k] > 0) ? 'dim' : ''}">${matImg(k)}${mat[k] || 0}</span>`).join('')}</div>`;
+  const pct = (x) => Math.round(x * 100);
+  const gearHtml = () => {
+    const E = R.gearFx(gear), s = gear.s, lock = hunting() || busy || forging;
+    const eff = { w: `追撃 ${pct(E.cw)}%`, a: `ガード ${pct(E.ba)}%`, c: `素材 2 つ ${pct(E.dp)}%` };
+    const nx = (k) => { const g2 = { ...gear, [k]: Math.min(R.GEAR_MAX, gear[k] + 1) }, E2 = R.gearFx(g2); return gear[k] >= R.GEAR_MAX ? '' : `<u>→ ${k === 'w' ? pct(E2.cw) : k === 'a' ? pct(E2.ba) : pct(E2.dp)}%</u>`; };
+    const rows = R.GEAR_SLOTS.map((k) => {
+      const lv = gear[k], cost = R.gearCost(s, lv), ok = !!cost && R.canPay(mat, cost) && !lock;
+      const lvBar = `<span class="g2-lv">${[0, 1, 2, 3].map((i) => `<i class="${lv >= i ? 'on' : ''}"></i>`).join('')}</span>`;
+      return `<div class="g2-row"><img class="${lv < 0 ? 'no' : ''}" src="${sprURL(`g_${k}${s}`, 3)}" alt=""><span><b>${R.GEAR_NAME[s][k]}<small>${lv < 0 ? 'まだない' : '+' + lv}</small></b><i>${lvBar}${eff[k]}${nx(k)}</i><i>${cost ? Object.entries(cost).map(([m, n]) => `${matImg(m)}×${n}`).join(' ') : '最大まで強化した'}</i></span><button type="button" data-g="${k}"${ok ? '' : ' disabled'}>${!cost ? '最大' : lv < 0 ? '作る' : '強化'}</button></div>`;
+    }).join('');
+    const can = R.canNext(gear), done = R.GEAR_SLOTS.filter((k) => gear[k] >= R.GEAR_MAX).length;
+    const next = s >= R.STAGE_MAX ? '<div class="g2-next"><span>最終章まで来た！ 装備は最強</span></div>'
+      : `<div class="g2-next"><span>3 つとも +3 で${R.CHAPTER[s + 1]}へ（${done}/3）</span><button type="button" data-next="1" class="${can && !lock ? 'go' : ''}"${can && !lock ? '' : ' disabled'}>次の編へ</button></div>`;
+    return `<div class="g2-head"><b>${R.CHAPTER[s]} ${R.STAGE_NAME[s]}</b><span>${R.MAT_COLOR[s]}の素材で作る</span></div>${haveHtml()}${rows}${next}<small>${lock && hunting() ? '狩りの間は作れません（終わってから）' : '装備はこの台の中だけ。強いほどラッシュが続きやすい'}</small>`;
+  };
   const pageHtml = (t) => {
     if (t === 'pay') return tblHtml();
-    if (t === 'zk') { const n = R.MON_KEYS.filter((k) => zk[k] > 0).length; return `<small>倒したモンスター ${n} / ${R.MON.length}（全部で称号「${R.TITLES[R.ZUKAN_TITLE]}」）</small><div class="sl-zk">${R.MON.map(([k, t2]) => `<div class="${zk[k] > 0 ? '' : 'no'}">${monImg(k) ? `<img src="${monImg(k)}" alt="">` : '<img alt="" style="visibility:hidden">'}<b>${zk[k] > 0 ? ENE(k).name : '？？？'}</b><small>${R.TIER_NAME[t2]}・${zk[k] || 0} 体</small></div>`).join('')}</div><small>称号</small><div class="sl-ti">${Object.entries(R.TITLES).map(([id, nm]) => `<span class="${ti.includes(id) ? '' : 'no'}">${nm}</span>`).join('')}</div>`; }
-    return `${haveHtml()}${R.EXCH.map((x) => { const own = x.kind === 'title' && ti.includes(x.item), ok = !own && R.canPay(mat, x.cost); return `<div class="sl-ex"><em class="${x.kind}">${x.kind === 'look' ? '着せ替え' : x.kind === 'room' ? 'インテリア' : '称号'}</em><span><b>${x.name}</b><i>${Object.entries(x.cost).map(([k, n]) => `<span>${matImg(k)}×${n}</span>`).join('')}</i></span><button type="button" data-x="${x.id}"${ok && !trading ? '' : ' disabled'}>${own ? '持っている' : '交換'}</button></div>`; }).join('')}<small>交換した着せ替え・インテリアは、次の毎日の更新で持ち物に入ります</small>`;
+    if (t === 'zk') { const n = R.MON_KEYS.filter((k) => zk[k] > 0).length; return `<small>倒したモンスター ${n} / ${R.MON.length}（全部で称号「${R.TITLES[R.ZUKAN_TITLE]}」）</small><div class="sl-zk">${R.MON.map(([k, t2]) => `<div class="${zk[k] > 0 ? '' : 'no'}">${monImg(k) ? `<img src="${monImg(k)}" alt="">` : '<img alt="" style="visibility:hidden">'}<b>${zk[k] > 0 ? ENE(k).name : '？？？'}</b><small>${zk[k] || 0} 体</small></div>`).join('')}</div><small>称号</small><div class="sl-ti">${Object.entries(R.TITLES).map(([id, nm]) => `<span class="${ti.includes(id) ? '' : 'no'}">${nm}</span>`).join('')}</div>`; }
+    return gearHtml();
   };
-  const boxHtml = (inPop) => `<div class="sl-box"><div class="sl-tabs" role="tablist">${[['pay', '払い出し'], ['zk', '図鑑'], ['ex', '交換所']].map(([k, n]) => `<button type="button" data-t="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="sl-pg">${pageHtml(tab)}</div>${inPop ? '<button type="button" class="sl-close">とじる</button>' : ''}</div>`;
+  const boxHtml = (inPop) => `<div class="sl-box"><div class="sl-tabs" role="tablist">${[['pay', '払い出し'], ['zk', '図鑑'], ['ex', '装備']].map(([k, n]) => `<button type="button" data-t="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="sl-pg">${pageHtml(tab)}</div>${inPop ? '<button type="button" class="sl-close">とじる</button>' : ''}</div>`;
   const side = $('.sl-side');
   function refreshPop() { if (pop.classList.contains('on')) pop.innerHTML = boxHtml(true); if (getComputedStyle(side).display !== 'none') side.innerHTML = boxHtml(false); }
   const openPop = (t) => { tab = t; pop.classList.add('on'); refreshPop(); loadMons(); };
@@ -626,26 +742,41 @@ export function openSlot2(root, opts = {}) {
   const onBox = (e) => {
     const tb = e.target.closest('[data-t]'); if (tb) { tab = tb.dataset.t; refreshPop(); if (tab === 'zk') loadMons(); return; }
     if (e.target.closest('.sl-close') || e.target === pop) { pop.classList.remove('on'); return; }
-    const xb = e.target.closest('[data-x]'); if (xb && !xb.disabled) trade(xb.dataset.x);
+    const gb = e.target.closest('[data-g]'); if (gb && !gb.disabled) forge('forge', gb.dataset.g);
+    const nb = e.target.closest('[data-next]'); if (nb && !nb.disabled) forge('next');
   };
   pop.onclick = onBox; side.onclick = onBox;
   new ResizeObserver(() => refreshPop()).observe(document.body);
-  function trade(id) {
-    const X = R.EXCH.find((x) => x.id === id); if (!X || trading) return;
-    const done = (s) => { trading = false; mat = s.mat || mat; ti = s.ti || ti; hsfx('h2_trade'); say(`<b>${X.name}</b>と交換した!`, 2.6, true); drawUI(); refreshPop(); };
-    if (!live) { for (const [k, n] of Object.entries(X.cost)) mat[k] = (mat[k] || 0) - n; if (X.kind === 'title') ti.push(X.item); done({}); return; }
-    trading = true; refreshPop();
-    opts.backend({ t: 'slot2', act: 'trade', id }).then((j) => { if (!j || !j.slot2) throw new Error('bad'); done(j.slot2); })
-      .catch((e) => { trading = false; say(e && /足りない/.test(String(e.code)) ? '素材が<b>足りません</b>' : e && /持っている/.test(String(e.code)) ? 'もう<b>持っています</b>' : 'うまく交換できませんでした', 3); refreshPop(); });
+  // 作る・強化する・次の編へ（決めるのは受け口。見本は手元で同じ決まり）
+  function forge(act, k) {
+    if (forging || hunting() || busy) return;
+    sndUnlock(); sfxUnlock(); huntUnlock();
+    const s0 = gear.s, was = k ? gear[k] : 0;
+    const done = (s) => {
+      forging = false; if (s.gear) gear = R.normGear(s.gear); if (s.mat) mat = { ...s.mat };
+      if (act === 'next') { pop.classList.remove('on'); refreshPop(); drawUI(); (async () => { await wipe('door'); if (stage) stage.setStage(gear.s); await chapter(gear.s); say(`<b>${R.CHAPTER[gear.s]} ${R.STAGE_NAME[gear.s]}</b>へ!`, 3, true); })(); return; }
+      hsfx('h2_trade'); hsfx('h2_finish', { vol: 0.5, at: 0.15 }); say(`<b>${R.GEAR_NAME[s0][k]}</b> ${was < 0 ? 'ができた!' : `を +${gear[k]} に強化!`}`, 2.6, true);
+      if (stage && k === 'w') stage.setStage(gear.s);
+      drawUI(); refreshPop();
+    };
+    if (!live) { // 見本：受け口と同じ決まり
+      if (act === 'next') { if (!R.canNext(gear)) return; done({ gear: { s: gear.s + 1, w: -1, a: -1, c: -1 } }); return; }
+      const cost = R.gearCost(gear.s, gear[k]); if (!cost || !R.canPay(mat, cost)) return;
+      const m2 = { ...mat }; for (const [m, n] of Object.entries(cost)) m2[m] -= n; done({ gear: { ...gear, [k]: gear[k] + 1 }, mat: m2 }); return;
+    }
+    forging = true; refreshPop();
+    opts.backend(act === 'next' ? { t: 'slot2', act: 'next' } : { t: 'slot2', act: 'forge', slot: k }).then((j) => { if (!j || !j.slot2) throw new Error('bad'); done(j.slot2); })
+      .catch((e) => { forging = false; say(e && /足りない/.test(String(e.code)) ? '素材が<b>足りません</b>' : e && /途中/.test(String(e.code)) ? '狩りが終わってから' : 'うまくできませんでした', 3); refreshPop(); });
   }
   refreshPop();
 
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT2 = {
-    get state() { return { phase, bet, busy, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice(), mat: { ...mat }, zk: { ...zk }, ti: ti.slice() }; },
+    get state() { return { phase, bet, busy, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice(), mat: { ...mat }, zk: { ...zk }, ti: ti.slice(), gear: { ...gear } }; },
     force: (f) => { forceFlag = f; }, bet: (n) => addBet(n), pull, press, fx: (h, tx, o) => fx(h, tx, o), stair: (w, h) => stair(w, h),
     setN: (n) => { if (!live) { W.n = n; drawUI(); } }, setMat: (m) => { if (!live) { mat = { ...m }; drawUI(); refreshPop(); } }, setZk: (z) => { if (!live) { zk = { ...z }; refreshPop(); } },
-    open: (t) => openPop(t), stage: () => stageP,
+    open: (t) => openPop(t), stage: () => stageP, chapter: (s) => chapter(s), wipe: (k) => wipe(k),
+    setGear: (g2) => { if (!live) { gear = R.normGear(g2); if (stage) stage.setStage(gear.s); drawUI(); refreshPop(); } },
     step: (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) tick(1 / 60); if (stage) stage.seek(sec); }, // 画面が裏で止まっている時の確かめ用
   };
 }
