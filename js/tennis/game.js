@@ -409,7 +409,8 @@ function legs(P, crouch, spread) {
 // staff：管理者だけの物（右上のつなぎ方の 1 行）を出すか。net：友だちとの対戦。受け口へ送る関数 (path, body) → Promise<json>、手元の確かめは 'local'。null ならコンピューターとだけ
 // cup：テニス大会の申し込みを出すか（12/13 は管理者だけでテスト。config の tnCup.on でみんなに）
 // lg：テニス大会（土日のポイント制）をみんなに出すか（config の tnLeague.on。false の間は管理者だけ）
-export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false, lg = false } = {}) {
+// start：'lg' なら、はじめから「テニス大会」の画面（ホームの入口 play?tab=tennis&tn=lg。12/19）
+export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false, lg = false, start = '' } = {}) {
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
@@ -1309,9 +1310,9 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
   if (ro) ro.observe(root); addEventListener('resize', resize);
   resize(); placeCamera(0, true);
   renderer.setAnimationLoop(frame);
-  startScreen();
+  if (start === 'lg' && post && (staff || lg)) leagueScreen(); else startScreen();
   const api = {
-    get M() { return G.M; }, G, get VS() { return VS; }, ball, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
+    get M() { return G.M; }, G, get VS() { return VS; }, ball, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, leagueScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },
     destroy() { unZoomLock(); if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); renderer.setAnimationLoop(null); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); host.innerHTML = ''; },
   };

@@ -593,7 +593,7 @@ async function main() {
     if (!tnEl) return;
     who.style.position = on ? 'static' : ''; // テニスの間は、上に固定の名前の行を外す（得点板・抜けるボタンが隠れる）
     if (on && guest) { tnEl.innerHTML = '<p class="tn-guest" style="margin:0;padding:40px 12px;text-align:center;font-weight:800;font-size:16px;background:#fff;border-radius:14px;white-space:nowrap">ログインすると遊べる</p>'; return; } // ゲーセンと同じ案内
-    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff), cup: !!(W.config && W.config.tnCup && W.config.tnCup.on), lg: !!(W.config && W.config.tnLeague && W.config.tnLeague.on) }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff), cup: !!(W.config && W.config.tnCup && W.config.tnCup.on), lg: !!(W.config && W.config.tnLeague && W.config.tnLeague.on), start: new URLSearchParams(location.search).get('tn') === 'lg' ? 'lg' : '' /* ホーム・遊ぶの「テニス大会 開催中！」から：すぐ大会の画面 */ }); window.PLAY.tennis = tn; tnTop(); }); return; }
     if (on && tn && tn.pause) tnTop();
     if (tn && tn.pause) tn.pause(!on);
   }
@@ -751,6 +751,8 @@ async function main() {
     }
   } catch (e) { /* 知らせは出なくてもよい */ }
   // レイドの 1 行（管理者と、config.adventure.raid が on の時）：開いている間は「敵が攻めてきた！」、閉じている間は次の時間。押すとレイドへ
+  // テニス大会（土日）の 1 行：開催中だけ、タイルのいちばん上に。押すとテニスの「テニス大会」の画面（12/19 本人）
+  import('../tnlgnote.js').then((m) => { if (m.tnLgOpen(config.tnLeague)) hub.prepend(m.tnLgNote(config.tnLeague, { guest })); }).catch(() => {});
   if ((W.me && W.me.staff) || (advCfg.raid && !guest)) import('../raidwin.js').then((m) => hub.prepend(m.raidNote(advCfg))).catch(() => {});
   // ミッション（テストだけ：島コインが on か ?coin=1）：前のデイリーミッションの見た目のまま、島コインの枚数を足す（js/play/coinpanel.js の renderMissions）
   const misEl = document.createElement('section'); misEl.className = 'card pmission'; misEl.id = 'mission'; misEl.hidden = true; (arcEl || info).after(misEl);

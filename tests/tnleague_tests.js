@@ -55,6 +55,17 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
     assert.ok(W.tnLgPts(D, true, 1000, 1000) === 5 && W.tnLgPts(D, true, 1000, 1100) === 7 && W.tnLgPts(D, false, 1100, 1000) === 2, '勝ち 5・格上に勝つと +2・負け 2');
   });
 
+  at('テニス大会：ホーム・遊ぶの入口の 1 行は開催中だけ（受け口の時間と同じ）・押すと大会の画面へ', async () => {
+    const N = await imp('js/tnlgnote.js'), W = await imp('tools/webhook/worker.mjs');
+    const lg = { on: true, days: ['2026-12-19', '2026-12-20'], from: '10:00', to: '22:00' }, C = W.tnLgCfg({ tnLeague: lg });
+    for (const s of ['2026-12-18T23:00:00', '2026-12-19T09:59:00', '2026-12-19T10:00:00', '2026-12-19T21:59:00', '2026-12-19T22:00:00', '2026-12-20T15:00:00', '2026-12-20T22:00:00', '2026-12-21T12:00:00'])
+      assert.strictEqual(N.tnLgOpen(lg, J(s)), W.tnLgWin(C, J(s)).phase === 'open', s);
+    assert.strictEqual(N.tnLgOpen({ ...lg, on: false }, SAT), false, 'on でない間は出さない（管理者を表に出さない）');
+    assert.strictEqual(N.TN_LG_URL, 'play?tab=tennis&tn=lg');
+    const fs = require('fs'), main = fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8'), game = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'), idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert.ok(/get\('tn'\) === 'lg'/.test(main) && /start === 'lg' && post && \(staff \|\| lg\)\) leagueScreen\(\)/.test(game) && /homeTnNote\(\)/.test(idx), 'ホームに 1 行・?tn=lg で大会の画面');
+  });
+
   at('テニス大会：ランダムの試合だけ・2 人の結果が合った時だけ数える・順位表', async () => {
     const w = await world({});
     const m = await w.match('aaa', 'bbb', SAT);
