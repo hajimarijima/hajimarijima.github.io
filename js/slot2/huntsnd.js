@@ -4,7 +4,8 @@
 import { soundOn } from '../play/arcsfx.js';
 
 const BASE = 'sounds/hunt/';
-export const HUNT_SFX = ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade'];
+export const HUNT_SFX = ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade', 'h2_boss'];
+// h2_boss：強い相手（ボス）が出る音。地響きの「ドン、ドン」（各 0.15 秒で切れる）→ 不穏に上がる弦 → 金属の「ギャーン」。前は雄たけびを遅く鳴らしていて、低い「ボー」が 1 秒以上のびた（12/19 本人「おならみたい」）
 let ctx = null;
 const bufs = new Map(), wait = new Map();
 function load(name) {

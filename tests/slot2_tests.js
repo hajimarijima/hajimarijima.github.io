@@ -158,7 +158,8 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(/<div class="h2-door"/.test(g) && /\$\('\.sl-lcd'\)\.insertAdjacentHTML/.test(g) && /\.h2-door u\{/.test(g) && /h2DDust/.test(g) && /h2DLt/.test(g), '扉は液晶の中だけ・取っ手・ほこり・光が漏れて開く');
     assert.ok(/\.sl-fx \.w::before\{[^}]*filter:none/.test(read('js/slot/brush.js')), '演出の字の後ろはぼかさず、暗い帯で読ませる');    assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
     const hs = read('js/slot2/huntsnd.js');
-    for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }
+    assert.ok(!/h2_roar[^;]*0\.(8|9)\d*\]?\s*\}/.test(g) && /t >= 2 \|\| f === 'pre'\) \{ loopStop\(\); hsfx\('h2_boss'/.test(g), 'ボスが出る時は低い「ボー」（遅い雄たけび・Pushun の B）を鳴らさない');
+    for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade', 'h2_boss']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }
     assert.ok(/soundOn\(\)/.test(hs) && /huntUnlock\(\)/.test(g), '音を切っている時は鳴らさない・最初のタップで読む');
     assert.ok(/cutIn\(\)/.test(g) && /A_Air_Bass/.test(g) && /C_Shutter_Bass/.test(g) && /F01_LockOn/.test(g), '音は本人の素材');
     assert.ok(/from '\.\.\/mobs\.js'/.test(l) && /from '\.\.\/nightfoes\.js'/.test(l) && /from '\.\.\/dungeon\/bossmodels\.js'/.test(l) && /from '\.\.\/dungeon\/cavebg\.js'/.test(l), 'モンスターと洞窟は冒険と同じ模型');

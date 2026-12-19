@@ -515,7 +515,7 @@ export function openSlot2(root, opts = {}) {
     chEl.querySelector('.cw1').innerHTML = t3(R.CHAPTER[s]).replace('class="t3"', 'class="t3 c1"');
     chEl.querySelector('.cw2').innerHTML = t3(R.STAGE_NAME[s]).replace('class="t3"', 'class="t3 c2"');
     chEl.classList.remove('on'); void chEl.offsetWidth; chEl.classList.add('on');
-    snd('F01_LockOn', { vol: 0.6 }); hsfx('h2_roar', { vol: 0.6, at: 0.3, rate: 0.9 }); snd('F04_Rainbow', { vol: 0.5, at: 0.8 });
+    snd('F01_LockOn', { vol: 0.6 }); hsfx('h2_boss', { vol: 0.75, at: 0.2 }); snd('F04_Rainbow', { vol: 0.5, at: 0.8 });
     clearTimeout(chTm); chTm = setTimeout(() => chEl.classList.remove('on'), 2850);
     await sleep(2700);
   }  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -609,7 +609,7 @@ export function openSlot2(root, opts = {}) {
       if (st0.md === 'n') { // ふだん：前ぶれ（奥に影）。チャンス・直撃はたいてい出る
         plan = R.prePlan(s.flag, Math.random); planI = -1;
         if (plan && stage) { const mon = s.st && s.st.mon ? s.st.mon : R.MON_KEYS[Math.floor(Math.random() * 4)], t = s.flag === 'pre' ? 2 : s.st && s.st.md === 'r' ? R.tierOf(mon) : 0; if (plan.shadow) stage.shadow(mon, ENE(mon).look, t, plan.heat); clearTimeout(planTm); planTm = setTimeout(planStep, 350); }
-        if ((s.flag === 'big' || s.flag === 'pre') && Math.random() < 0.4) { cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); cutIn(); } // レバーで告知
+        if ((s.flag === 'big' || s.flag === 'pre') && Math.random() < 0.4) { cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); if (t >= 2 || f === 'pre') { loopStop(); hsfx('h2_boss', { vol: 0.9 }); } else cutIn(); // ボスは低い「ボー」（Pushun の B）を鳴らさない } // レバーで告知
       } else if (stage) { stage.walking(false); } // 狩りの間：構えて待つ
       drawUI();
     };
@@ -674,12 +674,12 @@ export function openSlot2(root, opts = {}) {
         else if (r.win > 0 && !ev.start) { snd(f === 'kou' || f === 'uro' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[R.SYM_OF[f]]}! ${r.win} 枚ゲット!</b>`, 2.4, r.win >= 20); payAnim(r.win); }
         if (ev.start) {
           const mon = r.st.mon, t = r.st.md === 'c' ? 0 : R.tierOf(mon);
-          cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); cutIn();
+          cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); if (t >= 2 || f === 'pre') { loopStop(); hsfx('h2_boss', { vol: 0.9 }); } else cutIn(); // ボスは低い「ボー」（Pushun の B）を鳴らさない
           if (f === 'pre') { stair('強敵乱入', 4); snd('F04_Rainbow', { at: 1.4 }); }
           else if (f === 'big') { stair('連続狩猟', 3); snd('F02_Rush', { at: 1.4 }); }
           else { stair('狩猟開始', 2); snd('F03_Overheat', { at: 1.4 }); }
           payAnim(r.win);
-          if (sg) { sg.clearShadow(); await sleep(2600); await wipe(r.st.md === 'r' ? 'slash' : 'band'); if (r.st.md === 'r' && !chSeen.has(gear.s)) await chapter(gear.s); st0 = r.st; drawUI(); hsfx('h2_roar', { vol: 0.7, at: 0.3, rate: [1.15, 1, 0.85][t] }); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
+          if (sg) { sg.clearShadow(); await sleep(2600); await wipe(r.st.md === 'r' ? 'slash' : 'band'); if (r.st.md === 'r' && !chSeen.has(gear.s)) await chapter(gear.s); st0 = r.st; drawUI(); if (t >= 2) hsfx('h2_boss', { vol: 0.8, at: 0.2 }); else hsfx('h2_roar', { vol: 0.7, at: 0.3, rate: [1.15, 1][t] }); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
           say(`<b>${ENE(mon).name}</b> があらわれた!`, 2.6, true);
         } else if (sg) { sg.clearShadow(); }
       } else {
@@ -699,7 +699,7 @@ export function openSlot2(root, opts = {}) {
           if (ev.start === 'r') { stair('連続狩猟', 3); await sleep(1600); }
           if (ev.next) await wipe('band'); // 次の相手へ：黒い帯で場面をかえる
           st0 = r.st; drawUI();
-          if (ev.next) hsfx('h2_roar', { vol: 0.7, rate: [1.15, 1, 0.85][R.tierOf(ev.next)] }); if (sg && ev.next) await sg.appear(ev.next, ENE(ev.next).look, R.tierOf(ev.next), 'drop');
+          if (ev.next) { if (R.tierOf(ev.next) >= 2) hsfx('h2_boss', { vol: 0.9 }); else hsfx('h2_roar', { vol: 0.7, rate: [1.15, 1][R.tierOf(ev.next)] }); } if (sg && ev.next) await sg.appear(ev.next, ENE(ev.next).look, R.tierOf(ev.next), 'drop');
           if (ev.next) say(`つぎは <b>${ENE(ev.next).name}</b>!`, 2.4, R.tierOf(ev.next) >= 2);
           if (ev.next && R.tierOf(ev.next) >= 2) fx(4, '強敵出現', { sec: 1.6 });
         } else {
