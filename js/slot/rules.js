@@ -103,3 +103,18 @@ function feasible(f, bet, flag, sub) {
   const g = f.slice(), rec = (k) => { if (k === free.length) return fits(g, bet, flag, sub); for (let s = 0; s < N; s++) { g[free[k]] = s; if (rec(k + 1)) return true; } return false; };
   return rec(0);
 }
+
+// ---------- 液晶の演出（12/19 本人「スロットの上の動画的な演出」） ----------
+//   受け口が決めた当たり（flag）から、回している間に出す場面を選ぶ。'' はふだんのまま。
+//   熱い演出（hot）はボーナスの時に多く、はずれの時はごくたまに（出しすぎない）。チャンス（chance）は小役・リプレイの時に少し。
+export const LCD_P = {
+  big: { hot: 0.6, chance: 0.25 }, reg: { hot: 0.55, chance: 0.25 },
+  rpl: { chance: 0.2 }, bel: { chance: 0.3 }, sui: { chance: 0.35 }, che: { chance: 0.25 }, bud: { chance: 0.05 },
+  none: { hot: 0.004, chance: 0.03 },
+};
+export function lcdPick(flag, rnd) {
+  const p = LCD_P[flag] || LCD_P.none, u = rnd();
+  if (u < (p.hot || 0)) return 'hot';
+  if (u < (p.hot || 0) + (p.chance || 0)) return 'chance';
+  return '';
+}

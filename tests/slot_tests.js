@@ -103,4 +103,15 @@ module.exports = function slotTests({ t, at, ROOT }) {
     for (const f of ['slot.html', 'js/slot/app.js', 'js/slot/game.js', 'js/slot/rules.js']) assert.ok(!/マイクラ|マインクラフト|ジャグラー|北斗|アイムジャグラー/.test(read(f)), f + '：実在の台の名前は使わない');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'slot'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名');
   });
+  at('島スロット：液晶の演出（熱い演出はボーナスの時に多く、はずれではごくたまに・絵は images/slot の小さい webp・最初の読み込みに入れない）', async () => {
+    const R = await imp('js/slot/rules.js');
+    let seed = 9; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const freq = (flag) => { const c = { hot: 0, chance: 0, '': 0 }; for (let i = 0; i < 100000; i++) c[R.lcdPick(flag, rnd)]++; return c; };
+    const n = freq('none'), b = freq('big'); assert.ok(n.hot / 1e5 <= 0.01, 'はずれの熱い演出は 1% 以下 ' + n.hot); assert.ok(b.hot / 1e5 >= 0.5, 'ボーナスの時は半分以上が熱い演出');
+    const pB = (R.DEF.p.big + R.DEF.p.reg) / 65536, pN = 1 - Object.values(R.DEF.p).reduce((a, x) => a + x, 0) / 65536;
+    assert.ok(pB * 0.55 / (pB * 0.55 + pN * R.LCD_P.none.hot) > 0.35, '熱い演出が出たらボーナスのことが多い');
+    const g = read('js/slot/game.js'), sw = read('sw.js');
+    for (const k of ['day', 'chance', 'hot', 'win', 'fest']) { const p = path.join(ROOT, 'images', 'slot', k + '.webp'); assert.ok(fs.statSync(p).size <= 150 * 1024, k + ' は 150KB 以下'); assert.ok(!sw.includes('images/slot/' + k), 'sw.js の最初の読み込みに入れない'); }
+    assert.ok(/R\.lcdPick\(s\.flag/.test(g) && /sl-lcd/.test(g) && !/video\//.test(g), '場面は受け口の当たりから選ぶ・video/ は使わない');
+  });
 };

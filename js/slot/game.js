@@ -227,6 +227,49 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
   .sl-cab{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,40%);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head deck" "info deck" "win deck" "win tray";gap:6px 10px;height:100%}
   .sl-head{grid-area:head;padding:2px 8px 4px}.sl-lamps{display:none}.sl-info{grid-area:info}.sl-win{grid-area:win;aspect-ratio:auto;min-height:0}.sl-deck{grid-area:deck;align-self:center}.sl-tray{grid-area:tray}
   .sl-name b{font-size:20px}.sl-name img{width:26px;height:26px}.sl-coco{width:24px;height:24px;margin-top:-12px}}
+/* 12/19 本人「スロットの上の動画的な演出」：リールの上の液晶。絵は Codex で作った島の浜（images/slot/）、動きは CSS。場面は受け口の当たりに合わせて変える */
+.sl-topper{display:none!important}
+@media (max-width:899px) and (min-height:760px){.sl-under{display:none}}
+@media (max-width:899px) and (min-height:880px){.sl-under{display:flex}}
+@media (min-width:900px){.sl-col{flex-basis:600px}.sl-cab .sl-lcd{flex-shrink:1;min-height:96px}}
+@media (max-height:860px){.sl-lamps{display:none}.sl-head{padding:4px 8px 6px}.sl-coco{margin-top:0;transform:translateY(-50%);width:min(28px,7vw);height:min(28px,7vw)}}
+.sl-lcd{position:relative;flex:0 2 auto;aspect-ratio:16/5;min-height:58px;border-radius:12px;overflow:hidden;border:3px solid transparent;isolation:isolate;
+  background:#04080c padding-box,linear-gradient(#f4f6f8,#8a94a0 40%,#3a4450 70%,#d8dde4) border-box;box-shadow:0 3px 8px rgba(0,0,0,.55),inset 0 0 0 2px #000}
+.sl-lcd::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:9px;background:linear-gradient(115deg,rgba(255,255,255,.22) 0,rgba(255,255,255,.06) 28%,transparent 29%),linear-gradient(transparent 50%,rgba(0,0,0,.06) 50%) 0 0/100% 3px}
+.sl-lcd .sc{position:absolute;inset:0;opacity:0;transition:opacity .45s;background-color:#0a1620;background-repeat:no-repeat;background-size:135% auto;background-position:0% 46%}
+.sl-lcd[data-s=day] .day,.sl-lcd[data-s=chance] .chance,.sl-lcd[data-s=hot] .hot,.sl-lcd[data-s=win] .win,.sl-lcd[data-s=fest] .fest{opacity:1}
+.sl-lcd .day{animation:slPan 30s ease-in-out infinite alternate}
+.sl-lcd .fest{animation:slPan 36s ease-in-out infinite alternate}
+@keyframes slPan{0%{background-position:0% 46%}100%{background-position:100% 46%}}
+/* チャンス：雲が走って、ときどき稲光 */
+.sl-lcd .chance{animation:slPan 9s ease-in-out infinite alternate}
+.sl-lcd .chance::before{content:"";position:absolute;inset:-10% 0 40%;background:radial-gradient(40% 60% at 20% 50%,rgba(30,24,50,.75),transparent 70%),radial-gradient(35% 55% at 70% 40%,rgba(20,16,40,.7),transparent 70%),radial-gradient(30% 50% at 120% 60%,rgba(30,24,50,.7),transparent 70%);background-size:60% 100%;animation:slCloud 2.4s linear infinite}
+@keyframes slCloud{0%{background-position:0 0}100%{background-position:-120% 0}}
+.sl-lcd .chance::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;animation:slBolt 2.8s infinite}
+@keyframes slBolt{0%,62%,70%,74%,100%{opacity:0}64%{opacity:.75}72%{opacity:.45}}
+/* 熱い：夕焼けにゆっくり寄って、金の光がはしる。画面が少しゆれる */
+.sl-lcd .hot{background-size:cover;background-position:50% 30%;animation:slZoom 2.2s ease-in-out infinite alternate}
+@keyframes slZoom{0%{transform:scale(1)}100%{transform:scale(1.14)}}
+.sl-lcd .hot::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,230,140,.55) 48%,rgba(255,255,255,.8) 50%,rgba(255,230,140,.55) 52%,transparent 65%);background-size:300% 100%;animation:slShine 1.3s linear infinite}
+@keyframes slShine{0%{background-position:120% 0}100%{background-position:-20% 0}}
+.sl-lcd[data-s=hot]{animation:slShake .16s steps(2) infinite}
+@keyframes slShake{50%{transform:translate(1px,-1px)}}
+/* ボーナス：白く光って、花火と金の粒。文字は画面の字で */
+.sl-lcd .win{background-size:cover;background-position:50% 22%;animation:slZoom 3s ease-out infinite alternate}
+.sl-lcd .win::before{content:"";position:absolute;inset:0;background-image:radial-gradient(2px 2px at 10% 20%,#fff6a0,transparent),radial-gradient(3px 3px at 30% 70%,#ffd23a,transparent),radial-gradient(2px 2px at 55% 30%,#fff,transparent),radial-gradient(3px 3px at 75% 60%,#ffe27a,transparent),radial-gradient(2px 2px at 90% 25%,#fff6a0,transparent);background-size:100% 60%;animation:slGlit 1.2s linear infinite}
+@keyframes slGlit{0%{background-position:0 -60%}100%{background-position:0 160%}}
+.sl-lcd .win::after{content:"";position:absolute;inset:0;background:#fff;animation:slFlash1 .9s ease-out both}
+@keyframes slFlash1{0%{opacity:1}100%{opacity:0}}
+.sl-bn{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;white-space:nowrap;font:900 min(34px,8.4vw) system-ui,sans-serif;letter-spacing:.04em;font-style:italic;
+  color:#fff8c0;-webkit-text-stroke:1.5px #7a2a04;text-shadow:0 3px 0 #7a2a04,0 0 14px rgba(255,200,60,.95),0 0 30px rgba(255,120,40,.8)}
+.sl-lcd[data-s=win] .sl-bn{display:flex;animation:slBn .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes slBn{0%{transform:scale(2.4);opacity:0}100%{transform:none;opacity:1}}
+/* お祭りの夜：ちょうちんがゆらめく */
+.sl-lcd .fest::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 50% 70%,rgba(255,170,60,.28),transparent 70%);animation:slFlick 1.6s ease-in-out infinite alternate}
+@keyframes slFlick{0%{opacity:.5}40%{opacity:1}60%{opacity:.7}100%{opacity:1}}
+@media (max-height:520px) and (orientation:landscape){
+  .sl-cab{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head info" "lcd deck" "win deck" "win tray"}
+  .sl-lcd{grid-area:lcd;aspect-ratio:auto;height:78px;min-height:0}.sl-deck{align-self:start}}
 `;
 
 export function showLocked(root) {
@@ -246,6 +289,7 @@ export function openSlot(root, opts = {}) {
   <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
     <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
+    <div class="sl-lcd" data-s="day" aria-hidden="true"><i class="sc day" style="background-image:url(images/slot/day.webp)"></i><i class="sc chance" data-src="images/slot/chance.webp"></i><i class="sc hot" data-src="images/slot/hot.webp"></i><i class="sc win" data-src="images/slot/win.webp"></i><i class="sc fest" data-src="images/slot/fest.webp"></i><b class="sl-bn"></b></div>
     <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
@@ -269,6 +313,11 @@ export function openSlot(root, opts = {}) {
   // リール：x＝中段の帯の番号（小数。へっていく＝絵は下へ流れる）
   const RL = [0, 1, 2].map((i) => ({ x: [3, 9, 14][i], v: 0, spin: false, tgt: null, stop: null, bounce: 0 }));
   const SPEED = 22; // こま/秒
+  // 液晶の場面（day・chance・hot・win・fest）。day 以外の絵は、はじめて BET した時に読みこむ
+  let lcdS = 'day', lcdLoaded = false, lcdTm = 0;
+  const lcdBase = () => (st0.bg > 0 ? 'fest' : 'day');
+  const setLcd = (k) => { lcdS = k; const e = $('.sl-lcd'); if (e) e.dataset.s = k; };
+  const lcdLoad = () => { if (lcdLoaded) return; lcdLoaded = true; for (const e of root.querySelectorAll('.sl-lcd .sc[data-src]')) e.style.backgroundImage = `url(${e.dataset.src})`; };
   let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('big', big); sayT = sec; };
 
   // ---------- 描く ----------
@@ -326,7 +375,7 @@ export function openSlot(root, opts = {}) {
   function addBet(n) {
     if (phase !== 'idle' || pending || st0.rp > 0) return;
     const nb = Math.min(3, bet + n, W.n); if (nb <= bet) { if (W.n < 1) say('メダルが<b>足りません</b>（下で買えます）', 2.6); return; }
-    sndUnlock(); sfxUnlock(); sfxPreload(['arc-insert', 'arc-payout', 'arc-tick']);
+    sndUnlock(); sfxUnlock(); sfxPreload(['arc-insert', 'arc-payout', 'arc-tick']); lcdLoad();
     for (let i = bet; i < nb; i++) setTimeout(() => { sfx('arc-insert', { vol: 0.5, rate: 1 + i * 0.06 }); const m = $('.sl-slot .md'); m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); }, (i - bet) * 110);
     bet = nb; drawUI();
   }
@@ -353,7 +402,8 @@ export function openSlot(root, opts = {}) {
       const s = j.slot; pending = false; res = { flag: s.flag, sub: s.sub || '', bet: s.bet, win: s.win, medals: s.medals, bg: s.bg, bk: s.bk, rp: s.rp };
       if (Number.isFinite(j.coin)) W.c = j.coin; if (Number.isFinite(s.left)) left = s.left;
       W.n = Math.max(0, s.medals - s.win); // かけた分を引いた所（払い出しは止まってから見せる）
-      if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) lamp(); // ボーナスの告知：レバーの時か、3 つ目を止めた時
+      if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) lamp();
+      if (!(st0.bg > 0)) { const sc = R.lcdPick(s.flag, Math.random); if (sc) { clearTimeout(lcdTm); lcdTm = setTimeout(() => { if (phase === 'spin') { setLcd(sc); snd(sc === 'hot' ? 'F03_Overheat' : 'F01_LockOn', { vol: 0.6 }); } }, 350); } } // 液晶の前ぶれ（受け口の当たりから。はずれの熱い演出はごくたまに） // ボーナスの告知：レバーの時か、3 つ目を止めた時
       drawUI();
     };
     if (!live) { got(demoSpin(b)); return true; }
@@ -390,16 +440,18 @@ export function openSlot(root, opts = {}) {
   function finish() {
     const stopsNow = RL.map((L) => L.stop), w = R.judge(stopsNow, res.bet);
     if (!res.err && !R.fits(stopsNow, res.bet, res.flag, res.sub)) console.error('slot: 見た目と当たりがずれた', res, stopsNow);
-    winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop();
+    winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop(); clearTimeout(lcdTm);
     const before = st0.bg;
     if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
     const f = res.flag;
     if (f === 'big' || f === 'reg') {
+      setLcd('win'); $('.sl-bn').textContent = f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'; lcdTm = setTimeout(() => setLcd(lcdBase()), 3800);
       if (!lampOn) lamp();
       say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, true); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
     else if (res.win > 0) { snd(f === 'sui' || f === 'bel' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[f]}! ${res.win} 枚ゲット!</b>`, 2.6, res.win >= 20); payAnim(res.win); }
     if (before > 0 && st0.bg === 0) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);
+    if (!(f === 'big' || f === 'reg') && lcdS !== lcdBase()) lcdTm = setTimeout(() => { if (phase === 'idle') setLcd(lcdBase()); }, 900);
     if (st0.bg > 0 && f !== 'big' && f !== 'reg') snd(res.win > 0 ? 'F04_Rainbow' : 'F02_Rush', { vol: 0.5 }); // ボーナス中の演出
     lampOn = false; if (!(f === 'big' || f === 'reg')) coco.classList.remove('on'); else setTimeout(() => coco.classList.remove('on'), 4000);
     bet = 0;
@@ -453,7 +505,7 @@ export function openSlot(root, opts = {}) {
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
-    force: (f) => { forceFlag = f; }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    force: (f) => { forceFlag = f; }, lcd: (k) => { lcdLoad(); setLcd(k); }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
   };
 }
