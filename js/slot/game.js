@@ -415,6 +415,23 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-app.tap .sl-body{animation:slShake .06s steps(2) 3}
 .sl-fx .tx{overflow:visible}.sl-fx .tx::after{display:none}
 .sl-fx .st .t3{--ts:inherit}
+/* 12/19 本人「文字の背景が文字に重なって読めない」：字はいちばん前。炎・火花・光は字の後ろ。字の真後ろにうすい暗いにじみ */
+.sl-fx .tx{z-index:5;isolation:isolate}
+.sl-fx .tx::before{content:"";position:absolute;left:-6%;right:-6%;top:-10%;bottom:-10%;z-index:-3;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.66),rgba(0,0,0,.42) 62%,transparent);filter:blur(8px);pointer-events:none}
+.sl-fx .w::before{z-index:-2;opacity:.4}
+.sl-fx[data-h="2"] .w::before,.sl-fx[data-h="3"] .w::before{opacity:.45}
+.sl-fx .sp{z-index:-1}
+.sl-fx .w .t3,.sl-fx .st .t3{filter:drop-shadow(0 .04em .05em #000) drop-shadow(0 0 .12em rgba(0,0,0,.8)) drop-shadow(0 0 .32em var(--gl,#fff))}
+.sl-fx .t3::before{-webkit-text-stroke-width:calc(var(--ts) * .4)}
+.sl-fx .t3 s{-webkit-text-stroke-width:calc(var(--ts) * .14)}
+.sl-fx .st.end .t3,.sl-fx[data-h] .st.end .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow2 .5s ease-out both}
+@keyframes slGlow2{0%{filter:brightness(1.8) drop-shadow(0 0 .12em #000) drop-shadow(0 0 .5em #fff)}100%{filter:drop-shadow(0 .04em .05em #000) drop-shadow(0 0 .12em rgba(0,0,0,.8)) drop-shadow(0 0 .32em var(--gl,#fff))}}
+.sl-fx[data-h="4"] .st .t3,.sl-fx[data-h="4"] .w .t3{animation-name:slTan;animation-iteration-count:1}
+.sl-fx[data-h="4"] .w .t3{animation:slSlam .38s cubic-bezier(.2,1.4,.4,1) calc(var(--i) * .08s) both}
+.sl-fx[data-h="4"] .t3 i{animation:slHue 1.2s linear 1s infinite}
+.sl-cap{isolation:isolate}
+.sl-cap::before{content:"";position:absolute;left:8%;right:8%;top:8%;bottom:8%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,.3) 65%,transparent);filter:blur(6px)}
+.sl-lcd .t3,.sl-bn .t3{filter:drop-shadow(0 0 .1em rgba(0,0,0,.85))}
 /* 確変（島ラッシュ）の間：台の枠と液晶が赤と金に光る・残りの回数は液晶の下 */
 .sl-cab.rush{box-shadow:0 0 0 3px #ffd23a,0 0 0 6px #c80a06,0 0 26px 6px rgba(255,80,20,.75);animation:slRush 1.1s ease-in-out infinite alternate}
 @keyframes slRush{to{box-shadow:0 0 0 3px #fff27a,0 0 0 6px #ff3a1a,0 0 40px 12px rgba(255,170,40,.85)}}
