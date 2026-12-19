@@ -881,7 +881,8 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     running = false; ov.hidden = false; quitBtn.hidden = true;
     ov.innerHTML = `<div class="tn-card tn-lg"><h2>テニス大会</h2><p class="tn-lg-when">読みこみ中…</p>
       <p class="tn-lg-st"></p><p class="tn-rec tn-lg-pt"></p>
-      <button type="button" class="tn-go cup tn-lg-go" disabled>だれかと対戦する</button>
+      <p class="tn-rec tn-lg-how">押すと 相手が自動で決まって 試合スタート！</p>
+      <button type="button" class="tn-go cup tn-lg-go" disabled>大会の試合をする</button>
       <p class="tn-rec tn-rkme tn-lg-me"></p><div class="tn-rkl tn-lgl"></div>
       <div class="tn-two"><button type="button" class="tn-go sub tn-lg-cup">申し込み一覧</button><button type="button" class="tn-go sub tn-back">もどる</button></div></div>`;
     ov.querySelector('.tn-back').addEventListener('click', () => startScreen());
