@@ -5400,6 +5400,7 @@ require('./garden_tests.js')({ t, at, ROOT, TOWN_DIR });
 require('./raid_tests.js')({ at, ROOT }); // レイド：同時・2 重・上限・回数・時間外・日付またぎ
 require('./tnleague_tests.js')({ at, ROOT }); // テニス大会：ランダムだけ・2 人がそろった時だけ・同じ 2 人の上限・時間外・スタミナなし・管理者だけ・称号
 require('./medal_tests.js')({ t, at, ROOT }); // メダル落とし（ためし・管理者だけ）：財布・ボールの行き先・入口・塔の寸法
+require('./syntax_tests.js')({ t, ROOT }); // 画面の JS が全部読めるか（書きまちがいで画面がまるごと出なくなるのを防ぐ）
 require('./slot_tests.js')({ t, at, ROOT }); // 島スロット（ためし・管理者だけ）：払い戻し・当たりは受け口・見た目・メダル不足・管理者だけ
 require('./slot2_tests.js')({ t, at, ROOT }); // 島スロット 2 台目「島ハンター」（ためし・管理者だけ）：払い戻し・戦いと素材は受け口・交換所・図鑑・管理者だけ
 require('./poker_tests.js')({ t, at, ROOT }); // テキサスポーカー（ためし・管理者だけ）：役の判定と強さ・ブラインドと順番・レイズ・サイドポット・NPC・入口

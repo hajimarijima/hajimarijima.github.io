@@ -609,7 +609,7 @@ export function openSlot2(root, opts = {}) {
       if (st0.md === 'n') { // ふだん：前ぶれ（奥に影）。チャンス・直撃はたいてい出る
         plan = R.prePlan(s.flag, Math.random); planI = -1;
         if (plan && stage) { const mon = s.st && s.st.mon ? s.st.mon : R.MON_KEYS[Math.floor(Math.random() * 4)], t = s.flag === 'pre' ? 2 : s.st && s.st.md === 'r' ? R.tierOf(mon) : 0; if (plan.shadow) stage.shadow(mon, ENE(mon).look, t, plan.heat); clearTimeout(planTm); planTm = setTimeout(planStep, 350); }
-        if ((s.flag === 'big' || s.flag === 'pre') && Math.random() < 0.4) { cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); if (t >= 2 || f === 'pre') { loopStop(); hsfx('h2_boss', { vol: 0.9 }); } else cutIn(); // ボスは低い「ボー」（Pushun の B）を鳴らさない } // レバーで告知
+        if ((s.flag === 'big' || s.flag === 'pre') && Math.random() < 0.4) { cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); if (s.flag === 'pre') { loopStop(); hsfx('h2_boss', { vol: 0.9 }); } else cutIn(); } // レバーで告知（強敵乱入はボスの音。ボスは低い「ボー」を鳴らさない）
       } else if (stage) { stage.walking(false); } // 狩りの間：構えて待つ
       drawUI();
     };
