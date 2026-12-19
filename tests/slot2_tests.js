@@ -120,7 +120,10 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
       const w2 = JSON.parse(store.get('mt:bob')); w2.s2.st = { md: 'n' }; store.set('mt:bob', JSON.stringify(w2));
       now += 2000; seq = [0.99]; assert.strictEqual((await call(tb, { t: 'slot2', bet: 1 })).status, 200);
       now += 2000; seq = [0.99]; assert.strictEqual((await call(tb, { t: 'slot2', bet: 1 })).status, 200);
+      now += 2000; seq = [0.99]; { const nl = await call(tb, { t: 'slot2', bet: 1 }); assert.strictEqual(nl.status, 200, '管理者（staff）は 1 日の上限なし'); assert.strictEqual(nl.j.slot2.nolim, 1); }
+      store.delete('staff:bob'); cfg.slot2.on = true; W._resetSiteFiles(); W._resetSiteConfig(); // ふだんの人は今までどおり perDay で止まる
       now += 2000; const lim = await call(tb, { t: 'slot2', bet: 1 }); assert.strictEqual(lim.status, 429); assert.strictEqual(lim.j.error, 'limit');
+      store.set('staff:bob', JSON.stringify({ v: 'bob' })); cfg.slot2.on = false; W._resetSiteFiles(); W._resetSiteConfig();
       const mt = await call(tb, { t: 'mtower', act: 'hi' }); assert.strictEqual(mt.j.mtower.medals, JSON.parse(store.get('mt:bob')).m, 'メダルは塔と同じ所');
     } finally { globalThis.fetch = realFetch; }
   });

@@ -3289,6 +3289,7 @@ export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイ�
 //   打つ時は BET をメダルから引き、払い戻しもメダルに足す。書くのは mt: を 1 球 1 回だけ（pd は書かない）。メダルを島コインに戻すことはしない（まだ本人に聞いていない）
 export const MT = { betMax: 10, perDay: 500, gapMs: 1200 };
 export const MT_BUY = { coin: 100, medal: 10, max: 10 };
+export const NO_LIMIT_LEFT = 999999; // 管理者（staff）の塔・島スロット・島ハンターの「きょうの残り」（上限なし。画面のオートが止まらない数）
 // メダルでガチャ（12/19 本人「ガチャとか引けるようにするのはいいと思います」。メダルは島コインに戻さない）：{ act: 'gacha', kind: 'look'|'room' }。
 //   中身・段の確率・持ち物への入れ方は島コインのガチャ（t: 'gacha'）と同じ。値段は島コインの値段 ÷ 10（メダル 10 枚 ＝ 島コイン 100 枚）。config.medalPusher.gacha { look, room, dupBack } で変えられる
 export function mtGachaPrice(config) {
@@ -3627,13 +3628,15 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const op = p.wage + p.bonus > 0 ? dayCoin(day, p.wage + p.bonus, 'work', nowMs, cfg) : null;
     await save(); return view({ work: { ...p, got: op ? op.n : 0 } });
   }
+  // 管理者（staff）の塔・島スロット・島ハンターは 1 日の回数の上限なし（12/19 本人「管理者だけスロットとか制限回数ないように」）。left はこの大きな数、nolim: 1 を付ける（画面のオートも止まらない）。
+  //   書き込みは今までどおり 1 回に 1 つ（D1。KV には書かない）。連打の断り（fast）と、遊び全体の 1 日の書き込みの上限（busy）はそのまま
   if (t === 'mtower') { // メダルの塔（上の MT）
-    const mp = cfg && cfg.medalPusher && cfg.medalPusher.on;
-    if (!mp && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const mp = cfg && cfg.medalPusher && cfg.medalPusher.on, stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし（下の NO_LIMIT_LEFT）
+    if (!mp && !stf) return res({ error: 'forbidden' }, 403);
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
     if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
     if (w.d !== d0) { w.d = d0; w.n = 0; } // 打った数はその日（JST）ごと。メダルはそのまま
-    const GP = mtGachaPrice(cfg), info = () => ({ betMax: MT.betMax, perDay: MT.perDay, left: Math.max(0, MT.perDay - w.n), medals: w.m, buy: MT_BUY, gacha: GP });
+    const GP = mtGachaPrice(cfg), info = () => ({ betMax: MT.betMax, perDay: MT.perDay, left: stf ? NO_LIMIT_LEFT : Math.max(0, MT.perDay - w.n), ...(stf ? { nolim: 1 } : {}), medals: w.m, buy: MT_BUY, gacha: GP });
     if (body.act === 'hi') return view({ mtower: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（戻すことはしない）
       const n = body.n == null ? 1 : body.n;
@@ -3658,7 +3661,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     }
     const bet = body.bet;
     if (!Number.isInteger(bet) || bet < 1 || bet > MT.betMax) return res({ error: 'bad op' }, 400);
-    if (w.n >= MT.perDay) return res({ error: 'limit' }, 429);
+    if (!stf && w.n >= MT.perDay) return res({ error: 'limit' }, 429);
     if (w.at && nowMs - w.at < MT.gapMs) return res({ error: 'fast' }, 429); // 連打
     if (w.m < bet) return res({ error: 'メダルが足りない', mtower: info() }, 400);
     const r = mtDrawBall(wsRnd(env), cfg && cfg.medalPusher && cfg.medalPusher.boost), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
@@ -3666,13 +3669,13 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, bz: r.bz, mult: r.mult, win } });
   }
   if (t === 'slot') { // 島スロット（上の SLOT）
-    const S = slotCfg(cfg && cfg.slot);
-    if (!S.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const S = slotCfg(cfg && cfg.slot), stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし
+    if (!S.on && !stf) return res({ error: 'forbidden' }, 403);
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
     if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
     const s = { d: d0, n: 0, at: 0, bg: 0, bk: '', rp: 0, ru: 0, kr: 0, ...(w.s && typeof w.s === 'object' ? w.s : {}) };
     if (s.d !== d0) { s.d = d0; s.n = 0; } // 回した数はその日（JST）ごと。ボーナスの残り・リプレイはそのまま
-    const info = () => ({ betMax: 3, perDay: S.perDay, left: Math.max(0, S.perDay - s.n), medals: w.m, buy: MT_BUY, bg: s.bg, bk: s.bk, rp: s.rp, ru: s.ru || 0, rushG: S.rush.games, pay: S.pay, games: S.games }); // kr（確変を引いたか）は返さない
+    const info = () => ({ betMax: 3, perDay: S.perDay, left: stf ? NO_LIMIT_LEFT : Math.max(0, S.perDay - s.n), ...(stf ? { nolim: 1 } : {}), medals: w.m, buy: MT_BUY, bg: s.bg, bk: s.bk, rp: s.rp, ru: s.ru || 0, rushG: S.rush.games, pay: S.pay, games: S.games }); // kr（確変を引いたか）は返さない
     if (body.act === 'hi') return view({ slot: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（塔と同じ）
       const n = body.n == null ? 1 : body.n;
@@ -3683,7 +3686,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     }
     const bet = body.bet;
     if (!Number.isInteger(bet) || bet < 1 || bet > 3) return res({ error: 'bad op' }, 400);
-    if (s.n >= S.perDay) return res({ error: 'limit' }, 429);
+    if (!stf && s.n >= S.perDay) return res({ error: 'limit' }, 429);
     if (s.at && nowMs - s.at < S.gapMs) return res({ error: 'fast' }, 429); // 連打
     if (!(s.rp > 0) && w.m < bet) return res({ error: 'メダルが足りない', slot: info() }, 400);
     const r = slotSpin(S, s, bet, wsRnd(env)); // 当たりはここで決める（画面の報告は使わない）
@@ -3691,14 +3694,14 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     return view({ slot: { ...info(), flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bt: r.bt } });
   }
   if (t === 'slot2') { // 島スロット 2 台目「島ハンター」（上の SLOT2）
-    const S = slot2Cfg(cfg && cfg.slot2);
-    if (!S.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const S = slot2Cfg(cfg && cfg.slot2), stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし
+    if (!S.on && !stf) return res({ error: 'forbidden' }, 403);
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
     if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
     const o2 = w.s2 && typeof w.s2 === 'object' ? w.s2 : {}, obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     const s = { d: d0, n: 0, at: 0, ...o2, st: { ...SL2_ST0, ...obj(o2.st) }, mat: { ...obj(o2.mat) }, zk: { ...obj(o2.zk) }, ti: Array.isArray(o2.ti) ? o2.ti.slice() : [], gear: slot2NormGear(o2.gear) };
     if (s.d !== d0) { s.d = d0; s.n = 0; } // 回した数はその日（JST）ごと。状態・素材・図鑑はそのまま
-    const info = () => ({ betMax: 3, perDay: S.perDay, left: Math.max(0, S.perDay - s.n), medals: w.m, buy: MT_BUY, st: s.st, mat: s.mat, zk: s.zk, ti: s.ti, gear: s.gear, fx: slot2GearFx(s.gear), cfg: { pay: S.pay, dmg: S.dmg, rw: S.rw, hp: S.hp, life: S.life, chp: S.chp, cg: S.cg } });
+    const info = () => ({ betMax: 3, perDay: S.perDay, left: stf ? NO_LIMIT_LEFT : Math.max(0, S.perDay - s.n), ...(stf ? { nolim: 1 } : {}), medals: w.m, buy: MT_BUY, st: s.st, mat: s.mat, zk: s.zk, ti: s.ti, gear: s.gear, fx: slot2GearFx(s.gear), cfg: { pay: S.pay, dmg: S.dmg, rw: S.rw, hp: S.hp, life: S.life, chp: S.chp, cg: S.cg } });
     const put = () => { w.s2 = s; return kv.put(mk, JSON.stringify(w)); };
     if (body.act === 'hi') return view({ slot2: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（塔と同じ）
@@ -3726,7 +3729,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     }
     const bet = body.bet, inHunt = s.st.md === 'c' || s.st.md === 'r';
     if (!inHunt && (!Number.isInteger(bet) || bet < 1 || bet > 3)) return res({ error: 'bad op' }, 400);
-    if (!inHunt && s.n >= S.perDay) return res({ error: 'limit' }, 429); // 数えるのはふだんの回だけ（狩りの途中では止めない）
+    if (!inHunt && !stf && s.n >= S.perDay) return res({ error: 'limit' }, 429); // 数えるのはふだんの回だけ（狩りの途中では止めない）
     if (s.at && nowMs - s.at < S.gapMs) return res({ error: 'fast' }, 429); // 連打
     if (!inHunt && !(s.st.rp > 0) && w.m < bet) return res({ error: 'メダルが足りない', slot2: info() }, 400);
     const r = slot2Spin(S, s.st, inHunt ? 1 : bet, wsRnd(env), slot2GearFx(s.gear)); // 当たり・ダメージ・ドロップはここで決める（画面の報告は使わない）

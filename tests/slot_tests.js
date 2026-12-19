@@ -114,7 +114,13 @@ module.exports = function slotTests({ t, at, ROOT }) {
       assert.strictEqual(bg.j.slot.flag, 'big'); assert.strictEqual(bg.j.slot.sub, 'r'); assert.strictEqual(bg.j.slot.win, 45); assert.strictEqual(bg.j.slot.medals, 5 - 3 + 45); assert.strictEqual(bg.j.slot.bg, 20);
       // 1 日の数（perDay 5）
       now += 2000; seq = [0.99]; await call(tb, { t: 'slot', bet: 1 });
-      now += 2000; const lim = await call(tb, { t: 'slot', bet: 1 }); assert.strictEqual(lim.status, 429); assert.strictEqual(lim.j.error, 'limit');
+      now += 2000; const nl = await call(tb, { t: 'slot', bet: 1 }); assert.strictEqual(nl.status, 200, '管理者（staff）は 1 日の上限なし'); assert.strictEqual(nl.j.slot.nolim, 1); assert.strictEqual(nl.j.slot.left, W.NO_LIMIT_LEFT);
+      for (const t2 of ['slot2', 'mtower']) { const h = await call(tb, { t: t2, act: 'hi' }); assert.strictEqual(h.j[t2].nolim, 1, t2 + '：管理者は上限なし'); assert.strictEqual(h.j[t2].left, W.NO_LIMIT_LEFT); }
+      assert.strictEqual((await call(tb, { t: 'slot', bet: 1 })).j.error, 'fast', '管理者でも連打の断りはそのまま');
+      store.delete('staff:bob'); cfg.slot.on = true; W._resetSiteFiles(); W._resetSiteConfig(); // ふだんの人は今までどおり perDay で止まる
+      now += 2000; const lim = await call(tb, { t: 'slot', bet: 1 }); assert.strictEqual(lim.status, 429); assert.strictEqual(lim.j.error, 'limit'); assert.ok(!lim.j.slot || !lim.j.slot.nolim);
+      { const h = await call(tb, { t: 'slot', act: 'hi' }); assert.ok(!h.j.slot.nolim && h.j.slot.left === 0, 'ふだんの人の残りは今までどおり'); }
+      store.set('staff:bob', JSON.stringify({ v: 'bob' })); cfg.slot.on = false; W._resetSiteFiles(); W._resetSiteConfig();
       // 塔と同じメダル
       const mt = await call(tb, { t: 'mtower', act: 'hi' }); assert.strictEqual(mt.j.mtower.medals, JSON.parse(store.get('mt:bob')).m, 'メダルは塔と同じ所');
     } finally { globalThis.fetch = realFetch; }

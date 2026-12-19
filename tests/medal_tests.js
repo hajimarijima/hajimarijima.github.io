@@ -59,7 +59,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
       const kept = r.j.mtower.medals;
       // 日をまたいでもメダルは残る（その日の回数だけ 0 から）
       now += 86400e3; W._resetSiteFiles(); r = await call(tb, { t: 'mtower', act: 'hi' });
-      assert.strictEqual(r.j.mtower.medals, kept, '次の日もメダルは同じ'); assert.strictEqual(r.j.mtower.left, W.MT.perDay, '回数は日ごと');
+      assert.strictEqual(r.j.mtower.medals, kept, '次の日もメダルは同じ'); assert.strictEqual(r.j.mtower.left, W.NO_LIMIT_LEFT, '管理者（bob は staff）は上限なし'); assert.strictEqual(r.j.mtower.nolim, 1);
       // メダルでガチャ（12/19 本人）：値段は島コインの ÷ 10（config.medalPusher.gacha で変えられる）。引く・段と品・持ち物はここで決める
       assert.deepStrictEqual(W.mtGachaPrice({}), { look: 30, room: 30, dupBack: 2 }, '島コイン 300 枚 → メダル 30 枚・もどすのは 20 → 2');
       assert.deepStrictEqual(W.mtGachaPrice({ medalPusher: { gacha: { look: 5, room: 7, dupBack: 0 } } }), { look: 5, room: 7, dupBack: 0 });
