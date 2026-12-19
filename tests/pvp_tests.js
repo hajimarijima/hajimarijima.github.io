@@ -263,6 +263,9 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
     assert.ok(/LOCK_KEY = 'town\.pvp\.lock'/.test(g) && /localStorage\.setItem\(LOCK_KEY/.test(g) && /e\.code === 'KeyQ'/.test(g) && /id="pvlock"/.test(g) && /lock: lockOn/.test(g) && /\['Q', '相手を見る'\]/.test(o), 'いつも相手を見る：Q とボタンで切り替え・覚えておく・キーの一覧に出す');
     assert.ok(/\.pv-lock\.on\{[^}]*box-shadow/.test(g), '入の時は光る');
+    assert.ok(/lockOn = lsGet\(LOCK_KEY\) !== '0'/.test(g), 'いつも相手を見るは最初から入（12/19 本人）');
+    { const pl = read('js/pvp/padlayout.js'); assert.ok(/PAD_KEY \+ orient\(\)/.test(pl) && /function valid\(/.test(pl) && /元に戻す/.test(pl) && /保存/.test(pl) && /padLayout\(host/.test(g) && /api\.freeze \|\| paused/.test(g), 'ボタンの大きさ・置き場所：縦横で別に覚える・はみ出し重なり止め・設定中は止める'); }
+    assert.ok(/V\.rx/.test(g) && !/V\.spin/.test(g) && /lift = Math\.max/.test(g), 'ダウン：床にめり込まず、なめらかに倒れて起き上がる');
     assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
     assert.ok(/\.pv-cdm\{[^}]*conic-gradient/.test(g) && /setProperty\('--cd'/.test(g) && /classList\.add\('ready'\)/.test(g), 'スキルの待ち時間（時計回りに晴れる・使えるとキラッ）');
     assert.ok(/\.pv-b::before\{[^}]*radial-gradient/.test(g) && /\.pv-b::after\{[^}]*linear-gradient/.test(g) && /\.pv-b\.on\{[^}]*translateY/.test(g) && /pv-rip/.test(g) && /navigator\.vibrate/.test(g), 'ボタンは縁・ツヤ・影。押すと沈んで光の輪');

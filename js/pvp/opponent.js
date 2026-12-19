@@ -39,7 +39,7 @@ export function padInput(stick, knob, buttons, base = null) {
     if (sid !== null) return; sid = e.pointerId; stick.setPointerCapture(e.pointerId);
     if (base) { // 指を置いた所に台を出す（はみ出さないように少し内側へ）
       const sb = stick.getBoundingClientRect(), w = base.offsetWidth, x = Math.max(w / 2, Math.min(sb.width - w / 2, e.clientX - sb.left)), y = Math.max(w / 2, Math.min(sb.height - w / 2, e.clientY - sb.top));
-      if (!home) home = { l: base.style.left, b: base.style.bottom };
+      home = { l: base.style.left, b: base.style.bottom }; // 毎回とる（ボタンの設定で台の場所が変わるため）
       base.style.left = `${x - w / 2}px`; base.style.bottom = `${sb.height - y - w / 2}px`; stick.classList.add('on');
       c = { x: sb.left + x, y: sb.top + y };
     } else { const b = stick.getBoundingClientRect(); c = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }

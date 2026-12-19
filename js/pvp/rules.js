@@ -236,7 +236,7 @@ function startMove(S, f, key, foe, lock = true) {
   if (mv.cd) { f.cd = mv.cd; f.cdMax = mv.cd; }
   S.ev.push({ t: 'move', who: f.side, mv: key });
 }
-function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.down > 0) { f.st = 'down'; return; } if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
+function land(f, i) { f.ground = true; f.on = i; f.jumps = 1; f.helpless = false; f.vy = 0; if (f.down > 0) { f.st = 'down'; f.vx *= 0.55; f.vz *= 0.55; return; } /* 倒れて床に着いた：勢いが落ちる（すべらない） */ if (f.st === 'tumble' || f.st === 'hit') { f.st = 'idle'; f.stun = 0; } if (f.st === 'atk' && MOVES[f.mv].air) { f.st = 'idle'; f.mv = null; f.lag = 0.08; } }
 // 飛び道具を出す（まっすぐ・上や下へ・扇に何本も・相手の上から降らせる・足もとにわなを置く）
 function shoot(S, f, mv, foe) {
   const P = mv.proj, live = foe && !foe.dead;
@@ -267,7 +267,7 @@ function control(S, f, inp, foe) {
   if (f.lag > 0) { f.lag -= DT; return; }
   if (f.down > 0) { // ダウン：倒れている（地面ではすべって止まる）。起き上がると体力が満タン・少しのあいだ無敵
     f.down -= DT; f.inv = Math.max(f.inv, 0.1);
-    if (f.ground) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * 0.5 * DT); if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
+    if (f.ground) { const sp = Math.hypot(f.vx, f.vz), n = Math.max(0, sp - PHYS.fric * 1.2 * DT); /* 床で長くすべらない */ if (sp > 0) { f.vx *= n / sp; f.vz *= n / sp; } }
     if (f.down <= 0) { if (!f.ground) { f.down = DT; return; } f.down = 0; f.hp = HP; f.pct = 0; f.inv = 1.2; f.st = 'idle'; f.stun = 0; S.ev.push({ t: 'rise', who: f.side }); }
     return;
   }
