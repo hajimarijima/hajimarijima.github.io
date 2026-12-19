@@ -4648,5 +4648,23 @@
   "display": "ryut_o.86",
   "via": "dm",
   "joinedAt": "20:48"
+ },
+ {
+  "key": "bbe1d5291b",
+  "igId": "35a1e94e32b747de",
+  "name": "wsaki._.819",
+  "userHash": "e76e2b469148d7b1",
+  "skin": 97,
+  "joined": "2026-12-19",
+  "joinedDay": 13,
+  "source": "comment",
+  "birthday": "08-19",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "wsaki._.819",
+  "via": "dm",
+  "joinedAt": "21:46"
  }
 ]
