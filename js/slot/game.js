@@ -335,7 +335,11 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-lcd{aspect-ratio:16/7;min-height:84px}
 @media (min-width:900px){.sl-cab .sl-lcd{min-height:130px}}
 .sl-lcd .sl-info{position:absolute;left:0;right:0;bottom:0;z-index:7;height:26px;gap:6px;padding:0 6px;border-radius:0;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.78) 55%);box-shadow:none;font-size:12px}
-.sl-lcd .sl-bl i{width:17px;height:17px;font-size:11px;background:rgba(20,16,10,.85)}
+.sl-lcd .sl-bl{gap:4px;align-items:center}
+.sl-lcd .sl-bl i{width:17px;height:17px;font-size:11px;background:rgba(40,46,56,.9);color:#c8d2de;box-shadow:inset 0 0 0 1px rgba(200,215,235,.45)}
+.sl-lcd .sl-bl i.on{background:radial-gradient(circle at 45% 35%,#fff2b0,#d89418 70%);color:#4a2404;box-shadow:inset 0 0 0 1px #ffe27a}
+.sl-lcd .sl-bl i.sel{width:21px;height:21px;font-size:14px;background:radial-gradient(circle at 45% 35%,#fff,#ffe24a 45%,#ff8a0a);color:#3a1402;box-shadow:0 0 0 2px #fff,0 0 10px 3px #ffd23a,0 0 18px #ff9a1a;animation:slSel 1s ease-in-out infinite alternate}
+@keyframes slSel{to{box-shadow:0 0 0 2px #fff,0 0 14px 5px #ffe24a,0 0 26px #ffb020}}
 .sl-lcd .sl-mode{font-size:12px;text-shadow:0 1px 2px #000}
 .sl-lcd .sl-pay{font-size:10px;color:#e8dcc0;text-shadow:0 1px 2px #000}
 .sl-lcd .sl-pay b{min-width:30px;font-size:16px;padding:0 5px;background:rgba(20,6,2,.9)}
@@ -378,6 +382,39 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 @keyframes slTxSh{0%{left:-40%}100%{left:130%}}
 .sl-fx .t3{--ts:min(80px,11vw)}
 .sl-app.shk .sl-body{animation:slShake .1s steps(2) 8}
+/* 12/19 本人「背景隠れないように…半透明」：絵は半分すける・光は screen で足す・白い光は一瞬 */
+.sl-fx .bg{opacity:.42}
+.sl-fx .bg::after{background:radial-gradient(70% 55% at 50% 50%,transparent 40%,rgba(0,0,0,.35))}
+.sl-fx::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(55% 32% at 50% 50%,var(--gl,#fff),transparent 72%),linear-gradient(transparent 0 30%,rgba(255,255,255,.12) 50%,transparent 70%);mix-blend-mode:screen;opacity:.6;pointer-events:none}
+.sl-fx .fl{opacity:0;mix-blend-mode:screen;animation:slFl2 .28s ease-out both}
+@keyframes slFl2{0%{opacity:.55}100%{opacity:0}}
+.sl-fx .face{opacity:.95}
+/* パチンコ風の字：極太・斜め・メッキ・何重の縁・外の光・1 文字ずつ叩きつける */
+.sl-fx .w{position:relative;display:inline-flex;align-items:center;transform:skewX(-10deg) rotate(-4deg)}
+.sl-fx .w .t3{transform:none;animation:slSlam .38s cubic-bezier(.2,1.4,.4,1) calc(var(--i) * .08s) both;filter:drop-shadow(0 0 .18em var(--gl,#fff)) drop-shadow(0 0 .45em var(--gl,#fff))}
+@keyframes slSlam{0%{transform:scale(2.8) translateY(-.4em);opacity:0}45%{transform:scale(.88);opacity:1}70%{transform:scale(1.07)}100%{transform:scale(1)}}
+.sl-fx .t3 s{-webkit-text-stroke:calc(var(--ts) * .13) #fff}
+.sl-fx .t3::after{-webkit-text-stroke:calc(var(--ts) * .24) var(--dk,#333)}
+.sl-fx .t3::before{-webkit-text-stroke:calc(var(--ts) * .36) #000}
+.sl-fx .t3 i{-webkit-text-stroke:calc(var(--ts) * .035) var(--m3,#888)}
+.sl-fx[data-h="2"] .t3 i,.sl-fx[data-h="3"] .t3 i{background-image:linear-gradient(180deg,#fff 0 14%,#fff27a 26%,#ffb020 42%,#e0200a 60%,#8a0a04 74%,#ff9a2a 100%);-webkit-text-stroke-color:#b01206}
+.sl-fx[data-h="2"],.sl-fx[data-h="3"]{--dk:#3a0400;--gl:#ff7a1a}
+/* 字のまわりの炎のゆらぎと火花 */
+.sl-fx .w::before{content:"";position:absolute;left:-6%;right:-6%;top:-28%;bottom:-24%;z-index:-1;border-radius:50%;background:radial-gradient(50% 60% at 50% 60%,var(--gl,#fff),transparent 70%);filter:blur(10px);opacity:.55;mix-blend-mode:screen;animation:slAura .18s ease-in-out infinite alternate}
+.sl-fx[data-h="2"] .w::before,.sl-fx[data-h="3"] .w::before{background:radial-gradient(40% 70% at 30% 70%,#ffcf3a,transparent 70%),radial-gradient(40% 80% at 70% 65%,#ff4a0a,transparent 70%),radial-gradient(60% 50% at 50% 80%,#ff8a1a,transparent 75%);opacity:.75}
+@keyframes slAura{0%{transform:scaleY(.94) translateY(2%)}100%{transform:scaleY(1.06) translateY(-3%)}}
+.sl-fx .sp{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px var(--gl,#fff);opacity:0;animation:slSp .7s ease-out calc(.25s + var(--d)) both;pointer-events:none}
+@keyframes slSp{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
+/* 4 文字を左上から右下へ「タン・タン・タン・タン」 */
+.sl-fx .st{--ts:min(21vw,110px);position:relative;width:calc(var(--ts) * 3.9);height:calc(var(--ts) * 3.05);max-width:96vw}
+.sl-fx .st .t3{position:absolute;left:calc(var(--i) * var(--ts) * .93);top:calc(var(--i) * var(--ts) * .62);transform:skewX(-8deg);animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both;filter:drop-shadow(0 0 .15em var(--gl,#fff)) drop-shadow(0 0 .4em var(--gl,#fff))}
+@keyframes slTan{0%{transform:skewX(-8deg) scale(3);opacity:0}55%{transform:skewX(-8deg) scale(.9);opacity:1}100%{transform:skewX(-8deg) scale(1)}}
+.sl-fx .st.end .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow .5s ease-out both}
+@keyframes slGlow{0%{filter:brightness(2.4) drop-shadow(0 0 .4em #fff) drop-shadow(0 0 .9em var(--gl,#fff))}100%{filter:drop-shadow(0 0 .15em var(--gl,#fff)) drop-shadow(0 0 .4em var(--gl,#fff))}}
+.sl-fx[data-h="4"] .st .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slHue 1.2s linear 1s infinite}
+.sl-app.tap .sl-body{animation:slShake .06s steps(2) 3}
+.sl-fx .tx{overflow:visible}.sl-fx .tx::after{display:none}
+.sl-fx .st .t3{--ts:inherit}
 `;
 
 // 液晶の場面の一覧：名前 → 動きの種類（day・chance・ch2・hot・pre・win・fest）。day 以外の絵は、使う時に読みこむ
@@ -449,23 +486,38 @@ export function openSlot(root, opts = {}) {
   const STEP_CAP = ['', 'チャンス!', 'まだまだ!', 'さらに!'];
   // 画面全体の演出（sc＝絵、h＝熱さの色、tx＝立体の字、face＝村人の顔 -1 はなし、sec＝長さ）
   const fxEl = root.querySelector('.sl-fx'); let fxTm = 0;
-  const fx = (sc, h, tx, face = -1, sec = 1.5) => {
+  let stairEnd = 0;
+  const fx = (sc, h, tx, face = -1, sec = 1.5, stair = false) => {
+    if (!stair && Date.now() < stairEnd) return; // 階段の字を出している間は、ほかの演出でかぶせない
+    if (stair) stairEnd = Date.now() + sec * 1000;
     const e = scEl(sc), src = e && (e.dataset.src || 'images/slot/day.webp');
     fxEl.classList.remove('on', 'face-on'); void fxEl.offsetWidth;
     fxEl.dataset.h = String(h); fxEl.style.setProperty('--fd', sec + 's');
     fxEl.querySelector('.bg').style.backgroundImage = src ? `url(${src})` : '';
     if (face >= 0) { fxEl.querySelector('.face').src = LCD_FACE(face); fxEl.classList.add('face-on'); }
-    fxEl.querySelector('.tx').innerHTML = tx ? t3(tx) : ''; if (tx) fxEl.querySelector('.t3').style.setProperty('--ts', 'min(104px,' + Math.min(17, 84 / Math.max(4, [...tx].length)).toFixed(1) + 'vw)'); // 字の数で大きさを決めて、はみ出さない
+    const cs = [...(tx || '')], txEl = fxEl.querySelector('.tx'), ts = 'min(104px,' + Math.min(17, 80 / Math.max(4, cs.length)).toFixed(1) + 'vw)'; // 字の数で大きさを決めて、はみ出さない
+    const sp = (n) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 70 + (i % 3) * 30; return `<i class="sp" style="--x:${Math.round(Math.cos(a) * r * 1.6)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(i % 4) * 0.05}s"></i>`; }).join(''); // 火花
+    if (stair) txEl.innerHTML = `<span class="st">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
+    else txEl.innerHTML = tx ? `<span class="w">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:${ts}"`)).join('')}${sp(14)}</span>` : '';
     fxEl.classList.add('on'); const app = root.querySelector('.sl-app'); if (app && h >= 2) { app.classList.remove('shk'); void app.offsetWidth; app.classList.add('shk'); }
     clearTimeout(fxTm); fxTm = setTimeout(() => { fxEl.classList.remove('on', 'face-on'); if (app) app.classList.remove('shk'); }, sec * 1000 + 50);
+    for (const t of stTm) clearTimeout(t); stTm = [];
+    if (stair && app) { // 1 文字ごとに「タン」：音と小さな揺れ。最後に全体が光る
+      app.classList.remove('shk');
+      cs.forEach((_, i) => stTm.push(setTimeout(() => { snd('C_Shutter_Bass', { vol: 0.7, rate: 1 + i * 0.06 }); app.classList.remove('tap'); void app.offsetWidth; app.classList.add('tap'); }, i * 240 + 90)));
+      stTm.push(setTimeout(() => { fxEl.querySelector('.st')?.classList.add('end'); snd('F01_LockOn', { vol: 0.5 }); }, cs.length * 240 + 120));
+    }
   };
+  let stTm = [];
+  const stair = (word, h, sc) => fx(sc, h, word, -1, 2.8, true); // 4 文字の階段（大当確定・島祭突入・入江突入・激熱確定）
   function planStep() { // 次の段へ（レバーのあと・リールを止めるたび・少し時間がたつたび）
     if (!plan || phase !== 'spin' || planI >= plan.steps - 1) return;
     planI++; const p = plan.seq[planI], last = planI === plan.steps - 1;
     setLcd(p.sc); lcdHud(p.h, planI + 1, plan.steps, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1);
     snd(p.h >= 4 ? 'F04_Rainbow' : p.h === 3 ? 'F02_Rush' : p.h === 2 ? 'F03_Overheat' : 'B05_Pin', { vol: 0.6, rate: p.h < 2 ? 1 + planI * 0.08 : 1 });
     if (last && plan.cut >= 0) setTimeout(() => snd('F01_LockOn', { vol: 0.5 }), 120);
-    if (p.h >= 2 || (last && (plan.cut >= 0 || plan.pre))) fx(p.sc, p.h, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1, last ? 1.6 : 1.2); // 熱い・カットイン・プレミアは画面いっぱい
+    if (last && plan.pre) stair('激熱確定', 3, p.sc); // プレミアは 4 文字の階段
+    else if (p.h >= 2 || (last && plan.cut >= 0)) fx(p.sc, p.h, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1, last ? 1.6 : 1.2); // 熱い・カットイン・プレミアは画面いっぱい
     clearTimeout(planTm); if (!last) planTm = setTimeout(planStep, 900);
   }
   let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('win', big === true); sayEl.classList.toggle('bonus', big === 'bonus'); sayT = sec; };
@@ -511,10 +563,11 @@ export function openSlot(root, opts = {}) {
     cntN.textContent = String(Math.max(0, W.n - (phase === 'idle' && !pending && !(st0.rp > 0) ? bet : 0))); icN.textContent = String(W.c); shownN = W.n;
     const idle = phase === 'idle' && !pending, free = st0.rp > 0;
     bet1.disabled = !idle || free || bet >= 3 || W.n < bet + 1; betMax.disabled = !idle || free || bet >= 3 || W.n < 1;
-    lever.disabled = !(idle && (free || bet > 0 || W.n >= 1)); // BET していない時は、前と同じ枚数（足りなければある分）を入れて回す lever.classList.toggle('go', !lever.disabled);
+    lever.disabled = !(idle && (free || bet > 0 || W.n >= 1)); // BET していない時は、前と同じ枚数（足りなければある分）を入れて回す
+    lever.classList.toggle('go', !lever.disabled);
     stops.forEach((b, i) => b.classList.toggle('on', phase === 'spin' && !!res && RL[i].stop == null && RL[i].tgt == null));
     buyBtn.disabled = !idle || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < 1 && !free);
-    const b = free ? st0.rp : bet; blI.forEach((e, i) => e.classList.toggle('on', i < b)); lnI.forEach((e) => { const l = +e.dataset.l; e.classList.toggle('on', l >= 0 && l < (b ? R.linesFor(b) : 0)); });
+    const b = free ? st0.rp : bet; blI.forEach((e, i) => { e.classList.toggle('on', i < b); e.classList.toggle('sel', i === b - 1); /* 選んでいる数は sel でいちばん明るく */ }); lnI.forEach((e) => { const l = +e.dataset.l; e.classList.toggle('on', l >= 0 && l < (b ? R.linesFor(b) : 0)); });
     modeEl.classList.toggle('bonus', st0.bg > 0); cab.classList.toggle('bonus', st0.bg > 0);
     modeEl.textContent = st0.bg > 0 ? `${st0.bk === 'big' ? 'BIG' : 'REG'} ボーナス 残り ${st0.bg} 回` : free ? 'REPLAY（ただで回せる）' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
     payEl.textContent = String(lastPay);
@@ -552,7 +605,7 @@ export function openSlot(root, opts = {}) {
       const s = j.slot; pending = false; res = { flag: s.flag, sub: s.sub || '', bet: s.bet, win: s.win, medals: s.medals, bg: s.bg, bk: s.bk, rp: s.rp };
       if (Number.isFinite(j.coin)) W.c = j.coin; if (Number.isFinite(s.left)) left = s.left;
       W.n = Math.max(0, s.medals - s.win); // かけた分を引いた所（払い出しは止まってから見せる）
-      if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) lamp();
+      if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) { lamp(); stair('大当確定', 4, 'p_gold'); } // レバーで告知した時は「大当確定」
       if (!(st0.bg > 0)) { plan = R.lcdPlan(s.flag, Math.random); planI = -1; if (plan) { for (const x of plan.seq) lcdWarm(x.sc); clearTimeout(lcdTm); lcdTm = setTimeout(planStep, 350); } } // 液晶の前ぶれ（受け口の当たりから。はずれの熱い演出はごくたまに） // ボーナスの告知：レバーの時か、3 つ目を止めた時
       drawUI();
     };
@@ -596,7 +649,7 @@ export function openSlot(root, opts = {}) {
     if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
     const f = res.flag;
     if (f === 'big' || f === 'reg') {
-      bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').innerHTML = t3(f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'); fx('win', 4, f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!', -1, 2.2); lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
+      bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').innerHTML = t3(f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'); stair(f === 'big' ? '島祭突入' : '入江突入', 4, 'win'); lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
       if (!lampOn) lamp();
       say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, 'bonus'); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
@@ -657,7 +710,7 @@ export function openSlot(root, opts = {}) {
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
-    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), stair: (w, h, sc) => stair(w, h, sc), bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
   };
 }
