@@ -5,7 +5,8 @@
 //   音は 12/19 本人がくれた素材（js/medal/snd.js）：レバー A・回転 B01/B02 のループ・ストップ C・小役 B05/B06・リプレイ F01・ボーナスの告知 B → 1.5 秒後に F05・ボーナス中 F02/F04
 import * as R from './rules.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
-import { snd, sndUnlock, loopLevels, loopStop, cutIn } from '../medal/snd.js';
+import { snd, sndUnlock, loopLevels, loopStop, cutIn, sndOut } from '../medal/snd.js';
+import { createBgm } from './bgm.js';
 
 // ---------- ドット絵（16×16。. は透明） ----------
 const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', s: '#e8a018', S: '#9a5a08', l: '#fffbe0', b: '#2a6ae8', B: '#143c9a', g: '#3ab040', G: '#17702a', p: '#8a3ac8', P: '#4a1a80', m: '#d8a0ff', c: '#3ad0f0', C: '#1a7ab0', o: '#ff9a3a' };
@@ -481,7 +482,15 @@ export function openSlot(root, opts = {}) {
   const cab = $('.sl-cab'), cv = $('.sl-reels canvas'), g = cv.getContext('2d'), cntN = $('.sl-cnt span'), icN = $('.sl-ic span'), sayEl = $('.sl-say'), modeEl = $('.sl-mode'), payEl = $('.sl-pay b'), coco = $('.sl-coco');
   const lever = $('.sl-lever'), stops = $$('.sl-stop'), bet1 = $('.sl-1'), betMax = $('.sl-max'), buyBtn = $('.sl-buy'), sndBtn = $('.sl-snd'), pop = $('.sl-pop'), mouth = $('.sl-mouth'), blI = $$('.sl-bl i'), lnI = $$('.sl-lnum i');
   const drawSnd = () => { const on = soundOn(); sndBtn.innerHTML = SPK(on); sndBtn.classList.toggle('off', !on); };
-  sndBtn.onclick = () => { setSound(!soundOn()); drawSnd(); if (!soundOn()) loopStop(); }; drawSnd();
+  sndBtn.onclick = () => { setSound(!soundOn()); drawSnd(); if (!soundOn()) loopStop(); bgmSync(); }; drawSnd();
+  // BGM（js/slot/bgm.js）：ふだん・確変とボーナス中・継続バトルで変える。音のオン・オフに従う。効果音より小さめ
+  let bgm = null, battleOn = false;
+  const bgmSync = () => {
+    if (!soundOn()) { if (bgm) bgm.stop(); return; }
+    const o = sndOut(); if (!o) return;
+    if (!bgm) { bgm = createBgm(o.ctx, o.master); bgm.setVolume(0.45); }
+    bgm.play(battleOn ? 'battle' : st0.bg > 0 || st0.ru > 0 ? 'rush' : 'normal');
+  };
   $('.sl-help').onclick = () => pop.classList.add('on'); pop.querySelector('button').onclick = () => pop.classList.remove('on'); pop.onclick = (e) => { if (e.target === pop) pop.classList.remove('on'); };
 
   // ---------- 持ち物と状態 ----------
@@ -539,7 +548,7 @@ export function openSlot(root, opts = {}) {
   const BATTLES = ['sumo', 'nut', 'boat'], BT_CAP = { sumo: 'すもう対決!', nut: 'ヤシの実合戦!', boat: 'カヌー競争!' };
   let btTm = [];
   const battle = (win, kind) => {
-    for (const t of btTm) clearTimeout(t); btTm = [];
+    for (const t of btTm) clearTimeout(t); btTm = []; battleOn = true; bgmSync();
     const k = kind || BATTLES[Math.floor(Math.random() * BATTLES.length)], img = (p) => `images/slot/bt_${p}_${k}.webp`, rev = win && Math.random() < 0.3;
     for (const p of ['v', 'w', 'l']) { const im = new Image(); im.src = img(p); } // 先に読みこむ
     const at = (ms, f) => btTm.push(setTimeout(f, ms));
@@ -547,6 +556,7 @@ export function openSlot(root, opts = {}) {
     at(2300, () => { fxEl.querySelector('.tx').innerHTML = `<span class="w">${[...'どっちだ…!?'].map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:min(80px,11vw)"`)).join('')}</span>`; fxEl.dataset.h = '3'; snd('F03_Overheat', { vol: 0.5 }); });
     if (rev) { at(3700, () => { fx(img('l'), 0, 'あぁ…', -1, 1.3, false, true); snd('B_PowerDown_Bass', { vol: 0.5 }); }); at(5000, () => { fx(img('w'), 4, '逆転!!', -1, 1.2, false, true); snd('F01_LockOn', { vol: 0.7 }); }); }
     const t2 = rev ? 6200 : 3700;
+    at(t2 + 3200, () => { battleOn = false; bgmSync(); });
     if (win) at(t2, () => { stair('継続!!', 4, img('w')); snd('F05_Jackpot', { vol: 0.6, at: 1.1 }); at(3000, () => { stair('確変突入', 3, 'h_volcano'); say('<b>島ラッシュ突入!</b> ' + (st0.ru || S.rush.games) + ' 回', 3, 'bonus'); }); });
     else at(t2, () => { fx(img('l'), 0, '終了…', -1, 3, false, true); snd('B_PowerDown_Bass', { vol: 0.6 }); say('ざんねん… また BIG をねらおう', 3); });
   };
@@ -599,7 +609,7 @@ export function openSlot(root, opts = {}) {
 
   // ---------- 表示 ----------
   let shownN = -1;
-  const drawUI = () => {
+  const drawUI = () => { bgmSync(); // 確変・ボーナスに入ったら BGM も変える
     cntN.textContent = String(Math.max(0, W.n - (phase === 'idle' && !pending && !(st0.rp > 0) ? bet : 0))); icN.textContent = String(W.c); shownN = W.n;
     const idle = phase === 'idle' && !pending, free = st0.rp > 0;
     bet1.disabled = !idle || free || bet >= 3 || W.n < bet + 1; betMax.disabled = !idle || free || bet >= 3 || W.n < 1;

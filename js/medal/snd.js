@@ -64,3 +64,5 @@ export function cutIn() {
   snd('B_PowerDown_Bass'); snd('F05_Jackpot', { at: 1.5 });
 }
 export { now as sndTime };
+// ほかの音（スロットの BGM など）を同じ所へ流す：{ ctx, master }（まだ音を出せない時は null）
+export const sndOut = () => (ac() && ctx.state === 'running' ? { ctx, master } : null);

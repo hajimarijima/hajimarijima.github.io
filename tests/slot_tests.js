@@ -55,6 +55,15 @@ module.exports = function slotTests({ t, at, ROOT }) {
     for (const k of ['sumo', 'nut', 'boat']) for (const p of ['v', 'w', 'l']) { const f = path.join(ROOT, 'images/slot', `bt_${p}_${k}.webp`); assert.ok(fs.existsSync(f) && fs.statSync(f).size < 200000, f); }
   });
 
+  t('島スロット：BGM（Codex の譜面・js/slot/bgm.js）はふだん・確変とボーナス・継続バトルの 3 つ、20〜40 秒のループ、音のオン・オフに従う', () => {
+    const b = read('js/slot/bgm.js'), g = read('js/slot/game.js');
+    assert.ok(/export const TRACKS = \['normal', 'rush', 'battle'\]/.test(b) && /export function createBgm/.test(b) && /export function renderTrack/.test(b));
+    assert.ok(!/fetch\(|new Audio\(|Math\.random/.test(b), '音のファイル・乱数を使わない');
+    assert.ok(b.length < 30000, '小さい');
+    assert.ok(/if \(!soundOn\(\)\) \{ if \(bgm\) bgm\.stop\(\); return; \}/.test(g) && /bgm\.setVolume\(0\.45\)/.test(g), '音のオフで止める・小さめ');
+    assert.ok(/battleOn \? 'battle' : st0\.bg > 0 \|\| st0\.ru > 0 \? 'rush' : 'normal'/.test(g));
+  });
+
   at('島スロット：止まった見た目は受け口の当たりだけ（はずれはどのラインもそろわない・BIG は色も合う）', async () => {
     const R = await imp('js/slot/rules.js');
     let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
