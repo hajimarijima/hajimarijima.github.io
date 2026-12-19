@@ -3303,18 +3303,32 @@ export const MT_MULT = { x1: 1, x2: 2, x3: 3, x6: 6, x12: 12, x15: 15, jp: 60 },
 export const MT_DRAW = MT_POCKETS.map((ps) => { const N = ps.length, o = {}; for (const c of ps) { const q = c === 'out2' ? 'out' : c; o[q] = (o[q] || 0) + 1 / N; } return o; }).map((o, k) => (k ? { ...o } : { ...o, up: MT_UP0, out: o.out + (o.up - MT_UP0) }));
 // JP ルーレット（12/19）：最上段に上がった時に回る。止まる目（jr）もここで引く。目の平均は MT_MULT.jp と同じ（払い戻しは変わらない）
 export const MT_JPR = [30, 60, 40, 120, 50, 60]; // 6 面
-export function mtDrawBall(rnd) {
-  const path = []; let k = 0, jr = -1;
+// 倍率アップのチャンス（12/19 本人「各段でなんか全てが倍率高くなるとか、1段目から関係なく欲しい」）：どの段に入った時も p の割合で、その段の全部のポケットが ×2（x3 の割合で ×3）。
+//   ここで引いて bz（段ごとの倍率）で返す。数は config.medalPusher.boost { p, x3 }。増える分だけ 1 段目で当たる割合を下げて、払い戻しは約 90% のまま。
+//   js/medal/rules.js の BOOST・boostCfg・drawTab・drawBall と同じ（テストで確かめる）
+export const MT_BOOST = { p: 0.1, x3: 0.2 };
+export function mtBoostCfg(b) {
+  const o = b && typeof b === 'object' ? b : {}, ok = (x) => typeof x === 'number' && Number.isFinite(x);
+  return { p: ok(o.p) && o.p >= 0 && o.p <= 0.5 ? o.p : MT_BOOST.p, x3: ok(o.x3) && o.x3 >= 0 && o.x3 <= 1 ? o.x3 : MT_BOOST.x3 };
+}
+export function mtDrawTab(bo) {
+  const b = mtBoostCfg(bo), g = 1 + b.p * (1 + b.x3);
+  return MT_DRAW.map((o, k) => { if (k) return { ...o }; const t = { ...o }; let s = 0; for (const c of Object.keys(t)) if (c !== 'out') { t[c] /= g; s += t[c]; } t.out = 1 - s; return t; });
+}
+export function mtDrawBall(rnd, bo) {
+  const b = mtBoostCfg(bo), D = mtDrawTab(b), path = [], bz = D.map(() => 1); let k = 0, jr = -1;
+  const roll = (kk) => { const u = rnd(); bz[kk] = u < b.p * b.x3 ? 3 : u < b.p ? 2 : 1; };
+  roll(0);
   for (let i = 0; i < 40; i++) {
     let r = rnd(), c = null;
-    for (const [q, p] of Object.entries(MT_DRAW[k])) { c = q; if (r < p) break; r -= p; }
+    for (const [q, p] of Object.entries(D[k])) { c = q; if (r < p) break; r -= p; }
     path.push(c);
-    if (c === 'up' && k < MT_DRAW.length - 1) { k++; if (k === MT_DRAW.length - 1) jr = Math.floor(rnd() * MT_JPR.length); continue; }
+    if (c === 'up' && k < D.length - 1) { k++; roll(k); if (k === D.length - 1) jr = Math.floor(rnd() * MT_JPR.length); continue; }
     if (c === 'hold') continue;
     break;
   }
   const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * MT_XQ) : 0;
-  return { path, q, jr, mult: last === 'xq' ? q : last === 'jp' ? MT_JPR[jr] : MT_MULT[last] || 0 };
+  return { path, q, jr, bz, mult: (last === 'xq' ? q : last === 'jp' ? MT_JPR[jr] : MT_MULT[last] || 0) * bz[k] };
 }
 // ---------- ポーカーの大会（poker.html。12/19 本人「大会では参加島コインがあって、後で順位で配布がいいかな。時間ごとにチップ要求増えるように」） ----------
 //   POST /play/coin { t: 'pkcup', act: 'hi' }（読むだけ）| { act: 'join' }（参加料 fee を引いて、大会の id と始めた時刻を残す）| { act: 'end', id, rank }（順位で島コインを足す）
@@ -3485,9 +3499,9 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (w.n >= MT.perDay) return res({ error: 'limit' }, 429);
     if (w.at && nowMs - w.at < MT.gapMs) return res({ error: 'fast' }, 429); // 連打
     if (w.m < bet) return res({ error: 'メダルが足りない', mtower: info() }, 400);
-    const r = mtDrawBall(wsRnd(env)), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
+    const r = mtDrawBall(wsRnd(env), cfg && cfg.medalPusher && cfg.medalPusher.boost), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
     w.m += win - bet; w.n += 1; w.at = nowMs; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
-    return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, mult: r.mult, win } });
+    return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, bz: r.bz, mult: r.mult, win } });
   }
   if (t === 'pkcup') { // ポーカーの大会（上の PKC）
     const P = pkcCfg(cfg && cfg.pokerCup);

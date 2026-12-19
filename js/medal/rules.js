@@ -64,24 +64,52 @@ export const drawQ = (rng = Math.random) => 1 + Math.floor(rng() * XQ_MAX);
 //   受け口にも同じ表（MT_DRAW・mtDrawBall）がある（テストで同じか確かめる）。1 段目の UP は門の分だけ少ない（物理で多く打って測った割合 UP0）。のこりは OUT
 export const UP0 = 0.125;
 export const DRAW = ODDS.map((o, k) => (k ? { ...o } : { ...o, up: UP0, out: o.out + (o.up - UP0) }));
+// 倍率アップのチャンス（12/19 本人「各段でなんか全てが倍率高くなるとか、1段目から関係なく欲しい」）：
+//   ボールがどの段に入った時も（1 段目の打ち出しも）、p の割合で「その段の全部のポケットの倍率が上がる」。上がった時の x3 の割合で ×3、のこりは ×2。
+//   起きるか・何倍かは受け口が引く（mtDrawBall。返す bz＝段ごとの倍率 [1 段目, 2 段目, 3 段目, 最上段]）。数は config.medalPusher.boost { p, x3 }。
+//   払い戻しは今と同じ約 90% のまま：倍率アップで増える分（平均 1 + p×(1 + x3) 倍）だけ、1 段目で当たる（×1・×2・UP）割合を下げる（のこりは OUT）
+export const BOOST = { p: 0.1, x3: 0.2 };
+export function boostCfg(b) {
+  const o = b && typeof b === 'object' ? b : {}, ok = (x) => typeof x === 'number' && Number.isFinite(x);
+  return { p: ok(o.p) && o.p >= 0 && o.p <= 0.5 ? o.p : BOOST.p, x3: ok(o.x3) && o.x3 >= 0 && o.x3 <= 1 ? o.x3 : BOOST.x3 };
+}
+export const boostGain = (bo) => { const b = boostCfg(bo); return 1 + b.p * (1 + b.x3); };
+// 倍率アップを入れた表（1 段目だけ、当たりの割合を 1/boostGain に）
+export function drawTab(bo) {
+  const g = boostGain(bo);
+  return DRAW.map((o, k) => { if (k) return { ...o }; const t = { ...o }; let s = 0; for (const c of Object.keys(t)) if (c !== 'out') { t[c] /= g; s += t[c]; } t.out = 1 - s; return t; });
+}
 // 1 球：{ path：段ごとに入ったポケット（例 ['up','hold','x6']）, q：×? の倍率（×? でなければ 0）,
-//         jr：JP ルーレットの止まる目（JPR の番号。最上段まで上がらなければ -1）, mult：BET にかける倍率 }
-export function drawBall(rnd = Math.random) {
-  const path = []; let k = 0, jr = -1;
+//         jr：JP ルーレットの止まる目（JPR の番号。最上段まで上がらなければ -1）, bz：段ごとの倍率アップ（1・2・3）, mult：BET にかける倍率（倍率アップこみ） }
+//   受け口の mtDrawBall と同じ引き方（rnd を使う順番も同じ）
+export function drawBall(rnd = Math.random, bo) {
+  const b = boostCfg(bo), D = drawTab(b), path = [], bz = D.map(() => 1); let k = 0, jr = -1;
+  const roll = (kk) => { const u = rnd(); bz[kk] = u < b.p * b.x3 ? 3 : u < b.p ? 2 : 1; };
+  roll(0);
   for (let i = 0; i < 40; i++) {
     let r = rnd(), c = null;
-    for (const [q, p] of Object.entries(DRAW[k])) { c = q; if (r < p) break; r -= p; }
+    for (const [q, p] of Object.entries(D[k])) { c = q; if (r < p) break; r -= p; }
     path.push(c);
-    if (c === 'up' && k < DRAW.length - 1) { k++; if (k === DRAW.length - 1) jr = Math.floor(rnd() * JPR.length); continue; }
+    if (c === 'up' && k < D.length - 1) { k++; roll(k); if (k === D.length - 1) jr = Math.floor(rnd() * JPR.length); continue; }
     if (c === 'hold') continue;
     break;
   }
   const last = path[path.length - 1], q = last === 'xq' ? 1 + Math.floor(rnd() * XQ_MAX) : 0;
-  return { path, q, jr, mult: last === 'xq' ? q : last === 'jp' ? JPR[jr] : MULT[last] || 0 };
+  return { path, q, jr, bz, mult: (last === 'xq' ? q : last === 'jp' ? JPR[jr] : MULT[last] || 0) * bz[k] };
 }
-// 払い戻しの見込み（DRAW から。賭けた 1 枚あたり）
-export const drawRtp = () => (DRAW[0].up || 0) * stageEV(1) + (DRAW[0].x1 || 0) * MULT.x1 + (DRAW[0].x2 || 0) * MULT.x2;
+// 払い戻しの見込み（賭けた 1 枚あたり。倍率アップこみ）
+export const drawRtp = (bo) => { const D = drawTab(bo)[0]; return boostGain(bo) * ((D.up || 0) * stageEV(1) + (D.x1 || 0) * MULT.x1 + (D.x2 || 0) * MULT.x2); };
+// 倍率アップの時の札の字（×1 → ×2 など。×?・JP・UP・OUT・HOLD はそのまま）
+export const labelOf = (code, f = 1) => (f > 1 && MULT[code] && code !== 'jp' ? `×${MULT[code] * f}` : LABEL[code]);
 export const BET_LIMIT = { perDay: 500, gapMs: 1200 }; // 1 日に打てる回数・続けて打てる間（受け口の MT と同じ）
+// オート（12/19 本人「メダルがある分最後まで回す機能欲しい。アウトとかになったらまた始まる」）：次を打つか。
+//   止める時：止めるボタン・メダルが BET に足りない・きょうの回数が終わり・画面を離れた。島コインでメダルは買わない
+export function autoNext({ on, medals, bet, left }) {
+  if (!on) return { go: false, why: 'off' };
+  if (!(left > 0)) return { go: false, why: 'limit' };
+  if (!(medals >= bet)) return { go: false, why: 'medal' };
+  return { go: true, why: '' };
+}
 
 // 入ったポケットで払う枚数（×? は q 倍）
 export const pay = (code, bet, q = 1) => (code === 'xq' ? bet * q : (MULT[code] || 0) * bet);

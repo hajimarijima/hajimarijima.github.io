@@ -44,7 +44,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
       puts = []; r = await call(tb, { t: 'mtower', bet: 5 }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
       const m = r.j.mtower; assert.ok(Array.isArray(m.path) && m.path.length >= 1); assert.strictEqual(m.win, 5 * m.mult); assert.strictEqual(m.medals, 30 - 5 + m.win, 'メダル = 前 − BET ＋ 払い戻し'); assert.strictEqual(r.j.coin, 700, '島コインは変わらない');
       assert.deepStrictEqual(puts.filter((k) => k.startsWith('pd:') || k.startsWith('mt:')), ['mt:bob'], '1 球の書き込みは mt: を 1 回だけ ' + puts.join(','));
-      const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, last === 'xq' ? m.q : last === 'jp' ? R.JPR[m.jr] : R.MULT[last] || 0); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
+      const last = m.path[m.path.length - 1]; assert.strictEqual(m.mult, (last === 'xq' ? m.q : last === 'jp' ? R.JPR[m.jr] : R.MULT[last] || 0) * m.bz[m.path.filter((c) => c === 'up').length], '倍率アップこみ'); if (last === 'xq') assert.ok(m.q >= 1 && m.q <= 10);
       assert.ok(Number.isInteger(m.jr) && (m.path.filter((c) => c === 'up').length >= 3 ? m.jr >= 0 && m.jr < R.JPR.length : m.jr === -1), 'JP ルーレットの目は最上段まで上がった時だけ ' + JSON.stringify(m));
       // 連打は断る・BET の上限・形
       assert.strictEqual((await call(tb, { t: 'mtower', bet: 1 })).status, 429, '続けて打つのは間をあける');
@@ -55,7 +55,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
       r = await call(tc, { t: 'mtower', act: 'hi' }); assert.strictEqual(r.j.coin, 50, '足りない時は数が変わらない'); assert.strictEqual(r.j.mtower.medals, 0);
       // 画面の報告は使わない：結果や払い戻しを送っても無視
       now += 2000; const before = (await call(tb, { t: 'mtower', act: 'hi' })).j.mtower.medals;
-      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'], medals: 9999 }); assert.strictEqual(r.j.mtower.medals, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= Math.max(...R.JPR));
+      r = await call(tb, { t: 'mtower', bet: 1, win: 999, path: ['jp'], medals: 9999 }); assert.strictEqual(r.j.mtower.medals, before - 1 + r.j.mtower.win); assert.ok(r.j.mtower.win <= Math.max(...R.JPR) * 3);
       const kept = r.j.mtower.medals;
       // 日をまたいでもメダルは残る（その日の回数だけ 0 から）
       now += 86400e3; W._resetSiteFiles(); r = await call(tb, { t: 'mtower', act: 'hi' });
@@ -90,24 +90,48 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.deepStrictEqual(W.MT_DRAW, R.DRAW, '割合が同じ'); assert.deepStrictEqual(W.MT_MULT, R.MULT); assert.strictEqual(W.MT_XQ, R.XQ_MAX); assert.strictEqual(W.MT_UP0, R.UP0);
     assert.strictEqual(W.MT.betMax, R.BET_MAX); assert.strictEqual(W.MT.perDay, R.BET_LIMIT.perDay); assert.strictEqual(W.MT.gapMs, R.BET_LIMIT.gapMs);
     for (const D of R.DRAW) assert.ok(Math.abs(Object.values(D).reduce((a, b) => a + b, 0) - 1) < 1e-9);
-    const rtp = R.drawRtp(); assert.ok(rtp > 0.87 && rtp < 0.93, '見込み ' + rtp.toFixed(3));
+    // 倍率アップ（12/19 本人「各段で全てが倍率高くなる・1段目から関係なく」）：受け口と rules で同じ数・同じ表。config の数
+    const cfgB = JSON.parse(read('data/config.json')).medalPusher.boost;
+    assert.deepStrictEqual(W.MT_BOOST, R.BOOST); assert.deepStrictEqual(cfgB, R.BOOST, 'config の倍率アップの数'); assert.deepStrictEqual(W.mtDrawTab(cfgB), R.drawTab(cfgB));
+    assert.deepStrictEqual(R.boostCfg({ p: 2, x3: -1 }), R.BOOST, 'おかしな数は使わない');
+    for (const D of R.drawTab(cfgB)) assert.ok(Math.abs(Object.values(D).reduce((a, b) => a + b, 0) - 1) < 1e-9);
+    const rtp = R.drawRtp(cfgB); assert.ok(rtp > 0.88 && rtp < 0.92, '見込み（倍率アップこみ）は約 90% ' + rtp.toFixed(3)); assert.ok(Math.abs(rtp - R.drawRtp({ p: 0 })) < 1e-9, '倍率アップを足しても払い戻しは同じ');
+    assert.ok(R.labelOf('x2', 2) === '×4' && R.labelOf('x15', 3) === '×45' && R.labelOf('xq', 2) === '×?' && R.labelOf('jp', 2) === 'JP' && R.labelOf('out', 3) === 'OUT', '札の字');
     let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     // JP ルーレット（12/19）：受け口と rules で同じ目・目の平均は JP の倍率（60）と同じ（払い戻しは変わらない）
     assert.deepStrictEqual(W.MT_JPR, R.JPR, 'JP ルーレットの目が同じ');
     assert.strictEqual(R.JPR.reduce((a, b) => a + b, 0) / R.JPR.length, R.MULT.jp, '目の平均は MULT.jp');
-    let bet = 0, back = 0, top = 0; const N = 400000, jrN = new Array(R.JPR.length).fill(0);
+    let bet = 0, back = 0, top = 0; const N = 400000, jrN = new Array(R.JPR.length).fill(0), bzN = [0, 0, 0, 0], vis = [0, 0, 0, 0], x3N = [0];
+    let s2 = 99; const rnd2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; };
     for (let i = 0; i < N; i++) {
-      const b = W.mtDrawBall(rnd); bet += 1; back += b.mult; assert.ok(b.path.length >= 1);
+      const b = W.mtDrawBall(rnd, cfgB); bet += 1; back += b.mult; assert.ok(b.path.length >= 1);
+      if (i < 20000) assert.deepStrictEqual(R.drawBall(rnd2, cfgB), b, '画面の見本も同じ引き方');
+      const kEnd = b.path.filter((c) => c === 'up').length; for (let k = 0; k <= kEnd; k++) { vis[k]++; if (b.bz[k] > 1) bzN[k]++; if (b.bz[k] === 3) x3N[0]++; } for (let k = kEnd + 1; k < 4; k++) assert.strictEqual(b.bz[k], 1, '行かない段は 1');
       const reach = b.path.filter((c) => c === 'up').length >= 3;
       assert.ok(reach ? b.jr >= 0 && b.jr < R.JPR.length : b.jr === -1, '最上段まで上がった時だけ目を引く');
       if (reach) { top++; jrN[b.jr]++; }
-      if (b.path[b.path.length - 1] === 'jp') assert.strictEqual(b.mult, R.JPR[b.jr], 'JP は止まった目の倍率');
+      if (b.path[b.path.length - 1] === 'jp') assert.strictEqual(b.mult, R.JPR[b.jr] * b.bz[3], 'JP は止まった目の倍率（倍率アップこみ）');
     }
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(bzN[k] / vis[k] - cfgB.p) < 0.02, `${k + 1} 段目でも倍率アップが起きる ${(bzN[k] / vis[k]).toFixed(3)}`);
+    assert.ok(bzN[3] > 0, '最上段でも起きる'); assert.ok(Math.abs(x3N[0] / bzN.reduce((a, b) => a + b, 0) - cfgB.x3) < 0.03, '×3 の割合');
     assert.ok(top > 500, '最上段まで上がる球がある ' + top);
     for (const n of jrN) assert.ok(Math.abs(n / top - 1 / R.JPR.length) < 0.03, 'どの目も同じ割合 ' + jrN.join(','));
     assert.ok(Math.abs(back / bet - rtp) < 0.03 && back / bet > 0.86 && back / bet < 0.94, `たくさん回した払い戻し ${(back / bet).toFixed(3)}（見込み ${rtp.toFixed(3)}）`);
     // rules の drawBall も同じ形（画面の見本）
     const d = R.drawBall(rnd); assert.ok('jr' in d && Number.isInteger(d.jr));
+  });
+
+  t('メダルの塔：オート（メダルがある分くり返す・OUT でも続ける・止まる条件）', async () => {
+    const R = await imp('js/medal/rules.js'), g = read('js/medal/game.js');
+    assert.deepStrictEqual(R.autoNext({ on: true, medals: 10, bet: 5, left: 3 }), { go: true, why: '' }, 'メダルがあれば次も打つ');
+    assert.deepStrictEqual(R.autoNext({ on: true, medals: 4, bet: 5, left: 3 }), { go: false, why: 'medal' }, 'BET に足りなければ止まる');
+    assert.deepStrictEqual(R.autoNext({ on: true, medals: 50, bet: 5, left: 0 }), { go: false, why: 'limit' }, 'きょうの回数が終われば止まる');
+    assert.deepStrictEqual(R.autoNext({ on: false, medals: 50, bet: 5, left: 9 }), { go: false, why: 'off' }, '止めるボタン');
+    assert.ok(/function endBall\(\) \{[^\n]*autoAfter\(\)/.test(g), '1 球が終わるたび（OUT も）に次を見る');
+    assert.ok(/R\.BET_LIMIT\.gapMs \+ 100 - \(performance\.now\(\) - lastFire\)/.test(g), '続けて打つ間をあける');
+    assert.ok(/visibilitychange[^\n]*autoOff\('away'\)/.test(g) && /pagehide[^\n]*autoOff\('away'\)/.test(g), '画面を離れたら止まる');
+    assert.ok(!/autoAfter[\s\S]{0,400}buy\(/.test(g.slice(g.indexOf('function autoAfter'), g.indexOf('function autoAfter') + 500)), '島コインでメダルは買わない');
+    assert.ok(/class="md-auto"/.test(g) && /\.md-auto\.on\{/.test(g), 'オートのボタン・オート中は光る');
   });
 
   at('メダルの塔：動画の仕組み（4 段の回る輪・1 段目は OUT・×1・×2 と UP 2 つ・倍率）と、ポケットの幅は全部同じ', async () => {
@@ -150,6 +174,8 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(pUp < R.ODDS[0].up, '門が上がると UP に入れない時がある ' + pUp);
     assert.ok(rtp >= 0.85 && rtp <= 0.95, `払い戻し ${rtp.toFixed(3)}（UP ${pUp.toFixed(3)}・×1 ${g(f[0], 'x1').toFixed(3)}・×2 ${g(f[0], 'x2').toFixed(3)}・2 段目から先の見込み ${ev1.toFixed(2)}）`);
     assert.ok(Math.abs(R.rtp(f[0]) - rtp) < 0.05, 'rules の見込みと物理の測りがほぼ同じ');
+    { const gB = R.boostGain(JSON.parse(read('data/config.json')).medalPusher.boost), rB = gB * ((pUp / gB) * ev1 + g(f[0], 'x1') / gB + (2 * g(f[0], 'x2')) / gB); // 倍率アップこみ：1 段目の当たりを 1/gB にして、どの段も平均 gB 倍
+      assert.ok(rB >= 0.85 && rB <= 0.95, '物理の測りで、倍率アップこみの払い戻し ' + rB.toFixed(3)); }
     // すり抜け：いちばん速く打っても、どの段も止まる（1 こまで動くのは、ボールの半径とうすい板の半分より小さい）
     assert.ok(P.VMAX * P.H < P.BR - P.DIV_T / 2);
     for (let k = 0; k < 4; k++) for (let i = 0; i < 6; i++) { const r = P.simulate(k, 7 + i * 1.3, P.VMAX, 60, true); assert.ok(r.cell >= 0 && r.deep < 0.0005, `${k + 1} 段目を速く打つ ${JSON.stringify(r)}`); }

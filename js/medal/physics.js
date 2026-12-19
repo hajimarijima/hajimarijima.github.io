@@ -179,6 +179,7 @@ function solve(s, vsx, vsy, vsz) {
   const nx = C.nx, ny = C.ny, nz = C.nz;
   s.x += nx * C.pen; s.y += ny * C.pen; s.z += nz * C.pen;
   const rvx = s.vx - vsx, rvy = s.vy - vsy, rvz = s.vz - vsz, vn = rvx * nx + rvy * ny + rvz * nz;
+  C.jv = vn < 0 ? -vn : 0; // ぶつかった強さ（音のため）
   if (vn >= 0) return ny > 0.5;
   const jn = -(1 + (vn < -0.25 ? REST : 0)) * vn;
   s.vx += nx * jn; s.vy += ny * jn; s.vz += nz * jn;
@@ -195,6 +196,9 @@ function solve(s, vsx, vsy, vsz) {
   return ny > 0.5;
 }
 
+const FLOORS = new Set(['といの床', '輪の床']);
+// 音の分け方：丸い棒・はしの玉・門＝ピン（B05）、そのほかのかべ・ガラス・箱＝かべ（B04）
+export const PIN_HITS = new Set(['しきりの上', '門', '内のふち', 'といのはし', 'レール']);
 // 当たりを見る。probe：解かずに、いちばん深いめり込み（m）と相手を返す（テスト用）
 export function collide(s, T, probe = false) {
   const k = s.k, st = ST[k], tr = trough(k), Y = st.Y;
@@ -202,7 +206,9 @@ export function collide(s, T, probe = false) {
   let floor = false, fvx = 0, fvz = 0, deep = 0, who = '';
   const act = (vx, vy, vz, name) => {
     if (probe) { if (C.pen > deep) { deep = C.pen; who = name; } return false; }
-    const f = solve(s, vx, vy, vz); if (f) { floor = true; fvx = vx; fvz = vz; } return f;
+    const f = solve(s, vx, vy, vz); if (f) { floor = true; fvx = vx; fvz = vz; }
+    if (C.jv > 0.25 && !FLOORS.has(name) && (!s.hits || s.hits.length < 8)) (s.hits || (s.hits = [])).push([name, C.jv]); // ぶつかった物と強さ（画面が音を鳴らす。動きは変えない）
+    return f;
   };
   for (let it = 0; it < (probe ? 1 : 4); it++) {
     const py = s.y - Y, r = Math.hypot(s.x, s.z), th = Math.atan2(s.z, s.x), thp = th < 0 ? th + 2 * Math.PI : th;
