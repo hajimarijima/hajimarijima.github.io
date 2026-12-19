@@ -268,8 +268,8 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
 .sl-lcd .fest::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 50% 70%,rgba(255,170,60,.28),transparent 70%);animation:slFlick 1.6s ease-in-out infinite alternate}
 @keyframes slFlick{0%{opacity:.5}40%{opacity:1}60%{opacity:.7}100%{opacity:1}}
 @media (max-height:520px) and (orientation:landscape){
-  .sl-cab{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head info" "lcd deck" "win deck" "win tray"}
-  .sl-lcd{grid-area:lcd;aspect-ratio:auto;height:78px;min-height:0}.sl-deck{align-self:start}}
+  .sl-cab{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head deck" "lcd deck" "win deck" "win tray"}
+  .sl-lcd{grid-area:lcd;aspect-ratio:auto;height:104px;min-height:0}.sl-deck{align-self:start}}
 /* 12/19 本人「1番上の帯のデザインがダサい」：画面の見出しは台と同じ濃い青に金の縁。台のいちばん上は電球の並ぶ電光看板 */
 .sl-top{background:linear-gradient(#1e4656,#0c2230);border-bottom:2px solid #d8a028;box-shadow:0 1px 0 #6a4206,0 4px 10px rgba(0,0,0,.5)}
 .sl-back,.sl-snd{position:relative;overflow:hidden;border:2px solid transparent;color:#fff3c8;text-shadow:0 1px 0 rgba(0,0,0,.6);
@@ -331,6 +331,53 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .sl-lcd.cut .sl-cut{display:flex;animation:slCut 1.5s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes slCut{0%{transform:translateX(-105%)}14%{transform:translateX(0)}86%{transform:translateX(0);opacity:1}100%{transform:translateX(-30%);opacity:0}}
 .sl-lcd.cut .sl-cap{display:none!important}
+/* 12/19 本人「文字は上下左右とも真ん中・背景の帯はダサい・パチンコの立体の文字」「演出は画面全部使ってよい」「1・2・3 と払い出しは液晶の中に・液晶を縦に大きく」 */
+.sl-lcd{aspect-ratio:16/7;min-height:84px}
+@media (min-width:900px){.sl-cab .sl-lcd{min-height:130px}}
+.sl-lcd .sl-info{position:absolute;left:0;right:0;bottom:0;z-index:7;height:26px;gap:6px;padding:0 6px;border-radius:0;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.78) 55%);box-shadow:none;font-size:12px}
+.sl-lcd .sl-bl i{width:17px;height:17px;font-size:11px;background:rgba(20,16,10,.85)}
+.sl-lcd .sl-mode{font-size:12px;text-shadow:0 1px 2px #000}
+.sl-lcd .sl-pay{font-size:10px;color:#e8dcc0;text-shadow:0 1px 2px #000}
+.sl-lcd .sl-pay b{min-width:30px;font-size:16px;padding:0 5px;background:rgba(20,6,2,.9)}
+.sl-cap{left:0;right:0;top:14px;bottom:26px;transform:none;padding:0;border-radius:0;background:none!important;box-shadow:none!important;text-shadow:none;align-items:center;justify-content:center;animation:none!important;filter:none!important}
+.sl-lcd[data-h] .sl-cap:not(:empty){display:flex}
+.sl-cut{display:none!important}
+.sl-bn{bottom:26px;color:inherit;-webkit-text-stroke:0;text-shadow:none;font-style:normal;animation:none}
+.sl-lcd[data-s=win] .sl-bn{animation:none}
+/* 立体の字：外から 黒 → 濃い色 → 白 の縁、斜め下に厚み、金属のグラデーション、光がはしる。色は熱さ（data-h）で */
+[data-h="0"]{--m1:#e8f8ff;--m2:#4ab8ff;--m3:#0a4ac8;--m4:#6ad0ff;--dk:#06245e;--gl:#3ab4ff}
+[data-h="1"]{--m1:#eaffe8;--m2:#4ae87a;--m3:#068a2e;--m4:#7aff9a;--dk:#04381a;--gl:#3aff8a}
+[data-h="2"]{--m1:#fff0d8;--m2:#ff6a3a;--m3:#c80a06;--m4:#ff7a4a;--dk:#4a0202;--gl:#ff3a3a}
+[data-h="3"]{--m1:#fffbe0;--m2:#ffd23a;--m3:#b86a04;--m4:#ffe070;--dk:#4a2a02;--gl:#ffd23a}
+[data-h="4"]{--m1:#ffffff;--m2:#ffe680;--m3:#d88a08;--m4:#fff2a8;--dk:#2a0a4a;--gl:#ff7ad8}
+.t3{--ts:30px;position:relative;display:inline-block;isolation:isolate;white-space:nowrap;font:italic 900 var(--ts)/1.15 system-ui,"Hiragino Sans","Yu Gothic UI",sans-serif;letter-spacing:.02em;transform:skewX(-6deg);animation:slT3 .75s cubic-bezier(.2,1,.4,1) both}
+.t3::before,.t3::after{content:attr(data-t);position:absolute;left:0;top:0;font:inherit;letter-spacing:inherit;white-space:nowrap}
+.t3::before{z-index:-2;color:#000;-webkit-text-stroke:calc(var(--ts) * .3) #000;text-shadow:.02em .02em 0 #000,.04em .04em 0 #000,.06em .06em 0 #000,.08em .08em 0 #000,.1em .1em 0 #000,.12em .12em 0 #000,0 0 .7em var(--gl,#fff)}
+.t3::after{z-index:-1;color:var(--dk,#333);-webkit-text-stroke:calc(var(--ts) * .19) var(--dk,#333);text-shadow:.02em .02em 0 var(--dk,#333),.04em .04em 0 var(--dk,#333),.06em .06em 0 var(--dk,#333),.08em .08em 0 var(--dk,#333)}
+.t3 s{position:absolute;left:0;top:0;z-index:0;text-decoration:none;color:#fff;-webkit-text-stroke:calc(var(--ts) * .09) #fff;white-space:nowrap}
+.t3 i{position:relative;z-index:1;display:inline-block;font-style:inherit;color:transparent;-webkit-text-stroke:0;background:linear-gradient(180deg,var(--m1,#fff) 0 18%,var(--m2,#ccc) 40%,var(--m3,#888) 58%,var(--m3,#888) 70%,var(--m4,#ccc) 100%);-webkit-background-clip:text;background-clip:text}
+[data-h="4"] .t3 i{background-image:linear-gradient(180deg,#fff27a 0 18%,#ff9a3a 40%,#ff3ac8 64%,#7a5aff 100%)}
+[data-h="4"] .t3{animation:slT3 .75s cubic-bezier(.2,1,.4,1) both,slHue 1.2s linear .75s infinite}
+@keyframes slT3{0%{transform:skewX(-6deg) scale(3.2);opacity:0}32%{transform:skewX(-6deg) scale(.9);opacity:1}48%{transform:skewX(-6deg) scale(1.08)}60%{transform:skewX(-6deg) translateX(-5px)}68%{transform:skewX(-6deg) translateX(5px)}76%{transform:skewX(-6deg) translateX(-3px)}84%{transform:skewX(-6deg) translateX(2px)}100%{transform:skewX(-6deg)}}
+@keyframes slT3Sh{0%{background-position:160% 0,0 0}100%{background-position:-60% 0,0 0}}
+.sl-lcd .t3{--ts:min(30px,7.4vw)}
+.sl-bn .t3{--ts:min(38px,8.8vw)}
+/* 画面全体の演出：台の上にかぶせる層。押す所はそのまま押せる（層は指を通す） */
+.sl-fx{position:absolute;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden;pointer-events:none}
+.sl-fx.on{display:flex;animation:slFx var(--fd,1.5s) ease both}
+@keyframes slFx{0%{opacity:0}7%{opacity:1}82%{opacity:1}100%{opacity:0}}
+.sl-fx .bg{position:absolute;inset:0;z-index:-2;background:#04080c 50% 35%/cover no-repeat;animation:slFxZ var(--fd,1.5s) ease-out both}
+.sl-fx .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(75% 60% at 50% 50%,transparent 35%,rgba(0,0,0,.6)),radial-gradient(100% 100% at 50% 50%,transparent 55%,var(--gl,#000) 140%)}
+@keyframes slFxZ{0%{transform:scale(1.35)}100%{transform:scale(1.04)}}
+.sl-fx .fl{position:absolute;inset:0;z-index:-1;background:#fff;animation:slFlash1 .55s ease-out both}
+.sl-fx .face{display:none;width:min(34vw,190px);aspect-ratio:1;border-radius:20px;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--gl,#fff),0 0 34px var(--gl,#fff);animation:slFace .6s cubic-bezier(.2,1.5,.4,1) both}
+.sl-fx.face-on .face{display:block}
+@keyframes slFace{0%{transform:translateX(-120vw) rotate(-12deg)}100%{transform:none}}
+.sl-fx .tx{position:relative;display:flex;justify-content:center;max-width:96%;overflow:hidden;padding:.3em .4em}
+.sl-fx .tx::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:22%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);mix-blend-mode:overlay;animation:slTxSh .7s .55s ease-in-out both;pointer-events:none}
+@keyframes slTxSh{0%{left:-40%}100%{left:130%}}
+.sl-fx .t3{--ts:min(80px,11vw)}
+.sl-app.shk .sl-body{animation:slShake .1s steps(2) 8}
 `;
 
 // 液晶の場面の一覧：名前 → 動きの種類（day・chance・ch2・hot・pre・win・fest）。day 以外の絵は、使う時に読みこむ
@@ -341,6 +388,7 @@ for (const n of R.LCD_SC.premium) LCD_KIND[n] = 'pre';
 for (const n of [...R.LCD_SC.big, ...R.LCD_SC.reg]) LCD_KIND[n] = 'fest';
 const LCD_HTML = Object.entries(LCD_KIND).map(([n, k]) => n === 'day' ? '<i class="sc day on" data-n="day" style="background-image:url(images/slot/day.webp)"></i>' : `<i class="sc ${k}" data-n="${n}" data-src="images/slot/${n}.webp"></i>`).join('');
 const LCD_FACE = (i) => `images/slot/face${i + 1}.webp`;
+const t3 = (t) => `<b class="t3" data-t="${t}"><s>${t}</s><i>${t}</i></b>`; // 立体の字（字は手元の決まった言葉だけ）
 
 export function showLocked(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -356,11 +404,10 @@ export function openSlot(root, opts = {}) {
   const S = R.slotCfg({ pay: info.pay, games: info.games }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
   root.innerHTML = `<div class="sl-app">
-  <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div><div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
     <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
-    <div class="sl-lcd" data-s="day" data-k="day" aria-hidden="true">${LCD_HTML}<span class="sl-step"><i></i><i></i><i></i><i></i></span><b class="sl-cap"></b><span class="sl-cut"><img alt=""><b></b></span><b class="sl-bn"></b></div>
-    <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
+    <div class="sl-lcd" data-s="day" data-k="day" aria-hidden="true">${LCD_HTML}<span class="sl-step"><i></i><i></i><i></i><i></i></span><b class="sl-cap"></b><span class="sl-cut"><img alt=""><b></b></span><b class="sl-bn"></b><div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
       <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表">？</button></div>
@@ -393,19 +440,32 @@ export function openSlot(root, opts = {}) {
   const lcdLoad = () => { if (lcdLoaded) return; lcdLoaded = true; for (let i = 0; i < R.LCD_FACES; i++) new Image().src = LCD_FACE(i); }; // 村人の顔は小さいので先に
   // 段・熱さの色・ひとこと・カットイン（h＝0 青〜4 虹、st＝今の段、n＝段の数）
   const lcdHud = (h, st, n, cap, cut) => {
-    if (h == null) { delete lcdEl.dataset.h; delete lcdEl.dataset.st; lcdEl.classList.remove('cut'); $('.sl-cap').textContent = ''; return; }
+    if (h == null) { delete lcdEl.dataset.h; delete lcdEl.dataset.st; lcdEl.classList.remove('cut'); $('.sl-cap').innerHTML = ''; return; }
     lcdEl.dataset.h = String(h); lcdEl.dataset.st = String(st);
     lcdEl.querySelectorAll('.sl-step i').forEach((e, i) => { e.style.display = i < Math.max(n, st) ? '' : 'none'; e.classList.toggle('on', i < st); });
-    $('.sl-cap').textContent = cap || '';
-    if (cut != null && cut >= 0) { lcdEl.querySelector('.sl-cut img').src = LCD_FACE(cut); lcdEl.querySelector('.sl-cut b').textContent = cap || 'くるか!?'; lcdEl.classList.remove('cut'); void lcdEl.offsetWidth; lcdEl.classList.add('cut'); setTimeout(() => lcdEl.classList.remove('cut'), 1500); }
+    $('.sl-cap').innerHTML = cap ? t3(cap) : '';
+    if (false) { lcdEl.querySelector('.sl-cut img').src = LCD_FACE(cut); lcdEl.querySelector('.sl-cut b').textContent = cap || 'くるか!?'; lcdEl.classList.remove('cut'); void lcdEl.offsetWidth; lcdEl.classList.add('cut'); setTimeout(() => lcdEl.classList.remove('cut'), 1500); }
   };
   const STEP_CAP = ['', 'チャンス!', 'まだまだ!', 'さらに!'];
+  // 画面全体の演出（sc＝絵、h＝熱さの色、tx＝立体の字、face＝村人の顔 -1 はなし、sec＝長さ）
+  const fxEl = root.querySelector('.sl-fx'); let fxTm = 0;
+  const fx = (sc, h, tx, face = -1, sec = 1.5) => {
+    const e = scEl(sc), src = e && (e.dataset.src || 'images/slot/day.webp');
+    fxEl.classList.remove('on', 'face-on'); void fxEl.offsetWidth;
+    fxEl.dataset.h = String(h); fxEl.style.setProperty('--fd', sec + 's');
+    fxEl.querySelector('.bg').style.backgroundImage = src ? `url(${src})` : '';
+    if (face >= 0) { fxEl.querySelector('.face').src = LCD_FACE(face); fxEl.classList.add('face-on'); }
+    fxEl.querySelector('.tx').innerHTML = tx ? t3(tx) : ''; if (tx) fxEl.querySelector('.t3').style.setProperty('--ts', 'min(104px,' + Math.min(17, 84 / Math.max(4, [...tx].length)).toFixed(1) + 'vw)'); // 字の数で大きさを決めて、はみ出さない
+    fxEl.classList.add('on'); const app = root.querySelector('.sl-app'); if (app && h >= 2) { app.classList.remove('shk'); void app.offsetWidth; app.classList.add('shk'); }
+    clearTimeout(fxTm); fxTm = setTimeout(() => { fxEl.classList.remove('on', 'face-on'); if (app) app.classList.remove('shk'); }, sec * 1000 + 50);
+  };
   function planStep() { // 次の段へ（レバーのあと・リールを止めるたび・少し時間がたつたび）
     if (!plan || phase !== 'spin' || planI >= plan.steps - 1) return;
     planI++; const p = plan.seq[planI], last = planI === plan.steps - 1;
     setLcd(p.sc); lcdHud(p.h, planI + 1, plan.steps, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1);
     snd(p.h >= 4 ? 'F04_Rainbow' : p.h === 3 ? 'F02_Rush' : p.h === 2 ? 'F03_Overheat' : 'B05_Pin', { vol: 0.6, rate: p.h < 2 ? 1 + planI * 0.08 : 1 });
     if (last && plan.cut >= 0) setTimeout(() => snd('F01_LockOn', { vol: 0.5 }), 120);
+    if (p.h >= 2 || (last && (plan.cut >= 0 || plan.pre))) fx(p.sc, p.h, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1, last ? 1.6 : 1.2); // 熱い・カットイン・プレミアは画面いっぱい
     clearTimeout(planTm); if (!last) planTm = setTimeout(planStep, 900);
   }
   let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('win', big === true); sayEl.classList.toggle('bonus', big === 'bonus'); sayT = sec; };
@@ -536,7 +596,7 @@ export function openSlot(root, opts = {}) {
     if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
     const f = res.flag;
     if (f === 'big' || f === 'reg') {
-      bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').textContent = f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'; lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
+      bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').innerHTML = t3(f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'); fx('win', 4, f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!', -1, 2.2); lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
       if (!lampOn) lamp();
       say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, 'bonus'); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
@@ -597,7 +657,7 @@ export function openSlot(root, opts = {}) {
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
-    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
   };
 }
