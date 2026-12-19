@@ -7,6 +7,7 @@ import * as R from './rules.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
 import { snd, sndUnlock, loopLevels, loopStop, cutIn, sndOut } from '../medal/snd.js';
 import { createBgm } from './bgm.js';
+import { brushWord, brushPreload, brushBack, BRUSH_CSS } from './brush.js';
 
 // ---------- ドット絵（16×16。. は透明） ----------
 const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', s: '#e8a018', S: '#9a5a08', l: '#fffbe0', b: '#2a6ae8', B: '#143c9a', g: '#3ab040', G: '#17702a', p: '#8a3ac8', P: '#4a1a80', m: '#d8a0ff', c: '#3ad0f0', C: '#1a7ab0', o: '#ff9a3a' };
@@ -467,7 +468,7 @@ const LCD_FACE = (i) => `images/slot/face${i + 1}.webp`;
 const t3 = (t) => `<b class="t3" data-t="${t}"><s>${t}</s><i>${t}</i></b>`; // 立体の字（字は手元の決まった言葉だけ）
 
 export function showLocked(root) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
   root.innerHTML = `<div class="sl-wait"><div><span>スロットは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
@@ -475,7 +476,7 @@ const PAYROWS = (pay, games) => [['r7', 'r7', 'r7', `${pay.big} 枚＋ボーナ�
   ['sui', 'sui', 'sui', `${pay.sui} 枚`], ['bel', 'bel', 'bel', `${pay.bel} 枚`], ['bud', 'bud', 'bud', `${pay.bud} 枚`], ['che', null, null, `${pay.che} 枚`], ['rpl', 'rpl', 'rpl', 'もう 1 回ただ']];
 
 export function openSlot(root, opts = {}) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
   const live = typeof opts.backend === 'function', info = opts.info || {};
   const S = R.slotCfg({ pay: info.pay, games: info.games, rush: { games: info.rushG } }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
@@ -544,7 +545,10 @@ export function openSlot(root, opts = {}) {
     if (face >= 0) { fxEl.querySelector('.face').src = LCD_FACE(face); fxEl.classList.add('face-on'); }
     const cs = [...(tx || '')], txEl = fxEl.querySelector('.tx'), ts = 'min(104px,' + Math.min(17, 80 / Math.max(4, cs.length)).toFixed(1) + 'vw)'; // 字の数で大きさを決めて、はみ出さない
     const sp = (n) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 70 + (i % 3) * 30; return `<i class="sp" style="--x:${Math.round(Math.cos(a) * r * 1.6)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(i % 4) * 0.05}s"></i>`; }).join(''); // 火花
-    if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
+    for (const x of fxEl.querySelectorAll('.bq-ray,.bq-sp')) x.remove();
+    const bw = stair ? brushWord(tx) : null; // 毛筆の字（赤い面・金のふち・厚み）。絵がまだなら立体の字
+    if (stair && bw) { txEl.innerHTML = `<span class="st q4 bq">${bw.map((u, i) => `<b class="t3" style="--i:${i}"><img src="${u}" alt="${cs[i]}"></b>`).join('')}</span>`; txEl.insertAdjacentHTML('beforebegin', brushBack()); }
+    else if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
     else txEl.innerHTML = tx ? `<span class="w">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:${ts}"`)).join('')}${sp(14)}</span>` : '';
     fxEl.classList.add('on'); const app = root.querySelector('.sl-app'); if (app && h >= 2) { app.classList.remove('shk'); void app.offsetWidth; app.classList.add('shk'); }
     clearTimeout(fxTm); fxTm = setTimeout(() => { fxEl.classList.remove('on', 'face-on'); if (app) app.classList.remove('shk'); }, sec * 1000 + 50);

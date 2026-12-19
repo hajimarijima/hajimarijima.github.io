@@ -138,6 +138,8 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(/height:100dvh/.test(g) && /white-space:nowrap/.test(g), 'スマホは高さいっぱい・文字は 1 行');
     for (const w of ['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']) assert.ok(g.includes(`'${w}'`), '4 文字の突入：' + w);
     assert.ok(/class="st q4"/.test(g) && /rotateY/.test(g) && /perspective/.test(g), '4 文字は左上・右上・左下・右下の順、奥行きあり');
+    { const B = await imp('js/slot/brush.js'), g1 = read('js/slot/game.js'); for (const [w, id] of Object.entries(B.BRUSH_WORDS)) { assert.strictEqual([...w].length, 4); for (let i = 0; i < 4; i++) { const f = path.join(ROOT, 'images/slot/brush', `${id}_${i}.webp`); assert.ok(fs.existsSync(f) && fs.statSync(f).size < 20000, '毛筆の字の絵：' + w); } assert.ok(g.includes(`'${w}'`) || g1.includes(`'${w}'`), '使う言葉：' + w); }
+      for (const s of [g, g1]) assert.ok(/brushWord\(tx\)/.test(s) && /brushBack\(\)/.test(s) && /BRUSH_CSS/.test(s), '両方の台で毛筆の字・集中線・火の粉'); assert.ok(!read('sw.js').includes('images/slot/brush'), '最初の読み込みに入れない'); }
     assert.ok(/<div class="sl-name"><b>島ハンター<\/b><\/div>/.test(g), '看板の左右の飾りはなし');
     assert.ok(/function wipe\(/.test(g) && /async function chapter\(/.test(g) && /'slash'/.test(g) && /'door'/.test(g), '場面の切りかえと編のカットイン');
     assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');

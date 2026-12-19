@@ -5,6 +5,7 @@
 //   演出は 1 台目（js/slot/game.js）をまねる：立体のパチンコ風の字・画面いっぱいの半透明の演出・4 文字の突入・熱さの色・カットイン・本人の音素材。
 //   よその機種・ゲームの名前・キャラ・見た目はまねしない（島オリジナル）。
 import * as R from './rules.js';
+import { brushWord, brushPreload, brushBack, BRUSH_CSS } from '../slot/brush.js';
 import { ENEMIES } from '../dungeon/rules.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
 import { snd, sndUnlock, loopLevels, loopStop, cutIn } from '../medal/snd.js';
@@ -357,7 +358,7 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 `;
 
 export function showLocked(root) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
   root.innerHTML = `<div class="sl-wait"><div><span>島ハンターは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
@@ -365,7 +366,7 @@ const ENE = (k) => ENEMIES[k] || { name: k, look: { kind: 'mob', mob: 'zombie' }
 const PAYROWS = (S) => [['r7', `${S.pay.big} 枚＋狩りラッシュ`], ['b7', `${S.pay.pre} 枚＋強敵ラッシュ`], ['bar', '狩りのチャンス'], ['kou', `${S.pay.kou} 枚`], ['uro', `${S.pay.uro} 枚`], ['kiba', `${S.pay.kiba} 枚`], ['hone', `${S.pay.hone} 枚`], ['yaku', 'もう 1 回ただ']];
 
 export function openSlot2(root, opts = {}) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
   const live = typeof opts.backend === 'function', info = opts.info || {};
   const S = R.slot2Cfg(info.cfg || {}), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const matImg = (k) => `<img src="${sprURL(k, 2)}" alt="${R.MAT_NAME[k]}">`;
@@ -434,7 +435,10 @@ export function openSlot2(root, opts = {}) {
     if (faceOn && face) { fxEl.querySelector('.face').src = face; fxEl.classList.add('face-on'); }
     const cs = [...(tx || '')], txEl = fxEl.querySelector('.tx'), ts = 'min(100px,' + Math.min(17, 80 / Math.max(4, cs.length)).toFixed(1) + 'vw)';
     const sp = (n) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = 70 + (i % 3) * 30; return `<i class="sp" style="--x:${Math.round(Math.cos(a) * r * 1.6)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(i % 4) * 0.05}s"></i>`; }).join('');
-    if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
+    for (const x of fxEl.querySelectorAll('.bq-ray,.bq-sp')) x.remove();
+    const bw = stair ? brushWord(tx) : null; // 毛筆の字（赤い面・金のふち・厚み）。絵がまだなら立体の字
+    if (stair && bw) { txEl.innerHTML = `<span class="st q4 bq">${bw.map((u, i) => `<b class="t3" style="--i:${i}"><img src="${u}" alt="${cs[i]}"></b>`).join('')}</span>`; txEl.insertAdjacentHTML('beforebegin', brushBack()); }
+    else if (stair) txEl.innerHTML = `<span class="st q4">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i}"`)).join('')}</span>`;
     else txEl.innerHTML = tx ? `<span class="w">${cs.map((c, i) => t3(c).replace('class="t3"', `class="t3" style="--i:${i};--ts:${ts}"`)).join('')}${sp(14)}</span>` : '';
     for (const e of fxEl.querySelectorAll('.drop')) e.remove();
     if (extra) fxEl.insertAdjacentHTML('beforeend', extra);
