@@ -4630,5 +4630,23 @@
   "display": "higuchi_0812",
   "via": "dm",
   "joinedAt": "20:33"
+ },
+ {
+  "key": "041c30d3f5",
+  "igId": "b934d2cd289d1607",
+  "name": "ryut_o.86",
+  "userHash": "b6d7d43a21405485",
+  "skin": 149,
+  "joined": "2026-12-19",
+  "joinedDay": 13,
+  "source": "comment",
+  "birthday": "11-06",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ryut_o.86",
+  "via": "dm",
+  "joinedAt": "20:48"
  }
 ]
