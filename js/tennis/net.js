@@ -194,6 +194,11 @@ export function makeLink(post) {
     // ゲストが offer を置く前なら、ホストはまだ知らないので伝えない（ホストの部屋はそのまま待てる）
     if (was && L.code && L.tok && (L.side === 0 || L.sentOffer)) { try { await post('/tennis/leave', { code: L.code, side: L.side, tok: L.tok, gv: L.gv }); } catch (e) { /* 消えなくても 10 分で消える */ } }
   };
+  // 大会の試合（12/19）：始まった後に抜ける → 受け口が抜けた方の負けにする。quit はボタン、bye はページを閉じた時（sendBeacon。返事は読めない）
+  const lb = () => ({ proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv });
+  L.quit = () => Promise.resolve(post('/tennis/leave', lb())).catch(() => null);
+  L.bye = () => { try { if (post.beacon && post.beacon('/tennis/leave', lb())) return; } catch (e) { /* 送れなければ下で */ } L.quit(); };
+  L.lost = () => Promise.resolve(post('/tennis/lost', lb())).catch(() => null); // 相手と切れた（相手から 60 秒何も来なければ相手の負け）
   // 中継（TURN）の資格の出し直し（試合中 8 分ごと。資格は 10 分で切れる）：新しい ICE サーバーに差し替える。中継が止まった・失敗した時はそのまま
   L.refreshIce = async (pc) => {
     try { const j = await post('/tennis/ice', { proto: PROTO, code: L.code, side: L.side, tok: L.tok, gv: L.gv }); if (j && j.turn && Array.isArray(j.ice) && pc && pc.signalingState !== 'closed') { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: j.ice }); L.ice = j.ice; return true; } } catch (e) { /* 次の回に */ }

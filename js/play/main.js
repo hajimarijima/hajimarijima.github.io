@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { nav, esc, showError, load } from '../common.js';
 import { icon } from '../icons.js';
 import { setTool, holdCan, setArmor } from '../character.js';
-import { whoami, atName, faceEl, withDemo, api } from '../mine.js';
+import { whoami, atName, faceEl, withDemo, api, apiBase } from '../mine.js';
 import { buildScene, tickScene, fadeLeaves, WATER_Y, setWet } from './scene.js';
 import { makeHero, reachOf, place, walkTo, tickHero, faceTo, rodTip } from './hero.js';
 import { makeStore } from './store.js';
@@ -588,12 +588,14 @@ async function main() {
   // テニスの欄の上を、上の見出し（固定の帯）の下にそろえる（得点板が帯に隠れない）
   const tnTop = () => { const hd = document.querySelector('.site-head'); const hh = hd && getComputedStyle(hd).position.match(/sticky|fixed/) ? hd.getBoundingClientRect().height : 0; scrollTo({ top: Math.max(0, tnEl.getBoundingClientRect().top + scrollY - hh - 6) }); };
   // 友だちとの対戦（フレンドコード・ランダム）：ログインしている村人なら受け口とつなぐ。手元の確かめは ?net=local（同じブラウザの 2 つのタブ）
+  const tnBeacon = (p, b) => { const base = apiBase(config); return !!base && navigator.sendBeacon(base + p, JSON.stringify(b)); }; // ページを閉じた時の /tennis/leave（印は部屋の tok だけ。ログインの印は送らない）
   const tnNet = () => (W.mode === 'live' && W.me && !guest ? (p, b) => api(config, p, b) : /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('net') === 'local' ? 'local' : null);
+  const tnNetB = () => { const f = tnNet(); if (typeof f === 'function') f.beacon = tnBeacon; return f; };
   function tnShow(on) {
     if (!tnEl) return;
     who.style.position = on ? 'static' : ''; // テニスの間は、上に固定の名前の行を外す（得点板・抜けるボタンが隠れる）
     if (on && guest) { tnEl.innerHTML = '<p class="tn-guest" style="margin:0;padding:40px 12px;text-align:center;font-weight:800;font-size:16px;background:#fff;border-radius:14px;white-space:nowrap">ログインすると遊べる</p>'; return; } // ゲーセンと同じ案内
-    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNet(), staff: !!(W.me && W.me.staff), cup: !!(W.config && W.config.tnCup && W.config.tnCup.on), lg: !!(W.config && W.config.tnLeague && W.config.tnLeague.on), start: new URLSearchParams(location.search).get('tn') === 'lg' ? 'lg' : '' /* ホーム・遊ぶの「テニス大会 開催中！」から：すぐ大会の画面 */ }); window.PLAY.tennis = tn; tnTop(); }); return; }
+    if (on && !tn) { tn = { pending: true }; import('../tennis/game.js').then((m) => { tn = m.openTennis({ host: tnEl, me: v, net: tnNetB(), staff: !!(W.me && W.me.staff), cup: !!(W.config && W.config.tnCup && W.config.tnCup.on), lg: !!(W.config && W.config.tnLeague && W.config.tnLeague.on), start: new URLSearchParams(location.search).get('tn') === 'lg' ? 'lg' : '' /* ホーム・遊ぶの「テニス大会 開催中！」から：すぐ大会の画面 */ }); window.PLAY.tennis = tn; tnTop(); }); return; }
     if (on && tn && tn.pause) tnTop();
     if (tn && tn.pause) tn.pause(!on);
   }

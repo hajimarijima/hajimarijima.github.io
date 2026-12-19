@@ -4049,7 +4049,8 @@ async function pullShop(kv, dates, out, each) {
 //   POST /tennis/sync  { code, side, tok, gv, sdp, look, seat, wait, until } … sdp を置き（ゲストは offer＝席を取る・ホストは answer）、相手の sdp を受け取る。wait（ミリ秒・最大 25 秒）があれば相手の sdp が来るまで待つ（1 秒ごとに見る）
 //     → { now, peer: { look, sdp, bye } }。待っている間は何も書かない（生きているかは、この長く待つ呼び出しが続いていることで分かる）
 //   POST /tennis/ice   { code, side, tok, gv }             … 中継（TURN）の資格の出し直し（試合中 8 分ごと。資格の期限は 10 分）。書かない
-//   POST /tennis/leave { code, side, tok, gv }             … 抜ける・キャンセル（相手に伝わる）
+//   POST /tennis/leave { code, side, tok, gv }             … 抜ける・キャンセル（相手に伝わる）。大会の試合が始まった後なら、抜けた方の負け（ページを閉じた時は sendBeacon）
+//   POST /tennis/lost  { code, side, tok, gv }             … 大会の試合で相手と切れた。相手から cutMs 何も来なければ相手の負け（もう一度呼ぶと決める）。両方が言ったら数えない
 // キー：tn:<code>（部屋 1 つに 1 行。offer・answer・見た目・抜けた印もここ。1 時間で消える）・tnq（ランダムで待っている部屋。3 分）
 //   tnst（スタミナ。全員で 1 行：{ d: 日付, n: きょう始まった試合の数, u: { 村人: [残り, 最後に数えた時刻] } }。つながって試合が始まった時に 1 回だけ書く。
 //         回復（6 時間で 1・最大 5）は読む時に計算して、回復のためには書かない。満タンに戻った人は次に書く時に消す。島コインで増やす口はない。r＝{ 部屋: 試合が始まった時刻 }（早勝ちボーナスの試合時間に使う。20 分で消す））
@@ -4103,7 +4104,9 @@ let tnRankMem = null;
 //   同じ 2 人は 1 日 pairPerDay 試合まで（別のアカウントで稼ぐのを止める）。点は D1 の tn_lg（合計）・tn_lg_m（数えた試合）。KV は使わない
 //   on が false の間は管理者（staff）がいる試合だけ、別の記録（s = 'test'）に数える。test.always なら時間外でも試せる
 //   開催中（土日の from〜to）は、スタミナを使わない（何回でも対戦できる）
-export const TN_LG_DEF = { on: false, no: 1, days: [], from: '10:00', to: '22:00', win: 5, lose: 2, upset: 2, upsetGap: 100, pairPerDay: 3, minSec: 60, top: 10, winners: {}, test: { always: true } };
+//   途中で抜けた試合（12/19）：抜けた人の負け（byeLose）・残った人の不戦勝（byeWin。番狂わせの +upset なし）。合計は 0 より下にしない。記録は tn_lg_m.ff（抜けた側 0/1）
+//     抜けた＝/tennis/leave（キャンセル・ページを閉じた sendBeacon）・つながりが切れたまま戻らない（残った方の /tennis/lost から cutMs、抜けた方から何も来ない）。両方が切れたと言ったら数えない
+export const TN_LG_DEF = { on: false, no: 1, days: [], from: '10:00', to: '22:00', win: 5, lose: 2, upset: 2, upsetGap: 100, byeWin: 2, byeLose: -2, cutMs: 60e3, pairPerDay: 3, minSec: 60, top: 10, winners: {}, test: { always: true } };
 export const tnLgCfg = (cfg) => { const c = (cfg && cfg.tnLeague) || {}; return { ...TN_LG_DEF, ...c, test: { ...TN_LG_DEF.test, ...(c.test || {}) } }; };
 // 開いているか（日本時間）。phase：before（始まる前）・open・between（土曜の夜〜日曜の朝）・end（終わった）・none（日にちなし）
 export function tnLgWin(C, nowMs) {
@@ -4133,25 +4136,34 @@ async function tnLgTables(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS tn_lg (s TEXT, no INTEGER, v TEXT, p INTEGER, n INTEGER, w INTEGER, at INTEGER, PRIMARY KEY (s, no, v)) WITHOUT ROWID').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS tn_lg_m (s TEXT, no INTEGER, code TEXT, d TEXT, pk TEXT, id TEXT, h TEXT, g TEXT, ph INTEGER, pg INTEGER, at INTEGER, PRIMARY KEY (s, no, code)) WITHOUT ROWID').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS tn_lg_m_pair ON tn_lg_m (s, no, d, pk)').run();
+  try { await db.prepare('ALTER TABLE tn_lg_m ADD COLUMN ff INTEGER').run(); } catch (e) { /* もう列がある（途中で抜けた側。ふつうの試合は null） */ }
   tnLgOk = true;
 }
-// 試合の結果が合った時に呼ぶ。数えたら { p: [ホストの点, ゲストの点] }、数えない時は { why }
-async function tnLgCount(env, kv, nowMs, { code, room, w, eh, eg }) {
+// 大会の記録の場所（'main'・'test'）か、数えない時は { why }。数えるのはランダムの試合だけ
+async function tnLgScope(env, kv, nowMs, room) {
   const cfg = await siteConfig(env, nowMs).catch(() => null); if (!cfg || !cfg.tnLeague) return null; // 大会の設定がない（今までどおり）
-  const C = tnLgCfg(cfg), W = tnLgWin(C, nowMs), db = env.PLAY_DB, H = room.host, Gv = room.g.v;
-  if (!db) return { why: 'db' };
+  const C = tnLgCfg(cfg), W = tnLgWin(C, nowMs), H = room.host, Gv = room.g && room.g.v;
+  if (!env.PLAY_DB) return { why: 'db' };
   let s = null;
   if (C.on) { if (W.open) s = 'main'; } else if ((W.open || C.test.always) && ((await readJ(kv, 'staff:' + H, null)) || (await readJ(kv, 'staff:' + Gv, null)))) s = 'test';
   if (!s) return { why: 'closed' };
   if (room.kind !== 'random') return { why: 'friend' }; // フレンドコードの試合は数えない（相手を選べるので）
+  return { s, C, W };
+}
+// 試合の結果が合った時に呼ぶ。数えたら { p: [ホストの点, ゲストの点] }、数えない時は { why }
+//   ff（0/1）：その側が途中で抜けた（不戦勝。短い試合も数える・点は byeWin / byeLose）
+async function tnLgCount(env, kv, nowMs, { code, room, w, eh, eg, ff = null }) {
+  const sc = await tnLgScope(env, kv, nowMs, room); if (!sc || !sc.s) return sc;
+  const { s, C, W } = sc, db = env.PLAY_DB, H = room.host, Gv = room.g.v;
   const t0 = Number((await readJ(kv, 'tnst', null))?.r?.[code]);
   if (!(t0 > 0)) return { why: 'nostart' }; // 受け口が「始まった」を見ていない試合
-  const dur = nowMs - t0; if (dur < C.minSec * 1000 || dur > 20 * 60e3) return { why: 'time' }; // 短すぎる・長すぎる試合
+  const dur = nowMs - t0; if ((ff == null && dur < C.minSec * 1000) || dur > 20 * 60e3) return { why: 'time' }; // 短すぎる・長すぎる試合（途中で抜けたのは短くても数える）
   await tnLgTables(db);
-  const pk = [H, Gv].sort().join('|'), id = tnTok(), ph = tnLgPts(C, w === 0, eh, eg), pg = tnLgPts(C, w === 1, eg, eh);
-  const up = (v, p, won) => db.prepare('INSERT INTO tn_lg (s, no, v, p, n, w, at) SELECT ?1, ?2, ?3, ?4, 1, ?5, ?6 WHERE EXISTS (SELECT 1 FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND code = ?7 AND id = ?8) ON CONFLICT (s, no, v) DO UPDATE SET p = p + excluded.p, n = n + 1, w = w + excluded.w, at = excluded.at').bind(s, C.no, v, p, won ? 1 : 0, nowMs, code, id);
+  const pk = [H, Gv].sort().join('|'), id = tnTok();
+  const ph = ff == null ? tnLgPts(C, w === 0, eh, eg) : ff === 0 ? C.byeLose : C.byeWin, pg = ff == null ? tnLgPts(C, w === 1, eg, eh) : ff === 1 ? C.byeLose : C.byeWin;
+  const up = (v, p, won) => db.prepare('INSERT INTO tn_lg (s, no, v, p, n, w, at) SELECT ?1, ?2, ?3, MAX(0, ?4), 1, ?5, ?6 WHERE EXISTS (SELECT 1 FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND code = ?7 AND id = ?8) ON CONFLICT (s, no, v) DO UPDATE SET p = MAX(0, p + ?4), n = n + 1, w = w + excluded.w, at = excluded.at').bind(s, C.no, v, p, won ? 1 : 0, nowMs, code, id); // 合計は 0 より下にしない
   await db.batch([
-    db.prepare('INSERT INTO tn_lg_m (s, no, code, d, pk, id, h, g, ph, pg, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE (SELECT COUNT(*) FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND d = ?4 AND pk = ?5) < ?12 ON CONFLICT DO NOTHING').bind(s, C.no, code, W.d, pk, id, H, Gv, ph, pg, nowMs, C.pairPerDay),
+    db.prepare('INSERT INTO tn_lg_m (s, no, code, d, pk, id, h, g, ph, pg, at, ff) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13 WHERE (SELECT COUNT(*) FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND d = ?4 AND pk = ?5) < ?12 ON CONFLICT DO NOTHING').bind(s, C.no, code, W.d, pk, id, H, Gv, ph, pg, nowMs, C.pairPerDay, ff),
     up(H, ph, w === 0), up(Gv, pg, w === 1),
   ]);
   const got = await db.prepare('SELECT id FROM tn_lg_m WHERE s = ?1 AND no = ?2 AND code = ?3').bind(s, C.no, code).first();
@@ -4159,6 +4171,15 @@ async function tnLgCount(env, kv, nowMs, { code, room, w, eh, eg }) {
   if (typeof kv.n === 'number') kv.n += 3;
   tnLgMem = null;
   return { p: [ph, pg], s };
+}
+// 大会の試合を途中で抜けた（loser＝0/1）：受け口が決める。数えたら room.ff に印（同じ試合の 2 回目・あとから届いた結果は数えない）。room は呼んだ側が書く
+async function tnForfeit(env, kv, nowMs, code, room, loser) {
+  if (room.ff || !room.o || !room.a || !room.g || !room.g.v || room.host === room.g.v) return null; // もう決まった・つながる前・自分どうし
+  if (tnRankRow(await readJ(kv, 'tnrank', null)).done.includes(code)) return null; // ふつうに結果が出た試合
+  const lg = await tnLgCount(env, kv, nowMs, { code, room, w: 1 - loser, eh: 0, eg: 0, ff: loser }).catch(() => null);
+  if (!lg || !lg.p) return null;
+  room.ff = { l: loser, p: lg.p, at: nowMs };
+  return room.ff;
 }
 const TN_STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 let tnU = { at: -1e15, gb: null };
@@ -4247,17 +4268,38 @@ export async function tennisApi(request, env, nowMs = Date.now()) {
 }
 async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) {
   const rk = (c) => 'tn:' + c, ttl = { expirationTtl: TENNIS.ttl };
-  if (path === '/tennis/sync' || path === '/tennis/leave' || path === '/tennis/ice' || path === '/tennis/start' || path === '/tennis/result' || path === '/tennis/rpup') {
+  if (path === '/tennis/sync' || path === '/tennis/leave' || path === '/tennis/lost' || path === '/tennis/ice' || path === '/tennis/start' || path === '/tennis/result' || path === '/tennis/rpup') {
     const { code, side, tok } = body;
     if (path !== '/tennis/leave' && body.proto !== TENNIS.proto) return res({ error: 'reload' }, 409); // 画面が古い（前の合図の形）：待ち続けないよう、すぐ断る
     if (!tnOkCode(code) || (side !== 0 && side !== 1) || typeof tok !== 'string') return res({ error: 'bad' }, 400);
     const gv = side === 1 && typeof body.gv === 'string' ? body.gv.slice(0, 64) : '';
     let room = await readJ(kv, rk(code), null);
     if (!room || !room.key || tok !== (await tnSide(room, side, gv))) return res({ error: 'gone' }, 410);
-    if (path === '/tennis/leave') { if ((room.bye || 0) & (1 << side)) return res({ ok: true }); room.bye = (room.bye || 0) | (1 << side); await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 1800 }); return res({ ok: true }); } // 同じ人の 2 回目は書かない。30 分残す（作る→やめるの連打も makePerHour で数える）
+    if (path === '/tennis/leave') { // 同じ人の 2 回目は書かない。30 分残す（作る→やめるの連打も makePerHour で数える）
+      if ((room.bye || 0) & (1 << side)) return res({ ok: true });
+      room.bye = (room.bye || 0) | (1 << side);
+      const ff = (room.bye & (1 << (1 - side))) || (room.cut && room.cut[side]) ? null : await tnForfeit(env, kv, nowMs, code, room, side); // 大会の試合が始まった後に抜けた：抜けた方の負け（相手が先に抜けた・自分が「相手と切れた」と言った後は数えない）
+      await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 1800 });
+      return res({ ok: true, ...(ff ? { ff: { lose: true, p: ff.p[side] } } : {}) });
+    }
+    if (path === '/tennis/lost') { // 相手と切れた（大会の試合だけ画面から呼ぶ）。相手から cutMs 何も来なければ相手の負け。両方が言ったら数えない（回線の問題）
+      const me = 1 << side, peer = 1 << (1 - side);
+      if (room.ff) return res({ ok: true, ff: { win: room.ff.l !== side, p: room.ff.p[side] } });
+      if ((room.bye || 0) & (me | peer) || room.kind !== 'random' || !room.g || !room.o || !room.a) return res({ ok: true, end: true }); // 相手は抜けた（数えなかった）・自分が抜けた・大会でない
+      const cut = room.cut && typeof room.cut === 'object' ? room.cut : {};
+      if (cut[1 - side]) { if (!cut[side]) { room.cut = { ...cut, [side]: nowMs }; await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 1800 }); } return res({ ok: true, end: true, both: true }); } // 両方が言った：印を残して、どちらからもう一度呼ばれても決めない
+      if (!cut[side]) { room.cut = { ...cut, [side]: nowMs }; await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 1800 }); return res({ ok: true, wait: tnLgCfg((await siteConfig(env, nowMs).catch(() => null)) || {}).cutMs }); }
+      const left = tnLgCfg((await siteConfig(env, nowMs).catch(() => null)) || {}).cutMs - (nowMs - Number(cut[side]));
+      if (left > 0) return res({ ok: true, wait: left });
+      const ff = await tnForfeit(env, kv, nowMs, code, room, 1 - side);
+      if (!ff) return res({ ok: true, end: true });
+      await kv.put(rk(code), JSON.stringify(room), { expirationTtl: 1800 });
+      return res({ ok: true, ff: { win: true, p: ff.p[side] } });
+    }
     if (path === '/tennis/ice') return res({ ...(await tnIce(env, kv, nowMs)) });
     if (path === '/tennis/result') { // 試合の結果（ホスト → 印だけ。ゲスト → 2 人の結果が合えば点を書く）
       if (!room.o || !room.a || !room.g || !room.g.v) return res({ error: 'bad' }, 400);
+      if (room.ff) return res({ ok: true, rated: false, why: 'ff' }); // 途中で抜けた試合として、もう決まった
       if (nowMs - room.at < 60e3) return res({ error: 'short' }, 400); // 部屋を作って 1 分たたない結果は数えない
       const w = body.w, g = body.g, p = body.p;
       if (!tnScoreOk(w, g, p)) return res({ error: 'bad score' }, 400);
@@ -4311,7 +4353,8 @@ async function tennisCore(path, body, request, env, kv, nowMs, res, writes = 0) 
       st.r[code] = nowMs; // 試合が始まった時刻（受け口の時計。早勝ちボーナスの試合時間はここから数える。同じ 1 回の書き込みに入れる）
       st.n++; who.forEach((w, i) => { if (free[i]) return; const c = cur[i]; st.u[w] = [c.s - 1, c.s >= TN_ST.max ? nowMs : c.t]; }); // 満タンから減った時は、そこから 6 時間を数える（大会中の人は減らさない）
       await kv.put('tnst', JSON.stringify(st), { expirationTtl: 2 * 86400 }); // 2 日だれも遊ばなければ消える（全員満タン）
-      return res({ ok: true });
+      const sc = room.host !== room.g.v ? await tnLgScope(env, kv, nowMs, room).catch(() => null) : null; // 大会の試合か（画面が「抜けると −2」を確かめる・切れた時に /tennis/lost を呼ぶ）
+      return res({ ok: true, ...(sc && sc.s ? { lg: { win: sc.C.byeWin, lose: sc.C.byeLose } } : {}) });
     } // 試合中の資格の出し直し（書かない。tnturn は 5 分に 1 回まで）
     if (typeof body.sdp === 'string' && body.sdp.length > TENNIS.sigMax) return res({ error: 'big' }, 413); // 大きすぎる合図は黙って捨てずに断る（捨てると相手が待ち続ける）
     const sdp = typeof body.sdp === 'string' && body.sdp.length <= TENNIS.sigMax ? body.sdp : null;

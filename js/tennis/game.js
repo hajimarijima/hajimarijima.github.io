@@ -1124,11 +1124,12 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     G.rec = makeRecorder(); G.recLook = pl;
     G.tEnd = performance.now() + matchMs(); G.tSd = false; G.tOver = false; G.tClk = 0; G.endNote = ''; clkEl.textContent = ''; clkEl.classList.remove('hot'); clkEl.hidden = false; // 8 分の時計（ホストが正。ゲストはホストの残りに合わせる）
     if (host) T.send({ k: 'clk', l: Math.round(G.tEnd - performance.now()) }, true);
-    if (host) L.started().then((j) => { if (j && j.error === 'daily' && G.online === T) netEnd('スタミナが足りません（6 時間で 1 回復）'); }); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
+    G.lg = null; // 大会の試合（受け口の /tennis/start が lg を返した時だけ。古い受け口では今までどおり）
+    if (host) L.started().then((j) => { if (j && j.error === 'daily' && G.online === T) netEnd('スタミナが足りません（6 時間で 1 回復）'); else if (j && j.lg && G.online === T) { G.lg = lgPt(j.lg); if (G.lg) T.send({ k: 'lg', lg: G.lg }, true); } }); // 1 日 5 試合は、つながって試合が始まった時に数える（ホストから 1 回。つながらなかった試みは数えない）
     clearInterval(G.iceT); G.iceT = L.turn && L.refreshMs ? setInterval(() => { if (G.online === T) L.refreshIce(T.pc); }, L.refreshMs) : 0; // 中継の資格（10 分）を 8 分ごとに出し直す
     dbgEl.hidden = !staff; dbgEl.textContent = 'つなぎ方 ' + (T.kind || '?'); resize(); // 右上の 1 行の分、押す所を下げる
     G.lastL = L; G.rkWin = null; G.rkPend = null; G.rkText = '';
-    T.onMsg = (m) => { if (m && (m.k === 'rc' || m.k === 'rk')) { onRank(L, T, m); return; } G.inbox.push(m); }; // ランキングの印は、試合が終わったあとにも届く
+    T.onMsg = (m) => { if (m && (m.k === 'rc' || m.k === 'rk')) { onRank(L, T, m); return; } if (m && m.k === 'lg') { if (!host) G.lg = lgPt(m.lg); return; } G.inbox.push(m); }; // ランキングの印は、試合が終わったあとにも届く
     T.onClose = (why) => { if (G.online === T && !(G.M && G.M.phase === 'over')) netEnd(why === 'bye' ? 'あいてが抜けました' : 'つながりが切れました'); };
     G.plan = null; G.acc = 0; G.started = true; trailPts.length = 0; G.hits = 0;
     ov.hidden = true; running = true; quitBtn.hidden = false; resize();
@@ -1136,15 +1137,49 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
     VS.forEach((V) => { V.contact = null; V.aimPt = null; V.lean = null; });
     setSkillUi(); scoreUi();
   }
-  quitBtn.addEventListener('click', () => { if (G.online) netEnd('対戦を抜けました'); });
-  addEventListener('pagehide', () => { if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); });
-  function netEnd(text) {
+  // 大会の試合を途中で抜けた時（12/19）：抜けた人 −2・残った人 不戦勝 +2（点は受け口が決める。config の tnLeague.byeWin・byeLose）
+  const lgPt = (x) => (x && Number.isFinite(Number(x.win)) && Number.isFinite(Number(x.lose)) ? { win: Number(x.win), lose: Number(x.lose) } : null);
+  const sgn = (n) => (n < 0 ? '−' + -n : '+' + n);
+  const lgLive = () => !!(G.online && G.lg && G.lastL && !(G.M && G.M.phase === 'over'));
+  quitBtn.addEventListener('click', () => {
+    if (!G.online) return;
+    if (lgLive()) {
+      if (!confirm(`大会の試合を抜けると ${sgn(G.lg.lose)} 点になります。抜けますか？`)) return;
+      const L = G.lastL; netEnd('対戦を抜けました', 'quit');
+      L.quit().then((j) => { const el = ov.querySelector('.tn-ffn'); if (el && j && j.ff) el.textContent = `大会 ${sgn(Number(j.ff.p) || 0)}`; });
+      return;
+    }
+    netEnd('対戦を抜けました', 'quit');
+  });
+  addEventListener('pagehide', () => { if (lgLive()) G.lastL.bye(); if (G.online) G.online.close(); if (G.lobby) G.lobby.leave(); }); // 大会の試合中に閉じた：抜けた（sendBeacon）
+  // 相手と切れた・相手が抜けた（大会の試合）：受け口に伝えて、結果（不戦勝・記録しない）を出す。相手から 60 秒何も来なければ相手の負け
+  async function lostFlow(L) {
+    const ff = () => ov.querySelector('.tn-ff'), note = () => ov.querySelector('.tn-ffn');
+    let wait = 1500;
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, wait));
+      const j = await L.lost();
+      const a = ff(), b = note();
+      if (!j || !j.ok) { if (b) b.textContent = ''; return; }
+      if (j.ff) {
+        const p = Number(j.ff.p) || 0;
+        if (j.ff.win && a) { a.hidden = false; a.textContent = `不戦勝 ${sgn(p)}`; if (b) b.textContent = ''; clap(0.9); } else if (b) b.textContent = `大会 ${sgn(p)}`;
+        return;
+      }
+      if (j.end) { if (b) b.textContent = j.both ? 'つながりが切れたので、記録しません' : ''; return; }
+      if (b) b.textContent = '相手がもどるか待っています…';
+      wait = i === 0 ? 4000 : Math.max(500, Number(j.wait) || 0) + 500; // 相手の「抜ける」が少しおくれて届く時のため、1 回目のあとは早めにもう一度
+    }
+  }
+  function netEnd(text, how = '') {
     const T = G.online; if (!T) return;
+    const lost = how !== 'quit' && lgLive();
     clearInterval(G.iceT); G.iceT = 0; saveRec('');
     G.online = null; G.sync = null; T.close(); running = false; quitBtn.hidden = true; dbgEl.hidden = true; clkEl.hidden = true; resize();
     ov.hidden = false;
-    ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><button type="button" class="tn-go">メニューへ</button></div>`;
+    ov.innerHTML = `<div class="tn-card"><h2 class="sm">${esc(text)}</h2><p class="tn-res win tn-ff" hidden></p><p class="tn-rec tn-ffn" style="white-space:nowrap">${lost ? '結果を確かめています…' : ''}</p><button type="button" class="tn-go">メニューへ</button></div>`;
     ov.querySelector('.tn-go').addEventListener('click', () => startScreen());
+    if (lost) lostFlow(G.lastL);
   }
   // 届いた物を入れる（ゲストは届いた出来事で音・点数を出す）・入力と snapshot を送る
   function netStep(dt) {

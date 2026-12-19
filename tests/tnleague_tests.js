@@ -24,7 +24,7 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
     const kv = await W.kvOf(env, J('2026-12-19T00:00:00'));
     // 1 試合（a がホスト）。win：ホストから見た勝ち 0/1。kind：random/friend。dur：始まってから結果まで
     let n = 0;
-    const match = async (a, b, t, { kind = 'random', win = 0, dur = 120e3, start = true, guest = true } = {}) => {
+    const match = async (a, b, t, { kind = 'random', win = 0, dur = 120e3, start = true, guest = true, res = true } = {}) => {
       n++; W._resetTennisMem(); // 待っている部屋の覚えを消す（前の試合の部屋に入らない）
       const mk = await call('/tennis/make', a, { mode: kind, seat: a + n }, t); assert.strictEqual(mk.s, 200, JSON.stringify(mk));
       const jn = kind === 'random' ? await call('/tennis/make', b, { mode: 'random', seat: b + n }, t + 10) : await call('/tennis/join', b, { code: mk.j.code, seat: b + n }, t + 10);
@@ -33,6 +33,7 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
       await call('/tennis/sync', null, { ...gb, seat: b + n, sdp: 'v=0o' }, t + 20);
       await call('/tennis/sync', null, { ...hb, seat: a + n, sdp: 'v=0a' }, t + 30);
       const s0 = start ? await call('/tennis/start', null, hb, t + 40) : null;
+      if (!res) return { s0, code: c, hb, gb };
       const sc = win === 0 ? { w: 0, g: [3, 1], p: [0, 0] } : { w: 1, g: [1, 3], p: [0, 0] };
       const h = await call('/tennis/result', null, { ...hb, ...sc }, t + 40 + dur);
       const g = guest ? await call('/tennis/result', null, { ...gb, ...sc, rc: h.j.rc }, t + 41 + dur) : null;
@@ -125,6 +126,81 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
     assert.ok(JSON.stringify(m.g.j.lg) === '[5,2]' && w.pts('test').adm && !Object.keys(w.pts('main')).length, '管理者は時間外でも試せる・記録は test');
     const a = await w.call('/tennis/lg', 'adm', {}, J('2026-12-17T15:01:00'));
     assert.ok(a.s === 200 && a.j.on === false && a.j.open && a.j.top[0].k === 'adm', '管理者は順位表を見られる');
+  });
+
+  at('テニス大会：途中で抜けた人 −2（0 より下にしない）・残った人 不戦勝 +2・2 回目は数えない・あとの結果も数えない', async () => {
+    const w = await world({}), ffOf = (c) => w.sq.prepare('SELECT ff FROM tn_lg_m WHERE code = ?').get(c);
+    const D = w.W.tnLgCfg({ tnLeague: {} }); assert.ok(D.byeWin === 2 && D.byeLose === -2, '書かなければ 2 と −2');
+    await w.match('aaa', 'bbb', SAT); // aaa 5・bbb 2
+    const m = await w.match('aaa', 'bbb', SAT + 600e3, { res: false });
+    assert.ok(m.s0.j.ok && m.s0.j.lg && m.s0.j.lg.win === 2 && m.s0.j.lg.lose === -2, '大会の試合は start が lg を返す ' + JSON.stringify(m.s0.j));
+    const l = await w.call('/tennis/leave', null, m.hb, SAT + 610e3);
+    assert.ok(l.j.ok && l.j.ff && l.j.ff.lose && l.j.ff.p === -2, '抜けた人に −2 ' + JSON.stringify(l.j));
+    assert.deepStrictEqual(w.pts(), { aaa: [3, 2, 1], bbb: [4, 2, 1] }, '抜けた aaa は 5−2・残った bbb は 2+2（番狂わせなし）');
+    assert.strictEqual(ffOf(m.code).ff, 0, '記録に抜けた側');
+    const lo = await w.call('/tennis/lost', null, m.gb, SAT + 611e3);
+    assert.ok(lo.j.ff && lo.j.ff.win === true && lo.j.ff.p === 2, '残った人は不戦勝 +2 を受け取る ' + JSON.stringify(lo.j));
+    const again = await w.call('/tennis/leave', null, m.hb, SAT + 612e3), other = await w.call('/tennis/leave', null, m.gb, SAT + 613e3);
+    assert.ok(!again.j.ff && !other.j.ff, '同じ人の 2 回目・相手があとから抜けても数えない');
+    const sc = { w: 1, g: [1, 3], p: [0, 0] }, h = await w.call('/tennis/result', null, { ...m.hb, ...sc }, SAT + 700e3);
+    assert.ok(h.j.why === 'ff' && !h.j.rc, 'あとから送った結果は数えない');
+    assert.deepStrictEqual(w.pts(), { aaa: [3, 2, 1], bbb: [4, 2, 1] }, '点は 1 回だけ');
+    const z = await w.match('ccc', 'ddd', SAT + 1200e3, { res: false });
+    await w.call('/tennis/leave', null, z.gb, SAT + 1205e3);
+    assert.deepStrictEqual([w.pts().ccc, w.pts().ddd], [[2, 1, 1], [0, 1, 0]], '0 点の人が抜けても 0（ゲストが抜けた・始まってすぐでも数える）');
+  });
+
+  at('テニス大会：ページを閉じた（sendBeacon の text/plain）も抜けた・始まる前・フレンド戦は数えない', async () => {
+    const w = await world({});
+    const m = await w.match('aaa', 'bbb', SAT, { res: false });
+    const r = await w.W.tennisApi(new Request('http://x.test/tennis/leave', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ code: m.code, side: 1, tok: m.gb.tok, gv: m.gb.gv }) }), w.env, SAT + 30e3);
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(w.pts(), { aaa: [2, 1, 1], bbb: [0, 1, 0] }, '閉じたゲストの負け');
+    const ns = await w.match('ccc', 'ddd', SAT + 600e3, { res: false, start: false });
+    const l0 = await w.call('/tennis/leave', null, ns.hb, SAT + 610e3);
+    assert.ok(l0.j.ok && !l0.j.ff && !w.pts().ccc, '始まる前（start なし）のキャンセルは負けにしない');
+    const mk = await w.call('/tennis/make', 'eee', { mode: 'random', seat: 'e1' }, SAT + 700e3);
+    const l1 = await w.call('/tennis/leave', null, { code: mk.j.code, side: 0, tok: mk.j.tok }, SAT + 701e3);
+    assert.ok(l1.j.ok && !l1.j.ff && !w.pts().eee, '相手を待っている間のキャンセルも負けにしない');
+    const fr = await w.match('ccc', 'ddd', SAT + 1200e3, { res: false, kind: 'friend' });
+    assert.ok(fr.s0.j.ok && !fr.s0.j.lg, 'フレンド戦は大会の試合ではない');
+    const l2 = await w.call('/tennis/leave', null, fr.hb, SAT + 1210e3);
+    assert.ok(!l2.j.ff && !w.pts().ccc, 'フレンド戦は今のまま');
+  });
+
+  at('テニス大会：切れたまま 60 秒もどらない人の負け・両方が切れたら数えない・切れたと言った人が閉じても負けにしない', async () => {
+    const w = await world({});
+    const m = await w.match('aaa', 'bbb', SAT, { res: false });
+    const a = await w.call('/tennis/lost', null, m.hb, SAT + 30e3);
+    assert.ok(a.j.ok && a.j.wait === 60e3, '1 回目は待つ ' + JSON.stringify(a.j));
+    const b = await w.call('/tennis/lost', null, m.hb, SAT + 60e3);
+    assert.ok(b.j.wait > 0 && !b.j.ff && !Object.keys(w.pts()).length, '60 秒たつまでは決めない');
+    const bye = await w.call('/tennis/leave', null, m.hb, SAT + 61e3);
+    assert.ok(!bye.j.ff, '切れたと言った人が閉じても負けにしない');
+    const c = await w.call('/tennis/lost', null, m.hb, SAT + 91e3);
+    assert.ok(c.j.end && !c.j.ff, '自分が閉じた後は決めない');
+    const m2 = await w.match('aaa', 'bbb', SAT + 600e3, { res: false });
+    await w.call('/tennis/lost', null, m2.gb, SAT + 630e3);
+    const d = await w.call('/tennis/lost', null, m2.gb, SAT + 691e3);
+    assert.ok(d.j.ff && d.j.ff.win && d.j.ff.p === 2, '相手から 60 秒何も来ない：残った人の不戦勝 ' + JSON.stringify(d.j));
+    assert.deepStrictEqual(w.pts(), { aaa: [0, 1, 0], bbb: [2, 1, 1] }, '切れたホストの負け');
+    const e = await w.call('/tennis/lost', null, m2.hb, SAT + 700e3);
+    assert.ok(e.j.ff && e.j.ff.win === false && e.j.ff.p === -2, 'あとから戻った人には負けを返す（書かない）');
+    const m3 = await w.match('ccc', 'ddd', SAT + 1200e3, { res: false });
+    await w.call('/tennis/lost', null, m3.hb, SAT + 1230e3);
+    const f = await w.call('/tennis/lost', null, m3.gb, SAT + 1231e3);
+    assert.ok(f.j.end && f.j.both, '両方が切れたと言った');
+    const g = await w.call('/tennis/lost', null, m3.hb, SAT + 1300e3);
+    assert.ok(!g.j.ff && !w.pts().ccc && !w.pts().ddd, '両方が切れた（回線の問題）は記録しない');
+    const no = await w.call('/tennis/lost', null, { ...m3.hb, tok: 'x'.repeat(32) }, SAT + 1301e3);
+    assert.strictEqual(no.s, 410, '部屋の印（tok）が合わなければ断る');
+  });
+
+  at('テニス大会：画面は大会の試合だけ確かめる（−2・不戦勝 +2）・閉じた時は sendBeacon', async () => {
+    const fs = require('fs'), game = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'), net = fs.readFileSync(path.join(ROOT, 'js/tennis/net.js'), 'utf8'), main = fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8');
+    assert.ok(/大会の試合を抜けると \$\{sgn\(G\.lg\.lose\)\} 点になります。抜けますか？/.test(game) && /不戦勝 \$\{sgn\(p\)\}/.test(game), '確かめの 1 行・不戦勝の表示');
+    assert.ok(/j\.lg && G\.online === T/.test(game) && /pagehide', \(\) => \{ if \(lgLive\(\)\) G\.lastL\.bye\(\)/.test(game), '受け口が lg を返した時だけ（古い受け口では今までどおり）');
+    assert.ok(/post\.beacon\('\/tennis\/leave'/.test(net) && /sendBeacon\(base \+ p/.test(main), 'sendBeacon で /tennis/leave');
   });
 
   at('テニス大会：1〜3 位の称号（config の winners）・バッジの絵', async () => {
