@@ -33,7 +33,7 @@ module.exports = ({ t, at, ROOT }) => {
     assert.ok(/if \(!demo && !charaAllowed\(W, config\)\) \{ location\.replace\('me'\); return; \}/.test(pg) && /if \(!W\.villager\) \{ location\.replace\('login'\); return; \}/.test(pg));
     assert.ok(/`\$\{st\.step \+ 1\}\/\$\{STEPS\.length\}`/.test(pg) && /id="cmback"/.test(pg) && /id="cmnext"/.test(pg));
     assert.ok(/wearFrame\.src = withDemo\('gacha_coin\?mode=wear'\)/.test(pg), '服は持っている着せ替えから（ガチャの着せ替えの画面）');
-    assert.ok(/settingsBody\(cleanLookOpt\(st\.look\) \|\| \{\}, chara\)/.test(pg) && /if \(!demo\) await api\(config, '\/me\/settings'/.test(pg), '保存は 1 回・見本は送らない');
+    assert.ok(/settingsBody\(cleanLookOpt\(st\.look\) \|\| \{\}, chara, st\.food\)/.test(pg) && /if \(!demo\) await api\(config, '\/me\/settings'/.test(pg), '保存は 1 回・見本は送らない');
     assert.ok(/css\/chara\.css/.test(html) && /js\/charapage\.js/.test(html));
     const css = read('css/chara.css');
     assert.ok(/height: 100dvh/.test(css) && /\.cm-btn::before/.test(css) && /\.cm-next \{[^}]*box-shadow: 0 4px 0/.test(css), '高さいっぱい・ボタンは縁・ツヤ・影');
@@ -53,6 +53,11 @@ module.exports = ({ t, at, ROOT }) => {
     // 誕生日を公開しない時は birthday を送らない（公開のデータに入れない）。MBTI がわからない時は mbti を送らない
     assert.deepStrictEqual(Object.keys(M.settingsBody({}, good)).sort(), ['birthday', 'chara', 'look', 'mbti']);
     assert.deepStrictEqual(Object.keys(M.settingsBody({}, { ...good, bdPub: false, mbti: '?' })).sort(), ['chara', 'look']);
+    // 好きな食べ物（前は自分の村人の設定）も好みの段から。選んだ時だけ送る。受け口は同じ 1 回の保存で food も入れる
+    assert.strictEqual(M.settingsBody({}, good, CH.food[0]).food, CH.food[0]);
+    assert.ok(!('food' in M.settingsBody({}, good, '')));
+    const pg2 = read('js/charapage.js');
+    assert.ok(/id="cmfood"/.test(pg2) && /st\.food = pick\('food', e\.target\.value\)/.test(pg2) && /food: pick\('food', S0\.food \|\| \(v\.profile && v\.profile\.food\) \|\| ''\)/.test(pg2), '好みの段に好きな食べ物（前の値から）');
     // 受け口の cleanChara と同じ決まり
     const W = await imp('tools/webhook/worker.mjs');
     for (const o of [good, { ...good, mbti: '?' }, { ...good, job: '' , msg: '' , bd: '' }, { ...good, mbti: 'ABCD' }, { ...good, hobbies: CH.hobby.slice(0, 4) }, { ...good, msg: 'うぜえ' }, { ...good, bdPub: 1 }, null, []]) {
@@ -101,6 +106,11 @@ module.exports = ({ t, at, ROOT }) => {
       const s2 = JSON.parse(store.get('set:adminv'));
       assert.ok(s2.chara.mbti === '?' && !s2.birthday && s2.chara.bd === '03-14' && s2.chara.at >= s.chara.at);
       assert.ok(!JSON.stringify(s2).includes(ta), 'ログインの印は保存しない');
+      // 好きな食べ物も、キャラ作りの同じ 1 回の保存で入る（一覧にない物は断る）
+      assert.strictEqual((await call(ta, { look: {}, chara: good, food: 'ばか' })).status, 400);
+      const { settingsBody } = await imp('js/charamake.js');
+      assert.strictEqual((await call(ta, settingsBody({}, good, CH.food[1]))).status, 200);
+      assert.strictEqual(JSON.parse(store.get('set:adminv')).food, CH.food[1], '好きな食べ物を保存');
       // 毎日の更新：好きなこと・なりたい職業・ひとことを村人のプロフィールへ。誕生日を見せない人は bdHidden
       const O = require(path.join(ROOT, 'tools', 'oremode.js'));
       const S = { config: cfg, villagers: [{ key: 'adminv', display: 'admin', birthday: '01-01', profile: { food: 'カレー' } }] };
@@ -128,7 +138,9 @@ module.exports = ({ t, at, ROOT }) => {
     assert.ok(/const CA = charaAllowed\(W, config\);/.test(me));
     assert.ok(/\(CA \? \`<section class="card mecard me-chara">[^\`]*href="chara\?redo=1"[^\`]*キャラクターを作り直す/.test(me), '使える人はボタン 1 つ');
     assert.ok(/: '<section class="card mecard lookedit" id="melook"><\/section>'\)/.test(me) && /if \(!CA\) renderLookEdit\(/.test(me), '使えない人は今の見た目の欄');
-    assert.ok(/const body = CA \? \{\} : \{ birthday: bd \};/.test(me), '使える人は設定から誕生日を送らない（見せない誕生日を公開にしない）');
+    // 設定（誕生日・好きな食べ物・MBTI）は、使える人には欄ごと出さない（全部キャラ作りにある）。使えない人は今のまま
+    assert.ok(/\(CA \? '' : `<h2 class="me-h">[^`]*<span>設定<\/span>/.test(me) && /if \(!CA\) bindSettings\(\);/.test(me), '使える人は設定の欄なし');
+    assert.ok(/const body = \{ birthday: bd \};/.test(me) && /id="pfood"/.test(me) && /class="me-mbti"/.test(me), '使えない人は誕生日・好きな食べ物・MBTI のまま');
     // 見た目の項目はキャラ作りに全部ある（lookedit.js の TAB と同じ）
     const tabs = (src, re) => [...(re.exec(src) || [''])[0].matchAll(/(\w+): '|\['(\w+)', '/g)].map((m) => m[1] || m[2]);
     const leK = tabs(le, /const TAB = \{[^}]*\}/), pgK = tabs(pg, /const LOOK_TABS = \[[^;]*\];/);

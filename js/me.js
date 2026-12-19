@@ -56,28 +56,31 @@ async function run() {
     '</div></section>' +
     `<h2 class="me-h">${icon('circle-user', { size: 20 })}<span>見た目を変える</span></h2>` +
     // キャラ作り（chara.html）が使える人（今は管理者だけ。みんなには config.charaMake.on）：見た目・MBTI・誕生日はキャラ作りにまとめて、ここはボタン 1 つ。使えない人は今の見た目の欄（js/lookedit.js）
-    (CA ? `<section class="card mecard me-chara"><p class="muted me-chara-t">見た目・MBTI・誕生日は、ここで変えます</p><div class="me-btns"><a class="btn" href="chara?redo=1">${icon('circle-user', { size: 18 })}<span>キャラクターを作り直す</span></a></div></section>`
+    (CA ? `<section class="card mecard me-chara"><p class="muted me-chara-t">見た目・MBTI・好みは、ここで変えます</p><div class="me-btns"><a class="btn" href="chara?redo=1">${icon('circle-user', { size: 18 })}<span>キャラクターを作り直す</span></a></div></section>`
       : '<section class="card mecard lookedit" id="melook"></section>') +
-    `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
+    // 設定（誕生日・好きな食べ物・MBTI）：キャラ作りが使える人は全部キャラ作りにあるので、この欄ごと出さない
+    (CA ? '' : `<h2 class="me-h">${icon('sliders-horizontal', { size: 20 })}<span>設定</span></h2>` +
     // 鉱石の持ち方（自分で持つ／倉庫）の選ぶ欄はなくした。掘った鉱石はいつも自分の持ち物に入る（tools/oremode.js）
-    '<section class="card mecard"><form id="setf">' + (CA ? '' : '<fieldset class="me-set me-bday"><legend>誕生日</legend>' +
+    '<section class="card mecard"><form id="setf"><fieldset class="me-set me-bday"><legend>誕生日</legend>' +
     `<div class="me-bdrow"><label><select id="bdm" aria-label="誕生日の月">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select><span>月</span></label>` +
     `<label><select id="bdd" aria-label="誕生日の日"></select><span>日</span></label></div>` +
-    '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。</small></fieldset>') +
-    `<fieldset class="me-set me-bday"><legend>${CA ? '好きな食べ物' : '好きな食べ物・MBTI'}</legend>` +
+    '<small class="muted">その日の夕方、島の広場でみんながパーティを開いてくれます。</small></fieldset>' +
+    '<fieldset class="me-set me-bday"><legend>好きな食べ物・MBTI</legend>' +
     `<div class="me-bdrow"><label class="me-food"><span>食べ物</span><select id="pfood" aria-label="好きな食べ物"><option value="">えらぶ</option>${listOf('food').map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>` +
-    '</div>' + (CA ? '' : `<div class="me-mbti"><span class="me-mbk">MBTI</span><div class="mbgrid" role="group" aria-label="MBTI">${['E', 'N', 'T', 'J', 'I', 'S', 'F', 'P'].map((c, i) => `<label class="mbbtn"><input type="radio" name="mb${i % 4}" value="${c}"><span>${c}</span></label>`).join('')}</div><b class="mbnow" id="mbnow"></b></div>`) +
+    '</div>' + (`<div class="me-mbti"><span class="me-mbk">MBTI</span><div class="mbgrid" role="group" aria-label="MBTI">${['E', 'N', 'T', 'J', 'I', 'S', 'F', 'P'].map((c, i) => `<label class="mbbtn"><input type="radio" name="mb${i % 4}" value="${c}"><span>${c}</span></label>`).join('')}</div><b class="mbnow" id="mbnow"></b></div>`) +
     '<small class="muted">村人のカードに出ます。食べ物は一覧から選びます。</small>' +
     `</fieldset><div class="me-save"><button type="submit" class="savebtn">保存</button><span class="muted" id="setmsg" role="status"></span></div>` +
-    '<p class="muted">保存した設定は、次の日の島の暮らしから使われます。</p></form></section>' +
+    '<p class="muted">保存した設定は、次の日の島の暮らしから使われます。</p></form></section>') +
     `<h2 class="me-h">${icon('user-plus', { size: 20 })}<span>友だちを招待</span></h2><section class="card mecard refcard" id="meref"></section>` + // 招待リンクは本人のここだけ（js/referral.js）
     // 郵便受け（手紙）と家を飾るは出さない（js/mepost.js は消した）：手紙はなくした（チャット欄があるため）・家の飾りは 1 軒 4〜8 人になったので今は休み
     `<section class="card mecard me-out"><p class="muted">この端末で自分の村人として遊ぶのをやめる時は「この端末から出る」。もう一度遊ぶには、DM のリンクを開き直します。</p><button type="button" class="btn sub" id="out">${icon('log-out', { size: 18 })}<span>この端末から出る</span></button><span class="muted" id="outmsg"></span></section>`;
 
-  // 設定
+  // 設定（キャラ作りが使える人は欄がない：誕生日・好きな食べ物・MBTI はキャラ作りで送る）
+  if (!CA) bindSettings();
+  function bindSettings() {
   // 誕生日（月・日のえらぶ欄。今の誕生日：web で保存した日 → 島の村人の誕生日）
   const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  const bdm = main.querySelector('#bdm') || document.createElement('select'), bdd = main.querySelector('#bdd') || document.createElement('select'); // キャラ作りが使える人は欄がない（送らない）
+  const bdm = main.querySelector('#bdm'), bdd = main.querySelector('#bdd');
   const fillD = () => { const keep = +bdd.value || 1, n = DAYS[+bdm.value - 1]; bdd.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''); bdd.value = String(Math.min(keep, n)); };
   const bd0 = (demo && demoBd) || (W.me && W.me.settings && W.me.settings.birthday) || v.birthday || '01-01';
   bdm.value = String(+bd0.slice(0, 2) || 1); fillD(); bdd.value = String(+bd0.slice(3, 5) || 1);
@@ -85,7 +88,7 @@ async function run() {
   const bdVal = () => String(bdm.value).padStart(2, '0') + '-' + String(bdd.value).padStart(2, '0');
   // 好きな食べ物・MBTI（今の値：web で保存した値 → 島の村人の値）。変えた時だけ送る（コメントで変えた値を上書きしないため）
   const S0 = (W.me && W.me.settings) || {};
-  const pfood = main.querySelector('#pfood'), mbnow = main.querySelector('#mbnow') || document.createElement('b');
+  const pfood = main.querySelector('#pfood'), mbnow = main.querySelector('#mbnow');
   let food0 = pick('food', (demo && demoFood) || S0.food || (v.profile && v.profile.food) || ''), mbti0 = (demo && demoMbti) || S0.mbti || (MBTI16.includes(v.mbti) ? v.mbti : '');
   pfood.value = food0;
   // MBTI：E/I・N/S・T/F・J/P の 4 列から 1 つずつ（横 4 つ × 2 行のボタン）
@@ -100,7 +103,7 @@ async function run() {
     const m = main.querySelector('#setmsg');
     const bd = bdVal();
     const food = pick('food', pfood.value), mbti = pmbti.value; // 一覧の中から選んだ物だけ
-    const body = CA ? {} : { birthday: bd }; // キャラ作りが使える人の誕生日は、キャラ作りで（見せる・見せないも）
+    const body = { birthday: bd };
     if (food && food !== food0) body.food = food;
     if (mbti && mbti !== mbti0) body.mbti = mbti;
     if (!Object.keys(body).length) { m.textContent = '変えた所はありません。'; return; }
@@ -112,6 +115,7 @@ async function run() {
       m.textContent = '保存しました。次の日の島から使われます。';
     } catch (err) { m.textContent = '保存できませんでした：' + err.message; }
   };
+  }
   main.querySelector('#out').onclick = () => {
     const m = main.querySelector('#outmsg');
     if (demo) { m.textContent = '見本なので、何も消していません。'; return; }

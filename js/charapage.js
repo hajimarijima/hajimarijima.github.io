@@ -7,7 +7,7 @@ import { whoami, api, withDemo, atName } from './mine.js';
 import { makeCharacter, animate, chibiOf } from './character.js';
 import { LOOK_PARTS, cleanLookOpt } from './skingen.js';
 import { headShot, HS_PX, HS_W } from './lookedit.js';
-import { listOf } from './choices.js';
+import { listOf, pick } from './choices.js';
 import { MBTI16, MBTI_UNKNOWN, MBTI_Q, MBTI_NAME, mbtiFromAnswers, HOBBY_MAX, STEPS, jobList, charaAllowed, cleanChara, settingsBody } from './charamake.js';
 
 const main = document.getElementById('main');
@@ -32,6 +32,7 @@ async function run() {
     mbti: c0.mbti || '', mbMode: 'pick', ans: [null, null, null, null],
     hobbies: Array.isArray(c0.hobbies) ? c0.hobbies.slice() : [],
     job: c0.job || '', msg: c0.msg || '',
+    food: pick('food', S0.food || (v.profile && v.profile.food) || ''), // 好きな食べ物（前は自分の村人の設定にあった）
     bd: c0.bd || S0.birthday || '', bdPub: c0.bdPub !== false,
   };
   const base = v.look ? { body: v.look.body, seed: v.look.seed } : { body: v.skinBody || 'none', seed: v.skin || 0 };
@@ -165,6 +166,7 @@ async function run() {
       `<section class="cm-sec"><h3>好きなこと<small>${HOBBY_MAX} つまで</small></h3><div class="cm-chips" id="cmhb">${hb.map((h) => `<button type="button" class="cm-chip${st.hobbies.includes(h) ? ' on' : ''}" data-h="${esc(h)}"><span>${esc(h)}</span></button>`).join('')}</div></section>` +
       `<section class="cm-sec"><h3>なりたい職業</h3><div class="cm-chips" id="cmjob">${jobs.map((j) => `<button type="button" class="cm-chip${st.job === j ? ' on' : ''}" data-j="${esc(j)}"><span>${esc(j)}</span></button>`).join('')}</div></section>` +
       `<section class="cm-sec"><h3>ひとこと</h3><label class="cm-sel"><select id="cmmsg" aria-label="ひとこと"><option value="">えらぶ</option>${msgs.map((m) => `<option${st.msg === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label></section>` +
+      `<section class="cm-sec"><h3>好きな食べ物</h3><label class="cm-sel"><select id="cmfood" aria-label="好きな食べ物"><option value="">えらぶ</option>${listOf('food').map((f) => `<option${st.food === f ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label></section>` +
       `<section class="cm-sec"><h3>誕生日<small>なくてもよい</small></h3><div class="cm-bd"><label class="cm-sel"><select id="cmbm" aria-label="誕生日の月"><option value="">--</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${bm === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select><span>月</span></label>` +
       `<label class="cm-sel"><select id="cmbd" aria-label="誕生日の日"></select><span>日</span></label>` +
       `<button type="button" class="cm-tog${st.bdPub ? ' on' : ''}" id="cmpub" aria-pressed="${st.bdPub}"><i></i><span>${st.bdPub ? 'みんなに見せる' : '見せない'}</span></button></div></section></div>`;
@@ -174,6 +176,7 @@ async function run() {
     const setBd = () => { st.bd = selM.value && selD.value ? String(selM.value).padStart(2, '0') + '-' + String(selD.value).padStart(2, '0') : ''; };
     selM.onchange = () => { fillD(); setBd(); }; selD.onchange = setBd;
     body.querySelector('#cmmsg').onchange = (e) => { st.msg = e.target.value; };
+    body.querySelector('#cmfood').onchange = (e) => { st.food = pick('food', e.target.value); };
     body.querySelector('#cmpub').onclick = () => { st.bdPub = !st.bdPub; viewLike(); };
     body.querySelector('#cmhb').onclick = (e) => {
       const b = e.target.closest('[data-h]'); if (!b) return;
@@ -203,7 +206,7 @@ async function run() {
     if (!chara) { toast('選んだ物を確かめてね'); return; }
     next.disabled = true; toast('保存しています…');
     try {
-      if (!demo) await api(config, '/me/settings', settingsBody(cleanLookOpt(st.look) || {}, chara));
+      if (!demo) await api(config, '/me/settings', settingsBody(cleanLookOpt(st.look) || {}, chara, st.food));
       toast(demo ? '見本なので保存していません' : 'できあがり！');
       setTimeout(() => location.replace(withDemo('me')), demo ? 900 : 600);
     } catch (err) { next.disabled = false; toast('保存できませんでした：' + err.message); }

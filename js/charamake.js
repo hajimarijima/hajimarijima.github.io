@@ -57,9 +57,11 @@ export function cleanChara(o, choices, config) {
 const BD_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const validMd = (s) => { const m = typeof s === 'string' && /^(\d{2})-(\d{2})$/.exec(s); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= BD_DAYS[+m[1] - 1]; };
 // 受け口の /me/settings に送る形：見た目（look）・キャラ（chara）。誕生日を公開する時だけ birthday も（島の誕生日パーティ）。MBTI が 16 タイプなら mbti も（村人カード）
-export function settingsBody(look, chara) {
+//   好きな食べ物（food）は選んだ時だけ（一覧 js/choices.json の food の中の物。受け口でも一覧で確かめる）
+export function settingsBody(look, chara, food) {
   const b = { look: look || {}, chara };
   if (chara.bdPub && chara.bd) b.birthday = chara.bd;
   if (MBTI16.includes(chara.mbti)) b.mbti = chara.mbti;
+  if (typeof food === 'string' && food) b.food = food;
   return b;
 }
