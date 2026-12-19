@@ -270,6 +270,39 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
 @media (max-height:520px) and (orientation:landscape){
   .sl-cab{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head info" "lcd deck" "win deck" "win tray"}
   .sl-lcd{grid-area:lcd;aspect-ratio:auto;height:78px;min-height:0}.sl-deck{align-self:start}}
+/* 12/19 本人「1番上の帯のデザインがダサい」：画面の見出しは台と同じ濃い青に金の縁。台のいちばん上は電球の並ぶ電光看板 */
+.sl-top{background:linear-gradient(#1e4656,#0c2230);border-bottom:2px solid #d8a028;box-shadow:0 1px 0 #6a4206,0 4px 10px rgba(0,0,0,.5)}
+.sl-back,.sl-snd{position:relative;overflow:hidden;border:2px solid transparent;color:#fff3c8;text-shadow:0 1px 0 rgba(0,0,0,.6);
+  background:linear-gradient(#2e6a7c,#123a4a 60%,#0c2a38) padding-box,linear-gradient(#fff2b0,#d8a028 40%,#8a5a08 75%,#f0c860) border-box;box-shadow:0 3px 0 #061820,0 4px 8px rgba(0,0,0,.45)}
+.sl-back::before,.sl-snd::before{content:"";position:absolute;left:8%;right:8%;top:2px;height:42%;border-radius:9px 9px 40% 40%/9px 9px 10px 10px;background:linear-gradient(rgba(255,255,255,.38),rgba(255,255,255,.04));pointer-events:none}
+.sl-back:active,.sl-snd:active{transform:translateY(2px);box-shadow:0 1px 0 #061820}
+.sl-snd.off{color:#7a9aa4}
+.sl-title{font-size:min(19px,4.8vw);letter-spacing:.06em;color:#ffe27a;text-shadow:0 2px 0 #6a3a04,1px 0 0 #6a3a04,-1px 0 0 #6a3a04,0 -1px 0 #6a3a04,0 0 10px rgba(255,196,60,.55)}
+.sl-cnt{border:2px solid transparent;background:linear-gradient(#06121a,#0c2230) padding-box,linear-gradient(#fff2b0,#d8a028 45%,#8a5a08) border-box;box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.4);text-shadow:0 0 6px rgba(255,214,80,.6)}
+.sl-ic{color:#ffe9b0}
+.sl-head{padding:12px 40px 12px;border:3px solid transparent;
+  background:radial-gradient(90% 120% at 50% 50%,#16203a,#070a14 75%) padding-box,linear-gradient(#f4f6f8,#9aa4b0 35%,#3a4450 65%,#e4e8ee) border-box;
+  box-shadow:0 3px 8px rgba(0,0,0,.5),inset 0 0 0 2px #000,inset 0 0 14px rgba(0,0,0,.9)}
+.sl-lamps{display:none!important}
+.sl-bulb{position:absolute;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;z-index:4}
+.sl-bulb.t{top:3px}.sl-bulb.b{bottom:3px}
+.sl-bulb i{width:6px;height:6px;border-radius:50%;background:#5a4a2a;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5);animation:slBulb 1.6s linear infinite}
+@keyframes slBulb{0%,30%{background:radial-gradient(circle at 40% 35%,#fff,#ffd23a 55%,#c27a0a);box-shadow:0 0 6px 1px rgba(255,210,60,.95)}31%,100%{background:#5a4a2a;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}}
+${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animation-delay:${(-i * 0.089).toFixed(3)}s}.sl-bulb.b i:nth-child(${i + 1}){animation-delay:${(-(17 - i) * 0.089).toFixed(3)}s}`).join('')}
+.sl-cab.bonus .sl-bulb i{animation-duration:.6s}
+.sl-name b{color:#ffe9a8;-webkit-text-stroke:0;text-shadow:0 0 2px #fff6d0,0 0 8px rgba(255,170,40,.95),0 0 18px rgba(255,110,20,.65),0 2px 0 #6a2a04}
+.sl-coco{right:12px}
+.sl-say{inset:10px 10px;border-radius:6px;background:#080c18;box-shadow:none;color:#bfe6ff;text-shadow:0 0 8px rgba(120,200,255,.7)}
+.sl-say b{color:#e8f6ff}
+.sl-say.win{color:#ffe27a;text-shadow:0 0 6px rgba(255,200,60,.9),0 0 16px rgba(255,140,20,.6)}
+.sl-say.win b{color:#fff2b0}
+.sl-say.big,.sl-say.bonus{background:#080c18;font-size:min(21px,5.4vw)}
+.sl-say.bonus b,.sl-say.bonus{color:transparent;background-image:linear-gradient(90deg,#ff5a8a,#ffb03a,#fff05a,#5aff8a,#5ad8ff,#b07aff,#ff5a8a);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 0 6px rgba(255,255,255,.45));animation:slRb 1.2s linear infinite}
+.sl-say.bonus{background-color:transparent}
+.sl-say.bonus::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:6px;background:#080c18}
+@keyframes slRb{100%{background-position:-200% 0}}
+@media (max-height:860px){.sl-head{padding:10px 36px}}
+@media (max-height:520px) and (orientation:landscape){.sl-head{padding:8px 34px}}
 `;
 
 export function showLocked(root) {
@@ -288,7 +321,7 @@ export function openSlot(root, opts = {}) {
   root.innerHTML = `<div class="sl-app">
   <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
-    <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
+    <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-lcd" data-s="day" aria-hidden="true"><i class="sc day" style="background-image:url(images/slot/day.webp)"></i><i class="sc chance" data-src="images/slot/chance.webp"></i><i class="sc hot" data-src="images/slot/hot.webp"></i><i class="sc win" data-src="images/slot/win.webp"></i><i class="sc fest" data-src="images/slot/fest.webp"></i><b class="sl-bn"></b></div>
     <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
@@ -318,7 +351,7 @@ export function openSlot(root, opts = {}) {
   const lcdBase = () => (st0.bg > 0 ? 'fest' : 'day');
   const setLcd = (k) => { lcdS = k; const e = $('.sl-lcd'); if (e) e.dataset.s = k; };
   const lcdLoad = () => { if (lcdLoaded) return; lcdLoaded = true; for (const e of root.querySelectorAll('.sl-lcd .sc[data-src]')) e.style.backgroundImage = `url(${e.dataset.src})`; };
-  let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('big', big); sayT = sec; };
+  let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('win', big === true); sayEl.classList.toggle('bonus', big === 'bonus'); sayT = sec; };
 
   // ---------- 描く ----------
   let cw = 0, chh = 0, dpr = 1, winLines = [], winT = 0;
@@ -447,7 +480,7 @@ export function openSlot(root, opts = {}) {
     if (f === 'big' || f === 'reg') {
       setLcd('win'); $('.sl-bn').textContent = f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'; lcdTm = setTimeout(() => setLcd(lcdBase()), 3800);
       if (!lampOn) lamp();
-      say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, true); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
+      say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, 'bonus'); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
     else if (res.win > 0) { snd(f === 'sui' || f === 'bel' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[f]}! ${res.win} 枚ゲット!</b>`, 2.6, res.win >= 20); payAnim(res.win); }
     if (before > 0 && st0.bg === 0) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);

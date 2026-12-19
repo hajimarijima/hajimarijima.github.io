@@ -8,7 +8,8 @@ import { soundOn } from '../play/arcsfx.js';
 const BASE = 'sounds/medal/';
 export const GAIN = {
   A_Air_Bass: 0.32, B_PowerDown_Bass: 0.4, C_Shutter_Bass: 0.34,
-  B01_Slow_Loop: 1, B02_Fast_Loop: 0.85, B03_Rim_Loop: 0.7, B04_Wall: 0.5, B05_Pin: 0.55, B06_Drop: 0.65, B07_Launch: 0.7,
+  B01_Slow_Loop: 0.5, B02_Fast_Loop: 0.43, B03_Rim_Loop: 0.35, // 転がりは半分に（12/19 本人「ボールが転がる音もうちょっと音量小さく」）
+  B04_Wall: 0.5, B05_Pin: 0.55, B06_Drop: 0.65, B07_Launch: 0.7,
   F01_LockOn: 0.6, F02_Rush: 0.55, F03_Overheat: 0.6, F04_Rainbow: 0.6, F05_Jackpot: 0.65,
 };
 export const LOOPS = ['B01_Slow_Loop', 'B02_Fast_Loop', 'B03_Rim_Loop'];
