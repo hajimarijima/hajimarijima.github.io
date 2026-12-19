@@ -3277,6 +3277,7 @@ export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイ�
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
 //                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' } | { t: 'mtower', act: 'buy', n }（メダルの塔：上の MT。結果はここで引く）
 //                     | { t: 'slot', bet } | { t: 'slot', act: 'hi'|'buy' }（島スロット：下の SLOT。当たりとメダルはここで決める）
+//                     | { t: 'slot2', bet } | { t: 'slot2', act: 'hi'|'buy'|'trade' }（島スロット 2 台目「島ハンター」：下の SLOT2。当たり・戦い・素材はここで決める）
 //                     | { t: 'pkcup', act: 'hi'|'join'|'end' }（ポーカーの大会：下の PKC。参加料と順位の島コインはここで決める）
 // ---------- メダルの塔（medal.html。12/18 本人：メダルを島コインに。結果はここで決める） ----------
 //   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）をメダルから引き（12/19 から。下の MT_BUY）、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
@@ -3364,6 +3365,89 @@ export function slotSpin(S, st, bet, rnd) {
   else if (inB && bg === 0) { if (s.bk === 'big') { bt = kr ? 'win' : 'lose'; ru = kr ? S.rush.games : 0; } kr = 0; }
   else if (inR && ru === 0) bt = 'out';
   return { flag, sub, bet: b, free, cost: free ? 0 : b, win, rush: inR, bt, st: { bg, bk, rp: flag === 'rpl' ? b : 0, ru, kr } };
+}
+// ---------- 島スロット 2 台目「島ハンター」（仮の名前。slot2.html。12/19 本人「モンスターと戦ったり…」「一旦それでちょっと作ってみて」） ----------
+//   POST /play/coin { t: 'slot2', bet }（1〜3 枚）：ふだんは当たりをここで引き、かけたメダルを引いて払い出しを足す。チャンス・ラッシュの間はただ（bet は見ない。入った時の枚数）。
+//   { act: 'hi' }：読むだけ。{ act: 'buy', n }：塔と同じ（島コイン MT_BUY.coin×n → メダル MT_BUY.medal×n）。{ act: 'trade', id }：素材を交換所の品（SLOT2_EXCH）に替える。
+//   メダルは塔・1 台目と同じ mt:<村人> の m。この台の数は同じ所の s2 に { d: その日, n: その日に回したふだんの数, at: 最後に回した時刻, st: 状態（下の slot2Spin）, mat: 素材, zk: 図鑑（倒した数）, ti: 称号 }。
+//   書くのは mt: を 1 回 1 回だけ。config.slot2.on が false の間は管理者（staff）だけ。数は config.slot2 で上書き（js/slot2/rules.js の slot2Cfg と同じ）。
+//   SLOT2_DEF・slot2Cfg・slot2Spin・SLOT2_MON・SLOT2_EXCH は js/slot2/rules.js の DEF・slot2Cfg・spin・MON・EXCH と同じ（テストで確かめる）。払い戻しは平均 96.6%
+//   交換した着せ替え・インテリアは、ガチャと同じ入れ方（day.gains の own。毎日の更新で持ち物へ）。称号はこの台の記録（s2.ti）に入る
+export const SLOT2_DEF = {
+  on: false, perDay: 1000, gapMs: 1500,
+  p: { rpl: 8978, hone: 5243, kiba: 1966, uro: 786, kou: 393, chn: 328, big: 82, pre: 8 },
+  pc: { rpl: 6554, hone: 19661, kiba: 13107, uro: 6554, kou: 3277, big: 1311 },
+  pr: { rpl: 6554, hone: 19661, kiba: 13107, uro: 6554, kou: 3277, big: 1311 },
+  pay: { hone: 2, kiba: 3, uro: 6, kou: 10, chn: 0, big: 15, pre: 15 },
+  dmg: { hone: 1, kiba: 2, uro: 3, kou: 4, big: 8 },
+  chp: 6, cg: 3,
+  hp: [6, 10, 14], life: [2, 4, 7],
+  rw: { c: 10, t: [16, 30, 60] },
+  tw: [60, 30, 10],
+};
+export const SLOT2_MON = [['zombie', 0], ['skeleton', 0], ['spider', 0], ['wolf', 0], ['boss', 1], ['b75', 1], ['r_snake', 1], ['b100', 1], ['r_fiend', 2], ['r_yeti', 2], ['r_eye', 2], ['r_angel', 2]];
+export const SLOT2_MAT = ['kiba', 'uro', 'kou'];
+export const SLOT2_EXCH = [
+  { id: 'x_bandana', kind: 'look', item: 'L067', name: '赤いバンダナ', cost: { kiba: 4 } },
+  { id: 'x_hhat', kind: 'look', item: 'L139', name: '狩人の帽子', cost: { kiba: 6 } },
+  { id: 'x_hwear', kind: 'look', item: 'L134', name: '狩人の服', cost: { kiba: 8, uro: 2 } },
+  { id: 'x_lantern', kind: 'look', item: 'L104', name: 'ランタン', cost: { uro: 3 } },
+  { id: 'x_cape', kind: 'look', item: 'L083', name: '騎士のマント', cost: { kiba: 4, uro: 6 } },
+  { id: 'x_horn', kind: 'look', item: 'L031', name: '悪魔のツノ', cost: { uro: 5, kou: 1 } },
+  { id: 'x_wing', kind: 'look', item: 'L088', name: '竜の翼', cost: { uro: 6, kou: 4 } },
+  { id: 'x_crown', kind: 'look', item: 'L033', name: '金の王冠', cost: { kou: 6 } },
+  { id: 'x_candle', kind: 'room', item: 'F:candle', name: 'ろうそく', cost: { kiba: 2 } },
+  { id: 'x_crate', kind: 'room', item: 'F:crate', name: '木箱', cost: { kiba: 3 } },
+  { id: 'x_chest', kind: 'room', item: 'F:treasure_chest', name: '宝箱', cost: { kiba: 5, uro: 1 } },
+  { id: 'x_fire', kind: 'room', item: 'F:fireplace', name: 'だんろ', cost: { uro: 4 } },
+  { id: 'x_t1', kind: 'title', item: 't_hunter', name: '島の狩人', cost: { kiba: 10, uro: 4 } },
+  { id: 'x_t2', kind: 'title', item: 't_master', name: '狩りの達人', cost: { uro: 10, kou: 3 } },
+];
+const SL2_FN = ['rpl', 'hone', 'kiba', 'uro', 'kou', 'chn', 'big', 'pre'], SL2_FR = ['rpl', 'hone', 'kiba', 'uro', 'kou', 'big'];
+const SL2_ST0 = { md: 'n', b: 0, rp: 0, mon: '', hp: 0, mh: 0, lf: 0, ml: 0, g: 0, k: 0 };
+export function slot2Cfg(c) {
+  const o = c && typeof c === 'object' ? c : {}, D = SLOT2_DEF, ok = slOk, okA = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every((x) => ok(x, lo, hi));
+  const tab = (src, def, keys) => { const r = {}; let sum = 0; for (const k of keys) { const x = src && src[k]; r[k] = ok(x, 0, 65536) ? x : def[k] || 0; sum += r[k]; } return sum <= 65536 ? r : { ...def }; };
+  const num = (src, def, lo, hi) => { const r = {}; for (const k of Object.keys(def)) r[k] = src && ok(src[k], lo, hi) ? src[k] : def[k]; return r; };
+  const rw = o.rw && typeof o.rw === 'object' ? o.rw : {};
+  return {
+    on: !!o.on, perDay: ok(o.perDay, 1, 100000) ? o.perDay : D.perDay, gapMs: ok(o.gapMs, 0, 60000) ? o.gapMs : D.gapMs,
+    p: tab(o.p, D.p, SL2_FN), pc: tab(o.pc, D.pc, SL2_FR), pr: tab(o.pr, D.pr, SL2_FR),
+    pay: num(o.pay, D.pay, 0, 100), dmg: num(o.dmg, D.dmg, 0, 50),
+    chp: ok(o.chp, 1, 99) ? o.chp : D.chp, cg: ok(o.cg, 1, 10) ? o.cg : D.cg,
+    hp: okA(o.hp, 3, 1, 99) ? o.hp.slice() : D.hp.slice(), life: okA(o.life, 3, 1, 20) ? o.life.slice() : D.life.slice(),
+    rw: { c: ok(rw.c, 0, 500) ? rw.c : D.rw.c, t: okA(rw.t, 3, 0, 500) ? rw.t.slice() : D.rw.t.slice() },
+    tw: okA(o.tw, 3, 0, 100) && o.tw.reduce((a, x) => a + x, 0) > 0 ? o.tw.slice() : D.tw.slice(),
+  };
+}
+export function slot2Spin(S, st, bet, rnd) {
+  const s = { ...SL2_ST0, ...(st || {}) }, ev = {};
+  const drawF = (tab, keys) => { let r = Math.floor(rnd() * 65536); for (const k of keys) { const n = tab[k] || 0; if (r < n) return k; r -= n; } return 'none'; };
+  const tierOf = (k) => { const m = SLOT2_MON.find((x) => x[0] === k); return m ? m[1] : 0; };
+  const pickTier = () => { const sm = S.tw[0] + S.tw[1] + S.tw[2]; let r = rnd() * sm; for (let t = 0; t < 3; t++) { if (r < S.tw[t]) return t; r -= S.tw[t]; } return 0; };
+  const pickMon = (t) => { const l = SLOT2_MON.filter((m) => m[1] === t); return l[Math.min(l.length - 1, Math.floor(rnd() * l.length))][0]; };
+  const fight = (x, t) => { const mon = pickMon(t); return { ...x, md: 'r', mon, hp: S.hp[t], mh: S.hp[t], lf: S.life[t], ml: S.life[t], g: 0 }; };
+  if (s.md === 'c' || s.md === 'r') {
+    const b = s.b > 0 ? s.b : 1, flag = drawF(s.md === 'c' ? S.pc : S.pr, SL2_FR), d = S.dmg[flag] || 0;
+    let win = (S.pay[flag] || 0) * b, n = { ...s };
+    n.hp = Math.max(0, s.hp - d); ev.dmg = d;
+    if (s.md === 'c') n.g = s.g - 1;
+    else if (flag === 'none') { n.lf = s.lf - 1; ev.atk = 1; }
+    if (n.hp <= 0) {
+      const t = s.md === 'c' ? 0 : tierOf(s.mon), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = SLOT2_MAT[t];
+      win += rw; ev.kill = s.mon; ev.rw = rw; ev.drop = { [m]: 1 + (rnd() < 0.3 ? 1 : 0) };
+      n = fight({ ...n, k: s.k + 1 }, pickTier()); ev.next = n.mon;
+      if (s.md === 'c') ev.start = 'r';
+    } else if (s.md === 'c' && n.g <= 0) { ev.esc = 1; n = { ...SL2_ST0 }; }
+    else if (s.md === 'r' && n.lf <= 0) { ev.lose = 1; n = { ...SL2_ST0 }; }
+    return { flag, sub: '', bet: b, free: true, cost: 0, win, st: n, ev };
+  }
+  const free = s.rp > 0, b = free ? s.rp : bet, flag = drawF(S.p, SL2_FN), win = (S.pay[flag] || 0) * b;
+  let n = { ...SL2_ST0, rp: flag === 'rpl' ? b : 0 };
+  if (flag === 'chn') { const mon = pickMon(0); n = { ...SL2_ST0, md: 'c', b, mon, hp: S.chp, mh: S.chp, g: S.cg }; ev.start = 'c'; }
+  else if (flag === 'big') { n = fight({ ...SL2_ST0, b }, pickTier()); ev.start = 'r'; }
+  else if (flag === 'pre') { n = fight({ ...SL2_ST0, b }, 2); ev.start = 'r'; }
+  return { flag, sub: '', bet: b, free, cost: free ? 0 : b, win, st: n, ev };
 }
 // ---------- ポーカーの大会（poker.html。12/19 本人「大会では参加島コインがあって、後で順位で配布がいいかな。時間ごとにチップ要求増えるように」） ----------
 //   POST /play/coin { t: 'pkcup', act: 'hi' }（読むだけ）| { act: 'join' }（参加料 fee を引いて、大会の id と始めた時刻を残す）| { act: 'end', id, rank }（順位で島コインを足す）
@@ -3562,6 +3646,51 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const r = slotSpin(S, s, bet, wsRnd(env)); // 当たりはここで決める（画面の報告は使わない）
     w.m += r.win - r.cost; Object.assign(s, r.st); s.n += 1; s.at = nowMs; w.s = s; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
     return view({ slot: { ...info(), flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bt: r.bt } });
+  }
+  if (t === 'slot2') { // 島スロット 2 台目「島ハンター」（上の SLOT2）
+    const S = slot2Cfg(cfg && cfg.slot2);
+    if (!S.on && !(await readJ(kv, 'staff:' + v, null))) return res({ error: 'forbidden' }, 403);
+    const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
+    if (!Number.isInteger(w.m) || w.m < 0) w.m = 0;
+    const o2 = w.s2 && typeof w.s2 === 'object' ? w.s2 : {}, obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    const s = { d: d0, n: 0, at: 0, ...o2, st: { ...SL2_ST0, ...obj(o2.st) }, mat: { ...obj(o2.mat) }, zk: { ...obj(o2.zk) }, ti: Array.isArray(o2.ti) ? o2.ti.slice() : [] };
+    if (s.d !== d0) { s.d = d0; s.n = 0; } // 回した数はその日（JST）ごと。状態・素材・図鑑はそのまま
+    const info = () => ({ betMax: 3, perDay: S.perDay, left: Math.max(0, S.perDay - s.n), medals: w.m, buy: MT_BUY, st: s.st, mat: s.mat, zk: s.zk, ti: s.ti, cfg: { pay: S.pay, dmg: S.dmg, rw: S.rw, hp: S.hp, life: S.life, chp: S.chp, cg: S.cg } });
+    const put = () => { w.s2 = s; return kv.put(mk, JSON.stringify(w)); };
+    if (body.act === 'hi') return view({ slot2: { ready: 1, ...info() } }); // 読むだけ（書かない）
+    if (body.act === 'buy') { // 島コイン → メダル（塔と同じ）
+      const n = body.n == null ? 1 : body.n;
+      if (!Number.isInteger(n) || n < 1 || n > MT_BUY.max) return res({ error: 'bad op' }, 400);
+      if (!(await pay(MT_BUY.coin * n, 'medal'))) return res({ error: '島コインが足りない' }, 400);
+      await save(); w.m += MT_BUY.medal * n; await kv.put(mk, JSON.stringify(w));
+      return view({ slot2: { ...info(), bought: MT_BUY.medal * n } });
+    }
+    if (body.act === 'trade') { // 交換所：素材を引いて、品を渡す（着せ替え・インテリアは持ち物へ・称号はこの台の記録へ）
+      const X = SLOT2_EXCH.find((x) => x.id === body.id);
+      if (!X) return res({ error: 'bad op' }, 400);
+      if (!Object.entries(X.cost).every(([k, n]) => (s.mat[k] | 0) >= n)) return res({ error: '素材が足りない', slot2: info() }, 400);
+      if (X.kind === 'title' && s.ti.includes(X.item)) return res({ error: 'もう持っている', slot2: info() }, 400);
+      if (X.kind === 'look') {
+        const P = await wsPending(kv, env, v, nowMs), L = simulate(cfg, P.L0, P.gains, [...P.ops, ...(day.gains || []).filter((g) => g && !P.ops.some((o) => o.id === g.id))]).L;
+        if ((Array.isArray(L.looks) ? L.looks : []).includes(X.item)) return res({ error: 'もう持っている', slot2: info() }, 400);
+      }
+      for (const [k, n] of Object.entries(X.cost)) s.mat[k] = (s.mat[k] | 0) - n;
+      if (X.kind === 'title') s.ti.push(X.item);
+      else { (day.gains = day.gains || []).push({ id: rid(), t: 'own', kind: X.kind, item: X.item, name: X.name, at: new Date(nowMs).toISOString() }); await save(); }
+      await put();
+      return view({ slot2: { ...info(), got: { id: X.id, kind: X.kind, item: X.item, name: X.name } } });
+    }
+    const bet = body.bet, inHunt = s.st.md === 'c' || s.st.md === 'r';
+    if (!inHunt && (!Number.isInteger(bet) || bet < 1 || bet > 3)) return res({ error: 'bad op' }, 400);
+    if (!inHunt && s.n >= S.perDay) return res({ error: 'limit' }, 429); // 数えるのはふだんの回だけ（狩りの途中では止めない）
+    if (s.at && nowMs - s.at < S.gapMs) return res({ error: 'fast' }, 429); // 連打
+    if (!inHunt && !(s.st.rp > 0) && w.m < bet) return res({ error: 'メダルが足りない', slot2: info() }, 400);
+    const r = slot2Spin(S, s.st, inHunt ? 1 : bet, wsRnd(env)); // 当たり・ダメージ・ドロップはここで決める（画面の報告は使わない）
+    w.m += r.win - r.cost; s.st = r.st; if (!inHunt) s.n += 1; s.at = nowMs;
+    if (r.ev.drop) for (const [k, n] of Object.entries(r.ev.drop)) s.mat[k] = (s.mat[k] | 0) + n;
+    if (r.ev.kill) { s.zk[r.ev.kill] = (s.zk[r.ev.kill] | 0) + 1; if (!s.ti.includes('t_zukan') && SLOT2_MON.every(([k]) => s.zk[k] > 0)) { s.ti.push('t_zukan'); r.ev.zukan = 1; } } // 図鑑が全部そろったら称号
+    await put(); // 書くのは mt: を 1 回だけ
+    return view({ slot2: { ...info(), flag: r.flag, bet: r.bet, free: r.free, win: r.win, ev: r.ev } });
   }
   if (t === 'pkcup') { // ポーカーの大会（上の PKC）
     const P = pkcCfg(cfg && cfg.pokerCup);
