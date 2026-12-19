@@ -6,6 +6,7 @@
 //   よその機種・ゲームの名前・キャラ・見た目はまねしない（島オリジナル）。
 import * as R from './rules.js';
 import { brushWord, brushPreload, brushBack, BRUSH_CSS } from '../slot/brush.js';
+import { makeAuto, AUTO_BTN, AUTO_CSS } from '../slot/auto.js';
 import { ENEMIES } from '../dungeon/rules.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
 import { snd, sndUnlock, loopLevels, loopStop, cutIn } from '../medal/snd.js';
@@ -358,7 +359,7 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 `;
 
 export function showLocked(root) {
-  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS + AUTO_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
   root.innerHTML = `<div class="sl-wait"><div><span>島ハンターは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
@@ -366,7 +367,7 @@ const ENE = (k) => ENEMIES[k] || { name: k, look: { kind: 'mob', mob: 'zombie' }
 const PAYROWS = (S) => [['r7', `${S.pay.big} 枚＋狩りラッシュ`], ['b7', `${S.pay.pre} 枚＋強敵ラッシュ`], ['bar', '狩りのチャンス'], ['kou', `${S.pay.kou} 枚`], ['uro', `${S.pay.uro} 枚`], ['kiba', `${S.pay.kiba} 枚`], ['hone', `${S.pay.hone} 枚`], ['yaku', 'もう 1 回ただ']];
 
 export function openSlot2(root, opts = {}) {
-  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS + AUTO_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
   const live = typeof opts.backend === 'function', info = opts.info || {};
   const S = R.slot2Cfg(info.cfg || {}), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const matImg = (k) => `<img src="${sprURL(k, 2)}" alt="${R.MAT_NAME[k]}">`;
@@ -375,13 +376,13 @@ export function openSlot2(root, opts = {}) {
   root.innerHTML = `<div class="sl-app">
   <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div>
   <div class="h2-wipe" aria-hidden="true"><i></i><i></i><b></b></div><div class="h2-ch" aria-hidden="true"><i class="bg"></i><img class="face" alt=""><span class="cw1"></span><span class="cw2"></span></div>
-  <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島ハンター</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島ハンター</b><button type="button" class="sl-snd" aria-label="音"></button><button type="button" class="sl-snd sl-help" aria-label="払い出しの表・図鑑・装備">？</button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-cab">
     <div class="sl-head"><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><b>島ハンター</b></div><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-lcd" aria-hidden="true"><span class="h2-mode"></span><span class="h2-life"></span><div class="h2-foe"><b></b><span class="h2-hp"><i></i></span></div><b class="sl-cap"></b><div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
-      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表・図鑑・装備">？</button></div>
+      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button>${AUTO_BTN}</div>
       <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="plate"></span><span class="gro"></span><span class="arm"><span class="rod"></span><span class="knob"></span></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
     </div>
     <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:14px"></i><i style="left:30px;animation-delay:.12s"></i><i style="left:22px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>${BUY.coin} でメダル ${BUY.medal}</span></button><button type="button" class="sl-mat" aria-label="素材と装備"></button></div>
@@ -575,11 +576,14 @@ export function openSlot2(root, opts = {}) {
     if (!live) { got(demoSpin(b)); return true; }
     opts.backend({ t: 'slot2', bet: b }).then((j) => { if (j && j.slot2 && j.slot2.flag) got(j); else throw new Error('bad'); })
       .catch((e) => { pending = false; phase = 'stopping'; for (const L of RL) L.tgt = Math.floor(L.x); res = { flag: 'none', bet: b, win: 0, err: true, ev: {} };
-        if (e && e.body && e.body.slot2 && Number.isFinite(e.body.slot2.medals)) W.n = e.body.slot2.medals;
+        if (e && e.body && e.body.slot2 && Number.isFinite(e.body.slot2.medals)) W.n = e.body.slot2.medals; auto.err(e);
         say(e && e.code === 'limit' ? 'きょうの回数はおしまい' : e && e.code === 'fast' ? '少し待ってね' : e && /メダルが足りない/.test(String(e.code)) ? 'メダルが<b>足りません</b>' : 'うまく回せませんでした', 3); drawUI(); });
     return true;
   }
   lever.onclick = () => pull();
+  // オート（12/19 本人「島スロットと島ハンター両方ともに、オート機能」）：止める条件は js/slot/auto.js
+  const auto = makeAuto({ btn: $('.sl-auto'), say, drawUI: () => drawUI(), pull, press,
+    state: () => ({ medals: W.n, bet: bet || lastBet, left, spin: phase === 'spin' && !!res && !res.err, stopped: RL.filter((L) => L.stop != null || L.tgt != null).length, next: RL.findIndex((L) => L.stop == null && L.tgt == null), free: st0.rp > 0, hunt: hunting(), counts: !hunting(), ready: phase === 'idle' && !pending && !busy && !buying && !forging && Date.now() > stairEnd && !chEl.classList.contains('on') }) });
   function planStep() { // 前ぶれの段（レバーのあと・止めるたび）
     if (!plan || phase !== 'spin' || planI >= plan.steps - 1) return;
     planI++; const last = planI === plan.steps - 1, h = Math.max(0, plan.heat - (plan.steps - 1 - planI));
@@ -684,6 +688,7 @@ export function openSlot2(root, opts = {}) {
   }
   function tick(dt) {
     if (phase === 'spin' || phase === 'stopping') spinT += dt;
+    auto.tick(dt);
     let moving = 0;
     for (let r = 0; r < 3; r++) {
       const L = RL[r];

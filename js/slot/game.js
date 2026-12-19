@@ -8,6 +8,7 @@ import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js
 import { snd, sndUnlock, loopLevels, loopStop, cutIn, sndOut } from '../medal/snd.js';
 import { createBgm } from './bgm.js';
 import { brushWord, brushPreload, brushBack, BRUSH_CSS } from './brush.js';
+import { makeAuto, AUTO_BTN, AUTO_CSS } from './auto.js';
 
 // ---------- ドット絵（16×16。. は透明） ----------
 const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', s: '#e8a018', S: '#9a5a08', l: '#fffbe0', b: '#2a6ae8', B: '#143c9a', g: '#3ab040', G: '#17702a', p: '#8a3ac8', P: '#4a1a80', m: '#d8a0ff', c: '#3ad0f0', C: '#1a7ab0', o: '#ff9a3a' };
@@ -468,7 +469,7 @@ const LCD_FACE = (i) => `images/slot/face${i + 1}.webp`;
 const t3 = (t) => `<b class="t3" data-t="${t}"><s>${t}</s><i>${t}</i></b>`; // 立体の字（字は手元の決まった言葉だけ）
 
 export function showLocked(root) {
-  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS + AUTO_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
   root.innerHTML = `<div class="sl-wait"><div><span>スロットは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
@@ -476,18 +477,18 @@ const PAYROWS = (pay, games) => [['r7', 'r7', 'r7', `${pay.big} 枚＋ボーナ�
   ['sui', 'sui', 'sui', `${pay.sui} 枚`], ['bel', 'bel', 'bel', `${pay.bel} 枚`], ['bud', 'bud', 'bud', `${pay.bud} 枚`], ['che', null, null, `${pay.che} 枚`], ['rpl', 'rpl', 'rpl', 'もう 1 回ただ']];
 
 export function openSlot(root, opts = {}) {
-  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
+  const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS + AUTO_CSS; setTimeout(() => brushPreload(['大当確定', '島祭突入', '入江突入', '激熱確定', '確変突入']), 1200); document.head.append(st);
   const live = typeof opts.backend === 'function', info = opts.info || {};
   const S = R.slotCfg({ pay: info.pay, games: info.games, rush: { games: info.rushG } }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
   const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
   root.innerHTML = `<div class="sl-app">
-  <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div><div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div><div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><button type="button" class="sl-snd sl-help" aria-label="払い出しの表">？</button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
     <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-lcd" data-s="day" data-k="day" aria-hidden="true">${LCD_HTML}<span class="sl-step"><i></i><i></i><i></i><i></i></span><b class="sl-cap"></b><span class="sl-cut"><img alt=""><b></b></span><b class="sl-bn"></b><div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
-      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表">？</button></div>
+      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button>${AUTO_BTN}</div>
       <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="plate"><i></i><i></i></span><span class="gro"></span><span class="arm"><span class="rod"></span><span class="knob"></span></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
     </div>
     <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:22px"></i><i style="left:40px;animation-delay:.12s"></i><i style="left:31px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>島コイン${BUY.coin}でメダル${BUY.medal}</span></button></div>
@@ -681,11 +682,14 @@ export function openSlot(root, opts = {}) {
     if (!live) { got(demoSpin(b)); return true; }
     opts.backend({ t: 'slot', bet: b }).then((j) => { if (j && j.slot && j.slot.flag) got(j); else throw new Error('bad'); })
       .catch((e) => { pending = false; phase = 'stopping'; for (const L of RL) { L.tgt = Math.floor(L.x); } res = { flag: 'none', bet: b, win: 0, err: true };
-        if (e && e.body && e.body.slot && Number.isFinite(e.body.slot.medals)) W.n = e.body.slot.medals;
+        if (e && e.body && e.body.slot && Number.isFinite(e.body.slot.medals)) W.n = e.body.slot.medals; auto.err(e);
         say(e && e.code === 'limit' ? 'きょうの回数はおしまい' : e && e.code === 'fast' ? '少し待ってね' : e && /メダルが足りない/.test(String(e.code)) ? 'メダルが<b>足りません</b>' : 'うまく回せませんでした', 3); drawUI(); });
     return true;
   }
   lever.onclick = () => pull();
+  // オート（12/19 本人「島スロットと島ハンター両方ともに、オート機能」）：止める条件は js/slot/auto.js
+  const auto = makeAuto({ btn: $('.sl-auto'), say, drawUI: () => drawUI(), pull, press,
+    state: () => ({ medals: W.n, bet: bet || lastBet, left, spin: phase === 'spin' && !!res && !res.err, stopped: RL.filter((L) => L.stop != null || L.tgt != null).length, next: RL.findIndex((L) => L.stop == null && L.tgt == null), free: st0.rp > 0, counts: true, ready: phase === 'idle' && !pending && !buying && Date.now() > stairEnd }) });
   let lampOn = false;
   function lamp() { if (lampOn) return; lampOn = true; coco.classList.add('on'); cutIn(); cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); } // 告知：B → 1.5 秒後に F05（Guide のとおり）
 
@@ -742,7 +746,11 @@ export function openSlot(root, opts = {}) {
   let last = performance.now();
   function frame(tm) {
     const dt = Math.min(0.05, Math.max(0, (tm - last) / 1000)); last = tm;
+    tick(dt); requestAnimationFrame(frame);
+  }
+  function tick(dt) { // 1 コマ分すすめる（画面が裏で止まっている時の確かめ用 seek からも呼ぶ）
     if (phase === 'spin' || phase === 'stopping') spinT += dt;
+    auto.tick(dt);
     let moving = 0;
     for (let r = 0; r < 3; r++) {
       const L = RL[r];
@@ -761,7 +769,6 @@ export function openSlot(root, opts = {}) {
     if (sayT > 0) { sayT -= dt; if (sayT <= 0) sayEl.classList.remove('on'); }
     if (shownN !== W.n) drawUI();
     draw();
-    requestAnimationFrame(frame);
   }
   drawUI(); requestAnimationFrame(frame);
   say(live ? '<b>メダル</b>で遊ぶよ' : '見本（手元だけ）', 2.6);
@@ -782,6 +789,6 @@ export function openSlot(root, opts = {}) {
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
     force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, fx: (sc, h, tx, face, sec) => fx(sc, h, tx, face, sec), stair: (w, h, sc) => stair(w, h, sc), battle: (win, k) => battle(win, k), rush: (n) => { st0.ru = n; drawUI(); }, forceKr: (v) => { forceKr = v; }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
-    seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
+    seek: (sec) => { for (let i = 0; i < sec * 60; i++) tick(1 / 60); },
   };
 }

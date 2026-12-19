@@ -141,6 +141,18 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     { const B = await imp('js/slot/brush.js'), g1 = read('js/slot/game.js'); for (const [w, id] of Object.entries(B.BRUSH_WORDS)) { assert.strictEqual([...w].length, 4); for (let i = 0; i < 4; i++) { const f = path.join(ROOT, 'images/slot/brush', `${id}_${i}.webp`); assert.ok(fs.existsSync(f) && fs.statSync(f).size < 20000, '毛筆の字の絵：' + w); } assert.ok(g.includes(`'${w}'`) || g1.includes(`'${w}'`), '使う言葉：' + w); }
       for (const s of [g, g1]) assert.ok(/brushWord\(tx\)/.test(s) && /brushBack\(\)/.test(s) && /BRUSH_CSS/.test(s), '両方の台で毛筆の字・集中線・火の粉'); assert.ok(!read('sw.js').includes('images/slot/brush'), '最初の読み込みに入れない'); }
     assert.ok(/<div class="sl-name"><b>島ハンター<\/b><\/div>/.test(g), '看板の左右の飾りはなし');
+    { // オート（両方の台）：止まる条件・ボタン・受け口のエラー・装備は押さない
+      const A = await imp('js/slot/auto.js'), g1 = read('js/slot/game.js'), as = read('js/slot/auto.js');
+      assert.deepStrictEqual(A.autoNext({ on: true, medals: 3, bet: 3, left: 5 }), { go: true, why: '' });
+      assert.strictEqual(A.autoNext({ on: true, medals: 2, bet: 3, left: 5 }).why, 'medal', 'メダルが BET に足りない');
+      assert.strictEqual(A.autoNext({ on: true, medals: 0, bet: 3, left: 5, free: true }).go, true, 'リプレイはただ');
+      assert.strictEqual(A.autoNext({ on: true, medals: 9, bet: 3, left: 0 }).why, 'limit', 'その日の回数の上限');
+      assert.strictEqual(A.autoNext({ on: true, medals: 0, bet: 3, left: 0, hunt: true, counts: false }).go, true, '狩りの間はただ・日の数に数えない');
+      assert.strictEqual(A.autoNext({ on: false, medals: 9, bet: 1, left: 9 }).why, 'off');
+      assert.ok(/visibilitychange/.test(as) && /pagehide/.test(as) && /code === 'fast'/.test(as) && !/forge|'next'|act:/.test(as), '画面を離れたら止める・早すぎたら待つ・装備は押さない');
+      for (const s of [g, g1]) assert.ok(/\$\{AUTO_BTN\}/.test(s) && /auto\.tick\(dt\)/.test(s) && /auto\.err\(e\)/.test(s) && /AUTO_CSS/.test(s) && /class="sl-snd sl-help"/.test(s), '両方の台にオート（？は上の帯へ）');
+      assert.ok(/Date\.now\(\) > stairEnd/.test(g) && /!busy/.test(g) && /!chEl\.classList\.contains\('on'\)/.test(g) && /Date\.now\(\) > stairEnd/.test(g1), '演出・戦い・カットインの途中は待つ');
+    }
     assert.ok(/function wipe\(/.test(g) && /async function chapter\(/.test(g) && /'slash'/.test(g) && /'door'/.test(g), '場面の切りかえと編のカットイン');
     assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
     const hs = read('js/slot2/huntsnd.js');
