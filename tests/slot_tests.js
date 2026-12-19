@@ -106,12 +106,20 @@ module.exports = function slotTests({ t, at, ROOT }) {
   at('島スロット：液晶の演出（熱い演出はボーナスの時に多く、はずれではごくたまに・絵は images/slot の小さい webp・最初の読み込みに入れない）', async () => {
     const R = await imp('js/slot/rules.js');
     let seed = 9; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const freq = (flag) => { const c = { hot: 0, chance: 0, '': 0 }; for (let i = 0; i < 100000; i++) c[R.lcdPick(flag, rnd)]++; return c; };
-    const n = freq('none'), b = freq('big'); assert.ok(n.hot / 1e5 <= 0.01, 'はずれの熱い演出は 1% 以下 ' + n.hot); assert.ok(b.hot / 1e5 >= 0.5, 'ボーナスの時は半分以上が熱い演出');
+    // 当たり・はずれごとの出やすさ（表：R.LCD_T）を、10 万回まわして確かめる
+    const stat = (flag) => { const c = { on: 0, h: [0, 0, 0, 0, 0], s4: 0, pre: 0, cut: 0 }; for (let i = 0; i < 100000; i++) { const p = R.lcdPlan(flag, rnd); if (!p) continue; c.on++; c.h[p.heat]++; if (p.steps === 4) c.s4++; if (p.pre) c.pre++; if (p.cut >= 0) c.cut++;
+      assert.ok(p.steps >= 1 && p.steps <= 4 && p.seq.length === p.steps, '段は 1〜4'); for (let k = 1; k < p.seq.length; k++) { assert.ok(p.seq[k].h >= p.seq[k - 1].h, '色は段ごとに上がる'); assert.notStrictEqual(p.seq[k].sc, p.seq[k - 1].sc, '続けて同じ絵にしない'); }
+      assert.strictEqual(p.seq[p.seq.length - 1].h, p.heat); if (p.pre) assert.ok(R.LCD_SC.premium.includes(p.seq[p.seq.length - 1].sc)); } return c; };
+    for (const fl of ['none', 'bud', 'rpl', 'che', 'bel', 'sui']) { const c = stat(fl); assert.strictEqual(c.h[3] + c.h[4], 0, fl + '：はずれ・小役で金と虹は出ない'); assert.strictEqual(c.pre, 0, fl + '：プレミアは出ない'); }
+    const n = stat('none'), b = stat('big'), g2 = stat('reg');
+    assert.ok(n.on / 1e5 <= 0.05, 'はずれの演出は 5% 以下 ' + n.on); assert.ok(n.h[2] / 1e5 <= 0.004, 'はずれの熱い（赤）は 0.4% 以下 ' + n.h[2]); assert.ok(n.s4 / 1e5 <= 0.0005, 'はずれで 4 段目はほぼ出ない');
+    assert.ok(b.on / 1e5 >= 0.85 && g2.on / 1e5 >= 0.85, 'ボーナスの時はほぼ演出が出る'); assert.ok((b.h[2] + b.h[3] + b.h[4]) / b.on >= 0.75, 'ボーナスの時は赤から上が多い'); assert.ok(b.h[4] > 0 && b.pre > 0, '虹・プレミアはボーナスの時に出る');
     const pB = (R.DEF.p.big + R.DEF.p.reg) / 65536, pN = 1 - Object.values(R.DEF.p).reduce((a, x) => a + x, 0) / 65536;
-    assert.ok(pB * 0.55 / (pB * 0.55 + pN * R.LCD_P.none.hot) > 0.35, '熱い演出が出たらボーナスのことが多い');
+    assert.ok(pB * (b.h[2] / 1e5) / (pB * (b.h[2] / 1e5) + pN * (n.h[2] / 1e5)) > 0.35, '赤が出たらボーナスのことが多い');
+    assert.ok(pB * (b.s4 / 1e5) / (pB * (b.s4 / 1e5) + pN * (n.s4 / 1e5)) > 0.8, '4 段目まで行ったらほぼボーナス');
     const g = read('js/slot/game.js'), sw = read('sw.js');
-    for (const k of ['day', 'chance', 'hot', 'win', 'fest']) { const p = path.join(ROOT, 'images', 'slot', k + '.webp'); assert.ok(fs.statSync(p).size <= 150 * 1024, k + ' は 150KB 以下'); assert.ok(!sw.includes('images/slot/' + k), 'sw.js の最初の読み込みに入れない'); }
-    assert.ok(/R\.lcdPick\(s\.flag/.test(g) && /sl-lcd/.test(g) && !/video\//.test(g), '場面は受け口の当たりから選ぶ・video/ は使わない');
+    const imgs = ['day', 'win', ...R.LCD_SC.chance, ...R.LCD_SC.hot, ...R.LCD_SC.premium, ...R.LCD_SC.big, ...R.LCD_SC.reg, ...Array.from({ length: R.LCD_FACES }, (_, i) => 'face' + (i + 1))];
+    for (const k of imgs) { const p = path.join(ROOT, 'images', 'slot', k + '.webp'); assert.ok(fs.existsSync(p), k + '.webp がある'); assert.ok(fs.statSync(p).size <= 150 * 1024, k + ' は 150KB 以下'); assert.ok(!sw.includes('images/slot/' + k), 'sw.js の最初の読み込みに入れない'); }
+    assert.ok(/R\.lcdPlan\(s\.flag/.test(g) && /sl-lcd/.test(g) && !/video\//.test(g), '場面は受け口の当たりから選ぶ・video/ は使わない');
   });
 };

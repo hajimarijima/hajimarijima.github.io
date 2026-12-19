@@ -104,17 +104,43 @@ function feasible(f, bet, flag, sub) {
   return rec(0);
 }
 
-// ---------- 液晶の演出（12/19 本人「スロットの上の動画的な演出」） ----------
-//   受け口が決めた当たり（flag）から、回している間に出す場面を選ぶ。'' はふだんのまま。
-//   熱い演出（hot）はボーナスの時に多く、はずれの時はごくたまに（出しすぎない）。チャンス（chance）は小役・リプレイの時に少し。
-export const LCD_P = {
-  big: { hot: 0.6, chance: 0.25 }, reg: { hot: 0.55, chance: 0.25 },
-  rpl: { chance: 0.2 }, bel: { chance: 0.3 }, sui: { chance: 0.35 }, che: { chance: 0.25 }, bud: { chance: 0.05 },
-  none: { hot: 0.004, chance: 0.03 },
+// ---------- 液晶の演出（12/19 本人「スロットの上の動画的な演出」「もっと増やして演出」） ----------
+//   受け口が決めた当たり（flag）から、回している間の演出の筋書き（lcdPlan）を決める。null はふだんのまま。
+//   熱さの色 HEAT は 0 青 → 1 緑 → 2 赤 → 3 金 → 4 虹。金と虹はボーナスの時だけ（虹はボーナス確定）。
+//   段（step）は 1〜4：レバーで 1 段目、リールを止めるたびに 1 段ずつ上がる。4 段目まで行くのはほぼボーナス。
+//   はずれの時は、赤（熱い場面）が出すぎないようにする。プレミア（金のカメ・虹の島）はボーナスの時だけ、ごくまれ。
+export const HEAT = ['blue', 'green', 'red', 'gold', 'rainbow'];
+export const LCD_SC = {
+  chance: ['chance', 'c_gull', 'c_wind', 'c_run', 'c_wave'], // 前ぶれ（青・緑）
+  hot: ['hot', 'h_meteor', 'h_volcano', 'h_whale'], // 熱い（赤から上）
+  premium: ['p_gold', 'p_rainbow'], // プレミア（ボーナス確定）
+  big: ['fest', 'b_party'], reg: ['b_lagoon'], // ボーナス中
 };
-export function lcdPick(flag, rnd) {
-  const p = LCD_P[flag] || LCD_P.none, u = rnd();
-  if (u < (p.hot || 0)) return 'hot';
-  if (u < (p.hot || 0) + (p.chance || 0)) return 'chance';
-  return '';
+export const LCD_FACES = 4;
+//   on＝演出が出る割合、heat＝出た時の色の割合、step＝出た時の段の割合、cut＝村人のカットイン、pre＝プレミア
+export const LCD_T = {
+  bonus: { on: 0.92, heat: [0.04, 0.12, 0.34, 0.34, 0.16], step: [0.08, 0.2, 0.32, 0.4], cut: 0.6, pre: 0.03 },
+  small: { on: 0.3, heat: [0.55, 0.35, 0.1, 0, 0], step: [0.55, 0.35, 0.1, 0], cut: 0.2, pre: 0 },
+  none: { on: 0.035, heat: [0.62, 0.32, 0.06, 0, 0], step: [0.62, 0.3, 0.075, 0.005], cut: 0.12, pre: 0 },
+};
+export const LCD_LINE = ['なにか来る…?', 'くるか!?', 'あつい!!', 'まちがいない!!', 'おめでとう!!'];
+export const lcdKind = (flag) => (flag === 'big' || flag === 'reg' ? 'bonus' : flag === 'rpl' || flag === 'bel' || flag === 'sui' || flag === 'che' ? 'small' : 'none');
+const pickW = (w, u) => { let a = 0; for (let i = 0; i < w.length; i++) { a += w[i]; if (u < a) return i; } return w.length - 1; };
+const pickA = (arr, u) => arr[Math.min(arr.length - 1, Math.floor(u * arr.length))];
+export function lcdPlan(flag, rnd) {
+  const t = LCD_T[lcdKind(flag)];
+  if (rnd() >= t.on) return null;
+  const pre = rnd() < t.pre;
+  const heat = pre ? 4 : pickW(t.heat, rnd()), steps = 1 + pickW(t.step, rnd());
+  // 段ごとの色（だんだん上がって、最後が heat）と場面（青・緑は前ぶれ、赤から上は熱い場面。プレミアは最後だけ）
+  const seq = []; let prev = '';
+  for (let i = 0; i < steps; i++) {
+    const h = Math.max(0, heat - (steps - 1 - i)), last = i === steps - 1, list = h >= 2 ? LCD_SC.hot : LCD_SC.chance;
+    let sc = last && pre ? pickA(LCD_SC.premium, rnd()) : pickA(list, rnd());
+    if (sc === prev) sc = list.find((x) => x !== prev) || sc; // 続けて同じ絵にしない（連続演出）
+    seq.push({ sc, h }); prev = sc;
+  }
+  const cut = rnd() < t.cut ? Math.floor(rnd() * LCD_FACES) : -1;
+  return { heat, steps, seq, cut, pre, line: LCD_LINE[heat] };
 }
+export const lcdBonusScene = (bk, rnd) => (bk === 'reg' ? pickA(LCD_SC.reg, rnd()) : pickA(LCD_SC.big, rnd()));

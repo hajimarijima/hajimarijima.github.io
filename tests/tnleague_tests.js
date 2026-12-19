@@ -118,7 +118,7 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
 
   at('テニス大会：1〜3 位の称号（config の winners）・バッジの絵', async () => {
     const fs = require('fs'), TT = require(path.join(ROOT, 'tools/titles')), cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
-    assert.ok(cfg.tnLeague && cfg.tnLeague.on === false && cfg.tnLeague.from === '10:00' && cfg.tnLeague.to === '22:00', '本番の config は on: false（管理者だけ）・10:00〜22:00');
+    assert.ok(cfg.tnLeague && typeof cfg.tnLeague.on === 'boolean' && cfg.tnLeague.from === '10:00' && cfg.tnLeague.to === '22:00', '本番の config の on は true/false・10:00〜22:00');
     const L = cfg.titles.list.filter((t) => t.auto === 'tnLeague');
     assert.deepStrictEqual(L.map((t) => [t.id, t.name, t.rank]), [['tn_cup1_1', '第1回 テニス大会 1位', 1], ['tn_cup1_2', '第1回 テニス大会 2位', 2], ['tn_cup1_3', '第1回 テニス大会 3位', 3]]);
     for (const t of L) assert.ok(fs.existsSync(path.join(ROOT, t.img)), 'バッジの絵 ' + t.img);

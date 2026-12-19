@@ -237,7 +237,7 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
   background:#04080c padding-box,linear-gradient(#f4f6f8,#8a94a0 40%,#3a4450 70%,#d8dde4) border-box;box-shadow:0 3px 8px rgba(0,0,0,.55),inset 0 0 0 2px #000}
 .sl-lcd::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:9px;background:linear-gradient(115deg,rgba(255,255,255,.22) 0,rgba(255,255,255,.06) 28%,transparent 29%),linear-gradient(transparent 50%,rgba(0,0,0,.06) 50%) 0 0/100% 3px}
 .sl-lcd .sc{position:absolute;inset:0;opacity:0;transition:opacity .45s;background-color:#0a1620;background-repeat:no-repeat;background-size:135% auto;background-position:0% 46%}
-.sl-lcd[data-s=day] .day,.sl-lcd[data-s=chance] .chance,.sl-lcd[data-s=hot] .hot,.sl-lcd[data-s=win] .win,.sl-lcd[data-s=fest] .fest{opacity:1}
+.sl-lcd .sc.on{opacity:1}
 .sl-lcd .day{animation:slPan 30s ease-in-out infinite alternate}
 .sl-lcd .fest{animation:slPan 36s ease-in-out infinite alternate}
 @keyframes slPan{0%{background-position:0% 46%}100%{background-position:100% 46%}}
@@ -252,7 +252,7 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
 @keyframes slZoom{0%{transform:scale(1)}100%{transform:scale(1.14)}}
 .sl-lcd .hot::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,230,140,.55) 48%,rgba(255,255,255,.8) 50%,rgba(255,230,140,.55) 52%,transparent 65%);background-size:300% 100%;animation:slShine 1.3s linear infinite}
 @keyframes slShine{0%{background-position:120% 0}100%{background-position:-20% 0}}
-.sl-lcd[data-s=hot]{animation:slShake .16s steps(2) infinite}
+.sl-lcd[data-k=hot]{animation:slShake .16s steps(2) infinite}
 @keyframes slShake{50%{transform:translate(1px,-1px)}}
 /* ボーナス：白く光って、花火と金の粒。文字は画面の字で */
 .sl-lcd .win{background-size:cover;background-position:50% 22%;animation:slZoom 3s ease-out infinite alternate}
@@ -303,7 +303,44 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 @keyframes slRb{100%{background-position:-200% 0}}
 @media (max-height:860px){.sl-head{padding:10px 36px}}
 @media (max-height:520px) and (orientation:landscape){.sl-head{padding:8px 34px}}
+/* 12/19 本人「もっと増やして演出」：前ぶれの種類・段（STEP）・熱さの色（青→緑→赤→金→虹）・村人のカットイン・プレミア */
+.sl-lcd .ch2{animation:slPan 8s ease-in-out infinite alternate}
+.sl-lcd .ch2::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 50% 50%,transparent 55%,rgba(0,10,30,.55));animation:slFlick 1.2s ease-in-out infinite alternate}
+.sl-lcd .pre{background-size:cover;background-position:50% 22%;animation:slZoom 2.6s ease-in-out infinite alternate}
+.sl-lcd .pre::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 44%,rgba(255,255,255,.7) 50%,transparent 56%) 0 0/250% 100% no-repeat;animation:slShine 1.4s linear infinite}
+.sl-lcd .pre::after{content:"";position:absolute;inset:0;background:#fff;animation:slFlash1 1.1s ease-out both}
+.sl-lcd{--hc:transparent}
+.sl-lcd[data-h="0"]{--hc:#3ab4ff}.sl-lcd[data-h="1"]{--hc:#3aff8a}.sl-lcd[data-h="2"]{--hc:#ff3a3a}.sl-lcd[data-h="3"]{--hc:#ffd23a}
+.sl-lcd[data-h]::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;border-radius:9px;box-shadow:inset 0 0 0 3px var(--hc),inset 0 0 16px 2px var(--hc);animation:slHc .5s ease-in-out infinite alternate}
+.sl-lcd[data-h="4"]::before{box-shadow:0 0 14px 2px rgba(255,120,220,.6);border:4px solid;border-image:linear-gradient(90deg,#ff5a8a,#ffb03a,#fff05a,#5aff8a,#5ad8ff,#b07aff,#ff5a8a) 1;border-radius:0;animation:slHue 1s linear infinite}
+@keyframes slHue{100%{filter:hue-rotate(360deg)}}
+@keyframes slHc{0%{opacity:.55}100%{opacity:1}}
+.sl-step{position:absolute;left:8px;top:7px;z-index:7;display:none;gap:4px}
+.sl-lcd[data-st] .sl-step{display:flex}
+.sl-step i{width:clamp(14px,3.6vw,20px);height:6px;border-radius:3px;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sl-step i.on{background:var(--hc);box-shadow:0 0 6px var(--hc),inset 0 0 0 1px rgba(255,255,255,.7)}
+.sl-lcd[data-h="4"] .sl-step i.on{background:linear-gradient(90deg,#ff5a8a,#fff05a,#5ad8ff)}
+.sl-cap{position:absolute;left:50%;bottom:6px;z-index:7;transform:translateX(-50%);display:none;padding:1px 12px;border-radius:999px;background:rgba(4,8,16,.72);white-space:nowrap;font:900 min(16px,4.2vw)/1.35 system-ui,sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 0 6px var(--hc),0 0 12px var(--hc);box-shadow:0 0 0 2px var(--hc)}
+.sl-lcd[data-h] .sl-cap:not(:empty){display:block;animation:slCap .35s cubic-bezier(.2,1.6,.4,1) both}
+.sl-lcd[data-h="4"] .sl-cap{color:#fff;box-shadow:0 0 0 2px #fff,0 0 10px 2px #ff5ad8;text-shadow:0 0 6px #ff5ad8,0 0 12px #5ad8ff;animation:slCap .35s cubic-bezier(.2,1.6,.4,1) both,slHue 1s linear infinite}
+@keyframes slCap{0%{transform:translateX(-50%) scale(1.8);opacity:0}100%{transform:translateX(-50%);opacity:1}}
+.sl-cut{position:absolute;left:0;top:0;bottom:0;z-index:8;display:none;align-items:center;gap:6px;padding:0 12px 0 6px;max-width:92%;
+  background:linear-gradient(90deg,rgba(4,8,16,.92) 60%,transparent);pointer-events:none}
+.sl-cut img{height:86%;aspect-ratio:1;border-radius:10px;image-rendering:auto;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--hc),0 0 14px var(--hc)}
+.sl-cut b{white-space:nowrap;font:900 min(20px,5.2vw)/1 system-ui,sans-serif;color:#fff;-webkit-text-stroke:1px #000;text-shadow:0 2px 0 #000,0 0 10px var(--hc)}
+.sl-lcd.cut .sl-cut{display:flex;animation:slCut 1.5s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes slCut{0%{transform:translateX(-105%)}14%{transform:translateX(0)}86%{transform:translateX(0);opacity:1}100%{transform:translateX(-30%);opacity:0}}
+.sl-lcd.cut .sl-cap{display:none!important}
 `;
+
+// 液晶の場面の一覧：名前 → 動きの種類（day・chance・ch2・hot・pre・win・fest）。day 以外の絵は、使う時に読みこむ
+const LCD_KIND = { day: 'day', win: 'win' };
+for (const n of R.LCD_SC.chance) LCD_KIND[n] = n === 'chance' ? 'chance' : 'ch2';
+for (const n of R.LCD_SC.hot) LCD_KIND[n] = 'hot';
+for (const n of R.LCD_SC.premium) LCD_KIND[n] = 'pre';
+for (const n of [...R.LCD_SC.big, ...R.LCD_SC.reg]) LCD_KIND[n] = 'fest';
+const LCD_HTML = Object.entries(LCD_KIND).map(([n, k]) => n === 'day' ? '<i class="sc day on" data-n="day" style="background-image:url(images/slot/day.webp)"></i>' : `<i class="sc ${k}" data-n="${n}" data-src="images/slot/${n}.webp"></i>`).join('');
+const LCD_FACE = (i) => `images/slot/face${i + 1}.webp`;
 
 export function showLocked(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -322,7 +359,7 @@ export function openSlot(root, opts = {}) {
   <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
     <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
-    <div class="sl-lcd" data-s="day" aria-hidden="true"><i class="sc day" style="background-image:url(images/slot/day.webp)"></i><i class="sc chance" data-src="images/slot/chance.webp"></i><i class="sc hot" data-src="images/slot/hot.webp"></i><i class="sc win" data-src="images/slot/win.webp"></i><i class="sc fest" data-src="images/slot/fest.webp"></i><b class="sl-bn"></b></div>
+    <div class="sl-lcd" data-s="day" data-k="day" aria-hidden="true">${LCD_HTML}<span class="sl-step"><i></i><i></i><i></i><i></i></span><b class="sl-cap"></b><span class="sl-cut"><img alt=""><b></b></span><b class="sl-bn"></b></div>
     <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
@@ -347,10 +384,30 @@ export function openSlot(root, opts = {}) {
   const RL = [0, 1, 2].map((i) => ({ x: [3, 9, 14][i], v: 0, spin: false, tgt: null, stop: null, bounce: 0 }));
   const SPEED = 22; // こま/秒
   // 液晶の場面（day・chance・hot・win・fest）。day 以外の絵は、はじめて BET した時に読みこむ
-  let lcdS = 'day', lcdLoaded = false, lcdTm = 0;
-  const lcdBase = () => (st0.bg > 0 ? 'fest' : 'day');
-  const setLcd = (k) => { lcdS = k; const e = $('.sl-lcd'); if (e) e.dataset.s = k; };
-  const lcdLoad = () => { if (lcdLoaded) return; lcdLoaded = true; for (const e of root.querySelectorAll('.sl-lcd .sc[data-src]')) e.style.backgroundImage = `url(${e.dataset.src})`; };
+  let lcdS = 'day', lcdLoaded = false, lcdTm = 0, bonusSc = '', plan = null, planI = -1, planTm = 0;
+  const lcdEl = $('.sl-lcd');
+  const lcdBase = () => (st0.bg > 0 ? (bonusSc || (bonusSc = R.lcdBonusScene(st0.bk, Math.random))) : 'day');
+  const scEl = (k) => lcdEl.querySelector(`.sc[data-n="${k}"]`);
+  const lcdWarm = (k) => { const e = scEl(k); if (e && e.dataset.src && !e.style.backgroundImage) e.style.backgroundImage = `url(${e.dataset.src})`; }; // 使う時に読みこむ（ブラウザがキャッシュする）
+  const setLcd = (k) => { if (!scEl(k)) k = 'day'; lcdWarm(k); lcdS = k; lcdEl.dataset.s = k; lcdEl.dataset.k = LCD_KIND[k] || ''; for (const e of lcdEl.querySelectorAll('.sc')) e.classList.toggle('on', e.dataset.n === k); };
+  const lcdLoad = () => { if (lcdLoaded) return; lcdLoaded = true; for (let i = 0; i < R.LCD_FACES; i++) new Image().src = LCD_FACE(i); }; // 村人の顔は小さいので先に
+  // 段・熱さの色・ひとこと・カットイン（h＝0 青〜4 虹、st＝今の段、n＝段の数）
+  const lcdHud = (h, st, n, cap, cut) => {
+    if (h == null) { delete lcdEl.dataset.h; delete lcdEl.dataset.st; lcdEl.classList.remove('cut'); $('.sl-cap').textContent = ''; return; }
+    lcdEl.dataset.h = String(h); lcdEl.dataset.st = String(st);
+    lcdEl.querySelectorAll('.sl-step i').forEach((e, i) => { e.style.display = i < Math.max(n, st) ? '' : 'none'; e.classList.toggle('on', i < st); });
+    $('.sl-cap').textContent = cap || '';
+    if (cut != null && cut >= 0) { lcdEl.querySelector('.sl-cut img').src = LCD_FACE(cut); lcdEl.querySelector('.sl-cut b').textContent = cap || 'くるか!?'; lcdEl.classList.remove('cut'); void lcdEl.offsetWidth; lcdEl.classList.add('cut'); setTimeout(() => lcdEl.classList.remove('cut'), 1500); }
+  };
+  const STEP_CAP = ['', 'チャンス!', 'まだまだ!', 'さらに!'];
+  function planStep() { // 次の段へ（レバーのあと・リールを止めるたび・少し時間がたつたび）
+    if (!plan || phase !== 'spin' || planI >= plan.steps - 1) return;
+    planI++; const p = plan.seq[planI], last = planI === plan.steps - 1;
+    setLcd(p.sc); lcdHud(p.h, planI + 1, plan.steps, last ? plan.line : STEP_CAP[Math.min(planI, 3)] || plan.line, last ? plan.cut : -1);
+    snd(p.h >= 4 ? 'F04_Rainbow' : p.h === 3 ? 'F02_Rush' : p.h === 2 ? 'F03_Overheat' : 'B05_Pin', { vol: 0.6, rate: p.h < 2 ? 1 + planI * 0.08 : 1 });
+    if (last && plan.cut >= 0) setTimeout(() => snd('F01_LockOn', { vol: 0.5 }), 120);
+    clearTimeout(planTm); if (!last) planTm = setTimeout(planStep, 900);
+  }
   let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('win', big === true); sayEl.classList.toggle('bonus', big === 'bonus'); sayT = sec; };
 
   // ---------- 描く ----------
@@ -436,7 +493,7 @@ export function openSlot(root, opts = {}) {
       if (Number.isFinite(j.coin)) W.c = j.coin; if (Number.isFinite(s.left)) left = s.left;
       W.n = Math.max(0, s.medals - s.win); // かけた分を引いた所（払い出しは止まってから見せる）
       if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) lamp();
-      if (!(st0.bg > 0)) { const sc = R.lcdPick(s.flag, Math.random); if (sc) { clearTimeout(lcdTm); lcdTm = setTimeout(() => { if (phase === 'spin') { setLcd(sc); snd(sc === 'hot' ? 'F03_Overheat' : 'F01_LockOn', { vol: 0.6 }); } }, 350); } } // 液晶の前ぶれ（受け口の当たりから。はずれの熱い演出はごくたまに） // ボーナスの告知：レバーの時か、3 つ目を止めた時
+      if (!(st0.bg > 0)) { plan = R.lcdPlan(s.flag, Math.random); planI = -1; if (plan) { for (const x of plan.seq) lcdWarm(x.sc); clearTimeout(lcdTm); lcdTm = setTimeout(planStep, 350); } } // 液晶の前ぶれ（受け口の当たりから。はずれの熱い演出はごくたまに） // ボーナスの告知：レバーの時か、3 つ目を止めた時
       drawUI();
     };
     if (!live) { got(demoSpin(b)); return true; }
@@ -468,23 +525,25 @@ export function openSlot(root, opts = {}) {
 
   function landed(r) {
     snd('C_Shutter_Bass', { vol: 0.8, rate: 1 + r * 0.04 });
+    if (plan && RL.some((L) => L.spin)) { clearTimeout(planTm); planTm = setTimeout(planStep, 120); } // 止めるたびに段が上がる
     if (RL.every((L) => L.stop != null && !L.spin)) finish();
   }
   function finish() {
     const stopsNow = RL.map((L) => L.stop), w = R.judge(stopsNow, res.bet);
     if (!res.err && !R.fits(stopsNow, res.bet, res.flag, res.sub)) console.error('slot: 見た目と当たりがずれた', res, stopsNow);
-    winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop(); clearTimeout(lcdTm);
+    winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop(); clearTimeout(lcdTm); clearTimeout(planTm); const hadPlan = !!plan; plan = null;
     const before = st0.bg;
     if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
     const f = res.flag;
     if (f === 'big' || f === 'reg') {
-      setLcd('win'); $('.sl-bn').textContent = f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'; lcdTm = setTimeout(() => setLcd(lcdBase()), 3800);
+      bonusSc = R.lcdBonusScene(f, Math.random); lcdWarm(bonusSc); lcdHud(4, 0, 0, ''); delete lcdEl.dataset.st; setLcd('win'); $('.sl-bn').textContent = f === 'big' ? 'BIG BONUS!!' : 'REG BONUS!'; lcdTm = setTimeout(() => { lcdHud(null); setLcd(lcdBase()); }, 3800);
       if (!lampOn) lamp();
       say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, 'bonus'); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
     } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
     else if (res.win > 0) { snd(f === 'sui' || f === 'bel' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[f]}! ${res.win} 枚ゲット!</b>`, 2.6, res.win >= 20); payAnim(res.win); }
     if (before > 0 && st0.bg === 0) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);
-    if (!(f === 'big' || f === 'reg') && lcdS !== lcdBase()) lcdTm = setTimeout(() => { if (phase === 'idle') setLcd(lcdBase()); }, 900);
+    if (st0.bg === 0) bonusSc = '';
+    if (!(f === 'big' || f === 'reg') && (lcdS !== lcdBase() || hadPlan)) lcdTm = setTimeout(() => { if (phase === 'idle') { lcdHud(null); setLcd(lcdBase()); } }, 900);
     if (st0.bg > 0 && f !== 'big' && f !== 'reg') snd(res.win > 0 ? 'F04_Rainbow' : 'F02_Rush', { vol: 0.5 }); // ボーナス中の演出
     lampOn = false; if (!(f === 'big' || f === 'reg')) coco.classList.remove('on'); else setTimeout(() => coco.classList.remove('on'), 4000);
     bet = 0;
@@ -538,7 +597,7 @@ export function openSlot(root, opts = {}) {
   // ---------- 確かめ用（撮影・テスト） ----------
   window.SLOT = {
     get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
-    force: (f) => { forceFlag = f; }, lcd: (k) => { lcdLoad(); setLcd(k); }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    force: (f) => { forceFlag = f; }, lcd: (k, h, st, n, cap, cut) => { lcdLoad(); setLcd(k); lcdHud(h, st, n, cap, cut); }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
   };
 }
