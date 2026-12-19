@@ -42,7 +42,6 @@ const ICON = {
 };
 const icon = (k, s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="#fff" stroke="#1a0c06" stroke-width="1.9" stroke-linejoin="round" paint-order="stroke">${ICON[k] || ''}</svg>`;
 const PADB = [['guard', 'ガード'], ['skill', 'スキル'], ['jump', 'ジャンプ'], ['strong', '強'], ['atk', '弱']];
-const LOCK_KEY = 'town.pvp.lock'; // いつも相手を見る（入・切）
 const JOB_KEY = 'town.pvp.job', NJOB_KEY = 'town.pvp.npcjob'; // えらんだ職業（自分・相手）
 const slotOf = (k) => (k || '').replace(/^[bmhkc]_/, ''); // 職業ごとの技 → もとの技（b_fs → fs）
 const HEAVY = new Set(['fs', 'us', 'ds', 'dair', 'jab3']);
@@ -63,10 +62,6 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-tag{flex:none;padding:3px 8px;border-radius:999px;background:#3a2a10;color:#ffd27a;font-size:11px;font-weight:900;white-space:nowrap}
 .pv-sp{flex:1}
 .pv-clock{flex:none;min-width:64px;padding:5px 10px;border-radius:12px;background:#2a2040;border:2px solid #4a3a66;font-size:18px;font-weight:900;line-height:1;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-.pv-lock{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:12px;background:#2a2040;border:2px solid #4a3a66;color:#a89cc0;font:inherit;font-size:13px;font-weight:900;white-space:nowrap;cursor:pointer}
-.pv-lock i{width:10px;height:10px;border-radius:50%;background:#5a4a76}
-.pv-lock.on{color:#fff4c0;border-color:#ffd84a;background:#4a3a20;box-shadow:0 0 12px rgba(255,216,74,.55)}
-.pv-lock.on i{background:#ffd84a;box-shadow:0 0 8px #ffd84a}
 .pv-clock.low{color:#ff9a8a;border-color:#a04a4a}
 .pv-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:6px 0}
 .pv-me{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:linear-gradient(160deg,#2e2246,#1e1630);border:2px solid #5a4680;box-shadow:inset 0 2px 0 #ffffff14,0 3px 0 #0a0612}
@@ -190,7 +185,6 @@ body{overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none
 .pv-edrg{flex:1;min-width:60px;accent-color:#ffc84a}
 .pv-edv{flex:none;width:3.2em;text-align:right;font-size:13px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (orientation:landscape){.pv-edbar{flex-direction:row;align-items:center;gap:14px}.pv-edr{flex:1}}
-@media (max-width:440px){.pv-bt .pv-top h1{display:none}}
 /* スキルの待ち時間：暗い幕が時計回りに晴れていく。使えるようになったらキラッと光る */
 .pv-cdm{position:absolute;inset:4px;z-index:2;border-radius:50%;background:conic-gradient(#0000 calc(var(--cd,1) * 1turn),#08041ac8 0);opacity:0;pointer-events:none}
 .pv-b.cd .pv-cdm{opacity:1}
@@ -440,7 +434,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     const pad = touchy();
     const card = (s) => { const f = S[s]; return `<div class="pv-card ${s}"><p class="pv-cn"><b>${esc(f.name)}</b><span>${JOB[f.job].name}</span></p><p class="pv-cp"><span class="pv-hp"><b id="pvl${s}"></b><i id="pvp${s}"></i></span><span class="pv-st" id="pvs${s}">${Array.from({ length: R.STOCKS }, () => `<i class="on">${HEART}</i>`).join('')}</span></p></div>`; };
     root.innerHTML = `<section class="pv-app pv-bt">
-      <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span><button type="button" class="pv-lock" id="pvlock" aria-pressed="false"><i></i><span>相手を見る</span></button>${pad ? `<button type="button" class="pv-set" id="pvset" aria-label="ボタンの設定" title="ボタンの設定"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2.6" fill="#2a2040"/><circle cx="16" cy="12" r="2.6" fill="#2a2040"/><circle cx="7" cy="18" r="2.6" fill="#2a2040"/></svg></button>` : ''}<span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
+      <header class="pv-top"><button type="button" class="pv-back" id="pvquit">${BACK}<span>やめる</span></button><h1>対戦</h1><span class="pv-sp"></span>${pad ? `<button type="button" class="pv-set" id="pvset" aria-label="ボタンの設定" title="ボタンの設定"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2.6" fill="#2a2040"/><circle cx="16" cy="12" r="2.6" fill="#2a2040"/><circle cx="7" cy="18" r="2.6" fill="#2a2040"/></svg></button>` : ''}<span class="pv-clock" id="pvclock">${clock(S.time)}</span></header>
       <div class="pv-stage" id="pvst"><div class="pv-hud">${card('a')}${card('b')}</div><svg class="pv-arw" id="pvarw" viewBox="0 0 34 34" aria-hidden="true"><path d="M31 17 8 4.5 12.5 17 8 29.5Z" fill="#ff6a5a" stroke="#2a0806" stroke-width="2.4" stroke-linejoin="round"/></svg>${pad ? `<div class="pv-pad"><div class="pv-stick" id="pvstick"><div class="pv-base" id="pvbase"><span class="pv-knob" id="pvknob"></span></div></div><div class="pv-btns">${PADB.map(([k, t]) => `<button type="button" class="pv-b" data-k="${k}" aria-label="${t}"${k === 'skill' ? ` style="--c1:${jobFx(a.job).css[0]};--c2:${jobFx(a.job).css[1]};--c3:${jobFx(a.job).css[2]};--glow:${jobFx(a.job).css[0]}"` : ''}>${icon(k === 'skill' ? R.skillOf(a.job) : k, k === 'atk' ? 40 : k === 'guard' ? 25 : 30)}<span>${t}</span>${k === 'skill' ? '<i class="pv-cdm"></i>' : k === 'strong' ? '<i class="pv-chg"></i>' : ''}</button>`).join('')}</div></div>` : ''}</div>
       ${pad ? '' : `<p class="pv-keys">${KEYS.map(([k, n]) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${n}</span>`).join('')}</p>`}
     </section>`;
@@ -451,14 +445,9 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     // ボタンを押した時：光の輪が広がる・軽く震える
     root.querySelectorAll('.pv-b').forEach((b) => b.addEventListener('pointerdown', () => { const r = document.createElement('i'); r.className = 'pv-rip'; b.append(r); r.addEventListener('animationend', () => r.remove()); try { navigator.vibrate && navigator.vibrate(b.dataset.k === 'strong' || b.dataset.k === 'skill' ? 18 : 10); } catch {} }));
     const opp = makeOpponent(npc, a.lv);
-    // いつも相手を見る（入・切）。最初は入（12/19 本人「デフォルトで敵を追う」）。Q かボタンで切り替え。切にしたらそれを覚えておく
-    let lockOn = lsGet(LOCK_KEY) !== '0';
-    const lockBtn = root.querySelector('#pvlock');
-    const showLock = () => { lockBtn.classList.toggle('on', lockOn); lockBtn.setAttribute('aria-pressed', String(lockOn)); };
-    const flipLock = () => { lockOn = !lockOn; try { localStorage.setItem(LOCK_KEY, lockOn ? '1' : '0'); } catch {} showLock(); sfx('tap', 0.4); };
-    const qKey = (e) => { if (e.code === 'KeyQ' && !e.repeat) { e.preventDefault(); flipLock(); } };
-    lockBtn.addEventListener('click', flipLock); window.addEventListener('keydown', qKey); showLock();
-    api.flipLock = flipLock; api.lockOn = () => lockOn; api.cam = () => camAt;
+    // いつも相手を見る（12/19 本人「相手を見るってやつもいらない。常に相手を見るで」）。切りかえはなし
+    const lockOn = true;
+    api.lockOn = () => lockOn; api.cam = () => camAt;
     // ボタンの大きさ・置き場所（スマホ）。設定を開いている間は戦いを止める
     let paused = false;
     const lay = pad ? padLayout(host, root.querySelector('.pv-pad'), { onOpen: () => { paused = true; }, onClose: () => { paused = false; } }) : null;
@@ -654,7 +643,7 @@ export function openPvp(root, { me, makeOpponent = (npc) => npcInput(npc.rank, n
     }
     root.querySelector('#pvquit').addEventListener('click', () => select());
     const G = {
-      dispose() { cancelAnimationFrame(raf); window.removeEventListener('keydown', qKey); if (lay) lay.dispose(); ro.disconnect(); mineIn.dispose(); opp.dispose(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); ren.dispose(); },
+      dispose() { cancelAnimationFrame(raf); if (lay) lay.dispose(); ro.disconnect(); mineIn.dispose(); opp.dispose(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); ren.dispose(); },
     };
     game = G;
   }

@@ -261,9 +261,9 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     for (const f of ['pvp.html', 'js/pvp/app.js', 'js/pvp/game.js', 'js/pvp/rules.js', 'js/pvp/opponent.js', 'js/pvp/fx.js', 'js/pvp/pose.js', 'js/pvp/stage.js']) assert.ok(!/マイクラ|マインクラフト|スマブラ|スマッシュ|大乱闘/.test(read(f)), f + '：使わない言葉');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'pvp'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名 ' + f);
     assert.ok(/height:100dvh/.test(g), 'スマホは高さいっぱい');
-    assert.ok(/LOCK_KEY = 'town\.pvp\.lock'/.test(g) && /localStorage\.setItem\(LOCK_KEY/.test(g) && /e\.code === 'KeyQ'/.test(g) && /id="pvlock"/.test(g) && /lock: lockOn/.test(g) && /\['Q', '相手を見る'\]/.test(o), 'いつも相手を見る：Q とボタンで切り替え・覚えておく・キーの一覧に出す');
-    assert.ok(/\.pv-lock\.on\{[^}]*box-shadow/.test(g), '入の時は光る');
-    assert.ok(/lockOn = lsGet\(LOCK_KEY\) !== '0'/.test(g), 'いつも相手を見るは最初から入（12/19 本人）');
+    assert.ok(/const lockOn = true;/.test(g) && !/LOCK_KEY|id="pvlock"|flipLock|KeyQ/.test(g) && /lock: lockOn/.test(g) && !/'相手を見る'/.test(o), 'いつも相手を見る（切りかえのボタン・Q はなし。12/19 本人）');
+
+
     { const pl = read('js/pvp/padlayout.js'); assert.ok(/PAD_KEY \+ orient\(\)/.test(pl) && /function valid\(/.test(pl) && /元に戻す/.test(pl) && /保存/.test(pl) && /padLayout\(host/.test(g) && /api\.freeze \|\| paused/.test(g), 'ボタンの大きさ・置き場所：縦横で別に覚える・はみ出し重なり止め・設定中は止める'); }
     assert.ok(/V\.rx/.test(g) && !/V\.spin/.test(g) && /lift = Math\.max/.test(g), 'ダウン：床にめり込まず、なめらかに倒れて起き上がる');
     assert.ok(/class="pv-stage" id="pvst">[^\n]*class="pv-pad"/.test(g) && /\.pv-pad\{position:absolute;inset:0/.test(g) && /\.pv-b\{[^}]*border-radius:50%/.test(g) && /id="pvbase"/.test(g) && /export function padInput\(stick, knob, buttons, base = null\)/.test(o), 'スマホの操作は舞台の上に重ねる（丸いボタン・指を置いた所に出るスティック）');
@@ -277,6 +277,6 @@ module.exports = function pvpTests({ t, at, ROOT }) {
     assert.ok(/id="pvarw"/.test(g) && /function arrow\(\)/.test(g), '相手が画面の外：ふちに矢印');
     assert.ok(/R\.WALL/.test(stg) && /e\.t === 'wall'/.test(g) && /e\.t === 'down'/.test(g) && !/場外！/.test(g) && /class="pv-hp"/.test(g), '囲い・壁の火花・ダウン・体力のゲージ（場外なし 12/19 本人）');
     assert.ok(!/shake|Math\.random\(\)[^;]*cam\./.test(g.replace(/\/\/.*$/gm, '')) && /if \(kick\.t < 0\.2\)/.test(g), 'カメラは強く当たった時だけ 0.2 秒小さくはねる（乱数で揺らさない）');
-    for (const cls of ['pv-tab', 'pv-job b', 'pv-ih b', 'pv-desc', 'pv-mt td', 'pv-mt th', 'pv-nj', 'pv-lock', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
+    for (const cls of ['pv-tab', 'pv-job b', 'pv-ih b', 'pv-desc', 'pv-mt td', 'pv-mt th', 'pv-nj', 'pv-go', 'pv-rt', 'pv-keys', 'pv-rules p', 'pv-cn', 'pv-back', 'pv-b', 'pv-big', 'pv-clock', 'pv-dmg']) assert.ok(new RegExp('\\.' + cls + '\\{[^}]*white-space:nowrap').test(g), cls + ' は 1 行');
   });
 };

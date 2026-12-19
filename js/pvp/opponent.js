@@ -9,7 +9,7 @@ const NONE = () => ({ mx: 0, my: 0, mz: 0, jump: false, atk: false, strong: fals
 const NPC0 = () => ({ ...NONE(), lock: true }); // NPC はいつも相手を見る
 
 // キーボード：W A S D／矢印で 360 度動く・スペースでジャンプ・J 弱・K 強（走りながら＝前の強・止まって＝まわし斬り）・L スキル（2 段ジャンプのあと＝上昇）・Shift か U でガード（＋方向でよける）
-export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強（長押しでため）'], ['L', 'スキル'], ['Shift', 'ガード'], ['Q', '相手を見る'], ['向き', '＋技で技が変わる']];
+export const KEYS = [['W A S D', '移動'], ['スペース', 'ジャンプ'], ['J', '弱'], ['K', '強（長押しでため）'], ['L', 'スキル'], ['Shift', 'ガード'], ['向き', '＋技で技が変わる']];
 export function keyInput(target = window) {
   const down = new Set();
   const map = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', Space: 'jump', KeyI: 'jump', KeyJ: 'atk', KeyZ: 'atk', KeyK: 'strong', KeyX: 'strong', KeyL: 'skill', KeyC: 'skill', ShiftLeft: 'guard', ShiftRight: 'guard', KeyU: 'guard' };
