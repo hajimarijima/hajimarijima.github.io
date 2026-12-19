@@ -109,6 +109,13 @@ module.exports = ({ t, at, ROOT }) => {
       assert.strictEqual(out.chara.length, 1);
       assert.deepStrictEqual([v.profile.hobbies, v.profile.wantJob, v.profile.message, v.profile.food, v.bdHidden], [[CH.hobby[2]], '漁業', CH.message[0], 'カレー', true]);
       assert.strictEqual(O.applyPlaySettings(S, { adminv: s2 }, { day: 4 }).chara.length, 0, '同じ設定は 2 回入れない');
+      // 見た目：キャラ作りで選べる項目は全部（めがねの形 gs も）村人に入る
+      const { LOOK_PARTS } = await imp('js/skingen.js');
+      const lk = Object.fromEntries(LOOK_PARTS.map((p) => [p.k, p.items[p.items.length - 1].v]));
+      const SL = { config: cfg, villagers: [{ key: 'lookv', display: 'x' }] };
+      O.applyPlaySettings(SL, { lookv: { look: lk, at: '2026-12-19T00:00:00Z' } }, { day: 5, date: '2026-12-19' });
+      const opt = (SL.villagers[0].look || {}).opt || {};
+      for (const p of LOOK_PARTS) assert.strictEqual(opt[p.k], lk[p.k], '村人の見た目に ' + p.k + ' が入る');
       const C = await imp('js/cardinfo.js');
       assert.strictEqual(C.hobbyText(v), CH.hobby[2]);
       assert.strictEqual(C.wantJobText(v), '漁業');

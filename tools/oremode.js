@@ -125,6 +125,6 @@ function applyPlaySettings(S, settings, { day = 0, date = '' } = {}) {
   }
   return out;
 }
-const LOOK_KEYS = ['sk', 'hs', 'hc', 'es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gl', 'ht'];
+const LOOK_KEYS = ['sk', 'hs', 'hc', 'es', 'ec', 'br', 'la', 'mo', 'ch', 'fa', 'gs', 'gl', 'ht'];
 
 module.exports = { parseOreMode, applyOreComments, applyPlaySettings, modeOf, MODE_JA, WEB };
