@@ -77,8 +77,9 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   const hero = makeCharacter(skin, { slim, chibi });
   hero.userData.oneHand = true; hero.userData.balance = 'down';
   setTool(hero, 'sword:iron');
-  const H = { root: new THREE.Group(), x: -2.3, y: 0, yaw: Math.PI / 2 - 0.45, mode: 'walk', k: 0, kneel: 0, flash: 0, mats: [] };
-  H.root.add(hero); scene.add(H.root); H.sh = shadowOf(1.4); H.yaw = Math.PI / 2; H.root.rotation.y = H.yaw; H.root.position.x = H.x; // 最初のコマから進む向き（右）を向く
+  const H = { root: new THREE.Group(), x: -2.3, y: 0, yaw: Math.PI / 2 - 0.45, mode: 'walk', k: 0, kneel: 0, flash: 0, dip: 0, bend: 0, mats: [] };
+  // tilt：足もとを支点に前後へ傾け、縦につぶす（構え・のけぞり）
+  H.tilt = new THREE.Group(); H.tilt.add(hero); H.root.add(H.tilt); scene.add(H.root); H.sh = shadowOf(1.4); H.yaw = Math.PI / 2; H.root.rotation.y = H.yaw; H.root.position.x = H.x; // 最初のコマから進む向き（右）を向く
   hero.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); H.mats.push({ m: o.material, c: o.material.color.clone() }); } });
 
   // ---------- 相手 ----------
@@ -141,7 +142,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   function clearShadow() { if (SHD) { scene.remove(SHD.root); SHD = null; } }
 
   // ---------- 時間と動き ----------
-  let T = 0, walk = true, scroll = 0, shake = 0, stop = 0, slow = 1;
+  let T = 0, walk = true, scroll = 0, shake = 0, stop = 0, slow = 1, zoom = 0;
   const tw = [];
   const tween = (dur, fn) => new Promise((ok) => { fn(0); tw.push({ t0: T, dur: Math.max(0.001, dur), fn, ok }); });
   const wait = (d) => tween(d, () => {});
@@ -155,6 +156,46 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     }
   }
   const slashes = [];
+  // 12/19 本人「攻撃モーションもうちょっと凝って。アニメーションとかエフェクト」：光る玉・弧の軌跡（残像）・火花・衝撃の輪・当たった所の明かり
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const ADD = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+  const efx = []; // { m, t0, life, kind, ... }
+  function flashAt(x, y, col, size = 2, life = 0.2) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, ...ADD })); m.position.set(x, y, 1.0); scene.add(m);
+    efx.push({ m, t0: T, life, kind: 'flash', size });
+  }
+  function arc(x, y, col, { r = 1.35, w = 0.3, a0 = -1.1, len = 2.6, life = 0.3, spin = -1, op = 1, z = 0.9 } = {}) { // 振り抜いた剣の弧
+    const m = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 28, 1, a0, len), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, ...ADD, opacity: op }));
+    m.position.set(x, y, z); scene.add(m); efx.push({ m, t0: T, life, kind: 'arc', spin, op });
+  }
+  function ring(x, y, col, life = 0.4) { // 衝撃の輪（会心・とどめ）
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 36), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, ...ADD })); m.position.set(x, y, 1.0); scene.add(m);
+    efx.push({ m, t0: T, life, kind: 'ring' });
+  }
+  const sparkG = new THREE.BoxGeometry(0.36, 0.05, 0.05);
+  function sparks(x, y, col, n = 14, spd = 6) { // 火花：速さの向きに細長い光
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(sparkG, new THREE.MeshBasicMaterial({ color: col, ...ADD })); m.position.set(x, y, 0.95); scene.add(m);
+      const a = (Math.random() - 0.5) * 2.6 + (Math.random() < 0.75 ? 0 : Math.PI), s = spd * (0.5 + Math.random());
+      efx.push({ m, t0: T, life: 0.25 + Math.random() * 0.2, kind: 'spark', v: new THREE.Vector3(Math.cos(a) * s, Math.sin(a) * s + 1.5, 0) });
+    }
+  }
+  const hitL = new THREE.PointLight(0xffffff, 0, 7, 1.5); hitL.position.set(0, 1.4, 1.4); scene.add(hitL);
+  const cutCol = () => (rainbowCut ? new THREE.Color().setHSL((T * 0.7) % 1, 1, 0.7).getHex() : SL.cut);
+  const monCols = (u) => { const cs = u.mats.filter((x) => x.c).slice(0, 3).map((x) => x.c.getHex()); return cs.length ? cs : [0x8a8094]; };
+  // 当たった瞬間：ヒットストップ・揺れ・寄り・閃光・斬撃の線・火花・破片・白く光る
+  function hit(u, dmg, { crit = false, kill = false, cc = 0xffffff, label = '' } = {}) {
+    const big = crit || kill, hx = u.x - 0.3, hy = u.h * 0.55;
+    stop = kill ? 0.12 : crit ? 0.1 : 0.06; shake = kill ? 0.55 : crit ? 0.45 : 0.22; zoom = kill ? 0.6 : crit ? 0.45 : 0.2;
+    flashAt(hx, hy, 0xffffff, big ? 2.2 : 1.5, 0.14); flashAt(hx, hy, crit ? 0xffc040 : cc, big ? 3.2 : 2.2, 0.28);
+    slash(hx, hy, crit ? 0xffe27a : kill ? 0xffffff : cc, big);
+    sparks(hx, hy, crit ? 0xffd23a : 0xfff0c0, big ? 26 : 14, big ? 9 : 6);
+    for (const c of monCols(u)) burst(hx + 0.2, hy, 0.5, c, big ? 6 : 3, 3.5); // 破片
+    if (crit) ring(hx, hy, 0xffd23a); if (kill) ring(hx, hy, 0xffffff, 0.5);
+    hitL.color.setHex(crit ? 0xffc040 : cc); hitL.position.set(hx, hy, 1.4); hitL.intensity = big ? 70 : 40;
+    if (dmg > 0 || label) pop(label || (crit ? '会心 ' : '') + dmg, u.x, u.h + 0.3, big ? 'crit big' : '');
+    u.flash = 1; u.mode = 'hit'; u.k = 0;
+  }
   function slash(x, y, col = 0xffffff, big = false) { // 剣の軌跡（光る板が回りながら消える）
     const m = new THREE.Mesh(new THREE.PlaneGeometry(big ? 3.4 : 2.2, big ? 0.34 : 0.2), new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.position.set(x, y, 0.8); m.rotation.z = -0.7; scene.add(m); slashes.push({ m, t0: T });
@@ -182,53 +223,80 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
       M.mode = 'idle'; await tween(0.2, (k) => { M.yaw = -Math.PI / 2 + 0.45 * k; });
     }
   }
-  // 攻撃：dmg（与えたダメージ）・crit（会心）・kill（とどめ）
+  // 攻撃：dmg（与えたダメージ）・crit（会心）・kill（とどめ）・extra（追撃）
+  //   構える（ため・少し沈む）→ 踏みこむ → 振り抜く（弧の軌跡と残像）→ 当たる → 戻る。会心は金の輪と大きな寄り、とどめは跳んで振りかぶりスローで斬る
   async function attack(dmg, { crit = false, kill = false, extra = false } = {}) {
     if (!M) return;
-    const fromX = H.x, toX = M.x - 1.1 - M.w * 0.25;
+    const u = M, fromX = H.x, toX = u.x - 1.25 - u.w * 0.25, cc = cutCol(), big = crit || kill;
     H.mode = 'walk'; H.yaw = Math.PI / 2; // 進む向きを向いて走る
     await tween(0.22, (k) => { H.x = fromX + (toX - fromX) * ease(k); });
     H.yaw = Math.PI / 2 - 0.3; H.mode = 'strike';
-    if (kill) { // ため：ゆっくり振りかぶって光る
-      slow = 0.35; await tween(0.45, (k) => { H.k = 0.5 * k; H.flash = 0.4 * k; }); slow = 1;
-    } else await tween(0.2, (k) => { H.k = 0.5 * k; });
-    await tween(crit || kill ? 0.08 : 0.1, (k) => { H.k = 0.5 + 0.25 * k; });
-    // 当たる：ヒットストップ・光・のけぞり・数字
-    stop = crit || kill ? 0.2 : 0.09; shake = crit || kill ? 0.45 : 0.2;
-    const cc = rainbowCut ? new THREE.Color().setHSL((T * 0.7) % 1, 1, 0.7).getHex() : SL.cut;
-    slash(M.x - 0.2, M.h * 0.55, crit ? 0xffe27a : kill ? 0xffffff : cc, crit || kill);
-    if (extra) { slash(M.x + 0.1, M.h * 0.4, cc, true); burst(M.x, M.h * 0.45, 0.6, cc, 10, 5); }
-    burst(M.x - 0.2, M.h * 0.55, 0.6, crit ? 0xffd23a : 0xffffff, crit || kill ? 22 : 12, crit || kill ? 6 : 4);
-    if (dmg > 0) pop((crit ? '会心 ' : extra ? '追撃 ' : '') + dmg, M.x, M.h + 0.3, crit || extra ? 'crit' : '');
-    M.flash = 1; M.mode = 'hit'; M.k = 0; H.flash = 0;
-    const mx = M.x;
-    await tween(0.35, (k) => { H.k = 0.75 + 0.25 * k; if (M) { M.k = k; M.x = mx + 0.5 * bell(k * 0.8); M.lean.rotation.z = 0.35 * bell(k); M.flash = 1 - k; } });
-    if (M) { M.lean.rotation.z = 0; M.mode = 'idle'; }
+    // 1 構え
+    if (kill) { // とどめ：大きく振りかぶって光をためる（スロー）
+      slow = 0.45; flashAt(H.x + 0.2, 2.3, 0xffffff, 1.2, 0.5);
+      await tween(0.5, (k) => { H.k = 0.5 * k; H.dip = ease(k); H.bend = -0.3 * ease(k); H.flash = 0.45 * k; });
+      sparks(H.x + 0.1, 2.4, 0xfff2b0, 8, 3); slow = 1;
+    } else if (crit) {
+      flashAt(H.x + 0.2, 2.2, 0xffd23a, 1.1, 0.35);
+      await tween(0.28, (k) => { H.k = 0.5 * k; H.dip = 0.8 * ease(k); H.bend = -0.22 * ease(k); H.flash = 0.25 * k; });
+    } else await tween(0.18, (k) => { H.k = 0.5 * k; H.dip = 0.6 * ease(k); H.bend = -0.14 * ease(k); });
+    // 2 踏みこみ・振り抜き（とどめは跳んで斬り下ろす）
+    const sx = H.x, d0 = H.dip, b0 = H.bend;
+    await tween(kill ? 0.12 : 0.08, (k) => { H.k = 0.5 + 0.25 * k; H.x = sx + (kill ? 0.22 : 0.15) * ease(k); H.dip = d0 * (1 - k); H.bend = b0 + (0.32 - b0) * k; H.y = kill ? 0.55 * Math.sin(k * Math.PI * 0.6) : 0; });
+    const ax = H.x + 0.15, ay = 1.3 + H.y * 0.6; // 弧は村人の前（進む向き）側：上から前下へ
+    arc(ax, ay, cc, { r: big ? 1.75 : 1.4, w: big ? 0.36 : 0.28, life: 0.32 });
+    arc(ax - 0.1, ay + 0.05, cc, { r: big ? 1.5 : 1.2, w: 0.18, a0: -0.6, len: 2.2, life: 0.22, op: 0.4 }); // 残像
+    if (big) arc(ax - 0.2, ay + 0.1, cc, { r: 1.3, w: 0.12, a0: -0.2, len: 1.9, life: 0.18, op: 0.25 });
+    // 3 当たる
+    hit(u, extra ? Math.ceil(dmg * 0.6) : dmg, { crit, kill, cc });
+    H.flash = 0;
+    if (kill) slow = 0.35; // とどめはスローで振り抜く
+    const mx = u.x, y0 = H.y, kb = big ? 0.95 : 0.6;
+    await tween(0.32, (k) => { H.k = 0.75 + 0.25 * k; H.bend = 0.32 * (1 - k); H.y = y0 * (1 - ease(k)); if (M === u) { u.k = k; u.x = mx + kb * bell(k * 0.8); u.lean.rotation.z = (big ? 0.5 : 0.35) * bell(k); u.flash = 1 - k; } });
+    slow = 1; H.y = 0;
+    if (M === u) { u.lean.rotation.z = 0; u.mode = 'idle'; u.x = mx; }
+    // 追撃：逆から 2 太刀め（下から斬り上げる）
+    if (extra && M === u) {
+      await tween(0.07, (k) => { H.k = 0.75 - 0.3 * k; H.bend = -0.1 * k; });
+      await tween(0.07, (k) => { H.k = 0.45 + 0.35 * k; H.bend = -0.1 + 0.35 * k; });
+      arc(H.x + 0.15, 1.25, cc, { r: 1.3, w: 0.26, a0: -1.3, len: 2.4, spin: 1, life: 0.28 });
+      hit(u, dmg - Math.ceil(dmg * 0.6), { cc, label: '追撃 ' + dmg });
+      await tween(0.24, (k) => { H.k = 0.8 + 0.2 * k; H.bend = 0.25 * (1 - k); if (M === u) { u.k = k; u.x = mx + 0.45 * bell(k); u.lean.rotation.z = 0.3 * bell(k); u.flash = 1 - k; } });
+      if (M === u) { u.lean.rotation.z = 0; u.mode = 'idle'; u.x = mx; }
+    }
+    H.dip = 0; H.bend = 0;
     if (kill) await die();
     H.mode = 'walk'; H.yaw = -Math.PI / 2; // もどる：進む向き（左）を向いて歩く
     const bx = H.x; await tween(0.3, (k) => { H.x = bx + (-2.3 - bx) * ease(k); });
     H.mode = 'idle'; await tween(0.15, (k) => { H.yaw = -Math.PI / 2 + (Math.PI - 0.45) * k; });
     H.yaw = Math.PI / 2 - 0.45;
   }
-  // 倒れる：倒れこんでから、煙になって消える
+  // 倒れる：のけぞって倒れこみ、白く光って崩れる（破片と煙）→ 消える
   async function die() {
     if (!M) return;
     const u = M; u.mode = 'die';
-    await tween(0.6, (k) => { u.k = k; if (u.kind !== 'mob') { u.lean.rotation.z = -1.35 * ease(k); u.y = -0.1 * k; } });
-    burst(u.x, u.h * 0.3, 0.3, 0x8a8794, 22, 3);
-    await tween(0.45, (k) => { u.fade = 1 - k; });
+    await tween(0.5, (k) => { u.k = k; if (u.kind !== 'mob') { u.lean.rotation.z = -1.2 * ease(k); u.y = -0.08 * k; } u.flash = 0.7 * k; });
+    flashAt(u.x, u.h * 0.4, 0xffffff, 3.2, 0.3); shake = 0.3;
+    for (const c of monCols(u)) burst(u.x, u.h * 0.35, 0.3, c, 9, 4);
+    burst(u.x, u.h * 0.2, 0.3, 0x8a8794, 14, 2.5);
+    await tween(0.4, (k) => { u.fade = 1 - k; u.flash = 0.7 + 0.3 * k; });
     dropMon();
   }
-  // 被弾：相手が飛びかかる → 村人が吹き飛ぶ（赤く光る）
+  // 被弾：相手が後ろへ引いてためる（赤く光る）→ 飛びかかる → 当たる（赤い閃光）→ 村人がのけぞってよろける
   async function hurt(n) {
     if (!M) return;
-    const mx = M.x; M.mode = 'atk'; M.k = 0;
-    await tween(0.35, (k) => { M.k = k * 0.45; M.x = mx - 0.3 * k; });
-    await tween(0.12, (k) => { M.k = 0.45 + 0.1 * k; M.x = mx - 0.3 - 1.2 * k; });
-    stop = 0.08; shake = 0.35; H.flash = -1; burst(H.x + 0.2, 1.2, 0.6, 0xff5a3a, 12, 4); pop('-' + n, H.x, 2.4, 'ouch');
+    const u = M, mx = u.x; u.mode = 'atk'; u.k = 0;
+    await tween(0.38, (k) => { u.k = k * 0.45; u.x = mx + 0.35 * ease(k); u.lean.rotation.z = -0.22 * ease(k); });
+    flashAt(u.x - 0.35, u.h * 0.78, 0xff3a2a, 1.3, 0.3); await wait(0.1);
+    await tween(0.12, (k) => { u.k = 0.45 + 0.1 * k; u.x = mx + 0.35 - 1.7 * k; u.lean.rotation.z = -0.22 + 0.5 * k; });
+    stop = 0.08; shake = 0.4; zoom = 0.25; H.flash = -1;
+    arc(H.x + 0.45, 1.35, 0xff4a3a, { r: 1.2, w: 0.24, a0: -0.6, len: 2.2, spin: 1, life: 0.25 });
+    flashAt(H.x + 0.3, 1.35, 0xff5a3a, 2.4, 0.22); sparks(H.x + 0.3, 1.35, 0xff8a6a, 12, 5);
+    hitL.color.setHex(0xff3a2a); hitL.position.set(H.x, 1.4, 1.4); hitL.intensity = 40;
+    pop('-' + n, H.x, 2.4, 'ouch');
     const hx = H.x;
-    await tween(0.35, (k) => { M.k = 0.55 + 0.45 * k; M.x = mx - 1.5 + 1.5 * ease(k); H.x = hx - 0.6 * bell(k * 0.7); H.y = 0.35 * bell(k); H.flash = -(1 - k); });
-    H.x = hx; H.y = 0; H.flash = 0; M.mode = 'idle'; M.x = mx;
+    await tween(0.5, (k) => { u.k = 0.55 + 0.45 * k; u.x = mx - 1.35 + 1.35 * ease(k); u.lean.rotation.z = 0.28 * (1 - k); H.x = hx - 0.75 * bell(k * 0.7); H.bend = -0.45 * bell(k); H.dip = 0.5 * bell(k); H.flash = -(1 - k); });
+    H.x = hx; H.y = 0; H.bend = 0; H.dip = 0; H.flash = 0; u.lean.rotation.z = 0; u.mode = 'idle'; u.x = mx;
   }
   // ガード（防具）：相手の攻撃を受け止める。耐える数はへらない
   async function guard() {
@@ -266,7 +334,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     if (M) { const u = M; await tween(0.2, (k) => { u.yaw = -Math.PI / 2 + 0.45 + (Math.PI - 0.45) * k; }); u.yaw = Math.PI / 2; u.mode = 'walk'; const x0 = u.x; await tween(0.9, (k) => { u.x = x0 + 6 * k; }); dropMon(); }
     await tween(0.4, (k) => { H.kneel = 1 - k; }); H.kneel = 0; walk = true; H.mode = 'walk'; H.yaw = Math.PI / 2;
   }
-  function reset() { clearShadow(); dropMon(); walk = true; H.mode = 'walk'; H.x = -2.3; H.y = 0; H.k = 0; H.kneel = 0; H.flash = 0; H.yaw = Math.PI / 2; }
+  function reset() { clearShadow(); dropMon(); walk = true; H.mode = 'walk'; H.x = -2.3; H.y = 0; H.k = 0; H.kneel = 0; H.flash = 0; H.dip = 0; H.bend = 0; H.yaw = Math.PI / 2; }
   // 村人の顔（カットインに使う絵）
   function portrait() {
     const c2 = new THREE.PerspectiveCamera(22, 1, 0.1, 50), pr = R.getPixelRatio();
@@ -279,8 +347,8 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   function fit() { const r = host.getBoundingClientRect(); const w = Math.max(1, r.width), h = Math.max(1, r.height); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1.8 ? 36 : 30; cam.updateProjectionMatrix(); }
   new ResizeObserver(fit).observe(host); fit();
 
-  let last = performance.now(), alive = true;
-  function loop(now) { if (!alive) return; frame(Math.min(0.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); }
+  let last = performance.now(), alive = true, frozen = false;
+  function loop(now) { if (!alive) return; if (!frozen) frame(Math.min(0.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); }
   function frame(dt) {
     if (stop > 0) { stop -= dt; dt = 0; } else dt *= slow;
     T += dt;
@@ -292,6 +360,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     const P = hero.userData.parts;
     if (H.mode === 'strike') animate(hero, 'strike', T, Math.min(0.999, H.k));
     else animate(hero, walk || H.mode === 'walk' ? 'walk' : 'idle', T);
+    H.tilt.rotation.x = H.bend; H.tilt.scale.set(1 + 0.05 * H.dip, 1 - 0.09 * H.dip, 1 + 0.05 * H.dip); // 構えで沈む（つぶれる）・振り抜きで前へ・被弾でのけぞる。足もとが支点なので床にめり込まない
     if (H.kneel > 0) { P.body.position.y -= 0.35 * H.kneel; P.rleg.rotation.x = -1.4 * H.kneel; P.lleg.rotation.x = 0.2 * H.kneel; P.body.rotation.x = 0.35 * H.kneel; P.head.rotation.x = 0.4 * H.kneel; P.rarm.rotation.x = -0.4 * H.kneel; }
     H.root.position.set(H.x, H.y, 0); H.root.rotation.y = H.yaw; H.sh.position.set(H.x, 0.01, 0);
     tint(H.mats, Math.max(0, H.flash), Math.max(0, -H.flash));
@@ -308,9 +377,19 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     // 飛び散る箱・剣の軌跡
     for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i], a = (T - f.t0) / f.life; if (a >= 1) { scene.remove(f.m); fxs.splice(i, 1); continue; } f.v.y -= 9 * dt; f.m.position.addScaledVector(f.v, dt); f.m.material.opacity = 1 - a; f.m.rotation.x += dt * 8; }
     for (let i = slashes.length - 1; i >= 0; i--) { const s = slashes[i], a = (T - s.t0) / 0.3; if (a >= 1) { scene.remove(s.m); slashes.splice(i, 1); continue; } s.m.material.opacity = 1 - a; s.m.scale.x = 0.6 + a * 0.8; s.m.rotation.z = -0.7 + a * 0.5; }
-    // カメラ：横から少し上。ゆれ
+    for (let i = efx.length - 1; i >= 0; i--) {
+      const f = efx[i], a = (T - f.t0) / f.life;
+      if (a >= 1) { scene.remove(f.m); if (f.kind !== 'spark') f.m.geometry.dispose(); f.m.material.dispose(); efx.splice(i, 1); continue; }
+      if (f.kind === 'flash') { f.m.scale.setScalar(f.size * (0.5 + a * 0.7)); f.m.material.opacity = 1 - a; }
+      else if (f.kind === 'arc') { f.m.material.opacity = f.op * (1 - a * a); f.m.scale.setScalar(1 + a * 0.22); f.m.rotation.z = f.spin * a * 0.5; }
+      else if (f.kind === 'ring') { f.m.scale.setScalar(1 + a * 4); f.m.material.opacity = 1 - a; }
+      else { f.v.y -= 10 * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.z = Math.atan2(f.v.y, f.v.x); f.m.material.opacity = 1 - a; }
+    }
+    hitL.intensity = Math.max(0, hitL.intensity - dt * 220);
+    zoom = Math.max(0, zoom - dt * 3.2);
+    // カメラ：横から少し上。ゆれ・当たった時は少し寄る
     const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0; shake = Math.max(0, shake - dt * 1.6);
-    cam.position.set(0.15 + sx, 2.35 + sy, 9.6); cam.lookAt(0.15, 1.45, 0);
+    cam.position.set(0.15 + sx + zoom * 0.25, 2.35 + sy - zoom * 0.1, 9.6 - zoom); cam.lookAt(0.15 + zoom * 0.3, 1.45, 0);
     R.render(scene, cam);
   }
   requestAnimationFrame(loop);
@@ -319,6 +398,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     walking: (on) => { walk = on; if (on) { H.mode = 'walk'; H.yaw = Math.PI / 2; } else { H.mode = 'idle'; H.yaw = Math.PI / 2 - 0.45; } },
     get mon() { return M ? M.key : ''; },
     seek: (sec) => { for (let i = 0; i < sec * 60; i++) frame(1 / 60); },
+    freeze: (on) => { frozen = !!on; }, // 確かめ用：止めて 1 コマずつ（seek）見る
     destroy: () => { alive = false; R.dispose(); },
   };
 }

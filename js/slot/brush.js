@@ -57,5 +57,10 @@ export const BRUSH_CSS = `
 @keyframes bqRay{0%{opacity:0;transform:scale(.5) rotate(-6deg)}12%{opacity:1}100%{opacity:.8;transform:scale(1.08) rotate(3deg)}}
 .sl-fx .bq-sp{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 .sl-fx .bq-sp i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#ffe27a;box-shadow:0 0 6px 2px rgba(255,120,20,.9);opacity:0;animation:bqSp 1.3s ease-out var(--d) infinite}
-@keyframes bqSp{0%{transform:translate(0,0) scale(1.4);opacity:0}10%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.4);opacity:0}}
+/* 演出の字を読ませる（12/19 本人「〇〇終了の字、裏のブラーが効きすぎて読めない」）：光のもや・ぼかしをやめ、後ろに半透明の暗い帯、字のふちを太く・影をくっきり */
+.sl-app .sl-fx .w::before{left:-60vw;right:-60vw;top:-12%;bottom:-12%;border-radius:0;background:linear-gradient(180deg,transparent,rgba(0,0,0,.58) 20%,rgba(0,0,0,.58) 80%,transparent);filter:none;opacity:1;mix-blend-mode:normal;animation:none}
+.sl-app .sl-fx::before{opacity:.28}
+.sl-app .sl-fx .tx::before,.sl-app .sl-cap::before{filter:none}
+.sl-app .sl-fx .w .t3{filter:drop-shadow(0 .05em 0 rgba(0,0,0,.85)) drop-shadow(0 0 .05em #000) drop-shadow(0 0 .18em var(--gl,#fff))}
+.sl-app .sl-fx .w .t3 i{-webkit-text-stroke:calc(var(--ts) * .055) var(--dk,#000);paint-order:stroke fill}@keyframes bqSp{0%{transform:translate(0,0) scale(1.4);opacity:0}10%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.4);opacity:0}}
 `;

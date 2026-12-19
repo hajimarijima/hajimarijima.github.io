@@ -154,7 +154,9 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
       assert.ok(/Date\.now\(\) > stairEnd/.test(g) && /!busy/.test(g) && /!chEl\.classList\.contains\('on'\)/.test(g) && /Date\.now\(\) > stairEnd/.test(g1), '演出・戦い・カットインの途中は待つ');
     }
     assert.ok(/function wipe\(/.test(g) && /async function chapter\(/.test(g) && /'slash'/.test(g) && /'door'/.test(g), '場面の切りかえと編のカットイン');
-    assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
+    assert.ok(/function hit\(/.test(l) && /function arc\(/.test(l) && /function sparks\(/.test(l) && /function flashAt\(/.test(l) && /stop = kill/.test(l) && /H\.tilt/.test(l) && /'追撃 '/.test(l), '攻撃は構え→踏みこみ→振り抜き→当たる（ヒットストップ・閃光・火花・破片・のけぞり）・追撃は 2 太刀め');
+    assert.ok(/<div class="h2-door"/.test(g) && /\$\('\.sl-lcd'\)\.insertAdjacentHTML/.test(g) && /\.h2-door u\{/.test(g) && /h2DDust/.test(g) && /h2DLt/.test(g), '扉は液晶の中だけ・取っ手・ほこり・光が漏れて開く');
+    assert.ok(/\.sl-fx \.w::before\{[^}]*filter:none/.test(read('js/slot/brush.js')), '演出の字の後ろはぼかさず、暗い帯で読ませる');    assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
     const hs = read('js/slot2/huntsnd.js');
     for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }
     assert.ok(/soundOn\(\)/.test(hs) && /huntUnlock\(\)/.test(g), '音を切っている時は鳴らさない・最初のタップで読む');

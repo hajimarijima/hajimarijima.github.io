@@ -137,7 +137,9 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .h2-pop.crit{color:#ffe27a;font-size:min(32px,8vw);text-shadow:0 2px 0 #6a2a04,0 0 14px #ffb020}
 .h2-pop.ouch{color:#ff7a6a;text-shadow:0 2px 0 #4a0202,0 0 10px #ff3a2a}
 .h2-pop.dodge{color:#9affc0;font-size:min(18px,4.6vw)}
-@keyframes h2Pop{0%{transform:translate(-50%,-30%) scale(2);opacity:0}15%{transform:translate(-50%,-50%) scale(1);opacity:1}75%{opacity:1}100%{transform:translate(-50%,-110%);opacity:0}}
+/* ダメージの数字は跳ねる（大きく出て → 縮んで → 弾んで上がる） */
+@keyframes h2Pop{0%{transform:translate(-50%,-30%) scale(2.2);opacity:0}10%{transform:translate(-50%,-50%) scale(.85);opacity:1}18%{transform:translate(-50%,-85%) scale(1.12)}28%{transform:translate(-50%,-50%) scale(1)}36%{transform:translate(-50%,-64%)}44%{transform:translate(-50%,-50%)}78%{opacity:1}100%{transform:translate(-50%,-115%);opacity:0}}
+.h2-pop.big{font-size:min(40px,10vw);-webkit-text-stroke:1.5px #3a1402}
 /* 液晶の下の帯：BET の数・モード・払い出し（1 台目と同じ形） */
 .sl-info{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8) 55%);color:#ffe27a;font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden}
 .sl-bl{display:flex;gap:4px;align-items:center}
@@ -345,6 +347,36 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 .h2-wipe.band i:nth-child(1){background:linear-gradient(100deg,transparent 0 20%,#05030a 30% 70%,transparent 80%);animation:h2Band .7s cubic-bezier(.5,0,.5,1) both}
 .h2-wipe.band i:nth-child(2){display:none}
 @keyframes h2Band{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+/* 扉（12/19 本人「扉をもっと扉っぽく。扉は上の映像のとこだけで大丈夫」）：液晶の中だけで閉じる・開く。
+   厚い板 2 枚（木目・板の継ぎ目）・鉄の帯と鋲・輪の取っ手・合わさる所の影。閉まると揺れてほこり → 真ん中から光が漏れて開く。編で色と材質を少し変える */
+.h2-door{position:absolute;inset:0;z-index:20;display:none;overflow:hidden;pointer-events:none;--w1:#7a4a22;--w2:#5e3618;--w3:#341a08;--bd:#3e424c;--bd2:#aab2be;--lt:#ffe9a8}
+.h2-door[data-s="1"]{--w1:#c49a62;--w2:#a47a44;--w3:#6a4a22;--bd:#5a4024;--bd2:#f0d08a}
+.h2-door[data-s="2"]{--w1:#4a3a3a;--w2:#2e2222;--w3:#160c0c;--bd:#6a1a0a;--bd2:#ff9a4a;--lt:#ffb070}
+.h2-door[data-s="3"]{--w1:#4a3a6a;--w2:#30244a;--w3:#160c2a;--bd:#5a3a7a;--bd2:#dcb8ff;--lt:#e8c8ff}
+.h2-door[data-s="4"]{--w1:#ece6d4;--w2:#cfc6aa;--w3:#8a8064;--bd:#b8902e;--bd2:#fff2b0;--lt:#ffffff}
+.h2-door.on{display:block;animation:h2DSh .3s linear .45s}
+.h2-door i{position:absolute;top:0;bottom:0;width:50.5%;box-sizing:border-box;
+  background:radial-gradient(circle,var(--bd2) 0 2px,rgba(0,0,0,.6) 2.6px 3.2px,transparent 3.6px) 6px 21%/18px 8px repeat-x,radial-gradient(circle,var(--bd2) 0 2px,rgba(0,0,0,.6) 2.6px 3.2px,transparent 3.6px) 6px 79%/18px 8px repeat-x,
+    linear-gradient(transparent 0 15%,var(--bd2) 15% 16%,var(--bd) 16% 26%,rgba(0,0,0,.55) 26% 27.5%,transparent 27.5% 72.5%,var(--bd2) 72.5% 73.5%,var(--bd) 73.5% 83.5%,rgba(0,0,0,.55) 83.5% 85%,transparent 85%),
+    repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),rgba(0,0,0,.55) calc(25% - 2px) 25%),
+    repeating-linear-gradient(90deg,var(--w1) 0 5px,var(--w2) 5px 6px,var(--w1) 6px 13px,var(--w3) 13px 14px,var(--w1) 14px 19px),var(--w1);
+  animation:h2DcL .45s cubic-bezier(.6,0,.9,.5) both,h2DoL .55s cubic-bezier(.5,0,.3,1) 1.1s forwards}
+.h2-door i::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),linear-gradient(rgba(255,255,255,.1),transparent 40%,rgba(0,0,0,.35))}
+.h2-door .l{left:0;box-shadow:inset -10px 0 10px -4px rgba(0,0,0,.75),inset 3px 0 0 rgba(0,0,0,.4)}
+.h2-door .r{right:0;box-shadow:inset 10px 0 10px -4px rgba(0,0,0,.75),inset -3px 0 0 rgba(0,0,0,.4);animation-name:h2DcR,h2DoR}
+.h2-door u{position:absolute;top:50%;width:16px;height:16px;margin-top:-8px;border:3px solid var(--bd2);border-radius:50%;box-shadow:0 2px 0 rgba(0,0,0,.6),inset 0 1px 1px rgba(0,0,0,.5)}
+.h2-door u::before{content:"";position:absolute;left:50%;top:-9px;width:10px;height:10px;margin-left:-5px;border-radius:3px;background:var(--bd);box-shadow:inset 0 0 0 2px var(--bd2)}
+.h2-door .l u{right:12px}.h2-door .r u{left:12px}
+.h2-door b{position:absolute;left:50%;top:0;bottom:0;width:8px;margin-left:-4px;background:linear-gradient(90deg,transparent,var(--lt),#fff,var(--lt),transparent);box-shadow:0 0 18px 8px var(--lt);opacity:0;animation:h2DLt .5s ease-out .75s both}
+.h2-door s{position:absolute;bottom:-6px;width:40%;height:34%;border-radius:50%;background:radial-gradient(closest-side,rgba(210,190,160,.85),rgba(160,140,120,.45) 55%,transparent);opacity:0;animation:h2DDust .8s ease-out .45s both}
+.h2-door s:nth-of-type(1){left:6%;--dx:-26%}.h2-door s:nth-of-type(2){left:30%;--dx:0%;height:24%}.h2-door s:nth-of-type(3){right:6%;--dx:26%}
+@keyframes h2DcL{0%{transform:translateX(-101%)}86%{transform:translateX(0)}93%{transform:translateX(-1.8%)}100%{transform:translateX(0)}}
+@keyframes h2DcR{0%{transform:translateX(101%)}86%{transform:translateX(0)}93%{transform:translateX(1.8%)}100%{transform:translateX(0)}}
+@keyframes h2DoL{0%{transform:translateX(0)}100%{transform:translateX(-101%)}}
+@keyframes h2DoR{0%{transform:translateX(0)}100%{transform:translateX(101%)}}
+@keyframes h2DSh{0%,100%{transform:none}20%{transform:translate(2px,-2px)}40%{transform:translate(-2px,1px)}60%{transform:translate(1px,2px)}80%{transform:translate(-1px,-1px)}}
+@keyframes h2DLt{0%{opacity:0;transform:scaleX(.2)}55%{opacity:1;transform:scaleX(1)}75%{opacity:1}100%{opacity:0;transform:scaleX(3)}}
+@keyframes h2DDust{0%{opacity:0;transform:translate(0,30%) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-25%) scale(1.5)}}
 /* 編のカットイン（12/19 本人「各編用のカットイン」）：編の景色・強敵の顔・立体の字 */
 .h2-ch{position:absolute;inset:0;z-index:61;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;pointer-events:none}
 .h2-ch.on{display:flex;animation:slFx 2.8s ease both}
@@ -391,6 +423,7 @@ export function openSlot2(root, opts = {}) {
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const app = $('.sl-app'), cab = $('.sl-cab'), cv = $('.sl-reels canvas'), g = cv.getContext('2d'), cntN = $('.sl-cnt span'), icN = $('.sl-ic span'), sayEl = $('.sl-say'), modeEl = $('.sl-mode'), payEl = $('.sl-pay b');
   const lever = $('.sl-lever'), stops = $$('.sl-stop'), bet1 = $('.sl-1'), betMax = $('.sl-max'), buyBtn = $('.sl-buy'), sndBtn = $('.sl-snd'), pop = $('.sl-pop'), mouth = $('.sl-mouth'), blI = $$('.sl-bl i'), lnI = $$('.sl-lnum i'), matBtn = $('.sl-mat');
+  $('.sl-lcd').insertAdjacentHTML('beforeend', '<div class="h2-door" aria-hidden="true"><i class="l"><u></u></i><i class="r"><u></u></i><b></b><s></s><s></s><s></s></div>');
   const lcdEl = $('.sl-lcd'), hMode = $('.h2-mode'), hLife = $('.h2-life'), hFoe = $('.h2-foe');
   const drawSnd = () => { const on = soundOn(); sndBtn.innerHTML = SPK(on); sndBtn.classList.toggle('off', !on); };
   sndBtn.onclick = () => { setSound(!soundOn()); drawSnd(); if (!soundOn()) loopStop(); }; drawSnd();
@@ -455,7 +488,14 @@ export function openSlot2(root, opts = {}) {
   const stair = (word, h, extra = '') => fx(h, word, { sec: 2.8, stair: true, extra });
   // 場面の切りかえ（12/19 本人「場面が変わる時はカットイン」）：slash（斬って割れる）・door（扉が閉じて開く）・band（黒い帯がはしる）。0.7〜0.8 秒
   const wipeEl = $('.h2-wipe'); let wipeTm = 0;
+  const doorEl = $('.h2-door'); let doorTm = 0;
   function wipe(kind = 'band') {
+    if (kind === 'door') { // 液晶の中だけ：重く閉まる（ドン・揺れ・ほこり）→ 光が漏れて開く。1.65 秒
+      doorEl.dataset.s = String(gear.s); doorEl.classList.remove('on'); void doorEl.offsetWidth; doorEl.classList.add('on');
+      snd('A_Air_Bass', { vol: 0.35, rate: 0.6 }); snd('C_Shutter_Bass', { vol: 0.95, rate: 0.6, at: 0.42 }); hsfx('h2_hit', { vol: 0.6, rate: 0.55, at: 0.43 }); snd('A_Air_Bass', { vol: 0.4, rate: 0.75, at: 1.1 });
+      clearTimeout(doorTm); doorTm = setTimeout(() => doorEl.classList.remove('on'), 1700);
+      return sleep(600); // 閉じた所で、次の場面にかえる
+    }
     wipeEl.className = 'h2-wipe'; void wipeEl.offsetWidth; wipeEl.className = 'h2-wipe on ' + kind;
     if (kind === 'slash') hsfx('h2_slash', { vol: 0.9 }); else snd(kind === 'door' ? 'C_Shutter_Bass' : 'A_Air_Bass', { vol: 0.7 });
     clearTimeout(wipeTm); wipeTm = setTimeout(() => { wipeEl.className = 'h2-wipe'; }, 850);
