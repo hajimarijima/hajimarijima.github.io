@@ -132,21 +132,6 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
 .sl-slot .md.in{animation:slIn .3s ease-in forwards}
 @keyframes slIn{0%{opacity:1;transform:translateY(-10px)}80%{opacity:1;transform:translateY(12px) scaleY(.4)}100%{opacity:0;transform:translateY(14px) scaleY(.2)}}
 .sl-ctl{display:flex;align-items:center;gap:10px}
-.sl-lever{position:relative;flex:none;width:66px;height:84px;border:none;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.sl-lever .base{position:absolute;left:14px;right:14px;bottom:0;height:22px;border-radius:8px;background:linear-gradient(#e8ecf0,#8a94a0 60%,#4a5460);box-shadow:0 3px 0 #2a3038}
-.sl-lever .stick{position:absolute;left:30px;bottom:14px;width:7px;height:52px;border-radius:4px;background:linear-gradient(90deg,#8a94a0,#ffffff,#8a94a0);transform-origin:50% 100%;transition:transform .12s}
-.sl-lever .ball{position:absolute;left:14px;top:0;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffd0c0,#ff4a2a 35%,#b0140a 75%,#5a0402);box-shadow:0 4px 8px rgba(0,0,0,.5);transition:transform .12s}
-.sl-lever.pull .stick{transform:scaleY(.55)}.sl-lever.pull .ball{transform:translateY(26px)}
-.sl-lever.go .ball{animation:slGo .9s ease-in-out infinite alternate}
-@keyframes slGo{100%{box-shadow:0 4px 8px rgba(0,0,0,.5),0 0 18px 6px rgba(255,90,40,.8)}}
-.sl-lever:disabled{filter:saturate(.3) brightness(.85);cursor:default}
-.sl-stops{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.sl-stop{position:relative;height:64px;border:3px solid transparent;border-radius:16px;padding:0;cursor:pointer;color:#5a2a04;font:900 13px system-ui;white-space:nowrap;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
-  background:radial-gradient(90% 70% at 50% 30%,#3a3024,#1a120a) padding-box,linear-gradient(#e8ecf0,#8a94a0 50%,#4a5460) border-box;box-shadow:0 5px 0 #1a1a1a,inset 0 2px 6px rgba(0,0,0,.6);transition:transform .08s,box-shadow .08s}
-.sl-stop i{position:absolute;left:50%;top:50%;width:62%;height:62%;max-width:46px;max-height:46px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 30%,#4a4a4a,#1a1a1a)}
-.sl-stop.on i{background:radial-gradient(circle at 40% 30%,#fff,#7aff6a 35%,#1aa01a 75%,#0a5a0a);box-shadow:0 0 14px 4px rgba(120,255,100,.85)}
-.sl-cab.bonus .sl-stop.on i{background:radial-gradient(circle at 40% 30%,#fff,#ff8ad8 35%,#c21a8a 75%,#5a0a40);box-shadow:0 0 14px 4px rgba(255,120,220,.9)}
-.sl-stop:active.on{transform:translateY(4px);box-shadow:0 1px 0 #1a1a1a,inset 0 2px 6px rgba(0,0,0,.6)}
 /* 払い出し口と、メダルを買う */
 .sl-tray{flex:none;display:flex;align-items:center;gap:8px;height:56px}
 .sl-mouth{flex:none;width:78px;height:44px;border-radius:10px 10px 22px 22px;background:linear-gradient(#e8ecf0,#8a94a0);box-shadow:inset 0 0 0 2px #4a5460;position:relative;overflow:hidden}
@@ -176,7 +161,72 @@ img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
 .sl-pop button{margin-top:4px;height:44px;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;font:900 15px system-ui;cursor:pointer}
 .sl-wait{position:fixed;inset:0;display:grid;place-items:center;background:#fff6e6;font:800 16px system-ui,sans-serif;color:#7a4a1e}
 .sl-wait div{display:flex;flex-direction:column;align-items:center;gap:14px;white-space:nowrap}
-@media (max-height:700px){.sl-deck{padding:6px;gap:6px}.sl-btn{height:44px}.sl-stop{height:56px}.sl-lever{height:72px}.sl-lever .stick{height:42px}.sl-tray{height:50px}.sl-buy{height:46px}.sl-head{padding:4px 8px 6px}}
+/* 12/19 本人「レバーやボタンを綺麗に」「縦長すぎる」：台は本物の台に近い形のまま、画面のまん中に置く */
+.sl-col{flex:0 1 500px;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.sl-cab{flex:0 1 auto;min-height:0;width:100%;max-width:none}
+.sl-win{flex:0 1 auto;aspect-ratio:6/5;min-height:140px}
+.sl-topper,.sl-under{display:none}
+/* 背の高いスマホ・タブレット：上にランプの看板、下に払い出しと残り */
+@media (max-width:899px) and (min-height:760px){.sl-topper,.sl-under{display:flex}}
+.sl-topper{flex:none;position:relative;height:54px;margin:0 22px -4px;align-items:center;justify-content:center;border-radius:40px 40px 8px 8px;overflow:hidden;
+  background:linear-gradient(#ff9a3a,#e8501c 60%,#9a1a2a) padding-box,linear-gradient(#fff2b0,#d8a028 40%,#8a5a08 75%,#f0c860) border-box;border:3px solid transparent;box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 3px 0 rgba(255,255,255,.35)}
+.sl-topper b{position:relative;font:900 min(20px,5.2vw) system-ui,sans-serif;color:#fff8d0;white-space:nowrap;letter-spacing:.06em;text-shadow:0 2px 0 #7a1a04,1px 0 0 #7a1a04,-1px 0 0 #7a1a04,0 -1px 0 #7a1a04,0 0 12px rgba(255,230,140,.9)}
+.sl-topper .ch{position:absolute;inset:4px 10px auto;display:flex;justify-content:space-between}
+.sl-topper .ch i,.sl-topper .cb i{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#ffd23a 50%,#a86a10);box-shadow:0 0 6px rgba(255,210,60,.9);animation:slChase 1.4s linear infinite}
+.sl-topper .cb{position:absolute;inset:auto 10px 4px;display:flex;justify-content:space-between}
+.sl-topper i:nth-child(1){animation-delay:0.000s}.sl-topper i:nth-child(2){animation-delay:-0.117s}.sl-topper i:nth-child(3){animation-delay:-0.234s}.sl-topper i:nth-child(4){animation-delay:-0.351s}.sl-topper i:nth-child(5){animation-delay:-0.468s}.sl-topper i:nth-child(6){animation-delay:-0.585s}.sl-topper i:nth-child(7){animation-delay:-0.702s}.sl-topper i:nth-child(8){animation-delay:-0.819s}.sl-topper i:nth-child(9){animation-delay:-0.936s}.sl-topper i:nth-child(10){animation-delay:-1.053s}.sl-topper i:nth-child(11){animation-delay:-1.170s}.sl-topper i:nth-child(12){animation-delay:-1.287s}
+@keyframes slChase{0%,60%{opacity:.3}70%{opacity:1;transform:scale(1.25)}100%{opacity:.3}}
+.sl-under{flex:none;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:linear-gradient(#123a4a,#0a2430) padding-box,linear-gradient(#d8a028,#8a5a08) border-box;border:2px solid transparent;box-shadow:0 6px 14px rgba(0,0,0,.4)}
+.sl-ug{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px}
+.sl-ug span{display:flex;align-items:center;gap:4px;min-width:0;color:#ffe27a;font:900 12px/1 system-ui,sans-serif;white-space:nowrap;overflow:hidden}
+.sl-ug img{flex:none;width:20px;height:20px;image-rendering:pixelated}
+.sl-uf{display:flex;justify-content:space-between;gap:8px;color:#c8e8f0;font:800 12px/1 system-ui,sans-serif;white-space:nowrap}
+.sl-uf b{color:#fff}
+/* BET・？：塔と同じ、金のふちにツヤと厚み。押すと沈んで光る */
+.sl-bet{box-shadow:0 5px 0 #5a1206,0 8px 10px rgba(0,0,0,.35),inset 0 -4px 6px rgba(90,0,0,.45)}
+.sl-bet:active:not(:disabled){box-shadow:0 1px 0 #5a1206,0 0 18px rgba(255,120,60,.9),inset 0 -2px 4px rgba(90,0,0,.45)}
+.sl-help{box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(0,0,0,.35),inset 0 -4px 6px rgba(160,80,0,.35)}
+.sl-help:active{transform:translateY(4px);box-shadow:0 1px 0 #7a4404,0 0 18px rgba(255,210,60,.95)}
+.sl-slot{background:linear-gradient(#ffffff,#c4ccd6 40%,#7a8490 75%,#d8dde4);box-shadow:inset 0 0 0 2px #4a5460,0 3px 0 #2a3038;transition:box-shadow .2s}
+.sl-slot.ok{box-shadow:inset 0 0 0 2px #4a5460,0 3px 0 #2a3038,0 0 12px 2px rgba(120,255,120,.75)}
+/* レバー：ねじ止めした金属の台、金属の軸、ツヤのある赤い玉。引くと下がって、はね返って戻る */
+.sl-lever{position:relative;flex:none;width:70px;height:96px;border:none;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sl-lever .plate{position:absolute;left:4px;right:4px;bottom:2px;height:26px;border-radius:50%/60%;background:linear-gradient(#ffffff,#c4ccd6 35%,#7a8490 70%,#3a4450);box-shadow:0 4px 0 #1a2028,0 6px 10px rgba(0,0,0,.5),inset 0 2px 1px rgba(255,255,255,.9)}
+.sl-lever .plate i{position:absolute;top:9px;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#8a94a0 60%,#3a4450);box-shadow:inset 0 0 0 1px #3a4450}
+.sl-lever .plate i:first-child{left:7px}.sl-lever .plate i:last-child{right:7px}
+.sl-lever .gro{position:absolute;left:50%;bottom:12px;width:16px;height:9px;margin-left:-8px;border-radius:50%;background:radial-gradient(#000,#1a1a20 60%,#4a5460);box-shadow:inset 0 2px 3px #000}
+.sl-lever .arm{position:absolute;left:50%;bottom:16px;width:0;height:76px}
+.sl-lever .rod{position:absolute;left:-4px;bottom:0;width:8px;height:52px;border-radius:4px 4px 2px 2px;transform-origin:50% 100%;background:linear-gradient(90deg,#3a4450,#c4ccd6 30%,#ffffff 45%,#9aa4ae 65%,#3a4450);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.sl-lever .knob{position:absolute;left:-20px;top:0;width:40px;height:40px;border-radius:50%;
+  background:radial-gradient(circle at 36% 28%,#ffffff 0,#ffe0d8 6%,rgba(255,120,90,0) 22%),radial-gradient(circle at 50% 50%,#ff5a3a 0,#e0200e 45%,#9a0c06 75%,#4a0402 100%);
+  box-shadow:0 5px 8px rgba(0,0,0,.55),inset 0 -6px 10px rgba(60,0,0,.6),inset 0 4px 8px rgba(255,200,180,.35)}
+.sl-lever .knob::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:8px;border-radius:50%;background:radial-gradient(rgba(255,150,120,.55),rgba(255,150,120,0))}
+.sl-lever.go .knob{animation:slKnobGo 1s ease-in-out infinite alternate}
+@keyframes slKnobGo{100%{box-shadow:0 5px 8px rgba(0,0,0,.55),0 0 18px 6px rgba(255,90,40,.75),inset 0 -6px 10px rgba(60,0,0,.6),inset 0 4px 8px rgba(255,200,180,.35)}}
+.sl-lever.pull .rod{animation:slRod .55s cubic-bezier(.3,.7,.4,1)}
+.sl-lever.pull .knob{animation:slKnob .55s cubic-bezier(.3,.7,.4,1)}
+@keyframes slRod{0%{transform:none}28%,45%{transform:scaleY(.38)}75%{transform:scaleY(1.06)}100%{transform:none}}
+@keyframes slKnob{0%{transform:none}28%,45%{transform:translateY(34px) scale(1.06);filter:brightness(1.2)}75%{transform:translateY(-3px)}100%{transform:none}}
+.sl-lever:disabled{cursor:default}.sl-lever:disabled .knob{filter:saturate(.75) brightness(.88)}
+/* ストップ：金属のふちにガラスの丸い押しボタン。回っている間は緑に光る。押すと沈む */
+.sl-stops{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sl-stop{position:relative;height:66px;border:4px solid transparent;border-radius:18px;padding:0;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  background:radial-gradient(90% 80% at 50% 35%,#2a2620,#0e0c08) padding-box,linear-gradient(#ffffff,#c4ccd6 25%,#6a7480 55%,#d8dde4 80%,#4a5460) border-box;
+  box-shadow:0 5px 0 #14181c,0 8px 10px rgba(0,0,0,.45),inset 0 3px 6px rgba(0,0,0,.7);transition:transform .08s,box-shadow .08s}
+.sl-stop i{position:absolute;left:50%;top:50%;width:min(46px,70%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 50% 60%,#4a2420,#1e0c0a 70%,#0a0404);box-shadow:inset 0 -3px 6px rgba(0,0,0,.8),0 0 0 3px #2a2620,0 0 0 4px #5a6470;transition:transform .08s}
+.sl-stop i::after{content:"";position:absolute;left:20%;right:20%;top:9%;height:34%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0))}
+.sl-stop.on i{background:radial-gradient(circle at 50% 60%,#d8ffd0,#6aff5a 35%,#1aa01a 72%,#0a5a0a);box-shadow:inset 0 -3px 6px rgba(0,60,0,.6),0 0 0 3px #2a2620,0 0 0 4px #5a6470,0 0 16px 5px rgba(120,255,100,.8)}
+.sl-cab.bonus .sl-stop.on i{background:radial-gradient(circle at 50% 60%,#ffe0f4,#ff7ad0 35%,#c21a8a 72%,#5a0a40);box-shadow:inset 0 -3px 6px rgba(60,0,30,.6),0 0 0 3px #2a2620,0 0 0 4px #5a6470,0 0 16px 5px rgba(255,120,220,.85)}
+.sl-stop.on:active{transform:translateY(4px);box-shadow:0 1px 0 #14181c,0 0 14px rgba(120,255,100,.7),inset 0 3px 6px rgba(0,0,0,.7)}
+.sl-stop.on:active i{transform:translate(-50%,-50%) scale(.94);filter:brightness(1.3)}
+@media (max-height:700px){.sl-deck{padding:6px;gap:6px}.sl-btn{height:44px}.sl-stop{height:58px}.sl-lever{height:84px}.sl-lever .arm{height:66px}.sl-lever .rod{height:42px}.sl-tray{height:50px}.sl-buy{height:46px}.sl-head{padding:4px 8px 6px}}
+/* 横向きのスマホ：リールを左、ボタンを右に */
+@media (max-height:520px) and (orientation:landscape){
+  .sl-col{flex:0 1 860px}.sl-tbl{display:none!important}.sl-help{display:block}
+  .sl-cab{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,40%);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"head deck" "info deck" "win deck" "win tray";gap:6px 10px;height:100%}
+  .sl-head{grid-area:head;padding:2px 8px 4px}.sl-lamps{display:none}.sl-info{grid-area:info}.sl-win{grid-area:win;aspect-ratio:auto;min-height:0}.sl-deck{grid-area:deck;align-self:center}.sl-tray{grid-area:tray}
+  .sl-name b{font-size:20px}.sl-name img{width:26px;height:26px}.sl-coco{width:24px;height:24px;margin-top:-12px}}
 `;
 
 export function showLocked(root) {
@@ -194,16 +244,16 @@ export function openSlot(root, opts = {}) {
   const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
   root.innerHTML = `<div class="sl-app">
   <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
-  <div class="sl-body"><div class="sl-cab">
+  <div class="sl-body"><div class="sl-col"><div class="sl-topper" aria-hidden="true"><span class="ch">${'<i></i>'.repeat(12)}</span><b>7 をそろえて BIG!</b><span class="cb">${'<i></i>'.repeat(12)}</span></div><div class="sl-cab">
     <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
     <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
     <div class="sl-deck">
       <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表">？</button></div>
-      <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="base"></span><span class="stick"></span><span class="ball"></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
+      <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="plate"><i></i><i></i></span><span class="gro"></span><span class="arm"><span class="rod"></span><span class="knob"></span></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
     </div>
     <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:22px"></i><i style="left:40px;animation-delay:.12s"></i><i style="left:31px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>島コイン${BUY.coin}でメダル${BUY.medal}</span></button></div>
-  </div><aside class="sl-tbl">${tbl()}</aside></div>
+  </div><div class="sl-under"><div class="sl-ug">${[['r7', S.pay.big + '＋BIG'], ['bar', S.pay.reg + '＋REG'], ['sui', S.pay.sui + ' 枚'], ['bel', S.pay.bel + ' 枚'], ['bud', S.pay.bud + ' 枚'], ['che', S.pay.che + ' 枚'], ['rpl', 'ただ 1 回'], ['b7', S.pay.big + '＋BIG']].map(([k, t]) => `<span><img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">${t}</span>`).join('')}</div><div class="sl-uf"><span>メダル <b class="sl-un">0</b> 枚</span><span>きょう残り <b class="sl-ul">0</b> 回</span></div></div></div><aside class="sl-tbl">${tbl()}</aside></div>
   <div class="sl-pop"><div class="sl-tbl">${tbl()}<button type="button">とじる</button></div></div></div>`;
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
   const cab = $('.sl-cab'), cv = $('.sl-reels canvas'), g = cv.getContext('2d'), cntN = $('.sl-cnt span'), icN = $('.sl-ic span'), sayEl = $('.sl-say'), modeEl = $('.sl-mode'), payEl = $('.sl-pay b'), coco = $('.sl-coco');
@@ -269,6 +319,8 @@ export function openSlot(root, opts = {}) {
     modeEl.classList.toggle('bonus', st0.bg > 0); cab.classList.toggle('bonus', st0.bg > 0);
     modeEl.textContent = st0.bg > 0 ? `${st0.bk === 'big' ? 'BIG' : 'REG'} ボーナス 残り ${st0.bg} 回` : free ? 'REPLAY（ただで回せる）' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
     payEl.textContent = String(lastPay);
+    $('.sl-un').textContent = cntN.textContent; $('.sl-ul').textContent = String(Math.max(0, left));
+    $('.sl-slot').classList.toggle('ok', !bet1.disabled || !betMax.disabled);
   };
   // ---------- BET ----------
   function addBet(n) {
@@ -293,7 +345,7 @@ export function openSlot(root, opts = {}) {
     if (!(st0.rp > 0) && !bet) return false;
     if (!(st0.rp > 0)) lastBet = bet;
     const free = st0.rp > 0, b = free ? st0.rp : bet;
-    lever.classList.add('pull'); setTimeout(() => lever.classList.remove('pull'), 180); snd('A_Air_Bass');
+    lever.classList.remove('pull'); void lever.offsetWidth; lever.classList.add('pull'); setTimeout(() => lever.classList.remove('pull'), 600); snd('A_Air_Bass');
     phase = 'spin'; res = null; winLines = []; lastPay = 0; spinT = 0; coco.classList.remove('on');
     for (const L of RL) { L.spin = true; L.tgt = null; L.stop = null; L.v = 0; L.bounce = 0; }
     pending = true; drawUI();
