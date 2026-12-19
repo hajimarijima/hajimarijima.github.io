@@ -187,7 +187,7 @@ module.exports = function medalTests({ t, at, ROOT }) {
     assert.ok(/"medalPusher": \{ "on": false, "note": "/.test(cfgTxt), 'config は "key": "value" の形');
     const m = read('js/play/main.js');
     assert.ok(/const medalOn = !guest && \(bagStaff \|\| !!\(config\.medalPusher && config\.medalPusher\.on\)\)/.test(m), 'タイルは管理者（bagStaff）か config.medalPusher.on');
-    assert.ok(/\.\.\.\(medalOn \? \['medal'\] : \[\]\)/.test(m) && /medal: \['coins', 'メダル落とし'\]/.test(m) && /if \(k === 'medal'\) \{ location\.assign\('medal'\); return; \}/.test(m));
+    assert.ok(/\.\.\.\(medalOn \? \['medal'\] : \[\]\)/.test(m) && /medal: \['coins', 'コロコロタワー'\]/.test(m) && /if \(k === 'medal'\) \{ location\.assign\('medal'\); return; \}/.test(m));
     const h = read('medal.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/medal\/app\.js/.test(h) && /viewport-fit=cover/.test(h));
     const a = read('js/medal/app.js');
