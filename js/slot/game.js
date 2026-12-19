@@ -1,0 +1,407 @@
+// 島スロット「ヤシの実セブン」（slot.html・ためし・管理者だけ）の画面。決まりは js/slot/rules.js、当たりとメダルは受け口（{ t: 'slot' }）。
+//   12/19 本人「スロット作って欲しい。普通の配列をドットにして作って！」：ふつうの日本式の 3 リール（横 3 本・縦 3 こま）。
+//   図柄（赤7・青7・BAR・ベル・スイカ・チェリー・リプレイ・ブドウ）は 16×16 のドット絵（下の PIX）。実在の台の名前・キャラ・見た目・配列はまねしない。
+//   遊び方：BET（1〜3 枚）→ レバー → 3 つのストップボタン。押した所から少しすべって、受け口が決めた当たりに合う所で止まる。
+//   音は 12/19 本人がくれた素材（js/medal/snd.js）：レバー A・回転 B01/B02 のループ・ストップ C・小役 B05/B06・リプレイ F01・ボーナスの告知 B → 1.5 秒後に F05・ボーナス中 F02/F04
+import * as R from './rules.js';
+import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
+import { snd, sndUnlock, loopLevels, loopStop, cutIn } from '../medal/snd.js';
+
+// ---------- ドット絵（16×16。. は透明） ----------
+const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', s: '#e8a018', S: '#9a5a08', l: '#fffbe0', b: '#2a6ae8', B: '#143c9a', g: '#3ab040', G: '#17702a', p: '#8a3ac8', P: '#4a1a80', m: '#d8a0ff', c: '#3ad0f0', C: '#1a7ab0', o: '#ff9a3a' };
+const SEVEN = (a, b) => [
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  `.kww${a}${a}${a}${a}${a}${a}${a}${a}${a}${a}k.`,
+  `.k${a}${a}${a}${a}${a}${a}${a}${a}${a}${a}${a}${b}k.`,
+  `.kkkkkkkkk${a}${a}${b}k..`,
+  `........k${a}${a}${b}k...`,
+  `.......k${a}w${b}k....`,
+  `......k${a}${a}${b}k.....`,
+  `......k${a}${a}${b}k.....`,
+  `.....k${a}w${b}k......`,
+  `.....k${a}${a}${b}k......`,
+  `....k${a}${a}${b}k.......`,
+  `....k${a}${a}${b}k.......`,
+  `....k${a}${a}${b}k.......`,
+  '....kkkkk.......',
+  '................'];
+const BAR_L = { B: ['www.', 'w..w', 'www.', 'w..w', 'www.'], A: ['.ww.', 'w..w', 'wwww', 'w..w', 'w..w'], R: ['www.', 'w..w', 'www.', 'w.w.', 'w..w'] };
+const BAR = ['................', '................', '................', 'kkkkkkkkkkkkkkkk', 'kyyyyyyyyyyyyyyk', 'kkkkkkkkkkkkkkkk',
+  ...[0, 1, 2, 3, 4].map((i) => ('k' + BAR_L.B[i] + 'k' + BAR_L.A[i] + 'k' + BAR_L.R[i] + 'k').replace(/\./g, 'k')),
+  'kkkkkkkkkkkkkkkk', 'kyyyyyyyyyyyyyyk', 'kkkkkkkkkkkkkkkk', '................', '................'];
+const BELL = ['................', '.......kk.......', '......kyyk......', '.....kyyysk.....', '....kylyyysk....', '....kylyyysk....', '...kylyyyyssk...', '...kyyyyyyssk...', '...kyyyyyyssk...', '..kyyyyyyyyssk..', '.kyyyyyyyyyyssk.', '.kkkkkkkkkkkkkk.', '......kSSk......', '.......kk.......', '................', '................'];
+const SUIKA = ['................', '................', '................', 'kkkkkkkkkkkkkkkk', 'krrrrrrrrrrrrrrk', 'krrkrrrrkrrrrkrk', 'kwrrrrkrrrrkrrwk', '.kwrrrrrrrrrrwk.', '.kgwrrrkrrrrwgk.', '..kgwwrrrrwwgk..', '..kGggwwwwggGk..', '...kGGggggGGk...', '....kkGGGGkk....', '......kkkk......', '................', '................'];
+const CHERRY = ['..........kk....', '.........kGgk...', '........kGggk...', '.......kkGgk....', '......kG.kk.....', '.....kG..kG.....', '....kG....kG....', '...kG......kG...', '..kkkk...kkkk...', '.krlrrk.krlrrk..', '.kllrrk.kllrrk..', '.krrrRk.krrrRk..', '.krrRRk.krrRRk..', '..kRRk...kRRk...', '...kk.....kk....', '................'];
+// リプレイ・ブドウは形を計算で（まわりに黒いふち）
+function outline(rows) {
+  const g = rows.map((r) => r.split('')), H = g.length, W = g[0].length, o = g.map((r) => r.slice());
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const c = g[y + dy] && g[y + dy][x + dx]; return c && c !== '.' && c !== 'k'; })) o[y][x] = 'k';
+  return o.map((r) => r.join(''));
+}
+const REPLAY = outline(Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => {
+  const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (x >= 10 && x <= 13 && y >= 2 && y <= 5 && x - 10 <= 5 - y + 1) return 'w'; // 矢じり
+  if (d >= 3.6 && d <= 6.3 && !(a > -75 && a < -25)) return d < 4.6 ? 'C' : d > 5.6 ? 'C' : 'c';
+  return '.';
+}).join('')));
+const GRAPE = outline(Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => {
+  if ((x === 8 && (y === 1 || y === 2)) || (y === 1 && x >= 9 && x <= 11) || (y === 2 && x >= 10 && x <= 12)) return x === 8 ? 'G' : 'g';
+  for (const [cx, cy] of [[4.5, 5.5], [8, 5.5], [11.5, 5.5], [6.2, 9], [9.8, 9], [8, 12.5]]) { const dx = x + 0.5 - cx, dy = y + 0.5 - cy; if (dx * dx + dy * dy <= 3.3) return dx + dy < -1.2 ? 'm' : dx + dy > 1.1 ? 'P' : 'p'; }
+  return '.';
+}).join('')));
+const PIX = { r7: SEVEN('r', 'R'), b7: SEVEN('b', 'B'), bar: BAR, bel: BELL, sui: SUIKA, che: CHERRY, rpl: REPLAY, bud: GRAPE };
+const SPR = {}; // 16×16 の canvas
+function sprite(k) {
+  if (SPR[k]) return SPR[k];
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+  PIX[k].forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = PAL[ch]; g.fillRect(x, y, 1, 1); } }));
+  return (SPR[k] = c);
+}
+const sprURL = (k, n = 4) => { const c = document.createElement('canvas'); c.width = c.height = 16 * n; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(sprite(k), 0, 0, 16 * n, 16 * n); return c.toDataURL(); };
+
+const COIN_URI = "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'5'%20y%3D'0'%20width%3D'6'%20height%3D'16'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'0'%20y%3D'5'%20width%3D'16'%20height%3D'6'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'12'%20height%3D'12'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'14'%20height%3D'10'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'10'%20height%3D'14'%20fill%3D'%23a86a10'%2F%3E%3Crect%20x%3D'5'%20y%3D'1'%20width%3D'6'%20height%3D'14'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'14'%20height%3D'6'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'3'%20y%3D'2'%20width%3D'10'%20height%3D'12'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'2'%20y%3D'3'%20width%3D'12'%20height%3D'10'%20fill%3D'%23f0b830'%2F%3E%3Crect%20x%3D'4'%20y%3D'3'%20width%3D'8'%20height%3D'10'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'3'%20y%3D'4'%20width%3D'10'%20height%3D'8'%20fill%3D'%23ffd860'%2F%3E%3Crect%20x%3D'4'%20y%3D'2'%20width%3D'3'%20height%3D'1'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'2'%20y%3D'4'%20width%3D'1'%20height%3D'3'%20fill%3D'%23fff2b8'%2F%3E%3Crect%20x%3D'8'%20y%3D'7'%20width%3D'1'%20height%3D'4'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'11'%20width%3D'6'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'6'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'5'%20y%3D'6'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'9'%20y%3D'5'%20width%3D'2'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'10'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3Crect%20x%3D'8'%20y%3D'6'%20width%3D'1'%20height%3D'1'%20fill%3D'%23b07818'%2F%3E%3C%2Fsvg%3E"; // 島コイン（ガチャのドット絵。js/play/coinpanel.js の MS_COIN_SVG と同じ）
+const IC_COIN = `<img class="dc" src="${COIN_URI}" alt="">`;
+const SPK = (on) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/>${on ? '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>' : '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'}</svg>`;
+const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
+
+const CSS = `
+html,body{margin:0;height:100%;background:#0e1a24;overscroll-behavior:none}
+.sl-app{position:fixed;inset:0;display:flex;flex-direction:column;height:100dvh;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;color:#3a2a18;-webkit-user-select:none;user-select:none;background:radial-gradient(120% 80% at 50% 0%,#1e4a5a,#0e1a24 70%)}
+.sl-top{flex:none;display:flex;align-items:center;gap:8px;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0;background:linear-gradient(#fff6e6,#ffe7c4);border-bottom:2px solid #e8a04a;box-sizing:border-box}
+.sl-back{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 8px;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;font-weight:800;font-size:14px;text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.sl-title{flex:1;min-width:0;font-size:min(17px,4.4vw);font-weight:900;white-space:nowrap;overflow:hidden;color:#c2560e}
+.sl-snd{flex:none;width:36px;height:36px;display:grid;place-items:center;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;padding:0;cursor:pointer;box-sizing:border-box}
+.sl-snd.off{color:#b9a58c}
+.sl-wal{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.sl-cnt{display:flex;align-items:center;gap:5px;height:30px;padding:0 12px 0 6px;border-radius:18px;background:#3a2a18;color:#ffe27a;font-weight:900;font-size:min(17px,4.4vw);white-space:nowrap;font-variant-numeric:tabular-nums;box-sizing:border-box}
+.sl-cnt i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#ffffff,#d8dde4 50%,#8a94a0);box-shadow:inset 0 0 0 2px #6a7480,inset 0 0 0 5px #c4ccd6}
+.sl-ic{display:flex;align-items:center;gap:3px;font-weight:800;font-size:11px;line-height:13px;color:#7a4a1e;white-space:nowrap;font-variant-numeric:tabular-nums}
+img.dc{image-rendering:pixelated}.sl-ic img.dc{width:13px;height:13px}
+.sl-body{flex:1;min-height:0;display:flex;justify-content:center;align-items:stretch;gap:16px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box}
+/* 台：つやのある濃い青緑の箱に金のふち */
+.sl-cab{position:relative;flex:1;min-width:0;max-width:500px;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:22px;box-sizing:border-box;
+  background:linear-gradient(160deg,#2a7a8a,#123a4a 45%,#0a2430) padding-box,linear-gradient(#fff2b0,#d8a028 35%,#8a5a08 70%,#f0c860) border-box;border:4px solid transparent;
+  box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.25)}
+.sl-head{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 8px;border-radius:14px;overflow:hidden;
+  background:linear-gradient(#ff9a3a,#e8501c 55%,#8a1a2a);box-shadow:inset 0 0 0 2px rgba(255,230,160,.6),inset 0 -10px 18px rgba(60,0,40,.45)}
+.sl-lamps{display:flex;justify-content:center;gap:clamp(4px,1.6vw,9px)}
+.sl-lamps i{width:clamp(9px,2.6vw,13px);height:clamp(9px,2.6vw,13px);border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#ffd23a 45%,#a86a10);box-shadow:0 0 6px rgba(255,210,60,.7);animation:slLamp 1.2s steps(1) infinite}
+.sl-lamps i:nth-child(odd){animation-delay:.6s;background:radial-gradient(circle at 40% 35%,#fff,#7ae8ff 45%,#1a7ab0);box-shadow:0 0 6px rgba(120,230,255,.7)}
+@keyframes slLamp{0%{opacity:1}50%{opacity:.35}}
+.sl-name{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sl-name b{font:900 min(26px,6.6vw)/1.05 system-ui,sans-serif;letter-spacing:.04em;color:#fff6c0;-webkit-text-stroke:1px #6a1a04;text-shadow:0 3px 0 #6a1a04,0 0 12px rgba(255,220,120,.85)}
+.sl-name img{width:min(34px,8.6vw);height:min(34px,8.6vw);image-rendering:pixelated;filter:drop-shadow(0 2px 0 rgba(60,0,0,.6))}
+.sl-coco{position:absolute;right:8px;top:50%;width:min(34px,8.6vw);height:min(34px,8.6vw);margin-top:-6px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8a6a4a,#4a2a14 60%,#2a1408);box-shadow:inset 0 0 0 2px #2a1408;transition:background .2s,box-shadow .2s}
+.sl-coco.on{background:radial-gradient(circle at 40% 35%,#ffffff,#ffe060 35%,#ff7a1a 70%,#c2280e);box-shadow:0 0 18px 8px rgba(255,200,60,.95),inset 0 0 0 2px #fff6c0;animation:slCoco .18s steps(1) infinite}
+@keyframes slCoco{50%{filter:brightness(1.4)}}
+.sl-info{flex:none;display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:10px;background:#081218;box-shadow:inset 0 2px 6px rgba(0,0,0,.8);color:#ffe27a;font-weight:900;font-size:13px;white-space:nowrap;overflow:hidden}
+.sl-bl{display:flex;gap:3px}.sl-bl i{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;background:#2a2014;color:#7a6a4a;font:900 12px/1 system-ui;font-style:normal}
+.sl-bl i.on{background:radial-gradient(circle at 45% 35%,#fff6c0,#ffb020 60%,#c26a0a);color:#5a2a04;box-shadow:0 0 8px rgba(255,180,40,.9)}
+.sl-mode{flex:1;min-width:0;text-align:center;overflow:hidden;color:#7ae8ff;letter-spacing:.04em}
+.sl-mode.bonus{color:#ff7ad8;text-shadow:0 0 8px rgba(255,120,220,.9)}
+.sl-pay{flex:none;display:flex;align-items:center;gap:4px;color:#c8b890;font-size:12px}
+.sl-pay b{min-width:34px;padding:1px 6px;border-radius:6px;background:#1a0e04;color:#ff4a2a;font:900 18px/1.1 ui-monospace,Consolas,monospace;text-align:right;text-shadow:0 0 6px rgba(255,80,40,.8)}
+/* リールの窓 */
+.sl-win{position:relative;flex:1;min-height:150px;display:flex;align-items:stretch;gap:4px;padding:6px;border-radius:14px;
+  background:linear-gradient(#6a4a1a,#2a1a08) padding-box,linear-gradient(#fff2b0,#d8a028 45%,#8a5a08) border-box;border:3px solid transparent;box-shadow:inset 0 0 12px rgba(0,0,0,.8)}
+.sl-lnum{flex:none;width:16px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;font:900 11px/1 system-ui;color:#5a4a2a}
+.sl-lnum i{font-style:normal;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#2a1a08}
+.sl-lnum i.on{background:#ffd23a;color:#5a2a04;box-shadow:0 0 6px rgba(255,210,60,.9)}
+.sl-reels{position:relative;flex:1;min-width:0}
+.sl-reels canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+.sl-cab.bonus .sl-win{animation:slRain 1.6s linear infinite}
+@keyframes slRain{0%{box-shadow:inset 0 0 12px rgba(0,0,0,.8),0 0 18px 4px #ff4ad8}33%{box-shadow:inset 0 0 12px rgba(0,0,0,.8),0 0 18px 4px #4ad8ff}66%{box-shadow:inset 0 0 12px rgba(0,0,0,.8),0 0 18px 4px #ffe04a}100%{box-shadow:inset 0 0 12px rgba(0,0,0,.8),0 0 18px 4px #ff4ad8}}
+.sl-cab.bonus .sl-head{animation:slHead .5s steps(1) infinite}
+@keyframes slHead{50%{filter:brightness(1.25) saturate(1.2)}}
+.sl-cab.flash::after{content:"";position:absolute;inset:-4px;border-radius:22px;pointer-events:none;animation:slFlash .12s steps(1) 10}
+@keyframes slFlash{50%{background:rgba(255,255,255,.55)}}
+/* 手元：BET・レバー・ストップ */
+.sl-deck{flex:none;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:14px;background:linear-gradient(#1a4a5a,#0a2430);box-shadow:inset 0 2px 0 rgba(255,255,255,.15),inset 0 -6px 12px rgba(0,0,0,.4)}
+.sl-row{display:flex;align-items:center;gap:8px;min-width:0}
+.sl-btn{position:relative;overflow:hidden;flex:none;height:48px;padding:0 12px;border:3px solid transparent;border-radius:14px;font:900 16px system-ui,sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .08s,box-shadow .08s,filter .12s;box-sizing:border-box}
+.sl-btn::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:10px 10px 40% 40%/10px 10px 14px 14px;background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,.06));pointer-events:none}
+.sl-btn:active:not(:disabled){transform:translateY(4px);filter:brightness(1.18)}
+.sl-btn:disabled{filter:saturate(.25) brightness(.9);opacity:.6;transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.4)!important}
+.sl-bet{color:#fff;text-shadow:0 2px 0 #6a0a06;background:radial-gradient(120% 80% at 50% 18%,#ff8a6a,#e8301c 48%,#a8140e 100%) padding-box,linear-gradient(#fff2b0,#e8b030 40%,#a06a10 75%,#ffe48a) border-box;box-shadow:0 5px 0 #5a1206,0 8px 10px rgba(0,0,0,.35)}
+.sl-max{flex:1;min-width:0}
+.sl-help{width:48px;padding:0;color:#5a2a04;font-size:22px;background:linear-gradient(#fff8d0,#ffd84a 42%,#f0a818 70%,#ffc838) padding-box,linear-gradient(#8a5206,#d89a20 50%,#6a3a02) border-box;box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(0,0,0,.35)}
+.sl-slot{flex:none;width:44px;height:30px;border-radius:8px;background:linear-gradient(#d8dde4,#8a94a0);box-shadow:inset 0 0 0 2px #5a6470;position:relative}
+.sl-slot::after{content:"";position:absolute;left:8px;right:8px;top:12px;height:6px;border-radius:3px;background:#1a1a20;box-shadow:inset 0 2px 2px #000}
+.sl-slot .md{position:absolute;left:12px;top:-14px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#fff,#d8dde4 50%,#8a94a0);box-shadow:inset 0 0 0 2px #6a7480;opacity:0}
+.sl-slot .md.in{animation:slIn .3s ease-in forwards}
+@keyframes slIn{0%{opacity:1;transform:translateY(-10px)}80%{opacity:1;transform:translateY(12px) scaleY(.4)}100%{opacity:0;transform:translateY(14px) scaleY(.2)}}
+.sl-ctl{display:flex;align-items:center;gap:10px}
+.sl-lever{position:relative;flex:none;width:66px;height:84px;border:none;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sl-lever .base{position:absolute;left:14px;right:14px;bottom:0;height:22px;border-radius:8px;background:linear-gradient(#e8ecf0,#8a94a0 60%,#4a5460);box-shadow:0 3px 0 #2a3038}
+.sl-lever .stick{position:absolute;left:30px;bottom:14px;width:7px;height:52px;border-radius:4px;background:linear-gradient(90deg,#8a94a0,#ffffff,#8a94a0);transform-origin:50% 100%;transition:transform .12s}
+.sl-lever .ball{position:absolute;left:14px;top:0;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffd0c0,#ff4a2a 35%,#b0140a 75%,#5a0402);box-shadow:0 4px 8px rgba(0,0,0,.5);transition:transform .12s}
+.sl-lever.pull .stick{transform:scaleY(.55)}.sl-lever.pull .ball{transform:translateY(26px)}
+.sl-lever.go .ball{animation:slGo .9s ease-in-out infinite alternate}
+@keyframes slGo{100%{box-shadow:0 4px 8px rgba(0,0,0,.5),0 0 18px 6px rgba(255,90,40,.8)}}
+.sl-lever:disabled{filter:saturate(.3) brightness(.85);cursor:default}
+.sl-stops{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sl-stop{position:relative;height:64px;border:3px solid transparent;border-radius:16px;padding:0;cursor:pointer;color:#5a2a04;font:900 13px system-ui;white-space:nowrap;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  background:radial-gradient(90% 70% at 50% 30%,#3a3024,#1a120a) padding-box,linear-gradient(#e8ecf0,#8a94a0 50%,#4a5460) border-box;box-shadow:0 5px 0 #1a1a1a,inset 0 2px 6px rgba(0,0,0,.6);transition:transform .08s,box-shadow .08s}
+.sl-stop i{position:absolute;left:50%;top:50%;width:62%;height:62%;max-width:46px;max-height:46px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 30%,#4a4a4a,#1a1a1a)}
+.sl-stop.on i{background:radial-gradient(circle at 40% 30%,#fff,#7aff6a 35%,#1aa01a 75%,#0a5a0a);box-shadow:0 0 14px 4px rgba(120,255,100,.85)}
+.sl-cab.bonus .sl-stop.on i{background:radial-gradient(circle at 40% 30%,#fff,#ff8ad8 35%,#c21a8a 75%,#5a0a40);box-shadow:0 0 14px 4px rgba(255,120,220,.9)}
+.sl-stop:active.on{transform:translateY(4px);box-shadow:0 1px 0 #1a1a1a,inset 0 2px 6px rgba(0,0,0,.6)}
+/* 払い出し口と、メダルを買う */
+.sl-tray{flex:none;display:flex;align-items:center;gap:8px;height:56px}
+.sl-mouth{flex:none;width:78px;height:44px;border-radius:10px 10px 22px 22px;background:linear-gradient(#e8ecf0,#8a94a0);box-shadow:inset 0 0 0 2px #4a5460;position:relative;overflow:hidden}
+.sl-mouth::before{content:"";position:absolute;left:10px;right:10px;top:8px;height:14px;border-radius:7px;background:#14100c;box-shadow:inset 0 3px 4px #000}
+.sl-mouth i{position:absolute;bottom:4px;width:14px;height:6px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff,#c4ccd6 50%,#6a7480);opacity:0}
+.sl-mouth.pay i{animation:slDrop .35s ease-in infinite}
+@keyframes slDrop{0%{opacity:1;transform:translateY(-22px)}100%{opacity:1;transform:translateY(0)}}
+.sl-buy{flex:1;min-width:0;height:52px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;border:3px solid transparent;border-radius:16px;color:#5a2a04;font:900 min(18px,4.6vw) system-ui,sans-serif;white-space:nowrap;overflow:hidden;cursor:pointer;text-shadow:0 1px 0 rgba(255,255,255,.75);position:relative;
+  background:linear-gradient(#fff8d0,#ffd84a 42%,#f0a818 70%,#ffc838) padding-box,linear-gradient(#8a5206,#d89a20 50%,#6a3a02) border-box;box-shadow:0 5px 0 #7a4404,0 8px 12px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .08s,filter .12s}
+.sl-buy::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:10px 10px 40% 40%/10px 10px 14px 14px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.08));pointer-events:none}
+.sl-buy img.dc{flex:none;width:22px;height:22px}
+.sl-buy:active:not(:disabled){transform:translateY(4px)}
+.sl-buy:disabled{filter:saturate(.25) brightness(.92);opacity:.6}
+.sl-buy.go{animation:slBuy 1s ease-in-out infinite alternate}
+@keyframes slBuy{100%{box-shadow:0 5px 0 #7a4404,0 0 22px 4px rgba(255,214,60,.95)}}
+.sl-say{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:14px;background:linear-gradient(#3a1a0a,#1a0a04);color:#fff6e0;font-weight:900;font-size:min(17px,4.4vw);white-space:nowrap;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s;z-index:3;box-shadow:inset 0 0 0 2px rgba(255,230,160,.6)}
+.sl-say.on{opacity:1}.sl-say b{color:#ffd23a}.sl-say.big{background:linear-gradient(#e8308a,#8a0a4a);font-size:min(21px,5.4vw)}.sl-say.big b{color:#fff6a0;text-shadow:0 2px 0 #5a0430}
+/* 払い出し表（PC は台の横、スマホは ？ で開く） */
+.sl-tbl{flex:none;width:270px;align-self:center;display:none;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:#fff6e6;border:3px solid #e8a04a;box-sizing:border-box}
+.sl-tbl h2{margin:0;font-size:16px;color:#c2560e;white-space:nowrap}
+.sl-tr{display:flex;align-items:center;gap:6px;font-weight:900;font-size:14px;white-space:nowrap}
+.sl-tr img{width:24px;height:24px;image-rendering:pixelated}.sl-tr span{flex:1}.sl-tr b{color:#c2400e}
+.sl-tbl small{font-size:12px;font-weight:700;color:#7a4a1e;line-height:1.5;white-space:nowrap}
+@media (min-width:900px){.sl-tbl{display:flex}.sl-help{display:none}}
+.sl-pop{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:9}
+.sl-pop.on{display:grid}.sl-pop .sl-tbl{display:flex;width:min(320px,calc(100% - 24px))}
+.sl-pop button{margin-top:4px;height:44px;border:2px solid #e3b077;border-radius:12px;background:#fff;color:#7a4a1e;font:900 15px system-ui;cursor:pointer}
+.sl-wait{position:fixed;inset:0;display:grid;place-items:center;background:#fff6e6;font:800 16px system-ui,sans-serif;color:#7a4a1e}
+.sl-wait div{display:flex;flex-direction:column;align-items:center;gap:14px;white-space:nowrap}
+@media (max-height:700px){.sl-deck{padding:6px;gap:6px}.sl-btn{height:44px}.sl-stop{height:56px}.sl-lever{height:72px}.sl-lever .stick{height:42px}.sl-tray{height:50px}.sl-buy{height:46px}.sl-head{padding:4px 8px 6px}}
+`;
+
+export function showLocked(root) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  root.innerHTML = `<div class="sl-wait"><div><span>スロットは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
+}
+
+const PAYROWS = (pay, games) => [['r7', 'r7', 'r7', `${pay.big} 枚＋ボーナス ${games.big} 回`, 'BIG'], ['b7', 'b7', 'b7', `${pay.big} 枚＋ボーナス ${games.big} 回`, 'BIG'], ['bar', 'bar', 'bar', `${pay.reg} 枚＋ボーナス ${games.reg} 回`, 'REG'],
+  ['sui', 'sui', 'sui', `${pay.sui} 枚`], ['bel', 'bel', 'bel', `${pay.bel} 枚`], ['bud', 'bud', 'bud', `${pay.bud} 枚`], ['che', null, null, `${pay.che} 枚`], ['rpl', 'rpl', 'rpl', 'もう 1 回ただ']];
+
+export function openSlot(root, opts = {}) {
+  const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+  const live = typeof opts.backend === 'function', info = opts.info || {};
+  const S = R.slotCfg({ pay: info.pay, games: info.games }), BUY = { coin: 100, medal: 10, ...(info.buy || {}) };
+  const tbl = () => `<h2>払い出し（1 枚あたり）</h2>${PAYROWS(S.pay, S.games).map(([a, b, c, t]) => `<div class="sl-tr">${[a, b, c].map((k) => (k ? `<img src="${sprURL(k, 2)}" alt="${R.NAME[k]}">` : '<img alt="" style="visibility:hidden">')).join('')}<span>${a === 'che' ? '左だけ' : ''}</span><b>${t}</b></div>`).join('')}<small>払い出し＝表の数 × かけた枚数</small><small>1 枚＝中段・2 枚＝横 3 本・3 枚＝斜めも</small>`;
+  root.innerHTML = `<div class="sl-app">
+  <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島スロット</b><button type="button" class="sl-snd" aria-label="音"></button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="sl-body"><div class="sl-cab">
+    <div class="sl-head"><div class="sl-lamps">${'<i></i>'.repeat(11)}</div><div class="sl-name"><img src="${sprURL('r7', 3)}" alt=""><b>ヤシの実セブン</b><img src="${sprURL('b7', 3)}" alt=""></div><span class="sl-coco" aria-hidden="true"></span><div class="sl-say" role="status" aria-live="polite"></div></div>
+    <div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div>
+    <div class="sl-win"><div class="sl-lnum"><i data-l="1">2</i><i data-l="0">1</i><i data-l="2">3</i></div><div class="sl-reels"><canvas></canvas></div><div class="sl-lnum"><i data-l="3">4</i><i data-l="-1" style="visibility:hidden"></i><i data-l="4">5</i></div></div>
+    <div class="sl-deck">
+      <div class="sl-row"><button type="button" class="sl-btn sl-bet sl-1">1 BET</button><span class="sl-slot" aria-hidden="true"><i class="md"></i></span><button type="button" class="sl-btn sl-bet sl-max">MAX BET</button><button type="button" class="sl-btn sl-help" aria-label="払い出しの表">？</button></div>
+      <div class="sl-ctl"><button type="button" class="sl-lever" aria-label="レバー"><span class="base"></span><span class="stick"></span><span class="ball"></span></button><div class="sl-stops">${[0, 1, 2].map((i) => `<button type="button" class="sl-stop" data-r="${i}" aria-label="ストップ ${i + 1}"><i></i></button>`).join('')}</div></div>
+    </div>
+    <div class="sl-tray"><span class="sl-mouth" aria-hidden="true"><i style="left:22px"></i><i style="left:40px;animation-delay:.12s"></i><i style="left:31px;animation-delay:.22s"></i></span><button type="button" class="sl-buy">${IC_COIN}<span>島コイン${BUY.coin}でメダル${BUY.medal}</span></button></div>
+  </div><aside class="sl-tbl">${tbl()}</aside></div>
+  <div class="sl-pop"><div class="sl-tbl">${tbl()}<button type="button">とじる</button></div></div></div>`;
+  const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)];
+  const cab = $('.sl-cab'), cv = $('.sl-reels canvas'), g = cv.getContext('2d'), cntN = $('.sl-cnt span'), icN = $('.sl-ic span'), sayEl = $('.sl-say'), modeEl = $('.sl-mode'), payEl = $('.sl-pay b'), coco = $('.sl-coco');
+  const lever = $('.sl-lever'), stops = $$('.sl-stop'), bet1 = $('.sl-1'), betMax = $('.sl-max'), buyBtn = $('.sl-buy'), sndBtn = $('.sl-snd'), pop = $('.sl-pop'), mouth = $('.sl-mouth'), blI = $$('.sl-bl i'), lnI = $$('.sl-lnum i');
+  const drawSnd = () => { const on = soundOn(); sndBtn.innerHTML = SPK(on); sndBtn.classList.toggle('off', !on); };
+  sndBtn.onclick = () => { setSound(!soundOn()); drawSnd(); if (!soundOn()) loopStop(); }; drawSnd();
+  $('.sl-help').onclick = () => pop.classList.add('on'); pop.querySelector('button').onclick = () => pop.classList.remove('on'); pop.onclick = (e) => { if (e.target === pop) pop.classList.remove('on'); };
+
+  // ---------- 持ち物と状態 ----------
+  let W = { n: live ? Math.max(0, Math.floor(Number(info.medals) || 0)) : 100, c: live ? Math.max(0, Math.floor(Number(opts.coin) || 0)) : 10000 };
+  let st0 = { bg: info.bg || 0, bk: info.bk || '', rp: info.rp || 0 }, left = Number.isFinite(info.left) ? info.left : S.perDay;
+  let bet = 0, lastBet = 3, phase = 'idle', res = null, pending = false, buying = false, forceFlag = null, lastPay = 0;
+  // リール：x＝中段の帯の番号（小数。へっていく＝絵は下へ流れる）
+  const RL = [0, 1, 2].map((i) => ({ x: [3, 9, 14][i], v: 0, spin: false, tgt: null, stop: null, bounce: 0 }));
+  const SPEED = 22; // こま/秒
+  let sayT = 0; const say = (h, sec = 2.4, big = false) => { sayEl.innerHTML = h; sayEl.classList.add('on'); sayEl.classList.toggle('big', big); sayT = sec; };
+
+  // ---------- 描く ----------
+  let cw = 0, chh = 0, dpr = 1, winLines = [], winT = 0;
+  function fit() { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); cw = Math.max(1, Math.round(r.width * dpr)); chh = Math.max(1, Math.round(r.height * dpr)); cv.width = cw; cv.height = chh; }
+  new ResizeObserver(fit).observe(cv); fit();
+  function draw() {
+    g.imageSmoothingEnabled = false;
+    const gap = Math.round(4 * dpr), rw = (cw - gap * 2) / 3, ch = chh / 3;
+    g.fillStyle = '#140c04'; g.fillRect(0, 0, cw, chh);
+    for (let r = 0; r < 3; r++) {
+      const x0 = Math.round(r * (rw + gap)), L = RL[r];
+      // 帯の地（クリーム色）と、筒らしく上下を暗く
+      const bg = g.createLinearGradient(0, 0, 0, chh); bg.addColorStop(0, '#b8a88a'); bg.addColorStop(0.18, '#fff8e8'); bg.addColorStop(0.5, '#fffdf4'); bg.addColorStop(0.82, '#fff8e8'); bg.addColorStop(1, '#b8a88a');
+      g.fillStyle = bg; g.fillRect(x0, 0, Math.round(rw), chh);
+      const base = Math.floor(L.x), fr = L.x - base, sz = Math.max(16, Math.floor(Math.min(rw * 0.78, ch * 0.84) / 16) * 16 || Math.min(rw * 0.78, ch * 0.84));
+      for (let j = -2; j <= 2; j++) {
+        const idx = base + j, y = (j - fr + 1) * ch + (L.bounce ? Math.sin(L.bounce * Math.PI) * ch * 0.06 : 0), k = R.STRIPS[r][((idx % R.N) + R.N) % R.N];
+        if (y < -ch || y > chh) continue;
+        const cx = x0 + rw / 2, cy = y + ch / 2;
+        if (L.spin && L.v > 8) { g.globalAlpha = 0.35; g.drawImage(sprite(k), cx - sz / 2, cy - sz / 2 - ch * 0.12, sz, sz); g.globalAlpha = 0.75; } // はやい時は少しぶれる
+        g.drawImage(sprite(k), Math.round(cx - sz / 2), Math.round(cy - sz / 2), sz, sz); g.globalAlpha = 1;
+      }
+      const sh = g.createLinearGradient(0, 0, 0, chh); sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(0.16, 'rgba(0,0,0,0)'); sh.addColorStop(0.84, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
+      g.fillStyle = sh; g.fillRect(x0, 0, Math.round(rw), chh);
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x0 + rw * 0.08, 0, rw * 0.06, chh); // 筒のつや
+    }
+    // かけたラインのしるし（細い線）と、そろったライン（光る太い線）
+    const lineY = (row) => (row + 0.5) * ch, lineX = (r) => r * (rw + gap) + rw / 2;
+    const nL = bet ? R.linesFor(bet) : 0;
+    for (let l = 0; l < nL; l++) { const L = R.LINES[l]; g.strokeStyle = 'rgba(232,48,42,.35)'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(0, lineY(L[0])); for (let r = 0; r < 3; r++) g.lineTo(lineX(r), lineY(L[r])); g.lineTo(cw, lineY(L[2])); g.stroke(); }
+    if (winLines.length) for (const l of winLines) {
+      const L = R.LINES[l], k = 0.55 + 0.45 * Math.abs(Math.sin(winT * 6)); g.lineCap = 'round';
+      for (const [w2, col] of [[16, `rgba(255,200,40,${0.5 * k})`], [6, `rgba(255,246,160,${k})`]]) { g.strokeStyle = col; g.lineWidth = w2 * dpr; g.beginPath(); g.moveTo(lineX(0) - rw * 0.45, lineY(L[0])); for (let r = 0; r < 3; r++) g.lineTo(lineX(r), lineY(L[r])); g.lineTo(lineX(2) + rw * 0.45, lineY(L[2])); g.stroke(); }
+    }
+  }
+
+  // ---------- 表示 ----------
+  let shownN = -1;
+  const drawUI = () => {
+    cntN.textContent = String(Math.max(0, W.n - (phase === 'idle' && !pending && !(st0.rp > 0) ? bet : 0))); icN.textContent = String(W.c); shownN = W.n;
+    const idle = phase === 'idle' && !pending, free = st0.rp > 0;
+    bet1.disabled = !idle || free || bet >= 3 || W.n < bet + 1; betMax.disabled = !idle || free || bet >= 3 || W.n < 1;
+    lever.disabled = !(idle && (free || bet > 0 || W.n >= 1)); // BET していない時は、前と同じ枚数（足りなければある分）を入れて回す lever.classList.toggle('go', !lever.disabled);
+    stops.forEach((b, i) => b.classList.toggle('on', phase === 'spin' && !!res && RL[i].stop == null && RL[i].tgt == null));
+    buyBtn.disabled = !idle || buying || W.c < BUY.coin; buyBtn.classList.toggle('go', !buyBtn.disabled && W.n < 1 && !free);
+    const b = free ? st0.rp : bet; blI.forEach((e, i) => e.classList.toggle('on', i < b)); lnI.forEach((e) => { const l = +e.dataset.l; e.classList.toggle('on', l >= 0 && l < (b ? R.linesFor(b) : 0)); });
+    modeEl.classList.toggle('bonus', st0.bg > 0); cab.classList.toggle('bonus', st0.bg > 0);
+    modeEl.textContent = st0.bg > 0 ? `${st0.bk === 'big' ? 'BIG' : 'REG'} ボーナス 残り ${st0.bg} 回` : free ? 'REPLAY（ただで回せる）' : phase === 'idle' ? (bet ? 'レバーを引いてね' : 'BET してね') : '';
+    payEl.textContent = String(lastPay);
+  };
+  // ---------- BET ----------
+  function addBet(n) {
+    if (phase !== 'idle' || pending || st0.rp > 0) return;
+    const nb = Math.min(3, bet + n, W.n); if (nb <= bet) { if (W.n < 1) say('メダルが<b>足りません</b>（下で買えます）', 2.6); return; }
+    sndUnlock(); sfxUnlock(); sfxPreload(['arc-insert', 'arc-payout', 'arc-tick']);
+    for (let i = bet; i < nb; i++) setTimeout(() => { sfx('arc-insert', { vol: 0.5, rate: 1 + i * 0.06 }); const m = $('.sl-slot .md'); m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); }, (i - bet) * 110);
+    bet = nb; drawUI();
+  }
+  bet1.onclick = () => addBet(1); betMax.onclick = () => addBet(3);
+
+  // ---------- レバー ----------
+  function demoSpin(b) { // 見本（手元だけ）：受け口と同じ spin を手元で
+    const r = R.spin(S, st0, b, Math.random); if (forceFlag) { r.flag = forceFlag; r.sub = forceFlag === 'big' ? 'r' : ''; r.win = (S.pay[forceFlag] || 0) * r.bet; if (forceFlag === 'big' || forceFlag === 'reg') { r.st.bg = S.games[forceFlag]; r.st.bk = forceFlag; } r.st.rp = forceFlag === 'rpl' ? r.bet : 0; forceFlag = null; }
+    return { coin: W.c, slot: { medals: W.n - r.cost + r.win, flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bg: r.st.bg, bk: r.st.bk, rp: r.st.rp, left: left - 1 } };
+  }
+  let spinT = 0;
+  function pull() {
+    if (lever.disabled) return false;
+    sndUnlock(); sfxUnlock();
+    if (!(st0.rp > 0) && !bet) addBet(Math.min(lastBet, W.n));
+    if (!(st0.rp > 0) && !bet) return false;
+    if (!(st0.rp > 0)) lastBet = bet;
+    const free = st0.rp > 0, b = free ? st0.rp : bet;
+    lever.classList.add('pull'); setTimeout(() => lever.classList.remove('pull'), 180); snd('A_Air_Bass');
+    phase = 'spin'; res = null; winLines = []; lastPay = 0; spinT = 0; coco.classList.remove('on');
+    for (const L of RL) { L.spin = true; L.tgt = null; L.stop = null; L.v = 0; L.bounce = 0; }
+    pending = true; drawUI();
+    const got = (j) => {
+      const s = j.slot; pending = false; res = { flag: s.flag, sub: s.sub || '', bet: s.bet, win: s.win, medals: s.medals, bg: s.bg, bk: s.bk, rp: s.rp };
+      if (Number.isFinite(j.coin)) W.c = j.coin; if (Number.isFinite(s.left)) left = s.left;
+      W.n = Math.max(0, s.medals - s.win); // かけた分を引いた所（払い出しは止まってから見せる）
+      if ((s.flag === 'big' || s.flag === 'reg') && Math.random() < 0.5) lamp(); // ボーナスの告知：レバーの時か、3 つ目を止めた時
+      drawUI();
+    };
+    if (!live) { got(demoSpin(b)); return true; }
+    opts.backend({ t: 'slot', bet: b }).then((j) => { if (j && j.slot && j.slot.flag) got(j); else throw new Error('bad'); })
+      .catch((e) => { pending = false; phase = 'stopping'; for (const L of RL) { L.tgt = Math.floor(L.x); } res = { flag: 'none', bet: b, win: 0, err: true };
+        if (e && e.body && e.body.slot && Number.isFinite(e.body.slot.medals)) W.n = e.body.slot.medals;
+        say(e && e.code === 'limit' ? 'きょうの回数はおしまい' : e && e.code === 'fast' ? '少し待ってね' : e && /メダルが足りない/.test(String(e.code)) ? 'メダルが<b>足りません</b>' : 'うまく回せませんでした', 3); drawUI(); });
+    return true;
+  }
+  lever.onclick = () => pull();
+  let lampOn = false;
+  function lamp() { if (lampOn) return; lampOn = true; coco.classList.add('on'); cutIn(); cab.classList.add('flash'); setTimeout(() => cab.classList.remove('flash'), 1300); } // 告知：B → 1.5 秒後に F05（Guide のとおり）
+
+  // ---------- ストップ ----------
+  function press(r) {
+    const L = RL[r]; if (phase !== 'spin' || !res || L.tgt != null || L.stop != null || spinT < 0.45) return false;
+    const fixed = RL.map((x) => x.stop), p0 = Math.floor(L.x);
+    const c = R.stopAt(r, p0, fixed, res.bet, res.flag, res.sub), d = ((p0 - c) % R.N + R.N) % R.N;
+    L.stop = c; L.tgt = p0 - d; stops[r].classList.remove('on');
+    return true;
+  }
+  stops.forEach((b, i) => { b.onpointerdown = (e) => { e.preventDefault(); press(i); }; b.onclick = () => press(i); });
+  addEventListener('keydown', (e) => {
+    if (e.repeat) return; const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'enter' || k === 'arrowdown') { e.preventDefault(); if (phase === 'idle') pull(); }
+    else if (k === 'z' || k === '1') press(0); else if (k === 'x' || k === '2') press(1); else if (k === 'c' || k === '3') press(2);
+    else if (k === 'b') addBet(3);
+  });
+
+  function landed(r) {
+    snd('C_Shutter_Bass', { vol: 0.8, rate: 1 + r * 0.04 });
+    if (RL.every((L) => L.stop != null && !L.spin)) finish();
+  }
+  function finish() {
+    const stopsNow = RL.map((L) => L.stop), w = R.judge(stopsNow, res.bet);
+    if (!res.err && !R.fits(stopsNow, res.bet, res.flag, res.sub)) console.error('slot: 見た目と当たりがずれた', res, stopsNow);
+    winLines = w.map((x) => x.line); winT = 0; phase = 'idle'; loopStop();
+    const before = st0.bg;
+    if (!res.err) { st0 = { bg: res.bg, bk: res.bk, rp: res.rp }; W.n = res.medals; }
+    const f = res.flag;
+    if (f === 'big' || f === 'reg') {
+      if (!lampOn) lamp();
+      say(`<b>${f === 'big' ? 'BIG' : 'REG'} BONUS!! ${res.win} 枚ゲット!</b>`, 4, true); snd('F04_Rainbow', { at: 3.2 }); payAnim(res.win);
+    } else if (f === 'rpl') { snd('F01_LockOn'); say('<b>リプレイ!</b> 次の 1 回はただ', 2.4); }
+    else if (res.win > 0) { snd(f === 'sui' || f === 'bel' ? 'B06_Drop' : 'B05_Pin'); setTimeout(() => sfx('arc-small', { vol: 0.6 }), 120); say(`<b>${R.NAME[f]}! ${res.win} 枚ゲット!</b>`, 2.6, res.win >= 20); payAnim(res.win); }
+    if (before > 0 && st0.bg === 0) setTimeout(() => say('<b>ボーナス終わり!</b>', 2.6), 900);
+    if (st0.bg > 0 && f !== 'big' && f !== 'reg') snd(res.win > 0 ? 'F04_Rainbow' : 'F02_Rush', { vol: 0.5 }); // ボーナス中の演出
+    lampOn = false; if (!(f === 'big' || f === 'reg')) coco.classList.remove('on'); else setTimeout(() => coco.classList.remove('on'), 4000);
+    bet = 0;
+    drawUI();
+  }
+  function payAnim(n) {
+    lastPay = 0; mouth.classList.add('pay'); let i = 0;
+    const tm = setInterval(() => { i = Math.min(n, i + Math.max(1, Math.ceil(n / 24))); lastPay = i; payEl.textContent = String(i); sfx('arc-payout', { vol: 0.3, rate: 1 + (i % 5) * 0.03 }); if (i >= n) { clearInterval(tm); setTimeout(() => mouth.classList.remove('pay'), 400); } }, 70);
+  }
+
+  // ---------- 回す ----------
+  let last = performance.now();
+  function frame(tm) {
+    const dt = Math.min(0.05, Math.max(0, (tm - last) / 1000)); last = tm;
+    if (phase === 'spin' || phase === 'stopping') spinT += dt;
+    let moving = 0;
+    for (let r = 0; r < 3; r++) {
+      const L = RL[r];
+      if (L.spin) {
+        L.v = Math.min(SPEED, L.v + dt * SPEED * 4); moving++;
+        const nx = L.x - L.v * dt;
+        if (L.tgt != null && nx <= L.tgt) { L.x = L.tgt; L.spin = false; L.v = 0; L.bounce = 1; landed(r); }
+        else L.x = nx;
+        if (L.x < -1e6) L.x += R.N * 1e5;
+      } else if (L.bounce > 0) L.bounce = Math.max(0, L.bounce - dt * 6);
+    }
+    if (phase === 'stopping' && res && res.err && RL.every((L) => !L.spin)) { phase = 'idle'; res = null; drawUI(); }
+    const sp = moving ? RL.reduce((a, L) => a + (L.spin ? L.v : 0), 0) / SPEED / 3 : 0; // 回っている音：まわるリールの数で B02（はやい）と B01
+    loopLevels(moving ? (st0.bg > 0 ? { B02_Fast_Loop: 0.6 + 0.4 * sp } : { B01_Slow_Loop: 0.35 + 0.5 * sp, B02_Fast_Loop: 0.25 * sp }) : {});
+    if (winLines.length) winT += dt;
+    if (sayT > 0) { sayT -= dt; if (sayT <= 0) sayEl.classList.remove('on'); }
+    if (shownN !== W.n) drawUI();
+    draw();
+    requestAnimationFrame(frame);
+  }
+  drawUI(); requestAnimationFrame(frame);
+  say(live ? '<b>メダル</b>で遊ぶよ' : '見本（手元だけ）', 2.6);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) loopStop(); });
+  cv.addEventListener('pointerdown', () => { sndUnlock(); sfxUnlock(); });
+
+  // ---------- メダルを買う（塔と同じ） ----------
+  buyBtn.onclick = () => {
+    if (buyBtn.disabled) return; sndUnlock(); sfxUnlock();
+    const ok = (n, c) => { W.n = n; W.c = c; sfx('arc-insert', { vol: 0.6 }); say(`<b>メダル ${BUY.medal} 枚</b>を買った`, 2.4, true); drawUI(); };
+    if (!live) { ok(W.n + BUY.medal, W.c - BUY.coin); return; }
+    buying = true; drawUI();
+    opts.backend({ t: 'slot', act: 'buy', n: 1 }).then((j) => { buying = false; if (!j || !j.slot || !Number.isFinite(j.slot.medals)) throw new Error('bad'); ok(j.slot.medals, Math.max(0, Math.floor(Number(j.coin) || 0))); })
+      .catch((e) => { buying = false; say(e && /足りない/.test(String(e.code)) ? '島コインが<b>足りません</b>' : 'うまく買えませんでした', 3); drawUI(); });
+  };
+
+  // ---------- 確かめ用（撮影・テスト） ----------
+  window.SLOT = {
+    get state() { return { phase, bet, W: { ...W }, st: { ...st0 }, res, stops: RL.map((L) => L.stop), lines: winLines.slice() }; },
+    force: (f) => { forceFlag = f; }, bet: (n) => addBet(n), pull, press, setN: (n) => { if (!live) { W.n = n; drawUI(); } },
+    seek: (sec) => { for (let i = 0; i < sec * 60; i++) { last -= 1000 / 60; frame(performance.now()); } },
+  };
+}
