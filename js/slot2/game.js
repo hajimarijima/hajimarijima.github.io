@@ -8,6 +8,7 @@ import * as R from './rules.js';
 import { ENEMIES } from '../dungeon/rules.js';
 import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js';
 import { snd, sndUnlock, loopLevels, loopStop, cutIn } from '../medal/snd.js';
+import { hsfx, huntUnlock } from './huntsnd.js'; // 戦いの音（Codex で作った音。js/slot2/huntsnd.js）
 
 // ---------- ドット絵（16×16。. は透明）。光は左上から：上と左のふちは明るく、下と右のふちは暗く、つやの点を入れる ----------
 const PAL = { k: '#24140c', r: '#e8302a', R: '#9a1010', w: '#ffffff', y: '#ffd23a', b: '#2a6ae8', B: '#143c9a',
@@ -429,7 +430,7 @@ export function openSlot2(root, opts = {}) {
   function addBet(n) {
     if (phase !== 'idle' || pending || busy || st0.rp > 0 || hunting()) return;
     const nb = Math.min(3, bet + n, W.n); if (nb <= bet) { if (W.n < 1) say('メダルが<b>足りません</b>（下で買えます）', 2.6); return; }
-    sndUnlock(); sfxUnlock(); sfxPreload(['arc-insert', 'arc-payout', 'arc-small']);
+    sndUnlock(); sfxUnlock(); huntUnlock(); sfxPreload(['arc-insert', 'arc-payout', 'arc-small']);
     for (let i = bet; i < nb; i++) setTimeout(() => { sfx('arc-insert', { vol: 0.5, rate: 1 + i * 0.06 }); const m = $('.sl-slot .md'); m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); }, (i - bet) * 110);
     bet = nb; drawUI();
   }
@@ -447,7 +448,7 @@ export function openSlot2(root, opts = {}) {
   let spinT = 0, plan = null, planI = -1, planTm = 0;
   function pull() {
     if (lever.disabled) return false;
-    sndUnlock(); sfxUnlock();
+    sndUnlock(); sfxUnlock(); huntUnlock();
     const h = hunting();
     if (!h && !(st0.rp > 0) && !bet) addBet(Math.min(lastBet, W.n));
     if (!h && !(st0.rp > 0) && !bet) return false;
@@ -531,7 +532,7 @@ export function openSlot2(root, opts = {}) {
           else if (f === 'big') { stair('連続狩猟', 3); snd('F02_Rush', { at: 1.4 }); }
           else { stair('狩猟開始', 2); snd('F03_Overheat', { at: 1.4 }); }
           payAnim(r.win);
-          if (sg) { sg.clearShadow(); await sleep(1500); st0 = r.st; drawUI(); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
+          if (sg) { sg.clearShadow(); await sleep(1500); st0 = r.st; drawUI(); hsfx('h2_roar', { vol: 0.7, at: 0.3, rate: [1.15, 1, 0.85][t] }); await sg.appear(mon, ENE(mon).look, t, f === 'pre' ? 'drop' : t ? 'drop' : 'walk'); }
           say(`<b>${ENE(mon).name}</b> があらわれた!`, 2.6, true);
         } else if (sg) { sg.clearShadow(); }
       } else {
@@ -539,25 +540,25 @@ export function openSlot2(root, opts = {}) {
         const mon = prev.mon, crit = f === 'big';
         const mid = { ...prev, hp: Math.max(0, prev.hp - (ev.dmg || 0)), lf: ev.atk ? prev.lf - 1 : prev.lf, g: was === 'c' ? prev.g - 1 : prev.g };
         if (ev.kill) {
-          snd('F02_Rush', { vol: 0.7 });
+          snd('F02_Rush', { vol: 0.5 }); hsfx('h2_slash'); hsfx('h2_finish', { at: 0.3 });
           if (sg) await sg.attack(ev.dmg, { kill: true, crit });
           st0 = { ...mid }; gotMat(); drawUI();
           const m = Object.keys(ev.drop || {})[0], n = m ? ev.drop[m] : 0;
           stair('討伐成功', crit ? 4 : 3, m ? `<div class="drop"><img src="${sprURL(m, 3)}" alt="">${R.MAT_NAME[m]}<b>×${n}</b></div>` : '');
-          snd('F04_Rainbow', { at: 1.2 }); payAnim(r.win); matBtn.classList.remove('new'); void matBtn.offsetWidth; matBtn.classList.add('new');
+          snd('F04_Rainbow', { at: 1.2 }); hsfx('h2_win', { vol: 0.7, at: 0.2 }); if (m) hsfx('h2_drop', { at: 1.0 }); payAnim(r.win); matBtn.classList.remove('new'); void matBtn.offsetWidth; matBtn.classList.add('new');
           say(`<b>${ENE(mon).name}を倒した! ${r.win} 枚</b>`, 3, true);
           await sleep(2600);
           if (ev.zukan) { await fx(4, '図鑑完成', { sec: 2.2, faceOn: true }); say(`称号<b>「${R.TITLES[R.ZUKAN_TITLE]}」</b>をもらった!`, 3, true); await sleep(2200); }
           if (ev.start === 'r') { stair('連続狩猟', 3); await sleep(1600); }
           st0 = r.st; drawUI();
-          if (sg && ev.next) await sg.appear(ev.next, ENE(ev.next).look, R.tierOf(ev.next), 'drop');
+          if (ev.next) hsfx('h2_roar', { vol: 0.7, rate: [1.15, 1, 0.85][R.tierOf(ev.next)] }); if (sg && ev.next) await sg.appear(ev.next, ENE(ev.next).look, R.tierOf(ev.next), 'drop');
           if (ev.next) say(`つぎは <b>${ENE(ev.next).name}</b>!`, 2.4, R.tierOf(ev.next) >= 2);
           if (ev.next && R.tierOf(ev.next) >= 2) fx(4, '強敵出現', { sec: 1.6 });
         } else {
-          if (ev.dmg > 0) { snd(crit ? 'F02_Rush' : 'B05_Pin', { vol: 0.7 }); if (sg) await sg.attack(ev.dmg, { crit }); if (r.win > 0) payAnim(r.win); }
+          if (ev.dmg > 0) { snd(crit ? 'F02_Rush' : 'B05_Pin', { vol: 0.4 }); hsfx('h2_slash'); hsfx('h2_hit', { at: 0.28, vol: crit ? 1 : 0.8 }); if (sg) await sg.attack(ev.dmg, { crit }); if (r.win > 0) payAnim(r.win); }
           else if (f === 'rpl' && was === 'r') { if (sg) await sg.dodge(); }
           else if (sg && was === 'c') { await sg.attack(0); } // チャンスで空ぶり（かわされた）
-          if (ev.atk) { snd('B06_Drop', { vol: 0.8 }); if (sg) await sg.hurt(1); }
+          if (ev.atk) { hsfx('h2_hurt'); if (sg) await sg.hurt(1); }
           st0 = { ...mid }; drawUI();
           if (ev.esc) { if (sg) await sg.escape(); fx(0, '逃げられた', { sec: 1.4 }); say('にげられた… また次の狩りで', 2.6); }
           else if (ev.lose) { if (sg) await sg.lose(); fx(1, '狩り終了', { sec: 1.8 }); say(`狩り終了：<b>${prev.k} 体</b>倒した`, 3, true); }
@@ -598,7 +599,7 @@ export function openSlot2(root, opts = {}) {
 
   // ---------- メダルを買う（塔と同じ） ----------
   buyBtn.onclick = () => {
-    if (buyBtn.disabled) return; sndUnlock(); sfxUnlock();
+    if (buyBtn.disabled) return; sndUnlock(); sfxUnlock(); huntUnlock();
     const ok = (n, c) => { W.n = n; W.c = c; sfx('arc-insert', { vol: 0.6 }); say(`<b>メダル ${BUY.medal} 枚</b>を買った`, 2.4, true); drawUI(); };
     if (!live) { ok(W.n + BUY.medal, W.c - BUY.coin); return; }
     buying = true; drawUI();
@@ -631,7 +632,7 @@ export function openSlot2(root, opts = {}) {
   new ResizeObserver(() => refreshPop()).observe(document.body);
   function trade(id) {
     const X = R.EXCH.find((x) => x.id === id); if (!X || trading) return;
-    const done = (s) => { trading = false; mat = s.mat || mat; ti = s.ti || ti; sfx('arc-small', { vol: 0.6 }); say(`<b>${X.name}</b>と交換した!`, 2.6, true); drawUI(); refreshPop(); };
+    const done = (s) => { trading = false; mat = s.mat || mat; ti = s.ti || ti; hsfx('h2_trade'); say(`<b>${X.name}</b>と交換した!`, 2.6, true); drawUI(); refreshPop(); };
     if (!live) { for (const [k, n] of Object.entries(X.cost)) mat[k] = (mat[k] || 0) - n; if (X.kind === 'title') ti.push(X.item); done({}); return; }
     trading = true; refreshPop();
     opts.backend({ t: 'slot2', act: 'trade', id }).then((j) => { if (!j || !j.slot2) throw new Error('bad'); done(j.slot2); })

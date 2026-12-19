@@ -118,6 +118,9 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(/imageSmoothingEnabled = false/.test(g) && /image-rendering:pixelated/.test(g) && /function bevel/.test(g), '図柄は立体感のあるドット絵');
     assert.ok(/height:100dvh/.test(g) && /white-space:nowrap/.test(g), 'スマホは高さいっぱい・文字は 1 行');
     for (const w of ['狩猟開始', '討伐成功', '連続狩猟']) assert.ok(g.includes(`'${w}'`), '4 文字の突入：' + w);
+    const hs = read('js/slot2/huntsnd.js');
+    for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }
+    assert.ok(/soundOn\(\)/.test(hs) && /huntUnlock\(\)/.test(g), '音を切っている時は鳴らさない・最初のタップで読む');
     assert.ok(/cutIn\(\)/.test(g) && /A_Air_Bass/.test(g) && /C_Shutter_Bass/.test(g) && /F01_LockOn/.test(g), '音は本人の素材');
     assert.ok(/from '\.\.\/mobs\.js'/.test(l) && /from '\.\.\/nightfoes\.js'/.test(l) && /from '\.\.\/dungeon\/bossmodels\.js'/.test(l) && /from '\.\.\/dungeon\/cavebg\.js'/.test(l), 'モンスターと洞窟は冒険と同じ模型');
     assert.ok(/async function attack/.test(l) && /async function hurt/.test(l) && /async function die/.test(l) && /async function escape/.test(l), '攻撃・被弾・とどめ・逃げる');

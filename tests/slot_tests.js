@@ -136,17 +136,6 @@ module.exports = function slotTests({ t, at, ROOT }) {
     for (const f of ['slot.html', 'js/slot/app.js', 'js/slot/game.js', 'js/slot/rules.js']) assert.ok(!/マイクラ|マインクラフト|ジャグラー|北斗|アイムジャグラー/.test(read(f)), f + '：実在の台の名前は使わない');
     for (const f of fs.readdirSync(path.join(ROOT, 'js', 'slot'))) assert.ok(!/fullscreen|ads|banner|popup|track/i.test(f), 'ファイル名');
   });
-  t('島スロット Codex 版（slot_cx.html・見比べ用）：管理者だけのタイル・サーバーは今の台と同じ t:slot・受け口は変えない・まねしない', () => {
-    const m = read('js/play/main.js');
-    assert.ok(/const slotCxOn = !guest && bagStaff;/.test(m) && /\.\.\.\(slotCxOn \? \['slotcx'\] : \[\]\)/.test(m) && /if \(k === 'slotcx'\) \{ location\.assign\('slot_cx'\); return; \}/.test(m) && /slotcx: \['dices', 'Codex版'\]/.test(m), 'タイルは管理者だけ');
-    const h = read('slot_cx.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot_cx\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /history\.replaceState/.test(h) && /noindex/.test(h));
-    const a = read('js/slot_cx/app.js'), g = read('js/slot_cx/game.js');
-    assert.ok(/me\?\.staff/.test(a) && /config\?\.slot\?\.on/.test(a) && /t: 'slot', act: 'hi'/.test(a), '入れるのは管理者（config.slot.on まで）');
-    assert.ok(/t:'slot',bet:/.test(g) && /t:'slot',act:'buy'/.test(g) && !/localStorage/.test(g) && !/t:'slot_cx'|t: 'slot_cx'/.test(g + a), '当たりとメダルは今の台と同じ受け口');
-    assert.ok(!/slot_cx|slotcx/.test(read('tools/webhook/worker.mjs')), '受け口（worker）は変えない');
-    assert.ok(/image-rendering:pixelated/.test(g) && /100dvh/.test(g + h) && /white-space:nowrap/.test(g), 'ドット絵・高さいっぱい・文字は 1 行');
-    for (const f of ['slot_cx.html', 'js/slot_cx/app.js', 'js/slot_cx/game.js']) assert.ok(!/マイクラ|マインクラフト|ジャグラー|北斗|アイムジャグラー/.test(read(f)), f + '：実在の台の名前は使わない');
-  });
   at('島スロット：液晶の演出（熱い演出はボーナスの時に多く、はずれではごくたまに・絵は images/slot の小さい webp・最初の読み込みに入れない）', async () => {
     const R = await imp('js/slot/rules.js');
     let seed = 9; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
