@@ -11,8 +11,8 @@ import { listOf } from './choices.js';
 import { MBTI16, MBTI_UNKNOWN, MBTI_Q, MBTI_NAME, mbtiFromAnswers, HOBBY_MAX, STEPS, jobList, charaAllowed, cleanChara, settingsBody } from './charamake.js';
 
 const main = document.getElementById('main');
-const LOOK_TABS = [['sk', '肌'], ['hs', '髪型'], ['hc', '髪の色'], ['es', '目の形'], ['ec', '目の色']];
-const FACE_ONLY = new Set(['es']);
+// 見た目は、自分の村人の「見た目を変える」（js/lookedit.js）と同じ項目を全部（キャラ作りが使える人は、そちらの欄の代わりにここで選ぶ）。めがねの色はめがねの下
+const LOOK_TABS = [['sk', '肌'], ['hs', '髪型'], ['hc', '髪の色'], ['es', '目の形'], ['ec', '目の色'], ['br', 'まゆ'], ['la', 'まつ毛'], ['mo', '口'], ['ch', 'ほっぺ'], ['fa', 'ひげ'], ['gs', 'めがね'], ['ht', '帽子']];
 const CHEV = (d) => `<svg class="cm-chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -99,17 +99,30 @@ async function run() {
     const P = LOOK_PARTS.find((p) => p.k === st.lookTab), cur = L().cur || {};
     const el = body.querySelector('#cmopts');
     el.className = 'cm-opts' + (P.color ? ' cm-colors' : P.k === 'hs' ? ' cm-hair' : '');
-    el.innerHTML = P.items.filter((it) => !it.hide).map((it) => {
+    const btn = (P, it) => {
       const on = cur[P.k] === it.v;
       const pic = P.color ? `<i class="cm-sw" style="background:${it.c}"></i>` : P.k === 'hs' ? `<canvas class="cm-pic cm-head" width="${HS_W}" height="${HS_PX}"></canvas>` : '<canvas class="pixel cm-pic" width="32" height="24"></canvas>';
-      return `<button type="button" class="cm-o${on ? ' on' : ''}" data-v="${esc(JSON.stringify(it.v))}" aria-pressed="${on}">${pic}<span>${esc(it.name)}</span></button>`;
-    }).join('');
-    if (!P.color) for (const b of el.querySelectorAll('.cm-o')) {
-      const cv = b.querySelector('canvas'), S = lookDataUrl({ ...base, opt: { ...st.look, [P.k]: JSON.parse(b.dataset.v) } });
+      return `<button type="button" class="cm-o${on ? ' on' : ''}" data-k="${P.k}" data-v="${esc(JSON.stringify(it.v))}" aria-pressed="${on}">${pic}<span>${esc(it.name)}</span></button>`;
+    };
+    const GL = LOOK_PARTS.find((p) => p.k === 'gl');
+    el.innerHTML = (P.k === 'ht' && !cur.hasHat ? '<p class="cm-note">このスキンには帽子がありません</p>' : '') + P.items.filter((it) => !it.hide && !(P.k === 'ht' && !cur.hasHat && it.v === 'none')).map((it) => btn(P, it)).join('') +
+      (P.k === 'gs' ? '<p class="cm-note">ふちの色</p>' + GL.items.filter((it) => !it.hide).map((it) => btn(GL, it)).join('') : '');
+    for (const b of el.querySelectorAll('.cm-o')) {
+      const cv = b.querySelector('canvas'); if (!cv) continue;
+      const S = lookDataUrl({ ...base, opt: { ...st.look, [b.dataset.k]: JSON.parse(b.dataset.v) } });
       if (P.k === 'hs') headShot(S, chibiOf(v)).then((img) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); });
-      else loadImage(S.url).then((img) => { const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 8, 10, 8, 6, 0, 0, cv.width, cv.height); g.drawImage(img, 40, 10, 8, 6, 0, 0, cv.width, cv.height); });
+      else if (P.k === 'ht') loadImage(S.url).then((img) => { const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 8, 8, 8, 8, 4, 0, 24, 24); g.drawImage(img, 40, 8, 8, 8, 3, -1, 26, 26); }) // 帽子は頭まるごと
+      else loadImage(S.url).then((img) => { const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 8, 10, 8, 6, 0, 0, cv.width, cv.height); g.drawImage(img, 40, 10, 8, 6, 0, 0, cv.width, cv.height); }); // 目から口まで
     }
-    el.onclick = (e) => { const b = e.target.closest('.cm-o'); if (!b) return; st.look = { ...st.look, [P.k]: JSON.parse(b.dataset.v) }; rebuild(); drawLookOpts(); };
+    el.onclick = (e) => {
+      const b = e.target.closest('.cm-o'); if (!b) return;
+      const k = b.dataset.k;
+      st.look = { ...st.look, [k]: JSON.parse(b.dataset.v) };
+      // めがね：形を選んだら前の「なし」の色（-1）を消す。色を選んだ時にめがねがなければ、ふつうの形でかける（js/lookedit.js と同じ）
+      if (k === 'gs' && st.look.gs !== 'none' && st.look.gl === -1) delete st.look.gl;
+      if (k === 'gl' && (L().cur || {}).gs === 'none') st.look.gs = 'std';
+      rebuild(); drawLookOpts();
+    };
   }
 
   // ---------- 2. 服（持っている着せ替えから。ガチャの着せ替えの画面をそのまま使う） ----------

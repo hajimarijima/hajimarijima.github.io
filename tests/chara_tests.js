@@ -26,7 +26,7 @@ module.exports = ({ t, at, ROOT }) => {
     const lg = read('js/login.js'), me = read('js/me.js');
     assert.ok(/location\.replace\(charaNeeded\(W2, config\) \? 'chara' : 'me'\)/.test(lg), 'ログインの後');
     assert.ok(/if \(charaNeeded\(W, config\)\) \{ location\.replace\('chara'\); return; \}/.test(me), '自分の村人を開いた時');
-    assert.ok(/charaAllowed\(W, config\) \? `[^`]*href="chara\?redo=1"[^`]*キャラクターを作り直す/.test(me), '作り直すボタンは使える人だけ');
+    assert.ok(/const CA = charaAllowed\(W, config\);/.test(me) && /\(CA \? `[^`]*href="chara\?redo=1"[^`]*キャラクターを作り直す/.test(me), '作り直すボタンは使える人だけ');
     // 画面：4 つの段・進み具合・戻る/次へ・使えない人は自分の村人へ
     const pg = read('js/charapage.js'), html = read('chara.html');
     assert.deepStrictEqual(M.STEPS.map((s) => s[1]), ['見た目', '服', 'MBTI', '好み']);
@@ -115,5 +115,18 @@ module.exports = ({ t, at, ROOT }) => {
       assert.strictEqual(C.birthdayShown(v), false, '見せない誕生日は村人のページに出さない');
       assert.ok(/birthdayShown\(v\) \? \[\['誕生日'/.test(read('js/villager.js')) && /\['なりたい職業', wantJobText\(v\)\]/.test(read('js/villager.js')));
     } finally { globalThis.fetch = realFetch; W._resetSiteConfig(); }
+  });
+  t('キャラクターを作る：自分の村人の「見た目を変える」は、キャラ作りが使える人はボタン 1 つ（中身はキャラ作りに全部ある）・使えない人は今の欄のまま', () => {
+    const me = read('js/me.js'), pg = read('js/charapage.js'), le = read('js/lookedit.js');
+    assert.ok(/const CA = charaAllowed\(W, config\);/.test(me));
+    assert.ok(/\(CA \? \`<section class="card mecard me-chara">[^\`]*href="chara\?redo=1"[^\`]*キャラクターを作り直す/.test(me), '使える人はボタン 1 つ');
+    assert.ok(/: '<section class="card mecard lookedit" id="melook"><\/section>'\)/.test(me) && /if \(!CA\) renderLookEdit\(/.test(me), '使えない人は今の見た目の欄');
+    assert.ok(/const body = CA \? \{\} : \{ birthday: bd \};/.test(me), '使える人は設定から誕生日を送らない（見せない誕生日を公開にしない）');
+    // 見た目の項目はキャラ作りに全部ある（lookedit.js の TAB と同じ）
+    const tabs = (src, re) => [...(re.exec(src) || [''])[0].matchAll(/(\w+): '|\['(\w+)', '/g)].map((m) => m[1] || m[2]);
+    const leK = tabs(le, /const TAB = \{[^}]*\}/), pgK = tabs(pg, /const LOOK_TABS = \[[^;]*\];/);
+    assert.ok(leK.length >= 12, leK.join());
+    assert.deepStrictEqual(pgK.slice().sort(), leK.slice().sort());
+    assert.ok(/GL\.items\.filter/.test(pg), 'めがねの色もある');
   });
 };
