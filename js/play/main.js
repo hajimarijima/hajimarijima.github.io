@@ -576,11 +576,13 @@ async function main() {
   }
   // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
   const arcEl = $('arcade'); let arc = null;
+  // 12/20 本人「ゲーセンの中にコロコロタワーとスロットと島ハンターを入れて」：3 つは遊ぶの一覧ではなくゲーセンの台の一覧に出す（押すとそれぞれのページ）。config の on が false の間は管理者だけ
+  const arcLinks = () => { const st = !!(W.me && W.me.staff), on = (c) => st || !!(c && c.on); return [...(on(config.medalPusher) ? [['medal', 'coins', 'コロコロタワー']] : []), ...(on(config.slot) ? [['slot', 'dices', '島スロット']] : []), ...(on(config.slot2) ? [['slot2', 'swords', '島ハンター']] : [])]; };
   function arcShow(on) {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
     if (on && guest) { arcEl.innerHTML = '<p class="arc-guest">ログインすると遊べる</p>'; return; }
-    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game'), { host: arcEl, staff: !!(W.me && W.me.staff), coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; } // ?game= が無ければ台の一覧から
+    if (on && !arc) { arc = { pending: true }; import('./arcade.js').then((m) => { arc = m.openArcade(new URLSearchParams(location.search).get('game'), { host: arcEl, staff: !!(W.me && W.me.staff), links: arcLinks(), coin: (config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search) ? { config, W, shared: (m) => (window.PLAY.coin = window.PLAY.coin || m.coinClient(config, W)) } : null }); window.PLAY.arcade = arc; }); return; } // ?game= が無ければ台の一覧から
     if (arc && arc.pause) arc.pause(!on);
   }
   // テニス（12/13 からみんなに公開。js/tennis/game.js）：コンピューターと 1 セットか、オンライン対戦。報酬なし。はじめて開いた時に読みこむ
@@ -713,7 +715,7 @@ async function main() {
   const OSH = [['gacha', 'capsule', 'ガチャ'], ['wear', 'shirt', '着せ替え'], ['room', 'armchair', 'インテリア']];
   let q = new URLSearchParams(location.search).get('tab'), oshSub = 'gacha';
   if (tidyOn && OSH.some(([k]) => k === q)) { oshSub = q; q = 'oshare'; } // 前の ?tab=gacha などは「おしゃれ」のそのタブで開く
-  const okTabs = [...(mayorOn ? ['mayor'] : []), 'fish','treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(medalOn ? ['medal'] : []), ...(slotOn ? ['slot'] : []), ...(slot2On ? ['slot2'] : []), ...(pvpOn ? ['pvp'] : []), ...(pokerOn ? ['poker'] : []), 'tennis', ...(advOn ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
+  const okTabs = [...(mayorOn ? ['mayor'] : []), 'fish','treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(pvpOn ? ['pvp'] : []), ...(pokerOn ? ['poker'] : []), 'tennis', ...(advOn ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   // タイルの絵と名前（[アイコン, 名前]）。レイドは冒険のモードから入る
   const TILE = { fish: ['fish', '釣り'], treasure: ['gift', '宝探し'], chore: ['trees', 'おてつだい'], arcade: ['gamepad-2', 'ゲーセン'], tennis: ['trophy', 'テニス'], village: ['house', '村'], farm: ['sprout', '畑'], cave: ['pickaxe', '探索'], bag: ['backpack', '持ち物'], trade: ['rotate-cw', 'トレード'],
     craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'], mayor: ['vote', '村長の投票'], medal: ['coins', 'コロコロタワー'], slot: ['dices', 'スロット'], slot2: ['swords', '島ハンター'], pvp: ['swords', '対戦'], poker: ['spade', 'ポーカー'] };

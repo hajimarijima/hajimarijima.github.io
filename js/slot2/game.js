@@ -392,7 +392,7 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 
 export function showLocked(root) {
   const st = document.createElement('style'); st.textContent = CSS + BRUSH_CSS + AUTO_CSS; setTimeout(() => brushPreload(['狩猟開始', '討伐成功', '連続狩猟', '強敵乱入']), 1200); document.head.append(st);
-  root.innerHTML = `<div class="sl-wait"><div><span>島ハンターは準備中です</span><a class="sl-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
+  root.innerHTML = `<div class="sl-wait"><div><span>島ハンターは準備中です</span><a class="sl-back" href="play?tab=arcade">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
 const ENE = (k) => ENEMIES[k] || { name: k, look: { kind: 'mob', mob: 'zombie' } };
@@ -408,7 +408,7 @@ export function openSlot2(root, opts = {}) {
   root.innerHTML = `<div class="sl-app">
   <div class="sl-fx" aria-hidden="true"><i class="bg"></i><i class="fl"></i><img class="face" alt=""><span class="tx"></span></div>
   <div class="h2-wipe" aria-hidden="true"><i></i><i></i><b></b></div><div class="h2-ch" aria-hidden="true"><i class="bg"></i><img class="face" alt=""><span class="cw1"></span><span class="cw2"></span></div>
-  <div class="sl-top"><a class="sl-back" href="play">${BACK}<span>もどる</span></a><b class="sl-title">島ハンター</b><button type="button" class="sl-snd" aria-label="音"></button><button type="button" class="sl-snd sl-help" aria-label="払い出しの表・図鑑・装備">？</button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="sl-top"><a class="sl-back" href="play?tab=arcade">${BACK}<span>もどる</span></a><b class="sl-title">島ハンター</b><button type="button" class="sl-snd" aria-label="音"></button><button type="button" class="sl-snd sl-help" aria-label="払い出しの表・図鑑・装備">？</button><div class="sl-wal"><span class="sl-cnt" aria-label="持っているメダル"><i></i><span>0</span></span><span class="sl-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="sl-body"><div class="sl-col"><div class="sl-cab">
     <div class="sl-head"><span class="sl-bulb t" aria-hidden="true">${'<i></i>'.repeat(18)}</span><span class="sl-bulb b" aria-hidden="true">${'<i></i>'.repeat(18)}</span><div class="sl-name"><b>島ハンター</b></div><div class="sl-say" role="status" aria-live="polite"></div></div>
     <div class="sl-lcd" aria-hidden="true"><span class="h2-mode"></span><span class="h2-life"></span><div class="h2-foe"><b></b><span class="h2-hp"><i></i></span></div><b class="sl-cap"></b><div class="sl-info"><span class="sl-bl"><i>1</i><i>2</i><i>3</i></span><span class="sl-mode"></span><span class="sl-pay">払い出し<b>0</b></span></div></div>

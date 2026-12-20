@@ -16,7 +16,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.deepStrictEqual(W.SLOT2_MON, R.MON, 'モンスターと段も同じ');
     assert.deepStrictEqual(W.SLOT2_MAT, R.MAT, '素材（白・青・紫・金・虹）も同じ');
     const cfg = JSON.parse(read('data/config.json'));
-    assert.strictEqual(cfg.slot2.on, false, 'みんなにはまだ出さない');
+    assert.strictEqual(cfg.slot2.on, true, 'みんなに公開（12/20 ゲーセンの中）');
     const S = R.slot2Cfg(cfg.slot2), SW = W.slot2Cfg(cfg.slot2);
     assert.deepStrictEqual(SW, S, 'config の読み方も同じ');
     const r0 = R.rtp(S); assert.ok(r0.rtp >= 0.95 && r0.rtp <= 0.98, '式の払い戻し ' + r0.rtp);
@@ -130,9 +130,9 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
 
   t('島ハンター：管理者だけ（config.slot2.on は false）・遊ぶのタイルから slot2.html・村人は本人・モンスターはダンジョンの物・絵はドット・まねしない', async () => {
     const cfgTxt = read('data/config.json');
-    assert.ok(/"slot2": \{ "on": false, "note": "/.test(cfgTxt), 'みんなにはまだ出さない');
+    assert.ok(/"slot2": \{ "on": true, "note": "/.test(cfgTxt), 'みんなに公開');
     const m = read('js/play/main.js');
-    assert.ok(/const slot2On = !guest && \(bagStaff \|\| !!\(config\.slot2 && config\.slot2\.on\)\)/.test(m) && /\.\.\.\(slot2On \? \['slot2'\] : \[\]\)/.test(m) && /if \(k === 'slot2'\) \{ location\.assign\('slot2'\); return; \}/.test(m), 'タイルは管理者だけ');
+    assert.ok(/const slot2On = !guest && \(bagStaff \|\| !!\(config\.slot2 && config\.slot2\.on\)\)/.test(m) && /\['slot2', 'swords', '島ハンター'\]/.test(m) && !/\.\.\.\(slot2On \? \['slot2'\]/.test(m) && /if \(k === 'slot2'\) \{ location\.assign\('slot2'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
     const h = read('slot2.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot2\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /importmap/.test(h));
     const a = read('js/slot2/app.js'); assert.ok(/W\.me\.staff/.test(a) && /config\.slot2/.test(a) && /showLocked/.test(a) && /t: 'slot2', act: 'hi'/.test(a) && /skinSrc\(v\)/.test(a), '本人の村人の見た目');
     const g = read('js/slot2/game.js'), l = read('js/slot2/lcd3d.js');

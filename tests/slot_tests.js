@@ -12,7 +12,7 @@ module.exports = function slotTests({ t, at, ROOT }) {
     const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/slot/rules.js');
     assert.deepStrictEqual(W.SLOT_DEF, R.DEF, '受け口の SLOT_DEF と rules の DEF は同じ');
     const cfg = JSON.parse(read('data/config.json'));
-    assert.strictEqual(cfg.slot.on, false, 'みんなにはまだ出さない');
+    assert.strictEqual(cfg.slot.on, true, 'みんなに公開（12/20 ゲーセンの中）');
     const S = R.slotCfg(cfg.slot), SW = W.slotCfg(cfg.slot);
     assert.deepStrictEqual(SW, S, 'config の読み方も同じ');
     const r0 = R.rtp(S); assert.ok(r0 >= 0.95 && r0 <= 0.98, '式の払い戻し ' + r0);
@@ -128,9 +128,9 @@ module.exports = function slotTests({ t, at, ROOT }) {
 
   t('島スロット：管理者だけ（config.slot.on は false）・遊ぶのタイルから slot.html・ページはログインの関所・絵はドット・まねしない', () => {
     const cfgTxt = read('data/config.json');
-    assert.ok(/"slot": \{ "on": false, "note": "/.test(cfgTxt), 'みんなにはまだ出さない');
+    assert.ok(/"slot": \{ "on": true, "note": "/.test(cfgTxt), 'みんなに公開');
     const m = read('js/play/main.js');
-    assert.ok(/const slotOn = !guest && \(bagStaff \|\| !!\(config\.slot && config\.slot\.on\)\)/.test(m) && /\.\.\.\(slotOn \? \['slot'\] : \[\]\)/.test(m) && /if \(k === 'slot'\) \{ location\.assign\('slot'\); return; \}/.test(m), 'タイルは管理者だけ');
+    assert.ok(/const slotOn = !guest && \(bagStaff \|\| !!\(config\.slot && config\.slot\.on\)\)/.test(m) && /\['slot', 'dices', '島スロット'\]/.test(m) && !/\.\.\.\(slotOn \? \['slot'\]/.test(m) && /if \(k === 'slot'\) \{ location\.assign\('slot'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
     const h = read('slot.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /history\.replaceState/.test(h));
     const a = read('js/slot/app.js'); assert.ok(/W\.me\.staff/.test(a) && /config\.slot/.test(a) && /showLocked/.test(a) && /t: 'slot', act: 'hi'/.test(a));
     const g = read('js/slot/game.js');

@@ -1629,6 +1629,7 @@ const CSS = `
 .arc-grid .phub-tile{min-height:96px;gap:8px;font-size:14px}
 
 .arc-grid .phub-tile svg{width:30px;height:30px}
+.arc-grid a.phub-tile{text-decoration:none;color:inherit} /* 12/20 コロコロタワー・島スロット・島ハンター（別のページへ行くタイル） */
 @media (max-width:600px){.arc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){.arc-grid{grid-template-columns:repeat(5,minmax(0,170px))}}
 body:has(#arcade:not([hidden]) .arc-in:not(.arc-listing)) .pinv-back{display:none}
@@ -1668,7 +1669,7 @@ export function openArcade(first = 'crane', opts = {}) {
   el.innerHTML = `<div class="arc-top"><span class="arc-ttl">ゲームセンター</span><span class="arc-coin" title="コイン"><img src="${COIN_URL}" alt="コイン"><b></b></span><button type="button" class="arc-snd" aria-label="音の切りかえ"></button><button type="button" class="arc-x" aria-label="閉じる">×</button></div>` +
     `<div class="arc-tabs">${GAMES.map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('')}</div>` +
     (host ? `<button type="button" class="arc-back">${icon('arrow-left', { size: 18 })}<span>ゲーセンにもどる</span></button>` +
-      `<div class="arc-list"><h2>${icon('gamepad-2', { size: 20 })}<span>ゲームセンター</span></h2><div class="arc-grid" role="list">${GAMES.map(([k, n]) => `<button type="button" class="phub-tile" role="listitem" data-pick="${k}">${GICON[k] || icon('gamepad-2', { size: 30 })}<span>${n}</span></button>`).join('')}</div></div>` : '') +
+      `<div class="arc-list"><h2>${icon('gamepad-2', { size: 20 })}<span>ゲームセンター</span></h2><div class="arc-grid" role="list">${GAMES.map(([k, n]) => `<button type="button" class="phub-tile" role="listitem" data-pick="${k}">${GICON[k] || icon('gamepad-2', { size: 30 })}<span>${n}</span></button>`).join('')}${(opts.links || []).map(([href, ic, n]) => `<a class="phub-tile" role="listitem" href="${href}">${icon(ic, { size: 30 })}<span>${n}</span></a>`).join('')}</div></div>` : '') +
     '<div class="arc-view"><div class="arc-hud"></div><div class="arc-msg"></div><button type="button" class="arc-cam" hidden></button></div><div class="arc-ctl"></div>' +
     `<div class="arc-sub"><button type="button" data-s="prz"></button><button type="button" data-s="rank">ランキング</button>${testOn ? '<button type="button" data-s="add">テスト+100</button>' : ''}</div>`;
   (host || document.body).append(el);

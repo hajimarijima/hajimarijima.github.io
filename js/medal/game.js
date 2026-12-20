@@ -182,14 +182,14 @@ const BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 
 export function showLocked(root) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  root.innerHTML = `<div class="md-wait"><div><span>コロコロタワーは準備中です</span><a class="md-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div>`;
+  root.innerHTML = `<div class="md-wait"><div><span>コロコロタワーは準備中です</span><a class="md-back" href="play?tab=arcade">${BACK}<span>遊ぶへ</span></a></div></div>`;
 }
 
 export function openMedal(root, opts = {}) {
   const now = opts.now || (() => Date.now());
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root.innerHTML = `<div class="md-app">
-  <div class="md-top"><a class="md-back" href="play">${BACK}<span>もどる</span></a><b class="md-title">コロコロタワー</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
+  <div class="md-top"><a class="md-back" href="play?tab=arcade">${BACK}<span>もどる</span></a><b class="md-title">コロコロタワー</b><button type="button" class="md-snd" aria-label="音"></button><div class="md-wal"><span class="md-cnt" aria-label="持っているメダル"><i class="md"></i><span>0</span></span><span class="md-ic" aria-label="持っている島コイン">${IC_COIN}島コイン <span>0</span></span></div></div>
   <div class="md-stage"><div class="md-say" role="status" aria-live="polite"></div><div class="md-slot" aria-hidden="true"><div class="md-slot-in"><span class="md-slot-t">×? 抽選</span><div class="md-reel"><b></b><b class="c"></b><b></b></div></div></div><div class="md-gw"><span>獲得</span><span class="md-get">0 枚</span></div><button type="button" class="md-auto" aria-pressed="false"><i></i><span>オート</span></button></div>
   <div class="md-bot"><div class="md-pan">
     <div class="md-row"><span class="md-lab">BET</span><button type="button" class="md-arw" data-d="-1" aria-label="BET を下げる">▼</button><span class="md-bet">1</span><button type="button" class="md-arw" data-d="1" aria-label="BET を上げる">▲</button><span class="md-unit">枚</span></div>

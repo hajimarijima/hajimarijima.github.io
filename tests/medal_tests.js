@@ -183,11 +183,11 @@ module.exports = function medalTests({ t, at, ROOT }) {
 
   t('メダル落とし：管理者だけ（config.medalPusher.on は false）・遊ぶのタイルから medal.html・ページもログインの関所と staff の判定', () => {
     const cfgTxt = read('data/config.json'), cfg = JSON.parse(cfgTxt);
-    assert.strictEqual(cfg.medalPusher.on, false, 'みんなにはまだ出さない');
-    assert.ok(/"medalPusher": \{ "on": false, "note": "/.test(cfgTxt), 'config は "key": "value" の形');
+    assert.strictEqual(cfg.medalPusher.on, true, 'みんなに公開（12/20 ゲーセンの中）');
+    assert.ok(/"medalPusher": \{ "on": true, "note": "/.test(cfgTxt), 'config は "key": "value" の形');
     const m = read('js/play/main.js');
     assert.ok(/const medalOn = !guest && \(bagStaff \|\| !!\(config\.medalPusher && config\.medalPusher\.on\)\)/.test(m), 'タイルは管理者（bagStaff）か config.medalPusher.on');
-    assert.ok(/\.\.\.\(medalOn \? \['medal'\] : \[\]\)/.test(m) && /medal: \['coins', 'コロコロタワー'\]/.test(m) && /if \(k === 'medal'\) \{ location\.assign\('medal'\); return; \}/.test(m));
+    assert.ok(/\[\['medal', 'coins', 'コロコロタワー'\]\]/.test(m) && /medal: \['coins', 'コロコロタワー'\]/.test(m) && /if \(k === 'medal'\) \{ location\.assign\('medal'\); return; \}/.test(m));
     const h = read('medal.html');
     assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/medal\/app\.js/.test(h) && /viewport-fit=cover/.test(h));
     const a = read('js/medal/app.js');
