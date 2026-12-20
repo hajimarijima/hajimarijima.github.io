@@ -4791,5 +4791,23 @@
    }
   },
   "lookAt": "2026-12-19T15:10:37.424Z"
+ },
+ {
+  "key": "af91919616",
+  "igId": "6fcb27a6ab3008de",
+  "name": "ayame71557",
+  "userHash": "877e9e71a71a0065",
+  "skin": 89,
+  "joined": "2026-12-20",
+  "joinedDay": 14,
+  "source": "comment",
+  "birthday": "03-11",
+  "profile": {
+   "food": "木の実"
+  },
+  "hidden": false,
+  "display": "ayame71557",
+  "via": "dm",
+  "joinedAt": "13:43"
  }
 ]
