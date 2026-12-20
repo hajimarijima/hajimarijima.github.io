@@ -1629,7 +1629,7 @@ const CSS = `
 .arc-grid .phub-tile{min-height:96px;gap:8px;font-size:14px}
 
 .arc-grid .phub-tile svg{width:30px;height:30px}
-.arc-grid a.phub-tile{text-decoration:none;color:inherit} /* 12/20 コロコロタワー・島スロット・島ハンター（別のページへ行くタイル） */
+.arc-grid a.phub-tile{text-decoration:none;color:inherit} /* 12/20 コロコロタワー・島スロット・秘境ハンター（別のページへ行くタイル） */
 @media (max-width:600px){.arc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){.arc-grid{grid-template-columns:repeat(5,minmax(0,170px))}}
 body:has(#arcade:not([hidden]) .arc-in:not(.arc-listing)) .pinv-back{display:none}

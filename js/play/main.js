@@ -576,8 +576,8 @@ async function main() {
   }
   // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
   const arcEl = $('arcade'); let arc = null;
-  // 12/20 本人「ゲーセンの中にコロコロタワーとスロットと島ハンターを入れて」：3 つは遊ぶの一覧ではなくゲーセンの台の一覧に出す（押すとそれぞれのページ）。config の on が false の間は管理者だけ
-  const arcLinks = () => { const st = !!(W.me && W.me.staff), on = (c) => st || !!(c && c.on); return [...(on(config.medalPusher) ? [['medal', 'landmark', 'コロコロタワー']] : []), ...(on(config.slot) ? [['slot', 'gem', '島スロット']] : []), ...(on(config.slot2) ? [['slot2', 'swords', '島ハンター']] : [])]; };
+  // 12/20 本人「ゲーセンの中にコロコロタワーとスロットと秘境ハンターを入れて」：3 つは遊ぶの一覧ではなくゲーセンの台の一覧に出す（押すとそれぞれのページ）。config の on が false の間は管理者だけ
+  const arcLinks = () => { const st = !!(W.me && W.me.staff), on = (c) => st || !!(c && c.on); return [...(on(config.medalPusher) ? [['medal', 'landmark', 'コロコロタワー']] : []), ...(on(config.slot) ? [['slot', 'gem', '島スロット']] : []), ...(on(config.slot2) ? [['slot2', 'swords', '秘境ハンター']] : [])]; };
   function arcShow(on) {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る
@@ -710,7 +710,7 @@ async function main() {
   const pokerOn = !guest && bagStaff;
   // 島スロット（12/19 本人「スロット作って欲しい」。ためし）：管理者（bagStaff＝staff・手元の見本）だけ。みんなには config.slot.on。押すと slot.html（js/slot/）
   const slotOn = !guest && (bagStaff || !!(config.slot && config.slot.on));
-  // 島スロット 2 台目「島ハンター」（12/19 本人「モンスターと戦う台」。ためし）：管理者（bagStaff）だけ。みんなには config.slot2.on。押すと slot2.html（js/slot2/）
+  // 島スロット 2 台目「秘境ハンター」（12/19 本人「モンスターと戦う台」。ためし）：管理者（bagStaff）だけ。みんなには config.slot2.on。押すと slot2.html（js/slot2/）
   const slot2On = !guest && (bagStaff || !!(config.slot2 && config.slot2.on));
   const OSH = [['gacha', 'capsule', 'ガチャ'], ['wear', 'shirt', '着せ替え'], ['room', 'armchair', 'インテリア']];
   let q = new URLSearchParams(location.search).get('tab'), oshSub = 'gacha';
@@ -718,7 +718,7 @@ async function main() {
   const okTabs = [...(mayorOn ? ['mayor'] : []), 'fish','treasure', 'chore', 'bag', ...(tradeOn ? ['trade'] : []), 'craft', 'gear' /* 装備：gearNew の人（管理者・config.gearhub.on）は 着る・ストーン・道具 をまとめた画面（js/play/gearhub.js）、ほかの人は前の持ち物の装備画面。冒険の準備は技・紋章だけ */, 'exch', 'skill', ...(arcadeOn ? ['arcade'] : []), ...(pvpOn ? ['pvp'] : []), ...(pokerOn ? ['poker'] : []), 'tennis', ...(advOn ? ['dungeon'] : []) /* レイドは冒険のモードから入る */, ...(caveOn ? ['cave'] : []), ...(farmOn ? ['farm'] : []), ...(V ? ['village'] : [])]; // タイルの並び（12/7 本人の見本：釣り・宝探し・おてつだい・持ち物・マーケット…。本番にある遊びだけ）
   // タイルの絵と名前（[アイコン, 名前]）。レイドは冒険のモードから入る
   const TILE = { fish: ['fish', '釣り'], treasure: ['gift', '宝探し'], chore: ['trees', 'おてつだい'], arcade: ['gamepad-2', 'ゲーセン'], tennis: ['trophy', 'テニス'], village: ['house', '村'], farm: ['sprout', '畑'], cave: ['pickaxe', '探索'], bag: ['backpack', '持ち物'], trade: ['rotate-cw', 'トレード'],
-    craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'], mayor: ['vote', '村長の投票'], medal: ['coins', 'コロコロタワー'], slot: ['dices', 'スロット'], slot2: ['swords', '島ハンター'], pvp: ['swords', '対戦'], poker: ['spade', 'ポーカー'] };
+    craft: ['hammer', 'クラフト'], gear: ['shield', '装備'], exch: ['arrow-left-right', '交換所'], skill: ['award', bagStaff ? '記録' : '熟練度'], dungeon: ['door-open', '冒険'], mayor: ['vote', '村長の投票'], medal: ['coins', 'コロコロタワー'], slot: ['dices', 'スロット'], slot2: ['swords', '秘境ハンター'], pvp: ['swords', '対戦'], poker: ['spade', 'ポーカー'] };
   // ダンジョン（ためし）：仲間 4 体で左右に向き合うオートバトル。config.adventure.on でみんなに（advOn）。押すと dungeon.html を開く
   // 島コイン（config.coin.on。手元の確かめは ?coin=1）：数えるのは受け口の /play/coin（js/play/coinpanel.js の coinClient）。ログインしていない人はタイルだけ出し、押すとログインへ
   const coinTiles = !!(config.coin && config.coin.on) || /[?&]coin=1\b/.test(location.search);
@@ -832,7 +832,7 @@ async function main() {
     if (!okTabs.includes(k)) return;
     // 役職・レイドの入口は冒険（ダンジョン）へまとめた（12/11）
     if (k === 'slot') { location.assign('slot'); return; } // 島スロット（ためし）は別のページ
-    if (k === 'slot2') { location.assign('slot2'); return; } // 島ハンター（ためし）も別のページ
+    if (k === 'slot2') { location.assign('slot2'); return; } // 秘境ハンター（ためし）も別のページ
     if (k === 'medal') { location.assign('medal'); return; } // メダル落とし（ためし）は別のページ
     if (k === 'pvp') { location.assign('pvp'); return; } // 対戦（ためし・管理者だけ）も別のページ
     if (k === 'poker') { location.assign('poker'); return; } // テキサスポーカー（ためし・管理者だけ）も別のページ

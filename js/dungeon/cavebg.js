@@ -30,7 +30,7 @@ function glow(g, x, y, r, a) {
 }
 
 // 戦闘の背景（縦長）。W×H は描く点の数
-//   torch: false で松明を描かない（島ハンター。12/20 本人「松明もなくしてもらっていい」）
+//   torch: false で松明を描かない（秘境ハンター。12/20 本人「松明もなくしてもらっていい」）
 export function caveScene(W = 120, H = 210, seed = 'cave', { torch: withTorch = true } = {}) {
   const key = 'scene' + W + 'x' + H + seed + (withTorch ? '' : ':nt'); if (cache[key]) return cache[key];
   const [c, g] = canvas(W, H), R = rng(seed);

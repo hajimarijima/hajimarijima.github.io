@@ -1,5 +1,5 @@
 'use strict';
-// 島スロット 2 台目「島ハンター」（slot2.html・ためし・管理者だけ）：払い戻し 95〜98%・当たりと戦いは受け口が決める・当たりの時だけそろって見える・
+// 島スロット 2 台目「秘境ハンター」（slot2.html・ためし・管理者だけ）：払い戻し 95〜98%・当たりと戦いは受け口が決める・当たりの時だけそろって見える・
 //   チャンス／ラッシュはただ・強い相手ほど続きやすい・素材と交換所・図鑑の称号・管理者だけ・ダンジョンのモンスターを使う
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +10,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const lcg = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-  at('島ハンター：受け口と画面の決まりは同じ数・同じ引き方、払い戻しは 95〜98%（式とたくさん回した数）・強い相手ほど続きやすい', async () => {
+  at('秘境ハンター：受け口と画面の決まりは同じ数・同じ引き方、払い戻しは 95〜98%（式とたくさん回した数）・強い相手ほど続きやすい', async () => {
     const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/slot2/rules.js');
     assert.deepStrictEqual(W.SLOT2_DEF, R.DEF, '受け口の SLOT2_DEF と rules の DEF は同じ');
     assert.deepStrictEqual(W.SLOT2_MON, R.MON, 'モンスターと段も同じ');
@@ -50,7 +50,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(rush > 0 && kills > rush && pre > 0 && hunt > 0, 'ラッシュ・連続・プレミアが起こる');
   });
 
-  at('島ハンター：止まった見た目は受け口の当たりだけ（はずれはどのラインもそろわない）', async () => {
+  at('秘境ハンター：止まった見た目は受け口の当たりだけ（はずれはどのラインもそろわない）', async () => {
     const R = await imp('js/slot2/rules.js'), rnd = lcg(3);
     for (const flag of ['none', 'rpl', 'hone', 'kiba', 'uro', 'kou', 'chn', 'big', 'pre']) for (const bet of [1, 2, 3]) for (let n = 0; n < 24; n++) {
       const order = [[0, 1, 2], [2, 1, 0], [1, 0, 2]][n % 3], fixed = [null, null, null];
@@ -60,7 +60,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     for (const s of R.STRIPS) { assert.strictEqual(s.length, R.N); for (const k of R.SYM) assert.ok(s.includes(k), k + ' はどのリールにもある'); }
   });
 
-  at('島ハンター：受け口（メダル・チャンスとラッシュはただ・ダメージと素材と図鑑・交換所・連打・1 日の数・staff 以外は断る・書くのは 1 回）', async () => {
+  at('秘境ハンター：受け口（メダル・チャンスとラッシュはただ・ダメージと素材と図鑑・交換所・連打・1 日の数・staff 以外は断る・書くのは 1 回）', async () => {
     const W = await imp('tools/webhook/worker.mjs');
     W._resetSiteConfig(); W._resetSiteFiles();
     const config = JSON.parse(read('data/config.json'));
@@ -128,11 +128,106 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     } finally { globalThis.fetch = realFetch; }
   });
 
-  t('島ハンター：管理者だけ（config.slot2.on は false）・遊ぶのタイルから slot2.html・村人は本人・モンスターはダンジョンの物・絵はドット・まねしない', async () => {
+  at('秘境ハンター 二周目：相手が強い・星のかけら・真章の装備・払い戻しは一周目とそろう・受け口と同じ', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/slot2/rules.js');
+    const cfg = JSON.parse(read('data/config.json')), S = R.slot2Cfg(cfg.slot2), SW = W.slot2Cfg(cfg.slot2);
+    assert.strictEqual(R.lapCfg(S, 0), S, '一周目は今のまま'); assert.strictEqual(W.slot2LapCfg(SW, 0), SW);
+    for (let lp = 0; lp <= 10; lp++) assert.deepStrictEqual(W.slot2LapCfg(SW, lp), R.lapCfg(S, lp), '周の数も同じ ' + lp);
+    const L1 = R.lapCfg(S, 1); assert.ok(L1.hp.every((h, i) => h > S.hp[i]) && L1.chp > S.chp && L1.rw.t.every((x, i) => x > S.rw.t[i]), '二周目は HP とごほうびが増える');
+    for (let lp = 0; lp <= R.LAP_MAX; lp++) for (let s = 0; s <= R.STAGE_TOP; s++) for (const lv of [-1, 1, 3]) {
+      const E = R.gearFx({ s, w: lv, a: lv, c: lv }), x = R.rtpGear(R.lapCfg(S, lp), E), y = W.slot2RtpGear(W.slot2LapCfg(SW, lp), E);
+      assert.ok(x.rtp >= 0.95 && x.rtp <= 0.98, `${lp} 周 編 ${s} +${lv}：払い戻し ${x.rtp}`); assert.ok(Math.abs(y.rtp - x.rtp) < 1e-9, '受け口の式も同じ');
+    }
+    assert.ok(R.rtpGear(L1, R.gearFx(R.GEAR0)).win[0] < R.rtp(S).win[0], '二周目は倒しにくい');
+    { const a = lcg(8), b = lcg(8), gr = lcg(4); let sa = {}, sb = {}, lp = 1, E = R.gearFx(R.GEAR0);
+      for (let i = 0; i < 30000; i++) { if (i % 1500 === 0) { lp = Math.floor(gr() * 6); const lv = () => Math.floor(gr() * 5) - 1; E = R.gearFx({ s: Math.floor(gr() * 6), w: lv(), a: lv(), c: lv() }); } const x = R.spin(R.lapCfg(S, lp), sa, 1 + (i % 3), a, E), y = W.slot2Spin(W.slot2LapCfg(SW, lp), sb, 1 + (i % 3), b, E); assert.deepStrictEqual(y, x, '同じ乱数・同じ周なら同じ結果'); sa = x.st; sb = y.st; } }
+    { const E = R.gearFx({ s: 5, w: 3, a: 3, c: 3 }), L = R.lapCfg(S, 2), rnd = lcg(55); let st = {}, inn = 0, out = 0, hosi = 0;
+      for (let i = 0; i < 600000; i++) { const was = st.md || 'n', x = R.spin(L, st, 3, rnd, E); if (was === 'n') { inn += x.bet; out += x.win + (x.free ? x.bet : 0); } else out += x.win; if (x.ev.drop && x.ev.drop.hosi) hosi++; st = x.st; }
+      const v = out / inn; assert.ok(v >= 0.91 && v <= 1.02, `二周目・真章の装備で 60 万回：払い戻し ${v.toFixed(4)}（ラッシュが長くぶれが大きいので幅は広め。ぴったりの数は上の式で確かめる）`); assert.ok(hosi > 0, '星のかけらが落ちる'); }
+    { const rnd = lcg(9); let st = {}; for (let i = 0; i < 200000; i++) { const x = R.spin(S, st, 3, rnd, R.gearFx({ s: 4, w: 3, a: 3, c: 3 })); assert.ok(!(x.ev.drop && x.ev.drop.hosi), '一周目は星のかけらが落ちない'); st = x.st; } }
+    assert.deepStrictEqual(R.gearCost(5, -1), { hosi: 2, niji: 2 }); assert.deepStrictEqual(R.gearCost(5, 2), { hosi: 5, niji: 5 }); assert.strictEqual(R.gearCost(5, 3), null);
+    for (let s = 0; s <= 5; s++) for (let lv = -1; lv <= 3; lv++) assert.deepStrictEqual(W.slot2GearCost(s, lv), R.gearCost(s, lv));
+    const top = { s: 4, w: 3, a: 3, c: 3 }; assert.ok(!R.canNext(top) && !R.canNext(top, 0) && R.canNext(top, 1) && !R.canNext({ s: 5, w: 3, a: 3, c: 3 }, 1), '真章は二周目から・その先はない');
+    assert.deepStrictEqual(R.normGear({ s: 5, w: 1, a: 1, c: 1 }), W.slot2NormGear({ s: 5, w: 1, a: 1, c: 1 })); assert.strictEqual(R.normGear({ s: 6 }).s, 0);
+    const all = Object.fromEntries(R.MON_KEYS.map((k) => [k, 1])); assert.ok(R.canLap(0, all, {}) && !R.canLap(1, all, {}) && R.canLap(1, {}, all) && !R.canLap(R.LAP_MAX, {}, all), '図鑑がそろったら次の周');
+    assert.strictEqual(R.normLap(undefined), 0, '古いセーブは一周目'); assert.strictEqual(R.LAP_HUE(0), 0); assert.ok(R.LAP_HUE(1) > 0, '二周目は色違い');
+  });
+
+  at('秘境ハンター 二周目：受け口（管理者だけ・図鑑がそろってから・装備とメダルはそのまま・その周の図鑑・称号・古いセーブ）', async () => {
+    const W = await imp('tools/webhook/worker.mjs');
+    W._resetSiteConfig(); W._resetSiteFiles();
+    const config = JSON.parse(read('data/config.json'));
+    const store = new Map();
+    const kv = { get: async (k) => (store.has(k) ? store.get(k) : null), put: async (k, v) => { store.set(k, v); }, delete: async (k) => { store.delete(k); }, list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+    const cfg = { ...config, coin: { ...(config.coin || {}), on: true }, slot2: { on: true } };
+    const life = { bob: { level: 3, slots: 8, coin: 1000, inv: [] }, amy: { level: 3, slots: 8, coin: 500, inv: [] } };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => { const u = String(url); if (u.endsWith('/data/config.json')) return new Response(JSON.stringify(cfg), { status: 200 }); if (u.endsWith('/data/life.json')) return new Response(JSON.stringify(life), { status: 200 }); return new Response('{}', { status: 404 }); };
+    try {
+      let seq = []; const env = { TOWN_KV: kv, DM_QUEUE_TOKEN: 'q'.repeat(24), SITE_ORIGIN: 'https://isle.example', META_APP_SECRET: 's'.repeat(16), _rnd: () => (seq.length ? seq.shift() : 0.99) };
+      store.set('staff:bob', JSON.stringify({ v: 'bob' }));
+      const tb = await W.issueMe(env, 'bob', Date.parse('2026-12-20T03:00:00Z')), ta = await W.issueMe(env, 'amy', Date.parse('2026-12-20T03:00:00Z'));
+      let now = Date.parse('2026-12-20T04:00:00Z');
+      const call = (tok, body) => W.playApi(new Request('https://w.example/play/coin', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env, now).then(async (r) => ({ status: r.status, j: await r.json() }));
+      const R0 = W.SLOT2_DEF.pr, ar = (k) => { let a = 0; for (const x of ['rpl', 'hone', 'kiba', 'uro', 'kou', 'big']) { if (x === k) return (a + 1) / 65536; a += R0[x]; } };
+      const all = Object.fromEntries(W.SLOT2_MON.map(([k]) => [k, 1])), save = (v, s2) => store.set('mt:' + v, JSON.stringify({ m: 50, s2 }));
+      // 古いセーブ（lp がない）＝一周目。図鑑がそろう前は進めない
+      save('bob', { st: { md: 'n' }, mat: { niji: 9 }, zk: { zombie: 1 }, ti: [], gear: { s: 4, w: 3, a: 3, c: 3 } });
+      { const h = await call(tb, { t: 'slot2', act: 'hi' }); assert.strictEqual(h.status, 200); assert.strictEqual(h.j.slot2.lp, undefined, '一周目は lp を出さない'); }
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'lap' })).status, 400, '図鑑がそろう前は進めない');
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'next' })).status, 400, '一周目は最終章で終わり');
+      // 図鑑がそろった：二周目へ。装備・メダル・素材・図鑑はそのまま
+      save('bob', { st: { md: 'n' }, mat: { niji: 9 }, zk: all, ti: ['t_zukan'], gear: { s: 4, w: 3, a: 3, c: 3 } });
+      const l = await call(tb, { t: 'slot2', act: 'lap' }); assert.strictEqual(l.status, 200); assert.strictEqual(l.j.slot2.lp, 1); assert.deepStrictEqual(l.j.slot2.lz, {});
+      assert.strictEqual(l.j.slot2.medals, 50); assert.deepStrictEqual(l.j.slot2.gear, { s: 4, w: 3, a: 3, c: 3 }); assert.deepStrictEqual(l.j.slot2.mat, { niji: 9 }); assert.deepStrictEqual(l.j.slot2.zk, all);
+      assert.strictEqual(JSON.parse(store.get('mt:bob')).s2.lp, 1);
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'lap' })).status, 400, '二周目の図鑑がそろうまで次へ進めない');
+      // 真章（星）へ進める
+      const nx = await call(tb, { t: 'slot2', act: 'next' }); assert.strictEqual(nx.status, 200); assert.deepStrictEqual(nx.j.slot2.gear, { s: 5, w: -1, a: -1, c: -1 });
+      assert.strictEqual((await call(tb, { t: 'slot2', act: 'forge', slot: 'w' })).status, 400, '星のかけらが足りない');
+      // 二周目の図鑑：最後の 1 体を倒すとそろう（称号）。星のかけらが落ちる
+      { const w = JSON.parse(store.get('mt:bob')); w.s2.gear = { s: 4, w: -1, a: -1, c: -1 }; w.s2.lz = { ...all }; delete w.s2.lz.r_angel; w.s2.st = { md: 'r', b: 1, rp: 0, mon: 'r_angel', t: 2, hp: 1, mh: 18, lf: 3, ml: 7, g: 0, k: 3 }; store.set('mt:bob', JSON.stringify(w)); }
+      now += 2000; seq = [ar('hone'), 0.99, 0.9, 0.1, 0.1]; const z = await call(tb, { t: 'slot2', bet: 1 });
+      assert.strictEqual(z.j.slot2.ev.kill, 'r_angel'); assert.deepStrictEqual(z.j.slot2.ev.drop, { hosi: 1 }, '二周目は星のかけら'); assert.strictEqual(z.j.slot2.ev.lapz, 1); assert.ok(z.j.slot2.ti.includes('t_lap'));
+      assert.strictEqual(z.j.slot2.lz.r_angel, 1); assert.strictEqual(z.j.slot2.st.mh, W.slot2LapCfg(W.slot2Cfg(cfg.slot2), 1).hp[z.j.slot2.st.t], '次の相手は二周目の HP');
+      assert.ok(z.j.slot2.st.mh > W.SLOT2_DEF.hp[z.j.slot2.st.t], '相手が強い');
+      // 管理者でない人：二周目へ進めない。周があっても一周目のまま。一周目のセーブには lp を書かない
+      assert.strictEqual((await call(ta, { t: 'slot2', act: 'lap' })).status, 403, '管理者だけ');
+      save('amy', { st: { md: 'n' }, mat: {}, zk: all, ti: [], gear: { s: 4, w: 3, a: 3, c: 3 }, lp: 1 });
+      { const h = await call(ta, { t: 'slot2', act: 'hi' }); assert.strictEqual(h.j.slot2.lp, undefined, 'ほかの人は一周目のまま'); }
+      assert.strictEqual((await call(ta, { t: 'slot2', act: 'next' })).status, 400, 'ほかの人は真章へ進めない');
+      save('amy', { st: { md: 'n' }, mat: {}, zk: {}, ti: [], gear: {} });
+      now += 2000; seq = [0.99]; assert.strictEqual((await call(ta, { t: 'slot2', bet: 1 })).status, 200);
+      { const s2 = JSON.parse(store.get('mt:amy')).s2; assert.ok(!('lp' in s2) && !('lz' in s2), '一周目の人のセーブの形は今までと同じ'); }
+    } finally { globalThis.fetch = realFetch; }
+  });
+
+  t('秘境ハンター 二周目の画面：管理者だけ・何周目か・色違いと「真」・切りかえとカットイン', () => {
+    const g = read('js/slot2/game.js'), a = read('js/slot2/app.js'), l = read('js/slot2/lcd3d.js');
+    assert.ok(/staff: !!\(who\.me && who\.me\.staff\)/.test(a) && /const staff = !live \|\| !!opts\.staff/.test(g) && /let lp = staff \?/.test(g), '二周目は管理者（W.me.staff）だけ。ほかの人は一周目');
+    assert.ok(/t: 'slot2', act: 'lap'/.test(g) && /data-lap/.test(g) && /R\.canLap\(lp, zk, lz\)/.test(g), '図鑑から次の周へ');
+    assert.ok(/<span class="h2-lap"><\/span>/.test(g) && /\.h2-lap\{[^}]*white-space:nowrap/.test(g) && /R\.LAP_NAME\[lp\]/.test(g), '何周目かを看板に出す（1 行）');
+    assert.ok(/em class="lp">真</.test(g) && /'真・'/.test(g), '名前に「真」');
+    assert.ok(/function lapTint\(/.test(l) && /setLap:/.test(l) && /LAP_HUE/.test(l) && /lapTint\(u\)/.test(l), '液晶の相手は色違い');
+    assert.ok(/async function lapIn\(/.test(g) && /await wipe\('door'\); if \(stage\) \{ stage\.setLap\(lp\)/.test(g), '扉で液晶を隠してから周をかえる');
+    assert.ok(!/torch: true|magic|魔法陣/.test(g + l), '松明・魔法陣はなし');
+  });
+
+  t('秘境ハンター：演出（12/21「エフェクトとアニメーションがまだまだ」）：待機の呼吸・攻撃の合図とため・崩れ落ちと光の粒・溜めの粒・一瞬の光は強さで段階・リールの弾みと光る図柄・レバーの手ごたえ', () => {
+    const g = read('js/slot2/game.js'), l = read('js/slot2/lcd3d.js');
+    assert.ok(/u\.sc0 = model\.scale\.clone\(\)/.test(l) && /M\.mode === 'idle'/.test(l) && /const hb = H\.mode === 'idle'/.test(l), '相手と村人は待機で呼吸する（止まった絵にしない）');
+    assert.ok(/pop\('!'/.test(l) && /\.h2-pop\.warn\{[^}]*\}/.test(g) && /u\.sq = 0\.14/.test(l), '相手の攻撃は合図 → ため → 突進');
+    assert.ok(/function motes\(/.test(l) && /u\.sq = ease\(k\)/.test(l) && !/u\.y = -0\.[1-9]/.test(l), '倒れる時は崩れ落ちて光の粒が昇る（床の下へ沈めない）');
+    assert.ok(/function gather\(/.test(l) && /impact\(huge \? 3 : kill \? 2 : crit \? 1 : 0\)/.test(l), '会心・とどめの溜めと、一瞬の光の段階');
+    assert.ok(/Math\.sin\(L\.bounce \* Math\.PI \* 2\) \* L\.bounce/.test(g) && /R\.symAt\(r, RL\[r\]\.stop, L\[r\]\)/.test(g) && /レバーが底に当たる手ごたえ/.test(g), 'リールの弾み・そろった図柄の光・レバー');
+    assert.ok(!/秘境ハンター[^']*'[^']*島ハンター/.test(g) && !/島ハンター/.test(g + l + read('js/play/main.js') + read('slot2.html')), '名前は秘境ハンター（12/21）');
+  });
+
+  t('秘境ハンター：管理者だけ（config.slot2.on は false）・遊ぶのタイルから slot2.html・村人は本人・モンスターはダンジョンの物・絵はドット・まねしない', async () => {
     const cfgTxt = read('data/config.json');
     assert.ok(/"slot2": \{ "on": true, "note": "/.test(cfgTxt), 'みんなに公開');
     const m = read('js/play/main.js');
-    assert.ok(/const slot2On = !guest && \(bagStaff \|\| !!\(config\.slot2 && config\.slot2\.on\)\)/.test(m) && /\['slot2', 'swords', '島ハンター'\]/.test(m) && !/\.\.\.\(slot2On \? \['slot2'\]/.test(m) && /if \(k === 'slot2'\) \{ location\.assign\('slot2'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
+    assert.ok(/const slot2On = !guest && \(bagStaff \|\| !!\(config\.slot2 && config\.slot2\.on\)\)/.test(m) && /\['slot2', 'swords', '秘境ハンター'\]/.test(m) && !/\.\.\.\(slot2On \? \['slot2'\]/.test(m) && /if \(k === 'slot2'\) \{ location\.assign\('slot2'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
     const h = read('slot2.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot2\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /importmap/.test(h));
     const a = read('js/slot2/app.js'); assert.ok(/W\.me\.staff/.test(a) && /config\.slot2/.test(a) && /showLocked/.test(a) && /t: 'slot2', act: 'hi'/.test(a) && /skinSrc\(v\)/.test(a), '本人の村人の見た目');
     const g = read('js/slot2/game.js'), l = read('js/slot2/lcd3d.js');
@@ -143,7 +238,7 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(/class="st q4"/.test(g) && /rotateY/.test(g) && /perspective/.test(g), '4 文字は左上・右上・左下・右下の順、奥行きあり');
     { const B = await imp('js/slot/brush.js'), g1 = read('js/slot/game.js'); for (const [w, id] of Object.entries(B.BRUSH_WORDS)) { assert.strictEqual([...w].length, 4); for (let i = 0; i < 4; i++) { const f = path.join(ROOT, 'images/slot/brush', `${id}_${i}.webp`); assert.ok(fs.existsSync(f) && fs.statSync(f).size < 20000, '毛筆の字の絵：' + w); } assert.ok(g.includes(`'${w}'`) || g1.includes(`'${w}'`), '使う言葉：' + w); }
       for (const s of [g, g1]) assert.ok(/brushWord\(tx\)/.test(s) && /brushBack\(\)/.test(s) && /BRUSH_CSS/.test(s), '両方の台で毛筆の字・集中線・火の粉'); assert.ok(!read('sw.js').includes('images/slot/brush'), '最初の読み込みに入れない'); }
-    assert.ok(/<div class="sl-name"><b>島ハンター<\/b><\/div>/.test(g), '看板の左右の飾りはなし');
+    assert.ok(/<div class="sl-name"><b>秘境ハンター<\/b><\/div>/.test(g), '看板の左右の飾りはなし');
     { // オート（両方の台）：止まる条件・ボタン・受け口のエラー・装備は押さない
       const A = await imp('js/slot/auto.js'), g1 = read('js/slot/game.js'), as = read('js/slot/auto.js');
       assert.deepStrictEqual(A.autoNext({ on: true, medals: 3, bet: 3, left: 5 }), { go: true, why: '' });

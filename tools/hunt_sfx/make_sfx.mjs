@@ -1,4 +1,4 @@
-// 島ハンターの戦いの効果音（12/19 本人「コーデックス、多分効果音とか作れるはず」）。Codex（codex.exe exec）が書いた、音を組み立てるスクリプト（音素材なし・島オリジナル）。
+// 秘境ハンターの戦いの効果音（12/19 本人「コーデックス、多分効果音とか作れるはず」）。Codex（codex.exe exec）が書いた、音を組み立てるスクリプト（音素材なし・島オリジナル）。
 // node make_sfx.mjs で ./out/*.wav（44100Hz・モノラル）を作り、ffmpeg で sounds/hunt/*.ogg（libvorbis -q:a 5）にした。鳴らすのは js/slot2/huntsnd.js
 import fs from 'node:fs';
 import path from 'node:path';

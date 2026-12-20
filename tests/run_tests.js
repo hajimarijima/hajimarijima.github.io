@@ -5402,7 +5402,7 @@ require('./tnleague_tests.js')({ at, ROOT }); // テニス大会：ランダム�
 require('./medal_tests.js')({ t, at, ROOT }); // メダル落とし（ためし・管理者だけ）：財布・ボールの行き先・入口・塔の寸法
 require('./syntax_tests.js')({ t, ROOT }); // 画面の JS が全部読めるか（書きまちがいで画面がまるごと出なくなるのを防ぐ）
 require('./slot_tests.js')({ t, at, ROOT }); // 島スロット（ためし・管理者だけ）：払い戻し・当たりは受け口・見た目・メダル不足・管理者だけ
-require('./slot2_tests.js')({ t, at, ROOT }); // 島スロット 2 台目「島ハンター」（ためし・管理者だけ）：払い戻し・戦いと素材は受け口・交換所・図鑑・管理者だけ
+require('./slot2_tests.js')({ t, at, ROOT }); // 島スロット 2 台目「秘境ハンター」（ためし・管理者だけ）：払い戻し・戦いと素材は受け口・交換所・図鑑・管理者だけ
 require('./poker_tests.js')({ t, at, ROOT }); // テキサスポーカー（ためし・管理者だけ）：役の判定と強さ・ブラインドと順番・レイズ・サイドポット・NPC・入口
 require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口

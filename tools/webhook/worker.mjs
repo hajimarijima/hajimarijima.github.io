@@ -3277,7 +3277,7 @@ export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイ�
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
 //                     | { t: 'mtower', bet } | { t: 'mtower', act: 'hi' } | { t: 'mtower', act: 'buy', n }（メダルの塔：上の MT。結果はここで引く）
 //                     | { t: 'slot', bet } | { t: 'slot', act: 'hi'|'buy' }（島スロット：下の SLOT。当たりとメダルはここで決める）
-//                     | { t: 'slot2', bet } | { t: 'slot2', act: 'hi'|'buy'|'forge'|'next' }（島スロット 2 台目「島ハンター」：下の SLOT2。当たり・戦い・素材はここで決める）
+//                     | { t: 'slot2', bet } | { t: 'slot2', act: 'hi'|'buy'|'forge'|'next'|'lap' }（島スロット 2 台目「秘境ハンター」：下の SLOT2。当たり・戦い・素材はここで決める）
 //                     | { t: 'pkcup', act: 'hi'|'join'|'end' }（ポーカーの大会：下の PKC。参加料と順位の島コインはここで決める）
 // ---------- メダルの塔（medal.html。12/18 本人：メダルを島コインに。結果はここで決める） ----------
 //   POST /play/coin { t: 'mtower', bet }：BET（1〜MT.betMax）をメダルから引き（12/19 から。下の MT_BUY）、1 球の結果（どの段まで上がったか・最後のポケット・×? の倍率）を
@@ -3289,7 +3289,7 @@ export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイ�
 //   打つ時は BET をメダルから引き、払い戻しもメダルに足す。書くのは mt: を 1 球 1 回だけ（pd は書かない）。メダルを島コインに戻すことはしない（まだ本人に聞いていない）
 export const MT = { betMax: 10, perDay: 500, gapMs: 1200 };
 export const MT_BUY = { coin: 100, medal: 10, max: 10 };
-export const NO_LIMIT_LEFT = 999999; // 管理者（staff）の塔・島スロット・島ハンターの「きょうの残り」（上限なし。画面のオートが止まらない数）
+export const NO_LIMIT_LEFT = 999999; // 管理者（staff）の塔・島スロット・秘境ハンターの「きょうの残り」（上限なし。画面のオートが止まらない数）
 // メダルでガチャ（12/19 本人「ガチャとか引けるようにするのはいいと思います」。メダルは島コインに戻さない）：{ act: 'gacha', kind: 'look'|'room' }。
 //   中身・段の確率・持ち物への入れ方は島コインのガチャ（t: 'gacha'）と同じ。値段は島コインの値段 ÷ 10（メダル 10 枚 ＝ 島コイン 100 枚）。config.medalPusher.gacha { look, room, dupBack } で変えられる
 export function mtGachaPrice(config) {
@@ -3367,14 +3367,15 @@ export function slotSpin(S, st, bet, rnd) {
   else if (inR && ru === 0) bt = 'out';
   return { flag, sub, bet: b, free, cost: free ? 0 : b, win, rush: inR, bt, st: { bg, bk, rp: flag === 'rpl' ? b : 0, ru, kr } };
 }
-// ---------- 島スロット 2 台目「島ハンター」（仮の名前。slot2.html。12/19 本人「モンスターと戦ったり…」「一旦それでちょっと作ってみて」） ----------
+// ---------- 島スロット 2 台目「秘境ハンター」（仮の名前。slot2.html。12/19 本人「モンスターと戦ったり…」「一旦それでちょっと作ってみて」） ----------
 //   POST /play/coin { t: 'slot2', bet }（1〜3 枚）：ふだんは当たりをここで引き、かけたメダルを引いて払い出しを足す。チャンス・ラッシュの間はただ（bet は見ない。入った時の枚数）。
 //   { act: 'hi' }：読むだけ。{ act: 'buy', n }：塔と同じ（島コイン MT_BUY.coin×n → メダル MT_BUY.medal×n）。
 //   { act: 'forge', slot: 'w'|'a'|'c' }：素材で装備を作る（+0）・強化する（+1〜+3）。{ act: 'next' }：3 つとも +3 なら次の編（段階）へ（装備は作り直し）。
-//   メダルは塔・1 台目と同じ mt:<村人> の m。この台の数は同じ所の s2 に { d: その日, n: その日に回したふだんの数, at: 最後に回した時刻, st: 状態（下の slot2Spin）, mat: 素材, zk: 図鑑（倒した数）, ti: 称号, gear: 装備 { s, w, a, c } }。
+//   メダルは塔・1 台目と同じ mt:<村人> の m。この台の数は同じ所の s2 に { d: その日, n: その日に回したふだんの数, at: 最後に回した時刻, st: 状態（下の slot2Spin）, mat: 素材, zk: 図鑑（倒した数）, ti: 称号, gear: 装備 { s, w, a, c }, lp: 周（二周目から。ないと一周目）, lz: その周の図鑑 }。
+//   { act: 'lap' }：管理者だけ。図鑑がそろったら次の周へ（相手が強くなる・星のかけら・真章の装備。払い戻しは一周目とそろえる）。
 //   書くのは mt: を 1 回 1 回だけ。config.slot2.on が false の間は管理者（staff）だけ。数は config.slot2 で上書き（js/slot2/rules.js の slot2Cfg と同じ）。
 //   SLOT2_DEF・slot2Cfg・slot2Spin・slot2GearP・SLOT2_MON・SLOT2_MAT・slot2GearCost・slot2GearFx は js/slot2/rules.js の DEF・slot2Cfg・spin・gearP・MON・MAT・gearCost・gearFx と同じ（テストで確かめる）。
-//   装備は この台の中だけ（12/19 本人「着せ替えはやめて、島ハンター内で使える装備に」）。強くなった分はふだんのチャンス・直撃・乱入を減らし、払い戻しは装備によらず約 96.6%（slot2GearP）
+//   装備は この台の中だけ（12/19 本人「着せ替えはやめて、秘境ハンター内で使える装備に」）。強くなった分はふだんのチャンス・直撃・乱入を減らし、払い戻しは装備によらず約 96.6%（slot2GearP）
 export const SLOT2_DEF = {
   on: false, perDay: 1000, gapMs: 1500,
   p: { rpl: 8978, hone: 5243, kiba: 1966, uro: 786, kou: 393, chn: 328, big: 82, pre: 8 },
@@ -3388,17 +3389,28 @@ export const SLOT2_DEF = {
   tw: [60, 30, 10],
 };
 export const SLOT2_MON = [['zombie', 0], ['skeleton', 0], ['spider', 0], ['wolf', 0], ['boss', 1], ['b75', 1], ['r_snake', 1], ['b100', 1], ['r_fiend', 2], ['r_yeti', 2], ['r_eye', 2], ['r_angel', 2]];
-export const SLOT2_MAT = ['kiba', 'uro', 'kou', 'kin', 'niji'];
-const SL2_GEAR_MAX = 3, SL2_STAGE_MAX = 4, SL2_SHIFT = [0, 1, 1, 2, 2];
+export const SLOT2_MAT = ['kiba', 'uro', 'kou', 'kin', 'niji', 'hosi']; // hosi（星のかけら）は二周目から
+const SL2_GEAR_MAX = 3, SL2_STAGE_MAX = 4, SL2_STAGE_TOP = 5, SL2_SHIFT = [0, 1, 1, 2, 2, 2];
 export function slot2NormGear(g) {
   const o = g && typeof g === 'object' ? g : {}, lv = (x) => (Number.isInteger(x) && x >= -1 && x <= SL2_GEAR_MAX ? x : -1);
-  return { s: Number.isInteger(o.s) && o.s >= 0 && o.s <= SL2_STAGE_MAX ? o.s : 0, w: lv(o.w), a: lv(o.a), c: lv(o.c) };
+  return { s: Number.isInteger(o.s) && o.s >= 0 && o.s <= SL2_STAGE_TOP ? o.s : 0, w: lv(o.w), a: lv(o.a), c: lv(o.c) };
 }
 export function slot2GearCost(s, lv) {
   if (!(lv < SL2_GEAR_MAX)) return null;
-  const m = SLOT2_MAT[s], up = SLOT2_MAT[Math.min(4, s + 1)], n = [2, 3, 4, 5][lv + 1];
+  const n = [2, 3, 4, 5][lv + 1];
+  if (s >= SL2_STAGE_TOP) return { hosi: n, niji: n };
+  const m = SLOT2_MAT[s], up = SLOT2_MAT[Math.min(4, s + 1)];
   if (lv === SL2_GEAR_MAX - 1) return up !== m ? { [m]: n, [up]: 1 } : { [m]: n + 1 };
   return { [m]: n };
+}
+// 二周目（12/20 本人「二周目を作って」。まず管理者だけ）：js/slot2/rules.js の LAP_MAX・LAP_CAP・normLap・lapCfg と同じ。s2.lp＝今の周（0＝一周目）・s2.lz＝その周で倒した数
+const SL2_LAP_MAX = 9, SL2_LAP_CAP = 4;
+const slot2NormLap = (x) => (Number.isInteger(x) && x >= 0 && x <= SL2_LAP_MAX ? x : 0);
+export function slot2LapCfg(S, lp) {
+  const n = Math.min(SL2_LAP_CAP, slot2NormLap(lp));
+  if (!n) return S;
+  const up = (x, k) => Math.min(99, Math.round(x * (1 + k * n)));
+  return { ...S, lp: n, b0: S, hp: S.hp.map((h) => up(h, 0.25)), chp: S.chp + n, rw: { c: S.rw.c, t: S.rw.t.map((x) => Math.min(500, up(x, 0.25))) } };
 }
 export function slot2GearFx(g) {
   const G = slot2NormGear(g), T = (k) => G.s * 4 + G[k] + 1, tw = T('w'), ta = T('a'), tc = T('c');
@@ -3456,8 +3468,8 @@ function slot2Rtp(S, E) {
 }
 export const slot2RtpGear = (S, E) => slot2Rtp({ ...S, p: slot2GearP(S, E) }, E); // テスト用：装備ごとの払い戻し（式）
 export function slot2GearP(S, E) {
-  if (!E || (!(E.cw > 0) && !(E.ba > 0))) return S.p;
-  const r0 = slot2Rtp(S, SL2_FX0), r1 = slot2Rtp(S, E), pn = (k) => (S.p[k] || 0) / 65536;
+  if (!S.b0 && (!E || (!(E.cw > 0) && !(E.ba > 0)))) return S.p;
+  const r0 = slot2Rtp(S.b0 || S, SL2_FX0), r1 = slot2Rtp(S, E || SL2_FX0), pn = (k) => (S.p[k] || 0) / 65536;
   const X = pn('chn') * (r1.chance + (S.pay.chn || 0)) + pn('big') * (r1.rush + (S.pay.big || 0)) + pn('pre') * (r1.pre + (S.pay.pre || 0));
   const f = (r0.rtp - (r1.rtp - X)) / X, sc = (k) => Math.max(1, Math.round((S.p[k] || 0) * f));
   return { ...S.p, chn: sc('chn'), big: sc('big'), pre: sc('pre') };
@@ -3478,7 +3490,7 @@ export function slot2Spin(S, st, bet, rnd, E = SL2_FX0) {
     if (s.md === 'c') n.g = s.g - 1;
     else if (flag === 'none') { if (E.ba > 0 && rnd() < E.ba) ev.block = 1; else { n.lf = s.lf - 1; ev.atk = 1; } }
     if (n.hp <= 0) {
-      const t = s.md === 'c' ? 0 : s.t >= 0 && s.t <= 2 ? s.t : tierOf(s.mon), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = SLOT2_MAT[Math.min(4, sg + t)];
+      const t = s.md === 'c' ? 0 : s.t >= 0 && s.t <= 2 ? s.t : tierOf(s.mon), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = SLOT2_MAT[Math.min(S.lp > 0 ? 5 : 4, sg + t)];
       win += rw; ev.kill = s.mon; ev.rw = rw; ev.drop = { [m]: 1 + (rnd() < E.dp ? 1 : 0) };
       n = fight({ ...n, k: s.k + 1 }, pickTier()); ev.next = n.mon;
       if (s.md === 'c') ev.start = 'r';
@@ -3628,7 +3640,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const op = p.wage + p.bonus > 0 ? dayCoin(day, p.wage + p.bonus, 'work', nowMs, cfg) : null;
     await save(); return view({ work: { ...p, got: op ? op.n : 0 } });
   }
-  // 管理者（staff）の塔・島スロット・島ハンターは 1 日の回数の上限なし（12/19 本人「管理者だけスロットとか制限回数ないように」）。left はこの大きな数、nolim: 1 を付ける（画面のオートも止まらない）。
+  // 管理者（staff）の塔・島スロット・秘境ハンターは 1 日の回数の上限なし（12/19 本人「管理者だけスロットとか制限回数ないように」）。left はこの大きな数、nolim: 1 を付ける（画面のオートも止まらない）。
   //   書き込みは今までどおり 1 回に 1 つ（D1。KV には書かない）。連打の断り（fast）と、遊び全体の 1 日の書き込みの上限（busy）はそのまま
   if (t === 'mtower') { // メダルの塔（上の MT）
     const mp = cfg && cfg.medalPusher && cfg.medalPusher.on, stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし（下の NO_LIMIT_LEFT）
@@ -3693,7 +3705,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     w.m += r.win - r.cost; Object.assign(s, r.st); s.n += 1; s.at = nowMs; w.s = s; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
     return view({ slot: { ...info(), flag: r.flag, sub: r.sub, bet: r.bet, free: r.free, win: r.win, bt: r.bt } });
   }
-  if (t === 'slot2') { // 島スロット 2 台目「島ハンター」（上の SLOT2）
+  if (t === 'slot2') { // 島スロット 2 台目「秘境ハンター」（上の SLOT2）
     const S = slot2Cfg(cfg && cfg.slot2), stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし
     if (!S.on && !stf) return res({ error: 'forbidden' }, 403);
     const mk = 'mt:' + v, d0 = String(dk).split(':')[1] || '', w0 = await readJ(kv, mk, null), w = { m: 0, d: d0, n: 0, at: 0, ...(w0 && typeof w0 === 'object' ? w0 : {}) };
@@ -3701,8 +3713,11 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const o2 = w.s2 && typeof w.s2 === 'object' ? w.s2 : {}, obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
     const s = { d: d0, n: 0, at: 0, ...o2, st: { ...SL2_ST0, ...obj(o2.st) }, mat: { ...obj(o2.mat) }, zk: { ...obj(o2.zk) }, ti: Array.isArray(o2.ti) ? o2.ti.slice() : [], gear: slot2NormGear(o2.gear) };
     if (s.d !== d0) { s.d = d0; s.n = 0; } // 回した数はその日（JST）ごと。状態・素材・図鑑はそのまま
-    const info = () => ({ betMax: 3, perDay: S.perDay, left: stf ? NO_LIMIT_LEFT : Math.max(0, S.perDay - s.n), ...(stf ? { nolim: 1 } : {}), medals: w.m, buy: MT_BUY, st: s.st, mat: s.mat, zk: s.zk, ti: s.ti, gear: s.gear, fx: slot2GearFx(s.gear), cfg: { pay: S.pay, dmg: S.dmg, rw: S.rw, hp: S.hp, life: S.life, chp: S.chp, cg: S.cg } });
-    const put = () => { w.s2 = s; return kv.put(mk, JSON.stringify(w)); };
+    // 二周目（まず管理者だけ）：古いセーブは lp・lz がない → 一周目。管理者でない人は周があっても一周目のまま
+    s.lp = slot2NormLap(o2.lp); s.lz = { ...obj(o2.lz) }; const lp = stf ? s.lp : 0, SL = slot2LapCfg(S, lp);
+    const lapDone = () => SLOT2_MON.every(([k]) => (lp > 0 ? s.lz : s.zk)[k] > 0);
+    const info = () => ({ betMax: 3, perDay: S.perDay, left: stf ? NO_LIMIT_LEFT : Math.max(0, S.perDay - s.n), ...(stf ? { nolim: 1 } : {}), medals: w.m, buy: MT_BUY, st: s.st, mat: s.mat, zk: s.zk, ti: s.ti, gear: s.gear, fx: slot2GearFx(s.gear), ...(lp > 0 ? { lp, lz: s.lz } : {}), cfg: { pay: S.pay, dmg: S.dmg, rw: S.rw, hp: S.hp, life: S.life, chp: S.chp, cg: S.cg } });
+    const put = () => { if (!s.lp) { delete s.lp; delete s.lz; } w.s2 = s; return kv.put(mk, JSON.stringify(w)); }; // 一周目の人のセーブの形は今までと同じ
     if (body.act === 'hi') return view({ slot2: { ready: 1, ...info() } }); // 読むだけ（書かない）
     if (body.act === 'buy') { // 島コイン → メダル（塔と同じ）
       const n = body.n == null ? 1 : body.n;
@@ -3711,11 +3726,18 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
       await save(); w.m += MT_BUY.medal * n; await kv.put(mk, JSON.stringify(w));
       return view({ slot2: { ...info(), bought: MT_BUY.medal * n } });
     }
+    if (body.act === 'lap') { // 二周目へ（管理者だけ）：図鑑がそろったら次の周。装備・メダル・素材・図鑑はそのまま、その周の図鑑 lz だけ空に
+      if (!stf) return res({ error: 'forbidden' }, 403);
+      if (s.st.md === 'c' || s.st.md === 'r') return res({ error: '狩りの途中', slot2: info() }, 400);
+      if (!(s.lp < SL2_LAP_MAX && lapDone())) return res({ error: 'まだ進めない', slot2: info() }, 400);
+      s.lp += 1; s.lz = {}; await put();
+      return view({ slot2: { ...info(), lp: s.lp, lz: s.lz } });
+    }
     if (body.act === 'forge' || body.act === 'next') { // 装備：作る・強化する・次の編へ（この台の中だけ。狩りの途中は変えない）
       if (s.st.md === 'c' || s.st.md === 'r') return res({ error: '狩りの途中', slot2: info() }, 400);
       const G = s.gear;
       if (body.act === 'next') {
-        if (!(G.s < 4 && G.w >= 3 && G.a >= 3 && G.c >= 3)) return res({ error: 'まだ進めない', slot2: info() }, 400);
+        if (!(G.s < (lp > 0 ? SL2_STAGE_TOP : SL2_STAGE_MAX) && G.w >= 3 && G.a >= 3 && G.c >= 3)) return res({ error: 'まだ進めない', slot2: info() }, 400); // 真章（星）は二周目から
         s.gear = { s: G.s + 1, w: -1, a: -1, c: -1 };
       } else {
         const k = body.slot; if (!['w', 'a', 'c'].includes(k)) return res({ error: 'bad op' }, 400);
@@ -3732,10 +3754,11 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     if (!inHunt && !stf && s.n >= S.perDay) return res({ error: 'limit' }, 429); // 数えるのはふだんの回だけ（狩りの途中では止めない）
     if (s.at && nowMs - s.at < S.gapMs) return res({ error: 'fast' }, 429); // 連打
     if (!inHunt && !(s.st.rp > 0) && w.m < bet) return res({ error: 'メダルが足りない', slot2: info() }, 400);
-    const r = slot2Spin(S, s.st, inHunt ? 1 : bet, wsRnd(env), slot2GearFx(s.gear)); // 当たり・ダメージ・ドロップはここで決める（画面の報告は使わない）
+    const r = slot2Spin(SL, s.st, inHunt ? 1 : bet, wsRnd(env), slot2GearFx(s.gear)); // 当たり・ダメージ・ドロップはここで決める（画面の報告は使わない）。二周目は相手が強い（SL）
     w.m += r.win - r.cost; s.st = r.st; if (!inHunt) s.n += 1; s.at = nowMs;
     if (r.ev.drop) for (const [k, n] of Object.entries(r.ev.drop)) s.mat[k] = (s.mat[k] | 0) + n;
     if (r.ev.kill) { s.zk[r.ev.kill] = (s.zk[r.ev.kill] | 0) + 1; if (!s.ti.includes('t_zukan') && SLOT2_MON.every(([k]) => s.zk[k] > 0)) { s.ti.push('t_zukan'); r.ev.zukan = 1; } } // 図鑑が全部そろったら称号
+    if (r.ev.kill && lp > 0) { const was = lapDone(); s.lz[r.ev.kill] = (s.lz[r.ev.kill] | 0) + 1; if (!was && lapDone()) { r.ev.lapz = lp; if (!s.ti.includes('t_lap')) { s.ti.push('t_lap'); r.ev.lapti = 1; } } } // 二周目の図鑑がそろった
     await put(); // 書くのは mt: を 1 回だけ
     return view({ slot2: { ...info(), flag: r.flag, bet: r.bet, free: r.free, win: r.win, ev: r.ev } });
   }

@@ -687,7 +687,7 @@ export function openSlot(root, opts = {}) {
     return true;
   }
   lever.onclick = () => pull();
-  // オート（12/19 本人「島スロットと島ハンター両方ともに、オート機能」）：止める条件は js/slot/auto.js
+  // オート（12/19 本人「島スロットと秘境ハンター両方ともに、オート機能」）：止める条件は js/slot/auto.js
   const auto = makeAuto({ btn: $('.sl-auto'), say, drawUI: () => drawUI(), pull, press,
     state: () => ({ medals: W.n, bet: bet || lastBet, left, spin: phase === 'spin' && !!res && !res.err, stopped: RL.filter((L) => L.stop != null || L.tgt != null).length, next: RL.findIndex((L) => L.stop == null && L.tgt == null), free: st0.rp > 0, counts: true, ready: phase === 'idle' && !pending && !buying && Date.now() > stairEnd }) });
   let lampOn = false;

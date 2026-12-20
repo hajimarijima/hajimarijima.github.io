@@ -1,4 +1,4 @@
-// 島スロット 2 台目「島ハンター」（仮の名前。slot2.html・ためし・管理者だけ）の決まり。
+// 島スロット 2 台目「秘境ハンター」（仮の名前。slot2.html・ためし・管理者だけ）の決まり。
 //   12/19 本人「モンスターと戦ったり、装備が手に入ったり」「歩く村人は自分の村人に」「一旦それで作ってみて」。
 //   よその機種・ゲームの名前・キャラ・見た目はまねしない。モンスターは島のダンジョンの物（js/dungeon/rules.js の ENEMIES）。
 //   ふだん → 狩りのチャンス（BAR がそろう。3 回の勝負で倒せたら狩りラッシュ）→ 狩りラッシュ（1 体ずつ戦い、倒すと続く・耐えられなかったら終わり）。
@@ -37,12 +37,13 @@ export const MON_KEYS = MON.map((m) => m[0]);
 export const tierOf = (k) => { const m = MON.find((x) => x[0] === k); return m ? m[1] : 0; };
 export const TIER_NAME = ['弱', '中', '強'];
 // スロット専用の素材（受け口に保存）。色は 白 → 青 → 紫 → 金 → 虹。段階 s で段 t の相手を倒すと MAT[min(4, s + t)] が落ちる
-export const MAT = ['kiba', 'uro', 'kou', 'kin', 'niji'];
-export const MAT_NAME = { kiba: 'けものの牙', uro: 'ぬしのウロコ', kou: 'まぼろし鉱石', kin: '黄金のツノ', niji: 'にじの結晶' };
-export const MAT_COLOR = ['白', '青', '紫', '金', '虹'];
-export const matOf = (s, t) => MAT[Math.min(4, s + t)];
+//   6 つ目の「星のかけら」は二周目から（下の LAP）。一周目は虹までで止まる
+export const MAT = ['kiba', 'uro', 'kou', 'kin', 'niji', 'hosi'];
+export const MAT_NAME = { kiba: 'けものの牙', uro: 'ぬしのウロコ', kou: 'まぼろし鉱石', kin: '黄金のツノ', niji: 'にじの結晶', hosi: '星のかけら' };
+export const MAT_COLOR = ['白', '青', '紫', '金', '虹', '星'];
+export const matOf = (s, t, lp = 0) => MAT[Math.min(lp > 0 ? 5 : 4, s + t)];
 
-// ---------- 装備と強化・編（12/19 本人「島ハンターの中で使える装備に。どんどん強化して、作り終えたら次の段階へ」「各編用のカットイン」）----------
+// ---------- 装備と強化・編（12/19 本人「秘境ハンターの中で使える装備に。どんどん強化して、作り終えたら次の段階へ」「各編用のカットイン」）----------
 //   この台の中だけの装備（冒険・着せ替えとは別）。武器・防具・お守りの 3 つを素材で作り（+0）、+3 まで強化する。
 //   3 つとも +3 になったら次の編（段階）へ（0 洞窟編 → 1 砂の墓所編 → 2 炎と氷編 → 3 魔眼の神殿編 → 4 天空編）。編が進むと、出るモンスター・洞窟の色・素材の色・剣の見た目が変わる。
 //   強さ（tw・ta・tc）＝ 段階 × 4 ＋ 今の装備の段（作っていない時 0、+0 で 1 … +3 で 4）。0〜20。段階を上げても下がらない。
@@ -51,35 +52,58 @@ export const matOf = (s, t) => MAT[Math.min(4, s + t)];
 //   払い戻しは装備で変えない：強くなった分（ラッシュが続きやすい）、ふだんのチャンス・直撃・乱入の割合を下げて、式で同じ払い戻しにそろえる（gearP）。
 export const GEAR_SLOTS = ['w', 'a', 'c'];
 export const SLOT_NAME = { w: '武器', a: '防具', c: 'お守り' };
-export const CHAPTER = ['第一章', '第二章', '第三章', '第四章', '最終章'];
-export const STAGE_NAME = ['洞窟編', '砂の墓所編', '炎と氷編', '魔眼の神殿編', '天空編'];
-export const STAGE_FACE = ['wolf', 'b100', 'r_fiend', 'r_eye', 'r_angel']; // 編の強敵（カットインに大きく出す）
-export const STAGE_MAX = 4, GEAR_MAX = 3;
+export const CHAPTER = ['第一章', '第二章', '第三章', '第四章', '最終章', '真章'];
+export const STAGE_NAME = ['洞窟編', '砂の墓所編', '炎と氷編', '魔眼の神殿編', '天空編', '星の頂編'];
+export const STAGE_FACE = ['wolf', 'b100', 'r_fiend', 'r_eye', 'r_angel', 'r_yeti']; // 編の強敵（カットインに大きく出す）
+//   STAGE_MAX＝一周目の最後の編。二周目からは 1 つ上の「真章 星の頂編」（STAGE_TOP）まで作れる（星のかけら＋余った虹で作る）
+export const STAGE_MAX = 4, STAGE_TOP = 5, GEAR_MAX = 3;
 export const GEAR_NAME = [
   { w: '骨の剣', a: 'けものの革よろい', c: '牙のお守り' },
   { w: 'ウロコの剣', a: 'ウロコのよろい', c: '青いお守り' },
   { w: '鉱石の剣', a: '鉱石のよろい', c: '紫のお守り' },
   { w: '黄金の剣', a: '黄金のよろい', c: '金のお守り' },
   { w: 'にじの剣', a: 'にじのよろい', c: '虹のお守り' },
+  { w: '星の剣', a: '星のよろい', c: '星のお守り' },
 ];
 export const GEAR0 = { s: 0, w: -1, a: -1, c: -1 };
 export function normGear(g) {
   const o = g && typeof g === 'object' ? g : {}, lv = (x) => (Number.isInteger(x) && x >= -1 && x <= GEAR_MAX ? x : -1);
-  return { s: Number.isInteger(o.s) && o.s >= 0 && o.s <= STAGE_MAX ? o.s : 0, w: lv(o.w), a: lv(o.a), c: lv(o.c) };
+  return { s: Number.isInteger(o.s) && o.s >= 0 && o.s <= STAGE_TOP ? o.s : 0, w: lv(o.w), a: lv(o.a), c: lv(o.c) };
 }
-// 次に作る・強化する時の素材（lv は今の段。-1 は作っていない）。+3 にする時は 1 つ上の色も 1 つ（虹の編は虹を 1 つ多く）
+// 次に作る・強化する時の素材（lv は今の段。-1 は作っていない）。+3 にする時は 1 つ上の色も 1 つ（虹の編は虹を 1 つ多く）。
+//   真章（星）は星のかけらと、同じ数の虹（余った虹の使い道）
 export function gearCost(s, lv) {
   if (!(lv < GEAR_MAX)) return null;
-  const m = MAT[s], up = MAT[Math.min(4, s + 1)], n = [2, 3, 4, 5][lv + 1];
+  const n = [2, 3, 4, 5][lv + 1];
+  if (s >= STAGE_TOP) return { hosi: n, niji: n };
+  const m = MAT[s], up = MAT[Math.min(4, s + 1)];
   if (lv === GEAR_MAX - 1) return up !== m ? { [m]: n, [up]: 1 } : { [m]: n + 1 };
   return { [m]: n };
 }
-export const canNext = (g) => { const G = normGear(g); return G.s < STAGE_MAX && GEAR_SLOTS.every((k) => G[k] >= GEAR_MAX); };
+export const canNext = (g, lp = 0) => { const G = normGear(g); return G.s < (lp > 0 ? STAGE_TOP : STAGE_MAX) && GEAR_SLOTS.every((k) => G[k] >= GEAR_MAX); };
+
+// ---------- 二周目（12/20 本人「二周目を作って」。まず管理者だけ）----------
+//   図鑑の 12 体がそろったら次の周へ（一周目は全部の記録、二周目からはその周で倒した数 lz）。装備・メダル・素材・図鑑はそのまま。
+//   周が進むと：相手の HP が増える（hp・chp）・倒したごほうびが増える（rw）・見た目は色違いで名前に「真」・星のかけらが落ちる・真章の装備が作れる。
+//   払い戻しは周によらずそろえる（gearP の基準は一周目の数 b0）。強さは LAP_CAP 周目で止める（それより先は名前の周だけ進む）
+export const LAP_MAX = 9, LAP_CAP = 4;
+export const LAP_NAME = ['一周目', '二周目', '三周目', '四周目', '五周目', '六周目', '七周目', '八周目', '九周目', '十周目'];
+export const normLap = (x) => (Number.isInteger(x) && x >= 0 && x <= LAP_MAX ? x : 0);
+export function lapCfg(S, lp) {
+  const n = Math.min(LAP_CAP, normLap(lp));
+  if (!n) return S;
+  const up = (x, k) => Math.min(99, Math.round(x * (1 + k * n)));
+  return { ...S, lp: n, b0: S, hp: S.hp.map((h) => up(h, 0.25)), chp: S.chp + n, rw: { c: S.rw.c, t: S.rw.t.map((x) => Math.min(500, up(x, 0.25))) } };
+}
+// 二周目の色違い：周ごとに色相をずらす角度（液晶の立体も図鑑の絵も同じ角度。js/slot2/lcd3d.js・game.js）
+export const LAP_HUE = (lp) => (normLap(lp) > 0 ? [150, 250, 40, 300][(normLap(lp) - 1) % 4] : 0);
+export const lapDone =(lp, zk, lz) => { const z = normLap(lp) > 0 ? lz : zk; return MON.every(([k]) => z && z[k] > 0); };
+export const canLap = (lp, zk, lz) => normLap(lp) < LAP_MAX && lapDone(lp, zk, lz);
 export function gearFx(g) {
   const G = normGear(g), T = (k) => G.s * 4 + G[k] + 1, tw = T('w'), ta = T('a'), tc = T('c');
   return { s: G.s, tw, ta, tc, cw: tw * 0.015, ba: ta * 0.015, dp: 0.3 + tc * 0.02 };
 }
-const STAGE_SHIFT = [0, 1, 1, 2, 2]; // 編が進むと、見た目はより強いモンスター（数はその段のまま）
+const STAGE_SHIFT = [0, 1, 1, 2, 2, 2]; // 編が進むと、見た目はより強いモンスター（数はその段のまま）
 
 // ---------- 数（65536 分の いくつ）----------
 //   p＝ふだん、pc＝狩りのチャンス、pr＝狩りラッシュ。pay＝表の数（× かけた枚数）。dmg＝そろった役のダメージ（ラッシュの赤7 は会心）
@@ -144,7 +168,7 @@ export function spin(S, st, bet, rnd, E = FX0) {
     if (s.md === 'c') n.g = s.g - 1;
     else if (flag === 'none') { if (E.ba > 0 && rnd() < E.ba) ev.block = 1; else { n.lf = s.lf - 1; ev.atk = 1; } } // 防具のガード
     if (n.hp <= 0) { // とどめ：ごほうびと素材。次の相手へ（チャンスはラッシュへ）
-      const t = s.md === 'c' ? 0 : tierNow(s), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = matOf(sg, t);
+      const t = s.md === 'c' ? 0 : tierNow(s), rw = (s.md === 'c' ? S.rw.c : S.rw.t[t]) * b, m = matOf(sg, t, S.lp || 0);
       win += rw; ev.kill = s.mon; ev.rw = rw; ev.drop = { [m]: 1 + (rnd() < E.dp ? 1 : 0) };
       n = fight(S, { ...n, k: s.k + 1 }, pickTier(S, rnd), rnd, sg); ev.next = n.mon;
       if (s.md === 'c') ev.start = 'r';
@@ -200,10 +224,11 @@ export function rtp(S, E = FX0) {
   const hunt = pn('chn') * chance + pn('big') * rush + pn('pre') * pre;
   return { rtp: small + hunt, small, hunt, rush, chance, pre, cont: C, chanceWin: cw, win: F.map((f) => f.w) };
 }
-// 装備に合わせたふだんの表：強くなって狩りの見こみが上がった分だけ、チャンス・直撃・乱入を減らす（払い戻しは装備なしと同じ）
+// 装備に合わせたふだんの表：強くなって狩りの見こみが上がった分だけ、チャンス・直撃・乱入を減らす（払い戻しは装備なしと同じ）。
+//   二周目（lapCfg の b0 がある）は、一周目の装備なしの払い戻しにそろえる（相手が強くなって下がった分はチャンスを増やす）
 export function gearP(S, E) {
-  if (!E || (!(E.cw > 0) && !(E.ba > 0))) return S.p;
-  const r0 = rtp(S, FX0), r1 = rtp(S, E), pn = (k) => (S.p[k] || 0) / 65536;
+  if (!S.b0 && (!E || (!(E.cw > 0) && !(E.ba > 0)))) return S.p;
+  const r0 = rtp(S.b0 || S, FX0), r1 = rtp(S, E || FX0), pn = (k) => (S.p[k] || 0) / 65536;
   const X = pn('chn') * (r1.chance + (S.pay.chn || 0)) + pn('big') * (r1.rush + (S.pay.big || 0)) + pn('pre') * (r1.pre + (S.pay.pre || 0)); // 減らせる所
   const f = (r0.rtp - (r1.rtp - X)) / X, sc = (k) => Math.max(1, Math.round((S.p[k] || 0) * f));
   return { ...S.p, chn: sc('chn'), big: sc('big'), pre: sc('pre') };
@@ -238,8 +263,9 @@ function feasible(f, bet, flag) {
 }
 
 // ---------- 称号（図鑑の 12 体を全部倒した時。この台の記録に入る）・素材が足りるか ----------
-export const TITLES = { t_zukan: '伝説の狩人' };
+export const TITLES = { t_zukan: '伝説の狩人', t_lap: '真・伝説の狩人' };
 export const ZUKAN_TITLE = 't_zukan'; // 図鑑の 12 体を全部倒した時
+export const LAP_TITLE = 't_lap'; // 二周目の図鑑を全部そろえた時（二周目は管理者だけなので、ほかの人の称号の一覧には出さない）
 export const canPay = (have, cost) => Object.entries(cost).every(([k, n]) => ((have && have[k]) || 0) >= n);
 
 // ---------- 液晶の前ぶれ（ふだんの時。受け口が決めた flag から筋書きを決める）----------

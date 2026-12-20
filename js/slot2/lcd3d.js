@@ -1,4 +1,4 @@
-// 島ハンター（slot2.html）の液晶：島のダンジョンと同じ箱の立体（three.js）。
+// 秘境ハンター（slot2.html）の液晶：島のダンジョンと同じ箱の立体（three.js）。
 //   洞窟の床と壁は冒険の舞台と同じドット絵（js/dungeon/cavebg.js）。村人はログインした本人の見た目（js/character.js）で、鉄の剣を持つ。
 //   モンスターは冒険の模型そのまま（js/mobs.js・js/nightfoes.js・js/dungeon/bossmodels.js）。
 //   動き：ふだんは右へ歩く（体は進む向きを向く。床と壁が流れる）→ 前ぶれで奥に影 → 出る（落ちてくる・歩いてくる）→
@@ -11,6 +11,7 @@ import { makeFoe, animateFoe } from '../nightfoes.js';
 import { makeBoss, BOSS_H } from '../dungeon/bossmodels.js';
 import { floorTile, caveScene, wallTile } from '../dungeon/cavebg.js';
 import { thicken } from '../dungeon/gear.js';
+import { LAP_HUE } from './rules.js';
 
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x) => Math.max(0, Math.min(1, x)), bell = (k) => Math.sin(clamp(k) * Math.PI);
 function pixTex(url, rx = 1, ry = 1) {
@@ -60,10 +61,11 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     { bg: 0x1a0806, floor: 0xf0a888, wall: 0xb8c8f0, light: 0xff6a3a, sword: 'sword:diamond', cut: 0xd08aff },
     { bg: 0x120618, floor: 0xd0a8f0, wall: 0xa888d0, light: 0xb06aff, sword: 'sword:gold', cut: 0xffe27a },
     { bg: 0x0a1424, floor: 0xe8f4ff, wall: 0xc8e0ff, light: 0xfff0d0, sword: 'sword:diamond', cut: 0xffffff },
+    { bg: 0x060a1e, floor: 0xb8c4f0, wall: 0x8a96d8, light: 0xa8c0ff, sword: 'sword:gold', cut: 0xfff27a }, // 真章 星の頂編（二周目から）：夜空の青に金の剣
   ];
   let SL = STAGE_LOOK[0], rainbowCut = false;
   function setStage(s) {
-    SL = STAGE_LOOK[Math.max(0, Math.min(4, s | 0))]; rainbowCut = s >= 4;
+    SL = STAGE_LOOK[Math.max(0, Math.min(STAGE_LOOK.length - 1, s | 0))]; rainbowCut = s === 4;
     scene.background.setHex(SL.bg); scene.fog.color.setHex(SL.bg); floor.material.color.setHex(SL.floor); wall.material.color.setHex(SL.wall);
     fill.color.setHex(SL.light);
     setTool(hero, SL.sword);
@@ -101,7 +103,30 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     u.x = u.home = Math.max(2.6, 1.0 + u.w / 2); // 大きい相手は少し奥（右）に立つ。村人とぶつからない
     obj.traverse((o) => { if (!o.isMesh) return; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); for (const m of [].concat(o.material)) u.mats.push({ m, c: m.color ? m.color.clone() : null, op: m.opacity, tr: m.transparent }); });
     u.sh = shadowOf(Math.max(1.4, u.w * 0.9));
+    u.sc0 = model.scale.clone(); u.sq = 0; // 呼吸・崩れ落ちは足もとを支点に縦横をのばす（床にめり込まない）
+    lapTint(u);
     return u;
+  }
+  // 二周目の色違い（12/20 本人「二周目を作って」）：周ごとに色相を回す（CSS の hue-rotate と同じ式）。模様の絵は回した写し、色はそのまま回す
+  let lapN = 0; const hueCache = new Map();
+  const hueM = (deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [0.213 + 0.787 * c - 0.213 * s, 0.715 - 0.715 * c - 0.715 * s, 0.072 - 0.072 * c + 0.928 * s, 0.213 - 0.213 * c + 0.143 * s, 0.715 + 0.285 * c + 0.14 * s, 0.072 - 0.072 * c - 0.283 * s, 0.213 - 0.213 * c - 0.787 * s, 0.715 - 0.715 * c + 0.715 * s, 0.072 + 0.928 * c + 0.072 * s]; };
+  const hueRGB = (M, r, g, b) => [M[0] * r + M[1] * g + M[2] * b, M[3] * r + M[4] * g + M[5] * b, M[6] * r + M[7] * g + M[8] * b];
+  function hueTex(t, deg) {
+    const img = t && t.image, key = t && t.uuid + ':' + deg;
+    if (!img || !(img.width > 0)) return t;
+    if (hueCache.has(key)) return hueCache.get(key);
+    let out = t;
+    try {
+      const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, HM = hueM(deg);
+      for (let i = 0; i < p.length; i += 4) { const [r, gg, b] = hueRGB(HM, p[i], p[i + 1], p[i + 2]); p[i] = r; p[i + 1] = gg; p[i + 2] = b; }
+      g.putImageData(d, 0, 0); out = t.clone(); out.image = cv; out.needsUpdate = true;
+    } catch (e) { out = t; } // 読めない絵はそのまま
+    hueCache.set(key, out); return out;
+  }
+  function lapTint(u) {
+    const deg = LAP_HUE(lapN); if (!deg) return; const HM = hueM(deg);
+    for (const x of u.mats) { if (x.m.map) x.m.map = hueTex(x.m.map, deg); if (x.c) { const [r, g, b] = hueRGB(HM, x.c.r, x.c.g, x.c.b); x.c.setRGB(Math.max(0, r), Math.max(0, g), Math.max(0, b)); } }
   }
   function dropMon() { if (!M) return; scene.remove(M.root); scene.remove(M.sh); M = null; }
   function pose(u, t) {
@@ -188,6 +213,23 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
       efx.push({ m, t0: T, life: 0.25 + Math.random() * 0.2, kind: 'spark', v: new THREE.Vector3(Math.cos(a) * s, Math.sin(a) * s + 1.5, 0) });
     }
   }
+  // 溜め（会心・とどめ）：まわりから光の粒が剣へ集まる。魂の粒：倒れた相手から光の粒が昇って消える（どちらも点の光だけ。円の模様は描かない）
+  function gather(x, y, col, n = 14, life = 0.42) {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, ...ADD, opacity: 0 })), a = Math.random() * Math.PI * 2, r = 1.1 + Math.random() * 0.9;
+      const sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r * 0.8; m.position.set(sx, sy, 1.0); m.scale.setScalar(0.3); scene.add(m);
+      efx.push({ m, t0: T + i * 0.014, life, kind: 'gath', sx, sy, tx: x, ty: y });
+    }
+  }
+  function motes(x, y, w, col, n = 16) {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, ...ADD })); m.position.set(x + (Math.random() - 0.5) * w, y * Math.random() + 0.2, 0.6); m.scale.setScalar(0.22 + Math.random() * 0.2); scene.add(m);
+      efx.push({ m, t0: T + Math.random() * 0.25, life: 0.9 + Math.random() * 0.5, kind: 'mote', v: new THREE.Vector3(0, 1.4 + Math.random() * 1.2, 0), ph: Math.random() * 6 });
+    }
+  }
+  // 当たった一瞬、液晶ぜんたいが光る（強さで段階：1 会心・2 とどめ・3 ボスのとどめ）
+  const impEl = document.createElement('i'); impEl.setAttribute('aria-hidden', 'true'); impEl.style.cssText = 'position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;border-radius:9px;background:#fff;mix-blend-mode:screen'; host.append(impEl);
+  const impact = (lv) => { if (!(lv > 0) || !impEl.animate) return; const o = [0.22, 0.38, 0.55][Math.min(3, lv) - 1]; impEl.animate(lv >= 3 ? [{ opacity: 0, background: '#000' }, { opacity: 0.5, background: '#000', offset: 0.15 }, { opacity: o, background: '#fff', offset: 0.35 }, { opacity: 0, background: '#fff' }] : [{ opacity: o }, { opacity: 0 }], { duration: lv >= 3 ? 320 : 160 + lv * 40, easing: 'ease-out' }); };
   const hitL = new THREE.PointLight(0xffffff, 0, 7, 1.5); hitL.position.set(0, 1.4, 1.4); scene.add(hitL);
   const cutCol = () => (rainbowCut ? new THREE.Color().setHSL((T * 0.7) % 1, 1, 0.7).getHex() : SL.cut);
   const monCols = (u) => { const cs = u.mats.filter((x) => x.c).slice(0, 3).map((x) => x.c.getHex()); return cs.length ? cs : [0x8a8094]; };
@@ -196,6 +238,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     const big = crit || kill, huge = kill && u.h > 3, hx = u.x - u.w * 0.3, hy = Math.min(1.6, u.h * 0.55);
     stop = kill ? (huge ? 0.22 : 0.12) : crit ? 0.1 : 0.06; shake = huge ? 0.8 : kill ? 0.55 : crit ? 0.45 : 0.22; zoom = huge ? 0.9 : kill ? 0.6 : crit ? 0.45 : 0.2;
     if (huge) { ring(hx, hy, cc, 0.7); floorRing(u.x, u.w + 1.5, 0xffffff); setTimeout(() => { ring(hx, hy, 0xffe27a, 0.6); flashAt(hx, hy, 0xffffff, 4.5, 0.25); }, 140); }
+    impact(huge ? 3 : kill ? 2 : crit ? 1 : 0); // 一瞬の光（強さで段階）
     flashAt(hx, hy, 0xffffff, big ? 2.2 : 1.5, 0.14); flashAt(hx, hy, crit ? 0xffc040 : cc, big ? 3.2 : 2.2, 0.28);
     slash(hx, hy, crit ? 0xffe27a : kill ? 0xffffff : cc, big);
     sparks(hx, hy, crit ? 0xffd23a : 0xfff0c0, big ? 26 : 14, big ? 9 : 6);
@@ -249,11 +292,11 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     H.yaw = Math.PI / 2 - 0.3; H.mode = 'strike';
     // 1 構え
     if (kill) { // とどめ：大きく振りかぶって光をためる（スロー）
-      slow = 0.45; flashAt(H.x + 0.2, 2.3, 0xffffff, 1.2, 0.5);
+      slow = 0.45; flashAt(H.x + 0.2, 2.3, 0xffffff, 1.2, 0.5); gather(H.x + 0.25, 2.2, cc, 18, 0.48);
       await tween(0.5, (k) => { H.k = 0.5 * k; H.dip = ease(k); H.bend = -0.3 * ease(k); H.flash = 0.45 * k; });
       sparks(H.x + 0.1, 2.4, 0xfff2b0, 8, 3); slow = 1;
     } else if (crit) {
-      flashAt(H.x + 0.2, 2.2, 0xffd23a, 1.1, 0.35);
+      flashAt(H.x + 0.2, 2.2, 0xffd23a, 1.1, 0.35); gather(H.x + 0.25, 2.1, 0xffd23a, 12, 0.3);
       await tween(0.28, (k) => { H.k = 0.5 * k; H.dip = 0.8 * ease(k); H.bend = -0.22 * ease(k); H.flash = 0.25 * k; });
     } else await tween(0.18, (k) => { H.k = 0.5 * k; H.dip = 0.6 * ease(k); H.bend = -0.14 * ease(k); });
     // 2 踏みこみ・振り抜き（とどめは跳んで斬り下ろす）
@@ -292,20 +335,23 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     if (!M) return;
     const u = M; u.mode = 'die';
     const huge = u.h > 3, n = huge ? 3 : 1;
-    await tween(huge ? 0.7 : 0.5, (k) => { u.k = k; if (u.kind !== 'mob') { u.lean.rotation.z = -1.2 * ease(k); u.y = -0.08 * k; } u.flash = 0.7 * k; });
+    await tween(huge ? 0.7 : 0.5, (k) => { u.k = k; if (u.kind !== 'mob') { u.lean.rotation.z = -1.2 * ease(k); } u.flash = 0.7 * k; });
     flashAt(u.x, Math.min(2, u.h * 0.4), 0xffffff, 3.2 * n, 0.3); shake = huge ? 0.7 : 0.3;
     for (const c of monCols(u)) burst(u.x, u.h * 0.35, 0.3, c, 9 * n, 4 + n);
     burst(u.x, u.h * 0.2, 0.3, 0x8a8794, 14 * n, 2.5 + n * 0.5);
     if (huge) { floorRing(u.x, u.w + 2.5, 0xffe9b0); for (let i = 1; i <= 3; i++) setTimeout(() => { if (alive) burst(u.x + (Math.random() - 0.5) * u.w * 0.6, u.h * (0.3 + 0.2 * i), 0.4, monCols(u)[i % monCols(u).length], 10, 5); }, i * 120); } // ボスは崩れながら何度も砕ける
-    await tween(huge ? 0.6 : 0.4, (k) => { u.fade = 1 - k; u.flash = 0.7 + 0.3 * k; });
+    motes(u.x, Math.min(3, u.h * 0.8), Math.max(1, u.w * 0.7), 0xfff2c0, huge ? 28 : 14); // 光の粒が昇る
+    await tween(huge ? 0.6 : 0.4, (k) => { u.fade = 1 - k; u.flash = 0.7 + 0.3 * k; u.sq = ease(k); }); // 崩れ落ちる（つぶれて広がりながら消える。床の下へは沈めない）
     dropMon(); cine = 0;
   }
   // 被弾：相手が後ろへ引いてためる（赤く光る）→ 飛びかかる → 当たる（赤い閃光）→ 村人がのけぞってよろける
   async function hurt(n) {
     if (!M) return;
     const u = M, mx = u.x; u.mode = 'atk'; u.k = 0;
-    await tween(0.38, (k) => { u.k = k * 0.45; u.x = mx + 0.35 * ease(k); u.lean.rotation.z = -0.22 * ease(k); });
+    pop('!', u.x - u.w * 0.2, Math.min(u.h + 0.4, 3.2), 'warn'); // 予備動作の合図
+    await tween(0.38, (k) => { u.k = k * 0.45; u.x = mx + 0.35 * ease(k); u.lean.rotation.z = -0.22 * ease(k); u.sq = 0.14 * ease(k); }); // 後ろへ引いて身をちぢめる（ため）
     flashAt(u.x - 0.35, u.h * 0.78, 0xff3a2a, 1.3, 0.3); await wait(0.1);
+    u.sq = 0; burst(u.x + 0.3, 0.15, 0.3, 0x9a9080, 10, 2.5); // 突進で床のほこり
     await tween(0.12, (k) => { u.k = 0.45 + 0.1 * k; u.x = mx + 0.35 - 1.7 * k; u.lean.rotation.z = -0.22 + 0.5 * k; });
     stop = 0.08; shake = 0.4; zoom = 0.25; H.flash = -1;
     arc(H.x + 0.45, 1.35, 0xff4a3a, { r: 1.2, w: 0.24, a0: -0.6, len: 2.2, spin: 1, life: 0.25 });
@@ -379,13 +425,19 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     const P = hero.userData.parts;
     if (H.mode === 'strike') animate(hero, 'strike', T, Math.min(0.999, H.k));
     else animate(hero, walk || H.mode === 'walk' ? 'walk' : 'idle', T);
-    H.tilt.rotation.x = H.bend; H.tilt.scale.set(1 + 0.05 * H.dip, 1 - 0.09 * H.dip, 1 + 0.05 * H.dip); // 構えで沈む（つぶれる）・振り抜きで前へ・被弾でのけぞる。足もとが支点なので床にめり込まない
+    const hb = H.mode === 'idle' && !walk && !H.kneel ? Math.sin(T * 2.6) * 0.014 : 0; // 構えて待つ間の呼吸
+    H.tilt.rotation.x = H.bend; H.tilt.scale.set(1 + 0.05 * H.dip - hb * 0.4, 1 - 0.09 * H.dip + hb, 1 + 0.05 * H.dip - hb * 0.4); // 構えで沈む（つぶれる）・振り抜きで前へ・被弾でのけぞる。足もとが支点なので床にめり込まない
     if (H.kneel > 0) { P.body.position.y -= 0.35 * H.kneel; P.rleg.rotation.x = -1.4 * H.kneel; P.lleg.rotation.x = 0.2 * H.kneel; P.body.rotation.x = 0.35 * H.kneel; P.head.rotation.x = 0.4 * H.kneel; P.rarm.rotation.x = -0.4 * H.kneel; }
     H.root.position.set(H.x, H.y, 0); H.root.rotation.y = H.yaw; H.sh.position.set(H.x, 0.01, 0);
     tint(H.mats, Math.max(0, H.flash), Math.max(0, -H.flash));
     // 相手
     if (M) {
       pose(M, T + M.t0);
+      { // 待機の呼吸と揺れ（12/21 本人「エフェクトとアニメーションがまだまだ」）：止まった絵にしない。大きい相手ほどゆっくり深く。崩れ落ちる時（sq）はつぶれて横に広がる
+        const idle = M.mode === 'idle', sp = M.h > 3 ? 1.3 : 2.4, b = idle ? Math.sin((T + M.t0) * sp) * (M.h > 3 ? 0.035 : 0.028) : 0, q = M.sq || 0;
+        M.model.scale.set(M.sc0.x * (1 - b * 0.45 + q * 0.25), M.sc0.y * (1 + b - q * 0.45), M.sc0.z * (1 - b * 0.45 + q * 0.25));
+        if (idle) M.lean.rotation.z = Math.sin((T + M.t0) * sp * 0.5) * 0.035;
+      }
       M.root.position.set(M.x, M.y, 0); M.root.rotation.y = M.yaw; M.sh.position.set(M.x, 0.01, 0.1); M.sh.visible = M.y < 3;
       tint(M.mats, M.flash, 0, M.fade);
     }
@@ -396,6 +448,8 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
     for (let i = efx.length - 1; i >= 0; i--) {
       const f = efx[i], a = (T - f.t0) / f.life;
       if (a >= 1) { scene.remove(f.m); if (f.kind !== 'spark') f.m.geometry.dispose(); f.m.material.dispose(); efx.splice(i, 1); continue; }
+      if (f.kind === 'gath') { if (a < 0) continue; const e = ease(a); f.m.position.set(f.sx + (f.tx - f.sx) * e, f.sy + (f.ty - f.sy) * e, 1.0); f.m.scale.setScalar(0.3 * (1 - 0.5 * e)); f.m.material.opacity = Math.min(1, a * 4); continue; }
+      if (f.kind === 'mote') { if (a < 0) continue; f.m.position.addScaledVector(f.v, dt); f.m.position.x += Math.sin(T * 3 + f.ph) * dt * 0.4; f.m.material.opacity = a < 0.2 ? a * 5 : 1 - (a - 0.2) / 0.8; continue; }
       if (f.kind === 'flash') { f.m.scale.setScalar(f.size * (0.5 + a * 0.7)); f.m.material.opacity = 1 - a; }
       else if (f.kind === 'arc') { f.m.material.opacity = f.op * (1 - a * a); f.m.scale.setScalar(1 + a * 0.22); f.m.rotation.z = f.spin * a * 0.5; }
       else if (f.kind === 'ring') { f.m.scale.setScalar(1 + a * 4); f.m.material.opacity = 1 - a; }
@@ -422,6 +476,7 @@ export function createHuntStage(host, { skin, slim = false, chibi = false } = {}
   requestAnimationFrame(loop);
   return {
     appear, attack, hurt, guard, dodge, escape, lose, die, reset, shadow, clearShadow, portrait, setStage,
+    setLap: (n) => { lapN = n | 0; }, // 二周目から相手を色違いに（次に出る相手から）
     walking: (on) => { walk = on; if (on) { H.mode = 'walk'; H.yaw = Math.PI / 2; } else { H.mode = 'idle'; H.yaw = Math.PI / 2 - 0.45; } },
     get mon() { return M ? M.key : ''; },
     get size() { if (!M) return null; M.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(M.lean); return { h: M.h, w: M.w, x: M.x, y0: b.min.y, view: VIEW.d }; }, // 確かめ用（y0：足もと。0 なら床に付いている）

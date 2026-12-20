@@ -1,4 +1,4 @@
-// 画面の JS が全部モジュールとして読めるか（12/19：書きまちがい 1 つで遊ぶ・島ハンターの画面がまるごと出なくなったため）
+// 画面の JS が全部モジュールとして読めるか（12/19：書きまちがい 1 つで遊ぶ・秘境ハンターの画面がまるごと出なくなったため）
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 module.exports = ({ t, ROOT }) => {
   t('画面の JS（js/ の下すべて）が、ブラウザと同じモジュールの形で読める', () => {
