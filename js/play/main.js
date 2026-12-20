@@ -577,7 +577,7 @@ async function main() {
   // ゲーセン（クレーン・もぐらたたき・メダル・ルーレット）：はじめて開いた時に読みこみ、ほかのタブの間は止めておく
   const arcEl = $('arcade'); let arc = null;
   // 12/20 本人「ゲーセンの中にコロコロタワーとスロットと島ハンターを入れて」：3 つは遊ぶの一覧ではなくゲーセンの台の一覧に出す（押すとそれぞれのページ）。config の on が false の間は管理者だけ
-  const arcLinks = () => { const st = !!(W.me && W.me.staff), on = (c) => st || !!(c && c.on); return [...(on(config.medalPusher) ? [['medal', 'coins', 'コロコロタワー']] : []), ...(on(config.slot) ? [['slot', 'dices', '島スロット']] : []), ...(on(config.slot2) ? [['slot2', 'swords', '島ハンター']] : [])]; };
+  const arcLinks = () => { const st = !!(W.me && W.me.staff), on = (c) => st || !!(c && c.on); return [...(on(config.medalPusher) ? [['medal', 'landmark', 'コロコロタワー']] : []), ...(on(config.slot) ? [['slot', 'gem', '島スロット']] : []), ...(on(config.slot2) ? [['slot2', 'swords', '島ハンター']] : [])]; };
   function arcShow(on) {
     if (!arcEl) return;
     if (on) { try { sessionStorage.setItem('arcade.back', '1'); } catch (e) { /* なくてもよい */ } } // ホームにもどったら、ゲームセンターの前に出る

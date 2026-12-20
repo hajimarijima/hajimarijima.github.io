@@ -130,7 +130,7 @@ module.exports = function slotTests({ t, at, ROOT }) {
     const cfgTxt = read('data/config.json');
     assert.ok(/"slot": \{ "on": true, "note": "/.test(cfgTxt), 'みんなに公開');
     const m = read('js/play/main.js');
-    assert.ok(/const slotOn = !guest && \(bagStaff \|\| !!\(config\.slot && config\.slot\.on\)\)/.test(m) && /\['slot', 'dices', '島スロット'\]/.test(m) && !/\.\.\.\(slotOn \? \['slot'\]/.test(m) && /if \(k === 'slot'\) \{ location\.assign\('slot'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
+    assert.ok(/const slotOn = !guest && \(bagStaff \|\| !!\(config\.slot && config\.slot\.on\)\)/.test(m) && /\['slot', 'gem', '島スロット'\]/.test(m) && !/\.\.\.\(slotOn \? \['slot'\]/.test(m) && /if \(k === 'slot'\) \{ location\.assign\('slot'\); return; \}/.test(m), '遊ぶの一覧ではなくゲーセンの台の一覧に出す（12/20）');
     const h = read('slot.html'); assert.ok(/<script src="js\/loginwall\.js"><\/script>/.test(h) && /js\/slot\/app\.js/.test(h) && /viewport-fit=cover/.test(h) && /history\.replaceState/.test(h));
     const a = read('js/slot/app.js'); assert.ok(/W\.me\.staff/.test(a) && /config\.slot/.test(a) && /showLocked/.test(a) && /t: 'slot', act: 'hi'/.test(a));
     const g = read('js/slot/game.js');
