@@ -290,7 +290,7 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 @keyframes slFx{0%{opacity:0}7%{opacity:1}82%{opacity:1}100%{opacity:0}}
 .sl-fx .bg{position:absolute;inset:0;z-index:-2;opacity:.4;background:#04080c 50% 50%/cover no-repeat;image-rendering:pixelated;animation:slFxZ var(--fd,1.5s) ease-out both}
 @keyframes slFxZ{0%{transform:scale(1.35)}100%{transform:scale(1.04)}}
-.sl-fx::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(55% 32% at 50% 50%,var(--gl,#fff),transparent 72%);mix-blend-mode:screen;opacity:.6}
+.sl-fx::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(70% 45% at 50% 50%,rgba(0,0,0,.7),rgba(0,0,0,.35) 85%)} /* 12/20 本人「背景がぼやけて文字が読めない」：文字のうしろは白く光らせず暗くする */
 .sl-fx .fl{position:absolute;inset:0;z-index:-1;background:#fff;mix-blend-mode:screen;animation:slFl2 .28s ease-out both}
 @keyframes slFl2{0%{opacity:.55}100%{opacity:0}}
 .sl-fx .face{display:none;width:min(34vw,180px);aspect-ratio:1;border-radius:20px;background:#1a1428;box-shadow:0 0 0 4px #fff,0 0 0 8px var(--gl,#fff),0 0 34px var(--gl,#fff);animation:slFace .6s cubic-bezier(.2,1.5,.4,1) both}
@@ -298,20 +298,20 @@ ${Array.from({ length: 18 }, (_, i) => `.sl-bulb.t i:nth-child(${i + 1}){animati
 @keyframes slFace{0%{transform:translateX(-120vw) rotate(-12deg)}100%{transform:none}}
 .sl-fx .tx{position:relative;display:flex;justify-content:center;max-width:96%;padding:.3em .4em}
 .sl-fx .w{position:relative;display:inline-flex;align-items:center;transform:skewX(-10deg) rotate(-4deg)}
-.sl-fx .w .t3{transform:none;animation:slSlam .38s cubic-bezier(.2,1.4,.4,1) calc(var(--i) * .08s) both;filter:drop-shadow(0 0 .18em var(--gl,#fff)) drop-shadow(0 0 .45em var(--gl,#fff))}
+.sl-fx .w .t3{transform:none;animation:slSlam .38s cubic-bezier(.2,1.4,.4,1) calc(var(--i) * .08s) both;filter:drop-shadow(0 .05em 0 #000) drop-shadow(0 0 .14em var(--gl,#fff))}
 @keyframes slSlam{0%{transform:scale(2.8) translateY(-.4em);opacity:0}45%{transform:scale(.88);opacity:1}70%{transform:scale(1.07)}100%{transform:scale(1)}}
 .sl-fx .t3 s{-webkit-text-stroke:calc(var(--ts) * .13) #fff}.sl-fx .t3::after{-webkit-text-stroke:calc(var(--ts) * .24) var(--dk,#333)}.sl-fx .t3::before{-webkit-text-stroke:calc(var(--ts) * .36) #000}
 .sl-fx[data-h="2"] .t3 i,.sl-fx[data-h="3"] .t3 i{background-image:linear-gradient(180deg,#fff 0 14%,#fff27a 26%,#ffb020 42%,#e0200a 60%,#8a0a04 74%,#ff9a2a 100%)}
 .sl-fx[data-h="2"],.sl-fx[data-h="3"]{--dk:#3a0400;--gl:#ff7a1a}
-.sl-fx .w::before{content:"";position:absolute;left:-6%;right:-6%;top:-28%;bottom:-24%;z-index:-1;border-radius:50%;background:radial-gradient(50% 60% at 50% 60%,var(--gl,#fff),transparent 70%);filter:blur(10px);opacity:.55;mix-blend-mode:screen;animation:slAura .18s ease-in-out infinite alternate}
+.sl-fx .w::before{content:"";position:absolute;left:-6%;right:-6%;top:-28%;bottom:-24%;z-index:-1;border-radius:50%;background:radial-gradient(50% 60% at 50% 60%,var(--gl,#fff),transparent 70%);filter:blur(10px);opacity:.22;mix-blend-mode:screen;animation:slAura .18s ease-in-out infinite alternate}
 @keyframes slAura{0%{transform:scaleY(.94) translateY(2%)}100%{transform:scaleY(1.06) translateY(-3%)}}
 .sl-fx .sp{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 2px var(--gl,#fff);opacity:0;animation:slSp .7s ease-out calc(.25s + var(--d)) both}
 @keyframes slSp{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
 .sl-fx .st{--ts:min(21vw,110px);position:relative;width:calc(var(--ts) * 3.9);height:calc(var(--ts) * 3.05);max-width:96vw}
-.sl-fx .st .t3{--ts:inherit;position:absolute;left:calc(var(--i) * var(--ts) * .93);top:calc(var(--i) * var(--ts) * .62);transform:skewX(-8deg);animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both;filter:drop-shadow(0 0 .15em var(--gl,#fff)) drop-shadow(0 0 .4em var(--gl,#fff))}
+.sl-fx .st .t3{--ts:inherit;position:absolute;left:calc(var(--i) * var(--ts) * .93);top:calc(var(--i) * var(--ts) * .62);transform:skewX(-8deg);animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both;filter:drop-shadow(0 .05em 0 #000) drop-shadow(0 0 .12em var(--gl,#fff))}
 @keyframes slTan{0%{transform:skewX(-8deg) scale(3);opacity:0}55%{transform:skewX(-8deg) scale(.9);opacity:1}100%{transform:skewX(-8deg) scale(1)}}
 .sl-fx .st.end .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slGlow .5s ease-out both}
-@keyframes slGlow{0%{filter:brightness(2.4) drop-shadow(0 0 .4em #fff) drop-shadow(0 0 .9em var(--gl,#fff))}100%{filter:drop-shadow(0 0 .15em var(--gl,#fff)) drop-shadow(0 0 .4em var(--gl,#fff))}}
+@keyframes slGlow{0%{filter:brightness(1.6) drop-shadow(0 .05em 0 #000) drop-shadow(0 0 .3em #fff)}100%{filter:drop-shadow(0 .05em 0 #000) drop-shadow(0 0 .12em var(--gl,#fff))}}
 .sl-fx[data-h="4"] .t3{animation:slTan .3s cubic-bezier(.2,1.5,.4,1) calc(var(--i) * .24s) both,slHue 1.2s linear 1s infinite}
 /* 4 文字の突入（12/19 本人「左上・右上・左下・右下とダンダンダンダン。真ん中を奥に、左右を手前に、ちょっと斜め」）：2×2 の田の字。左の列は右へ、右の列は左へ向けて外側を手前に */
 .sl-app .sl-fx .st.q4{--ts:min(29vw,150px);width:calc(var(--ts) * 2.35);height:calc(var(--ts) * 2.45);max-width:96vw;perspective:calc(var(--ts) * 5);transform-style:preserve-3d}
