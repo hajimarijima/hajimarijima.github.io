@@ -7668,5 +7668,431 @@
   "who": [
    "7b6d2d2a25"
   ]
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "find",
+  "text": "re._.ita20が金鉱石を見つけた。",
+  "who": [
+   "c6b6cbe8a5"
+  ],
+  "item": "gold",
+  "rock": "r-57_-5"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "find",
+  "text": "yaseino_yamaが鉄鉱石を見つけた。",
+  "who": [
+   "9a80d4c781"
+  ],
+  "item": "iron",
+  "rock": "r-12_-78"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "find",
+  "text": "naonaoya6yがダイヤを見つけた。",
+  "who": [
+   "dda56c80c7"
+  ],
+  "item": "diamond",
+  "rock": "r32_-57"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "fish",
+  "text": "o.kaede1102が 41cm のウグイを釣った！ 島の新記録",
+  "who": [
+   "be6205e504"
+  ],
+  "item": "fish_ugui",
+  "cm": 41
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "birthday",
+  "text": "tsumu._.sbさんの誕生日パーティ。夕方、広場にケーキと飾りを出して、196人でお祝いした。",
+  "who": [
+   "e626d88efa"
+  ],
+  "event": "birthday",
+  "title": "tsumu._.sbさんの誕生日パーティ"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "social",
+  "text": "sora_03052009はmeekumamilkのことが気になっているらしい。",
+  "who": [
+   "6ef135d6f2",
+   "b8afbdc33d"
+  ],
+  "kind": "crush"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "social",
+  "text": "hengtian7415とriyouta3079が親友になった。",
+  "who": [
+   "aaffe5cef6",
+   "874b882adb"
+  ],
+  "kind": "best"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "visit",
+  "text": "sasurai_2525がsyuu0_628の家へ、kikikinoko1231がakarui0916の家へ、wata1119ameがq00fnwの家へ遊びに行った。",
+  "who": [
+   "505dd95114",
+   "633726f856",
+   "8bc1e5dc96",
+   "c7a34776d8",
+   "8ec426118a",
+   "34f67c108f"
+  ],
+  "small": true
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "ruru260812さんが自分の持ち物で石の釣りざおを作った。",
+  "who": [
+   "4ff6713749"
+  ],
+  "item": "stone_fishing_rod"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "ruru260812さんが自分の持ち物で木の斧を作った。",
+  "who": [
+   "4ff6713749"
+  ],
+  "item": "wood_axe"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "ruru260812さんが自分の持ち物で木のシャベルを作った。",
+  "who": [
+   "4ff6713749"
+  ],
+  "item": "wood_shovel"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "ruru260812さんが自分の持ち物で木のくわを作った。",
+  "who": [
+   "4ff6713749"
+  ],
+  "item": "wood_hoe"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "ruru260812さんが自分の持ち物で木の剣を作った。",
+  "who": [
+   "4ff6713749"
+  ],
+  "item": "wood_sword"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "mashiko_18さんが自分の持ち物で木の剣を作った。",
+  "who": [
+   "b1fac4af27"
+  ],
+  "item": "wood_sword"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "craft",
+  "text": "mashiko_18さんが自分の持ち物で石の釣りざおを作った。",
+  "who": [
+   "b1fac4af27"
+  ],
+  "item": "stone_fishing_rod"
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "ranran_12_02が「石掘り」の銅バッジをもらった（集めた石 101）。",
+  "who": [
+   "cdb613e405"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "wata1119ameが「メバル釣り」の銅バッジをもらった（釣ったメバルの数 13 匹）。",
+  "who": [
+   "8ec426118a"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "10masuraが「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "b06beb3e97"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "soutaro5087が「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "bf4e6531b3"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "yuna_badoが「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 11 匹）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "1_t324が「コイ釣り」の銅バッジをもらった（釣ったコイの数 10 匹）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "fish_koi",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "tas._.q7u8が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "b1b11d77cb"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "j.torauniが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 53 匹）。",
+  "who": [
+   "608203b456"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "itski334が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "18d1daf217"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "itski334が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 11 匹）。",
+  "who": [
+   "18d1daf217"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "re._.ita20が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "c6b6cbe8a5"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "airi41014が「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "c9b9b20754"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "xiaomei7711が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "97b0272712"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "xiaomei7711が「カサゴ釣り」の銅バッジをもらった（釣ったカサゴの数 11 匹）。",
+  "who": [
+   "97b0272712"
+  ],
+  "badge": "fish_kasago",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "shushu4567pが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 55 匹）。",
+  "who": [
+   "45b26f839f"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "ri12ki1ya5が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 50 匹）。",
+  "who": [
+   "838c43cc0d"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "nari_2013wが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 53 匹）。",
+  "who": [
+   "0292eb3699"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "yasukensamba1573が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 54 匹）。",
+  "who": [
+   "cdd257b438"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "yasukensamba1573が「サバ釣り」の銅バッジをもらった（釣ったサバの数 11 匹）。",
+  "who": [
+   "cdd257b438"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "k58.nikuraが「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "b97febc4c1"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "rainilya1225が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 51 匹）。",
+  "who": [
+   "cf2a665cc7"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "rainilya1225が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "cf2a665cc7"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "fu_kuha_ru0209が「カサゴ釣り」の銅バッジをもらった（釣ったカサゴの数 10 匹）。",
+  "who": [
+   "75e8ea8df0"
+  ],
+  "badge": "fish_kasago",
+  "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "type": "badge",
+  "text": "kom_qyが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "7b6d2d2a25"
+  ],
+  "badge": "fisher",
+  "tier": 0
  }
 ]
