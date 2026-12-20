@@ -159,7 +159,20 @@ module.exports = function slot2Tests({ t, at, ROOT }) {
     assert.ok(/function wipe\(/.test(g) && /async function chapter\(/.test(g) && /'slash'/.test(g) && /'door'/.test(g), '場面の切りかえと編のカットイン');
     assert.ok(/function hit\(/.test(l) && /function arc\(/.test(l) && /function sparks\(/.test(l) && /function flashAt\(/.test(l) && /stop = kill/.test(l) && /H\.tilt/.test(l) && /'追撃 '/.test(l), '攻撃は構え→踏みこみ→振り抜き→当たる（ヒットストップ・閃光・火花・破片・のけぞり）・追撃は 2 太刀め');
     assert.ok(/<div class="h2-door"/.test(g) && /\$\('\.sl-lcd'\)\.insertAdjacentHTML/.test(g) && /\.h2-door u\{/.test(g) && /h2DDust/.test(g) && /h2DLt/.test(g), '扉は液晶の中だけ・取っ手・ほこり・光が漏れて開く');
-    assert.ok(/\.sl-fx \.w::before\{[^}]*filter:none/.test(read('js/slot/brush.js')), '演出の字の後ろはぼかさず、暗い帯で読ませる');    assert.ok(/TORCH_SPAN/.test(l) && /function setStage/.test(l) && /async function guard/.test(l), '松明は壁と一緒に流れる・編の色・ガード');
+    assert.ok(/\.sl-fx \.w::before\{[^}]*filter:none/.test(read('js/slot/brush.js')), '演出の字の後ろはぼかさず、暗い帯で読ませる');
+    assert.ok(!/torchL|TORCH|flames|sticks/.test(l) && /caveScene\([^)]*\{ torch: false \}\)/.test(l) && /caveScene\([^)]*\{ torch: false \}\)/.test(g) && /function setStage/.test(l) && /async function guard/.test(l), '松明はなし（12/20）・編の色・ガード');
+    assert.ok(/TUN_SPAN/.test(l) && !/% 14\)/.test(l), 'トンネルは画面の外で次の周へ回る（見える所で飛ばない）');
+    { // 場面の切りかえは液晶の中・まん中で液晶をすき間なく隠す（12/20「背景が急に変わる」）
+      assert.ok(/<div class="h2-wipe"[^']*'\);/.test(g.split("$('.sl-lcd').insertAdjacentHTML")[1] || '') && !/<div class="sl-app">[\s\S]{0,400}h2-wipe/.test(g), '切りかえは液晶の中');
+      assert.ok(/@keyframes h2Band\{0%\{transform:translateX\(-100%\)\}40%,60%\{transform:none\}/.test(g) && /@keyframes h2SlA\{0%\{[^}]*\}35%,55%\{transform:none\}/.test(g) && /sleep\(kind === 'slash' \? 360 : 400\)/.test(g), '隠れている間に場面をかえる');
+    }
+    { // モンスターは冒険と同じ大きさ（12/20「敵のサイズ、ちゃんとそのサイズに」）：ボスは 2 倍、枠に合わせて縮めない
+      assert.ok(!/TIER_H/.test(l) && /monHeight\(look\)/.test(l) && /VIEW\.d/.test(l), '縮めない・大きい相手はカメラを引く');
+      const st = read('js/dungeon/stage3d.js'), hs = /const HEIGHT = (\{[^}]*\})/.exec(st)[1], hl = /const HEIGHT = (\{[^}]*\})/.exec(l)[1];
+      assert.strictEqual(hl, hs, '背の高さの表は冒険の舞台と同じ');
+      assert.ok(/look\.big \? 2 : 1/.test(l) && /u\.sc = look\.big \? 2 : 1/.test(st), 'ボスは 2 倍（冒険と同じ）');
+    }
+    assert.ok(/function fly\(/.test(g) && /function setCombo\(/.test(g) && /class="h2-cmb"/.test(g) && /h2-bar/.test(l) && /floorRing/.test(l), '演出：素材・メダルが飛ぶ・連撃・ボスのとどめの黒い帯と衝撃');
     const hs = read('js/slot2/huntsnd.js');
     assert.ok(!/h2_roar[^;]*0\.(8|9)\d*\]?\s*\}/.test(g) && /t >= 2 \|\| f === 'pre'\) \{ loopStop\(\); hsfx\('h2_boss'/.test(g), 'ボスが出る時は低い「ボー」（遅い雄たけび・Pushun の B）を鳴らさない');
     for (const n of ['h2_slash', 'h2_hit', 'h2_hurt', 'h2_roar', 'h2_finish', 'h2_win', 'h2_drop', 'h2_trade', 'h2_boss']) { assert.ok(hs.includes(`'${n}'`) && g.includes(`hsfx('${n}'`), '戦いの音：' + n); const st = fs.statSync(path.join(ROOT, 'sounds', 'hunt', n + '.ogg')); assert.ok(st.size > 2000 && st.size < 40000, n + '.ogg は小さい ogg'); }

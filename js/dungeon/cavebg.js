@@ -30,8 +30,9 @@ function glow(g, x, y, r, a) {
 }
 
 // 戦闘の背景（縦長）。W×H は描く点の数
-export function caveScene(W = 120, H = 210, seed = 'cave') {
-  const key = 'scene' + W + 'x' + H + seed; if (cache[key]) return cache[key];
+//   torch: false で松明を描かない（島ハンター。12/20 本人「松明もなくしてもらっていい」）
+export function caveScene(W = 120, H = 210, seed = 'cave', { torch: withTorch = true } = {}) {
+  const key = 'scene' + W + 'x' + H + seed + (withTorch ? '' : ':nt'); if (cache[key]) return cache[key];
   const [c, g] = canvas(W, H), R = rng(seed);
   const PAL = ['#2f2944', '#342d4b', '#2b2540', '#3a3352', '#30293f'];
   // 壁：ずらして積んだ石のブロック
@@ -63,7 +64,7 @@ export function caveScene(W = 120, H = 210, seed = 'cave') {
   step(Math.round(H * 0.8), Math.round(W * 0.2), Math.round(W * 0.8), '#4a4360', '#2c2640');
   step(Math.round(H * 0.88), 0, W, '#575070', '#2a2440');
   // 松明（トンネルの両わきの壁）と明かり
-  for (const [tx, ty] of [[W * 0.16, H * 0.3], [W * 0.84, H * 0.3], [W * 0.1, H * 0.6], [W * 0.9, H * 0.6]]) { glow(g, tx, ty, 26, 0.42); torch(g, Math.round(tx), Math.round(ty)); }
+  if (withTorch) for (const [tx, ty] of [[W * 0.16, H * 0.3], [W * 0.84, H * 0.3], [W * 0.1, H * 0.6], [W * 0.9, H * 0.6]]) { glow(g, tx, ty, 26, 0.42); torch(g, Math.round(tx), Math.round(ty)); }
   // 四すみを少し暗く
   const v = g.createRadialGradient(cx, H * 0.5, H * 0.3, cx, H * 0.5, H * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
   g.fillStyle = v; g.fillRect(0, 0, W, H);
