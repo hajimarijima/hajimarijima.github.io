@@ -4864,5 +4864,23 @@
    }
   },
   "lookAt": "2026-12-20T12:40:41.668Z"
+ },
+ {
+  "key": "65dffa0146",
+  "igId": "242ca514cc3b6d1f",
+  "name": "alis_sa.v",
+  "userHash": "3737ea4463d77b96",
+  "skin": 65,
+  "joined": "2026-12-21",
+  "joinedDay": 15,
+  "source": "comment",
+  "birthday": "07-31",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "alis_sa.v",
+  "via": "dm",
+  "joinedAt": "19:31"
  }
 ]

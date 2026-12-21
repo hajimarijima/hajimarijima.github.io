@@ -8094,5 +8094,15 @@
   ],
   "badge": "fisher",
   "tier": 0
+ },
+ {
+  "day": 15,
+  "date": "2026-12-21",
+  "time": "19:31",
+  "type": "join",
+  "text": "alis_sa.v が村に住むことになった。",
+  "who": [
+   "65dffa0146"
+  ]
  }
 ]
