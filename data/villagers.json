@@ -18,7 +18,8 @@
   "joinedAt": "07:04",
   "titles": [
    "first_villager",
-   "homeowner"
+   "homeowner",
+   "popular"
   ],
   "oreAt": "2026-12-04T22:49:47.227Z",
   "oreMode": "keep",
@@ -42,7 +43,9 @@
   "via": "dm",
   "joinedAt": "07:13",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "big_catch",
+   "popular"
   ]
  },
  {
@@ -349,7 +352,10 @@
   "hidden": false,
   "display": "meekumamilk",
   "via": "dm",
-  "joinedAt": "09:55"
+  "joinedAt": "09:55",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "7687dd729a",
@@ -443,13 +449,13 @@
   "source": "comment",
   "birthday": "01-08",
   "profile": {
-   "food": "たまご"
+   "food": "パン"
   },
   "hidden": false,
   "display": "vuevuere",
   "via": "dm",
   "joinedAt": "20:40",
-  "profileAt": "2026-12-06T23:25:47.873Z",
+  "profileAt": "2026-12-20T23:30:45.063Z",
   "oreAt": "2026-12-06T02:08:33.292Z",
   "oreMode": "chest",
   "mbti": "INFP",
@@ -470,7 +476,8 @@
     "mo": "smile"
    }
   },
-  "lookAt": "2026-12-12T11:38:51.553Z"
+  "lookAt": "2026-12-12T11:38:51.553Z",
+  "cls": "bow"
  },
  {
   "key": "4ff6713749",
@@ -1276,7 +1283,10 @@
   },
   "hidden": false,
   "display": "hengtian7415",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "8685a6472d",
@@ -3224,7 +3234,8 @@
     "gl": 0
    }
   },
-  "lookAt": "2026-12-13T04:07:46.884Z"
+  "lookAt": "2026-12-13T04:07:46.884Z",
+  "cls": "hex"
  },
  {
   "key": "b97febc4c1",
@@ -4461,9 +4472,7 @@
    }
   },
   "lookAt": "2026-12-17T12:53:51.159Z",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "aa45d1dfaa",

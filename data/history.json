@@ -8104,5 +8104,351 @@
   "who": [
    "65dffa0146"
   ]
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "fish",
+  "text": "q00fnwが 4.9cm のホタルメダカを釣った！ 島の新記録",
+  "who": [
+   "34f67c108f"
+  ],
+  "item": "fish_hotaru",
+  "cm": 4.9
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "find",
+  "text": "mashiko_18が金鉱石を見つけた。",
+  "who": [
+   "b1fac4af27"
+  ],
+  "item": "gold",
+  "rock": "r-7_11"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "find",
+  "text": "platinum0qが鉄鉱石を見つけた。",
+  "who": [
+   "3593722bae"
+  ],
+  "item": "iron",
+  "rock": "r-71_63"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "social",
+  "text": "kyouryu_gaogao0とkikikinoko1231が親友になった。",
+  "who": [
+   "5c9f978c6b",
+   "8bc1e5dc96"
+  ],
+  "kind": "best"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "social",
+  "text": "o_osuke9はst234345のことが気になっているらしい。",
+  "who": [
+   "c9bb5b3e6b",
+   "3132aaf82c"
+  ],
+  "kind": "crush"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "social",
+  "text": "ren_to2014とsae951013がライバルになった。",
+  "who": [
+   "c133d7265b",
+   "ff06b355d9"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "social",
+  "text": "kj_5zux347とy_2ulyxがライバルになった。",
+  "who": [
+   "f644ec1dc4",
+   "f3bbccfa15"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "visit",
+  "text": "runmin0407が____ayu.s2ztの家へ、kyouryu_gaogao0がkikikinoko1231の家へ、yohak_noteがmofujam1120の家へ遊びに行った。",
+  "who": [
+   "2509e73e56",
+   "094298950e",
+   "5c9f978c6b",
+   "8bc1e5dc96",
+   "4e426d9f8d",
+   "6bfef1cc42"
+  ],
+  "small": true
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "q00fnwが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "34f67c108f"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "____ayu.s2ztが「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 10 匹）。",
+  "who": [
+   "094298950e"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "____ayu.s2ztが「サバ釣り」の銅バッジをもらった（釣ったサバの数 11 匹）。",
+  "who": [
+   "094298950e"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "platinum0qが「石掘り」の銅バッジをもらった（集めた石 102）。",
+  "who": [
+   "3593722bae"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "aisu_suiが「ウグイ釣り」の銅バッジをもらった（釣ったウグイの数 10 匹）。",
+  "who": [
+   "6dfaa037be"
+  ],
+  "badge": "fish_ugui",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "yaseino_yamaが「石掘り」の銅バッジをもらった（集めた石 103）。",
+  "who": [
+   "9a80d4c781"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "soutaro5087が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "bf4e6531b3"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "yuna_badoが「ウグイ釣り」の銅バッジをもらった（釣ったウグイの数 10 匹）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "fish_ugui",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "yuwa.0425が「ホタルメダカ釣り」の銅バッジをもらった（釣ったホタルメダカの数 10 匹）。",
+  "who": [
+   "67308a1fb7"
+  ],
+  "badge": "fish_hotaru",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "itski334が「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "18d1daf217"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "xiaomei7711が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "97b0272712"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "shushu4567pが「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 11 匹）。",
+  "who": [
+   "45b26f839f"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "yasukensamba1573が「アジ釣り」の銅バッジをもらった（釣ったアジの数 11 匹）。",
+  "who": [
+   "cdd257b438"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "tou24369が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "115a0e0dc7"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "yo_shi1131_karariが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 11 匹）。",
+  "who": [
+   "e813790f69"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "teruhiro0929が「ウグイ釣り」の銅バッジをもらった（釣ったウグイの数 10 匹）。",
+  "who": [
+   "a908f11023"
+  ],
+  "badge": "fish_ugui",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "fu_kuha_ru0209が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 10 匹）。",
+  "who": [
+   "75e8ea8df0"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "kenkenken_1225が「カサゴ釣り」の銅バッジをもらった（釣ったカサゴの数 11 匹）。",
+  "who": [
+   "db12367709"
+  ],
+  "badge": "fish_kasago",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "kasitsukikunが「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "2cba1b37ee"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "junno0509が「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "4efa438e50"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "badge",
+  "text": "wsaki._.819が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 17 匹）。",
+  "who": [
+   "bbe1d5291b"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "title",
+  "text": "q00fnw に称号『大物ハンター』がおくられた。",
+  "who": [
+   "34f67c108f"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 16,
+  "date": "2026-12-22",
+  "type": "title",
+  "text": "syuu0_628、q00fnw、meekumamilk、hengtian7415 に称号『人気者』がおくられた。",
+  "who": [
+   "633726f856",
+   "34f67c108f",
+   "6ef135d6f2",
+   "aaffe5cef6"
+  ],
+  "title": "popular"
  }
 ]
