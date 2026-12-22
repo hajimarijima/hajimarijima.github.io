@@ -9001,5 +9001,35 @@
    "3132aaf82c"
   ],
   "title": "popular"
+ },
+ {
+  "day": 17,
+  "date": "2026-12-23",
+  "type": "title",
+  "text": "k58.nikura に称号『第1回 テニス大会 1位』がおくられた。",
+  "who": [
+   "b97febc4c1"
+  ],
+  "title": "tn_cup1_1"
+ },
+ {
+  "day": 17,
+  "date": "2026-12-23",
+  "type": "title",
+  "text": "ayu.y0305 に称号『第1回 テニス大会 2位』がおくられた。",
+  "who": [
+   "26acfe8fc4"
+  ],
+  "title": "tn_cup1_2"
+ },
+ {
+  "day": 17,
+  "date": "2026-12-23",
+  "type": "title",
+  "text": "ruru260812 に称号『第1回 テニス大会 3位』がおくられた。",
+  "who": [
+   "4ff6713749"
+  ],
+  "title": "tn_cup1_3"
  }
 ]
