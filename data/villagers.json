@@ -4909,5 +4909,23 @@
   "display": "jooooo___1104",
   "via": "dm",
   "joinedAt": "11:09"
+ },
+ {
+  "key": "590783db03",
+  "igId": "9cd2a6026ee5564b",
+  "name": "aoi201341",
+  "userHash": "b74fbca909b2d49d",
+  "skin": 67,
+  "joined": "2026-12-22",
+  "joinedDay": 16,
+  "source": "comment",
+  "birthday": "09-15",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "aoi201341",
+  "via": "dm",
+  "joinedAt": "16:48"
  }
 ]
