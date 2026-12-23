@@ -5161,5 +5161,23 @@
   "display": "k7_eeee",
   "via": "dm",
   "joinedAt": "07:13"
+ },
+ {
+  "key": "a9330b96e8",
+  "igId": "da4ec805d355f7bc",
+  "name": "osousu1118",
+  "userHash": "05a35afc2e210fe1",
+  "skin": 198,
+  "joined": "2026-12-24",
+  "joinedDay": 18,
+  "source": "comment",
+  "birthday": "11-18",
+  "profile": {
+   "food": "たまご"
+  },
+  "hidden": false,
+  "display": "osousu1118",
+  "via": "dm",
+  "joinedAt": "07:15"
  }
 ]
