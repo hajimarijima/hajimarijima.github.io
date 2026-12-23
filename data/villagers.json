@@ -44,7 +44,6 @@
   "joinedAt": "07:13",
   "titles": [
    "homeowner",
-   "big_catch",
    "popular"
   ]
  },
@@ -957,7 +956,8 @@
   "hidden": false,
   "display": "ryunosuke08186",
   "via": "dm",
-  "joinedAt": "18:15"
+  "joinedAt": "18:15",
+  "cls": "sword"
  },
  {
   "key": "adf01043af",
@@ -2691,9 +2691,7 @@
    }
   },
   "lookAt": "2026-12-12T06:57:47.863Z",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "6b901f5d69",
