@@ -5054,5 +5054,23 @@
   "display": "1.tukiiiiiiii",
   "via": "dm",
   "joinedAt": "03:21"
+ },
+ {
+  "key": "f7f721dec8",
+  "igId": "95e2e07a36fd01d6",
+  "name": "akaso810",
+  "userHash": "7a0d4e6a3569ff90",
+  "skin": 91,
+  "joined": "2026-12-24",
+  "joinedDay": 18,
+  "source": "comment",
+  "birthday": "08-10",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "akaso810",
+  "via": "dm",
+  "joinedAt": "06:12"
  }
 ]
