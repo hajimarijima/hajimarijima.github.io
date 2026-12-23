@@ -5072,5 +5072,23 @@
   "display": "akaso810",
   "via": "dm",
   "joinedAt": "06:12"
+ },
+ {
+  "key": "5d8769fa90",
+  "igId": "e173a54154d1a743",
+  "name": "saaya.ayaas",
+  "userHash": "185edfe0e7795df9",
+  "skin": 35,
+  "joined": "2026-12-24",
+  "joinedDay": 18,
+  "source": "comment",
+  "birthday": "09-23",
+  "profile": {
+   "food": "りんご"
+  },
+  "hidden": false,
+  "display": "saaya.ayaas",
+  "via": "dm",
+  "joinedAt": "06:30"
  }
 ]
