@@ -5020,5 +5020,23 @@
   "display": "0014haru",
   "via": "dm",
   "joinedAt": "17:54"
+ },
+ {
+  "key": "87b587d79b",
+  "igId": "6b6d74c42a3939b8",
+  "name": "taiyo7982",
+  "userHash": "9bdf5d64d00c7a10",
+  "skin": 177,
+  "joined": "2026-12-23",
+  "joinedDay": 17,
+  "source": "comment",
+  "birthday": "11-13",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "taiyo7982",
+  "via": "dm",
+  "joinedAt": "22:03"
  }
 ]
