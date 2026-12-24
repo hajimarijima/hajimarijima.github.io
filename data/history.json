@@ -9671,5 +9671,461 @@
   "who": [
    "25b70ba1ec"
   ]
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "find",
+  "text": "haneppi3が鉄鉱石を見つけた。",
+  "who": [
+   "32ec539272"
+  ],
+  "item": "iron",
+  "rock": "r-27_5"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "find",
+  "text": "yume1228yumeが金鉱石を見つけた。",
+  "who": [
+   "a63fa2f2b4"
+  ],
+  "item": "gold",
+  "rock": "r52_-42"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "birthday",
+  "text": "riku18811さん・rainilya1225さん・kenkenken_1225さんの誕生日パーティ。夕方、広場にケーキと飾りを出して、212人でお祝いした。",
+  "who": [
+   "aad3902a38",
+   "cf2a665cc7",
+   "db12367709"
+  ],
+  "event": "birthday",
+  "title": "riku18811さん・rainilya1225さん・kenkenken_1225さんの誕生日パーティ"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "social",
+  "text": "yohak_noteとna5124495がライバルになった。",
+  "who": [
+   "4e426d9f8d",
+   "e4c96dab91"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "social",
+  "text": "kyouryu_gaogao0とkuma_1525が親友になった。",
+  "who": [
+   "5c9f978c6b",
+   "c7f835466f"
+  ],
+  "kind": "best"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "social",
+  "text": "ren_to2014はharu_3103のことが気になっているらしい。",
+  "who": [
+   "a49992fc88",
+   "c133d7265b"
+  ],
+  "kind": "crush"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "visit",
+  "text": "jakogofanがkyouryu_gaogao0の家へ、banamaru1102がq00fnwの家へ、10masuraがakarui0916の家へ遊びに行った。",
+  "who": [
+   "b4081949a1",
+   "5c9f978c6b",
+   "37a4bb4787",
+   "34f67c108f",
+   "b06beb3e97",
+   "c7a34776d8"
+  ],
+  "small": true
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "craft",
+  "text": "jooooo___1104さんが自分の持ち物で石の釣りざおを作った。",
+  "who": [
+   "3e7e3f35ec"
+  ],
+  "item": "stone_fishing_rod"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "craft",
+  "text": "jooooo___1104さんが自分の持ち物で木の剣を作った。",
+  "who": [
+   "3e7e3f35ec"
+  ],
+  "item": "wood_sword"
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "runmin0407が「ホシアカリ釣り」の銅バッジをもらった（釣ったホシアカリの数 10 匹）。",
+  "who": [
+   "2509e73e56"
+  ],
+  "badge": "fish_hoshi",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "____ayu.s2ztが「アジ釣り」の銅バッジをもらった（釣ったアジの数 10 匹）。",
+  "who": [
+   "094298950e"
+  ],
+  "badge": "fish_aji",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "kikikinoko1231が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 14 匹）。",
+  "who": [
+   "8bc1e5dc96"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "guest6snが「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 11 匹）。",
+  "who": [
+   "7687dd729a"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "ruru260812が「石掘り」の銅バッジをもらった（集めた石 103）。",
+  "who": [
+   "4ff6713749"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "ruru260812が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 11 匹）。",
+  "who": [
+   "4ff6713749"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "o_osuke9が「木こり」の銅バッジをもらった（集めた木 103）。",
+  "who": [
+   "c9bb5b3e6b"
+  ],
+  "badge": "lumber",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "wata1119ameが「カサゴ釣り」の銅バッジをもらった（釣ったカサゴの数 12 匹）。",
+  "who": [
+   "8ec426118a"
+  ],
+  "badge": "fish_kasago",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "zhunren1107が「石掘り」の銅バッジをもらった（集めた石 100）。",
+  "who": [
+   "a6d3e663b9"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "oskmiyaが「コイ釣り」の銅バッジをもらった（釣ったコイの数 10 匹）。",
+  "who": [
+   "a4b9014917"
+  ],
+  "badge": "fish_koi",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "jakogofanが「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 10 匹）。",
+  "who": [
+   "b4081949a1"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "jakogofanが「ウグイ釣り」の銅バッジをもらった（釣ったウグイの数 10 匹）。",
+  "who": [
+   "b4081949a1"
+  ],
+  "badge": "fish_ugui",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "yuwa.0425が「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 10 匹）。",
+  "who": [
+   "67308a1fb7"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "harukio80zが「石掘り」の銅バッジをもらった（集めた石 104）。",
+  "who": [
+   "403c4788bf"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "ginji10631が「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 12 匹）。",
+  "who": [
+   "b8c3598092"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "sora_03052009が「木こり」の銅バッジをもらった（集めた木 105）。",
+  "who": [
+   "b8afbdc33d"
+  ],
+  "badge": "lumber",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "suratti.chが「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "5c13f99ad6"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "hongyu41948が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "b89760c306"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "1_t324が「食べもの係」の銅バッジをもらった（集めた食べもの 101）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "farmer",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "1_t324が「釣り人」の金バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 201 匹）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "fisher",
+  "tier": 2
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "1_t324が「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 11 匹）。",
+  "who": [
+   "e8ce9558b3"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "hassi.2013が「サバ釣り」の銅バッジをもらった（釣ったサバの数 10 匹）。",
+  "who": [
+   "b8359c1218"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "haruto83186が「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 12 匹）。",
+  "who": [
+   "cb7a527ff5"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "rainilya1225が「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 11 匹）。",
+  "who": [
+   "cf2a665cc7"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "kazu_0013が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 54 匹）。",
+  "who": [
+   "2f7c7e15f9"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "kenkenken_1225が「サバ釣り」の銅バッジをもらった（釣ったサバの数 11 匹）。",
+  "who": [
+   "db12367709"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "saya.cookieが「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 52 匹）。",
+  "who": [
+   "7dc190e45c"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "sawa343085が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 53 匹）。",
+  "who": [
+   "cb765adf58"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "sawa343085が「フナ釣り」の銅バッジをもらった（釣ったフナの数 11 匹）。",
+  "who": [
+   "cb765adf58"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "aoi201341が「メバル釣り」の銅バッジをもらった（釣ったメバルの数 11 匹）。",
+  "who": [
+   "590783db03"
+  ],
+  "badge": "fish_mebaru",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "badge",
+  "text": "saaya.ayaasが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "5d8769fa90"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 19,
+  "date": "2026-12-25",
+  "type": "title",
+  "text": "____ayu.s2zt、kuma_1525、riyouta3079 に称号『人気者』がおくられた。",
+  "who": [
+   "094298950e",
+   "c7f835466f",
+   "874b882adb"
+  ],
+  "title": "popular"
  }
 ]
