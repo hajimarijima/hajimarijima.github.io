@@ -5179,5 +5179,23 @@
   "display": "osousu1118",
   "via": "dm",
   "joinedAt": "07:15"
+ },
+ {
+  "key": "4b70cad761",
+  "igId": "89d86b00aac66686",
+  "name": "kanimiso.daisuki",
+  "userHash": "15b27f3cbbed8a70",
+  "skin": 11,
+  "joined": "2026-12-24",
+  "joinedDay": 18,
+  "source": "comment",
+  "birthday": "09-21",
+  "profile": {
+   "food": "じゃがいも"
+  },
+  "hidden": false,
+  "display": "kanimiso.daisuki",
+  "via": "dm",
+  "joinedAt": "12:16"
  }
 ]
