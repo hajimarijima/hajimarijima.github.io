@@ -228,7 +228,6 @@
   "profileAt": "2026-12-13T09:59:55.993Z",
   "titles": [
    "homeowner",
-   "big_catch",
    "popular"
   ],
   "mbti": "INFJ",
@@ -542,7 +541,10 @@
   "oreAt": "2026-12-06T08:01:42.275Z",
   "oreMode": "keep",
   "profileAt": "2026-12-06T08:01:42.275Z",
-  "mbti": "INTJ"
+  "mbti": "INTJ",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "644a27995a",
@@ -1219,7 +1221,6 @@
   "display": "jakogofan",
   "joinedAt": "18:42",
   "titles": [
-   "big_catch",
    "bridge_builder"
   ]
  },
@@ -2248,7 +2249,10 @@
   },
   "hidden": false,
   "display": "j.torauni",
-  "joinedAt": "18:15"
+  "joinedAt": "18:15",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "18d1daf217",
@@ -2951,7 +2955,8 @@
     "ht": "none"
    }
   },
-  "lookAt": "2026-12-12T13:04:54.097Z"
+  "lookAt": "2026-12-12T13:04:54.097Z",
+  "cls": "sword"
  },
  {
   "key": "e68e12dcc9",
@@ -4961,15 +4966,17 @@
   "joined": "2026-12-22",
   "joinedDay": 16,
   "source": "comment",
-  "birthday": "05-07",
+  "birthday": "04-27",
   "profile": {
-   "food": "りんご"
+   "food": "パン"
   },
   "skinBody": "female",
   "hidden": false,
   "display": "rina523398",
   "via": "dm",
-  "joinedAt": "16:50"
+  "joinedAt": "16:50",
+  "profileAt": "2026-12-24T22:18:33.854Z",
+  "mbti": "ISFP"
  },
  {
   "key": "059bc06c34",
@@ -5024,7 +5031,17 @@
   "hidden": false,
   "display": "0014haru",
   "via": "dm",
-  "joinedAt": "17:54"
+  "joinedAt": "17:54",
+  "look": {
+   "body": "none",
+   "seed": 116,
+   "opt": {
+    "sk": 2,
+    "ec": 4,
+    "mo": "smile"
+   }
+  },
+  "lookAt": "2026-12-25T08:44:55.413Z"
  },
  {
   "key": "87b587d79b",

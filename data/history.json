@@ -10127,5 +10127,389 @@
    "874b882adb"
   ],
   "title": "popular"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "fish",
+  "text": "yuwa.0425が 6.2cm のホタルメダカを釣った！ 島の新記録",
+  "who": [
+   "67308a1fb7"
+  ],
+  "item": "fish_hotaru",
+  "cm": 6.2
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "find",
+  "text": "kenichiro01019が鉄鉱石を見つけた。",
+  "who": [
+   "72af788d15"
+  ],
+  "item": "iron",
+  "rock": "r0_-25"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "fish",
+  "text": "j.torauniが 43cm のフナを釣った！ 島の新記録",
+  "who": [
+   "608203b456"
+  ],
+  "item": "fish_funa",
+  "cm": 43
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "find",
+  "text": "5zqyz.0_が金鉱石を見つけた。",
+  "who": [
+   "2f30d570d4"
+  ],
+  "item": "gold",
+  "rock": "r-92_-36"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "fish",
+  "text": "j.torauniが 86cm のコイを釣った！ 島の新記録",
+  "who": [
+   "608203b456"
+  ],
+  "item": "fish_koi",
+  "cm": 86
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "find",
+  "text": "shoma.kato05がダイヤを見つけた。",
+  "who": [
+   "db9e46c305"
+  ],
+  "item": "diamond",
+  "rock": "r-31_61"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "event",
+  "text": "みんなで洞窟を探索して、地下2階（地底湖）への道が見つかった。奥には地底湖があり、水面を魚影が泳いでいる。",
+  "cave": "floor",
+  "floor": 2
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "social",
+  "text": "momomo.08234はsana.423423423のことが気になっているらしい。",
+  "who": [
+   "1d5068d0d0",
+   "9bf6ef1f54"
+  ],
+  "kind": "crush"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "social",
+  "text": "zukkini46はryunosuke08186のことが気になっているらしい。",
+  "who": [
+   "2843a0d0a9",
+   "c1edd8303f"
+  ],
+  "kind": "crush"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "social",
+  "text": "st234345とo_osuke9が親友になった。",
+  "who": [
+   "3132aaf82c",
+   "c9bb5b3e6b"
+  ],
+  "kind": "best"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "social",
+  "text": "kotomi_.0215と__7_.jiniがライバルになった。",
+  "who": [
+   "a340921f35",
+   "e3c8d33d6e"
+  ],
+  "kind": "rival"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "visit",
+  "text": "koki_20030610がmofujam1120の家へ、kuu40932がsyuu0_628の家へ、jinsei005がakarui0916の家へ遊びに行った。",
+  "who": [
+   "8121b986e0",
+   "6bfef1cc42",
+   "5a50d3e66d",
+   "633726f856",
+   "644a27995a",
+   "c7a34776d8"
+  ],
+  "small": true
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "aisu_suiが「ナマズ釣り」の銅バッジをもらった（釣ったナマズの数 12 匹）。",
+  "who": [
+   "6dfaa037be"
+  ],
+  "badge": "fish_namazu",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "wata1119ameが「フナ釣り」の銅バッジをもらった（釣ったフナの数 11 匹）。",
+  "who": [
+   "8ec426118a"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "oskmiyaが「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 10 匹）。",
+  "who": [
+   "a4b9014917"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "jiazi1382が「石掘り」の銅バッジをもらった（集めた石 101）。",
+  "who": [
+   "5ca36767ac"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "__7_.jiniが「木こり」の銅バッジをもらった（集めた木 102）。",
+  "who": [
+   "e3c8d33d6e"
+  ],
+  "badge": "lumber",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "yuna_badoが「サバ釣り」の銅バッジをもらった（釣ったサバの数 12 匹）。",
+  "who": [
+   "33be340da3"
+  ],
+  "badge": "fish_saba",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "momomo.08234が「石掘り」の銅バッジをもらった（集めた石 106）。",
+  "who": [
+   "9bf6ef1f54"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "koki_20030610が「木こり」の銅バッジをもらった（集めた木 102）。",
+  "who": [
+   "8121b986e0"
+  ],
+  "badge": "lumber",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "hengtian7415が「木こり」の銅バッジをもらった（集めた木 102）。",
+  "who": [
+   "aaffe5cef6"
+  ],
+  "badge": "lumber",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "higashi2635が「ニジマス釣り」の銅バッジをもらった（釣ったニジマスの数 10 匹）。",
+  "who": [
+   "d6a6e5c442"
+  ],
+  "badge": "fish_masu",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "saki97021が「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 10 匹）。",
+  "who": [
+   "7ade409b10"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "hayahaya.6767が「石掘り」の銅バッジをもらった（集めた石 105）。",
+  "who": [
+   "6228022955"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "keita0207keitaが「石掘り」の銅バッジをもらった（集めた石 102）。",
+  "who": [
+   "d25f82b54c"
+  ],
+  "badge": "miner",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "j.torauniが「フナ釣り」の銅バッジをもらった（釣ったフナの数 12 匹）。",
+  "who": [
+   "608203b456"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "shushu4567pが「ホタルメダカ釣り」の銅バッジをもらった（釣ったホタルメダカの数 10 匹）。",
+  "who": [
+   "45b26f839f"
+  ],
+  "badge": "fish_hotaru",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "shushu4567pが「ドジョウ釣り」の銅バッジをもらった（釣ったドジョウの数 11 匹）。",
+  "who": [
+   "45b26f839f"
+  ],
+  "badge": "fish_dojou",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "tatematsuyが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 13 匹）。",
+  "who": [
+   "e68e12dcc9"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "teruhiro0929が「コイ釣り」の銅バッジをもらった（釣ったコイの数 11 匹）。",
+  "who": [
+   "a908f11023"
+  ],
+  "badge": "fish_koi",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "junno0509が「釣り人」の銀バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 53 匹）。",
+  "who": [
+   "4efa438e50"
+  ],
+  "badge": "fisher",
+  "tier": 1
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "rin_rin2423が「フナ釣り」の銅バッジをもらった（釣ったフナの数 10 匹）。",
+  "who": [
+   "af4954f2e3"
+  ],
+  "badge": "fish_funa",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "badge",
+  "text": "kanimiso.daisukiが「釣り人」の銅バッジをもらった（釣った魚（遊ぶの釣りもふくむ） 17 匹）。",
+  "who": [
+   "4b70cad761"
+  ],
+  "badge": "fisher",
+  "tier": 0
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "title",
+  "text": "j.torauni に称号『大物ハンター』がおくられた。",
+  "who": [
+   "608203b456"
+  ],
+  "title": "big_catch"
+ },
+ {
+  "day": 20,
+  "date": "2026-12-26",
+  "type": "title",
+  "text": "o_osuke9 に称号『人気者』がおくられた。",
+  "who": [
+   "c9bb5b3e6b"
+  ],
+  "title": "popular"
  }
 ]

@@ -1,15 +1,6 @@
 {
  "notes": [
   {
-   "id": "v5-0",
-   "day": 5,
-   "from": "222f48f2e1",
-   "to": "2509e73e56",
-   "home": "hut_1",
-   "note": 3,
-   "kind": "villager"
-  },
-  {
    "id": "v6-1",
    "day": 6,
    "from": "a4b9014917",
@@ -61,15 +52,6 @@
    "to": "c7f835466f",
    "home": "hut_2",
    "note": 4,
-   "kind": "villager"
-  },
-  {
-   "id": "v10-2",
-   "day": 10,
-   "from": "4e426d9f8d",
-   "to": "2843a0d0a9",
-   "home": "hut_0",
-   "note": 5,
    "kind": "villager"
   },
   {
@@ -314,8 +296,35 @@
    "home": "hut_1",
    "note": 4,
    "kind": "villager"
+  },
+  {
+   "id": "v20-0",
+   "day": 20,
+   "from": "8121b986e0",
+   "to": "6bfef1cc42",
+   "home": "hut_1",
+   "note": 2,
+   "kind": "villager"
+  },
+  {
+   "id": "v20-1",
+   "day": 20,
+   "from": "5a50d3e66d",
+   "to": "633726f856",
+   "home": "hut_0",
+   "note": 2,
+   "kind": "villager"
+  },
+  {
+   "id": "v20-2",
+   "day": 20,
+   "from": "644a27995a",
+   "to": "c7a34776d8",
+   "home": "hut_1",
+   "note": 3,
+   "kind": "villager"
   }
  ],
  "seen": [],
- "day": 19
+ "day": 20
 }
