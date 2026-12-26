@@ -5301,5 +5301,23 @@
    }
   },
   "lookAt": "2026-12-24T04:46:27.660Z"
+ },
+ {
+  "key": "48c8e31c03",
+  "igId": "c234b9d364b05ddb",
+  "name": "sei8.y1",
+  "userHash": "f3e0379de5370e25",
+  "skin": 12,
+  "joined": "2026-12-26",
+  "joinedDay": 20,
+  "source": "comment",
+  "birthday": "08-21",
+  "profile": {
+   "food": "きのこ"
+  },
+  "hidden": false,
+  "display": "sei8.y1",
+  "via": "dm",
+  "joinedAt": "21:50"
  }
 ]
