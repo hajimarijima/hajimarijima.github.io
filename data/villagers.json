@@ -5337,5 +5337,22 @@
   "display": "sqlxi_12oo2",
   "via": "dm",
   "joinedAt": "22:28"
+ },
+ {
+  "key": "f343d111d8",
+  "igId": "f187c81745990300",
+  "name": "vanillaice_026",
+  "userHash": "b98da4cd47dee67a",
+  "skin": 57,
+  "joined": "2026-12-26",
+  "joinedDay": 20,
+  "source": "comment",
+  "birthday": "07-24",
+  "profile": {
+   "food": "ミルク"
+  },
+  "hidden": false,
+  "display": "vanillaice_026",
+  "joinedAt": "00:27"
  }
 ]
