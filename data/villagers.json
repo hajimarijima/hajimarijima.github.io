@@ -291,7 +291,8 @@
   "via": "dm",
   "joinedAt": "08:46",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "popular"
   ]
  },
  {
@@ -416,7 +417,10 @@
   "hidden": false,
   "display": "xinxiao2468",
   "via": "dm",
-  "joinedAt": "18:56"
+  "joinedAt": "18:56",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "3593722bae",
@@ -646,7 +650,10 @@
   "oreAt": "2026-12-06T07:44:12.495Z",
   "oreMode": "chest",
   "profileAt": "2026-12-06T07:44:12.495Z",
-  "mbti": "INFP"
+  "mbti": "INFP",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "8ec426118a",
@@ -789,7 +796,9 @@
    }
   },
   "lookAt": "2026-12-14T04:38:41.232Z",
-  "titles": [],
+  "titles": [
+   "popular"
+  ],
   "cls": "mage"
  },
  {
@@ -983,7 +992,10 @@
   "joinedAt": "18:16",
   "oreAt": "2026-12-08T09:02:42.228Z",
   "oreMode": "keep",
-  "profileAt": "2026-12-08T09:02:42.228Z"
+  "profileAt": "2026-12-08T09:02:42.228Z",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "dfd342457e",
@@ -5336,7 +5348,25 @@
   "hidden": false,
   "display": "sqlxi_12oo2",
   "via": "dm",
-  "joinedAt": "22:28"
+  "joinedAt": "22:28",
+  "look": {
+   "body": "none",
+   "seed": 96,
+   "opt": {
+    "sk": 0,
+    "hs": "long",
+    "hc": 2,
+    "es": "big",
+    "br": "short",
+    "la": 1,
+    "mo": "smile",
+    "ch": "pink",
+    "fa": "none",
+    "gs": "none",
+    "ht": "keep"
+   }
+  },
+  "lookAt": "2026-12-26T13:31:54.641Z"
  },
  {
   "key": "f343d111d8",
