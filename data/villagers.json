@@ -162,7 +162,8 @@
   "joinedAt": "08:00",
   "titles": [
    "first_diamond",
-   "homeowner"
+   "homeowner",
+   "popular"
   ]
  },
  {
@@ -582,7 +583,10 @@
     "ht": "none"
    }
   },
-  "lookAt": "2026-12-13T04:28:37.751Z"
+  "lookAt": "2026-12-13T04:28:37.751Z",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "6dfaa037be",
@@ -1089,9 +1093,7 @@
   "hidden": false,
   "display": "yuna_bado",
   "joinedAt": "18:42",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "16d009abc7",
@@ -1269,7 +1271,10 @@
   },
   "hidden": false,
   "display": "koki_20030610",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "2591f94d09",
@@ -3777,7 +3782,9 @@
    }
   },
   "lookAt": "2026-12-15T11:29:55.479Z",
-  "titles": []
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "3408191622",
@@ -3848,7 +3855,10 @@
   "via": "dm",
   "joinedAt": "21:37",
   "profileAt": "2026-12-15T12:47:27.796Z",
-  "mbti": "INTP"
+  "mbti": "INTP",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "5ee2ca078f",
@@ -4642,7 +4652,10 @@
   "skinBody": "female",
   "hidden": false,
   "display": "rin_rin2423",
-  "joinedAt": "23:09"
+  "joinedAt": "23:09",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "32ec539272",
@@ -4947,7 +4960,8 @@
   "display": "jooooo___1104",
   "via": "dm",
   "joinedAt": "11:09",
-  "profileAt": "2026-12-22T02:27:28.746Z"
+  "profileAt": "2026-12-22T02:27:28.746Z",
+  "cls": "cleric"
  },
  {
   "key": "590783db03",
@@ -5323,14 +5337,16 @@
   "joined": "2026-12-26",
   "joinedDay": 20,
   "source": "comment",
-  "birthday": "08-21",
+  "birthday": "05-23",
   "profile": {
-   "food": "きのこ"
+   "food": "ミルク"
   },
   "hidden": false,
   "display": "sei8.y1",
   "via": "dm",
-  "joinedAt": "21:50"
+  "joinedAt": "21:50",
+  "profileAt": "2026-12-27T03:48:31.542Z",
+  "mbti": "ENTP"
  },
  {
   "key": "b02c851b3d",
