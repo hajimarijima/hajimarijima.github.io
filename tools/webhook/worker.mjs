@@ -3278,7 +3278,8 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 //                     | { t: 'kuji', act: 'hi'|'buy'|'get' }（4桁くじ。下の KUJI）
 //                     | { t: 'work', job, act: 'in'|'out' }（in で時刻を残し、out で 時給 × 時間 ＋ 売れた数 × sale）
 // ---------- 4桁くじ（12/27 本人「4桁くじ作成」「作り始めて」。ためし。config.kuji.on が false の間は管理者（staff）だけ） ----------
-//   0000〜9999 から番号をえらんで 1 口 price 枚。1 回の抽せんに max 口まで・同じ番号は 1 口だけ。抽せんは毎日 hour 時（日本時間）に 1 回、みんな同じ番号。
+//   0000〜9999 から番号をえらんで 1 口 price 枚。1 回の抽せんに max 口まで・同じ番号は 1 口だけ。抽せんは hour 時（日本時間）に 1 日 1 回、みんな同じ番号。
+//   config.kuji の from が最初・to が最後の抽せんの日。from と to が同じなら 1 回きり（12/27 本人「1月1日で終わり。年末だけの4桁」）。to のあとは買えない・当たりの受け取りは keep 日まで
 //   賞（pay）：1等 4 桁ぴったり・2等 下 3 桁・3等 4 つの数字は同じで並びがちがう・4等 下 2 桁。1 口に 1 つだけ（上の賞）。もらえるのは島コインだけ
 //   当せん番号は、抽せんの日を秘密の文字と混ぜて決める（kujiNum）。だれが最初に開いても同じ番号になり、抽せんの前はどこにも出さない（返すのも抽せんのあとの日だけ）
 //   記録：kj:<村人> ＝ { d: { 抽せんの日: { t: [番号], g: 受け取ったら 1 } }, s: 管理者なら 1 }（買った時・受け取った時に 1 回書く）
@@ -3287,7 +3288,7 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 export const KUJI_DEF = { price: 10, max: 5, hour: 21, keep: 30, pay: [10000, 1000, 500, 200] };
 export function kujiCfg(c) {
   const o = c && typeof c === 'object' ? c : {}, int = (x, a, b, d) => (Number.isInteger(x) && x >= a && x <= b ? x : d);
-  return { on: !!o.on, from: /^\d{4}-\d{2}-\d{2}$/.test(o.from || '') ? o.from : '', price: int(o.price, 1, 1000, KUJI_DEF.price), max: int(o.max, 1, 20, KUJI_DEF.max), hour: int(o.hour, 0, 23, KUJI_DEF.hour), keep: int(o.keep, 3, 60, KUJI_DEF.keep),
+  return { on: !!o.on, from: /^\d{4}-\d{2}-\d{2}$/.test(o.from || '') ? o.from : '', to: /^\d{4}-\d{2}-\d{2}$/.test(o.to || '') ? o.to : '', price: int(o.price, 1, 1000, KUJI_DEF.price), max: int(o.max, 1, 20, KUJI_DEF.max), hour: int(o.hour, 0, 23, KUJI_DEF.hour), keep: int(o.keep, 3, 60, KUJI_DEF.keep),
     pay: Array.isArray(o.pay) && o.pay.length === 4 && o.pay.every((x) => Number.isInteger(x) && x >= 0 && x <= 100000) ? [...o.pay] : [...KUJI_DEF.pay] };
 }
 export const kujiOk = (s) => typeof s === 'string' && /^[0-9]{4}$/.test(s);
@@ -3301,14 +3302,14 @@ export function kujiRank(win, n) { // 0 はずれ・1〜4 等
 export const kujiAdd = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
 export const kujiLast = (nowMs, hour) => new Date(nowMs + (9 - hour) * 3600e3).toISOString().slice(0, 10); // いちばん新しい、抽せんが終わった日
 export const kujiAt = (d, hour) => Date.parse(d + 'T00:00:00Z') + (hour - 9) * 3600e3; // その日の抽せんの時刻
-export const kujiNext = (last, from) => { const n = kujiAdd(last, 1); return from && from > n ? from : n; }; // つぎの抽せんの日（from より前は from の日。それまでに買った分は全部その日に入る）
+export const kujiNext = (last, from, to = '') => { const n = kujiAdd(last, 1), d = from && from > n ? from : n; return to && d > to ? '' : d; }; // つぎの抽せんの日（from より前は from の日。それまでに買った分は全部その日に入る。to より後は '' ＝ もう終わり）
 async function kujiNum(env, d) { // 秘密の文字が無い時は null（公開しているコードだけで番号がわかってしまうので、くじを開けない）
   const s = env.META_APP_SECRET || env.IG_APP_SECRET;
   return s ? String(parseInt((await sha256Hex(`${s}|kuji|${d}`)).slice(0, 12), 16) % 10000).padStart(4, '0') : null;
 }
 // 終わった抽せんの一覧（新しい順）。まだ数えていない日があれば、みんなの買った番号を 1 回で読んで数え、kjh に書く（同時に来ても同じ中身になる）
 async function kujiHist(kv, env, K, nowMs) {
-  const last = kujiLast(nowMs, K.hour), h = await readJ(kv, 'kjh', null), days = h && Array.isArray(h.days) ? h.days : [], miss = [];
+  const last0 = kujiLast(nowMs, K.hour), last = K.to && K.to < last0 ? K.to : last0, h = await readJ(kv, 'kjh', null), days = h && Array.isArray(h.days) ? h.days : [], miss = [];
   for (let d = last, i = 0; i < (days.length || K.from ? 14 : 1) && !(days[0] && d <= days[0].d) && !(K.from && d < K.from); i++, d = kujiAdd(d, -1)) miss.unshift(d);
   if (!miss.length) return days;
   const rows = [];
@@ -3735,16 +3736,17 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const K = kujiCfg(cfg && cfg.kuji), stf = !!(await readJ(kv, 'staff:' + v, null));
     if (!K.on && !stf) return res({ error: 'forbidden' }, 403);
     if (!(await kujiNum(env, '2000-01-01'))) return res({ error: 'くじの準備中です' }, 503);
-    const hist = await kujiHist(kv, env, K, nowMs), last = kujiLast(nowMs, K.hour), next = kujiNext(last, K.from);
+    const hist = await kujiHist(kv, env, K, nowMs), last = kujiLast(nowMs, K.hour), next = kujiNext(last, K.from, K.to); // next が '' ＝ くじは終わり
     const uk = 'kj:' + v, u0 = await readJ(kv, uk, null), u = { d: {}, ...(u0 && typeof u0 === 'object' ? u0 : {}), ...(stf ? { s: 1 } : {}) };
     for (const d of Object.keys(u.d)) if (d < kujiAdd(last, -K.keep)) delete u.d[d]; // 受け取れるのは keep 日まで
     const keepU = () => kv.put(uk, JSON.stringify(u), { expirationTtl: (K.keep + 5) * 86400 });
     const mine = async () => { const out = []; for (const d of Object.keys(u.d).sort().reverse()) { if (d > last) continue; const n = await kujiNum(env, d), rk = u.d[d].t.map((x) => kujiRank(n, x)); out.push({ d, n, t: u.d[d].t, rk, sum: rk.reduce((a, r) => a + (r ? K.pay[r - 1] : 0), 0), g: u.d[d].g ? 1 : 0 }); } return out; };
-    const kview = async (extra = {}) => view({ kuji: { ready: 1, price: K.price, max: K.max, hour: K.hour, pay: K.pay, now: nowMs, next: { d: next, at: kujiAt(next, K.hour), mine: (u.d[next] || {}).t || [] }, hist: hist.filter((x) => !K.from || x.d >= K.from).slice(0, 10), mine: await mine(), ...extra } });
+    const kview = async (extra = {}) => view({ kuji: { ready: 1, price: K.price, max: K.max, hour: K.hour, pay: K.pay, now: nowMs, to: K.to, next: next ? { d: next, at: kujiAt(next, K.hour), mine: (u.d[next] || {}).t || [] } : null, hist: hist.filter((x) => !K.from || x.d >= K.from).slice(0, 10), mine: await mine(), ...extra } });
     if (body.act === 'hi') return kview();
     if (body.act === 'buy') {
       const nums = Array.isArray(body.nums) ? body.nums : [], have = (u.d[next] || {}).t || [];
       if (!nums.length || nums.length > K.max || !nums.every(kujiOk) || new Set(nums).size !== nums.length) return res({ error: 'bad op' }, 400);
+      if (!next) return res({ error: 'くじは終わりました' }, 409);
       if (body.d !== next) return res({ error: '抽せんの時間をすぎました' }, 409); // 画面で見ていた回が終わった：別の回の分を買わせない
       if (nums.some((n) => have.includes(n))) return res({ error: 'その番号はもう買ってあります' }, 400);
       if (have.length + nums.length > K.max) return res({ error: 'limit' }, 429);

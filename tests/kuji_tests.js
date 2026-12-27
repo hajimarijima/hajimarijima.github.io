@@ -12,7 +12,7 @@ module.exports = function kujiTests({ t, at, ROOT }) {
   at('4桁くじ：受け口と画面の決まりは同じ・賞の決め方・返ってくる島コインは平均で約半分', async () => {
     const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/kuji/rules.js');
     assert.deepStrictEqual(W.KUJI_DEF, R.KUJI_DEF);
-    for (const c of [undefined, {}, { on: true, price: 0, max: 3, hour: 25, pay: [1, 2, 3] }, { from: '2026-12-30', keep: 7, pay: [1, 2, 3, 4] }, JSON.parse(read('data/config.json')).kuji]) assert.deepStrictEqual(W.kujiCfg(c), R.kujiCfg(c));
+    for (const c of [undefined, {}, { on: true, price: 0, max: 3, hour: 25, pay: [1, 2, 3] }, { from: '2026-12-30', keep: 7, pay: [1, 2, 3, 4] }, { from: '2027-01-01', to: '2027-01-01' }, { to: 'x' }, JSON.parse(read('data/config.json')).kuji]) assert.deepStrictEqual(W.kujiCfg(c), R.kujiCfg(c));
     const all = Array.from({ length: 10000 }, (_, i) => String(i).padStart(4, '0'));
     for (const [n, k] of [['1234', 1], ['7234', 2], ['2143', 3], ['2134', 3], ['5634', 4], ['1235', 0], ['1233', 0], ['4444', 0]]) { assert.strictEqual(R.kujiRank('1234', n), k, n); assert.strictEqual(W.kujiRank('1234', n), k, n); }
     for (const x of ['123', 1234, null, '12a4', '１２３４']) assert.strictEqual(R.kujiRank('1234', x), 0);
@@ -135,6 +135,24 @@ module.exports = function kujiTests({ t, at, ROOT }) {
     const c = await w.call('aaa', J('2027-01-01T21:00:01'), { act: 'hi' }); assert.deepStrictEqual(c.kuji.hist.map((h) => [h.d, h.sold]), [[F, 5]]); assert.strictEqual(c.kuji.mine[0].t.length, 5); assert.strictEqual(c.kuji.next.d, '2027-01-02');
     // 見本も同じ
     const d = R.demoBackend({ from: F }, { nowFn: () => J('2026-12-28T12:00:00') }), e = await d(); assert.deepStrictEqual(e.kuji.hist, []); assert.strictEqual(e.kuji.next.d, F); const s = d.skip('5234'); assert.deepStrictEqual(s.kuji.hist.map((h) => [h.d, h.n]), [[F, '5234']]); assert.strictEqual(s.kuji.next.d, '2027-01-02');
+  });
+
+  at('4桁くじ：元日の 1 回だけ（to）。終わったあとは買えない・番号は 1 つだけ・受け取りはできる・30 日で消える', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/kuji/rules.js'), F = '2027-01-01', cfg = JSON.parse(read('data/config.json')).kuji;
+    assert.ok(cfg.from === F && cfg.to === F, '本番の設定は元日の 1 回だけ');
+    for (const l of ['2026-12-27', '2026-12-31', '2027-01-01', '2027-01-05']) assert.strictEqual(W.kujiNext(l, F, F), R.kujiNext(l, F, F));
+    assert.deepStrictEqual(['2026-12-27', '2026-12-31', '2027-01-01', '2027-02-01'].map((l) => R.kujiNext(l, F, F)), [F, F, '', '']);
+    const x = await world({ on: true, from: F, to: F }), n = (await x.call('ccc', J('2027-01-09T12:00:00'), { act: 'hi' })).kuji.hist.map((h) => h.n); assert.strictEqual(n.length, 1, '8 日あとに初めて開いても、元日の 1 回だけ');
+    const w = await world({ on: true, from: F, to: F }), B = J('2027-01-01T20:59:00'), A = J('2027-01-01T21:00:01');
+    const b = await w.call('aaa', B, { act: 'buy', d: F, nums: [n[0]] }); assert.strictEqual(b.s, 200); assert.strictEqual(b.kuji.to, F); assert.strictEqual(b.kuji.next.d, F);
+    const a = await w.call('aaa', A, { act: 'hi' }); assert.strictEqual(a.kuji.next, null); assert.deepStrictEqual(a.kuji.hist.map((h) => [h.d, h.n, h.sold]), [[F, n[0], 1]]); assert.strictEqual(a.kuji.mine[0].sum, 10000);
+    for (const d of [F, '2027-01-02', '', undefined]) { const r = await w.call('bbb', A, { act: 'buy', d, nums: ['1111'] }); assert.strictEqual(r.s, 409, '終わったあとは買えない ' + d); assert.ok(/終わりました/.test(r.error)); }
+    assert.ok(!w.row('kj:bbb')); assert.strictEqual((await w.call('bbb', A, { act: 'hi' })).coin, 1000, '断った時は減らない');
+    w.writes(); const l = await w.call('bbb', J('2027-01-20T12:00:00'), { act: 'hi' }); assert.deepStrictEqual(l.kuji.hist.map((h) => h.d), [F]); assert.deepStrictEqual(w.writes(), [], '次の日からは番号を足さない');
+    const g1 = (await w.call('aaa', J('2027-01-20T12:00:00'), { act: 'hi' })).coin, g = await w.call('aaa', J('2027-01-20T12:00:00'), { act: 'get', d: F }); assert.strictEqual(g.kuji.got, 10000); assert.strictEqual(g.coin - g1, 10000); assert.strictEqual(g.kuji.next, null);
+    assert.deepStrictEqual((await w.call('aaa', J('2027-02-02T12:00:00'), { act: 'hi' })).kuji.mine, [], '30 日で消える');
+    const d = R.demoBackend(cfg, { nowFn: () => J('2026-12-28T12:00:00') }); await d({ act: 'buy', d: F, nums: ['5234'] }); const s = d.skip('5234'); assert.strictEqual(s.kuji.next, null); assert.strictEqual(s.kuji.mine[0].sum, 10000); assert.deepStrictEqual(d.skip().kuji.hist.map((h) => h.d), [F]); await assert.rejects(d({ act: 'buy', d: F, nums: ['1111'] }), /終わりました/);
+    const g0 = read('js/kuji/game.js'), a0 = read('js/kuji/app.js'); assert.ok(/kuji\.seen2/.test(g0) && (a0.match(/memo: true/g) || []).length === 2, '見本で見た結果は端末に残さない');
   });
 
   at('4桁くじ：見本（手元の確かめ）は受け口と同じ形・同じ計算', async () => {

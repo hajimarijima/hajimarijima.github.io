@@ -17,10 +17,10 @@ if (ok && who) {
   if (hi && hi.kuji && hi.kuji.ready && Number.isFinite(hi.coin)) window.KUJI = G.openKuji(root, { call, first: hi });
   else if (who.me && who.me.staff) { // 受け口がまだくじを知らない間、管理者には見本（何も保存しない・島コインも動かない。12/27 本人「携帯で見れるようにして」）
     const cfg = who.config && who.config.kuji, demo = demoBackend(cfg, { coin: 500 });
-    window.KUJI = G.openKuji(root, { call: demo, first: await demo(), dev: demo, sample: true });
+    window.KUJI = G.openKuji(root, { call: demo, first: await demo(), dev: demo, sample: true, memo: true });
   } else G.showLocked(root);
 } else if (ok) { // 手元の確かめ：見本（?win=1234 で次の当せん番号・?coin=30 で持っている数・?shot=1 で見本のボタンを出さない）
   const q = new URLSearchParams(location.search), cfg = await fetch('data/config.json').then((r) => r.json()).then((c) => c.kuji).catch(() => null);
   const call = demoBackend(cfg, { win: /^\d{4}$/.test(q.get('win') || '') ? q.get('win') : null, coin: /^\d+$/.test(q.get('coin') || '') ? +q.get('coin') : 500 });
-  window.KUJI = G.openKuji(root, { call, first: await call(), dev: q.get('shot') === '1' ? null : call }); window.KUJI.dev = call;
+  window.KUJI = G.openKuji(root, { call, first: await call(), dev: q.get('shot') === '1' ? null : call, memo: true }); window.KUJI.dev = call;
 } else G.showLocked(root);

@@ -7,9 +7,7 @@ import { sfx, sfxUnlock, sfxPreload, soundOn, setSound } from '../play/arcsfx.js
 import { coinBurst } from '../play/coinfx.js';
 
 const COIN = 'icons/coin.svg';
-const SEEN = 'kuji.seen'; // この端末で結果を見た、いちばん新しい抽せんの日
-const seenDay = () => { try { return localStorage.getItem(SEEN) || ''; } catch (e) { return ''; } };
-const setSeen = (d) => { try { localStorage.setItem(SEEN, d); } catch (e) { /* なくてもよい */ } };
+const SEEN = 'kuji.seen2'; // この端末で結果を見た、いちばん新しい抽せんの日（見本で見た分は残さない：本番の日に数字が回らなくなるため）
 
 // ---------- 数字（6×8 のドット。明るいふち・下の影で立体に） ----------
 const FONT = [
@@ -176,10 +174,12 @@ export function showLocked(root) {
   root.innerHTML = `<div class="kj"><div class="kj-wait"><div><span>4桁くじは準備中です</span><a class="kj-back" href="play">${BACK}<span>遊ぶへ</span></a></div></div></div>`;
 }
 
-export function openKuji(root, { call, first, dev = null, sample = false }) {
+export function openKuji(root, { call, first, dev = null, sample = false, memo = false }) {
   addCss();
+  let seen = ''; if (!memo) try { seen = localStorage.getItem(SEEN) || ''; } catch (e) { /* なくてもよい */ }
+  const seenDay = () => seen, setSeen = (d) => { seen = d; if (!memo) try { localStorage.setItem(SEEN, d); } catch (e) { /* なくてもよい */ } };
   let S = first, pick = R.randNum().split(''), busy = false, mode = 'buy', fresh = [], skew = S.kuji.now - Date.now(), tick = 0, shown = '';
-  const K = () => S.kuji, now = () => Date.now() + skew;
+  const K = () => S.kuji, now = () => Date.now() + skew, once = () => !!K().to; // once：終わりの日があるくじ（元日の 1 回だけ）
   root.innerHTML = `<div class="kj"><header class="kj-top"><a class="kj-back" href="play" aria-label="遊ぶにもどる">${BACK}<span>遊ぶ</span></a><h1 class="kj-title" style="margin:0">4桁くじ${sample ? '（見本）' : ''}</h1><button type="button" class="kj-snd" aria-label="音"></button><span class="kj-coin">${coin}<b></b></span></header>
 <main class="kj-body"><section class="kj-booth"><div class="kj-pic"><div class="kj-board"><div class="kj-bh"></div><div class="kj-drums">${'<div class="kj-drum"><div class="kj-strip"></div></div>'.repeat(4)}</div><div class="kj-cd"></div></div></div></section><section class="kj-desk"></section></main></div>`;
   const $ = (q) => root.querySelector(q), desk = $('.kj-desk'), drums = [...root.querySelectorAll('.kj-drum')], coinEl = $('.kj-coin');
@@ -198,9 +198,10 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     const h = K().hist[0], bh = $('.kj-bh');
     if (mode === 'ready' || mode === 'spin') bh.innerHTML = `<b>${R.md((h || {}).d)}</b> の抽せん`;
     else if (h) bh.innerHTML = `<b>${R.md(h.d)}</b> の当せん番号`;
-    else bh.innerHTML = `<b>${R.md(K().next.d)}</b> はじめての抽せん`;
+    else bh.innerHTML = K().next ? `<b>${R.md(K().next.d)}</b> ${once() ? 'の抽せん' : 'はじめての抽せん'}` : '4桁くじ';
   }
   function clock() {
+    if (!K().next) { if (shown !== 'end') { $('.kj-cd').textContent = 'くじは終わりました'; shown = 'end'; } return; }
     const ms = K().next.at - now(), gap = R.dayGap(R.kujiLast(now(), 0), K().next.d); // 今日の日付から何日あとか
     const t = gap > 1 ? `${R.md(K().next.d)} ${K().hour}:00 まで<b>あと${gap}日</b>` : `${gap < 1 ? 'きょう' : 'あした'} ${K().hour}:00 まで<b>${R.left(ms)}</b>`;
     if (t !== shown) { $('.kj-cd').innerHTML = t; shown = t; }
@@ -212,11 +213,11 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
   const ticket = (n, sub, cls = '', tones = null) => `<div class="kj-t ${cls}"><div class="n">${[...n].map((c, i) => img(c, tones ? (tones[i] ? 'red' : 'off') : 'ink')).join('')}</div>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const unread = () => { const h = K().hist[0]; return h && h.d > seenDay() && K().mine.some((m) => m.d === h.d) ? h.d : null; };
   const unpaid = () => K().mine.find((m) => m.sum > 0 && !m.g && m.d <= seenDay()) || null;
-  const links = '<div class="kj-links"><button type="button" class="kj-ln" data-a="prize">賞金</button><button type="button" class="kj-ln" data-a="hist">これまでの番号</button></div>';
+  const links = '<div class="kj-links"><button type="button" class="kj-ln" data-a="prize">賞金</button><button type="button" class="kj-ln" data-a="hist">' + (S.kuji.to ? 'みんなの結果' : 'これまでの番号') + '</button></div>';
   const tix = (T) => { let h = ''; for (let i = 0; i < K().max; i++) h += T[i] ? ticket(T[i], '', fresh.includes(T[i]) ? 'new' : '') : '<div class="kj-t none">―</div>'; return `<div class="kj-tix">${h}</div>`; };
 
   function draw() {
-    const T = K().next.mine, room = K().max - T.length, price = K().price;
+    const T = K().next ? K().next.mine : [], room = K().max - T.length, price = K().price;
     coinDraw(); head();
     if (mode === 'ready') { // 結果をまだ見ていない
       const m = K().mine.find((x) => x.d === K().hist[0].d);
@@ -227,12 +228,20 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     if (mode === 'spin') return;
     const h = K().hist[0]; setDrums(h ? h.n : '');
     const up = unpaid();
+    if (!K().next) { ended(h, up); return; }
     desk.innerHTML = `<div class="kj-lab"><b>${R.md(K().next.d)} のくじ</b><span>${T.length} / ${K().max}口</span></div>${tix(T)}`
       + (up ? `<button type="button" class="kj-go gold" data-a="get" data-d="${up.d}">${coin}<span>${R.md(up.d)} の当たり ${num(up.sum)} を受け取る</span></button>` : '')
       + (room > 0 ? `<div class="kj-pick">${[0, 1, 2, 3].map((i) => `<div class="kj-w" data-i="${i}"><button type="button" data-s="1" aria-label="${i + 1}けた目を 1 つ上げる">${UP}</button><div class="v" role="spinbutton" tabindex="0" aria-label="${i + 1}けた目" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${pick[i]}">${img(pick[i], 'red')}</div><button type="button" data-s="-1" aria-label="${i + 1}けた目を 1 つ下げる">${DOWN}</button></div>`).join('')}<button type="button" class="kj-omk" data-a="rnd">${DICE}<span>おまかせ</span></button></div>
 <div class="kj-row"><button type="button" class="kj-buy" data-a="buy"><span>この番号で買う</span><span class="p">${coin}${price}</span></button><button type="button" class="kj-buy b2" data-a="all"><span>おまかせ${room}口</span><span class="p">${coin}${price * room}</span></button></div>`
         : `<div class="kj-done"><b>${K().max}口そろいました</b><span>抽せんは ${R.md(K().next.d)} の ${K().hour}:00です</span></div>`) + links;
     fresh = []; able();
+  }
+  // くじが全部終わったあと：自分の券と結果・受け取りだけ（もう買えない）
+  function ended(h, up) {
+    const m = h && K().mine.find((x) => x.d === h.d), T = m ? m.t : [], w = h ? h.w.reduce((a, b) => a + b, 0) : 0;
+    desk.innerHTML = `<div class="kj-lab"><b>${R.md((h || {}).d)} のくじ</b><span>${T.length}口</span></div><div class="kj-tix">${T.map((n, i) => ticket(n, m.rk[i] ? `${m.rk[i]}等` : 'はずれ', m.rk[i] ? 'win' : 'lose', R.hits(h.n, n))).join('')}${'<div class="kj-t none">―</div>'.repeat(Math.max(0, K().max - T.length))}</div>`
+      + `<div class="kj-done"><b>${!m ? '買った券はありません' : m.sum ? `${coin}${num(m.sum)} 当たり！` : 'はずれでした'}</b><span>${m && m.sum && m.g ? '受け取りました' : `みんなの当たりは ${num(w)}口です`}</span></div>`
+      + (up ? `<button type="button" class="kj-go gold" data-a="get" data-d="${up.d}">受け取る</button>` : '') + links;
   }
   function able() {
     const b = desk.querySelector('[data-a=buy]'), a = desk.querySelector('[data-a=all]'); if (!b) return;
@@ -270,12 +279,12 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
   }
 
   // ---------- 受け口 ----------
-  const errText = (e) => { const m = String((e && e.message) || e); return /足りない/.test(m) ? '島コインが足りません' : /limit/.test(m) ? `1回 ${K().max}口までです` : /もう買って/.test(m) ? 'その番号はもう買ってあります' : /時間をすぎ/.test(m) ? '抽せんの時間をすぎました' : 'うまくいきませんでした。もう一度'; };
+  const errText = (e) => { const m = String((e && e.message) || e); return /足りない/.test(m) ? '島コインが足りません' : /終わりました/.test(m) ? 'くじは終わりました' : /limit/.test(m) ? `${once() ? '1人' : '1回'} ${K().max}口までです` : /もう買って/.test(m) ? 'その番号はもう買ってあります' : /時間をすぎ/.test(m) ? '抽せんの時間をすぎました' : 'うまくいきませんでした。もう一度'; };
   async function send(body) { const r = await call(body); if (!r || !r.kuji) throw new Error('bad'); S = r; skew = r.kuji.now - Date.now(); return r.kuji; }
   async function buy(nums) {
     if (busy || !nums.length) return; busy = true; able();
     try { await send({ t: 'kuji', act: 'buy', d: K().next.d, nums }); fresh = nums; sfx('arc-insert'); setTimeout(() => sfx('arc-stop', { vol: 0.7 }), 260); if (nums.length === 1) pick = (R.pickNums(1, K().next.mine)[0] || '0000').split(''); }
-    catch (e) { say(errText(e)); if (/時間をすぎ/.test(String(e.message))) { busy = false; return refresh(true); } }
+    catch (e) { say(errText(e)); if (/時間をすぎ|終わりました/.test(String(e.message))) { busy = false; return refresh(true); } }
     busy = false; draw();
   }
   async function claim(d, card) {
@@ -323,8 +332,8 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     if (m.sum > 0) { winCard(m, h); mode = 'buy'; }
     else {
       sfx('arc-miss', { vol: 0.6 });
-      if (done) done.innerHTML = '<b>ざんねん、はずれ</b><span>つぎの番号はどうする？</span>';
-      if (go) { go.disabled = false; go.style.visibility = ''; go.textContent = 'つぎのくじへ'; go.dataset.a = ''; go.onclick = () => { mode = 'buy'; draw(); }; }
+      if (done) done.innerHTML = '<b>ざんねん、はずれ</b><span>' + (K().next ? 'つぎの番号はどうする？' : 'くじはこれで終わりです') + '</span>';
+      if (go) { go.disabled = false; go.style.visibility = ''; go.textContent = K().next ? 'つぎのくじへ' : 'とじる'; go.dataset.a = ''; go.onclick = () => { mode = 'buy'; draw(); }; }
       mode = 'after';
     }
   }
@@ -349,15 +358,15 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     const win = '1234', ex = ['1234', '7234', '2143', '5634'], p = K().pay;
     sheet('賞金', `<div class="kj-ex"><span>当せん番号が</span><span class="n">${[...win].map((c) => img(c, 'red')).join('')}</span><span>の時</span></div>`
       + ex.map((n, i) => `<div class="kj-pr"><b>${R.RANKS[i][0]}</b><span class="n">${[...n].map((c, j) => img(c, R.hits(win, n)[j] ? 'red' : 'off')).join('')}</span><span class="c">${R.RANKS[i][1]}</span><span class="m">${coin}${num(p[i])}</span></div>`).join('')
-      + `<ul class="kj-ru"><li>・抽せんは${K().hist.length ? '' : ` ${R.md(K().next.d)} から`}毎日 ${K().hour}:00。番号はみんな同じ</li><li>・1口 ${K().price}コイン、1回 ${K().max}口まで</li><li>・1口でもらえるのは、いちばん上の賞だけ</li><li>・もらえるのは島コインだけ</li></ul>`);
+      + `<ul class="kj-ru"><li>・抽せんは${once() ? ` ${R.md(K().to)} の ${K().hour}:00 に 1回だけ` : `${K().hist.length ? '' : ` ${R.md(K().next.d)} から`}毎日 ${K().hour}:00`}。番号はみんな同じ</li><li>・1口 ${K().price}コイン、${once() ? '1人' : '1回'} ${K().max}口まで</li><li>・1口でもらえるのは、いちばん上の賞だけ</li><li>・もらえるのは島コインだけ</li></ul>`);
   }
   function history() {
     const M = new Map(K().mine.map((m) => [m.d, m]));
     const row = (h) => { const m = M.get(h.d), hid = h.d > seenDay(), b = m ? Math.min(9, ...m.rk.filter(Boolean)) : 9; return `<div class="kj-hr"><b>${R.md(h.d)}</b><span class="n">${hid ? '<span>まだ見ていない</span>' : [...h.n].map((c) => img(c, 'red')).join('')}</span><span class="w">${h.w.some(Boolean) ? num(h.w.reduce((a, b) => a + b, 0)) + '口' : 'なし'}</span><span class="me ${m && b < 9 && !hid ? 'on' : ''}">${!m ? '―' : hid ? '？' : b < 9 ? `${b}等` : 'はずれ'}</span></div>`; };
-    sheet('これまでの番号', K().hist.length ? '<div class="kj-hr hd"><b>日</b><span class="n">当せん番号</span><span class="w">みんなの当たり</span><span class="me">自分</span></div>' + K().hist.map(row).join('') : '<p class="kj-ru">まだ抽せんがありません</p>');
+    sheet(once() ? 'みんなの結果' : 'これまでの番号', K().hist.length ? '<div class="kj-hr hd"><b>日</b><span class="n">当せん番号</span><span class="w">みんなの当たり</span><span class="me">自分</span></div>' + K().hist.map(row).join('') : `<p class="kj-ru">${once() && K().next ? `発表は ${R.md(K().next.d)} の ${K().hour}:00 です` : 'まだ抽せんがありません'}</p>`);
   }
 
-  if (dev) { const b = document.createElement('button'); b.type = 'button'; b.className = 'kj-dev'; b.textContent = '見本：抽せんの時間へ'; b.onclick = () => { if (busy || mode === 'spin') return; const r = dev.skip(); S = r; skew = r.kuji.now - Date.now(); const w = $('.kj-win'); if (w) w.remove(); enter(); }; $('.kj').append(b); }
+  if (dev) { const b = document.createElement('button'); b.type = 'button'; b.className = 'kj-dev'; b.textContent = '見本：抽せんの時間へ'; b.onclick = () => { if (busy || mode === 'spin') return; if (!K().next) { location.reload(); return; } const r = dev.skip(); S = r; skew = r.kuji.now - Date.now(); const w = $('.kj-win'); if (w) w.remove(); enter(); if (!K().next) b.textContent = '見本：はじめから'; }; $('.kj').append(b); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && now() - K().now > 60e3) refresh(false); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { const s = $('.kj-sheet'); if (s) s.remove(); } });
   enter(); fit(); clock(); tick = setInterval(clock, 250);
