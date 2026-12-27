@@ -209,11 +209,11 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
   const coinDraw = () => { coinEl.querySelector('b').textContent = num(S.coin); };
 
   // ---------- カウンター ----------
-  const ticket = (n, sub, cls = '', tones = null) => `<div class="kj-t ${cls}"><div class="n">${[...n].map((c, i) => img(c, tones ? (tones[i] ? 'red' : 'off') : 'ink')).join('')}</div><small>${sub}</small></div>`;
+  const ticket = (n, sub, cls = '', tones = null) => `<div class="kj-t ${cls}"><div class="n">${[...n].map((c, i) => img(c, tones ? (tones[i] ? 'red' : 'off') : 'ink')).join('')}</div>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const unread = () => { const h = K().hist[0]; return h && h.d > seenDay() && K().mine.some((m) => m.d === h.d) ? h.d : null; };
   const unpaid = () => K().mine.find((m) => m.sum > 0 && !m.g && m.d <= seenDay()) || null;
   const links = '<div class="kj-links"><button type="button" class="kj-ln" data-a="prize">賞金</button><button type="button" class="kj-ln" data-a="hist">これまでの番号</button></div>';
-  const tix = (T, d) => { let h = ''; for (let i = 0; i < K().max; i++) h += T[i] ? ticket(T[i], R.md(d) + ' 分', fresh.includes(T[i]) ? 'new' : '') : '<div class="kj-t none">―</div>'; return `<div class="kj-tix">${h}</div>`; };
+  const tix = (T) => { let h = ''; for (let i = 0; i < K().max; i++) h += T[i] ? ticket(T[i], '', fresh.includes(T[i]) ? 'new' : '') : '<div class="kj-t none">―</div>'; return `<div class="kj-tix">${h}</div>`; };
 
   function draw() {
     const T = K().next.mine, room = K().max - T.length, price = K().price;
@@ -221,13 +221,13 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     if (mode === 'ready') { // 結果をまだ見ていない
       const m = K().mine.find((x) => x.d === K().hist[0].d);
       setDrums('');
-      desk.innerHTML = `<div class="kj-lab"><b>${R.md(m.d)} のくじ</b><span>${m.t.length}口</span></div><div class="kj-tix">${m.t.map((n) => ticket(n, R.md(m.d) + ' 分')).join('')}${'<div class="kj-t none">―</div>'.repeat(Math.max(0, K().max - m.t.length))}</div><div class="kj-done"><b>抽せんが終わりました</b><span>1けたずつ、番号を開けます</span></div><button type="button" class="kj-go" data-a="open">結果を見る</button>${links}`;
+      desk.innerHTML = `<div class="kj-lab"><b>${R.md(m.d)} のくじ</b><span>${m.t.length}口</span></div><div class="kj-tix">${m.t.map((n) => ticket(n)).join('')}${'<div class="kj-t none">―</div>'.repeat(Math.max(0, K().max - m.t.length))}</div><div class="kj-done"><b>抽せんが終わりました</b><span>1けたずつ、番号を開けます</span></div><button type="button" class="kj-go" data-a="open">結果を見る</button>${links}`;
       return;
     }
     if (mode === 'spin') return;
     const h = K().hist[0]; setDrums(h ? h.n : '');
     const up = unpaid();
-    desk.innerHTML = `<div class="kj-lab"><b>${R.md(K().next.d)} のくじ</b><span>${T.length} / ${K().max}口</span></div>${tix(T, K().next.d)}`
+    desk.innerHTML = `<div class="kj-lab"><b>${R.md(K().next.d)} のくじ</b><span>${T.length} / ${K().max}口</span></div>${tix(T)}`
       + (up ? `<button type="button" class="kj-go gold" data-a="get" data-d="${up.d}">${coin}<span>${R.md(up.d)} の当たり ${num(up.sum)} を受け取る</span></button>` : '')
       + (room > 0 ? `<div class="kj-pick">${[0, 1, 2, 3].map((i) => `<div class="kj-w" data-i="${i}"><button type="button" data-s="1" aria-label="${i + 1}けた目を 1 つ上げる">${UP}</button><div class="v" role="spinbutton" tabindex="0" aria-label="${i + 1}けた目" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${pick[i]}">${img(pick[i], 'red')}</div><button type="button" data-s="-1" aria-label="${i + 1}けた目を 1 つ下げる">${DOWN}</button></div>`).join('')}<button type="button" class="kj-omk" data-a="rnd">${DICE}<span>おまかせ</span></button></div>
 <div class="kj-row"><button type="button" class="kj-buy" data-a="buy"><span>この番号で買う</span><span class="p">${coin}${price}</span></button><button type="button" class="kj-buy b2" data-a="all"><span>おまかせ${room}口</span><span class="p">${coin}${price * room}</span></button></div>`
