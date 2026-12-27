@@ -54,7 +54,7 @@ t('遊ぶの入り口：名前の行の下にタイル（出している遊び�
   const ph = fs.readFileSync(path.join(ROOT, 'play.html'), 'utf8');
   assert.ok(!/class="ptabs|class="ptab /.test(ph) && !/querySelectorAll\('\.ptab'\)/.test(m) && /stage\.before\(hub, back\)/.test(m), '上のタブの列はない（入り口はタイルだけ）');
   // 整理（管理者のためし・config.tidy.on）：見出しで 3 段・おしゃれ 1 つ。ほかの人は今のまま
-  assert.ok(/const tidyOn = bagStaff && !!\(config\.tidy && config\.tidy\.on\)/.test(m) && /\['遊び', 'gamepad-2'/.test(m) && /\['島コイン', 'coins', \['mission', 'oshare'\]\]/.test(m) && /\['持ち物', 'backpack'/.test(m), '整理：遊び・島コイン・持ち物の見出し');
+  assert.ok(/const tidyOn = bagStaff && !!\(config\.tidy && config\.tidy\.on\)/.test(m) && /\['遊び', 'gamepad-2'/.test(m) && /\['島コイン', 'coins', \['mission', 'oshare', 'kuji'\]\]/.test(m) && /\['持ち物', 'backpack'/.test(m), '整理：遊び・島コイン・持ち物の見出し');
   assert.ok(/tidyOn \? \{ oshare: \['shirt', 'おしゃれ'\] \} : \{ gacha: \['capsule', 'ガチャ'\], room: \['armchair', 'インテリア'\], wear: \['shirt', '着せ替え'\] \}/.test(m) && /class="posh-tabs" role="tablist"/.test(m), '整理：ガチャ・着せ替え・インテリアは「おしゃれ」の中のタブ（ほかの人は 3 つのタイル）');
   assert.ok(!/raid: \['crown'/.test(m) && !/k === 'raid'/.test(m), 'レイドのタイルはない（冒険のモードから入る）');
   const cm = fs.readFileSync(path.join(ROOT, 'js', 'common.js'), 'utf8'), tw = fs.readFileSync(path.join(ROOT, 'js', 'town.js'), 'utf8');
@@ -5403,6 +5403,7 @@ require('./medal_tests.js')({ t, at, ROOT }); // メダル落とし（ためし�
 require('./syntax_tests.js')({ t, ROOT }); // 画面の JS が全部読めるか（書きまちがいで画面がまるごと出なくなるのを防ぐ）
 require('./slot_tests.js')({ t, at, ROOT }); // 島スロット（ためし・管理者だけ）：払い戻し・当たりは受け口・見た目・メダル不足・管理者だけ
 require('./slot2_tests.js')({ t, at, ROOT }); // 島スロット 2 台目「秘境ハンター」（ためし・管理者だけ）：払い戻し・戦いと素材は受け口・交換所・図鑑・管理者だけ
+require('./kuji_tests.js')({ t, at, ROOT }); // 4桁くじ（ためし・管理者だけ）：番号はみんな同じ・買う・受け取る・ごまかしを断る
 require('./poker_tests.js')({ t, at, ROOT }); // テキサスポーカー（ためし・管理者だけ）：役の判定と強さ・ブラインドと順番・レイズ・サイドポット・NPC・入口
 require('./mayor_tests.js')({ t, at, ROOT });// 村長の投票：1 人 1 票・入れ直し・期間外・候補にない人・管理者だけ・票数を返さない
 require('./dungeon_tests.js')({ t, at, ROOT, TOWN_DIR }); // ダンジョン（ためし・管理者だけ）：一本道・オートバトル・報酬・入り口

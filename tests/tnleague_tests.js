@@ -64,7 +64,7 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
     assert.strictEqual(N.tnLgOpen({ ...lg, on: false }, SAT), false, 'on でない間は出さない（管理者を表に出さない）');
     assert.strictEqual(N.TN_LG_URL, 'play?tab=tennis&tn=lg');
     const fs = require('fs'), main = fs.readFileSync(path.join(ROOT, 'js/play/main.js'), 'utf8'), game = fs.readFileSync(path.join(ROOT, 'js/tennis/game.js'), 'utf8'), idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.ok(/get\('tn'\) === 'lg'/.test(main) && /start === 'lg' && post && \(staff \|\| lg\)\) leagueScreen\(\)/.test(game) && /homeTnNote\(\)/.test(idx), 'ホームに 1 行・?tn=lg で大会の画面');
+    assert.ok(/get\('tn'\) === 'lg'/.test(main) && /start === 'lg' && post && \(staff \|\| lg\) && !lgHide\) leagueScreen\(\)/.test(game) && /homeTnNote\(\)/.test(idx), 'ホームに 1 行・?tn=lg で大会の画面');
   });
 
   at('テニス大会：ランダムの試合だけ・2 人の結果が合った時だけ数える・順位表', async () => {
@@ -216,5 +216,13 @@ module.exports = function tnLeagueTests({ at, ROOT }) {
     const got = TT.awardTitles(S, { day: 31, date: 'x' }).map((o) => [o.v.key, o.title.id]);
     assert.deepStrictEqual(got, [['k2', 'tn_cup1_1'], ['k1', 'tn_cup1_2'], ['k4', 'tn_cup1_3']]);
     assert.strictEqual(TT.awardTitles(S, { day: 32, date: 'x' }).length, 0, '1 回だけ');
+  });
+
+  at('村長の投票・テニス大会の入口を一旦なくす（12/27 本人）：hide の間は管理者にも出さない。村長の名前の印と大会の称号は残る', async () => {
+    const read = (f) => require('fs').readFileSync(require('path').join(ROOT, f), 'utf8'), N = await imp('js/tnlgnote.js'), cfg = JSON.parse(read('data/config.json')), sat = Date.parse('2026-12-19T12:00:00+09:00'), lg = { on: true, days: ['2026-12-19'], from: '10:00', to: '22:00' };
+    assert.ok(N.tnLgOpen(lg, sat) && !N.tnLgOpen({ ...lg, hide: true }, sat), '入口の 1 行');
+    const m = read('js/play/main.js'), g = read('js/tennis/game.js');
+    assert.ok(/\(!!mayorV\.on \|\| bagStaff\) && !mayorV\.hide/.test(m) && /lgHide: !!\(W\.config && W\.config\.tnLeague && W\.config\.tnLeague\.hide\)/.test(m) && /\(staff \|\| lg\) && !lgHide \? '/.test(g) && /\(staff \|\| lg\) && !lgHide\) leagueScreen/.test(g));
+    assert.ok(cfg.mayorVote.winner && cfg.tnLeague.winners['1'].length === 3, '村長・1〜3 位は残す');
   });
 };

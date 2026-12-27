@@ -410,7 +410,7 @@ function legs(P, crouch, spread) {
 // cup：テニス大会の申し込みを出すか（12/13 は管理者だけでテスト。config の tnCup.on でみんなに）
 // lg：テニス大会（土日のポイント制）をみんなに出すか（config の tnLeague.on。false の間は管理者だけ）
 // start：'lg' なら、はじめから「テニス大会」の画面（ホームの入口 play?tab=tennis&tn=lg。12/19）
-export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false, lg = false, start = '' } = {}) {
+export function openTennis({ host, me = null, standalone = false, net = null, staff = false, cup = false, lg = false, lgHide = false, start = '' } = {}) { // lgHide（12/27 本人「一旦なくして」）：大会のボタンを管理者にも出さない
   const post = net === 'local' ? localPost() : typeof net === 'function' ? net : null;
   if (!document.getElementById('tn-css')) { const st = document.createElement('style'); st.id = 'tn-css'; st.textContent = CSS; document.head.append(st); }
   const root = document.createElement('div'); root.className = 'tn'; host.innerHTML = ''; host.append(root);
@@ -839,7 +839,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
       <button type="button" class="tn-go tn-m-cpu">コンピューターと</button>
       <button type="button" class="tn-go alt tn-m-fr">友だちと（フレンドコード）</button>
       <button type="button" class="tn-go alt tn-m-rd">だれかと（ランダム）</button>
-      ${staff || lg ? '<button type="button" class="tn-go cup tn-m-lg">テニス大会（土日）</button>' : cup ? '<button type="button" class="tn-go cup tn-m-cup">テニス大会に申し込む</button>' : ''}
+      ${(staff || lg) && !lgHide ? '<button type="button" class="tn-go cup tn-m-lg">テニス大会（土日）</button>' : cup && !lgHide ? '<button type="button" class="tn-go cup tn-m-cup">テニス大会に申し込む</button>' : ''}
       <div class="tn-two"><button type="button" class="tn-go sub tn-m-rk">ランキング</button><button type="button" class="tn-go sub tn-m-rp">リプレイ</button></div>
       <p class="tn-rec tn-rkme tn-myrec">自分の記録 …</p>
       ${noteHtml()}<p class="tn-rec tn-st"></p><p class="tn-rec tn-lobby">いま待っている部屋 …</p></div>`;
@@ -1345,7 +1345,7 @@ export function openTennis({ host, me = null, standalone = false, net = null, st
   if (ro) ro.observe(root); addEventListener('resize', resize);
   resize(); placeCamera(0, true);
   renderer.setAnimationLoop(frame);
-  if (start === 'lg' && post && (staff || lg)) leagueScreen(); else startScreen();
+  if (start === 'lg' && post && (staff || lg) && !lgHide) leagueScreen(); else startScreen();
   const api = {
     get M() { return G.M; }, G, get VS() { return VS; }, ball, startOnline, netGo, friendScreen, waitScreen, makeRacket, camera, renderer, scene, startMatch, startScreen, leagueScreen, handle, frame, input, makeNpc, manualDt: 0, clockNow: () => clock.getElapsedTime(),
     pause(on) { paused = !!on; renderer.setAnimationLoop(on ? null : frame); if (!on) { clock.getDelta(); last = clock.getElapsedTime(); resize(); } },

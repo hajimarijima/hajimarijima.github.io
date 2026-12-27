@@ -260,12 +260,16 @@ module.exports = function caveTests({ t, at, ROOT, TOWN_DIR = require('path').jo
   });
 
   t('洞窟：sim.js を写しのデータで流す（人数が届いた日に開き、次の日に掘る）', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cave-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cave-')), real0 = fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8');
     try {
       fs.cpSync(TOWN_DIR, tmp, { recursive: true }); fs.copyFileSync(path.join(ROOT, 'data', 'config.json'), path.join(tmp, 'config.json')); // 設定は今の config.json
       const cfg = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
       cfg.cave.unlockVillagers = 1; // 写しだけ：すぐ開く
       fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg));
+      { // 本番の町は洞窟がもう開いている（17 日目）：写しだけ、開く前にもどしてから試す
+        const sp = path.join(tmp, 'state.json'), hp = path.join(tmp, 'history.json'), s0 = JSON.parse(fs.readFileSync(sp, 'utf8')); delete s0.cave; fs.writeFileSync(sp, JSON.stringify(s0));
+        fs.writeFileSync(hp, JSON.stringify(JSON.parse(fs.readFileSync(hp, 'utf8')).filter((h) => !h.cave)));
+      }
       const run = () => execFileSync(process.execPath, [path.join(ROOT, 'tools', 'sim.js')], { cwd: ROOT, env: { ...process.env, TOWN_DATA: tmp, GITHUB_ACTIONS: '' }, stdio: 'pipe' });
       run();
       let st = JSON.parse(fs.readFileSync(path.join(tmp, 'state.json'), 'utf8'));
@@ -277,8 +281,7 @@ module.exports = function caveTests({ t, at, ROOT, TOWN_DIR = require('path').jo
       assert.ok(st.cave.open < st.day && st.cave.today && st.cave.today.miners >= 1, '次の日は掘る：' + JSON.stringify(st.cave.today));
       assert.ok(st.today.cave && st.today.cave.floor === 1);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-    // 本物の data/ は閉じたまま（113 人ほど）
-    const real = JSON.parse(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'));
-    assert.ok(!real.cave || !real.cave.open);
+    // 本物の data/ には書いていない（洞窟はもう開いているので、閉じたままかではなく、流す前と同じかを見る）
+    assert.strictEqual(fs.readFileSync(path.join(TOWN_DIR, 'state.json'), 'utf8'), real0);
   });
 };

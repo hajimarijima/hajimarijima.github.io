@@ -13,7 +13,7 @@ export function coinBurst(target, n, src) {
   let left = k;
   for (let i = 0; i < k; i++) {
     const im = document.createElement('img'); im.src = src; im.alt = '';
-    im.style.cssText = `position:absolute;left:0;top:0;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(80,50,0,.35));will-change:transform,opacity`;
+    im.style.cssText = `position:absolute;left:0;top:0;width:${size}px;height:${size}px;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(80,50,0,.35));will-change:transform,opacity;opacity:0`;
     layer.append(im);
     // 画面のまん中あたりから、あちこちへぱっと散らばって、少し止まってから上の表示へ
     const sx = W / 2 + (Math.random() - 0.5) * 60, sy = H * 0.55 + (Math.random() - 0.5) * 40;

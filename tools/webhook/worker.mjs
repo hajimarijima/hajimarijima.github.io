@@ -1044,6 +1044,10 @@ export function playStore(db, kv, nowMs = Date.now(), { listKv = true, kvRead = 
       names.sort();
       return { keys: names.slice(0, limit).map((name) => ({ name })), list_complete: true };
     },
+    async scan(prefix) { // prefix で始まる物を中身ごと [[キー, 値]]（D1 だけ。読み出しは 1 回。4桁くじの集計）
+      const rs = (await db.prepare('SELECT k, v, exp FROM play WHERE k >= ?1 AND k < ?2').bind(prefix, prefix + '\u{10FFFF}').all()).results || [];
+      return rs.filter((r) => alive(r) && String(r.k).startsWith(prefix)).map((r) => [String(r.k), r.v]);
+    },
   };
 }
 // どこに読み書きするか（vars.STORE_MODE）。入れていない時は今までと同じ 'd1kv'
@@ -2448,7 +2452,7 @@ export function coinGachaPick(config, cat, kind, rank, rnd) {
   const x = list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   return { id: x[0], name: x[1], rank: x[2], slot: x[3] };
 }
-export const COIN_SRC = { mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション', login: 'ログインボーナス', pkcup: 'ポーカーの大会' };
+export const COIN_SRC = { kuji: '4桁くじ', mission: 'ミッション', work: 'お仕事', roulette: 'ルーレット', medal: 'メダル', medicine: 'お薬', gacha: 'ガチャ', invite: '招待', arcade: 'ゲームセンター', runner: '島ダッシュ', tools: '道具', forge: '冒険の装備', park: '遊園地', super: 'スーパー', onsen: '温泉', care: 'お世話のミッション', login: 'ログインボーナス', pkcup: 'ポーカーの大会' };
 
 // ---------- 1 つの頼み（op）を持ち物に当てる ----------
 // op：{ t: 'send', items: [[物, 数]] } チェストへ送る・{ t: 'craft', recipe } 作る・{ t: 'trade', trade, times } 交換・{ t: 'open', got: [物, 数], tier } 宝箱を開けた（中身は受け口が先に決めた）
@@ -3271,7 +3275,52 @@ async function coinHave(kv, env, v, nowMs, cfg) { const P = await wsPending(kv, 
 //   POST /play/coin … { t: 'arcade' }（きょうゲーセンで遊んだ：ミッション）| { t: 'roulette', pick: 'red'|'black'|'green', bet }
 //                     | { t: 'medal', times }（price.medal の分ずつ）| { t: 'medicine' } | { t: 'gacha', kind: 'look'|'room' }（段はここで引く）
 //                     | { t: 'park' }（遊園地の入園：管理者だけ・その日 1 回 PARK_PRICE 枚。day.park）
+//                     | { t: 'kuji', act: 'hi'|'buy'|'get' }（4桁くじ。下の KUJI）
 //                     | { t: 'work', job, act: 'in'|'out' }（in で時刻を残し、out で 時給 × 時間 ＋ 売れた数 × sale）
+// ---------- 4桁くじ（12/27 本人「4桁くじ作成」「作り始めて」。ためし。config.kuji.on が false の間は管理者（staff）だけ） ----------
+//   0000〜9999 から番号をえらんで 1 口 price 枚。1 回の抽せんに max 口まで・同じ番号は 1 口だけ。抽せんは毎日 hour 時（日本時間）に 1 回、みんな同じ番号。
+//   賞（pay）：1等 4 桁ぴったり・2等 下 3 桁・3等 4 つの数字は同じで並びがちがう・4等 下 2 桁。1 口に 1 つだけ（上の賞）。もらえるのは島コインだけ
+//   当せん番号は、抽せんの日を秘密の文字と混ぜて決める（kujiNum）。だれが最初に開いても同じ番号になり、抽せんの前はどこにも出さない（返すのも抽せんのあとの日だけ）
+//   記録：kj:<村人> ＝ { d: { 抽せんの日: { t: [番号], g: 受け取ったら 1 } }, s: 管理者なら 1 }（買った時・受け取った時に 1 回書く）
+//         kjh ＝ { days: [{ d, n, w: [各賞の口数], sold, ppl }] }（抽せんのあと最初に開いた人の時に、1 日 1 回だけ書く。名前は入れない）
+//   決まりと計算は js/kuji/rules.js と同じ（tests/kuji_tests.js で同じか確かめる）
+export const KUJI_DEF = { price: 10, max: 5, hour: 21, keep: 30, pay: [10000, 1000, 500, 200] };
+export function kujiCfg(c) {
+  const o = c && typeof c === 'object' ? c : {}, int = (x, a, b, d) => (Number.isInteger(x) && x >= a && x <= b ? x : d);
+  return { on: !!o.on, from: /^\d{4}-\d{2}-\d{2}$/.test(o.from || '') ? o.from : '', price: int(o.price, 1, 1000, KUJI_DEF.price), max: int(o.max, 1, 20, KUJI_DEF.max), hour: int(o.hour, 0, 23, KUJI_DEF.hour), keep: int(o.keep, 3, 60, KUJI_DEF.keep),
+    pay: Array.isArray(o.pay) && o.pay.length === 4 && o.pay.every((x) => Number.isInteger(x) && x >= 0 && x <= 100000) ? [...o.pay] : [...KUJI_DEF.pay] };
+}
+export const kujiOk = (s) => typeof s === 'string' && /^[0-9]{4}$/.test(s);
+export function kujiRank(win, n) { // 0 はずれ・1〜4 等
+  if (!kujiOk(win) || !kujiOk(n)) return 0;
+  if (n === win) return 1;
+  if (n.slice(1) === win.slice(1)) return 2;
+  if ([...n].sort().join('') === [...win].sort().join('')) return 3;
+  return n.slice(2) === win.slice(2) ? 4 : 0;
+}
+export const kujiAdd = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
+export const kujiLast = (nowMs, hour) => new Date(nowMs + (9 - hour) * 3600e3).toISOString().slice(0, 10); // いちばん新しい、抽せんが終わった日
+export const kujiAt = (d, hour) => Date.parse(d + 'T00:00:00Z') + (hour - 9) * 3600e3; // その日の抽せんの時刻
+async function kujiNum(env, d) { // 秘密の文字が無い時は null（公開しているコードだけで番号がわかってしまうので、くじを開けない）
+  const s = env.META_APP_SECRET || env.IG_APP_SECRET;
+  return s ? String(parseInt((await sha256Hex(`${s}|kuji|${d}`)).slice(0, 12), 16) % 10000).padStart(4, '0') : null;
+}
+// 終わった抽せんの一覧（新しい順）。まだ数えていない日があれば、みんなの買った番号を 1 回で読んで数え、kjh に書く（同時に来ても同じ中身になる）
+async function kujiHist(kv, env, K, nowMs) {
+  const last = kujiLast(nowMs, K.hour), h = await readJ(kv, 'kjh', null), days = h && Array.isArray(h.days) ? h.days : [], miss = [];
+  for (let d = last, i = 0; i < (days.length || K.from ? 14 : 1) && !(days[0] && d <= days[0].d) && !(K.from && d < K.from); i++, d = kujiAdd(d, -1)) miss.unshift(d);
+  if (!miss.length) return days;
+  const rows = [];
+  for (const [, x] of kv.scan ? await kv.scan('kj:') : await Promise.all(((await kv.list({ prefix: 'kj:' })).keys || []).map(async (k) => [k.name, await kv.get(k.name)]))) { try { const r = JSON.parse(x); if (r && r.d && !(K.on && r.s)) rows.push(r.d); } catch (e) { /* こわれた記録は数えない */ } }
+  for (const d of miss) {
+    const n = await kujiNum(env, d), o = { d, n, w: [0, 0, 0, 0], sold: 0, ppl: 0 };
+    for (const r of rows) { const T = r[d] && Array.isArray(r[d].t) ? r[d].t : []; if (!T.length) continue; o.ppl++; o.sold += T.length; for (const x of T) { const k = kujiRank(n, x); if (k) o.w[k - 1]++; } }
+    days.unshift(o);
+  }
+  days.length = Math.min(days.length, 30);
+  await kv.put('kjh', JSON.stringify({ days }));
+  return days;
+}
 export const PARK_PRICE = 50; // 遊園地の入園（島コイン。js/townevents.js のカードと同じ数）
 export const LOGIN_BONUS = 50; // 毎日のログインボーナス（島コイン。js/dailycoin.js の画面と同じ数）
 //                     | { t: 'daily' }（ログインボーナス：その日 1 回 LOGIN_BONUS 枚。今は管理者だけ。day.login）
@@ -3679,6 +3728,40 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const r = mtDrawBall(wsRnd(env), cfg && cfg.medalPusher && cfg.medalPusher.boost), win = bet * r.mult; // 結果はここで決める（画面はこのとおりにボールを導く）
     w.m += win - bet; w.n += 1; w.at = nowMs; await kv.put(mk, JSON.stringify(w)); // 書くのは mt: を 1 回だけ
     return view({ mtower: { ...info(), bet, path: r.path, q: r.q, jr: r.jr, bz: r.bz, mult: r.mult, win } });
+  }
+  if (t === 'kuji') { // 4桁くじ（上の KUJI）
+    //   { act: 'hi' } 読むだけ｜{ act: 'buy', d: 抽せんの日, nums: ['0123', …] }｜{ act: 'get', d } 当たった島コインを受け取る
+    const K = kujiCfg(cfg && cfg.kuji), stf = !!(await readJ(kv, 'staff:' + v, null));
+    if (!K.on && !stf) return res({ error: 'forbidden' }, 403);
+    if (!(await kujiNum(env, '2000-01-01'))) return res({ error: 'くじの準備中です' }, 503);
+    const hist = await kujiHist(kv, env, K, nowMs), last = kujiLast(nowMs, K.hour), next = kujiAdd(last, 1);
+    const uk = 'kj:' + v, u0 = await readJ(kv, uk, null), u = { d: {}, ...(u0 && typeof u0 === 'object' ? u0 : {}), ...(stf ? { s: 1 } : {}) };
+    for (const d of Object.keys(u.d)) if (d < kujiAdd(last, -K.keep)) delete u.d[d]; // 受け取れるのは keep 日まで
+    const keepU = () => kv.put(uk, JSON.stringify(u), { expirationTtl: (K.keep + 5) * 86400 });
+    const mine = async () => { const out = []; for (const d of Object.keys(u.d).sort().reverse()) { if (d > last) continue; const n = await kujiNum(env, d), rk = u.d[d].t.map((x) => kujiRank(n, x)); out.push({ d, n, t: u.d[d].t, rk, sum: rk.reduce((a, r) => a + (r ? K.pay[r - 1] : 0), 0), g: u.d[d].g ? 1 : 0 }); } return out; };
+    const kview = async (extra = {}) => view({ kuji: { ready: 1, price: K.price, max: K.max, hour: K.hour, pay: K.pay, now: nowMs, next: { d: next, at: kujiAt(next, K.hour), mine: (u.d[next] || {}).t || [] }, hist: hist.filter((x) => !K.from || x.d >= K.from).slice(0, 10), mine: await mine(), ...extra } });
+    if (body.act === 'hi') return kview();
+    if (body.act === 'buy') {
+      const nums = Array.isArray(body.nums) ? body.nums : [], have = (u.d[next] || {}).t || [];
+      if (!nums.length || nums.length > K.max || !nums.every(kujiOk) || new Set(nums).size !== nums.length) return res({ error: 'bad op' }, 400);
+      if (body.d !== next) return res({ error: '抽せんの時間をすぎました' }, 409); // 画面で見ていた回が終わった：別の回の分を買わせない
+      if (nums.some((n) => have.includes(n))) return res({ error: 'その番号はもう買ってあります' }, 400);
+      if (have.length + nums.length > K.max) return res({ error: 'limit' }, 429);
+      if (!(await pay(K.price * nums.length, 'kuji'))) return res({ error: '島コインが足りない' }, 400);
+      await save(); u.d[next] = { t: [...have, ...nums] };
+      try { await keepU(); } catch (e) { day.gains.pop(); await save(); throw e; } // 番号を残せなかった時は、島コインをもどす
+      return kview({ bought: nums });
+    }
+    if (body.act === 'get') {
+      const m = (await mine()).find((x) => x.d === body.d);
+      if (!m) return res({ error: 'bad op' }, 400);
+      if (m.g || !m.sum) return kview({ got: 0 }); // もう受け取った・はずれ：書かない
+      u.d[m.d].g = 1; await keepU(); // 先に「受け取った」を書く（同時に 2 回押しても 2 回もらえない）
+      (day.gains = day.gains || []).push({ id: rid(), t: 'coin', n: m.sum, src: 'kuji', at: new Date(nowMs).toISOString() }); // 当たりは 1 日にもらえる上限（dayMax・coinIn）に入れない
+      try { await save(); } catch (e) { delete u.d[m.d].g; await keepU(); throw e; }
+      return kview({ got: m.sum });
+    }
+    return res({ error: 'bad op' }, 400);
   }
   if (t === 'slot') { // 島スロット（上の SLOT）
     const S = slotCfg(cfg && cfg.slot), stf = !!(await readJ(kv, 'staff:' + v, null)); // 管理者は上限なし

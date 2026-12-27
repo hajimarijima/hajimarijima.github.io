@@ -4,7 +4,7 @@
 
 // 開催中か（受け口の tnLgCfg と同じ見方：日本時間の日付が days にあり、時刻が from 以上 to 未満）
 export function tnLgOpen(lg, now = Date.now()) {
-  if (!lg || !lg.on || !Array.isArray(lg.days)) return false;
+  if (!lg || !lg.on || lg.hide || !Array.isArray(lg.days)) return false; // hide（12/27 本人「一旦なくして」）：入口を全部出さない
   const j = new Date(now + 9 * 3600e3), day = j.toISOString().slice(0, 10), hm = j.toISOString().slice(11, 16);
   return lg.days.includes(day) && hm >= String(lg.from || '10:00') && hm < String(lg.to || '22:00');
 }

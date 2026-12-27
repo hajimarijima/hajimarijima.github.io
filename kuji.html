@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="js/loginwall.js"></script><script>(function(){try{var m=location.pathname.match(/^(.*\/)(?:index|([^/]+))\.html$/);if(m)history.replaceState(history.state,'',m[1]+(m[2]||'')+location.search+location.hash)}catch(e){}})()</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>4桁くじ | はじまり島</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a1a4a">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<!-- 4桁くじ（ためし。config.kuji.on でみんなに）。画面は js/kuji/game.js、決まりは js/kuji/rules.js、当せん番号と当たりは受け口（tools/webhook/worker.mjs の KUJI） -->
+<main id="kj"></main>
+<script type="module" src="js/kuji/app.js"></script>
+</body>
+</html>
