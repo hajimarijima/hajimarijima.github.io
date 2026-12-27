@@ -3301,6 +3301,7 @@ export function kujiRank(win, n) { // 0 はずれ・1〜4 等
 export const kujiAdd = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
 export const kujiLast = (nowMs, hour) => new Date(nowMs + (9 - hour) * 3600e3).toISOString().slice(0, 10); // いちばん新しい、抽せんが終わった日
 export const kujiAt = (d, hour) => Date.parse(d + 'T00:00:00Z') + (hour - 9) * 3600e3; // その日の抽せんの時刻
+export const kujiNext = (last, from) => { const n = kujiAdd(last, 1); return from && from > n ? from : n; }; // つぎの抽せんの日（from より前は from の日。それまでに買った分は全部その日に入る）
 async function kujiNum(env, d) { // 秘密の文字が無い時は null（公開しているコードだけで番号がわかってしまうので、くじを開けない）
   const s = env.META_APP_SECRET || env.IG_APP_SECRET;
   return s ? String(parseInt((await sha256Hex(`${s}|kuji|${d}`)).slice(0, 12), 16) % 10000).padStart(4, '0') : null;
@@ -3734,7 +3735,7 @@ async function coinApi(request, body, { kv, env, v, cfg, nowMs, day, dk, res }) 
     const K = kujiCfg(cfg && cfg.kuji), stf = !!(await readJ(kv, 'staff:' + v, null));
     if (!K.on && !stf) return res({ error: 'forbidden' }, 403);
     if (!(await kujiNum(env, '2000-01-01'))) return res({ error: 'くじの準備中です' }, 503);
-    const hist = await kujiHist(kv, env, K, nowMs), last = kujiLast(nowMs, K.hour), next = kujiAdd(last, 1);
+    const hist = await kujiHist(kv, env, K, nowMs), last = kujiLast(nowMs, K.hour), next = kujiNext(last, K.from);
     const uk = 'kj:' + v, u0 = await readJ(kv, uk, null), u = { d: {}, ...(u0 && typeof u0 === 'object' ? u0 : {}), ...(stf ? { s: 1 } : {}) };
     for (const d of Object.keys(u.d)) if (d < kujiAdd(last, -K.keep)) delete u.d[d]; // 受け取れるのは keep 日まで
     const keepU = () => kv.put(uk, JSON.stringify(u), { expirationTtl: (K.keep + 5) * 86400 });

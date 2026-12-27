@@ -198,11 +198,11 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     const h = K().hist[0], bh = $('.kj-bh');
     if (mode === 'ready' || mode === 'spin') bh.innerHTML = `<b>${R.md((h || {}).d)}</b> の抽せん`;
     else if (h) bh.innerHTML = `<b>${R.md(h.d)}</b> の当せん番号`;
-    else bh.textContent = 'もうすぐ、はじめての抽せん';
+    else bh.innerHTML = `<b>${R.md(K().next.d)}</b> はじめての抽せん`;
   }
   function clock() {
-    const ms = K().next.at - now(), today = R.kujiAdd(R.kujiLast(now(), 0), 0) === K().next.d;
-    const t = `${today ? 'きょう' : 'あした'} ${K().hour}:00 まで<b>${R.left(ms)}</b>`;
+    const ms = K().next.at - now(), gap = R.dayGap(R.kujiLast(now(), 0), K().next.d); // 今日の日付から何日あとか
+    const t = gap > 1 ? `${R.md(K().next.d)} ${K().hour}:00 まで<b>あと${gap}日</b>` : `${gap < 1 ? 'きょう' : 'あした'} ${K().hour}:00 まで<b>${R.left(ms)}</b>`;
     if (t !== shown) { $('.kj-cd').innerHTML = t; shown = t; }
     if (ms <= 0 && !busy && mode !== 'spin') refresh(true);
   }
@@ -231,7 +231,7 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
       + (up ? `<button type="button" class="kj-go gold" data-a="get" data-d="${up.d}">${coin}<span>${R.md(up.d)} の当たり ${num(up.sum)} を受け取る</span></button>` : '')
       + (room > 0 ? `<div class="kj-pick">${[0, 1, 2, 3].map((i) => `<div class="kj-w" data-i="${i}"><button type="button" data-s="1" aria-label="${i + 1}けた目を 1 つ上げる">${UP}</button><div class="v" role="spinbutton" tabindex="0" aria-label="${i + 1}けた目" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${pick[i]}">${img(pick[i], 'red')}</div><button type="button" data-s="-1" aria-label="${i + 1}けた目を 1 つ下げる">${DOWN}</button></div>`).join('')}<button type="button" class="kj-omk" data-a="rnd">${DICE}<span>おまかせ</span></button></div>
 <div class="kj-row"><button type="button" class="kj-buy" data-a="buy"><span>この番号で買う</span><span class="p">${coin}${price}</span></button><button type="button" class="kj-buy b2" data-a="all"><span>おまかせ${room}口</span><span class="p">${coin}${price * room}</span></button></div>`
-        : `<div class="kj-done"><b>${K().max}口そろいました</b><span>抽せんは ${K().hour}:00。あとで見に来てね</span></div>`) + links;
+        : `<div class="kj-done"><b>${K().max}口そろいました</b><span>抽せんは ${R.md(K().next.d)} の ${K().hour}:00です</span></div>`) + links;
     fresh = []; able();
   }
   function able() {
@@ -349,7 +349,7 @@ export function openKuji(root, { call, first, dev = null, sample = false }) {
     const win = '1234', ex = ['1234', '7234', '2143', '5634'], p = K().pay;
     sheet('賞金', `<div class="kj-ex"><span>当せん番号が</span><span class="n">${[...win].map((c) => img(c, 'red')).join('')}</span><span>の時</span></div>`
       + ex.map((n, i) => `<div class="kj-pr"><b>${R.RANKS[i][0]}</b><span class="n">${[...n].map((c, j) => img(c, R.hits(win, n)[j] ? 'red' : 'off')).join('')}</span><span class="c">${R.RANKS[i][1]}</span><span class="m">${coin}${num(p[i])}</span></div>`).join('')
-      + `<ul class="kj-ru"><li>・抽せんは毎日 ${K().hour}:00。番号はみんな同じ</li><li>・1口 ${K().price}コイン、1回 ${K().max}口まで</li><li>・1口でもらえるのは、いちばん上の賞だけ</li><li>・もらえるのは島コインだけ</li></ul>`);
+      + `<ul class="kj-ru"><li>・抽せんは${K().hist.length ? '' : ` ${R.md(K().next.d)} から`}毎日 ${K().hour}:00。番号はみんな同じ</li><li>・1口 ${K().price}コイン、1回 ${K().max}口まで</li><li>・1口でもらえるのは、いちばん上の賞だけ</li><li>・もらえるのは島コインだけ</li></ul>`);
   }
   function history() {
     const M = new Map(K().mine.map((m) => [m.d, m]));

@@ -121,6 +121,22 @@ module.exports = function kujiTests({ t, at, ROOT }) {
     assert.ok(!fs.existsSync(path.join(ROOT, 'images/kuji/booth_src.png')), '元の大きい絵は入れない');
   });
 
+  at('4桁くじ：最初の抽せんは from の日（それまでに買った分は全部その日・番号はその前に 1 つも出ない・そのあとは毎日）', async () => {
+    const W = await imp('tools/webhook/worker.mjs'), R = await imp('js/kuji/rules.js'), F = '2027-01-01';
+    for (const l of ['2026-12-27', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-05']) for (const f of ['', F]) assert.strictEqual(W.kujiNext(l, f), R.kujiNext(l, f));
+    assert.deepStrictEqual(['2026-12-27', '2026-12-31', '2027-01-01'].map((l) => R.kujiNext(l, F)), [F, F, '2027-01-02']); assert.strictEqual(R.dayGap('2026-12-28', F), 4);
+    const w = await world({ on: true, from: F });
+    const a = await w.call('aaa', J('2026-12-28T12:00:00'), { act: 'hi' }); assert.strictEqual(a.kuji.next.d, F); assert.strictEqual(a.kuji.next.at, J('2027-01-01T21:00:00')); assert.deepStrictEqual(a.kuji.hist, []);
+    assert.strictEqual((await w.call('aaa', J('2026-12-28T12:00:00'), { act: 'buy', d: F, nums: ['1234', '0007'] })).s, 200);
+    assert.strictEqual((await w.call('aaa', J('2026-12-28T12:00:00'), { act: 'buy', d: '2026-12-28', nums: ['1111'] })).s, 409);
+    const b = await w.call('aaa', J('2026-12-30T22:00:00'), { act: 'buy', d: F, nums: ['1111', '2222', '3333'] }); assert.strictEqual(b.s, 200); assert.deepStrictEqual(b.kuji.next.mine, ['1234', '0007', '1111', '2222', '3333']); assert.deepStrictEqual(b.kuji.hist, []); assert.deepStrictEqual(b.kuji.mine, []);
+    assert.strictEqual((await w.call('aaa', J('2026-12-31T12:00:00'), { act: 'buy', d: F, nums: ['4444'] })).s, 429, '元日までで 5 口');
+    assert.deepStrictEqual((await w.call('aaa', J('2027-01-01T20:59:59'), { act: 'hi' })).kuji.hist, [], '21 時の前には出さない');
+    const c = await w.call('aaa', J('2027-01-01T21:00:01'), { act: 'hi' }); assert.deepStrictEqual(c.kuji.hist.map((h) => [h.d, h.sold]), [[F, 5]]); assert.strictEqual(c.kuji.mine[0].t.length, 5); assert.strictEqual(c.kuji.next.d, '2027-01-02');
+    // 見本も同じ
+    const d = R.demoBackend({ from: F }, { nowFn: () => J('2026-12-28T12:00:00') }), e = await d(); assert.deepStrictEqual(e.kuji.hist, []); assert.strictEqual(e.kuji.next.d, F); const s = d.skip('5234'); assert.deepStrictEqual(s.kuji.hist.map((h) => [h.d, h.n]), [[F, '5234']]); assert.strictEqual(s.kuji.next.d, '2027-01-02');
+  });
+
   at('4桁くじ：見本（手元の確かめ）は受け口と同じ形・同じ計算', async () => {
     const R = await imp('js/kuji/rules.js'); let now = J('2026-12-28T12:00:00'), seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const d = R.demoBackend(null, { nowFn: () => now, rnd, coin: 60 }), a = await d(); assert.strictEqual(a.kuji.next.d, '2026-12-28'); assert.ok(a.kuji.hist.length >= 6);

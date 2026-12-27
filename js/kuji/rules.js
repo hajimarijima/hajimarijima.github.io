@@ -18,6 +18,7 @@ export function kujiRank(win, n) { // 0 はずれ・1〜4 等（1 口に 1 つ�
 export const kujiAdd = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 86400e3).toISOString().slice(0, 10);
 export const kujiLast = (nowMs, hour) => new Date(nowMs + (9 - hour) * 3600e3).toISOString().slice(0, 10); // いちばん新しい、抽せんが終わった日
 export const kujiAt = (d, hour) => Date.parse(d + 'T00:00:00Z') + (hour - 9) * 3600e3; // その日の抽せんの時刻
+export const kujiNext = (last, from) => { const n = kujiAdd(last, 1); return from && from > n ? from : n; }; // つぎの抽せんの日（from より前は from の日。それまでに買った分は全部その日に入る）
 
 // ---------- ここから下は画面だけ ----------
 export const RANKS = [['1等', '4桁ぴったり'], ['2等', '下3桁が同じ'], ['3等', '数字は同じで順番ちがい'], ['4等', '下2桁が同じ']];
@@ -31,6 +32,7 @@ export function pickNums(k, have = [], rnd = Math.random) {
   return out;
 }
 export const left = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), p = (x) => String(x).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+export const dayGap = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400e3); // a から b まで何日
 export const md = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[1]}/${+m[2]}` : ''; };
 // どの数字が合っているか（結果の画面で光らせる）。3等は 4 つとも
 export function hits(win, n) {
@@ -47,9 +49,10 @@ export function demoBackend(cfg, { nowFn = Date.now, rnd = Math.random, coin = 5
   const hist = [];
   const draw = () => {
     const last = kujiLast(now(), K.hour);
-    if (!hist.length && seed) for (let i = 6; i >= 1; i--) { const d = kujiAdd(last, -i), sold = 60 + Math.floor(rnd() * 120); hist.unshift({ d, n: numOf(d), w: [0, rnd() < 0.15 ? 1 : 0, rnd() < 0.2 ? 1 : 0, Math.floor(rnd() * 3)], sold, ppl: Math.ceil(sold / 3.4) }); }
+    if (K.from && last < K.from) return; // はじめての抽せんの前：番号はまだ 1 つもない
+    if (!hist.length && seed && !K.from) for (let i = 6; i >= 1; i--) { const d = kujiAdd(last, -i), sold = 60 + Math.floor(rnd() * 120); hist.unshift({ d, n: numOf(d), w: [0, rnd() < 0.15 ? 1 : 0, rnd() < 0.2 ? 1 : 0, Math.floor(rnd() * 3)], sold, ppl: Math.ceil(sold / 3.4) }); }
     if (hist.length && hist[0].d >= last) return;
-    for (let d = hist.length ? kujiAdd(hist[0].d, 1) : last; d <= last; d = kujiAdd(d, 1)) {
+    for (let d = hist.length ? kujiAdd(hist[0].d, 1) : K.from || last; d <= last; d = kujiAdd(d, 1)) {
       const w = [0, 0, 0, 0], t = (u[d] || {}).t || [], sold = 80 + Math.floor(rnd() * 90) + t.length;
       for (const n of t) { const r = kujiRank(numOf(d), n); if (r) w[r - 1]++; }
       w[3] += Math.floor(rnd() * 3); hist.unshift({ d, n: numOf(d), w, sold, ppl: Math.ceil(sold / 3.4) });
@@ -57,13 +60,13 @@ export function demoBackend(cfg, { nowFn = Date.now, rnd = Math.random, coin = 5
   };
   const view = (extra = {}) => {
     draw();
-    const last = kujiLast(now(), K.hour), next = kujiAdd(last, 1);
+    const last = kujiLast(now(), K.hour), next = kujiNext(last, K.from);
     const mine = Object.keys(u).filter((d) => d <= last).sort().reverse().map((d) => { const n = numOf(d), rk = u[d].t.map((x) => kujiRank(n, x)); return { d, n, t: [...u[d].t], rk, sum: rk.reduce((a, r) => a + (r ? K.pay[r - 1] : 0), 0), g: u[d].g ? 1 : 0 }; });
     return { coin: have, kuji: { ready: 1, price: K.price, max: K.max, hour: K.hour, pay: K.pay, now: now(), next: { d: next, at: kujiAt(next, K.hour), mine: [...((u[next] || {}).t || [])] }, hist: hist.slice(0, 10).map((x) => ({ ...x, w: [...x.w] })), mine, ...extra } };
   };
   const api = async (body) => {
     if (!body || body.act === 'hi') return view();
-    const last = kujiLast(now(), K.hour), next = kujiAdd(last, 1);
+    const last = kujiLast(now(), K.hour), next = kujiNext(last, K.from);
     if (body.act === 'buy') {
       const e = (u[next] = u[next] || { t: [] }), L = body.nums || [];
       if (body.d !== next) throw new Error('抽せんの時間をすぎました');
@@ -78,7 +81,7 @@ export function demoBackend(cfg, { nowFn = Date.now, rnd = Math.random, coin = 5
     return view();
   };
   // 見本だけ：つぎの抽せんまで時計を進める（win をきめておける）
-  api.skip = (n) => { const next = kujiAdd(kujiLast(now(), K.hour), 1); if (n || win) nums.set(next, n || win); off += kujiAt(next, K.hour) - now() + 1000; return view(); };
-  api.next = () => kujiAdd(kujiLast(now(), K.hour), 1);
+  api.skip = (n) => { const next = kujiNext(kujiLast(now(), K.hour), K.from); if (n || win) nums.set(next, n || win); off += kujiAt(next, K.hour) - now() + 1000; return view(); };
+  api.next = () => kujiNext(kujiLast(now(), K.hour), K.from);
   return api;
 }
