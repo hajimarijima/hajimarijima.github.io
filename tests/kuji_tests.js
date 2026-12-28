@@ -106,8 +106,8 @@ module.exports = function kujiTests({ t, at, ROOT }) {
     const late = await w.call('aaa', J('2027-01-28T22:00:00'), { act: 'hi' }); assert.deepStrictEqual(late.kuji.mine, []);
   });
 
-  t('4桁くじ：管理者だけ（config.kuji.on は false）・遊ぶのタイル・ログインの関所・島コインの名前・1 行・高さいっぱい', () => {
-    const cfg = JSON.parse(read('data/config.json')); assert.strictEqual(cfg.kuji.on, false, 'みんなに出すのは本人の OK のあと');
+  t('4桁くじ：みんなに公開（config.kuji.on は true）・遊ぶのタイル・ログインの関所・島コインの名前・1 行・高さいっぱい', () => {
+    const cfg = JSON.parse(read('data/config.json')); assert.ok(cfg.kuji.on === true && cfg.kuji.from === '2027-01-01' && cfg.kuji.to === '2027-01-01', '12/28 19時から みんなに公開（本人の OK）。抽せんは元日の 1 回だけ');
     const m = read('js/play/main.js'); assert.ok(/const kujiOn = !guest && \(bagStaff \|\| !!\(config\.kuji && config\.kuji\.on\)\)/.test(m) && /\.\.\.\(kujiOn \? \['kuji'\] : \[\]\)/.test(m) && /if \(k === 'kuji'\) \{ location\.assign\('kuji'\); return; \}/.test(m) && /kuji: \['ticket', '4桁くじ'\]/.test(m));
     assert.ok(/ {2}ticket: '/.test(read('js/icons.js')));
     const h = read('kuji.html'); assert.ok(h.indexOf('<script src="js/loginwall.js"></script>') === h.indexOf('<script') && /viewport-fit=cover/.test(h) && /js\/kuji\/app\.js/.test(h) && /noindex/.test(h));
