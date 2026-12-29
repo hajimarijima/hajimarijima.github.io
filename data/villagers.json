@@ -66,7 +66,8 @@
   "profileAt": "2026-12-04T22:13:28.248Z",
   "joinedAt": "07:13",
   "titles": [
-   "homeowner"
+   "homeowner",
+   "popular"
   ]
  },
  {
@@ -381,7 +382,9 @@
   "oreMode": "chest",
   "profileAt": "2026-12-05T11:18:17.139Z",
   "mbti": "ENFP",
-  "titles": []
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "222f48f2e1",
@@ -468,7 +471,8 @@
   "gender": "f",
   "skinBody": "female",
   "titles": [
-   "big_catch"
+   "big_catch",
+   "popular"
   ],
   "look": {
    "body": "female",
@@ -974,7 +978,10 @@
   "display": "ryunosuke08186",
   "via": "dm",
   "joinedAt": "18:15",
-  "cls": "sword"
+  "cls": "sword",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "adf01043af",
@@ -1075,7 +1082,10 @@
   },
   "hidden": false,
   "display": "__7_.jini",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "33be340da3",
@@ -1472,7 +1482,10 @@
     "ch": "pink"
    }
   },
-  "lookAt": "2026-12-19T12:38:23.231Z"
+  "lookAt": "2026-12-19T12:38:23.231Z",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "3547f7f39a",
@@ -1616,7 +1629,10 @@
   },
   "hidden": false,
   "display": "sora_03052009",
-  "joinedAt": "18:42"
+  "joinedAt": "18:42",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "874b882adb",
@@ -1735,9 +1751,7 @@
   "oreMode": "keep",
   "profileAt": "2026-12-09T12:18:12.794Z",
   "mbti": "ISFP",
-  "titles": [
-   "big_catch"
-  ]
+  "titles": []
  },
  {
   "key": "2e3eadc2f2",
@@ -2321,10 +2335,11 @@
     "es": "white",
     "ec": 7,
     "la": 1,
+    "gs": "heart",
     "ht": "none"
    }
   },
-  "lookAt": "2026-12-13T03:30:04.596Z",
+  "lookAt": "2026-12-28T10:55:22.128Z",
   "cls": "bow"
  },
  {
@@ -2359,7 +2374,10 @@
     "ch": "pink"
    }
   },
-  "lookAt": "2026-12-12T07:11:42.576Z"
+  "lookAt": "2026-12-12T07:11:42.576Z",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "505dd95114",
@@ -3980,7 +3998,10 @@
   "hidden": false,
   "display": "kenkenken_1225",
   "via": "dm",
-  "joinedAt": "22:36"
+  "joinedAt": "22:36",
+  "titles": [
+   "big_catch"
+  ]
  },
  {
   "key": "32293fbc22",
@@ -4074,7 +4095,10 @@
   "hidden": false,
   "display": "swan.1589691",
   "via": "dm",
-  "joinedAt": "23:15"
+  "joinedAt": "23:15",
+  "titles": [
+   "popular"
+  ]
  },
  {
   "key": "6d83b756e2",
