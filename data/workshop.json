@@ -1,325 +1,5 @@
 {
  "results": {
-  "vnFbpzXaerha": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "UJdVrcZdx6ge": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "gQgfcxTHSxK5": {
-   "ok": true,
-   "text": "サバ",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "HT3YuMJ7J4Rg": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "6n3TbaS5gbjF": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "am4inPYVAxPK": {
-   "ok": true,
-   "text": "りんご 2 個",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "ToWuPBD9VHFS": {
-   "ok": true,
-   "text": "宝箱",
-   "day": 17,
-   "who": "3e7e3f35ec",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "gBAt4NjboacV": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "WcfKHUY6k2pS": {
-   "ok": true,
-   "text": "サバ",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "WXFWLKduDcw3": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "YNca6yMTXDqt": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "EdhVp8h8k7gV": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "9Gm9qnjbFfWp": {
-   "ok": true,
-   "text": "骨粉 4 個",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "J6BdWsPC7bTt": {
-   "ok": true,
-   "text": "宝箱",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "sfwNhNTqQdXA": {
-   "ok": true,
-   "text": "原木 6 個",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "open",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "uGX5BAoqJqpA": {
-   "ok": true,
-   "text": "石炭 4 個",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "open",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "zCHf9Qcc3R8G": {
-   "ok": true,
-   "text": "原木 6 個",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "open",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "jekFqL2bYK8v": {
-   "ok": false,
-   "why": "形がちがう",
-   "day": 17,
-   "who": "e8ce9558b3",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "JUhcgdtCy2ia": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "etZRH8HqFvRr": {
-   "ok": true,
-   "text": "古い長ぐつ",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "dJg5ZN3juqfX": {
-   "ok": true,
-   "text": "サバ",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "HJ9feH8i486M": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "nRpfDYdNpiBs": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "4qQSfn8U6tFP": {
-   "ok": true,
-   "text": "宝箱",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "K2gMixjkviv7": {
-   "ok": true,
-   "text": "丸石 6 個",
-   "day": 17,
-   "who": "cf2a665cc7",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "BphfxrAMzdnB": {
-   "ok": true,
-   "text": "原木 6 個・古い王冠",
-   "day": 17,
-   "who": "c6b6cbe8a5",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "qSGkbSTQMtjY": {
-   "ok": true,
-   "text": "りんご 2 個・ストーン",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "nPkKG6pyA8tX": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "WUQvNjEReoRa": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "CM6dQUFY64xf": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "6DaojiRNEp7p": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "rTKLngh7BgJ8": {
-   "ok": true,
-   "text": "ホシアカリ",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "ocpFEUpiUe9E": {
-   "ok": true,
-   "text": "宝箱",
-   "day": 17,
-   "who": "5a50d3e66d",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "TJWhtTuD9XkR": {
-   "ok": true,
-   "text": "ホシアカリ",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "nSqrbNo28udU": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "ujdLuXUKznEo": {
-   "ok": true,
-   "text": "流木",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "F2APEZ2VPvgC": {
-   "ok": true,
-   "text": "メバル",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "EpYhHECVbEed": {
-   "ok": true,
-   "text": "アジ",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "GCgWkN9FCdH7": {
-   "ok": true,
-   "text": "鉄鉱石",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
-  "m4HRhZ5dVFJV": {
-   "ok": true,
-   "text": "宝箱",
-   "day": 17,
-   "who": "4ff6713749",
-   "t": "gain",
-   "at": "2026-12-22T15:45:01.198Z"
-  },
   "Vugq8QWWVXa8": {
    "ok": true,
    "text": "原木 6 個",
@@ -2663,49 +2343,337 @@
    "who": "094298950e",
    "t": "gain",
    "at": "2026-12-29T21:47:11.319Z"
+  },
+  "oQrkhab5MZ3T": {
+   "ok": true,
+   "text": "流木",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "PyHGqWXP45XK": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "QCNcngq73jVg": {
+   "ok": true,
+   "text": "カサゴ",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "ieyDSg3KUAJF": {
+   "ok": true,
+   "text": "サバ",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "pFZ2roca4FxV": {
+   "ok": true,
+   "text": "サバ",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "UeMbJANH4FnE": {
+   "ok": true,
+   "text": "種 4 個",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "eDjKae6kVvdW": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "nG5VXnPyjhLz": {
+   "ok": true,
+   "text": "木の実 4 個",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "open",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "NHeamTQKXRC3": {
+   "ok": true,
+   "text": "原木 6 個",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "open",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "rQrtYm5BKjcp": {
+   "ok": true,
+   "text": "糸・ホシアカリ・骨 3 個",
+   "day": 25,
+   "who": "e8ce9558b3",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "UnAs4Bkg8KFR": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "AUMYsDAf2NUs": {
+   "ok": true,
+   "text": "丸石 6 個",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "G8hTrxnoQ4j3": {
+   "ok": true,
+   "text": "流木",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "yFYFfxLsfNFw": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "EhmJdJrETcy5": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "RSQxoTutBj8Y": {
+   "ok": true,
+   "text": "ホシアカリ",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "mt2UNco8J5Tn": {
+   "ok": true,
+   "text": "サバ",
+   "day": 25,
+   "who": "5a50d3e66d",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "cQBVePJm3XpY": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "7sk6YF4idkKR": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "KcQqa8kEFMop": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "qWyF3AU5VkbW": {
+   "ok": true,
+   "text": "古い長ぐつ",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "FnZ6zULAMJsU": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "7tBHWBB3iZ2S": {
+   "ok": true,
+   "text": "骨粉 4 個",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "5ptx6Ex5ATAa": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 25,
+   "who": "4ff6713749",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "SHpo9auPLMSf": {
+   "ok": true,
+   "text": "種 4 個",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "MNcabh7Aj5hz": {
+   "ok": true,
+   "text": "サバ",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "SAAgwjEtXjag": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "q6D6GuUejquM": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "iVASWZFpSRMK": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "dTdRdMsZukCh": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "VwCbxiCx45c3": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "4EAhn49Wajwi": {
+   "ok": true,
+   "text": "ホシアカリ 2 個",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "m9RdQFGBneZz": {
+   "ok": true,
+   "text": "骨粉 4 個",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "open",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "x7PFz7tKuRes": {
+   "ok": true,
+   "text": "丸石 6 個",
+   "day": 25,
+   "who": "3e7e3f35ec",
+   "t": "open",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "gfKKwJswupxE": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "Dc2BfZTsKZA9": {
+   "ok": true,
+   "text": "タイ",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "FCE7zya6Au8x": {
+   "ok": true,
+   "text": "古い長ぐつ",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "6MXPHFeYYCv4": {
+   "ok": true,
+   "text": "アジ",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "LqGZTnjBeGQn": {
+   "ok": true,
+   "text": "メバル",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "x2NomYRM9iiJ": {
+   "ok": true,
+   "text": "宝箱",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
+  },
+  "VdWosfCAwG64": {
+   "ok": true,
+   "text": "鉄鉱石",
+   "day": 25,
+   "who": "b1876903ff",
+   "t": "gain",
+   "at": "2026-12-30T21:10:40.436Z"
   }
  },
  "seen": [
-  "vnFbpzXaerha",
-  "UJdVrcZdx6ge",
-  "gQgfcxTHSxK5",
-  "HT3YuMJ7J4Rg",
-  "6n3TbaS5gbjF",
-  "am4inPYVAxPK",
-  "ToWuPBD9VHFS",
-  "gBAt4NjboacV",
-  "WcfKHUY6k2pS",
-  "WXFWLKduDcw3",
-  "YNca6yMTXDqt",
-  "EdhVp8h8k7gV",
-  "9Gm9qnjbFfWp",
-  "J6BdWsPC7bTt",
-  "sfwNhNTqQdXA",
-  "uGX5BAoqJqpA",
-  "zCHf9Qcc3R8G",
-  "jekFqL2bYK8v",
-  "JUhcgdtCy2ia",
-  "etZRH8HqFvRr",
-  "dJg5ZN3juqfX",
-  "HJ9feH8i486M",
-  "nRpfDYdNpiBs",
-  "4qQSfn8U6tFP",
-  "K2gMixjkviv7",
-  "BphfxrAMzdnB",
-  "qSGkbSTQMtjY",
-  "nPkKG6pyA8tX",
-  "WUQvNjEReoRa",
-  "CM6dQUFY64xf",
-  "6DaojiRNEp7p",
-  "rTKLngh7BgJ8",
-  "ocpFEUpiUe9E",
-  "TJWhtTuD9XkR",
-  "nSqrbNo28udU",
-  "ujdLuXUKznEo",
-  "F2APEZ2VPvgC",
-  "EpYhHECVbEed",
-  "GCgWkN9FCdH7",
-  "m4HRhZ5dVFJV",
   "Vugq8QWWVXa8",
   "pRJS4gWMSVJL",
   "UYZKofeZUzzU",
@@ -2998,9 +2966,50 @@
   "jwHB6AnJTk6K",
   "V7HuUUqodXnm",
   "tKCHuBvoYQLL",
-  "ZdT6eb5jF2Ka"
+  "ZdT6eb5jF2Ka",
+  "oQrkhab5MZ3T",
+  "PyHGqWXP45XK",
+  "QCNcngq73jVg",
+  "ieyDSg3KUAJF",
+  "pFZ2roca4FxV",
+  "UeMbJANH4FnE",
+  "eDjKae6kVvdW",
+  "nG5VXnPyjhLz",
+  "NHeamTQKXRC3",
+  "rQrtYm5BKjcp",
+  "UnAs4Bkg8KFR",
+  "AUMYsDAf2NUs",
+  "G8hTrxnoQ4j3",
+  "yFYFfxLsfNFw",
+  "EhmJdJrETcy5",
+  "RSQxoTutBj8Y",
+  "mt2UNco8J5Tn",
+  "cQBVePJm3XpY",
+  "7sk6YF4idkKR",
+  "KcQqa8kEFMop",
+  "qWyF3AU5VkbW",
+  "FnZ6zULAMJsU",
+  "7tBHWBB3iZ2S",
+  "5ptx6Ex5ATAa",
+  "SHpo9auPLMSf",
+  "MNcabh7Aj5hz",
+  "SAAgwjEtXjag",
+  "q6D6GuUejquM",
+  "iVASWZFpSRMK",
+  "dTdRdMsZukCh",
+  "VwCbxiCx45c3",
+  "4EAhn49Wajwi",
+  "m9RdQFGBneZz",
+  "x7PFz7tKuRes",
+  "gfKKwJswupxE",
+  "Dc2BfZTsKZA9",
+  "FCE7zya6Au8x",
+  "6MXPHFeYYCv4",
+  "LqGZTnjBeGQn",
+  "x2NomYRM9iiJ",
+  "VdWosfCAwG64"
  ],
- "day": 24,
- "date": "2026-12-30",
- "at": "2026-12-29T21:47:11.319Z"
+ "day": 25,
+ "date": "2026-12-31",
+ "at": "2026-12-30T21:10:40.436Z"
 }
